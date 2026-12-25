@@ -203,7 +203,7 @@ async function crossEnvironmentPatch(runner: QueryRunner) {
   const { bindings } = services(runner.manager);
   const opts = { manager: runner.manager };
   const stored = async (id: string) => (await runner.query(
-    `SELECT environment, interface_instance_id, source_instance_id, target_instance_id, env_notes, updated_at
+    `SELECT environment, interface_instance_id, source_instance_id, target_instance_id, status, updated_at
        FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]))[0];
   // An end outside the attachment and two environments (QA source, production hub), then both ends in production for a QA instance.
   const [transform] = await runner.query(
@@ -214,8 +214,8 @@ async function crossEnvironmentPatch(runner: QueryRunner) {
     { id: transform.id, instance: w.labQa.id, ends: { source_instance_id: w.hubProd, target_instance_id: w.hubProd } },
   ];
   for (const cell of cells) {
-    const saved = await bindings.update(cell.id, { ...cell.ends, env_notes: 'Night run' }, w.tenantId, null, opts);
-    assert.deepEqual([saved.environment, saved.env_notes], ['qa', 'Night run']);
+    const saved = await bindings.update(cell.id, { ...cell.ends, status: 'deprecated' }, w.tenantId, null, opts);
+    assert.deepEqual([saved.environment, saved.status], ['qa', 'deprecated']);
     assert.deepEqual([(await stored(cell.id)).interface_instance_id, (await stored(cell.id)).environment], [cell.instance, 'qa'], 'no reclassification');
   }
   const fresh = journal(runner, w.tenantId);
@@ -223,7 +223,7 @@ async function crossEnvironmentPatch(runner: QueryRunner) {
   const [pharmacyCell] = cells;
   const before = await stored(pharmacyCell.id);
   for (const ends of [{ source_instance_id: w.sourceProd }, { target_instance_id: w.hubProd, source_instance_id: w.sourceProd }]) {
-    await assert.rejects(bindings.update(pharmacyCell.id, { ...ends, env_notes: 'Moved' }, w.tenantId, null, opts), (error: any) =>
+    await assert.rejects(bindings.update(pharmacyCell.id, { ...ends, status: 'retired' }, w.tenantId, null, opts), (error: any) =>
       coded(409, 'INTERFACE_BINDING_PREVIEW_REQUIRED')(error) && JSON.stringify(error.getResponse().params) === '{}');
   }
   assert.deepEqual([await stored(pharmacyCell.id), await fresh()], [before, []], 'nothing written');
@@ -249,7 +249,7 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
   const { bindings } = services(runner.manager);
   const opts = { manager: runner.manager };
   const stored = async (id: string) => (await runner.query(
-    `SELECT environment, interface_instance_id, source_instance_id, target_instance_id, env_notes, updated_at
+    `SELECT environment, interface_instance_id, source_instance_id, target_instance_id, status, updated_at
        FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]))[0];
   const cell = w.pharmacyQa.extract; // QA source, production hub, in the QA instance
   const [{ id: labQa }] = await runner.query(
@@ -257,22 +257,22 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
   const fresh = journal(runner, w.tenantId);
   await fresh();
   const before = await stored(cell);
-  await assert.rejects(bindings.update(cell, { environment: 'prod', env_notes: 'Moved' }, w.tenantId, null, opts),
+  await assert.rejects(bindings.update(cell, { environment: 'prod', status: 'retired' }, w.tenantId, null, opts),
     coded(400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS'));
-  const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match leg ${side} role`).test(error.message);
-  await assert.rejects(bindings.update(cell, { source_instance_id: labQa, env_notes: 'Moved' }, w.tenantId, null, opts), role('source'),
+  const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match flow ${side} role`).test(error.message);
+  await assert.rejects(bindings.update(cell, { source_instance_id: labQa, status: 'retired' }, w.tenantId, null, opts), role('source'),
     'a deployment of another role, with the hub of another environment: the roles answer');
   await assert.rejects(bindings.update(cell, { target_instance_id: labQa }, w.tenantId, null, opts), role('target'));
-  await assert.rejects(bindings.update(cell, { source_instance_id: w.sourceProd, env_notes: 'Moved' }, w.tenantId, null, opts),
+  await assert.rejects(bindings.update(cell, { source_instance_id: w.sourceProd, status: 'retired' }, w.tenantId, null, opts),
     coded(409, 'INTERFACE_BINDING_PREVIEW_REQUIRED'), 'the right role: the preview');
   assert.deepEqual([await stored(cell), await fresh()], [before, []], 'nothing written');
 
-  for (const [payload, notes] of [[{ source_instance_id: w.sourceQa, environment: 'qa', env_notes: 'One end' }, 'One end'], [{ env_notes: 'No end' }, 'No end']] as const) {
+  for (const [payload, status] of [[{ source_instance_id: w.sourceQa, environment: 'qa', status: 'deprecated' }, 'deprecated'], [{ status: 'retired' }, 'retired']] as const) {
     const saved = await bindings.update(cell, payload, w.tenantId, null, opts);
-    assert.deepEqual([saved.environment, saved.env_notes], ['qa', notes]);
+    assert.deepEqual([saved.environment, saved.status], ['qa', status]);
     const row = await stored(cell);
-    assert.deepEqual([row.env_notes, row.interface_instance_id, row.environment, row.source_instance_id, row.target_instance_id],
-      [notes, w.pharmacyQa.id, 'qa', w.sourceQa, w.hubProd], 'no reclassification');
+    assert.deepEqual([row.status, row.interface_instance_id, row.environment, row.source_instance_id, row.target_instance_id],
+      [status, w.pharmacyQa.id, 'qa', w.sourceQa, w.hubProd], 'no reclassification');
   }
   assert.deepEqual((await fresh()).map((r) => r.slice(0, 3)), [['interface_bindings', 'update', cell], ['interface_bindings', 'update', cell]]);
 }
@@ -329,7 +329,7 @@ async function instanceChoice(runner: QueryRunner) {
     }
     const fresh = journal(runner, tenantId);
     await fresh();
-    await assert.rejects(bindings.create(route.id, { ...route.load, env_notes: 'Night' }, tenantId, null, opts), (error: any) =>
+    await assert.rejects(bindings.create(route.id, { ...route.load, status: 'active' }, tenantId, null, opts), (error: any) =>
       coded(409, 'INTERFACE_INSTANCE_CHOICE_REQUIRED')(error)
       && JSON.stringify(error.getResponse().interface_instances.map((p: { id: string }) => p.id)) === JSON.stringify([...instances].sort()));
     await assert.rejects(bindings.create(route.id, route.extract, tenantId, null, opts), coded(400, 'INTERFACE_BINDING_TAKEN'));
@@ -355,7 +355,7 @@ async function otherTenant(runner: QueryRunner) {
   const connection = await seedConnection(runner, owner, 'Owned');
   const link = await seedConnectionLink(runner, owner, connection, { interface_binding_id: feed.bindingId });
   const rows = () => runner.query(
-    `SELECT (SELECT env_notes FROM interface_bindings WHERE tenant_id = $1 AND id = $2) AS notes,
+    `SELECT (SELECT status FROM interface_bindings WHERE tenant_id = $1 AND id = $2) AS status,
             (SELECT count(*)::int FROM interface_connection_links WHERE tenant_id = $1 AND id = $3) AS links,
             (SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $4) AS mode`, [owner, feed.bindingId, link, connection]);
   const kept = await rows();
@@ -368,7 +368,7 @@ async function otherTenant(runner: QueryRunner) {
   await assert.rejects(bindings.delete(feed.bindingId, null, opts), NotFoundException);
   await assert.rejects(bindings.deleteConnectionLink(feed.bindingId, link, null, opts), NotFoundException);
   await assert.rejects(crud.delete(connection, null, opts), NotFoundException);
-  await assert.rejects(bindings.update(feed.bindingId, { env_notes: 'Elsewhere' }, stranger, null, opts), NotFoundException);
+  await assert.rejects(bindings.update(feed.bindingId, { status: 'retired' }, stranger, null, opts), NotFoundException);
   const strangerJournal = (await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [stranger]))[0].n;
   await setCurrentTenant(runner, owner);
   assert.deepEqual([await rows(), await fresh(), strangerJournal], [kept, [], 0], 'nothing written in either tenant');

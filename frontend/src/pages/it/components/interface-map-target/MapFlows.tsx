@@ -11,7 +11,7 @@ const SHOWN_COMPANIES = 5;
 const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const base = 'pages.interfaceMap.flows';
 
-/** What travels: the messages, each opening its mapping, then the companies when a filter bears on them. `dense` in a card. */
+/** What travels: the messages, each opening its mapping in a new tab, then the companies when a filter bears on them. `dense` in a card. */
 export function FlowLines({ intf, flow, group, dense }: { intf?: Named; flow: TargetMapFlow; group?: string[]; dense?: boolean }) {
   const { t } = useTranslation(['it']);
   const companies = companyLabels(t, flow.companies ?? [], group);
@@ -24,7 +24,7 @@ export function FlowLines({ intf, flow, group, dense }: { intf?: Named; flow: Ta
           {flow.messages.map((message, i) => (
             <span key={message.id}>
               {i > 0 && ', '}
-              {intf ? <Link component={RouterLink} to={mappingHref(intf, message.id)} underline="hover">{message.name}</Link> : message.name}
+              {intf ? <Link component={RouterLink} to={mappingHref(intf, message.id)} target="_blank" rel="noopener" underline="hover">{message.name}</Link> : message.name}
             </span>
           ))}
         </Typography>

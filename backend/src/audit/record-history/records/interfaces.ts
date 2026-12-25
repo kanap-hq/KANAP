@@ -18,6 +18,7 @@ import { hidden, hiddenChanged, listChanged, shown } from '../field-rules';
  * - `interface_bindings`, `interface_mapping_sets`, `interface_mapping_groups`,
  *   `interface_mapping_rules` and `interface_attachments` keep their own id in `record_id` and
  *   name the interface in their payload; the parent rule reads `interface_id`.
+ * - `interface_jobs` and `interface_job_messages`: one entry in each interface that uses the job, the parent given by the writer.
  * - `interface_instances` and the network links of a binding (`interface_connection_links`) keep their own id in `record_id`: their writer hands the interface
  *   as an explicit parent.
  *
@@ -40,6 +41,8 @@ export const interfacesRecord = {
     interface_links: 'set',
     interface_bindings: 'binding',
     interface_instances: 'interface_instance',
+    interface_jobs: 'interface_job',
+    interface_job_messages: 'interface_job',
     interface_connection_links: 'link',
     interface_mapping_sets: 'set',
     interface_mapping_groups: 'set',
@@ -58,8 +61,9 @@ export const interfacesRecord = {
     interface_links: 'record',
   },
   childRights: { interface_connection_links: { resource: 'infrastructure', level: 'reader' } },
-  explicitParentLabels: ['interface_instances', 'interface_connection_links'],
+  explicitParentLabels: ['interface_instances', 'interface_connection_links', 'interface_jobs', 'interface_job_messages'],
   exclusions: [
+    { table: 'interface_binding_jobs', reason: 'the jobs of a flow are audited with it (jobs)' },
     { table: 'interface_binding_sources', reason: 'upstream choices are audited with the delivery binding' },
     { table: 'interface_message_links', reason: 'message selections are audited on their mapping set' },
     { table: 'interface_mapping_fields', reason: 'positions and application place are audited on their mapping rule' },
@@ -91,9 +95,9 @@ const INTERFACE_FIELDS: HistoryFields = {
   data_class: shown(),
   contains_pii: shown(),
   classification_incomplete: shown(),
-  // An id list written by older writers; presented as added or removed applications.
+  // Both id lists of a save that changed them; presented as added or removed applications.
   middleware_application_ids: shown('application'),
-  // The flag of a save that changed the middleware applications, rows of their own.
+  // The flag older rows hold in place of the id lists.
   middleware_applications_changed: listChanged(),
   overview_notes: hidden('long free text, read on the overview'),
   impact_of_failure: hidden('long free text, read on the overview'),
@@ -202,9 +206,40 @@ const INTERFACE_LINK_FIELDS: HistoryFields = {
   created_at: hidden('timestamp'),
 };
 
+/** A job, as its window shows it. An entry is written in each interface that uses it. */
+const INTERFACE_JOB_FIELDS: HistoryFields = {
+  name: shown(),
+  roles: shown(),
+  runner_instance_id: shown(),
+  runner_asset_id: shown('asset'),
+  trigger_type: shown(),
+  trigger_details: shown(),
+  integration_pattern: shown(),
+  data_format: shown(),
+  authentication_mode: shown(),
+  monitoring_url: shown(),
+  source_addresses: shown(),
+  target_addresses: shown(),
+  notes: shown(),
+  id: hidden('identity'),
+  tenant_id: hidden('tenancy'),
+  created_at: hidden('timestamp'),
+  updated_at: hidden('timestamp'),
+};
+
+/** A message linked to a job in this interface. Its names make the entry; the ids are links. */
+const INTERFACE_JOB_MESSAGE_FIELDS: HistoryFields = {
+  job_name: hidden('names the entry'),
+  message_name: hidden('presented as the message linked or removed'),
+  job_id: hidden('job link'),
+  mapping_set_id: hidden('mapping set link'),
+  interface_id: hidden('interface link', 'interface'),
+  tenant_id: hidden('tenancy'),
+};
+
 /**
- * A binding of one flow leg to one environment. The Environments screen shows the endpoints,
- * triggers, job name, authentication, monitoring address and notes, so the history shows them too;
+ * A binding of one flow leg to one environment: its status and its jobs. The endpoints, triggers, job name,
+ * authentication, monitoring address and notes are those of the entries written before the jobs carried them;
  * the leg and instance ids are technical links the screen names by their own labels.
  */
 const INTERFACE_BINDING_FIELDS: HistoryFields = {
@@ -212,6 +247,7 @@ const INTERFACE_BINDING_FIELDS: HistoryFields = {
   interface_instance_id: hidden('technical parent link, described by the environment'),
   environment: shown(),
   status: shown(),
+  jobs: shown(),
   source_endpoint: shown(),
   target_endpoint: shown(),
   trigger_type: shown(),
@@ -356,6 +392,8 @@ export const interfacesFields: Readonly<Record<string, HistoryFields>> = {
   interface_links: INTERFACE_LINK_FIELDS,
   interface_bindings: INTERFACE_BINDING_FIELDS,
   interface_instances: INTERFACE_INSTANCE_FIELDS,
+  interface_jobs: INTERFACE_JOB_FIELDS,
+  interface_job_messages: INTERFACE_JOB_MESSAGE_FIELDS,
   interface_connection_links: INTERFACE_CONNECTION_LINK_FIELDS,
   interface_mapping_sets: INTERFACE_MAPPING_SET_FIELDS,
   interface_mapping_groups: INTERFACE_MAPPING_GROUP_FIELDS,

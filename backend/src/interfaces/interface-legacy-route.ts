@@ -17,11 +17,6 @@ export async function assertSingleOccurrences(mg: EntityManager, tenantId: strin
 }
 
 /** Legacy replacement and copy know one leg per role, and no explicit local choices. */
-export async function assertSimpleRoutes(mg: EntityManager, tenantId: string, ids: readonly string[]) {
-  await assertLegacyStructure(mg, tenantId, ids);
-  await assertLegacyTreatments(mg, tenantId, ids);
-}
-
 export async function assertLegacyStructure(mg: EntityManager, tenantId: string, ids: readonly string[], allowBare = false) {
   if (!ids.length) return;
   await assertSingleOccurrences(mg, tenantId, ids);
@@ -72,20 +67,4 @@ export async function hasLocalStructure(mg: EntityManager, tenantId: string, ids
     if (error instanceof ConflictException) return true;
     throw error;
   }
-}
-
-/** The old copy resets environment details. It cannot reproduce a named result or an executor.
- * The file must also preserve the exact output. */
-export async function assertLegacyTreatments(mg: EntityManager, tenantId: string, ids: readonly string[]) {
-  if (!ids.length) return;
-  const [unsupported] = await mg.query(`
-    SELECT 1 FROM interface_bindings b
-      JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-     WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) AND (
-       b.trigger_type IS NOT NULL OR b.integration_pattern IS NOT NULL OR
-       b.job_runner_instance_id IS NOT NULL OR b.job_runner_asset_id IS NOT NULL OR b.result_name IS NOT NULL
-       OR (b.produced_format IS NOT NULL AND (b.produced_format IS DISTINCT FROM l.data_format
-         OR (b.env_job_name IS NULL AND l.job_name IS NOT NULL))))
-    LIMIT 1`, [tenantId, ids]);
-  if (unsupported) throw new ConflictException({ code: 'edit_conflict', message: 'This operation cannot preserve the interface treatments.' });
 }

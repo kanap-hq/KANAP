@@ -75,7 +75,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline' | 'interface_instance';
+    | 'cost_baseline' | 'interface_instance' | 'interface_job';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
@@ -139,7 +139,7 @@ const EVENT_KINDS = new Set([
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
-  'role', 'permission', 'data_access_node', 'covered_member',
+  'role', 'permission', 'data_access_node', 'covered_member', 'job_message',
 ]);
 
 /**
@@ -216,7 +216,7 @@ function shippedLabel(reference: RecordHistoryReference, t: Translate): string |
 
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
   if (reference.ends?.length) return reference.ends.map((end) => namedValue(end, 'application', t)).join(' → ');
-  // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a leg.
+  // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a flow.
   if (reference.kind === 'leg' && reference.label) {
     return table === 'connections'
       ? t('auditLogs.history.hop', { index: reference.label })
@@ -234,6 +234,11 @@ export function historyValueText(value: unknown, field: string, context: History
   if (isHiddenReference(value)) return value.deleted ? deletedRecord(value.kind, context.t) : unnamedRecord(value.kind, context.t);
   if (isReference(value)) return referenceText(value, context.t, context.table);
   if (typeof value === 'string' && UUID_PATTERN.test(value.trim())) return unnamedRecord('record', context.t);
+  // A list of records reads by their names; a flow by the application it leaves from, as its line has arrows of its own.
+  if (Array.isArray(value) && value.length && value.every((item) => isReference(item) || isHiddenReference(item))) {
+    const names = value.map((item) => historyValueText(isReference(item) && item.ends?.length ? item.ends[0] : item, field, context));
+    return [...new Set(names)].join(', ');
+  }
   // A structured value has no readable form here: never draw JSON.
   if (Array.isArray(value) && value.some((item) => item !== null && typeof item === 'object')) return DASH;
   if (isPlainObject(value)) return DASH;
@@ -358,6 +363,7 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
     const name = [subject.label, environment].filter(Boolean).join(' · ');
     return name ? t('auditLogs.history.interfaceInstance', { name }) : null;
   }
+  if (subject.kind === 'interface_job') return subject.label ? t('auditLogs.history.interfaceJob', { name: subject.label }) : null;
   if (subject.kind === 'person') {
     return subject.label || null;
   }
@@ -417,6 +423,9 @@ export function historyChildTitle(item: RecordHistoryItem, t: Translate, table?:
     return title ? t(item.action === 'create' ? 'auditLogs.history.childCreated' : 'auditLogs.history.childDeleted', { title }) : null;
   }
   if ((item.changes ?? []).length > 0) return null;
+  if (item.subject.kind === 'interface_job' && item.subject.label) {
+    return t(item.action === 'create' ? 'auditLogs.history.interfaceJobCreated' : 'auditLogs.history.interfaceJobDeleted', { name: item.subject.label });
+  }
   // A segment and a binding name their own gender in each language: the generic "{{title}} added"
   // would read "Segment 2 ajoutée" in French.
   if (item.subject.kind === 'leg' && item.subject.label) {
@@ -917,7 +926,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
 /** A changed field: its label, and the side(s) the write carried, or the full sentence of an event. */
 function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
   if (change.field === 'source_deployment' || change.field === 'target_deployment') return deploymentLine(change, context.t);
-  if (change.field === 'job_runner_instance_id') {
+  if (change.field === 'job_runner_instance_id' || (change.field === 'runner_instance_id' && context.table === 'interface_jobs')) {
     return { label: auditFieldLabel(change.field, context.t), ...sides(change, (value) => runnerText(value, context.t)) };
   }
   // An interface instance moved to another attachment.
@@ -1071,6 +1080,7 @@ function costBaselineLine(change: RecordHistoryChange, context: HistoryTextConte
 const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'assets.hardware': 'asset_hardware_info',
   'assets.support': 'asset_support_info',
+  'interfaces.interface_job': 'interface_jobs',
 };
 
 /** Every line an entry shows, newest entry first as the service returns it. */

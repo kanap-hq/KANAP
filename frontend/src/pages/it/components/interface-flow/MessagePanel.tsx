@@ -37,6 +37,7 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const [other, choose] = React.useState(available.length === 1 ? available[0].id : '');
   const editing = action === 'create' || action === 'rename';
   const dirty = editing && name !== (message?.name ?? '');
+  const nameField = React.useRef<HTMLInputElement>(null);
   useEditorChanges(dirty, busy);
   const duplicate = editing && (name.trim() === 'Default' || catalog.items.some(m =>
     m.id !== message?.id && m.name.toLowerCase() === name.trim().toLowerCase()));
@@ -67,11 +68,12 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
     subtitle={route?.interface_instance_id && action !== 'inherit' ? t(editor + 'localOnly') : undefined}
     onClose={onClose} closeDisabled={busy} saveLabel={label} saveLoading={busy} showSave={!kept}
     saveVariant={action === 'delete' ? 'action-danger' : undefined} cancelLabel={kept ? t('common:buttons.close') : undefined}
+    initialFocusRef={editing ? nameField : undefined}
     saveDisabled={editing ? !name.trim() || duplicate || !dirty : action === 'link' && !other}
     notice={error && <Alert severity="error">{error}</Alert>}>
     <Stack spacing={1.5}>
       {editing && <PropertyRow label={t(editor + 'messageName')} required>
-        <TextField autoFocus fullWidth variant="standard" value={name} disabled={busy} error={duplicate}
+        <TextField inputRef={nameField} fullWidth variant="standard" value={name} disabled={busy} error={duplicate}
           helperText={duplicate ? t(editor + 'nameTaken') : undefined}
           inputProps={{ 'aria-label': t(editor + 'messageName'), maxLength: 160 }} onChange={e => setName(e.target.value)} />
       </PropertyRow>}

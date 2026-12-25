@@ -349,7 +349,7 @@ The budget is frozen the first time the project moves to **In progress**, at the
 
 A project without a budget freezes it at its next move to **In progress**, whatever its status before. A project with a budget keeps it through every later status change. If you can read costs, the confirmation explains when the current estimate will become the budget and flags estimated days that will count as zero.
 
-In the detailed view, expand **Days not valued** to see why and open the relevant profile or effort allocation if you have access. If there are no active budget lines in your scope, you can create one in a new tab with the appropriate permission.
+In the detailed view, expand **Days not valued** to see why and open the relevant profile or effort allocation if you have access. If there are no active budget lines in your scope, you can create one in a new tab with the appropriate permission. It is linked to the project.
 
 Until the budget is frozen, the band shows today's estimate followed by **(not frozen)**, and no variance. The info icon beside it says why: the project has not moved to **In progress** yet, it was under way before the budget could be frozen (for example a project imported in progress), or it ended without one. With the **Member** level on Portfolio costs, **Freeze the budget** freezes today's estimate. Nothing is lost, so it asks nothing. The button shows on a project in progress, in testing or on hold.
 

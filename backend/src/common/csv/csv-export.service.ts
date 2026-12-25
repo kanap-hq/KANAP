@@ -623,6 +623,11 @@ export class CsvExportService {
     return String(rawValue);
   }
 
+  /** The cells of one entity, by column, as the export writes them, for the fields of its own columns; for the changes an import lists. */
+  textsOf(entity: any, fields: CsvFieldDefinition[], context: CsvExportContext): Record<string, string> {
+    return this.buildRow(entity, fields, this.buildReverseLookups(fields, context.resolverCache), new Map(), context);
+  }
+
   /** The stored value of a field: its property, followed into `nestedPath` when it has one. */
   private rawFieldValue(entity: any, field: CsvFieldDefinition): any {
     const rawValue = entity[field.entityProperty];

@@ -62,6 +62,19 @@ export const messageEdit = z.strictObject({
 });
 export type MessageEdit = z.infer<typeof messageEdit>;
 
+/** A job of the interface: `update` for every interface that has it; `rename` (name or place) from a flow of this one. */
+export const jobEdit = z.strictObject({
+  operation: z.literal('edit_job'), interface_id: id.toLowerCase(), job_id: id.toLowerCase(),
+  change: z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('update'), fields: z.record(z.string(), z.unknown()) }),
+    z.strictObject({ action: z.literal('rename'), fields: z.strictObject({
+      name: title.optional(), runner_instance_id: id.nullable().optional(), runner_asset_id: id.nullable().optional() }) }),
+    z.strictObject({ action: z.literal('link'), message_id: id.toLowerCase() }),
+    z.strictObject({ action: z.literal('unlink'), message_id: id.toLowerCase() }),
+  ]),
+});
+export type JobEdit = z.infer<typeof jobEdit>;
+
 const usageKey = z.union([id, z.string().regex(/^new:\d+$/)]);
 export const instanceEdit = z.strictObject({
   operation: z.literal('edit_instance'),

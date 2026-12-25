@@ -1,4 +1,4 @@
-import type { InterfaceBindingValues } from '../../../../api/endpoints/interfaceChanges';
+import type { JobFields } from '../../../../api/endpoints/interfaceChanges';
 import type { DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
 import type { InterfaceDetail, InterfaceLeg } from '../interface-workspace/types';
 
@@ -6,12 +6,9 @@ import type { InterfaceDetail, InterfaceLeg } from '../interface-workspace/types
 export type UsageDeployment = DeploymentLabelPieces & { id: string; application_id: string };
 
 /** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
-export type InstanceUsage = InterfaceBindingValues & {
-  trigger_type?: string | null; integration_pattern?: string | null;
-  effective_job_name?: string; data_format?: string; result_name?: string; produced_format?: string;
-  job_runner_instance_id?: string | null; job_runner_asset_id?: string | null;
-  /** The job runs on a server that the person may not read. */
-  job_runner_withheld?: boolean;
+export type InstanceUsage = {
+  /** Its jobs, in order; `DiagramData.jobs` holds them. */
+  job_ids?: string[];
   id: string;
   interface_instance_id: string;
   interface_leg_id: string | null;
@@ -26,7 +23,6 @@ export type InstanceUsage = InterfaceBindingValues & {
   target_deployment: UsageDeployment | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
-  integration_tool_application_name?: string | null;
   /** A business-side deployment of the usage serves none of the interface's companies, and on which sides. */
   out_of_rule?: boolean;
   out_of_rule_sides?: Array<'source' | 'target'>;
@@ -84,25 +80,32 @@ export type Branch = {
   output_binding_id: string | null; output_leg_id: string; input_leg_id: string | null; input_binding_id: string | null;
   step_binding_ids: (string | null)[]; continuity: InterfaceInstanceRow['continuity'];
 };
-export type Origin = {
-  id: string; interface_id: string; interface_reference: string; interface_name: string; environment: string;
-  instance_name: string | null; interface_instance_id: string; status: string | null; leg_label: string | null;
-};
 export type Runner =
   | { kind: 'deployment'; application_name: string; environment: string; name?: string | null }
   | { kind: 'server'; name?: string; withheld?: boolean };
 /** Where a job runs, named: a deployment of an application, or a server. */
 export type Place = { kind: 'deployment' | 'server'; id: string; name: string };
-export type Treatment = InterfaceBindingValues & {
-  source_binding_id: string; leg_type: string;
-  source_instance_id: string; target_instance_id: string; result_name?: string; produced_format?: string;
-  runner?: Runner | null;
-  usages: Origin[]; connections: Array<{ connection_reference: string; name: string; notes?: string }> | null;
+/** An interface that uses a job, and how many of its flows do. */
+export type JobUse = { id: string; interface_reference: string | null; name: string; flows: number };
+/** A job of the interface: a name and a place, with its technical values. The messages are those of this interface. */
+export type Job = Required<Omit<JobFields, 'runner_asset_id'>> & {
+  id: string; runner_asset_id?: string | null;
+  /** It runs on a server that the person may not read. */
+  runner_withheld?: boolean;
+  runner: Runner | null; used_by: JobUse[]; message_ids: string[];
 };
+/** What the list of jobs offers: enough to tell them apart. */
+export type JobChoice = Pick<Job, 'id' | 'name' | 'roles' | 'runner_instance_id' | 'runner_asset_id' | 'runner_withheld' | 'runner' | 'used_by'> & {
+  /** It runs on a deployment of the box, or another flow of one of them uses it. */
+  related?: boolean;
+  /** Without a place: the environments of its flows. */
+  environments?: string[];
+};
+export type NetworkLink = { id: string; interface_binding_id: string; connection_reference: string | null; name: string };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };
 export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
   messages?: import('../interface-flow/flow').Messages;
-  legs: Stage[]; deployments: BindingEnd[]; treatments: Treatment[];
+  legs: Stage[]; deployments: BindingEnd[]; jobs: Job[]; network_links: NetworkLink[] | null;
   companies_withheld: boolean; network_withheld: boolean; deliveries: Delivery[]; unassigned_count: number;
   middleware: { id: string; name: string }[];
 };

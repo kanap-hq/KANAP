@@ -1,6 +1,6 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { assertLegacyStructure, assertLegacyTreatments } from '../interfaces/interface-legacy-route';
+import { assertLegacyStructure } from '../interfaces/interface-legacy-route';
 import { interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { INTERFACE_FILE_HEADERS } from './interface-file-columns';
 
@@ -16,7 +16,6 @@ export const EXTRA_HEADERS = [
   'file_version', 'row_count', 'interface_key', 'leg', 'usage', 'position', 'flow_label',
   'from_role', 'to_role', 'from_relay', 'to_relay', 'historical',
   'upstream_leg', 'upstream_usage', 'source_deployment_id', 'target_deployment_id',
-  'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id',
 ] as const;
 export const EXTENDED_HEADERS = [...INTERFACE_FILE_HEADERS, ...EXTRA_HEADERS];
 
@@ -25,10 +24,18 @@ export const incompatibleFile = () => new ConflictException({
   message: 'This file cannot describe the selected interfaces. Export them again with a compatible client.',
 });
 
+/** The columns a usage row had while a flow held its technical values itself. */
+const FORMER_HEADERS = new Set(['env_job_name', 'env_notes', 'source_endpoint', 'target_endpoint', 'integration_tool', 'produced_format', 'result_name']);
+/** A file exported before the jobs had their own rows: reading only what is left of it would lose its values. */
+export function assertCurrentFile(ignored: readonly string[]) {
+  if (ignored.some(header => FORMER_HEADERS.has(header.trim().toLowerCase()))) throw new BadRequestException({
+    code: 'INTERFACE_FILE_OLD_FORMAT', message: 'This file was exported by an earlier version, before jobs had their own rows. Export the interfaces again.',
+  });
+}
+
 export async function assertLegacyFile(mg: EntityManager, tenant: string, ids: string[]) {
   try {
     await assertLegacyStructure(mg, tenant, ids);
-    await assertLegacyTreatments(mg, tenant, ids);
   } catch (error) {
     if (error instanceof ConflictException) throw incompatibleFile();
     throw error;

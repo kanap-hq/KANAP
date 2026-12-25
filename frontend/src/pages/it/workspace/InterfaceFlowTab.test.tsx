@@ -405,7 +405,7 @@ describe('InterfaceFlowTab steps', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('says legs appear once the source and target applications are set', async () => {
+  it('says flows appear once the source and target applications are set', async () => {
     const empty = (
       <QueryClientProvider client={new QueryClient()}>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -418,10 +418,10 @@ describe('InterfaceFlowTab steps', () => {
       </QueryClientProvider>
     );
     const texts: Record<string, string> = {
-      en: 'No legs yet. They appear once the source and target applications are set.',
-      fr: 'Aucun tronçon pour le moment. Ils apparaissent une fois les applications source et cible définies.',
-      de: 'Noch keine Abschnitte. Sie erscheinen, sobald die Quellanwendung und die Zielanwendung festgelegt sind.',
-      es: 'Aún no hay tramos. Aparecen en cuanto se definen las aplicaciones de origen y destino.',
+      en: 'No flows yet. They appear once the source and target applications are set.',
+      fr: 'Aucun flux pour le moment. Ils apparaissent une fois les applications source et cible définies.',
+      de: 'Noch keine Flüsse. Sie erscheinen, sobald die Quellanwendung und die Zielanwendung festgelegt sind.',
+      es: 'Aún no hay flujos. Aparecen en cuanto se definen las aplicaciones de origen y destino.',
     };
     for (const [language, text] of Object.entries(texts)) {
       await i18n.changeLanguage(language);

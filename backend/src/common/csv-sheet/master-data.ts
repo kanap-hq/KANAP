@@ -3,6 +3,7 @@ import { endOfValidityFromDate } from '../status';
 import { DecimalMark, ParsedAmount, parseCsvAmount, resolveAmountConvention } from './amount';
 import { CLEAR_MARK, GUARDED_DASH } from './clear';
 import { formatCsvDate, formatCsvEndOfValidity } from './date';
+import { CHANGES_PER_ROW, type ImportFieldChange } from './import-changes';
 import { csvDecodeErrorCode } from './decode';
 import { CSV_FILE_EMPTY_MESSAGE, readSheet } from './read';
 import { CsvAmountColumn, CsvDataRow, CsvDateOrder, CsvHeaderErrorCode, CsvLanguage } from './types';
@@ -82,6 +83,10 @@ export interface ImportUpdate {
   row: number;
   ref: string | null;
   name: string;
+  /** The values the row changes, the first ones; absent when the import does not list them. */
+  changes?: ImportFieldChange[];
+  /** How many values it changes, when `changes` is cut. */
+  changesTotal?: number;
 }
 
 /** The rows that update a record an import's result lists: the first ones, as the card keeps its warnings. */
@@ -89,7 +94,12 @@ export const UPDATE_LIST_LIMIT = 20;
 
 /** The rows that update a record, for an import's result: the first ones and their total; nothing when none. */
 export function listedUpdates(updates: readonly ImportUpdate[]): { updates?: ImportUpdate[]; updatesTotal?: number } {
-  return updates.length > 0 ? { updates: updates.slice(0, UPDATE_LIST_LIMIT), updatesTotal: updates.length } : {};
+  const listed = updates.slice(0, UPDATE_LIST_LIMIT).map(({ changes, ...update }) => ({
+    ...update,
+    ...(changes?.length ? { changes: changes.slice(0, CHANGES_PER_ROW) } : {}),
+    ...(changes && changes.length > CHANGES_PER_ROW ? { changesTotal: changes.length } : {}),
+  }));
+  return listed.length > 0 ? { updates: listed, updatesTotal: updates.length } : {};
 }
 
 /** A record's business reference from its prefix and number (`SUP-3`), null when it has no number. */

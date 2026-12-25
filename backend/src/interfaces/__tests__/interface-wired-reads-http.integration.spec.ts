@@ -79,7 +79,7 @@ import { flowCodes, flowGroup, readFlowCodes } from '../interface-flow-values';
 import { effectiveCompanyIdsSql } from '../interface-companies';
 import { compileAgFilterCondition, createParamNameGenerator } from '../../common/ag-grid-filtering';
 import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
-import { effectiveBindingValue, effectiveLegValue, readBindingRows, readEffectiveLegs } from '../interface-usage-read';
+import { effectiveLegValue, readBindingRows, readEffectiveLegs } from '../interface-usage-read';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceRouteChangeService } from '../interface-route-change';
 import { InterfacesController } from '../interfaces.controller';
@@ -91,6 +91,7 @@ import { assertNoScanPerRow, holdStatistics, type Statement } from './plan-scans
 import { readLinkRows } from '../../connections/services/connections-list.service';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
+import { giveJob } from './interface-jobs.fixtures';
 import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 // The eight reads using the usage projection, over HTTP with the real guards and pipeline:
@@ -761,6 +762,12 @@ async function addVolume(n: number) {
         VALUES ($1, $2, $3, 'prod', $4, $5, $6, 'active'), ($1, $2, $3, 'prod', $7, $6, $8, 'active') RETURNING id`,
         [w.volume, intf.id, path.id, legOf('extract'), source_instance, hub_instance, legOf('load'), target_instance]);
       await seedConnectionLink(runner, w.volume, connection, { interface_binding_id: extract.id });
+      // One job, or two that share an address and a pattern: the flow stays one row.
+      if (n % 3) await giveJob(runner, w.volume, extract.id, { name: `Pull ${n}`, source_addresses: 'sftp://out\nsftp://spare', integration_pattern: 'file' });
+      if (n % 3 === 2) {
+        await giveJob(runner, w.volume, extract.id, { name: `Check ${n}`, source_addresses: 'sftp://check\nsftp://out', target_addresses: '/in', integration_pattern: 'batch' });
+        await giveJob(runner, w.volume, extract.id, { name: `Tell ${n}`, integration_pattern: 'file' });
+      }
     }
     return { hub, hubInstance: hub_instance as string, connection };
   });
@@ -922,15 +929,10 @@ async function volume() {
   }
 }
 
-const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
-  'env_notes', 'integration_tool_application_id'];
-
 /** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */
 const BEFORE = {
   bindingRows: `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
-            b.created_at, b.updated_at, b.trigger_type, b.integration_pattern,
-            b.source_instance_id, b.target_instance_id,
-            ${TECHNICAL.map((field) => `${effectiveBindingValue(field as any)} AS ${field}`).join(', ')},
+            b.created_at, b.updated_at, b.status, b.source_instance_id, b.target_instance_id,
             p.name AS interface_instance_name, p.lifecycle AS interface_instance_lifecycle,
             i.lifecycle AS interface_lifecycle, i.integration_route_type AS route,
             i.source_application_id AS expected_source, i.target_application_id AS expected_target,
@@ -938,7 +940,6 @@ const BEFORE = {
             s.application_id AS source_application_id, t.application_id AS target_application_id,
             s.environment AS source_environment, t.environment AS target_environment,
             sa.name AS source_application_name, ta.name AS target_application_name,
-            tool.name AS integration_tool_application_name,
             sm.id IS NOT NULL AS source_middleware, tm.id IS NOT NULL AS target_middleware
        FROM interface_bindings b
        LEFT JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
@@ -949,7 +950,6 @@ const BEFORE = {
        LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
        LEFT JOIN applications sa ON sa.tenant_id = b.tenant_id AND sa.id = s.application_id
        LEFT JOIN applications ta ON ta.tenant_id = b.tenant_id AND ta.id = t.application_id
-       LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${effectiveBindingValue('integration_tool_application_id')}
        LEFT JOIN interface_middleware_applications sm ON sm.tenant_id = b.tenant_id
              AND sm.interface_id = b.interface_id AND sm.application_id = s.application_id
        LEFT JOIN interface_middleware_applications tm ON tm.tenant_id = b.tenant_id
@@ -998,14 +998,23 @@ const BEFORE = {
       ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
 };
 
+/** What the jobs of `b` hold for a field, in their order: each address line once, each pattern once (that of its leg without a job). */
+const jobsOf = `FROM interface_binding_jobs c JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+  WHERE c.tenant_id = b.tenant_id AND c.binding_id = b.id`;
+const addressesOf = (side: string) => `(SELECT string_agg(x.line, E'\\n' ORDER BY x.at) FROM (SELECT line, min(c.position * 1000 + n) AS at
+  FROM interface_binding_jobs c JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+  CROSS JOIN LATERAL regexp_split_to_table(j.${side}, E'\\n') WITH ORDINALITY s(line, n)
+  WHERE c.tenant_id = b.tenant_id AND c.binding_id = b.id GROUP BY line) x)`;
+const patternOf = `CASE WHEN EXISTS (SELECT 1 ${jobsOf}) THEN (SELECT string_agg(x.v, ', ' ORDER BY x.at) FROM (SELECT j.integration_pattern AS v, min(c.position) AS at
+  ${jobsOf} AND j.integration_pattern <> '' GROUP BY 1) x) ELSE nullif(${effectiveLegValue('integration_pattern')}, '') END`;
+
 /** The link rows of a connection and of an interface, as their SQL read them joined before (main fc6656afc). */
 const LINKS_BEFORE = {
   connection: `SELECT u.link_id, u.notes, u.interface_binding_id AS binding_id,
             u.interface_instance_id, p.name AS interface_instance_name, b.environment,
             b.status AS binding_status,
-            ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
-            ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
-            l.leg_type, ${effectiveLegValue('integration_pattern')} AS integration_pattern, l.order_index,
+            ${addressesOf('source_addresses')} AS source_endpoint, ${addressesOf('target_addresses')} AS target_endpoint,
+            l.leg_type, ${patternOf} AS integration_pattern, l.order_index,
             i.id AS interface_id, i.interface_reference, i.interface_id AS interface_code, i.name AS interface_name,
             i.lifecycle AS interface_lifecycle, i.criticality AS interface_criticality,
             i.data_class AS interface_data_class, i.contains_pii AS interface_contains_pii,
@@ -1073,14 +1082,11 @@ async function linksAsBefore(mg: EntityManager, tenantId: string, interfaceIds: 
   return rows;
 }
 
-/** The historical map shape, with the technical values of each usage. */
+/** The historical map shape, without the jobs of each usage, which the answer adds. */
 const mapBefore = (companies: boolean, ordered: boolean) => `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, l.leg_type, l.from_role,
          l.to_role, b.environment, b.source_instance_id, b.target_instance_id, si.application_id AS binding_source_application_id,
-         ti.application_id AS binding_target_application_id, b.integration_tool_application_id,
-         b.status AS binding_status, b.source_endpoint,
-         b.target_endpoint, b.trigger_details,
-         b.env_job_name, b.authentication_mode,
-         b.monitoring_url, b.env_notes,
+         ti.application_id AS binding_target_application_id,
+         b.status AS binding_status,
          i.interface_id AS interface_code, i.interface_reference, i.name AS interface_name, i.lifecycle AS interface_lifecycle,
          i.criticality AS interface_criticality, i.classification_incomplete, i.data_category, i.contains_pii, i.integration_route_type,
          i.source_application_id AS logical_source_application_id, i.target_application_id AS logical_target_application_id
@@ -1219,6 +1225,8 @@ async function rewrittenAsBefore(tenantId: string, person: Person) {
     const rows = await readBindingRows(mg, tenantId, all);
     assert.ok(rows.length > 0);
     const historical = await runner.query(BEFORE.bindingRows, [tenantId, all]);
+    // Their jobs come in one more read.
+    for (const row of rows) { assert.ok(Array.isArray(row.jobs)); delete (row as Partial<typeof row>).jobs; }
     const statuses = new Map<string, Set<string>>();
     for (const row of historical) {
       if (!statuses.has(row.interface_instance_id)) statuses.set(row.interface_instance_id, new Set());

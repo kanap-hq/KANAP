@@ -14,6 +14,7 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTen
 import { ApplicationConversionController } from '../application-conversion.controller';
 import { ApplicationConversionService } from '../application-conversion.service';
 import { asset, assign, member, one, services, type AuditEntry } from './technologies.fixtures';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Converting an application to a technology (lot C1) against a real database: the preview and the
@@ -91,14 +92,15 @@ async function iface(runner: QueryRunner, tenantId: string, source: string, targ
     [tenantId, ref, source, target]);
 }
 
-async function binding(runner: QueryRunner, tenantId: string, interfaceId: string, sourceInstance: string, targetInstance: string, tool: string | null = null) {
+async function binding(runner: QueryRunner, tenantId: string, interfaceId: string, sourceInstance: string, targetInstance: string, place: string | null = null) {
   const leg = await one(runner,
     `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
      VALUES ($1, $2, 'direct', 'source', 'target', 'event_based', 'rest_api_sync', 'json', 0) RETURNING id`, [tenantId, interfaceId]);
-  await runner.query(
-    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, integration_tool_application_id,
-       interface_instance_id) VALUES ($1, $2, $3, 'prod', $4, $5, $6, $7)`,
-    [tenantId, interfaceId, leg, sourceInstance, targetInstance, tool, await interfaceInstanceOf(runner, tenantId, interfaceId, 'prod')]);
+  const flow = await one(runner,
+    `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, interface_instance_id)
+     VALUES ($1, $2, $3, 'prod', $4, $5, $6) RETURNING id`,
+    [tenantId, interfaceId, leg, sourceInstance, targetInstance, await interfaceInstanceOf(runner, tenantId, interfaceId, 'prod')]);
+  if (place) await giveJob(runner, tenantId, flow, { runner_instance_id: place });
 }
 
 /**
@@ -460,9 +462,10 @@ async function testRefusals() {
     await runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [tenantId, between, middleware]);
     await refused(middleware, 'middleware');
 
+    // It only runs a job of the interface.
     const tool = await application(runner, tenantId, 'MuleSoft');
-    await binding(runner, tenantId, between, xi, yi, tool);
-    await refused(tool, 'integration_tool');
+    await binding(runner, tenantId, between, xi, yi, await instance(runner, tenantId, tool));
+    await refused(tool, 'interface_bindings');
 
     const suite = await application(runner, tenantId, 'Office');
     const component = await application(runner, tenantId, 'Word');

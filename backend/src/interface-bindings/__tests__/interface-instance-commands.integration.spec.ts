@@ -47,6 +47,8 @@ async function refused(runner: QueryRunner, tenantId: string, run: () => Promise
   return body;
 }
 
+/** The values of a flow whose only job is `name`. */
+const job = (name: string, values: object = {}) => ({ jobs: [{ name, ...values }] });
 const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string) =>
   ({ interface_leg_id, source_instance_id, target_instance_id });
 
@@ -97,15 +99,15 @@ async function creationNeedsABinding() {
     assert.equal(preview.requires_confirmation, false, 'a homogeneous private path needs no confirmation');
     assert.deepEqual(preview.creates, [{ table: 'interface_instances', id: 'new' }, { table: 'interface_bindings', id: 'new:0' }]);
     const sourceRef = randomUUID();
-    const path = await commands.apply(create([{ ...route.extract, env_notes: ' Nightly ' }]), actor, { ...opts, audit: { sourceRef } });
+    const path = await commands.apply(create([{ ...route.extract, jobs: [{ name: ' Nightly ' }] }]), actor, { ...opts, audit: { sourceRef } });
     assert.ok(path);
     assert.deepEqual([path.environment, path.lifecycle, path.name, path.covered_legs, path.total_legs], ['prod', 'proposed', null, 1, 2]);
-    assert.equal(path.usages[0].env_notes, 'Nightly');
+    assert.deepEqual(path.usages[0].jobs.map((job) => [job.name, job.roles]), [['Nightly', ['extract']]], 'a job of a source extracts');
     const history = await runner.query(
       `SELECT table_name, action, parent_table, parent_id, source_ref, user_id FROM audit_log
         WHERE tenant_id = $1 ORDER BY table_name`, [tenantId]);
     const entry = { action: 'create', parent_table: 'interfaces', parent_id: route.id, source_ref: sourceRef, user_id: actor.userId };
-    assert.deepEqual(history, [{ table_name: 'interface_bindings', ...entry }, { table_name: 'interface_instances', ...entry }]);
+    assert.deepEqual(history, ['interface_bindings', 'interface_instances', 'interface_jobs'].map((table_name) => ({ table_name, ...entry })));
   });
 }
 
@@ -118,7 +120,7 @@ async function twoProductions() {
       ({ operation: 'create_instance', interface_id: route.id, environment, name, bindings: [binding] });
     const north = await commands.apply(create('North', 'prod', route.extract), actor, opts);
     {
-      const south = await commands.apply(create('South', 'prod', { ...route.extract, env_job_name: 'South' }), actor, opts);
+      const south = await commands.apply(create('South', 'prod', { ...route.extract, ...job('South') }), actor, opts);
       await commands.apply(create('Group', 'qa', route.qaExtract), actor, opts);
       await refused(runner, tenantId, () => commands.apply({ operation: 'create_binding', interface_instance_id: north!.id, ...route.extract }, actor, opts),
         'INTERFACE_PATH_DUPLICATE_CELL');
@@ -190,9 +192,9 @@ async function partialPath() {
     const loadId = done!.usages.find((usage) => usage.interface_leg_id === load)!.id;
     const edit = (fields: object) => () => commands.apply({ operation: 'update_binding', interface_binding_id: loadId, ...fields }, actor, opts);
     await refused(runner, tenantId, edit({ source_instance_id: otherHubQa }), 'INTERFACE_PATH_CONTRADICTS_STEP');
-    await refused(runner, tenantId, edit({ environment: 'prod', env_notes: 'Hourly' }), 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS');
-    const edited = await edit({ env_notes: ' Hourly ' })();
-    assert.equal(edited?.usages.find((usage) => usage.id === loadId)?.env_notes, 'Hourly');
+    await refused(runner, tenantId, edit({ environment: 'prod', status: 'active' }), 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS');
+    const edited = await edit(job(' Hourly '))();
+    assert.deepEqual(edited?.usages.find((usage) => usage.id === loadId)?.jobs.map((row) => row.name), ['Hourly']);
   });
 }
 
@@ -373,7 +375,7 @@ async function storedAnomaly() {
     const extract = path!.usages[0].id;
     const move = (fields: object) => ({ operation: 'update_binding', interface_binding_id: extract, ...fields });
     await accepted({ operation: 'update_instance', interface_instance_id: path!.id, name: 'Night' });
-    await accepted(move({ env_notes: 'Hourly' }));
+    await accepted(move(job('Hourly')));
     assert.deepEqual((await commands.preview({ operation: 'delete_instance', interface_instance_id: path!.id }, actor, opts)).blockers, []);
     for (const [fields, code] of [[{ target_instance_id: relay }, 'INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED'], [{ source_instance_id: targetProd }, 'INTERFACE_PATH_WRONG_APPLICATION']] as const) {
       assert.deepEqual((await commands.preview(move(fields), actor, opts)).blockers.map((blocker) => blocker.code), [code]);
@@ -407,8 +409,8 @@ async function deploymentGone() {
       () => commands.apply({ operation: 'update_binding', interface_binding_id: kept, target_instance_id: lost }, actor, opts), 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND');
     assert.deepEqual(named.params, { binding: kept });
     const onOrphan = (fields: object) => () => commands.apply({ operation: 'update_binding', interface_binding_id: orphan, ...fields }, actor, opts);
-    const resent = await onOrphan({ target_instance_id: lost, env_notes: 'Resent' })();
-    assert.equal(resent?.usages.find((usage) => usage.id === orphan)?.env_notes, 'Resent', 'a stored end sent back unchanged stays unknown');
+    const resent = await onOrphan({ target_instance_id: lost, ...job('Resent') })();
+    assert.equal(resent?.usages.find((usage) => usage.id === orphan)?.jobs[0].name, 'Resent', 'a stored end sent back unchanged stays unknown');
     await refused(runner, tenantId, onOrphan({ source_instance_id: randomUUID() }), 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND');
     assert.equal((await commands.apply({ operation: 'delete_binding', interface_binding_id: orphan }, actor, opts))?.usage_count, 1);
   });
@@ -457,7 +459,7 @@ async function groupedCorrection() {
     assert.deepEqual(await refused(runner, tenantId, () => commands.apply(group([]), actor, opts), invalid.code), { ...invalid, params: { field: 'bindings' } });
     assert.deepEqual(await refused(runner, tenantId, () => commands.apply(group([relayTo(second)[0], relayTo(first)[0]]), actor, opts), invalid.code),
       { ...invalid, params: { field: 'bindings.1.interface_binding_id' } });
-    await refused(runner, tenantId, () => commands.apply(group([...relayTo(second), { interface_binding_id: other!.usages[0].id, env_notes: 'x' }]), actor, opts),
+    await refused(runner, tenantId, () => commands.apply(group([...relayTo(second), { interface_binding_id: other!.usages[0].id, ...job('x') }]), actor, opts),
       'INTERFACE_BINDING_NOT_FOUND');
     const preview = await commands.preview(group(relayTo(second)), actor, opts);
     assert.deepEqual([preview.blockers, preview.requires_confirmation], [[], false]);
@@ -475,7 +477,7 @@ async function groupedCorrection() {
     await refused(runner, tenantId, () => commands.apply(toQa, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     assert.equal((await commands.apply(toQa, actor, { ...opts, fingerprint: crossing.fingerprint }))?.used_environments.length, 2);
     const oneRef = randomUUID(), [noted, ...same] = relayTo(qaHub);
-    await commands.apply(group([{ ...noted, env_notes: 'Night' }, ...same]), actor, { ...opts, audit: { sourceRef: oneRef } });
+    await commands.apply(group([{ ...noted, status: 'active' }, ...same]), actor, { ...opts, audit: { sourceRef: oneRef } });
     const one = await runner.query('SELECT record_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [tenantId, oneRef]);
     assert.deepEqual(one, [{ record_id: noted.interface_binding_id }], 'one entry for the one binding changed');
   });
@@ -493,14 +495,15 @@ async function gapThenValue() {
     assert.deepEqual([preview.requires_confirmation, preview.gaps.created.length], [true, 1]);
     await refused(runner, tenantId, () => commands.apply(edit({ target_instance_id: whDev }), actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     await commands.apply(edit({ target_instance_id: whDev }), actor, { ...opts, fingerprint: preview.fingerprint });
-    const noted = await commands.apply(edit({ env_notes: 'Hourly' }), actor, opts);
-    assert.deepEqual([noted?.usages[0].env_notes, noted?.cross_environment], ['Hourly', true]);
+    const noted = await commands.apply(edit(job('Hourly')), actor, opts);
+    const [hourly] = noted!.usages[0].jobs;
+    assert.deepEqual([hourly.name, noted?.cross_environment], ['Hourly', true]);
     // Values already in place write nothing (`updated_at = now()` is fixed in the transaction: the history count decides).
     const stamp = () => runner.query(`SELECT updated_at, (SELECT count(*)::int FROM audit_log WHERE tenant_id = $1) AS n
       FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [tenantId, path!.usages[0].id]);
     const kept = await stamp();
-    await commands.apply(edit({ target_instance_id: whDev, env_notes: 'Hourly' }), actor, opts);
-    await commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings: [{ interface_binding_id: path!.usages[0].id, env_notes: 'Hourly' }] }, actor, opts);
+    await commands.apply(edit({ target_instance_id: whDev, ...job('Hourly') }), actor, opts);
+    await commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings: [{ interface_binding_id: path!.usages[0].id, jobs: [{ id: hourly.id }] }] }, actor, opts);
     assert.deepEqual(await stamp(), kept, 'no write, no history');
   });
 }
@@ -695,7 +698,7 @@ async function constantStatements() {
       await counted('preview', () => commands.preview(command, actor, opts));
       const path = await counted('create', () => commands.apply(command, actor, opts));
       assert.equal(path?.usage_count, n);
-      const bindings = path!.usages.map((usage) => ({ interface_binding_id: usage.id, env_notes: 'Hourly' }));
+      const bindings = path!.usages.map((usage) => ({ interface_binding_id: usage.id, ...job(`Hourly ${usage.id}`) }));
       await counted('update_bindings', () => commands.apply({ operation: 'update_bindings', interface_instance_id: path!.id, bindings }, actor, opts));
       await counted('restriction', () => commands.apply({ operation: 'update_instance', interface_instance_id: path!.id, company_ids: [company.id] }, actor, opts));
       const moved = await counted('reclassify preview', () => commands.preview(reclassify(path!.id, 'test'), actor, opts));
@@ -715,16 +718,14 @@ async function duplicatePath() {
       const bindings = [route.extract, { ...route.load, ...values }];
       return { operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: reverse ? bindings.reverse() : bindings };
     };
-    await runner.query("UPDATE interface_legs SET job_name = 'Extract' WHERE tenant_id = $1 AND id = $2", [tenantId, route.extract.interface_leg_id]);
-    const load = { source_endpoint: '/out', target_endpoint: '/files', env_job_name: 'Night' };
+    const night = { source_addresses: '/out', target_addresses: '/files' };
+    const load = job('Night', night);
     const create = (values: object) => commands.apply(command(values), actor, opts);
     const first = await create(load);
     const code = 'INTERFACE_INSTANCE_DUPLICATE_PATH';
-    const sameJob = { ...command(load), bindings: [{ ...route.extract, env_job_name: 'Extract' }, { ...route.load, ...load }] };
-    await refused(runner, tenantId, () => commands.apply(sameJob, actor, opts), code);
 
-    for (const values of [{}, load, { source_endpoint: '  /out ' }, { env_job_name: ' ' },
-      { status: 'proposed', env_notes: 'Different note', monitoring_url: 'https://monitor.example' }]) {
+    for (const values of [{}, load, job('Night', { source_addresses: '  /out ', target_addresses: '/files\n/files' }),
+      { status: 'proposed', ...job('Night', { ...night, notes: 'Different note', monitoring_url: 'https://monitor.example' }) }]) {
       const replay = { ...command(values, true), lifecycle: 'active', name: 'Another name', company_ids: [] };
       const seen = await commands.preview(replay, actor, opts);
       assert.deepEqual(seen.blockers.map((row) => [row.code, row.params]), [[code, { instance: 'new', twin: first!.id }]]);
@@ -734,8 +735,8 @@ async function duplicatePath() {
     }
     // Those that run the job of the first between the same addresses: a trigger left blank parts it from neither.
     const alike = [first!.id];
-    for (const change of [{ source_endpoint: '/other' }, { target_endpoint: '/other' }, { env_job_name: 'Day' }, { trigger_details: 'On request' }]) {
-      const values = { ...load, ...change };
+    for (const change of [{ source_addresses: '/other' }, { target_addresses: '/other' }, { name: 'Day' }, { trigger_details: 'On request' }]) {
+      const values = job('Night', { ...night, ...change });
       const made = (await create(values))!;
       if ('trigger_details' in change) alike.push(made.id);
       await refused(runner, tenantId, () => create(values), code);
@@ -744,12 +745,12 @@ async function duplicatePath() {
     const seen = await commands.preview(qa, actor, opts);
     const other = await commands.apply(qa, actor, { ...opts, fingerprint: seen.fingerprint });
     await refused(runner, tenantId, () => commands.apply(reclassify(other!.id, 'prod'), actor, opts), code);
-    const parallel = await create({ ...load, env_job_name: 'Parallel' });
+    const parallel = await create(job('Parallel', night));
     const usage = parallel!.usages.find((u) => u.interface_leg_id === route.load.interface_leg_id)!;
     for (const command of [
-      { operation: 'update_binding', interface_binding_id: usage.id, env_job_name: 'Night' },
+      { operation: 'update_binding', interface_binding_id: usage.id, ...load },
       { operation: 'update_bindings', interface_instance_id: parallel!.id,
-        bindings: [{ interface_binding_id: usage.id, env_job_name: null }] },
+        bindings: [{ interface_binding_id: usage.id, jobs: [] }] },
     ]) {
       const [blocker, ...others] = (await commands.preview(command, actor, opts)).blockers;
       assert.deepEqual([blocker.code, blocker.params.instance, others], [code, parallel!.id, []]);
@@ -757,11 +758,13 @@ async function duplicatePath() {
       if ('interface_binding_id' in command) assert.ok(alike.includes(String(blocker.params.twin)), 'an instance that has this job');
       await refused(runner, tenantId, () => commands.apply(command, actor, opts), code);
     }
-    await runner.query("UPDATE interface_legs SET job_name = 'Default' WHERE tenant_id = $1 AND id = $2", [tenantId, route.load.interface_leg_id]);
-    await refused(runner, tenantId, () => create({ source_endpoint: '/out' }), code);
     const connection = await seedConnection(runner, tenantId, 'Distinct route');
     const link = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: usage.id });
-    await commands.apply({ operation: 'update_binding', interface_binding_id: usage.id, env_job_name: 'Night' }, actor, opts);
+    const rename = { operation: 'update_binding', interface_binding_id: usage.id, ...load };
+    const seenRename = await commands.preview(rename, actor, opts);
+    assert.deepEqual([seenRename.requires_confirmation, seenRename.lost_jobs?.map((row) => row.name)], [true, ['Parallel']], 'the addresses of the job that goes');
+    await refused(runner, tenantId, () => commands.apply(rename, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    await commands.apply(rename, actor, { ...opts, fingerprint: seenRename.fingerprint });
     const { bindings } = services(runner.manager);
     await refused(runner, tenantId, () => underSavepoint(runner, () =>
       bindings.deleteConnectionLink(usage.id, link, actor.userId, opts)), code);
@@ -787,23 +790,24 @@ async function repeatedTransfer() {
     const [first] = path.usages;
     const add = (values: object) => ({ operation: 'create_binding', interface_instance_id: path.id, ...values });
     // No peer instance is needed. One name alone, or a value the drawing does not part, is no distinction.
-    for (const values of [{}, { env_job_name: 'Night' }, { target_endpoint: '/in' }]) {
+    for (const values of [{}, job('Night'), job('Night', { target_addresses: '/in' })]) {
       const seen = await commands.preview(add(transfer(target, values)), actor, opts);
       assert.deepEqual(seen.blockers.map((row) => [row.code, row.params]), [[code, {}]]);
       await refused(runner, tenantId, () => commands.apply(add(transfer(target, values)), actor, opts), code);
     }
-    await commands.apply({ operation: 'update_binding', interface_binding_id: first.id, env_job_name: 'Day' }, actor, opts);
-    const both = (await commands.apply(add(transfer(target, { env_job_name: 'Night' })), actor, opts))!;
+    await commands.apply({ operation: 'update_binding', interface_binding_id: first.id, ...job('Day') }, actor, opts);
+    const both = (await commands.apply(add(transfer(target, job('Night'))), actor, opts))!;
     assert.equal(both.usages.length, 2);
-    const night = both.usages.find((usage) => usage.env_job_name === 'Night')!;
-    for (const change of [{ env_job_name: null }, { env_job_name: 'Day' }]) {
+    const night = both.usages.find((usage) => usage.jobs[0]?.name === 'Night')!;
+    for (const change of [{ jobs: [] }, job('Day')]) {
       await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: night.id, ...change }, actor, opts), code);
     }
-    const moved = { operation: 'update_binding', interface_binding_id: night.id, target_instance_id: second, env_job_name: null };
+    const moved = { operation: 'update_binding', interface_binding_id: night.id, target_instance_id: second, jobs: [] };
     assert.equal((await commands.apply(moved, actor, opts))?.usages.length, 2);
     await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: night.id, target_instance_id: target }, actor, opts), code);
     // Two alike from before the rule: their other values, and their removal, stay possible.
-    await runner.query('UPDATE interface_bindings SET env_job_name = NULL, target_instance_id = $3 WHERE tenant_id = $1 AND interface_instance_id = $2', [tenantId, path.id, target]);
+    await runner.query('DELETE FROM interface_binding_jobs WHERE tenant_id = $1 AND binding_id = ANY($2::uuid[])', [tenantId, both.usages.map((usage) => usage.id)]);
+    await runner.query('UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND interface_instance_id = $2', [tenantId, path.id, target]);
     assert.ok(await commands.apply({ operation: 'update_binding', interface_binding_id: night.id, status: 'proposed' }, actor, opts));
     assert.equal((await commands.apply({ operation: 'delete_binding', interface_binding_id: night.id }, actor, opts))?.usages.length, 1);
 
@@ -812,9 +816,9 @@ async function repeatedTransfer() {
     const relayed = (await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] }, actor, opts))!;
     const again = (values: object) => ({ operation: 'create_binding', interface_instance_id: relayed.id, ...route.extract, status: 'active', ...values });
     await refused(runner, tenantId, () => commands.apply(again({}), actor, opts), code);
-    const pair = (await commands.apply(again({ env_job_name: 'Night' }), actor, opts))!;
-    const named = pair.usages.find((usage) => usage.env_job_name === 'Night')!;
-    await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: named.id, env_job_name: null }, actor, opts), code);
+    const pair = (await commands.apply(again(job('Night')), actor, opts))!;
+    const named = pair.usages.find((usage) => usage.jobs[0]?.name === 'Night')!;
+    await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: named.id, jobs: [] }, actor, opts), code);
   });
 }
 

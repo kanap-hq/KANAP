@@ -14,7 +14,7 @@ Navigate to **IT Landscape > Connections** to see your connection registry. To c
 
 You can fill them in any order. Nothing is saved until the name, the endpoints and a protocol are given. As soon as they are, Kadratis creates the connection with everything you entered and assigns its reference (`CONN-12`). The rest of the page opens, with the **Path** and **History** tabs.
 
-**Tip**: Connections can be linked to interface legs to show which infrastructure supports each application integration.
+**Tip**: Connections can be linked to interface flows to show which infrastructure supports each application integration.
 
 ### Creating or cancelling { #cancelling-a-creation }
 
@@ -24,7 +24,7 @@ While the connection is being created, its header shows **Create** and **Cancel*
 - When Kadratis refuses the connection, for example with the same asset on both sides, the message shows under the field concerned. The draft stays as it is
 - Once the connection is created, **Create** becomes **Done**. **Done** saves what you are still typing and takes you back to where you started
 - **Cancel** deletes the connection. If you changed it after it was created, a confirmation lists what will be deleted. You can cancel your own creation without the right to delete connections
-- Once another person has changed the connection, or an interface leg or a document is linked to it, **Cancel** is refused: delete the connection instead
+- Once another person has changed the connection, or an interface flow or a document is linked to it, **Cancel** is refused: delete the connection instead
 
 Leaving the connection another way (the menu, the back arrow) keeps it: it is complete.
 
@@ -102,7 +102,7 @@ Click any row to open the workspace. It has three tabs: **Overview**, **Path** a
 
 **Values no longer offered**: The lifecycle, the protocols, the entity at each end, and the function, the protocols and the entity of a hop list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the connections and hops that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. A new hop takes the protocols of the connection that are still offered.
 
-**Delete**, a trash icon in the header, deletes the connection after a confirmation (`infrastructure:member`). The confirmation counts the hops deleted with the connection, and the interface legs and interfaces it is unlinked from. The interfaces themselves stay.
+**Delete**, a trash icon in the header, deletes the connection after a confirmation (`infrastructure:member`). The confirmation counts the hops deleted with the connection, and the interface flows and interfaces it is unlinked from. The interfaces themselves stay.
 
 ### Overview
 
@@ -110,7 +110,7 @@ Click any row to open the workspace. It has three tabs: **Overview**, **Path** a
 - **Endpoints**: The source and the destination, or the servers of a multi-server connection. See [Connection types](#connection-types)
 - **Protocols**: One or more network protocols, from your Connection Types settings, with their typical ports
 - **Risk derivation**: In derived risk mode, the interfaces the risk comes from, with their criticality, data class and PII
-- **Linked interfaces** shows the interface, leg, instance, environment and both deployments of each leg linked. It marks deployments outside the instance environment. With Member access to Infrastructure, use **Link existing** to add a leg by instance and environment. Unlinking a leg here also requires Member access to Applications. Viewing these details requires read access to Applications.
+- **Linked interfaces** shows the interface, flow, instance, environment and both deployments of each flow linked. It marks deployments outside the instance environment. With Member access to Infrastructure, use **Link existing** to add a flow by instance and environment. Unlinking a flow here also requires Member access to Applications. Viewing these details requires read access to Applications.
 
 ### Path
 
@@ -130,7 +130,7 @@ Each hop has:
 **Risk mode**, in the properties panel:
 
   - **Manual**: You set criticality, data class and PII directly
-  - **Derived**: The values come from the linked interface legs. The fields are read-only and show the highest values across the linked interfaces
+  - **Derived**: The values come from the linked interface flows. The fields are read-only and show the highest values across the linked interfaces
 
 **Criticality** uses the levels of [Classifications and continuity](it-ops-settings.md#classifications-and-continuity). The default levels are Critical, High, Moderate and Low. **Data class** comes from your data classification settings.
 
@@ -140,5 +140,5 @@ Each hop has:
 
   - **Start with critical paths**: Document connections for your most important applications first, then work outward.
   - **Use Derived risk mode**: Let the system calculate criticality from the interfaces that use each connection. It saves effort and stays current as interfaces change.
-  - **Link to interfaces**: Connecting your infrastructure to interface legs gives you end-to-end traceability from application data flows down to network routes.
+  - **Link to interfaces**: Connecting your infrastructure to interface flows gives you end-to-end traceability from application data down to network routes.
   - **Document protocols accurately**: Good protocol data makes firewall rule reviews and security audits significantly easier.

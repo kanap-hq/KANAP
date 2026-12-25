@@ -869,7 +869,7 @@
       "middleware_application_ids": "Middleware-Anwendungen",
       "business_application_id": "Geschäftsanwendung",
       "middleware_application_id": "Middleware-Anwendung",
-      "leg_type": "Abschnittstyp",
+      "leg_type": "Flusstyp",
       "from_role": "Quellrolle",
       "to_role": "Zielrolle",
       "trigger_type": "Auslösertyp",
@@ -885,7 +885,7 @@
       "target_endpoint": "Zielendpunkt",
       "trigger_details": "Auslöserdetails",
       "env_job_name": "Jobname",
-      "config_leg_type": "Abschnittstyp der Konfiguration",
+      "config_leg_type": "Flusstyp der Konfiguration",
       "produced_format": "Ausgabeformat",
       "result_name": "Ergebnisname",
       "job_runner_instance_id": "Ausgeführt auf",
@@ -978,7 +978,7 @@
       "app_instance_role": "Rolle der Bereitstellung",
       "application_role": "Rolle der Anwendung",
       "applicationCategories": "Anwendungskategorien",
-      "applies_to_leg_id": "Gilt für Abschnitt",
+      "applies_to_leg_id": "Gilt für Fluss",
       "areas_of_expertise": "Fachgebiete",
       "audit_logging": "Audit-Protokollierung",
       "authentication": "Authentifizierung",
@@ -1081,7 +1081,7 @@
       "interfacePatterns": "Schnittstellenmuster",
       "interfaceProtocols": "Schnittstellenprotokolle",
       "interfaceTriggerTypes": "Auslöserarten der Schnittstellen",
-      "interface_leg_id": "Schnittstellenabschnitt",
+      "interface_leg_id": "Schnittstellenfluss",
       "ipAddressTypes": "IP-Adresstypen",
       "is_consolidation": "Konsolidierungskontenplan",
       "is_global_default": "Standard für alle Gesellschaften",
@@ -1319,7 +1319,13 @@
       "flow_inputs": "Beteiligte Eingänge",
       "flow_steps": "Transformationsschritte",
       "from_relay_id": "Sendende Middleware",
-      "to_relay_id": "Empfangende Middleware"
+      "to_relay_id": "Empfangende Middleware",
+      "runner_instance_id": "Ausgeführt auf",
+      "runner_asset_id": "Ausgeführt auf",
+      "source_addresses": "Quelladressen",
+      "target_addresses": "Zieladressen",
+      "jobs": "Jobs",
+      "message_name": "Nachricht"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1525,8 +1531,8 @@
           "removed": "Schlüsselbezeichner entfernt: {{label}}"
         },
         "interface_leg": {
-          "added": "Abschnitt hinzugefügt: {{label}}",
-          "removed": "Abschnitt entfernt: {{label}}"
+          "added": "Fluss hinzugefügt: {{label}}",
+          "removed": "Fluss entfernt: {{label}}"
         },
         "mapping_set": {
           "added": "Nachricht hinzugefügt: {{label}}",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Deckt {{label}} ab",
           "removed": "Deckt {{label}} nicht mehr ab"
+        },
+        "job_message": {
+          "added": "Nachricht verknüpft: {{label}}",
+          "removed": "Verknüpfung entfernt: {{label}}"
         }
       },
       "unnamed": {
@@ -1660,9 +1670,9 @@
         "owner": "ein Verantwortlicher",
         "vulnerability": "eine Schwachstelle",
         "sub_item": "ein Unterstandort",
-        "leg": "ein Abschnitt",
+        "leg": "ein Fluss",
         "set": "ein Satz",
-        "binding": "ein Abschnitt",
+        "binding": "ein Fluss",
         "person": "eine Person",
         "instance": "eine Umgebung",
         "assignment": "ein Server",
@@ -1728,9 +1738,9 @@
         "owner": "ein gelöschter Verantwortlicher",
         "vulnerability": "eine gelöschte Schwachstelle",
         "sub_item": "ein gelöschter Unterstandort",
-        "leg": "ein gelöschter Abschnitt",
+        "leg": "ein gelöschter Fluss",
         "set": "ein gelöschter Satz",
-        "binding": "ein gelöschter Abschnitt",
+        "binding": "ein gelöschter Fluss",
         "person": "eine gelöschte Person",
         "instance": "eine gelöschte Umgebung",
         "assignment": "ein gelöschter Server",
@@ -1757,16 +1767,16 @@
       "hardwareDeleted": "Hardware entfernt",
       "supportCreated": "Support hinzugefügt",
       "supportDeleted": "Support entfernt",
-      "segment": "Abschnitt {{index}}",
+      "segment": "Fluss {{index}}",
       "hop": "Hop {{index}}",
       "hopCreated": "Hop {{index}} hinzugefügt",
       "hopDeleted": "Hop {{index}} entfernt",
       "subItem": "Unterstandort {{name}}",
-      "binding": "Abschnitt {{environment}}",
-      "legCreated": "Abschnitt {{index}} hinzugefügt",
-      "legDeleted": "Abschnitt {{index}} entfernt",
-      "bindingCreated": "Abschnitt {{environment}} hinzugefügt",
-      "bindingDeleted": "Abschnitt {{environment}} entfernt",
+      "binding": "Fluss {{environment}}",
+      "legCreated": "Fluss {{index}} hinzugefügt",
+      "legDeleted": "Fluss {{index}} entfernt",
+      "bindingCreated": "Fluss {{environment}} hinzugefügt",
+      "bindingDeleted": "Fluss {{environment}} entfernt",
       "interfaceInstance": "Instanz {{name}}",
       "attachment": "Umgebung",
       "scopeOthers_one": "Vorgang an {{count}} weiteren Schnittstelle",
@@ -1816,7 +1826,10 @@
         "manual": "Budget manuell eingefroren",
         "redone": "Budget neu eingefroren"
       },
-      "deployment": "Bereitstellung {{deployment}}"
+      "deployment": "Bereitstellung {{deployment}}",
+      "interfaceJob": "Job {{name}}",
+      "interfaceJobCreated": "Job {{name}} hinzugefügt",
+      "interfaceJobDeleted": "Job {{name}} gelöscht"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -1948,7 +1961,7 @@
       "coa_templates": "CoA-Vorlagen",
       "companies": "Unternehmen",
       "company_metrics": "Unternehmenskennzahlen",
-      "connection_legs": "Verbindungsabschnitte",
+      "connection_legs": "Hops der Verbindungen",
       "connection_protocols": "Verbindungsprotokolle",
       "connection_servers": "Server von Verbindungen",
       "connections": "Verbindungen",
@@ -2006,8 +2019,8 @@
       "installation_feed_settings": "Externe Datenquellen der Installation",
       "interface_attachments": "Schnittstellenanhänge",
       "interface_binding_sources": "Quellen der Schnittstellenlieferungen",
-      "interface_instance_exclusions": "Ausgeschlossene Schnittstellenabschnitte",
-      "interface_bindings": "Abschnitte der Instanzen",
+      "interface_instance_exclusions": "Ausgeschlossene Schnittstellenflüsse",
+      "interface_bindings": "Flüsse der Instanzen",
       "interface_companies": "Unternehmen von Schnittstellen",
       "interface_connection_links": "Verbindungen der Schnittstellen",
       "interface_data_residency": "Datenresidenz von Schnittstellen",
@@ -2017,7 +2030,7 @@
       "interface_instances": "Schnittstelleninstanzen",
       "interface_key_identifiers": "Schlüsselkennungen von Schnittstellen",
       "interface_leg_contributions": "Deklarierte Eingänge der Schnittstellen",
-      "interface_legs": "Schnittstellenabschnitte",
+      "interface_legs": "Schnittstellenflüsse",
       "interface_links": "Schnittstellenlinks",
       "interface_mapping_fields": "Zuordnungsfelder von Schnittstellen",
       "interface_message_links": "Verknüpfungen der Schnittstellennachrichten",
@@ -2144,7 +2157,10 @@
       "portfolio_cost_items": "Erfasste Kosten",
       "portfolio_project_cost_baselines": "Projektbudgets",
       "portfolio_roadmap_versions": "Roadmap-Versionen",
-      "portfolio_roadmap_version_projects": "Projekte einer Roadmap-Version"
+      "portfolio_roadmap_version_projects": "Projekte einer Roadmap-Version",
+      "interface_jobs": "Jobs der Schnittstellen",
+      "interface_job_messages": "Nachrichten der Schnittstellen-Jobs",
+      "interface_binding_jobs": "Jobs der Schnittstellenflüsse"
     },
     "title": "Audit-Protokoll",
     "values": {

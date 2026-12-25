@@ -13,8 +13,11 @@ const [d1, d2, d3, d4, d5, d6, d7, d8, d9] = [31, 32, 33, 34, 35, 36, 37, 38, 39
 const [i1, i2, i7, l1, l2, l3, l4, l5] = [41, 42, 47, 51, 52, 53, 54, 55].map(id);
 const [d10, d11, i8] = [40, 49, 48].map(id);
 const [p1, p2, p3, p4, u1, u2, u3, x1, x2] = [81, 82, 83, 84, 91, 92, 93, 101, 102].map(id);
-const none = { source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
-  monitoring_url: null, env_notes: null, status: null, integration_tool_application_id: null };
+const [j1, j2, j3, s1] = [111, 112, 113, 121].map(id);
+const none = { status: null, jobs: [] as string[] };
+const job = (jobId: string, name: string, extra: object = {}): InterfaceFileState['jobs'][number] => ({ id: jobId, name, roles: [], runner_instance_id: null, runner_asset_id: null,
+  trigger_type: null, trigger_details: null, integration_pattern: null, data_format: null, authentication_mode: null, monitoring_url: null,
+  source_addresses: null, target_addresses: null, notes: null, updated_at: new Date(0), ...extra });
 const values = { trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json', job_name: null };
 const deployment = (dId: string, application_id: string, environment: string, name: string | null = null, company_ids: string[] = []) =>
   ({ id: dId, application_id, environment, name, company_ids });
@@ -55,9 +58,17 @@ const state: InterfaceFileState = {
   usages: [
     { id: u1, interface_instance_id: p1, interface_leg_id: l1, source_instance_id: d1, target_instance_id: d2, ...none, status: 'active' },
     { id: u2, interface_instance_id: p1, interface_leg_id: l2, source_instance_id: d2, target_instance_id: d3,
-      ...none, trigger_details: '-', env_notes: 'night', status: 'active' },
+      status: 'active', jobs: [j2, j1] },
     { id: u3, interface_instance_id: p4, interface_leg_id: l5, source_instance_id: d2, target_instance_id: d3, ...none, status: 'active' },
   ],
+  jobs: [
+    job(j1, 'Nightly', { runner_instance_id: d2, roles: ['extract', 'load'], trigger_details: '-', notes: 'night', source_addresses: 'sftp://a\nsftp://b' }),
+    job(j2, 'Push', { runner_asset_id: s1, data_format: 'json' }),
+    // No place: another row with this name is another job.
+    job(j3, 'Loose'),
+  ],
+  jobUses: [{ job_id: j1, interface_id: i1, reference: 'INT-1' }, { job_id: j1, interface_id: i2, reference: 'INT-2' }, { job_id: j2, interface_id: i1, reference: 'INT-1' }],
+  servers: [{ id: s1, reference: 'AST-9' }],
   links: [
     { id: x1, connection_id: k1, interface_binding_id: u2, notes: 'Primary' },
     { id: x2, connection_id: k2, interface_binding_id: u1, notes: null },
@@ -76,7 +87,9 @@ const stored: Record<string, Cells> = {
   u1: { row_type: 'usage', interface: 'INT-1', instance: p1, environment: 'prod', leg_type: 'extract', status: 'active',
     source_deployment: 'APP-1 prod', target_deployment: 'APP-2 prod', source_environment: 'prod', target_environment: 'prod' },
   u2: { row_type: 'usage', interface: 'INT-1', instance: p1, environment: 'prod', leg_type: 'load', source_deployment: 'APP-2 prod',
-    target_deployment: 'APP-3 prod', source_environment: 'prod', target_environment: 'prod', trigger_details: "'-", env_notes: 'night', status: 'active' },
+    target_deployment: 'APP-3 prod', source_environment: 'prod', target_environment: 'prod', status: 'active', jobs: `${j2}|${j1}` },
+  j1: { row_type: 'job', ref: j1, name: 'Nightly', runs_on: 'APP-2 prod', roles: 'extract|load', trigger_details: "'-", notes: 'night', source_addresses: 'sftp://a\nsftp://b' },
+  j2: { row_type: 'job', ref: j2, name: 'Push', runs_on: 'AST-9', data_format: 'json' },
   x1: { row_type: 'link', interface: 'INT-1', instance: p1, leg_type: 'load', connection: 'CONN-1', notes: 'Primary' },
   x2: { row_type: 'link', interface: 'INT-1', instance: p1, leg_type: 'extract', connection: 'CONN-2' },
 };
@@ -96,17 +109,19 @@ const edit = (name: string, change: Partial<Cells>): Cells => ({ ...stored[name]
 function unchanged() {
   const results = classify(...Object.values(stored));
   assert.deepEqual(outcomes(results), Object.values(stored).map(() => 'unchanged'));
-  assert.deepEqual(results.map((r) => r.handle), [i1, l1, l2, p1, u1, u2, x1, x2]);
+  assert.deepEqual(results.map((r) => r.handle), [i1, l1, l2, p1, u1, u2, j1, j2, x1, x2]);
   assert.deepEqual([results[0].ref, results.some((r) => r.matched)], ['INT-1', false]);
 }
 
 function updates() {
   const results = classify(edit('i1', { name: 'Orders v2', business_code: '-', data_category: 'reference' }), edit('l2', { job_name: 'nightly', data_format: 'xml' }),
     edit('u1', { status: 'retired', target_deployment: 'APP-2 prod/East:Brest' }), edit('p1', { name: 'Main', companies: 'COMP-3|COMP-1' }),
-    edit('u2', { env_notes: '-', trigger_details: '', integration_tool: 'APP-2' }));
+    edit('u2', { jobs: `${j1} | ${j2}` }), edit('j1', { notes: '-', trigger_details: '', runs_on: 'ast-9', roles: 'Load|transform', source_addresses: ' sftp://a \n\nsftp://a\nsftp://c' }));
   assert.deepEqual(outcomes(results), results.map(() => 'update'));
   assert.deepEqual(results.map((r) => r.fields), [['business_code', 'name', 'data_category'], ['data_format', 'job_name'], ['target_deployment', 'status'],
-    ['name', 'companies'], ['env_notes', 'integration_tool']]);
+    ['name', 'companies'], ['jobs'], ['runs_on', 'roles', 'source_addresses', 'notes']]);
+  assert.deepEqual([results[4].values, results[5].values], [{ jobs: `${j1}|${j2}` },
+    { runs_on: `server:${s1}`, roles: ['transform', 'load'], source_addresses: 'sftp://a\nsftp://c', notes: null }]);
   // What the load writes: the changed values, ids resolved, `-` as null.
   assert.deepEqual([results[0].values, results[3].values], [{ business_code: null, name: 'Orders v2', data_category: 'reference' }, { name: 'Main', companies: [c3, c1] }]);
   // No write changes the note of a stored link.
@@ -118,8 +133,17 @@ function updates() {
   assert.equal(one(edit('i1', { interface_type: '-' })), 'unchanged');
   assert.equal(one(edit('i1', { business_purpose: '-' })), 'error CSV_VALUE_CANNOT_BE_CLEARED business_purpose');
   // Blank keeps, a guarded dash is the value "-", `-` on a value already empty changes nothing.
-  assert.equal(one(edit('u2', { trigger_details: '', env_notes: '', source_endpoint: '-' })), 'unchanged');
-  assert.deepEqual(classify(edit('u2', { trigger_details: '-' }))[0].fields, ['trigger_details']);
+  assert.equal(one(edit('j1', { trigger_details: '', notes: '', target_addresses: '-' })), 'unchanged');
+  assert.deepEqual(classify(edit('j1', { trigger_details: '-' }))[0].fields, ['trigger_details']);
+  assert.deepEqual(classify(edit('u2', { jobs: '-' }))[0].values, { jobs: null });
+  assert.equal(one(edit('u2', { jobs: '' })), 'unchanged');
+}
+
+function newJobs() {
+  const row = (ref: string, extra = {}) => ({ row_type: 'job', ref, name: 'Import', ...extra });
+  assert.deepEqual(classify(row('#a'), row('#b')).map((r) => r.outcome), ['create', 'create'], 'a name without a place says nothing');
+  assert.deepEqual(classify(row('#a', { runs_on: 'APP-2 prod' }), row('#b', { runs_on: 'APP-2 prod' })).map((r) => r.error?.code),
+    ['INTERFACE_FILE_DUPLICATE_ROW', 'INTERFACE_FILE_DUPLICATE_ROW']);
 }
 
 function creations() {
@@ -156,7 +180,7 @@ function takeovers() {
   const results = classify(
     { ...stored.i1, ref: '' },
     { row_type: 'instance', ref: '#main', interface: 'IF-1', environment: 'prod' },
-    { row_type: 'usage', instance: '#main', leg_type: 'load', env_notes: 'night' },
+    { row_type: 'usage', instance: '#main', leg_type: 'load', status: 'active' },
   );
   assert.deepEqual(outcomes(results), ['unchanged', 'unchanged', 'unchanged']);
   assert.deepEqual(results.map((r) => r.matched), [true, true, false]);
@@ -165,6 +189,22 @@ function takeovers() {
     .map((r) => [r.outcome, r.matched, r.ref, r.fields]), [['update', true, 'INT-1', ['name']]]);
   assert.deepEqual(outcomes(classify(stored.i1, { row_type: 'interface', name: 'Orders', source_application: 'APP-1', target_application: 'APP-3' })),
     ['error INTERFACE_FILE_DUPLICATE_ROW', 'error INTERFACE_FILE_DUPLICATE_ROW']);
+}
+
+function jobs() {
+  // A name and a place already taken are that job, whatever the case; a name without a place is always a new one.
+  const results = classify({ row_type: 'job', ref: '#n', name: 'NIGHTLY', runs_on: 'APP-2 prod' }, { row_type: 'job', ref: '#l', name: 'Loose' },
+    { row_type: 'job', ref: '#o', name: 'Nightly', runs_on: 'APP-3 prod' }, edit('u1', { jobs: `#o|#n|${j3}` }));
+  assert.deepEqual(outcomes(results), ['update', 'create', 'create', 'update']);
+  assert.deepEqual([results[0].handle, results[0].matched, results[0].fields], [j1, true, ['name']]);
+  assert.deepEqual(results[3].values, { jobs: `${results[2].handle}|${j1}|${j3}` });
+  assert.deepEqual(outcomes(classify(edit('u1', { jobs: `${j1}|${j1}` }), { row_type: 'job', name: 'X', roles: 'read' }, { row_type: 'job', name: 'X', runs_on: 'AST-404' },
+    { row_type: 'job', runs_on: 'AST-9' }, edit('u2', { jobs: '#nobody' }), edit('u2', { jobs: id(998) }), edit('j1', { name: '-' }), edit('u2', { notes: 'x' }))), [
+    'error INTERFACE_FILE_VALUE_INVALID jobs', 'error INTERFACE_FILE_VALUE_INVALID roles', 'error INTERFACE_FILE_NOT_FOUND runs_on', 'error INTERFACE_FILE_VALUE_REQUIRED name',
+    'error INTERFACE_FILE_NOT_FOUND jobs', 'error INTERFACE_FILE_NOT_FOUND jobs', 'error CSV_VALUE_CANNOT_BE_CLEARED name', 'error INTERFACE_FILE_COLUMN_NOT_ALLOWED notes']);
+  // Without Infrastructure, a server is refused alike, known or not.
+  const hidden = classifyIn({ ...state, servers: [], linksReadable: false }, [stored.j2, { row_type: 'job', name: 'X', runs_on: 'AST-404' }]);
+  assert.deepEqual(outcomes(hidden), Array(2).fill('error INTERFACE_FILE_LINK_RIGHT_REQUIRED runs_on'));
 }
 
 function ambiguities() {
@@ -317,8 +357,8 @@ function manyDuplicates() {
 }
 
 for (const [name, test] of [['interface codes', interfaceCodes], ['usages without instance', usagesWithoutInstance], ['answer', answer],
-  ['links withheld', linksWithheld], ['many duplicates', manyDuplicates], ['unchanged', unchanged], ['updates', updates], ['creations', creations], ['takeovers', takeovers],
-  ['ambiguities', ambiguities], ['errors', errors], ['labels and duplicates', labelsAndDuplicates], ['instance left out', instanceLeftOut],
+  ['links withheld', linksWithheld], ['many duplicates', manyDuplicates], ['unchanged', unchanged], ['updates', updates], ['creations', creations], ['new jobs', newJobs], ['takeovers', takeovers],
+  ['jobs', jobs], ['ambiguities', ambiguities], ['errors', errors], ['labels and duplicates', labelsAndDuplicates], ['instance left out', instanceLeftOut],
   ['never changed by the file', neverChanged]] as const) {
   test();
   console.log(`ok - ${name}`);

@@ -11,7 +11,6 @@ import type { InterfaceInstance } from './interface-instance.entity';
 import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import type { InterfaceMappingSet } from './interface-mapping-set.entity';
-import { treatmentOutput } from './interface-treatment';
 import { anyTrue, continuity, type EffectiveBinding } from './interface-usage-read';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
 
@@ -63,7 +62,7 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
       const ends = [...new Map(own.flatMap((u) => [u.source_deployment, u.target_deployment]).flatMap((d) => (d ? [[d.id, d] as const] : []))).values()];
       // A deployment next to another one of its application says nothing of the whole instance.
       const deployments = shortest(ends.filter((d) => ends.every((other) => other === d || other.application_id !== d.application_id)).map((d) => d.name));
-      const jobs = shortest(own.map((u) => u.env_job_name)).filter((job) => !job.includes('/'));
+      const jobs = shortest(own.flatMap((u) => u.jobs.map((job) => job.name))).filter((job) => !job.includes('/'));
       const hints = [...(company ? [company] : []), ...deployments, ...jobs];
       const keys = new Set([...hints, p.name ?? ''].map((s) => s.trim().toLowerCase()));
       for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -151,7 +150,6 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       for (const code of issues) anomalies.push({ code, id: binding.id });
       return {
         ...binding, anomalies: [...issues], effective_status: status,
-        ...treatmentOutput(binding, leg),
         links: links ? links.get(binding.id) ?? [] : null,
       };
     });

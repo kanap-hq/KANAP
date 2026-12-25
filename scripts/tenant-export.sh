@@ -212,6 +212,7 @@ TENANT_TABLES=(
   integrated_document_bindings
   integrated_document_slot_settings
   interface_attachments
+  interface_binding_jobs
   interface_bindings
   interface_binding_sources
   interface_companies
@@ -222,6 +223,8 @@ TENANT_TABLES=(
   interface_instance_companies
   interface_instance_exclusions
   interface_instances
+  interface_job_messages
+  interface_jobs
   interface_key_identifiers
   interface_leg_contributions
   interface_legs

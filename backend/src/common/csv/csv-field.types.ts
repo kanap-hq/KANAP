@@ -4,6 +4,7 @@ import type { ExportFileFormat } from '../xlsx/format';
 import type { ImportNameMatch, ImportProposals, ImportRefusedProposal } from '../name-matching';
 import type { ImportLookalikeChoice, ImportLookalikes } from './csv-lookalikes';
 import type { ImportUpdate } from '../csv-sheet/master-data';
+import type { ImportFieldChange } from '../csv-sheet/import-changes';
 /**
  * CSV Field Type Definitions
  *
@@ -195,6 +196,8 @@ export interface CsvEntityConfig {
    * null when its family has none) and its name, from the stored record.
    */
   recordLabel?: (entity: any) => { ref: string | null; name: string };
+  /** Writes the names of the codes an entity's copy holds, in the file's language, as the export does: for the changes the result lists. */
+  labelsIn?: (copy: any, context: CsvImportContext) => Promise<void>;
   /** Hook called before import commit */
   beforeCommit?: (entities: any[], context: CsvImportContext) => Promise<void>;
   /** Hook called after import commit, with each written row and the entity it saved (`id` set). */
@@ -443,6 +446,10 @@ export interface CsvImportRow {
   unchanged?: boolean;
   /** Stored values the config's hooks clear on this row (`noteCleared`), counted in the result's `cleared`. */
   clearedByConfig?: number;
+  /** The values as the commit stores them, when `sameAsStored` settles names into codes: what the listed changes compare. */
+  compared?: Record<string, any>;
+  /** The changes the config's hooks tell (`noteChange`): what is stored elsewhere than in the record's columns. */
+  changes?: ImportFieldChange[];
   /**
    * A row the config left out (`settleRows`, a row that looks like a stored record): not read, not
    * written, no error of its own; counted as skipped. It carries only the config's own warnings, and

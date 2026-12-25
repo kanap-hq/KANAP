@@ -6,6 +6,7 @@ import api from '../../../../api';
 import { interfaceAccessMeta } from '../../../../auth/useInterfaceQuery';
 import OptionWithHint from '../../../../components/fields/OptionWithHint';
 import { PropertyRow } from '../../../../components/design';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
 import useDebouncedValue from '../../../../hooks/useDebouncedValue';
 import { LOOKUP_DEBOUNCE_MS, narrowToText } from '../../../../hooks/useLookupPicker';
 import { drawerAutocompleteListboxSx } from '../../../../theme/formSx';
@@ -74,8 +75,10 @@ export default function RunnerSelect({ value, own, environment, withheld, disabl
         slotProps={{ popper: { placement: 'bottom-start', style: { width: 'max-content', minWidth: 240, maxWidth: 'min(420px, 90vw)' } }, paper: { sx: { border: '1px solid', borderColor: 'kanap.border.default' } } }}
         renderOption={(props, row) => <OptionWithHint key={row.id} optionProps={props} label={row.name} />}
         renderInput={(params) => (
-          <TextField {...params} variant="standard" placeholder={t(withheld ? form + 'runnerHidden' : disabled ? editor + 'unknown' : form + 'runnerPlaceholder')}
-            inputProps={{ ...params.inputProps, 'aria-label': label }} />
+          <TextTooltip cutOnly title={open ? null : value?.name} sx={{ display: 'block', width: '100%' }}>
+            <TextField {...params} variant="standard" placeholder={t(withheld ? form + 'runnerHidden' : disabled ? editor + 'unknown' : form + 'runnerPlaceholder')}
+              inputProps={{ ...params.inputProps, 'aria-label': label }} />
+          </TextTooltip>
         )}
       />
     </PropertyRow>

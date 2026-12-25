@@ -162,6 +162,10 @@ export const TENANT_PURGE_TABLES = [
   'interface_dependencies',
   'interface_companies',
   'interface_owners',
+  // The last link of a job deletes it: its links go first, then what is left of the jobs.
+  'interface_job_messages',
+  'interface_binding_jobs',
+  'interface_jobs',
   'interface_message_links',
   'interface_mapping_fields',
   'interface_mapping_rules',

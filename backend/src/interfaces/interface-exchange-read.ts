@@ -13,7 +13,7 @@ import { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import { InterfaceMappingSet } from './interface-mapping-set.entity';
 import { readDeclaredMiddleware } from './interface-middleware';
-import { withholdServer } from './interface-treatment';
+import { withholdServer } from './interface-jobs';
 import { readEffectiveBindings, readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
 
@@ -51,7 +51,7 @@ export async function readInterfaceExchanges(
     ...await readDeliveryRoutes(mg, tenantId, ids),
     fields: await readFieldReferences(mg, tenantId, ids),
     choices: await readBindingSources(mg, tenantId, ids),
-    legs, bindings: bindings.map((b) => withholdServer(b, access.infrastructure)), links, lifecycle_codes: new Set(catalog.lifecycleStates.map((state) => state.code)),
+    legs, bindings: bindings.map((b) => ({ ...b, jobs: b.jobs.map((job) => withholdServer(job, access.infrastructure)) })), links, lifecycle_codes: new Set(catalog.lifecycleStates.map((state) => state.code)),
     instances: await mg.find(InterfaceInstance, { where, select: ['id', 'interface_id', 'environment', 'name', 'lifecycle'] }),
     companies, company_names: new Map(names.map((c) => [c.id, c.name])),
     mapping_sets: await mg.find(InterfaceMappingSet, { where }),

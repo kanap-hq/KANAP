@@ -244,7 +244,7 @@ describe('CostsTab', () => {
     for (const nature of ['opex', 'capex']) {
       const link = screen.getByRole('link', { name: 'ops:budget.' + nature });
       expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('href', '/ops/budget/new?nature=' + nature);
+      expect(link).toHaveAttribute('href', `/ops/budget/new?nature=${nature}&link=project-costs%3Arec-1`);
     }
     fireEvent.change(screen.getByPlaceholderText('common:selects.searchBudgetLines'), { target: { value: 'absent' } });
     expect(await screen.findByText(/filters.noResults/)).toBeInTheDocument();

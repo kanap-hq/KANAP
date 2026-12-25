@@ -81,7 +81,7 @@ Bascule la visibilité des connexions multi-serveurs (connexions impliquant plus
 
 ### Afficher les couches de connexion
 
-Lorsque activé (par défaut), chaque leg d'une connexion multi-leg est rendu comme sa propre arête, vous permettant de voir comment elle est routée à travers les points intermédiaires. Lorsque désactivé, les connexions sont rendues comme de simples arêtes source-vers-destination.
+Lorsque activé (par défaut), chaque saut d'une connexion à plusieurs sauts est rendu comme sa propre arête, vous permettant de voir comment elle est routée à travers les points intermédiaires. Lorsque désactivé, les connexions sont rendues comme de simples arêtes source-vers-destination.
 
 ### Placement par rôle
 
@@ -137,7 +137,7 @@ Cliquez sur une connexion pour mettre en évidence tout son trajet, d'une extré
 - **Objet**, **Protocoles**, **Ports usuels**, **Criticité**
 - **Topologie** : Serveur à serveur ou Multi-serveur
 - Bouton **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
-- La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le tronçon et l'instance. La carte propose deux actions.
+- La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le flux et l'instance. La carte propose deux actions.
   - Cliquer sur **Ouvrir l'interface** pour consulter l'interface
   - Cliquer sur **Voir dans la carte des interfaces** pour retrouver l'interface dans son contexte, dans l'environnement de son instance
 
@@ -193,7 +193,7 @@ Les changements de niveau prennent effet au prochain chargement des données de 
 - **Partez des applications** : Choisissez une application dans **Applications** pour voir ses connexions sans connaître les noms de ses serveurs.
 - **Suivez une connexion** : Sélectionnez une connexion pour faire ressortir tout son trajet, puis copiez l'adresse pour la partager.
 - **Exportez pour la documentation d'architecture** : SVG produit des diagrammes réseau vectoriels adaptés à la documentation ; PNG produit une image matricielle haute résolution.
-- **Activez les couches pour le dépannage** : Activez **Afficher les couches de connexion** pour voir exactement comment les connexions multi-leg sont routées dans votre infrastructure.
+- **Activez les couches pour le dépannage** : Activez **Afficher les couches de connexion** pour voir exactement comment les connexions à plusieurs sauts sont routées dans votre infrastructure.
 - **Utilisez les niveaux de rôles pour les vues d'architecture** : Gardez **Placement par rôle** activé lors de la présentation de diagrammes d'architecture en couches.
 - **Recoupez avec la Carte des interfaces** : Utilisez **Voir dans la carte des interfaces** dans le panneau des interfaces associées pour voir quelles interfaces métier dépendent d'une connexion d'infrastructure donnée.
 - **Alignez et gelez avant d'exporter** : Après avoir positionné les nœuds, gelez la disposition et utilisez **Aligner sur la grille** pour produire la sortie la plus propre.

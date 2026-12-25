@@ -1214,7 +1214,7 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
  * The interface write tools need Applications member. The MCP server remains read-only.
  */
 async function testInterfaceToolRights() {
-  for (const toolName of ['change_interface_instances', 'change_interface_route']) await interfaceToolRights(toolName);
+  for (const toolName of ['change_interface_instances', 'change_interface_jobs', 'change_interface_route']) await interfaceToolRights(toolName);
 }
 
 async function interfaceToolRights(toolName: string) {

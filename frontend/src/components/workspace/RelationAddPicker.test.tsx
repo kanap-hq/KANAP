@@ -82,6 +82,29 @@ describe('RelationAddPicker', () => {
     expect(onChoose).toHaveBeenCalledWith('Mongo');
   });
 
+  it('closes when the one record there was to add was created from the empty list and linked meanwhile', async () => {
+    let rows: RelationOption[] = [];
+    const onClose = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const anchor = document.createElement('button');
+    document.body.appendChild(anchor);
+    const picker = (linked: string[]) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={client}>
+          <RelationAddPicker anchorEl={anchor} searchKey="empty" search={async () => rows} excludeIds={new Set(linked)} emptyList={<span>No line yet</span>}
+            placeholder="Search" ariaLabel="Search" onPick={vi.fn()} onClose={onClose} />
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+    const { rerender } = render(picker([]));
+    expect(await screen.findByText('No line yet')).toBeInTheDocument();
+    rows = [{ id: 'l1', label: 'Monitoring' }];
+    await act(async () => { await client.invalidateQueries(); });
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(picker(['l1']));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it('leaves the action row out when its label says so', async () => {
     renderPicker({ action: { label: () => null, onChoose: vi.fn() } });
     await waitFor(() => expect(optionTexts()).toEqual(['TECH-1PostgreSQL', 'TECH-2Redis']));

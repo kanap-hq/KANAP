@@ -31,6 +31,7 @@ import {
   rowProblemErrors,
   storedRecordValues,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import {
@@ -1222,7 +1223,8 @@ export class AccountsService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: rowOf.get(fileItem)!.line, ref: null, name: `${existing.account_number} ${existing.account_name}` });
+        updates.push({ row: rowOf.get(fileItem)!.line, ref: null, name: `${existing.account_number} ${existing.account_name}`,
+          changes: rowChanges(rowOf.get(fileItem)!, existing, item, readLanguage, { untold: ['status', 'nature', 'expected_units', 'quantity_price_expected'] }) });
       }
       toWrite.push(item);
     }

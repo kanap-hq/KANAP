@@ -34,25 +34,25 @@ const FIELDS: Array<[InterfaceRouteField, string]> = [['route', 'integration_rou
   ['target', 'target_application_id'], ['middleware', 'middleware_application_ids']];
 /** Rows a card or a refusal names; the rest are counted. */
 const NAMED = 20;
-const WAY_OUT = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, '
+const WAY_OUT = 'Change or remove what blocks first (a flow of an instance with change_interface_instances, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 const RULE = z.object({
   rule: z.string().trim().min(1).describe('The mapping rule, by its title.'),
-  leg: z.enum(LEG_TYPES).optional().describe('Its leg today, only when two rules of the interface share the title.'),
-  to: z.enum(CHOICES).describe('A leg of the new route it moves to, or remove.'),
+  leg: z.enum(LEG_TYPES).optional().describe('The type of its flow today, only when two rules of the interface share the title.'),
+  to: z.enum(CHOICES).describe('A flow of the new route it moves to, or remove.'),
 }).strict();
 
 export const ChangeInterfaceRouteInputSchema = z.object({
   interface: z.string().trim().min(1).describe('The interface: its INT-n reference or its exact name.'),
-  route_type: z.enum(ROUTE_TYPES).optional().describe('The new route type. A new type replaces the legs and removes every instance, binding and network link.'),
+  route_type: z.enum(ROUTE_TYPES).optional().describe('The new route type. A new type replaces the flows and removes every instance, binding and network link.'),
   source: z.string().trim().min(1).optional().describe('The new source application: its APP-n reference or exact name.'),
   target: z.string().trim().min(1).optional().describe('The new target application: its APP-n reference or exact name.'),
   middleware: z.array(z.string().trim().min(1)).max(20).optional()
     .describe('The middleware applications, all of them (APP-n references or exact names): replaces the list; an empty list removes them. '
       + 'A via_middleware route only: a new direct route removes them.'),
   mapping_rules: z.array(RULE).max(200).optional()
-    .describe('With a new route type only: for each mapping rule limited to a leg the new route removes, where it goes, as the person chooses.'),
+    .describe('With a new route type only: for each mapping rule limited to a flow the new route removes, where it goes, as the person chooses.'),
   other_rules: z.enum(CHOICES).optional()
     .describe('With a new route type only, when the person gives one choice for every mapping rule not named in mapping_rules.'),
 }).strict();
@@ -88,7 +88,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     source: 'APP-n reference or exact name.',
     target: 'APP-n reference or exact name.',
     middleware: 'All the middleware applications (APP-n or exact names); an empty list removes them; none with a direct route.',
-    mapping_rules: 'New route type only: rule (title), leg (its leg today, when two share the title), to (a leg of the new route, or remove).',
+    mapping_rules: 'New route type only: rule (title), leg (its flow today, when two share the title), to (a flow of the new route, or remove).',
     other_rules: 'New route type only: one choice for every rule not named.',
   };
   readonly businessResource = 'applications';
@@ -98,9 +98,9 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     reversible: false,
     prompt_hint: 'Use `change_interface_route` to change the route type, the source, the target or the middleware applications of an interface ("passe '
       + 'INT-4 en direct", "la cible de INT-4 devient APP-7", "ajoute Hub comme middleware de INT-4"): the interface by its INT-n reference, each '
-      + 'application by its APP-n reference or exact name, the middleware as the whole new list. A new route type replaces the legs and removes every '
-      + 'instance, binding and network link of the interface: the card says so. Each mapping rule limited to a removed leg then needs the '
-      + 'person\'s choice, a leg of the new route or its removal (mapping_rules); without it the tool lists the rules to ask about. Never choose for '
+      + 'application by its APP-n reference or exact name, the middleware as the whole new list. A new route type replaces the flows and removes every '
+      + 'instance, binding and network link of the interface: the card says so. Each mapping rule limited to a removed flow then needs the '
+      + 'person\'s choice, a flow of the new route or its removal (mapping_rules); without it the tool lists the rules to ask about. Never choose for '
       + 'the person, never ask for an id. The preview cannot be undone.',
   };
 
@@ -163,7 +163,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     }
     const route = command.integration_route_type as RouteType | undefined;
     if (!route && (input.mapping_rules?.length || input.other_rules)) {
-      throw new BadRequestException('Mapping rules move only with a new route type, which replaces the legs; nothing was prepared.');
+      throw new BadRequestException('Mapping rules move only with a new route type, which replaces the flows; nothing was prepared.');
     }
     // A blocker names the binding, the shared leg, the instance and a company (with the right on companies) as this person reads them.
     const bound = await readBindings(context, intf.id, rights);
@@ -175,7 +175,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS.en[end.environment] ?? end.environment, 'en')}`;
     const endOf = (key: string) => {
       const row = bound.rows.find((item) => item.id === key);
-      return row ? { step: `${row.leg} leg${title(row.instance) ? ` of the instance ${title(row.instance)}` : ''}`, source: label(row.source), target: label(row.target) } : null;
+      return row ? { step: `${row.leg} flow${title(row.instance) ? ` of the instance ${title(row.instance)}` : ''}`, source: label(row.source), target: label(row.target) } : null;
     };
     const say = (blocker: InterfaceChangeBlocker) => {
       const params: Record<string, unknown> = blocker.params ?? {};
@@ -185,14 +185,14 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       const instance = typeof params.interface_instance === 'string' ? title(params.interface_instance) : null;
       if (instance) return interfaceBlockerSentence(blocker, { step: `Instance ${instance}`, source: '', target: '' });
       const leg = typeof params.leg === 'string' && !params.binding ? legs.get(params.leg) : undefined;
-      if (leg) return interfaceBlockerSentence(blocker, { step: `${leg.leg_type} leg`, source: '', target: '' });
+      if (leg) return interfaceBlockerSentence(blocker, { step: `${leg.leg_type} flow`, source: '', target: '' });
       return null;
     };
     const words = { say, way: WAY_OUT };
     let preview = await previewInterfaceChange<InterfaceRouteChangePreview>(this.changes, reader, context, command, endOf, words);
     if (route) {
       const rules = await this.readRules(context, preview, legs);
-      if (!rules.length && input.mapping_rules?.length) throw new BadRequestException(`${intf.label} has no mapping rule limited to a leg: nothing to place; nothing was prepared.`);
+      if (!rules.length && input.mapping_rules?.length) throw new BadRequestException(`${intf.label} has no mapping rule limited to a flow: nothing to place; nothing was prepared.`);
       const moved = Object.entries(choose(rules, input, route, intf.label)).filter(([, to]) => to !== 'remove').sort(([a], [b]) => (a < b ? -1 : 1));
       if (moved.length) {
         command.mapping_rule_legs = Object.fromEntries(moved);
@@ -386,10 +386,10 @@ async function readBindings(context: AiExecutionContextWithManager, interfaceId:
  */
 function choose(rules: Rule[], input: Input, route: RouteType, intf: string): Record<string, string> {
   const legs = ROUTE_LEGS[route];
-  const listed = (rows: Rule[]) => [...rows.slice(0, NAMED).map((rule) => `${rule.title ? `"${rule.title}"` : 'a rule without a title'} (${rule.leg} leg)`),
+  const listed = (rows: Rule[]) => [...rows.slice(0, NAMED).map((rule) => `${rule.title ? `"${rule.title}"` : 'a rule without a title'} (${rule.leg} flow)`),
     ...(rows.length > NAMED ? [`and ${rows.length - NAMED} more`] : [])].join(', ');
   const allowed = (to: string) => {
-    if (to !== 'remove' && !legs.includes(to)) throw new BadRequestException(`The new route has no ${to} leg: its legs are ${legs.join(', ')}; or remove the rule.`);
+    if (to !== 'remove' && !legs.includes(to)) throw new BadRequestException(`The new route has no ${to} flow: its flows are ${legs.join(', ')}; or remove the rule.`);
     return to;
   };
   const choices: Record<string, string> = {};
@@ -399,13 +399,13 @@ function choose(rules: Rule[], input: Input, route: RouteType, intf: string): Re
     const exact = found.filter((rule) => rule.title.trim() === said.rule.trim());
     if (found.length > 1 && exact.length === 1) found = exact;
     if (!found.length) {
-      throw new BadRequestException(`No mapping rule titled "${said.rule}"${said.leg ? ` on the ${said.leg} leg` : ''} among those the new route type removes or moves: `
+      throw new BadRequestException(`No mapping rule titled "${said.rule}"${said.leg ? ` on the ${said.leg} flow` : ''} among those the new route type removes or moves: `
         + `${listed(rules)}.`);
     }
     if (found.length > 1) {
       throw new BadRequestException(new Set(found.map((rule) => rule.leg)).size > 1
-        ? `${found.length} mapping rules are titled "${said.rule}": ${listed(found)}. Name the leg of each (leg); nothing was prepared.`
-        : `${found.length} mapping rules of one leg are titled "${said.rule}", which only the Mappings tab of the interface tells apart: rename one there; nothing was prepared.`);
+        ? `${found.length} mapping rules are titled "${said.rule}": ${listed(found)}. Name the flow of each (leg); nothing was prepared.`
+        : `${found.length} mapping rules of one flow are titled "${said.rule}", which only the Mappings tab of the interface tells apart: rename one there; nothing was prepared.`);
     }
     const to = allowed(said.to);
     if (choices[found[0].id] && choices[found[0].id] !== to) throw new BadRequestException(`The mapping rule "${found[0].title}" is given two choices; nothing was prepared.`);
@@ -414,7 +414,7 @@ function choose(rules: Rule[], input: Input, route: RouteType, intf: string): Re
   if (input.other_rules) for (const rule of rules) choices[rule.id] ??= allowed(input.other_rules);
   const open = rules.filter((rule) => !choices[rule.id]);
   if (open.length) {
-    throw new BadRequestException(`The new route type replaces the legs of ${intf}: each mapping rule limited to one of them moves to a leg of the new route `
+    throw new BadRequestException(`The new route type replaces the flows of ${intf}: each mapping rule limited to one of them moves to a flow of the new route `
       + `(${legs.join(', ')}) or is removed, as the person chooses; nothing is removed by default. Ask the person, then give each one in mapping_rules: `
       + `${listed(open)}${open.some((rule) => !rule.title) ? '. A rule without a title cannot be named: give its choice with other_rules, '
         + 'which applies to every rule not named in mapping_rules' : ''}; nothing was prepared.`);

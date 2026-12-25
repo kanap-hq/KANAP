@@ -25,6 +25,7 @@ import {
   textCellError,
   withClearedEndOfValidity,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
@@ -403,7 +404,11 @@ export class CostCentersCsvService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: row.line, ref: null, name: `${row.existing.code} ${row.existing.name}` });
+        updates.push({ row: row.line, ref: null, name: `${row.existing.code} ${row.existing.name}`,
+          changes: rowChanges(row.raw, row.existing, row.values, language ?? 'en', {
+            columnOf: { parent_id: 'parent_code', company_id: 'company_name', owner_user_id: 'owner_email' },
+            untold: ['parent_id', 'company_id', 'owner_user_id', 'kind', 'status'],
+          }) });
       }
       toWrite.push(row);
     }

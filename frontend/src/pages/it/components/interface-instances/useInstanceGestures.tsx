@@ -12,6 +12,7 @@ import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironme
 import { ColumnAdd } from '../interface-flow/InterfaceDiagram';
 import AddDeploymentDialog from './AddDeploymentDialog';
 import AddInstanceDialog from './AddInstanceDialog';
+import JobDialog from './JobDialog';
 import RelayDialog from './RelayDialog';
 import TreatmentDialog from './TreatmentDialog';
 import { useTreatmentChange } from './useTreatmentChange';
@@ -20,11 +21,11 @@ import InstanceEditDialog from './InstanceEditDialog';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
 import { instanceLabel } from './labels';
-import { additions, form, instanceEnvironments, jobsOf, type Side } from './model';
+import { additions, form, instanceEnvironments, jobKey, jobsIn, jobsOf, type Side } from './model';
 import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
 /** The path refusals a binding written here may meet, in the screen's words. */
-const PATH_BLOCKERS: Record<string, string> = {
+export const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicatePath',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companiesOutOfScope',
   INTERFACE_INSTANCE_DUPLICATE_BINDING: 'duplicateTransfer',
@@ -34,7 +35,6 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'middlewareNotDeclared',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'legOutOfRoute',
   INTERFACE_PATH_FOREIGN_LEG: 'legOutOfRoute',
-  INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
 /** The box of a middleware: the outputs it draws together. */
@@ -55,8 +55,12 @@ function current(data: DiagramData, cell: Cell): Cell {
 function currentRelay(data: DiagramData, relay: Relay): Relay {
   const { instance, same } = newer(data, relay.instance);
   const outputs = relay.outputs.map(same);
-  const run = new Set(outputs.flatMap((output) => jobsOf(instance, output.id)));
-  const joined = instance.usages.filter((usage) => !outputs.includes(usage) && jobsOf(instance, usage.id).some((job) => run.has(job)));
+  const steps = (output: InstanceUsage) => jobsOf(instance, output.id);
+  const run = new Set(outputs.flatMap(steps));
+  // Steps held apart in the flow are drawn together when their jobs are the same.
+  const drawn = (output: InstanceUsage) => [output.source_deployment?.id, ...steps(output).map((step) => jobsIn(data, step).map(jobKey).join('\n\n'))].join('\n\n\n');
+  const alike = new Set(outputs.filter((output) => steps(output).some((step) => step.job_ids?.length)).map(drawn));
+  const joined = instance.usages.filter((usage) => !outputs.includes(usage) && (steps(usage).some((step) => run.has(step)) || alike.has(drawn(usage))));
   return { instance, outputs: [...outputs, ...joined] };
 }
 
@@ -76,7 +80,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const [relay, setRelay] = React.useState<Relay | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [taking, setTaking] = React.useState<{ instance: InterfaceInstanceRow; side: Side } | null>(null);
-  const [network, setNetwork] = React.useState(false);
+  const [job, setJob] = React.useState<string>();
   const queryClient = useQueryClient();
   const reread = React.useRef(onApplied);
   React.useEffect(() => { reread.current = onApplied; });
@@ -110,6 +114,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     if (!stale) return;
     setCell(null);
     setRelay(null);
+    setJob(undefined);
     notify({ message: t(`${base}.changedMeanwhile`), tone: 'info' });
   }, [stale, notify, t]);
 
@@ -138,14 +143,13 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     return <ColumnAdd label={t(form + (side === 'source' ? 'addSource' : 'addTarget'))} of={instanceLabel(t, row, instances)}
       onClick={() => setTaking({ instance: row, side })} />;
   };
-  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
+  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, job?: InstanceUsage[]) => {
     if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {
       if (canManage) void editor.submit(
         { operation: 'update_instance', interface_instance_id: instance.id }, [], [{ leg_id: leg.id, excluded: false }],
       );
       return;
     }
-    setNetwork(links);
     setCell({ instance, leg, usage, job });
   };
   /** Where the applications of the interface are deployed, and where the instance is. */
@@ -157,22 +161,24 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const tabAction = !!data?.legs.length && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
 
   const cellDialog = cell && data && (
-    <TreatmentDialog key={cell.usage?.id ?? cell.leg.id} data={data} onMapping={onMapping} onFlow={onFlow}
-      onOpen={(job) => { const leg = data.legs.find((row) => row.id === job.interface_leg_id); if (leg) openCell(cell.instance, leg, job); }} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
-      refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
+    <TreatmentDialog key={cell.usage?.id ?? cell.leg.id} data={data} onMapping={onMapping} onOpen={setJob}
+      cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
+      refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} />
   );
 
   const relayDialog = relay && data && (
     <RelayDialog key={relay.outputs[0].id} data={data} {...relay} readOnly={!canManage} onMapping={onMapping} onWrite={write} onFlow={onFlow}
-      onClose={() => setRelay(null)}
-      onOpen={(jobs) => {
-        const leg = data.legs.find((row) => row.id === jobs[0].interface_leg_id);
-        setRelay(null);
-        if (leg) openCell(relay.instance, leg, jobs[0], false, jobs.length > 1 ? jobs : undefined);
-      }} />
+      onClose={() => setRelay(null)} onOpen={setJob} refresh={() => void readAgain()} />
   );
 
-  const dialogs = !canManage ? <>{cellDialog}{relayDialog}</> : (
+  // Over the box it is opened from, which stays as it was. A job gone meanwhile closes its window.
+  const opened = job && data?.jobs.find((one) => one.id === job);
+  const jobDialog = data && opened && (
+    <JobDialog key={opened.id} data={data} job={opened} readOnly={!canManage} onWrite={write} onClose={() => setJob(undefined)}
+      onMapping={onMapping && ((id) => { setCell(null); setRelay(null); onMapping(id); })} />
+  );
+
+  const dialogs = !canManage ? <>{cellDialog}{relayDialog}{jobDialog}</> : (
     <>
       {adding && data && (
         <AddInstanceDialog data={data} saving={editor.saving} onSave={editor.submit} onClose={() => setAdding(false)} />
@@ -182,6 +188,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       )}
       {cellDialog}
       {relayDialog}
+      {jobDialog}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
           environments={environments(editing.environment)} companies={companies} group={data?.group_company_ids} saving={editor.saving} onSave={save} onClose={() => setEditing(null)} />

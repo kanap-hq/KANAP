@@ -243,10 +243,12 @@
       "sub_teams_other": "{{count}} sous-équipes",
       "contributors_one": "{{count}} contributeur",
       "contributors_other": "{{count}} contributeurs",
-      "interface_bindings_one": "{{count}} tronçon d'interface",
-      "interface_bindings_other": "{{count}} tronçons d'interface",
+      "interface_bindings_one": "{{count}} flux d'interface",
+      "interface_bindings_other": "{{count}} flux d'interface",
       "interface_jobs_one": "{{count}} interface dont un job s'exécute dessus",
       "interface_jobs_other": "{{count}} interfaces dont des jobs s'exécutent dessus",
+      "jobs_one": "{{count}} job",
+      "jobs_other": "{{count}} jobs",
       "server_assignments_one": "{{count}} serveur",
       "server_assignments_other": "{{count}} serveurs",
       "business_processes_one": "{{count}} processus métier",
@@ -1256,8 +1258,8 @@
       "documents_other": "{{count}} documents",
       "app_instances_one": "{{count}} déploiement",
       "app_instances_other": "{{count}} déploiements",
-      "interface_bindings_one": "{{count}} tronçon d'interface",
-      "interface_bindings_other": "{{count}} tronçons d'interface",
+      "interface_bindings_one": "{{count}} flux d'interface",
+      "interface_bindings_other": "{{count}} flux d'interface",
       "locations_one": "{{count}} site",
       "locations_other": "{{count}} sites",
       "incidents_one": "{{count}} incident",
@@ -1842,7 +1844,7 @@
         },
         "own_technologies": {
           "title": "Vos technologies",
-          "hint": "Cliquez sur Nouvelle technologie, puis ouvrez son onglet Applications."
+          "hint": "Ouvrez une technologie ou cliquez sur Nouvelle technologie, puis allez à Applications."
         },
         "own_assets": {
           "title": "Vos actifs",
@@ -1866,7 +1868,7 @@
         },
         "own_project_budget": {
           "title": "Le budget du projet",
-          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. « Ajouter » permet aussi de créer une nouvelle ligne."
+          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. S'il n'y a encore aucune ligne, « Ajouter » permet d'en créer une."
         },
         "map_applications": {
           "title": "La liste des applications",

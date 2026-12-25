@@ -42,6 +42,8 @@ export type MapGraphLink = {
   integrationRouteType: string;
   /** The declared paths it carries, in the view by deployment. */
   paths?: string[];
+  /** Its interface: choosing a link highlights all the links of the interface. */
+  whole?: string;
   /** Written after the label: the leg, the environments crossed, a usage outside its instance's environment. */
   labelDetail?: string | null;
 };

@@ -106,7 +106,7 @@ describe('ConnectionMapPage labels', () => {
 
   it('repaints the map and its selected connection in place when the theme changes', async () => {
     const { container, setTheme } = renderPage();
-    await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/);
+    await screen.findByText(/Flux\s*: Direct · Instance\s*: North/);
     const node = container.querySelector('[data-node-id="srv-1"]')!;
     const shape = node.querySelector('rect')!;
     const lightFill = shape.getAttribute('fill');
@@ -127,7 +127,7 @@ describe('ConnectionMapPage labels', () => {
 
   it('exports the drawing in the active theme, with its arrows and the date', async () => {
     const { container, setTheme } = renderPage();
-    await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/);
+    await screen.findByText(/Flux\s*: Direct · Instance\s*: North/);
     const dark = createAppTheme('dark');
     setTheme(dark);
     const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
@@ -170,7 +170,7 @@ describe('ConnectionMapPage labels', () => {
 
   it('shows a linked usage by translated step and instance', async () => {
     renderPage();
-    expect(await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/)).toBeInTheDocument();
+    expect(await screen.findByText(/Flux\s*: Direct · Instance\s*: North/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('DIRECT');
   });
 });

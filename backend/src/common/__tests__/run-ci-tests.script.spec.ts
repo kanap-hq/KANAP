@@ -97,6 +97,7 @@ function testThrowawayOnly() {
     'src/migrations/__tests__/interface-usage-status.integration.spec.ts',
     'src/migrations/__tests__/interface-treatment-owners.integration.spec.ts',
     'src/migrations/__tests__/interface-shared-definitions-removed.integration.spec.ts',
+    'src/migrations/__tests__/interface-jobs.integration.spec.ts',
     'src/migrations/__tests__/interface-mapping-fields.integration.spec.ts',
     'src/interface-bindings/__tests__/interface-instance-scope.integration.spec.ts',
     'src/interface-bindings/__tests__/interface-occurrences.integration.spec.ts',

@@ -459,31 +459,50 @@ describe('application history entries', () => {
 
   it('names an interface binding by its environment, and its deployments when the environment holds several', () => {
     const removed = { ...item({ kind: 'binding', label: 'prod' }, []), action: 'delete' };
-    expect(historyChildTitle(removed, en)).toBe('Leg Prod removed');
+    expect(historyChildTitle(removed, en)).toBe('Flow Prod removed');
     const added = {
       ...item({ kind: 'binding', label: 'qa', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false }, target: null } }, []),
       action: 'create',
     };
-    expect(historyChildTitle(added, en)).toBe('Leg QA · Takeover · Kaas BV → QA added');
-    expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Leg Pre-prod');
+    expect(historyChildTitle(added, en)).toBe('Flow QA · Takeover · Kaas BV → QA added');
+    expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Flow Pre-prod');
     const alone = { environment: 'prod', name: null, companies: null, shared: false };
     const ends = { source: { ...alone, application: 'Shop' }, target: { ...alone, application: 'ERP' } };
-    expect(historySubjectText({ kind: 'binding', label: 'prod', bindingDeployments: ends }, fr)).toBe('Tronçon Shop · Prod → ERP · Prod');
-    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', bindingDeployments: ends }, en)).toBe('Leg Extract · Shop · Prod → ERP · Prod');
+    expect(historySubjectText({ kind: 'binding', label: 'prod', bindingDeployments: ends }, fr)).toBe('Flux Shop · Prod → ERP · Prod');
+    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', bindingDeployments: ends }, en)).toBe('Flow Extract · Shop · Prod → ERP · Prod');
   });
 
-  it('names the leg of a binding on a route with several legs, in each language', () => {
+  it('names the flow of a binding on a route with several flows, in each language', () => {
     const added = { ...item({ kind: 'binding', label: 'prod', leg: 'extract' }, []), action: 'create' };
     const lang = (code: string) => i18n.getFixedT(code, ['admin', 'ops', 'common', 'it']) as unknown as Translate;
-    expect(historyChildTitle(added, en)).toBe('Leg Extract · Prod added');
-    expect(historyChildTitle(added, fr)).toBe('Tronçon Extraction · Prod ajouté');
-    expect(historyChildTitle(added, lang('de'))).toBe('Abschnitt Extraktion · Prod hinzugefügt');
-    expect(historyChildTitle(added, lang('es'))).toBe('Tramo Extracción · Prod añadido');
+    expect(historyChildTitle(added, en)).toBe('Flow Extract · Prod added');
+    expect(historyChildTitle(added, fr)).toBe('Flux Extraction · Prod ajouté');
+    expect(historyChildTitle(added, lang('de'))).toBe('Fluss Extraktion · Prod hinzugefügt');
+    expect(historyChildTitle(added, lang('es'))).toBe('Flujo Extracción · Prod añadido');
     const removed = {
       ...item({ kind: 'binding', label: 'qa', leg: 'load', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: null, shared: false }, target: null } }, []),
       action: 'delete',
     };
-    expect(historyChildTitle(removed, en)).toBe('Leg Load · QA · Takeover → QA removed');
+    expect(historyChildTitle(removed, en)).toBe('Flow Load · QA · Takeover → QA removed');
+  });
+
+  it('names a job, reads its settings as its window does, and the messages linked to it', () => {
+    const subject = { kind: 'interface_job' as const, label: 'EXPORT_STOCK' };
+    const interfaces = (translate: Translate, locale: string): HistoryTextContext => ({ t: translate, locale, table: 'interfaces' });
+    expect(historySubjectText(subject, en)).toBe('Job EXPORT_STOCK');
+    expect(historySubjectText(subject, i18n.getFixedT('es', ['admin']) as unknown as Translate)).toBe('Trabajo EXPORT_STOCK');
+    expect(historyChildTitle({ ...item(subject, []), action: 'create' }, fr)).toBe('Job EXPORT_STOCK ajouté');
+    expect(historyChildTitle({ ...item(subject, []), action: 'delete' }, en)).toBe('Job EXPORT_STOCK deleted');
+    const changed = item(subject, [
+      { field: 'name', before: 'EXPORT', after: 'EXPORT_STOCK' }, { field: 'roles', before: [], after: ['extract', 'load'] },
+      { field: 'runner_instance_id', before: null, after: { application: 'Scheduler', environment: 'prod', name: null, companies: null, shared: false } },
+      { field: 'source_addresses', before: '/in/a', after: '/in/a\n/in/b' }]);
+    expect(historyLines(changed, interfaces(en, 'en'))).toEqual([
+      { label: 'Job name', before: 'EXPORT', after: 'EXPORT_STOCK' }, { label: 'Role', before: '—', after: 'Extract, Load' },
+      { label: 'Runs on', before: '—', after: 'Scheduler · Prod' }, { label: 'Source addresses', before: '/in/a', after: '/in/a\n/in/b' }]);
+    expect(historyLines(changed, interfaces(fr, 'fr')).map((line) => line.label)).toEqual(['Nom du job', 'Rôle', 'Exécuté sur', 'Adresses source']);
+    expect(historyLines(item(subject, [{ field: 'job_message', event: 'added', after: 'Stocks' }]), interfaces(fr, 'fr'))).toEqual([{ text: 'Message lié\u00a0: Stocks' }]);
+    expect(historyLines(item(subject, [{ field: 'job_message', event: 'removed', before: 'Stocks' }]), interfaces(en, 'en'))).toEqual([{ text: 'Message unlinked: Stocks' }]);
   });
 
   it('names an interface instance by its name and attachment, and reads its changes', () => {
@@ -504,7 +523,7 @@ describe('application history entries', () => {
     expect(historyLines(replaced, { t: en, locale: 'en' })).toEqual([{ label: 'Source deployment', before: 'Prod', after: 'Prod · Takeover' }]);
     const gone = item({ kind: 'binding' }, [{ field: 'target_deployment', before: { hidden: true, kind: 'deployment', deleted: true }, after: { environment: 'qa', name: null, companies: null, shared: false } }]);
     expect(historyLines(gone, { t: fr, locale: 'fr' })).toEqual([{ label: 'Déploiement cible', before: 'un déploiement supprimé', after: 'QA' }]);
-    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', instance: 'North' }, en)).toBe('Leg Extract · North · Prod');
+    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', instance: 'North' }, en)).toBe('Flow Extract · North · Prod');
     expect(historySubjectText({ kind: 'link' }, en)).toBeNull();
   });
 

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { writeAuditLog } from '../../audit/audit.service';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot L3: Plaid deletes one task, contact, location, budget line, connection or interface under
@@ -1098,7 +1099,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   const refused = await refusal(() => h.previews.createPreview(context, 'delete_record', {
     entity_type: 'interfaces', ref: 'INT-2',
   }));
-  assert.match(refused, /1 configured leg/);
+  assert.match(refused, /1 configured flow/);
   assert.match(refused, /delete_related_bindings/);
   assert.equal(await count(runner, 'ai_mutation_previews', 'tenant_id = $1', [s.tenantId]), before);
   assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [s.tenantId, s.interfaceWithBindings]), 1);
@@ -1112,7 +1113,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(preview.target.title, 'INT-2 - Orders');
   const impact = String(preview.changes.deletion.to);
   for (const line of [
-    'Legs of the instances: 1',
+    'Flows of the instances: 1',
     'Links to connections: 1',
     'Links to dependent interfaces: 1',
     'Attachments: 1',
@@ -1134,7 +1135,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(hidden.actions, []);
   assert.deepEqual(hidden.changes, {});
   assert.equal(hidden.target.title, null);
-  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Legs/);
+  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Flows/);
   await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'applications','admin')", [s.tenantId, role_id]);
   assert.deepEqual((await history())[0], preview);
 
@@ -1197,13 +1198,13 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT server_only');
   await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = $2', [t, ordersProd.binding]);
   const batch = await id("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod')", []);
-  await runner.query('UPDATE interface_bindings SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [t, ordersProd.binding, batch]);
+  await giveJob(runner, t, ordersProd.binding, { runner_asset_id: batch });
   await denied();
   await runner.query('ROLLBACK TO SAVEPOINT server_only');
   const first = await h.previews.createPreview(context, 'delete_record', ask);
   const impact = String(first.changes.deletion.to);
   assert.equal(impact, [
-    '- Legs of the instances: 2',
+    '- Flows of the instances: 2',
     '- Links to connections: 1',
     '- Links to applications: 2',
     '- Instances deleted: Prod, QA · Nightly',

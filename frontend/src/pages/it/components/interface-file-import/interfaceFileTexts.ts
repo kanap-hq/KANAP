@@ -7,7 +7,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 /** The sentence a refused value takes, by the column it was written in. */
 const VALUE_CONTEXTS: Record<string, string> = {
   source_application: 'application', target_application: 'application', business_application: 'application',
-  middleware_application: 'application', middleware_applications: 'application', integration_tool: 'application',
+  middleware_application: 'application', middleware_applications: 'application',
   companies: 'company', source_deployment: 'deployment', target_deployment: 'deployment', connection: 'connection',
   environment: 'environment', source_environment: 'environment', target_environment: 'environment',
 };
@@ -56,12 +56,16 @@ export function readableReport(report: InterfaceFileReport, t: TFunction): Inter
 /** The sentence of a gap to confirm, with its reach. */
 export function gapSentence(gap: InterfaceFileGap, t: TFunction): string {
   const env = (value: string | null) => environmentLabel((key) => t(`it:${key}`), value);
+  const sentence = gap.code === 'INTERFACE_FILE_JOBS_LOST' ? t('errors:INTERFACE_FILE_JOBS_LOST', { jobs: (gap.jobs ?? []).join(', ') }) : outside(gap, env, t);
+  // The instance by its attachment and name: two instances of one attachment are told apart.
+  const instance = gap.instance && [env(gap.instance.environment), gap.instance.name?.trim()].filter(Boolean).join(' · ');
+  return instance ? `${sentence} ${t('it:components.interfaceFileImport.instance', { instance })}` : sentence;
+}
+
+function outside(gap: InterfaceFileGap, env: (value: string | null) => string, t: TFunction): string {
   // Each pair once; an end without an environment leaves the other alone.
   const environments = [...new Set((gap.environments ?? []).map(({ source_environment: source, target_environment: target }) => (source && target
     ? t('it:components.interfaceFileImport.pair', { source: env(source), target: env(target) })
     : env(source ?? target))).filter(Boolean))];
-  const sentence = t('errors:INTERFACE_FILE_OUTSIDE_ATTACHMENT', { context: environments.length ? '' : 'bare', environments: environments.join(', ') });
-  // The instance by its attachment and name: two instances of one attachment are told apart.
-  const instance = gap.instance && [env(gap.instance.environment), gap.instance.name?.trim()].filter(Boolean).join(' · ');
-  return instance ? `${sentence} ${t('it:components.interfaceFileImport.instance', { instance })}` : sentence;
+  return t('errors:INTERFACE_FILE_OUTSIDE_ATTACHMENT', { context: environments.length ? '' : 'bare', environments: environments.join(', ') });
 }

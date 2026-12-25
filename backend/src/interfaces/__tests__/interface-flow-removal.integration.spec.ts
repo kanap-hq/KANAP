@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import * as assert from 'node:assert/strict';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { RecordHistoryService } from '../../audit/record-history.service';
@@ -11,7 +12,7 @@ import { setCurrentTenant } from './interface-seed-helpers';
 // Remove an input or an output of an interface. Each case checks what the preview announces, what the
 // apply writes, and that no other row of the interface model moves (`changes`).
 
-type Preview = { fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
+type Preview = { fingerprint: string; removed: string[]; links: number; lost_jobs?: Array<{ id: string; name: string }>; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
   emptied: Array<{ id: string; environment: string; name: string | null }> };
 const nothing = { removed: [], links: 0, rules: [], messages: [], unfed: [], unused: [], emptied: [] };
 
@@ -275,8 +276,10 @@ async function twins(w: World) {
   assert.equal(codeOf(await refused(w, () => preview(w, w.direct))), 'INTERFACE_INSTANCE_DUPLICATE_PATH', 'said in the preview');
   assert.equal(codeOf(await refused(w, () => confirm(w, w.direct, 'x'))), 'INTERFACE_INSTANCE_DUPLICATE_PATH');
   assert.deepEqual(await w.changes(before), {});
-  await w.q(`UPDATE interface_bindings SET env_job_name = CASE WHEN interface_instance_id = $2 THEN 'B' ELSE 'A' END
-    WHERE tenant_id = $1 AND interface_leg_id = $3 AND environment = 'prod'`, twin, w.badge);
+  for (const instance of [twin, w.instance]) {
+    const rows = await w.q(`SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3`, instance, w.badge);
+    await giveJob(w.runner, w.tenantId, rows.map((row: any) => row.id), { name: instance === twin ? 'B' : 'A' });
+  }
   assert.deepEqual((await remove(w, w.direct)).said, { ...nothing, removed: ['prod'] });
 }
 
@@ -298,7 +301,10 @@ async function rights(w: World) {
   assert.deepEqual(await w.changes(before), {});
   // A server that runs the job is held to the same right, for a removal as for a change of route.
   const [{ id: server }] = await w.q(`INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`);
-  const setServer = (id: string | null) => w.q('UPDATE interface_bindings SET job_runner_asset_id = $2 WHERE tenant_id = $1 AND interface_leg_id = ANY($3::uuid[])', id, [w.accounts, w.badge]);
+  const flows = await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = ANY($2::uuid[])', [w.accounts, w.badge]);
+  const jobs: string[] = [];
+  for (const [i, row] of flows.entries()) jobs.push(await giveJob(w.runner, w.tenantId, row.id, { name: `Batch ${i}` }));
+  const setServer = (id: string | null) => w.q('UPDATE interface_jobs SET runner_asset_id = $2 WHERE tenant_id = $1 AND id = ANY($3::uuid[])', id, jobs);
   const switched = (actor: object) => w.h.changes.preview({ command: toDirect(w) }, actor, { manager: w.manager });
   await setServer(server);
   assert.deepEqual((await preview(w, w.accounts)).removed, ['prod']);
@@ -308,6 +314,27 @@ async function rights(w: World) {
     assert.ok(![server, 'batch-01'].some((text) => JSON.stringify(error.getResponse()).includes(text)));
   };
   await refusedByServer(() => preview(w, w.accounts, member));
+  // Both confirmations name the jobs that go with settings of their own; the preview alone deletes nothing.
+  await w.runner.query('SAVEPOINT lost');
+  await w.q(`UPDATE interface_jobs SET source_addresses = '/out/orders' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, jobs);
+  const named = (plan: Partial<Preview>) => (plan.lost_jobs ?? []).map((job) => job.id);
+  const gone = await w.q(`SELECT c.job_id AS id FROM interface_binding_jobs c JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
+    WHERE c.tenant_id = $1 AND b.interface_leg_id = $2 AND c.job_id = ANY($3::uuid[])`, w.accounts, jobs);
+  assert.ok(gone.length);
+  assert.deepEqual(named(await preview(w, w.accounts)).sort(), gone.map((row: { id: string }) => row.id).sort());
+  await remove(w, w.people);
+  const rerouted = named(await switched(w.actor) as Partial<Preview>);
+  assert.ok(rerouted.length && rerouted.every((id) => jobs.includes(id)), 'a change of route names them too');
+  await w.runner.query('ROLLBACK TO SAVEPOINT lost');
+  // A job that another flow keeps loses nothing: no right on its server is asked.
+  await w.runner.query('SAVEPOINT shared');
+  for (const job of jobs) for (const row of flows) {
+    await w.q(`INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position)
+      SELECT $1, interface_id, id, $3, 1 FROM interface_bindings WHERE tenant_id = $1 AND id = $2 ON CONFLICT DO NOTHING`, row.id, job);
+  }
+  await w.q(`UPDATE interface_jobs SET source_addresses = '/out/orders' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, jobs);
+  assert.deepEqual((({ removed, lost_jobs }) => ({ removed, lost_jobs }))(await preview(w, w.accounts, member)), { removed: ['prod'], lost_jobs: undefined });
+  await w.runner.query('ROLLBACK TO SAVEPOINT shared');
   await w.runner.query('SAVEPOINT route');
   await remove(w, w.people);
   await refusedByServer(() => switched(member));
@@ -325,7 +352,8 @@ async function oneSimpleRouteLeft(w: World) {
   const { changes, entries } = await remove(w, w.people);
   assert.deepEqual([changes.interface_middleware_applications, await declared(w)], [[1, 0], []]);
   assert.deepEqual(await headerOf(w), { source: w.hr, target: w.time, route: 'direct' });
-  assert.ok(entries.some((row) => row.table === 'interfaces' && row.after.middleware_applications_changed), 'its history says it');
+  const named = entries.find((row) => row.table === 'interfaces');
+  assert.deepEqual([named?.before.middleware_application_ids, named?.after.middleware_application_ids], [[w.hub], []], 'its history names it');
   assert.equal((await flowOf(w)).singlePath, true);
   await w.runner.query('ROLLBACK TO SAVEPOINT route');
 
@@ -438,7 +466,7 @@ async function instanceRestriction(w: World) {
 
 async function staleFingerprint(w: World) {
   const changesMeanwhile: Array<[string, () => Promise<unknown>]> = [
-    ['a binding', () => w.q("UPDATE interface_bindings SET env_notes = 'Seen' WHERE tenant_id = $1 AND id = $2", w.badgeBinding)],
+    ['a binding', () => w.q("UPDATE interface_bindings SET status = 'deprecated' WHERE tenant_id = $1 AND id = $2", w.badgeBinding)],
     ['a rule', () => w.q("UPDATE interface_mapping_rules SET title = 'Card' WHERE tenant_id = $1 AND id = $2", w.card)],
     ['an instance', () => w.q("UPDATE interface_instances SET name = 'Main' WHERE tenant_id = $1 AND id = $2", w.instance)],
     ['an exclusion', () => w.q('DELETE FROM interface_instance_exclusions WHERE tenant_id = $1 AND interface_leg_id = $2', w.accounts)],

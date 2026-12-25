@@ -6,6 +6,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { classifyInterfaceFile } from '../../interface-files/interface-file-classify';
 import { readInterfaceFileState } from '../../interface-files/interface-file-import';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
+import { giveJob, type JobSeed } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { versionServices } from './application-version.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -13,7 +14,7 @@ import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__
 /** A refusal of the request (4xx), raised before the version is kept. */
 const refused = (error: any) => error.getStatus?.() >= 400 && error.getStatus?.() < 500;
 
-type Ends = { interface_leg_id: string; source_instance_id: string; target_instance_id: string; integration_tool_application_id?: string; env_job_name?: string };
+type Ends = { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
 
 /** The interface of `seedRoute` (Source → Hub → Target, Hub in prod and QA) and the writers of its flows. */
 async function setup(runner: QueryRunner, tag: string) {
@@ -31,7 +32,17 @@ async function setup(runner: QueryRunner, tag: string) {
     route.id, route.load.source_instance_id);
   const { bindings, crud } = services(manager);
   /** A binding through the route that predates the flows: one flow per attachment. */
-  const legacy = (ends: Ends, values: object = {}) => bindings.create(route.id, { ...ends, ...values }, tenantId, null, opts);
+  const legacy = async (ends: Ends, values: object = {}, job?: JobSeed) => {
+    const flow = await bindings.create(route.id, { ...ends, ...values }, tenantId, null, opts);
+    if (job) await giveJob(runner, tenantId, flow.id, job);
+    return flow;
+  };
+  /** The jobs of an interface: the flow's environment and status, the job's name, place and notes. */
+  const jobs = (interfaceId: string) => query(
+    `SELECT b.environment, b.status, j.name, j.runner_instance_id AS place, j.notes FROM interface_bindings b
+       LEFT JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id
+       LEFT JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+      WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY b.environment, j.name`, interfaceId);
   /** A flow through the instance command, confirmed with its own preview. */
   const flow = async (environment: string, name: string, cells: Ends[], company_ids?: string[]) => {
     const command = { operation: 'create_instance', interface_id: route.id, environment, name, bindings: cells, ...(company_ids ? { company_ids } : {}) };
@@ -75,15 +86,16 @@ async function setup(runner: QueryRunner, tag: string) {
     const copy = { manager, usageReader: actor, copyBindings: true };
     return crud.duplicate(route.id, tenantId, actor.userId, { ...copy, fingerprint: (await crud.previewCopy(route.id, copy)).fingerprint });
   };
-  return { tenantId, actor, route, manager, opts, query, apps, legacy, flow, version, duplicate, flows, cell, crud, lifecycle };
+  return { tenantId, actor, route, manager, opts, query, apps, legacy, flow, version, duplicate, flows, jobs, cell, crud, lifecycle };
 }
 
 /** Today's shape (one flow per attachment): the rows and values the version wrote before. */
 async function todayShape() {
   await inRolledBackTransaction(async (runner) => {
     const { route, query, apps, legacy, version, flows, cell } = await setup(runner, 'today');
-    await legacy(route.extract, { status: 'active', env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
-    await legacy(route.load, { source_endpoint: 'sftp://hub' });
+    const hub = route.extract.target_instance_id;
+    await legacy(route.extract, { status: 'active' }, { name: 'Pull', notes: 'Prod notes', runner_instance_id: hub, source_addresses: '/out', trigger_details: 'Daily' });
+    await legacy(route.load, {}, { name: 'Push', source_addresses: 'sftp://hub' });
     await legacy(route.qaLoad);
     const history = () => query(
       `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name IN ('interface_legs', 'interface_bindings', 'interface_instances')`);
@@ -106,17 +118,16 @@ async function todayShape() {
          JOIN interface_legs b ON b.tenant_id = c.tenant_id AND b.interface_id = c.interface_id AND b.id = c.output_leg_id
         WHERE c.tenant_id = $1 AND c.interface_id = $2`, copy.id),
     [{ source: apps.source, target: apps.target, sources_confirmed: true }]);
-    // The copy keeps the environment details of each binding and starts as proposed; the tool follows the new version.
-    const extract = (id: string, tool: string) => query(
-      `SELECT DISTINCT status, source_endpoint, target_endpoint, trigger_details, env_job_name, authentication_mode, monitoring_url, env_notes,
-              integration_tool_application_id IS NOT DISTINCT FROM $3 AS tool_follows
-         FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_leg_id IN (SELECT id FROM interface_legs WHERE tenant_id = $1 AND leg_type = 'extract')`,
-      id, tool);
-    const [kept] = await extract(copy.id, copy.app);
-    const [source] = await extract(route.id, apps.hub);
-    assert.equal(source.status, 'active', 'the original keeps its own status');
-    assert.deepEqual(kept, { ...source, status: 'proposed' });
-    assert.deepEqual([kept.env_notes, kept.tool_follows], ['Prod notes', true]);
+    // The copy starts as proposed. A job at the versioned deployment has its twin at the new one, with the same values; any other job is shared.
+    const read = (id: string) => query(`SELECT l.leg_type, b.status, j.id, j.name, j.runner_instance_id AS place, j.source_addresses, j.trigger_details, j.notes
+       FROM interface_binding_jobs c JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+       JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
+       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
+      WHERE c.tenant_id = $1 AND c.interface_id = $2 ORDER BY l.leg_type`, id);
+    const [original, kept] = [await read(route.id), await read(copy.id)];
+    assert.deepEqual(original.map((row: any) => row.status), ['active', 'proposed'], 'the original keeps its own status');
+    assert.notEqual(kept[0].id, original[0].id);
+    assert.deepEqual(kept, [{ ...original[0], id: kept[0].id, status: 'proposed', place: prod }, original[1]]);
     // The version writes one history entry for the route of the copy, none for its bindings or flows.
     assert.deepEqual(await history(), [{ n: held[0].n + 1 }]);
     assert.deepEqual(await query(
@@ -128,8 +139,8 @@ async function todayShape() {
 /** The legs and the bindings are copied with their values; the mapping rules follow the copied legs. */
 async function legsAndMappings() {
   await inRolledBackTransaction(async (runner) => {
-    const { route, query, apps, legacy, version, flows, cell } = await setup(runner, 'mappings');
-    await legacy(route.extract, { status: 'active', env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
+    const { route, query, apps, legacy, version, flows, jobs, cell } = await setup(runner, 'mappings');
+    await legacy(route.extract, { status: 'active' }, { notes: 'Prod notes' });
     await legacy(route.load);
     await query("UPDATE interface_legs SET job_name = 'Nightly' WHERE tenant_id = $1 AND id = $2", route.extract.interface_leg_id);
     const [{ id: set }] = await query(
@@ -149,9 +160,7 @@ async function legsAndMappings() {
       `SELECT id, trigger_type, integration_pattern, data_format, job_name FROM interface_legs
         WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'`, copy.id);
     assert.deepEqual(leg, { id: leg.id, trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json', job_name: 'Nightly' });
-    assert.deepEqual(await query(
-      `SELECT status, env_notes, integration_tool_application_id AS tool FROM interface_bindings
-        WHERE tenant_id = $1 AND interface_leg_id = $2`, leg.id), [{ status: 'proposed', env_notes: 'Prod notes', tool: copy.app }]);
+    assert.deepEqual((await jobs(copy.id)).map((row: any) => [row.status, row.notes]), [['proposed', 'Prod notes'], ['proposed', null]]);
     const prod = copy.deployment('prod');
     assert.deepEqual((await flows(copy.id)).map((row: any) => row.cells), [
       [cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort()]);
@@ -356,14 +365,15 @@ async function anotherSpace() {
 /** A version of two of three interfaces: each copy with its values, its rules and its network links; the originals do not move. */
 async function severalInterfaces() {
   await inRolledBackTransaction(async (runner) => {
-    const { tenantId, route, legacy, flow, query, apps, version, duplicate, flows } = await setup(runner, 'selection');
-    const prod = await legacy(route.extract, { env_notes: 'Prod only', env_job_name: 'Nightly', integration_tool_application_id: apps.hub });
+    const { tenantId, route, legacy, flow, query, apps, version, duplicate, flows, jobs } = await setup(runner, 'selection');
+    const prod = await legacy(route.extract, {}, { name: 'Nightly', notes: 'Prod only', runner_instance_id: route.extract.target_instance_id });
     await flow('qa', 'Lab', [route.extract]);
     const connection = await seedConnection(runner, tenantId, 'Primary');
     await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: prod.id });
     const [second, excluded] = [(await duplicate()).id, (await duplicate()).id];
     const readOriginals = () => query(
-      `SELECT b.*, p.name FROM interface_bindings b
+      `SELECT b.*, p.name, ARRAY(SELECT c.job_id::text FROM interface_binding_jobs c WHERE c.tenant_id = b.tenant_id AND c.binding_id = b.id) AS jobs
+       FROM interface_bindings b
        JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
        WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`, [route.id, second, excluded]);
     const linksOf = (ids: string[]) => query(
@@ -388,12 +398,14 @@ async function severalInterfaces() {
           ['prod', null, [`extract ${source} ${target}`]], ['qa', 'Lab', [`extract ${source} ${target}`]],
         ]);
       }
-      assert.deepEqual(await query(
-        `SELECT DISTINCT environment, status, env_notes, env_job_name AS job, integration_tool_application_id AS tool
-           FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY environment`, copy.ids), [
-        { environment: 'prod', status: 'proposed', env_notes: 'Prod only', job: 'Nightly', tool: app === apps.hub ? copy.app : apps.hub },
-        { environment: 'qa', status: 'proposed', env_notes: null, job: null, tool: null },
-      ]);
+      for (const id of copy.ids) {
+        assert.deepEqual(await jobs(id), [
+          { environment: 'prod', status: 'proposed', name: 'Nightly', notes: 'Prod only', place: target },
+          { environment: 'qa', status: 'proposed', name: null, notes: null, place: null },
+        ]);
+      }
+      const [{ n }] = await query(`SELECT count(DISTINCT job_id)::int AS n FROM interface_binding_jobs WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, copy.ids);
+      assert.equal(n, 1, 'the copies made together share one job');
       assert.deepEqual(await linksOf(copy.ids), Array(2).fill({ connection_id: connection, environment: 'prod' }), 'each copy has its own link');
       assert.deepEqual(await query(
         `SELECT r.title, l.leg_type FROM interface_mapping_rules r
@@ -419,16 +431,22 @@ async function severalInterfaces() {
 
 async function receivingEnd() {
   await inRolledBackTransaction(async (runner) => {
-    const { route, apps, query, flow, version } = await setup(runner, 'receiving');
-    for (const [name, tool] of [['One', apps.source], ['Two', apps.hub], ['Three', apps.target]]) {
-      await flow('prod', name, [{ ...route.load, integration_tool_application_id: tool }]);
+    const { tenantId, route, apps, query, flow, version } = await setup(runner, 'receiving');
+    const { source_instance_id: hub, target_instance_id: target } = route.load;
+    for (const [name, place] of [['One', route.extract.source_instance_id], ['Two', hub], ['Three', target]]) {
+      const { id } = await flow('prod', name, [route.load]);
+      const [{ id: cell }] = await query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2', id);
+      await giveJob(runner, tenantId, cell, { name, runner_instance_id: place });
     }
     const copy = await version(apps.target, 'Target 2');
     assert.deepEqual(await query(
-      `SELECT p.name, b.target_instance_id AS target, b.integration_tool_application_id AS tool FROM interface_bindings b
+      `SELECT p.name, b.target_instance_id AS target, j.name AS job, j.runner_instance_id AS place FROM interface_bindings b
          JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
+         JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id
+         JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
         WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY p.name`, copy.id),
-    [['One', apps.source], ['Three', copy.app], ['Two', apps.hub]].map(([name, tool]) => ({ name, target: copy.deployment('prod'), tool })),
+    [['One', route.extract.source_instance_id], ['Three', copy.deployment('prod')], ['Two', hub]]
+      .map(([name, place]) => ({ name, target: copy.deployment('prod'), job: name, place })),
     'three flows of one pair of deployments remain distinct');
   });
 }
@@ -479,12 +497,14 @@ async function staleSelection() {
   await inRolledBackTransaction(async (runner) => {
     const { apps, route, query, legacy, version, opts, lifecycle } = await setup(runner, 'stale');
     const [tool] = await query("INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, 'Tool', true) RETURNING id");
+    const [place] = await query("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", tool.id);
     await assert.rejects(() => version(tool.id, 'Tool 2'), refused, 'unrelated selection');
-    await legacy(route.extract, { integration_tool_application_id: tool.id });
+    await legacy(route.extract, {}, { runner_instance_id: place.id });
     const candidates = await lifecycle.getInterfacesForMigration(tool.id, opts);
-    assert.deepEqual(candidates.map((row: { id: string }) => row.id), [route.id], 'the wizard finds a tool by its usage');
+    assert.deepEqual(candidates.map((row: { id: string }) => row.id), [route.id], 'the wizard finds an application by the job it runs');
     const copy = await version(tool.id, 'Tool 2');
-    assert.deepEqual(await query('SELECT interface_id = $3 AS original FROM interface_bindings WHERE tenant_id = $1 AND integration_tool_application_id = $2', copy.app, route.id),
+    assert.deepEqual(await query(`SELECT c.interface_id = $3 AS original FROM interface_binding_jobs c
+      JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id WHERE c.tenant_id = $1 AND j.runner_instance_id = $2`, copy.deployment('prod'), route.id),
       [{ original: false }], 'the copy of the interface runs on the new version');
 
     await query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', route.id);
@@ -543,7 +563,8 @@ async function toolOnly() {
     const choices = await lifecycle.getInterfacesForMigration(apps.hub, opts);
     assert.deepEqual(choices.map((row: { id: string; app_role: string }) => [row.id, row.app_role]), [[route.id, 'via_middleware']]);
     const [tool] = await query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Tool') RETURNING id");
-    const use = await legacy(route.extract, { integration_tool_application_id: tool.id });
+    const [place] = await query("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", tool.id);
+    const use = await legacy(route.extract, {}, { runner_instance_id: place.id });
     await legacy(route.qaExtract); // An unrestricted flow that is unrelated to the tool.
     // The tool's flow serves a company: the source serves it too, so the usage is retained.
     const [company] = await query("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Lab', 'FR', 'Brest') RETURNING id");
@@ -552,7 +573,8 @@ async function toolOnly() {
     await query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', apps.source, company.id);
     const kept = await version(tool.id, 'Tool 7');
     assert.deepEqual(await query(
-      'SELECT environment FROM interface_bindings WHERE tenant_id = $1 AND integration_tool_application_id = $2', kept.app),
+      `SELECT b.environment FROM interface_bindings b JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id
+         JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id WHERE b.tenant_id = $1 AND j.runner_instance_id = $2`, kept.deployment('prod')),
     [{ environment: 'prod' }], 'a retained usage is enough to copy the interface');
     const declared = await version(apps.hub, 'Hub 2', { copyInstances: false, copyBindings: false });
     assert.deepEqual(await query(

@@ -16,6 +16,8 @@ export type MapLink<N extends MapNode> = {
   target: string | N;
   /** The routes the link is a part of. Choosing a link highlights each of its routes from one end to the other. */
   paths?: string[];
+  /** What the link belongs to. Choosing a link highlights all those of the same one. */
+  whole?: string;
 };
 export type PlacedNode<N extends MapNode> = N & { x: number; y: number; vx: number; vy: number; /** Room its parallel links need. */ margin?: number };
 export type MapSpring<N extends MapNode> = { source: PlacedNode<N>; target: PlacedNode<N>; distance: number };
@@ -191,11 +193,12 @@ function measureLabel(this: SVGTextElement, d: any) {
   this.setAttribute('aria-label', d.label);
 }
 
-/** The links of a selection: the chosen one, and those that share its paths. */
+/** The links of a selection: the chosen one, those that share its paths, and those of the same whole. */
 function routeLinks(links: any[], linkId: string | null | undefined) {
   if (!linkId) return [];
-  const route = new Set<string>(links.find((d) => d.id === linkId)?.paths);
-  return links.filter((d) => d.id === linkId || d.paths?.some((path: string) => route.has(path)));
+  const chosen = links.find((d) => d.id === linkId);
+  const route = new Set<string>(chosen?.paths);
+  return links.filter((d) => d.id === linkId || (!!d.whole && d.whole === chosen?.whole) || d.paths?.some((path: string) => route.has(path)));
 }
 
 type Outline = { x: number; y: number; box: MapBox };
@@ -681,7 +684,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       const arrow = (d: any) => (isLinkSelected(d) ? 'url(#arrow-selected)' : 'url(#arrow-normal)');
       link
         .attr('stroke', (d: any) => (isLinkSelected(d) ? p.linkSelected : p.link))
-        .attr('stroke-width', (d: any) => (isLinkSelected(d) ? 2 : 1.5))
+        .attr('stroke-width', (d: any) => (d.id === linkId ? 3 : isLinkSelected(d) ? 2 : 1.5))
         .attr('marker-end', arrow)
         .attr('marker-start', (d: any) => (model.bothWays?.(d) ? arrow(d) : null));
 

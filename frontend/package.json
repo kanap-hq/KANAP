@@ -1,6 +1,6 @@
 {
   "name": "cio-frontend",
-  "version": "26.12.3",
+  "version": "26.12.4",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -35,7 +35,7 @@
     "ag-charts-react": "^9.3.1",
     "ag-grid-community": "^32.3.2",
     "ag-grid-react": "^32.3.2",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "d3": "^7.9.2",
     "i18next": "^27.2.11",
     "lexical": "^0.48.0",
