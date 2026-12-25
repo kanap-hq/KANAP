@@ -711,7 +711,7 @@ The action bar follows "Button variants": one `action-primary` (New X), `action`
 ### List split by collections (toggle band)
 
 When the grid shows the items of one collection picked among several (charts of accounts,
-analytics dimensions, knowledge libraries), the actions follow what they act on:
+analytics dimensions), the actions follow what they act on:
 
 ```
 PageHeader: title (no actions)
@@ -727,8 +727,9 @@ Grid toolbar, column chooser, grid
   grid total (title 14px weight 500) and carries the actions on the items, aligned with its title row.
   The count follows the grid (current scope and folder); never add a backend call only for it.
 - Item actions never sit above the band: the user picks the collection first, then acts in it.
-- When the band is the page's own header and the top nav tab already names the page (knowledge
-  base), the page has no `PageHeader`.
+- The knowledge list has no band and no `PageHeader` (the top nav tab names it): the tree on its
+  left holds "All libraries", the libraries and their folders. One row is chosen, it says where the
+  list stands, and it holds everything under it. The context line names that place.
 
 ### No breadcrumb on list, report and administration pages
 
@@ -841,7 +842,15 @@ All fields inside groups use the PropertyRow pattern. All Selects use `drawerSel
 - Do not move a field to the drawer just because it is editable. If drawer placement makes the workflow cramped or hides related context, keep it in the tab content and style it with the same form rules.
 - Duplicating a value between metadata and drawer is acceptable when metadata supports fast navigation/editing and the drawer supports slower property review.
 
-**Sanctioned shell exception — knowledge workspace (decision 2026-08-04):** the knowledge workspace keeps its library-style architecture (left folder tree + right tabbed Properties/Comments panel) instead of the standard workspace shell; folder navigation is core to the domain. Charter rules still apply to the panel *content* (field patterns, dots, tabs, surfaces).
+**Sanctioned exception: the knowledge list (decision 2026-08-04, narrowed 2026-12-24).** The knowledge list keeps its tree of libraries and folders on the left: folder navigation is core to the domain. The exception covers the list alone. A document opens in the standard workspace shell, with the standard properties panel (no tabs inside it) and Relations, Comments and History as tabs of the page, after Document.
+
+**Document page mode of the shell (`breadcrumb` prop).** `PortfolioDetailWorkspaceShell` draws a document page when it receives `breadcrumb`:
+
+- The top bar (48px on one line) holds the breadcrumb on the left, in place of the back link, and the actions on the right, as buttons. When room is short, the breadcrumb is cut before the actions wrap. The bar alone stays in place.
+- The title, metadata, notices and tabs scroll with the content, centered on 1,100px at most.
+- The properties panel and its vertical tab start under the bar. P, the panel width, Escape and the phone layout are those of every record page.
+
+Use it for a record whose main content is a long text to read and write, filed in a hierarchy the breadcrumb can name. Every other record page keeps the default mode, with the back link and the fixed title block. Reference: `frontend/src/pages/knowledge/KnowledgeWorkspacePage.tsx`.
 
 **Knowledge section (example of a list-in-drawer pattern):**
 - One line per document: ID mono 11px `kanap.text.tertiary` + title 13px `kanap.text.primary` (ellipsis overflow)

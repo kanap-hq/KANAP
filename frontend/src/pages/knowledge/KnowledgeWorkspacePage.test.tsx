@@ -45,7 +45,7 @@ const theme = createAppTheme('light');
 const DOC_URL = '/knowledge/DOC-9';
 
 // jsdom in this setup exposes no localStorage; the workspace persists its
-// sidebar state there.
+// panel state there.
 if (!window.localStorage) {
   const store = new Map<string, string>();
   Object.defineProperty(window, 'localStorage', {
@@ -205,7 +205,7 @@ describe('KnowledgeWorkspacePage — document load errors', () => {
       if (url === '/knowledge/documents') throw httpError(400);
       return { data: [] } as any;
     });
-    window.localStorage.setItem('kanap.knowledge.sidebarOpen', '1');
+    window.localStorage.setItem('kanap.knowledge.drawerOpen', 'true');
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
 
     render(workspaceTree(queryClient, '/knowledge/documents'));
@@ -227,7 +227,7 @@ describe('KnowledgeWorkspacePage — document load errors', () => {
 describe('KnowledgeWorkspacePage — relation options', () => {
   it('loads none of the relation options when a document opens', async () => {
     vi.clearAllMocks();
-    window.localStorage.setItem('kanap.knowledge.sidebarOpen', '1');
+    window.localStorage.setItem('kanap.knowledge.drawerOpen', 'true');
     vi.mocked(api.get).mockImplementation(async (url: string) => (url === DOC_URL
       ? { data: { id: 'doc-9', item_number: 9, title: 'Runbook', content_markdown: 'Body', revision: 1, can_write: true, edit_lock: null } }
       : { data: [] }) as any);
@@ -574,15 +574,28 @@ describe('KnowledgeWorkspacePage — linked records the person cannot read', () 
       }
       return { data: [] } as any;
     });
-    vi.mocked(api.post).mockResolvedValue({ data: {} } as any);
+    vi.mocked(api.post).mockImplementation(async (url: string) => (
+      url === '/knowledge/DOC-9/locks'
+        ? { data: { lock_token: 'tok-1', expires_at: '2099-01-01T00:00:00Z' } } as any
+        : { data: {} } as any
+    ));
+    vi.mocked(api.delete).mockResolvedValue({ data: {} } as any);
   });
 
-  it('shows only the families the document came with', async () => {
+  it('shows only the families the document came with, and writes no other', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     renderWorkspace(queryClient);
-    expect(await screen.findByText('sidebar.relations.labels.tasks')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('tab', { name: 'portfolio:labels.relations' }));
+    expect(await screen.findByText('Visible task')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('workspace.actions.edit'));
+    const tasks = await screen.findByRole('combobox', { name: 'sidebar.relations.labels.tasks' });
     for (const family of ['applications', 'assets', 'projects', 'requests', 'incidents']) {
       expect(screen.queryByText(`sidebar.relations.labels.${family}`)).not.toBeInTheDocument();
     }
+
+    fireEvent.mouseDown(tasks);
+    fireEvent.click(await screen.findByRole('option', { name: /Visible task/ }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/knowledge/DOC-9/relations/tasks/bulk-replace', { task_ids: [] }));
+    expect(vi.mocked(api.post).mock.calls.filter(([url]) => String(url).includes('/relations/'))).toHaveLength(1);
   });
 });

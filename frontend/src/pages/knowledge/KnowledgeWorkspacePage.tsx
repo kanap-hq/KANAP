@@ -5,17 +5,11 @@ import {
   Box,
   Breadcrumbs,
   Button,
-  IconButton,
+  CircularProgress,
   Link as MLink,
   Stack,
   Typography,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import EditIcon from '@mui/icons-material/Edit';
-import HistoryIcon from '@mui/icons-material/History';
-import CheckIcon from '@mui/icons-material/Check';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -23,7 +17,6 @@ import api from '../../api';
 import ExportButton from '../../components/ExportButton';
 import ImportButton from '../../components/ImportButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
-import { StatusDot } from '../../components/design';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../../api/endpoints/import';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
@@ -32,45 +25,38 @@ import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/i
 import { useTenant } from '../../tenant/TenantContext';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { AUTOSAVE_RETRY_DELAYS_MS, autosaveRetryDelayMs, isRetriableAutosaveFailure } from '../../hooks/useAutosave';
-import KnowledgeSidebar from './components/KnowledgeSidebar';
-import FolderTreePanel from './components/FolderTreePanel';
+import KnowledgeCommentsTab from './components/KnowledgeCommentsTab';
+import KnowledgeHistoryTab from './components/KnowledgeHistoryTab';
+import KnowledgePropertiesPanel from './components/KnowledgePropertiesPanel';
+import KnowledgeRelationsTab from './components/KnowledgeRelationsTab';
+import DotLabel from './components/DotLabel';
 import ValidatedBadge from './components/ValidatedBadge';
-import { CircularProgress } from '@mui/material';
+import { folderPath } from './components/folderTree';
+import {
+  contributorLabel,
+  useKnowledgeContributorOptions,
+  useKnowledgeDocumentTypes,
+  useKnowledgeFolderTree,
+  type ClassificationRow,
+  type ContributorAssignments,
+  type KnowledgeContributorOption,
+  type RelationKey,
+  type RelationOption,
+} from './components/knowledgeChoices';
 import { getApiErrorMessage, getDocumentSaveErrorMessage } from '../../utils/apiErrorMessage';
-import { getDotColor, KNOWLEDGE_STATUS_COLORS } from '../../utils/statusColors';
+import { KNOWLEDGE_STATUS_COLORS } from '../../utils/statusColors';
 import { knowledgeFolderName, knowledgeLibraryName } from '../../utils/knowledgeNames';
 import { normalizeMarkdownForRichTextEditor } from '../../lib/markdownEditorNormalization';
 import { releaseLockKeepalive } from '../../lib/releaseLockKeepalive';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { classifyKnowledgeLoadError, isKnowledgeDocumentAddress } from './knowledgeLoadError';
 import EditableTitle from '../../components/workspace/EditableTitle';
-import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
-import { CreationActions, CreationPreview, useCreationFieldFocus, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
+import { useNotify } from '../../components/notify/NotifyProvider';
+import { RECORD_HISTORY_TAB_KEY, recordHistoryQueryKey } from '../../components/history/recordHistoryTabKey';
+import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
+import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
-
-type RelationKey = 'applications' | 'assets' | 'projects' | 'requests' | 'tasks' | 'incidents';
-type RelationOption = { id: string; label: string };
-type ContributorAssignments = {
-  owner_user_id: string | null;
-  author_user_ids: string[];
-  reviewer_user_ids: string[];
-  approver_user_ids: string[];
-};
-type KnowledgeContributorOption = {
-  id: string;
-  email: string;
-  first_name?: string | null;
-  last_name?: string | null;
-  label: string;
-};
-type KnowledgeDocumentTypeOption = {
-  id: string;
-  name: string;
-  is_active: boolean;
-  is_default: boolean;
-  is_system: boolean;
-};
 
 const RELATION_BODY_KEYS: Record<RelationKey, string> = {
   applications: 'application_ids',
@@ -127,26 +113,20 @@ const EMPTY_CONTRIBUTOR_ASSIGNMENTS: ContributorAssignments = {
   approver_user_ids: [],
 };
 
-type ClassificationRow = {
-  category_id: string;
-  stream_id: string | null;
-};
 type RelationSaveRequest = {
+  documentId: string;
   selections: Record<RelationKey, RelationOption[]>;
   version: number;
 };
 type ClassificationSaveRequest = {
+  documentId: string;
   rows: ClassificationRow[];
   version: number;
 };
 type ContributorSaveRequest = {
+  documentId: string;
   assignments: ContributorAssignments;
   version: number;
-};
-
-type ClassificationResponse = {
-  categories: Array<{ id: string; name: string; is_active?: boolean }>;
-  streams: Array<{ id: string; name: string; category_id: string; is_active?: boolean }>;
 };
 
 type DocumentLibrary = {
@@ -160,8 +140,6 @@ type DocumentLibrary = {
   is_restricted?: boolean;
 };
 
-const EMPTY_RELATION_OPTIONS: RelationOption[] = [];
-const EMPTY_CONTRIBUTOR_OPTIONS: KnowledgeContributorOption[] = [];
 const EMPTY_VERSION_LIST: any[] = [];
 const EMPTY_ACTIVITY_LIST: any[] = [];
 
@@ -173,19 +151,7 @@ type EditLockInfo = {
   expires_at: string;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  in_review: 'In review',
-  published: 'Published',
-  archived: 'Archived',
-  obsolete: 'Obsolete',
-};
-const SIDEBAR_STORAGE_KEY = 'kanap.knowledge.sidebarOpen';
-
-/** The document title keeps the size of the former title field. */
-const DOCUMENT_TITLE_TYPOGRAPHY = { fontSize: '1.5rem', fontWeight: 500, lineHeight: 1.334 } as const;
-
-/** On the new page, the editor and the sidebar of the document to come, dimmed (`CreationPreview`). */
+/** On the new page, the editor and the properties of the document to come, dimmed (`CreationPreview`). */
 function CreationFrame({ dimmed, children }: { dimmed: boolean; children: React.ReactNode }) {
   if (!dimmed) return <>{children}</>;
   return <CreationPreview sx={{ height: '100%' }}>{children}</CreationPreview>;
@@ -215,19 +181,22 @@ function MarkdownEditorLoadingFallback({ minRows }: { minRows: number }) {
 const NO_DESTINATION_LIBRARY = new Error('No destination library');
 
 export default function KnowledgeWorkspacePage() {
-  const theme = useTheme();
   const { t } = useTranslation(['knowledge', 'common']);
   const locale = useLocale();
   const { profile, hasLevel } = useAuth();
   const { tenantSlug } = useTenant();
   const { addToRecent } = useRecentlyViewed();
   const qc = useQueryClient();
+  const notify = useNotify();
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
   const inlineImageTenantSlug = resolveInlineImageTenantSlug(tenantSlug, window.location.hostname);
   const isCreate = location.pathname === '/knowledge/new' || location.pathname.startsWith('/knowledge/new/');
   const id = isCreate ? 'new' : String(params.id || '');
+  // The document on screen, for a save that answers once another one is shown.
+  const shownIdRef = React.useRef(id);
+  shownIdRef.current = id;
   const searchParams = React.useMemo(() => new URLSearchParams(location.search), [location.search]);
   const requestedLibrarySlug = searchParams.get('library') || '';
   const templateDocumentIdParam = searchParams.get('template_document_id') || null;
@@ -267,23 +236,9 @@ export default function KnowledgeWorkspacePage() {
   const [lockExpiresAt, setLockExpiresAt] = React.useState<string | null>(null);
   const [activeLockInfo, setActiveLockInfo] = React.useState<EditLockInfo | null>(null);
   const [commentText, setCommentText] = React.useState('');
-  const [relationSearch, setRelationSearch] = React.useState<Record<RelationKey, string>>({
-    applications: '',
-    assets: '',
-    projects: '',
-    requests: '',
-    tasks: '',
-    incidents: '',
-  });
-  // A relation's options load when its selector first opens, not with the document.
-  const [relationOpened, setRelationOpened] = React.useState<Record<RelationKey, boolean>>({
-    applications: false,
-    assets: false,
-    projects: false,
-    requests: false,
-    tasks: false,
-    incidents: false,
-  });
+  // The note of a review decision: kept here, so closing the panel loses nothing of it.
+  const [decisionNote, setDecisionNote] = React.useState('');
+  const [activeTab, setActiveTab] = React.useState('document');
   const [relationSelections, setRelationSelections] = React.useState<Record<RelationKey, RelationOption[]>>(
     () => (isCreate ? createRelationSelections : EMPTY_RELATIONS),
   );
@@ -297,13 +252,7 @@ export default function KnowledgeWorkspacePage() {
   const [contributorAssignments, setContributorAssignments] = React.useState<ContributorAssignments>(EMPTY_CONTRIBUTOR_ASSIGNMENTS);
   const [contributorsDirty, setContributorsDirty] = React.useState(false);
   const [contributorsError, setContributorsError] = React.useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = React.useState(() => {
-    if (typeof window === 'undefined') return true;
-    const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    return stored == null ? true : stored === '1';
-  });
   const [doneEditingPending, setDoneEditingPending] = React.useState(false);
-  const [createVersionFeedback, setCreateVersionFeedback] = React.useState<'created' | 'current' | null>(null);
   const canManageDocumentGlobal = hasLevel('knowledge', 'member');
   const [contentFocusNonce, setContentFocusNonce] = React.useState(0);
   const [contentResetNonce, setContentResetNonce] = React.useState(0);
@@ -313,26 +262,18 @@ export default function KnowledgeWorkspacePage() {
   const hydratedDocumentIdRef = React.useRef<string | null>(null);
   const hasLocalWorkspaceChangesRef = React.useRef(false);
   const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
+  // The form's modifications, counted, and the count the last save carried: what is typed while a
+  // save is on its way is still to be saved once it answers.
+  const formVersionRef = React.useRef(0);
+  const savedFormVersionRef = React.useRef(0);
   const relationsSaveVersionRef = React.useRef(0);
   const classificationsSaveVersionRef = React.useRef(0);
   const contributorsSaveVersionRef = React.useRef(0);
   const relationsAutosaveAttemptedVersionRef = React.useRef(0);
   const classificationsAutosaveAttemptedVersionRef = React.useRef(0);
   const contributorsAutosaveAttemptedVersionRef = React.useRef(0);
-  const createVersionFeedbackTimerRef = React.useRef<number | null>(null);
 
   hasLocalWorkspaceChangesRef.current = dirty || relationsDirty || classificationsDirty || contributorsDirty;
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarOpen ? '1' : '0');
-  }, [sidebarOpen]);
-
-  React.useEffect(() => () => {
-    if (createVersionFeedbackTimerRef.current != null) {
-      window.clearTimeout(createVersionFeedbackTimerRef.current);
-    }
-  }, []);
 
   React.useEffect(() => {
     if (!isCreate) return;
@@ -348,7 +289,9 @@ export default function KnowledgeWorkspacePage() {
   }, [createFolderIdParam, isCreate]);
 
   const updateEditorRows = React.useCallback((height: number) => {
-    const safeHeight = Math.max(240, Math.floor(height || 0));
+    // Another tab is shown: the hidden editor keeps the height it had.
+    if (!height) return;
+    const safeHeight = Math.max(240, Math.floor(height));
     const chromeHeight = 52; // editor border + toolbar chrome
     const contentHeight = Math.max(160, safeHeight - chromeHeight);
     const nextRows = Math.max(8, Math.floor((contentHeight + 24) / 24));
@@ -456,6 +399,22 @@ export default function KnowledgeWorkspacePage() {
     };
   }, [id]);
 
+  // Another document in the same page (a link to a template): what was being written for the one
+  // left stays with it. A document just created keeps what its creation set.
+  React.useEffect(() => {
+    if (isCreate) return undefined;
+    return () => {
+      setActiveTab('document');
+      setCommentText('');
+      setEditMode(false);
+      setError(null);
+    };
+  }, [id, isCreate]);
+
+  React.useEffect(() => {
+    setDecisionNote('');
+  }, [doc?.workflow?.id]);
+
   React.useEffect(() => {
     if (isCreate || !doc?.id) return;
     if (trackedRecentDocumentIdRef.current === doc.id) return;
@@ -472,13 +431,13 @@ export default function KnowledgeWorkspacePage() {
   const { data: versions } = useQuery({
     queryKey: ['knowledge-versions', id],
     queryFn: async () => (await api.get(`/knowledge/${id}/versions`)).data,
-    enabled: !isCreate && sidebarOpen && documentAddress,
+    enabled: !isCreate && documentAddress,
   });
 
   const { data: activities } = useQuery({
     queryKey: ['knowledge-activities', id],
     queryFn: async () => (await api.get(`/knowledge/${id}/activities`)).data,
-    enabled: !isCreate && sidebarOpen && documentAddress,
+    enabled: !isCreate && documentAddress,
   });
 
   const { data: libraries = [], status: librariesStatus } = useQuery({
@@ -486,10 +445,8 @@ export default function KnowledgeWorkspacePage() {
     queryFn: async () => (await api.get('/knowledge-libraries')).data as DocumentLibrary[],
   });
 
-  const { data: documentTypes = [], status: documentTypesStatus } = useQuery({
-    queryKey: ['knowledge-types'],
-    queryFn: async () => (await api.get('/knowledge-types')).data as KnowledgeDocumentTypeOption[],
-  });
+  // A new document takes the default type; the choices themselves are the properties panel's.
+  const { data: documentTypes = [], status: documentTypesStatus } = useKnowledgeDocumentTypes(isCreate);
 
   const activeCreateLibrary = React.useMemo(() => {
     if (!libraries.length) return null;
@@ -532,100 +489,10 @@ export default function KnowledgeWorkspacePage() {
     [isCreate, activeCreateLibrary?.slug, doc?.library_slug],
   );
 
-  const { data: folderTree } = useQuery({
-    queryKey: ['knowledge-folders-tree', workspaceLibraryId],
-    queryFn: async () => (
-      await api.get('/knowledge-folders/tree', { params: { library_id: workspaceLibraryId } })
-    ).data as { items?: Array<any> },
-    enabled: !!workspaceLibraryId,
-  });
-
-  const { data: classificationData } = useQuery({
-    queryKey: ['knowledge-classification-options'],
-    queryFn: async () => (await api.get('/knowledge/classification-options')).data as ClassificationResponse,
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: contributorOptions = EMPTY_CONTRIBUTOR_OPTIONS } = useQuery({
-    queryKey: ['knowledge-contributor-options'],
-    queryFn: async () => (await api.get('/knowledge/contributor-options')).data as KnowledgeContributorOption[],
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  // Relation search queries
-  const { data: applicationOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'applications', relationSearch.applications],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/applications', {
-        params: { q: relationSearch.applications || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.applications,
-    staleTime: 60_000,
-  });
-
-  const { data: assetOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'assets', relationSearch.assets],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/assets', {
-        params: { q: relationSearch.assets || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.assets,
-    staleTime: 60_000,
-  });
-
-  const { data: projectOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'projects', relationSearch.projects],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/projects', {
-        params: { q: relationSearch.projects || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.projects,
-    staleTime: 60_000,
-  });
-
-  const { data: requestOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'requests', relationSearch.requests],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/requests', {
-        params: { q: relationSearch.requests || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.requests,
-    staleTime: 60_000,
-  });
-
-  const { data: taskOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'tasks', relationSearch.tasks],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/tasks', {
-        params: { q: relationSearch.tasks || undefined, limit: 50, sort: 'created_at:DESC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.tasks,
-    staleTime: 60_000,
-  });
-
-  const { data: incidentOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'incidents', relationSearch.incidents],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/incidents', {
-        params: { q: relationSearch.incidents || undefined, limit: 50 },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.incidents,
-    staleTime: 60_000,
-  });
+  // The folders of the breadcrumb. The panel reads the same tree for its choice.
+  const { data: folderTree } = useKnowledgeFolderTree(workspaceLibraryId, !!form.folder_id);
+  // What the open properties panel has read: the names of the people a save puts on the document.
+  const contributorOptions = useKnowledgeContributorOptions(false);
 
   const parseLockInfo = React.useCallback((raw: any): EditLockInfo | null => {
     if (!raw || typeof raw !== 'object') return null;
@@ -717,12 +584,13 @@ export default function KnowledgeWorkspacePage() {
     setClassificationsDirty(false);
     setContributorAssignments(nextContributorAssignments);
     setContributorsDirty(false);
+    savedFormVersionRef.current = formVersionRef.current;
     setDirty(false);
   }, []);
 
-  const updateDocumentCache = React.useCallback((updater: (current: any) => any) => {
+  const updateDocumentCache = React.useCallback((updater: (current: any) => any, documentId = id) => {
     if (isCreate) return;
-    qc.setQueryData(['knowledge', id], (current: any) => {
+    qc.setQueryData(['knowledge', documentId], (current: any) => {
       if (!current) return current;
       return updater(current);
     });
@@ -807,7 +675,7 @@ export default function KnowledgeWorkspacePage() {
       applyDocumentState(doc);
       return;
     }
-    if (!hasLocalWorkspaceChangesRef.current) {
+    if (!hasLocalWorkspaceChangesRef.current && formVersionRef.current === savedFormVersionRef.current) {
       applyDocumentState(doc);
     }
   }, [applyDocumentState, doc, id, isCreate]);
@@ -830,7 +698,9 @@ export default function KnowledgeWorkspacePage() {
     setLockToken(res.data?.lock_token || null);
     setLockExpiresAt(res.data?.expires_at || null);
     setActiveLockInfo(null);
-  }, [id, isCreate, lockToken]);
+    // The holder the document was read with is gone, or this lock would have been refused.
+    updateDocumentCache((current) => (current.edit_lock ? { ...current, edit_lock: null } : current));
+  }, [id, isCreate, lockToken, setLockToken, updateDocumentCache]);
 
   const releaseLock = React.useCallback(async () => {
     // Claim the token first: a second caller (the unmount cleanup after Done)
@@ -860,6 +730,19 @@ export default function KnowledgeWorkspacePage() {
     setActiveLockInfo(parseLockInfo(doc?.edit_lock));
   }, [doc?.edit_lock, isCreate, lockToken, parseLockInfo]);
 
+  // The lock is gone: the page is read again, what was not saved kept on it. It names the holder
+  // when the server does (the notice reads the lock of the document), else says the lock expired.
+  const leaveLostLock = React.useCallback((e: any) => {
+    // A save tried again without a lock names nobody: another holder already known stays.
+    const known = parseLockInfo(qc.getQueryData<any>(['knowledge', id])?.edit_lock);
+    const holder = parseLockInfoFromError(e) ?? (known?.holder_user_id !== profile?.id ? known : null);
+    setEditMode(false);
+    setLockToken(null);
+    setLockExpiresAt(null);
+    if (holder) updateDocumentCache((current) => ({ ...current, edit_lock: holder }));
+    setError(holder ? null : t('workspace.messages.lockExpired'));
+  }, [id, parseLockInfo, parseLockInfoFromError, profile?.id, qc, setLockToken, t, updateDocumentCache]);
+
   // Lock heartbeat
   React.useEffect(() => {
     if (!editMode || isCreate || !lockToken) return;
@@ -870,15 +753,11 @@ export default function KnowledgeWorkspacePage() {
         });
         setLockExpiresAt(res.data?.expires_at || null);
       } catch (e: any) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        const lockInfo = parseLockInfoFromError(e);
-        if (lockInfo) setActiveLockInfo(lockInfo);
+        leaveLostLock(e);
       }
     }, 45_000);
     return () => window.clearInterval(timer);
-  }, [editMode, id, isCreate, lockToken, parseLockInfoFromError]);
+  }, [editMode, id, isCreate, leaveLostLock, lockToken]);
 
   // Release lock on unmount
   React.useEffect(() => {
@@ -922,8 +801,11 @@ export default function KnowledgeWorkspacePage() {
 
   // Save mutation
   const saveMutation = useMutation({
+    // The document the save is for: `id` is the one on screen when the answer comes.
+    onMutate: () => id,
     mutationFn: (mode: 'manual' | 'autosave') => {
       sentFormRef.current = form;
+      const version = formVersionRef.current;
       const contentMarkdown = normalizeMarkdownForRichTextEditor(contentDraftRef.current);
       const payload = {
         title: form.title,
@@ -943,32 +825,39 @@ export default function KnowledgeWorkspacePage() {
           headers: lockToken ? { 'X-Lock-Token': lockToken } : undefined,
         });
         if (res.data?.revision != null) savedRevisionRef.current = { id, revision: Number(res.data.revision) };
-        return { mode, data: res.data };
+        savedFormVersionRef.current = Math.max(savedFormVersionRef.current, version);
+        return { mode, data: res.data, version };
       });
       saveQueueRef.current = save;
       return save;
     },
-    onSuccess: async (result) => {
+    onSuccess: async (result, _mode, documentId) => {
+      if (documentId !== shownIdRef.current) {
+        updateDocumentCache((current) => result.data || current, documentId);
+        await qc.invalidateQueries({ queryKey: ['knowledge-versions', documentId] });
+        await qc.invalidateQueries({ queryKey: ['knowledge-activities', documentId] });
+        return;
+      }
       transientAutosaveFailuresRef.current = 0;
       autosaveRetryNotBeforeRef.current = 0;
       refusedFormRef.current = null;
       setError(null);
-      setDirty(false);
-      const savedContentMarkdown = String(result.data?.content_markdown ?? contentDraftRef.current ?? '');
-      contentDraftRef.current = savedContentMarkdown;
-      setContentHasText(!!savedContentMarkdown.trim());
-      setForm((prev: any) => ({
-        ...prev,
-        content_markdown: savedContentMarkdown,
-        revision: Number(result.data?.revision || prev.revision + 1),
-      }));
-      updateDocumentCache((current) => result.data || current);
+      setForm((prev: any) => ({ ...prev, revision: Number(result.data?.revision || prev.revision + 1) }));
+      // Modified since it was sent: the form keeps what it has, still to be saved.
+      if (result.version === formVersionRef.current) {
+        setDirty(false);
+        const savedContentMarkdown = String(result.data?.content_markdown ?? contentDraftRef.current ?? '');
+        contentDraftRef.current = savedContentMarkdown;
+        setContentHasText(!!savedContentMarkdown.trim());
+        setForm((prev: any) => ({ ...prev, content_markdown: savedContentMarkdown }));
+      }
+      updateDocumentCache((current) => result.data || current, documentId);
       await qc.invalidateQueries({ queryKey: ['knowledge-versions', id] });
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
     },
-    onError: (e: any, mode: 'manual' | 'autosave') => {
+    onError: (e: any, mode: 'manual' | 'autosave', documentId) => {
+      if (documentId !== shownIdRef.current) return;
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
       if (!isRetriableAutosaveFailure(e)) {
         // Refused for its content (too large, too complex, ...) or otherwise for good: sending
         // the same document again would fail the same way. The autosave waits for a new modification.
@@ -983,26 +872,8 @@ export default function KnowledgeWorkspacePage() {
           refusedFormRef.current = sentFormRef.current;
         }
       }
-      if ((status === 410 || status === 423) && mode === 'autosave') {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        if (lockInfo) setActiveLockInfo(lockInfo);
-        return;
-      }
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
+      if (status === 423 || status === 410) {
+        leaveLostLock(e);
         return;
       }
       setError(getDocumentSaveErrorMessage(e, t, t('workspace.messages.saveFailed')));
@@ -1064,12 +935,17 @@ export default function KnowledgeWorkspacePage() {
       });
     },
     onSuccess: async () => {
+      setError(null);
       const result = await refetch();
       applyDocumentState(result.data || doc);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
         qc.invalidateQueries({ queryKey: ['knowledge-activities', id] }),
+        qc.invalidateQueries({ queryKey: recordHistoryQueryKey('documents', String(doc?.id)) }),
       ]);
+    },
+    onError: (e: any) => {
+      setError(getDocumentSaveErrorMessage(e, t, t('workspace.messages.saveFailed')));
     },
   });
 
@@ -1080,47 +956,27 @@ export default function KnowledgeWorkspacePage() {
       });
       return res.data;
     },
-    onMutate: () => {
-      if (createVersionFeedbackTimerRef.current != null) {
-        window.clearTimeout(createVersionFeedbackTimerRef.current);
-        createVersionFeedbackTimerRef.current = null;
-      }
-      setCreateVersionFeedback(null);
-    },
     onSuccess: async (result) => {
       setError(null);
-      setCreateVersionFeedback(result?.created === false ? 'current' : 'created');
-      createVersionFeedbackTimerRef.current = window.setTimeout(() => {
-        setCreateVersionFeedback(null);
-        createVersionFeedbackTimerRef.current = null;
-      }, 2400);
+      notify(result?.created === false
+        ? { message: t('workspace.actions.versionAlreadyCurrent'), tone: 'info' }
+        : { message: t('workspace.actions.versionCreated') });
+      // A version changes the document by its number alone: what is typed meanwhile stays.
       if (result?.document) {
-        applyDocumentState(result.document);
+        updateDocumentCache((current) => ({ ...current, current_version_number: result.document.current_version_number }));
       } else {
-        const refreshed = await refetch();
-        applyDocumentState(refreshed.data || doc);
+        await refetch();
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
         qc.invalidateQueries({ queryKey: ['knowledge-activities', id] }),
+        qc.invalidateQueries({ queryKey: recordHistoryQueryKey('documents', String(doc?.id)) }),
       ]);
     },
     onError: (e: any) => {
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
+      if (status === 423 || status === 410) {
+        leaveLostLock(e);
         return;
       }
       setError(getApiErrorMessage(e, t, t('workspace.messages.createVersionFailed')));
@@ -1143,18 +999,22 @@ export default function KnowledgeWorkspacePage() {
 
   // Edit mode transitions
   const startEdit = React.useCallback(async (opts?: { silentConflict?: boolean }) => {
+    // The document as last read: the caller may have read it again since this render.
+    const latest = qc.getQueryData<any>(['knowledge', id]);
     try {
-      if (!isCreate && doc) {
-        hydratedDocumentIdRef.current = String(doc.id || id);
-        applyDocumentState(doc);
+      if (!isCreate && latest && !hasLocalWorkspaceChangesRef.current) {
+        hydratedDocumentIdRef.current = String(latest.id || id);
+        applyDocumentState(latest);
       }
       setError(null);
+      // A text kept from a lost lock is saved again, refused before or not.
+      refusedFormRef.current = null;
       await acquireLock();
       setActiveLockInfo(null);
       setEditMode(true);
     } catch (e: any) {
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
+      const lockInfo = parseLockInfoFromError(e) || parseLockInfo(latest?.edit_lock);
       if (status === 423 && lockInfo) {
         setEditMode(false);
         setActiveLockInfo(lockInfo);
@@ -1165,59 +1025,9 @@ export default function KnowledgeWorkspacePage() {
         setError(getApiErrorMessage(e, t, t('workspace.messages.acquireLockFailed')));
       }
     }
-  }, [acquireLock, applyDocumentState, doc, doc?.edit_lock, id, isCreate, parseLockInfo, parseLockInfoFromError, t]);
+  }, [acquireLock, applyDocumentState, id, isCreate, parseLockInfo, parseLockInfoFromError, qc, t]);
 
   // Derived data
-  const folderOptions = React.useMemo(() => {
-    const out: Array<{ id: string; label: string }> = [];
-    const walk = (nodes: Array<any>, depth: number) => {
-      nodes.forEach((node) => {
-        out.push({ id: node.id, label: `${'  '.repeat(depth)}${knowledgeFolderName(t, node)}` });
-        if (Array.isArray(node.children) && node.children.length > 0) {
-          walk(node.children, depth + 1);
-        }
-      });
-    };
-    walk(folderTree?.items || [], 0);
-    return out;
-  }, [folderTree?.items, t]);
-
-  const allRelationOptions = React.useMemo<Record<RelationKey, RelationOption[]>>(
-    () => ({
-      applications: applicationOptions,
-      assets: assetOptions,
-      projects: projectOptions,
-      requests: requestOptions,
-      tasks: taskOptions,
-      incidents: incidentOptions,
-    }),
-    [applicationOptions, assetOptions, incidentOptions, projectOptions, requestOptions, taskOptions],
-  );
-
-  const documentTypeOptionsForForm = React.useMemo(
-    () => documentTypes.filter((row) => row.is_active || row.id === form.document_type_id),
-    [documentTypes, form.document_type_id],
-  );
-
-  const contributorLabelById = React.useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const option of contributorOptions) {
-      // The server's label wins: it is the email when another account shares the name.
-      const firstName = String(option.first_name || '').trim();
-      const lastName = String(option.last_name || '').trim();
-      const fullName = [firstName, lastName].filter(Boolean).join(' ');
-      const label = String(option.label || '').trim() || fullName || option.email || option.id;
-      if (label) byId.set(option.id, label);
-    }
-    for (const row of Array.isArray(doc?.contributors) ? doc.contributors : []) {
-      const id = String(row?.user_id || '').trim();
-      if (!id || byId.has(id)) continue;
-      const label = String(row?.user_name || row?.email || row?.user_id || '').trim();
-      if (label) byId.set(id, label);
-    }
-    return byId;
-  }, [contributorOptions, doc?.contributors]);
-
   const ownerContributor = React.useMemo(() => {
     const contributors = Array.isArray(doc?.contributors) ? doc.contributors : [];
     return contributors.find((row: any) => row?.role === 'owner' && row?.is_primary)
@@ -1225,41 +1035,20 @@ export default function KnowledgeWorkspacePage() {
       || null;
   }, [doc?.contributors]);
 
-  const currentStatusLabel = React.useMemo(
-    () => t(`statuses.${String(form.status || '').toLowerCase()}`, {
-      defaultValue: STATUS_LABELS[String(form.status || '').toLowerCase()] || String(form.status || t('statuses.draft')),
-    }),
-    [form.status, t],
-  );
-
-  const currentStatusColor = React.useMemo(
-    () => KNOWLEDGE_STATUS_COLORS[String(form.status || '').toLowerCase()] || 'default',
-    [form.status],
-  );
-
-  const currentDocumentTypeLabel = React.useMemo(() => {
-    const explicitType = documentTypes.find((row) => row.id === form.document_type_id);
-    return explicitType?.name || doc?.document_type_name || t('shared.document');
-  }, [doc?.document_type_name, documentTypes, form.document_type_id, t]);
-
-  const currentOwnerLabel = React.useMemo(() => {
-    const ownerUserId = contributorAssignments.owner_user_id;
-    if (ownerUserId && contributorLabelById.has(ownerUserId)) {
-      return contributorLabelById.get(ownerUserId) || t('workspace.values.unassigned');
-    }
-    const fallbackLabel = String(ownerContributor?.user_name || ownerContributor?.email || ownerContributor?.user_id || '').trim();
-    return fallbackLabel || t('workspace.values.unassigned');
-  }, [contributorAssignments.owner_user_id, contributorLabelById, ownerContributor, t]);
+  const ownerLabel = React.useMemo(() => {
+    const option = contributorOptions.find((row) => row.id === contributorAssignments.owner_user_id);
+    return option
+      ? contributorLabel(option)
+      : String(ownerContributor?.user_name || ownerContributor?.email || '').trim();
+  }, [contributorAssignments.owner_user_id, contributorOptions, ownerContributor]);
 
   const activeEditorDocumentId = React.useMemo(
     () => (!isCreate && doc ? String(doc.id || id) : id),
     [doc, id, isCreate],
   );
 
-  const isPendingCurrentDocumentHydration = React.useMemo(
-    () => !isCreate && !!doc && hydratedDocumentIdRef.current !== activeEditorDocumentId,
-    [activeEditorDocumentId, doc, isCreate],
-  );
+  // Read at each render: the document is taken in by an effect, which only a ref tells.
+  const isPendingCurrentDocumentHydration = !isCreate && !!doc && hydratedDocumentIdRef.current !== activeEditorDocumentId;
 
   const displayTitle = isPendingCurrentDocumentHydration
     ? String(doc?.title || '')
@@ -1269,7 +1058,7 @@ export default function KnowledgeWorkspacePage() {
     ? String(doc?.content_markdown || '')
     : String(form.content_markdown || '');
 
-  const sidebarForm = React.useMemo(
+  const propertiesForm = React.useMemo(
     () => ({
       summary: form.summary,
       status: form.status,
@@ -1277,50 +1066,22 @@ export default function KnowledgeWorkspacePage() {
       document_type_id: form.document_type_id,
       template_document_id: form.template_document_id,
       template_document_title: form.template_document_title,
-      template_document_type_id: form.template_document_type_id,
-      template_document_type_name: form.template_document_type_name,
-      revision: form.revision,
     }),
     [
       form.document_type_id,
       form.folder_id,
-      form.revision,
       form.status,
       form.summary,
       form.template_document_id,
       form.template_document_title,
-      form.template_document_type_id,
-      form.template_document_type_name,
     ],
   );
 
   const versionList = React.useMemo(() => versions || EMPTY_VERSION_LIST, [versions]);
   const activityList = React.useMemo(() => activities || EMPTY_ACTIVITY_LIST, [activities]);
 
-  // Enrich relation labels from fetched options
-  React.useEffect(() => {
-    setRelationSelections((prev) => {
-      let changed = false;
-      const next = {} as Record<RelationKey, RelationOption[]>;
-      (Object.keys(prev) as RelationKey[]).forEach((key) => {
-        const byId = new Map(allRelationOptions[key].map((option) => [option.id, option.label]));
-        next[key] = prev[key].map((entry) => {
-          const nextLabel = byId.get(entry.id) || entry.label || entry.id;
-          if (nextLabel !== entry.label) {
-            changed = true;
-            return {
-              ...entry,
-              label: nextLabel,
-            };
-          }
-          return entry;
-        });
-      });
-      return changed ? next : prev;
-    });
-  }, [allRelationOptions]);
-
   const handleFormChange = React.useCallback((field: string, value: any) => {
+    formVersionRef.current += 1;
     setForm((prev: any) => {
       const next = { ...prev, [field]: value };
       if (
@@ -1348,6 +1109,7 @@ export default function KnowledgeWorkspacePage() {
 
   const handleContentMarkdownChange = React.useCallback(
     (value: string) => {
+      formVersionRef.current += 1;
       contentDraftRef.current = value;
       setForm((prev: any) => ({ ...prev, content_markdown: value }));
       setDirty(true);
@@ -1362,14 +1124,14 @@ export default function KnowledgeWorkspacePage() {
     [],
   );
 
-  const handleSelectFolder = React.useCallback((folderId: string | null) => {
+  /** The list on the document's library, or on one of its folders. */
+  const listUrl = (folderId?: string) => {
     const sp = new URLSearchParams();
     if (workspaceLibrarySlug) sp.set('library', workspaceLibrarySlug);
     sp.set('allLibraries', '0');
     if (folderId) sp.set('folder_id', folderId);
-    const qs = sp.toString();
-    navigate(`/knowledge${qs ? `?${qs}` : ''}`);
-  }, [navigate, workspaceLibrarySlug]);
+    return `/knowledge?${sp.toString()}`;
+  };
 
   const handleContributorAssignmentsChange = React.useCallback((next: ContributorAssignments) => {
     contributorsSaveVersionRef.current += 1;
@@ -1394,34 +1156,14 @@ export default function KnowledgeWorkspacePage() {
     setRelationsDirty(true);
   }, []);
 
-  const handleRelationSearchChange = React.useCallback((key: RelationKey, value: string) => {
-    setRelationSearch((prev) => ({ ...prev, [key]: value }));
-  }, []);
-
-  const handleRelationOpen = React.useCallback((key: RelationKey) => {
-    setRelationOpened((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  }, []);
-
   const handleDocumentImportError = React.useCallback((e: unknown) => {
     const status = Number((e as any)?.response?.status || 0);
-    const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
-    if (status === 423) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setActiveLockInfo(lockInfo);
-      setError(null);
-      return;
-    }
-    if (status === 410) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setError(t('workspace.messages.lockExpired'));
+    if (status === 423 || status === 410) {
+      leaveLostLock(e);
       return;
     }
     setError(getApiErrorMessage(e, t, t('workspace.messages.importFailed')));
-  }, [doc?.edit_lock, parseLockInfo, parseLockInfoFromError, t]);
+  }, [leaveLostLock, t]);
 
   const handleDocumentImport = React.useCallback(async (selectedFile: File): Promise<ImportDocumentResult> => {
     if (isCreate) {
@@ -1437,6 +1179,7 @@ export default function KnowledgeWorkspacePage() {
 
   const handleDocumentImported = React.useCallback((result: ImportDocumentResult) => {
     setError(null);
+    formVersionRef.current += 1;
     contentDraftRef.current = result.markdown;
     setContentHasText(!!String(result.markdown || '').trim());
     setForm((prev: any) => ({ ...prev, content_markdown: result.markdown }));
@@ -1449,14 +1192,14 @@ export default function KnowledgeWorkspacePage() {
 
   // Save relations
   const saveRelationsMutation = useMutation({
-    mutationFn: async ({ selections }: RelationSaveRequest) => {
+    mutationFn: async ({ documentId, selections }: RelationSaveRequest) => {
       if (isCreate) return;
       const nextSelections = cloneRelationSelections(selections);
       const payload = buildRelationPayload(nextSelections);
       const readableKeys = readableRelationKeysRef.current;
       await Promise.all(
         (Object.keys(payload) as RelationKey[]).filter((key) => readableKeys.includes(key)).map((key) => api.post(
-          `/knowledge/${id}/relations/${key}/bulk-replace`,
+          `/knowledge/${documentId}/relations/${key}/bulk-replace`,
           { [RELATION_BODY_KEYS[key]]: payload[key] },
         )),
       );
@@ -1465,46 +1208,50 @@ export default function KnowledgeWorkspacePage() {
     },
     onSuccess: async (nextRelations, variables) => {
       if (variables.version !== relationsSaveVersionRef.current) return;
-      setRelationsError(null);
-      setRelationsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         relations: nextRelations || current?.relations || {},
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setRelationsError(null);
+      setRelationsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== relationsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setRelationsError(getApiErrorMessage(e, t, t('workspace.messages.saveRelationsFailed')));
     },
   });
 
   // Save classifications
   const saveClassificationsMutation = useMutation({
-    mutationFn: async ({ rows: rowsToSave }: ClassificationSaveRequest) => {
+    mutationFn: async ({ documentId, rows: rowsToSave }: ClassificationSaveRequest) => {
       if (isCreate) return;
       const rows = rowsToSave
         .filter((row) => !!row.category_id)
         .map((row) => ({ category_id: row.category_id, stream_id: row.stream_id || null }));
-      await api.post(`/knowledge/${id}/classifications/bulk-replace`, { classifications: rows });
+      await api.post(`/knowledge/${documentId}/classifications/bulk-replace`, { classifications: rows });
       return rows;
     },
     onSuccess: async (rows, variables) => {
       if (variables.version !== classificationsSaveVersionRef.current) return;
-      setClassificationError(null);
-      setClassificationsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         classifications: rows || [],
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setClassificationError(null);
+      setClassificationsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== classificationsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setClassificationError(getApiErrorMessage(e, t, t('workspace.messages.saveClassificationsFailed')));
     },
   });
 
   const saveContributorsMutation = useMutation({
-    mutationFn: async ({ assignments }: ContributorSaveRequest) => {
+    mutationFn: async ({ documentId, assignments }: ContributorSaveRequest) => {
       if (isCreate) return;
       const ownerUserId = assignments.owner_user_id || profile?.id || null;
       if (!ownerUserId) {
@@ -1520,32 +1267,49 @@ export default function KnowledgeWorkspacePage() {
           .map((user_id) => ({ user_id, role: 'validator', is_primary: false })),
       ];
       const nextContributors = buildContributorCacheValue(assignments);
-      await api.post(`/knowledge/${id}/contributors/bulk-replace`, { contributors: rows });
+      await api.post(`/knowledge/${documentId}/contributors/bulk-replace`, { contributors: rows });
       return nextContributors;
     },
     onSuccess: async (nextContributors, variables) => {
       if (variables.version !== contributorsSaveVersionRef.current) return;
-      setContributorsError(null);
-      setContributorsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         contributors: nextContributors || current?.contributors || [],
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setContributorsError(null);
+      setContributorsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== contributorsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setContributorsError(getApiErrorMessage(e, t, t('workspace.messages.saveContributorsFailed')));
     },
   });
 
+  // The properties go one at a time too, by family: leaving waits for the save on its way, and sends
+  // again only what changed since or was refused. Each save names its document, and none starts
+  // while another one loads (`doc`): the choices held are still those of the document left.
+  const propertySavesRef = React.useRef<Record<string, { version: number; save: Promise<unknown> }>>({});
+  const saveProperty = React.useCallback((family: string, version: number, send: () => Promise<unknown>) => {
+    const last = propertySavesRef.current[family];
+    if (last?.version === version) return last.save;
+    const save = last ? last.save.catch(() => undefined).then(send) : send();
+    propertySavesRef.current[family] = { version, save };
+    save.catch(() => {
+      if (propertySavesRef.current[family]?.save === save) delete propertySavesRef.current[family];
+    });
+    return save;
+  }, []);
+
   React.useEffect(() => {
-    if (isCreate || !relationsDirty || saveRelationsMutation.isPending) return;
+    if (isCreate || !doc || !relationsDirty || saveRelationsMutation.isPending) return;
     const version = relationsSaveVersionRef.current;
     if (relationsAutosaveAttemptedVersionRef.current === version) return;
     const selections = cloneRelationSelections(relationSelections);
     const timer = window.setTimeout(() => {
       relationsAutosaveAttemptedVersionRef.current = version;
-      saveRelationsMutation.mutate({ selections, version });
+      saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({ documentId: id, selections, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1554,18 +1318,19 @@ export default function KnowledgeWorkspacePage() {
     relationSelections,
     relationsDirty,
     saveRelationsMutation.isPending,
-    saveRelationsMutation.mutate,
+    saveRelationsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   React.useEffect(() => {
-    if (isCreate || !classificationsDirty || saveClassificationsMutation.isPending) return;
+    if (isCreate || !doc || !classificationsDirty || saveClassificationsMutation.isPending) return;
     if (classificationRows.some((row) => !row.category_id)) return;
     const version = classificationsSaveVersionRef.current;
     if (classificationsAutosaveAttemptedVersionRef.current === version) return;
     const rows = classificationRows.map((row) => ({ ...row }));
     const timer = window.setTimeout(() => {
       classificationsAutosaveAttemptedVersionRef.current = version;
-      saveClassificationsMutation.mutate({ rows, version });
+      saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({ documentId: id, rows, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1573,17 +1338,18 @@ export default function KnowledgeWorkspacePage() {
     classificationsDirty,
     isCreate,
     saveClassificationsMutation.isPending,
-    saveClassificationsMutation.mutate,
+    saveClassificationsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   React.useEffect(() => {
-    if (isCreate || !contributorsDirty || saveContributorsMutation.isPending) return;
+    if (isCreate || !doc || !contributorsDirty || saveContributorsMutation.isPending) return;
     const version = contributorsSaveVersionRef.current;
     if (contributorsAutosaveAttemptedVersionRef.current === version) return;
     const assignments = cloneContributorAssignments(contributorAssignments);
     const timer = window.setTimeout(() => {
       contributorsAutosaveAttemptedVersionRef.current = version;
-      saveContributorsMutation.mutate({ assignments, version });
+      saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({ documentId: id, assignments, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1592,7 +1358,8 @@ export default function KnowledgeWorkspacePage() {
     contributorsDirty,
     isCreate,
     saveContributorsMutation.isPending,
-    saveContributorsMutation.mutate,
+    saveContributorsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   const requestReviewMutation = useMutation({
@@ -1617,13 +1384,14 @@ export default function KnowledgeWorkspacePage() {
   });
 
   const approveWorkflowMutation = useMutation({
-    mutationFn: async (comment: string) => {
+    mutationFn: async () => {
       await api.post(`/knowledge/${id}/workflow/approve`, {
-        comment: comment.trim() || undefined,
+        comment: decisionNote.trim() || undefined,
       });
     },
     onSuccess: async () => {
       setError(null);
+      setDecisionNote('');
       const result = await refetch();
       applyDocumentState(result.data || doc);
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
@@ -1634,11 +1402,12 @@ export default function KnowledgeWorkspacePage() {
   });
 
   const requestChangesWorkflowMutation = useMutation({
-    mutationFn: async (comment: string) => {
-      await api.post(`/knowledge/${id}/workflow/request-changes`, { comment });
+    mutationFn: async () => {
+      await api.post(`/knowledge/${id}/workflow/request-changes`, { comment: decisionNote });
     },
     onSuccess: async () => {
       setError(null);
+      setDecisionNote('');
       const result = await refetch();
       applyDocumentState(result.data || doc);
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
@@ -1667,41 +1436,45 @@ export default function KnowledgeWorkspacePage() {
     },
   });
 
-  const handlePostComment = React.useCallback(() => {
-    commentMutation.mutate();
-  }, [commentMutation.mutate]);
+  // What the form still has to save, what was typed during the save on its way included.
+  const { mutateAsync: saveForm } = saveMutation;
+  const flushForm = React.useCallback(async () => {
+    await saveQueueRef.current.catch(() => undefined);
+    while (formVersionRef.current !== savedFormVersionRef.current) await saveForm('autosave');
+  }, [saveForm]);
 
   // What is still pending on the document: its form, relations, classifications and contributors.
   const flushWorkspace = React.useCallback(async () => {
-    if (dirty) {
-      await saveMutation.mutateAsync('autosave');
-    }
+    await flushForm();
 
     if (relationsDirty) {
       const version = relationsSaveVersionRef.current;
       relationsAutosaveAttemptedVersionRef.current = version;
-      await saveRelationsMutation.mutateAsync({
+      await saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({
+        documentId: id,
         selections: cloneRelationSelections(relationSelections),
         version,
-      });
+      }));
     }
 
     if (classificationsDirty) {
       const version = classificationsSaveVersionRef.current;
       classificationsAutosaveAttemptedVersionRef.current = version;
-      await saveClassificationsMutation.mutateAsync({
+      await saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({
+        documentId: id,
         rows: classificationRows.map((row) => ({ ...row })),
         version,
-      });
+      }));
     }
 
     if (contributorsDirty) {
       const version = contributorsSaveVersionRef.current;
       contributorsAutosaveAttemptedVersionRef.current = version;
-      await saveContributorsMutation.mutateAsync({
+      await saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({
+        documentId: id,
         assignments: cloneContributorAssignments(contributorAssignments),
         version,
-      });
+      }));
     }
   }, [
     classificationRows,
@@ -1710,12 +1483,13 @@ export default function KnowledgeWorkspacePage() {
     cloneRelationSelections,
     contributorAssignments,
     contributorsDirty,
-    dirty,
+    flushForm,
+    id,
     relationSelections,
     relationsDirty,
     saveClassificationsMutation,
     saveContributorsMutation,
-    saveMutation,
+    saveProperty,
     saveRelationsMutation,
   ]);
 
@@ -1739,28 +1513,33 @@ export default function KnowledgeWorkspacePage() {
 
   const handleCreateVersion = React.useCallback(async () => {
     try {
-      if (dirty) {
-        await saveMutation.mutateAsync('autosave');
-      }
+      await flushForm();
       await createVersionMutation.mutateAsync();
     } catch {
       // Individual mutations surface errors.
     }
-  }, [createVersionMutation, dirty, saveMutation]);
+  }, [createVersionMutation, flushForm]);
 
-  const handleRevertVersion = React.useCallback((versionNumber: number) => {
-    revertMutation.mutate(versionNumber);
-  }, [revertMutation.mutate]);
+  // Leaving for another page: a document being written is saved and its lock released first, and a
+  // save refused keeps the page open with its message. So does a text left unsaved by a lost lock.
+  const leaveTo = (to: string) => {
+    if (!isCreate && (editMode || hasLocalWorkspaceChangesRef.current)) void handleDoneEditing(() => navigate(to));
+    else navigate(to);
+  };
+  const leaveToRef = React.useRef(leaveTo);
+  leaveToRef.current = leaveTo;
+  /** A link of the page: a plain click leaves as above, any other (a new tab) stays the browser's. */
+  const followLink = React.useCallback((event: React.MouseEvent, to: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    leaveToRef.current(to);
+  }, []);
 
-  const handleApproveWorkflow = React.useCallback((comment: string) => (
-    approveWorkflowMutation.mutateAsync(comment)
-  ), [approveWorkflowMutation.mutateAsync]);
+  const openHistory = React.useCallback(() => setActiveTab(RECORD_HISTORY_TAB_KEY), []);
 
-  const handleRequestWorkflowChanges = React.useCallback((comment: string) => (
-    requestChangesWorkflowMutation.mutateAsync(comment)
-  ), [requestChangesWorkflowMutation.mutateAsync]);
-
-  const libraryListUrl = `/knowledge?library=${encodeURIComponent(workspaceLibrarySlug || '')}&allLibraries=0`;
+  const libraryListUrl = listUrl();
+  // The way back gives the list as it was left: its search, its folder, its filters.
+  const listLeftUrl = searchParams.has('library') ? `/knowledge${location.search}` : libraryListUrl;
 
   // Creation at the title: the new page creates the document when its title is committed, then the
   // document shows Done and Cancel until the person leaves it.
@@ -1774,9 +1553,6 @@ export default function KnowledgeWorkspacePage() {
     queryKeyPrefixes: ['knowledge'],
     onError: setError,
   });
-  // The document the title created puts the cursor in its text, its description (the creation frame).
-  const workspaceRef = React.useRef<HTMLDivElement>(null);
-  useCreationFieldFocus(workspaceRef, isCreate ? 'new' : 'record');
   // The title committed before the library, the default type and the template were read waits for them.
   const createDefaultsReady = isCreate
     && librariesStatus !== 'pending'
@@ -1863,15 +1639,24 @@ export default function KnowledgeWorkspacePage() {
     if (!deleted && lockTokenRef.current === null) lockTokenRef.current = heldToken;
   }, [creation, creationReturn, flushWorkspace, isCreate, navigate]);
 
-  const classificationCategories = React.useMemo(
-    () => (classificationData?.categories || []).filter((row) => row?.is_active !== false),
-    [classificationData?.categories],
-  );
-
-  const classificationStreams = React.useMemo(
-    () => (classificationData?.streams || []).filter((row) => row?.is_active !== false),
-    [classificationData?.streams],
-  );
+  const reviewStage = doc?.workflow?.current_stage || null;
+  const canDecideReview = Array.isArray(doc?.workflow?.participants)
+    && doc.workflow.participants.some((row: any) => row?.user_id === profile?.id && row?.stage === reviewStage && row?.decision === 'pending');
+  const decision = React.useMemo(() => ({
+    canDecide: canDecideReview,
+    pending: approveWorkflowMutation.isPending || requestChangesWorkflowMutation.isPending,
+    note: decisionNote,
+    onNoteChange: setDecisionNote,
+    onApprove: () => approveWorkflowMutation.mutate(),
+    onRequestChanges: () => requestChangesWorkflowMutation.mutate(),
+  }), [
+    approveWorkflowMutation.isPending,
+    approveWorkflowMutation.mutate,
+    canDecideReview,
+    decisionNote,
+    requestChangesWorkflowMutation.isPending,
+    requestChangesWorkflowMutation.mutate,
+  ]);
 
   if (isLoading) {
     return (
@@ -1922,7 +1707,6 @@ export default function KnowledgeWorkspacePage() {
   const isValidatedCurrentRevision = !!doc?.is_validated_current_revision;
   const validatedAtLabel = formatShortInstantDate(doc?.validated_at, locale) || null;
   const isManagedIntegratedDocument = !isCreate && !!doc?.is_managed_integrated_document;
-  const showTitleMeta = (!isCreate && !!doc?.item_number) || isManagedIntegratedDocument;
   const hasWorkflowAssignments = contributorAssignments.reviewer_user_ids.length > 0 || contributorAssignments.approver_user_ids.length > 0;
   const hasPendingWorkflowChanges = dirty || relationsDirty || classificationsDirty || contributorsDirty;
   const canWriteLibrary = isCreate ? !!activeCreateLibrary?.can_write : !!doc?.can_write;
@@ -1930,39 +1714,20 @@ export default function KnowledgeWorkspacePage() {
   const isLockedByAnotherUser = !!activeLockInfo?.holder_user_id && activeLockInfo.holder_user_id !== profile?.id;
   const workspaceReadOnly = !isCreate && (isLockedByAnotherUser || !canWriteLibrary);
   const canEditContent = canManageDocument && !doneEditingPending && (isCreate || (!workflowActive && editMode && !!lockToken));
-  const canManageDocumentState = canManageDocument && !doneEditingPending && (isCreate || (!workflowActive && editMode && !!lockToken));
   const lockHolderLabel = activeLockInfo?.holder_name || t('workspace.values.anotherUser');
-  const currentWorkflowStage = workflow?.current_stage || null;
-  const currentWorkflowParticipant = Array.isArray(workflow?.participants)
-    ? workflow.participants.find((row: any) => row?.user_id === profile?.id && row?.stage === currentWorkflowStage)
-    : null;
-  const canApproveWorkflow = !!currentWorkflowParticipant && currentWorkflowParticipant.decision === 'pending';
-  const canRequestReview = !isCreate
+  const offersReview = !isCreate
     && !creation.beingCreated
     && canManageDocument
     && !isManagedIntegratedDocument
     && !workflowActive
     && !isLockedByAnotherUser
-    && !hasPendingWorkflowChanges
     && hasWorkflowAssignments
     && !['archived', 'obsolete'].includes(String(form.status || '').toLowerCase());
-  const canCreateVersion = !isCreate
-    && !creation.beingCreated
-    && canEditContent
-    && !isManagedIntegratedDocument
-    && !workflowActive
-    && !workspaceReadOnly
-    && !!lockToken;
   const workspaceSavePending = saveMutation.isPending
     || saveRelationsMutation.isPending
     || saveClassificationsMutation.isPending
     || saveContributorsMutation.isPending
     || doneEditingPending;
-  const createVersionActionLabel = createVersionFeedback === 'created'
-    ? t('workspace.actions.versionCreated')
-    : createVersionFeedback === 'current'
-      ? t('workspace.actions.versionAlreadyCurrent')
-      : t('workspace.actions.createVersion');
   const lockExpiryLabel = (() => {
     if (!activeLockInfo?.expires_at) return null;
     const dt = new Date(activeLockInfo.expires_at);
@@ -1971,22 +1736,79 @@ export default function KnowledgeWorkspacePage() {
   })();
   const showReadOnlyAccessNotice = (!isCreate && !canManageDocument) || (isCreate && !!activeCreateLibrary && !canManageDocument);
 
+  const exportTitle = String(form.title || (!isCreate ? doc?.item_ref : '') || 'knowledge-document');
+  const beingWritten = !isCreate && !workflowActive && editMode && canManageDocument;
+  // A document being created shows Edit once its lock is lost, never while Done closes it.
+  const offersEdit = !isCreate && !beingWritten && !(creation.beingCreated && doneEditingPending);
+
+  const notices = [
+    // What the properties could not save is said here too: their panel may be closed.
+    ...Array.from(new Set([error, contributorsError, classificationError, relationsError])).map((message) => (
+      message && <Alert key={message} severity="error">{message}</Alert>
+    )),
+    // `can_write` is the capability the backend returns for this document; for a managed integrated
+    // document it follows the source item (its status and its own permissions), so the edit actions
+    // stay hidden instead of failing on click.
+    showReadOnlyAccessNotice && isManagedIntegratedDocument && (
+      <Alert key="managed" severity="info">{t('workspace.messages.managedReadOnly')}</Alert>
+    ),
+    workflowActive && <Alert key="review" severity="info">{t('workspace.messages.inReview')}</Alert>,
+    isLockedByAnotherUser && (
+      <Alert
+        key="lock"
+        severity="info"
+        action={canManageDocument && !workflowActive ? (
+          <Button size="small" onClick={() => { void startEdit(); }}>
+            {t('workspace.actions.retryLock')}
+          </Button>
+        ) : undefined}
+      >
+        {t('workspace.messages.lockedByUser', {
+          user: lockHolderLabel,
+          until: lockExpiryLabel ? t('workspace.messages.lockUntil', { value: lockExpiryLabel }) : '',
+        })}
+      </Alert>
+    ),
+  ].filter(Boolean);
+
+  // The tree names the folders above the document's own, which the document alone does not.
+  const treePath = folderPath(folderTree?.items ?? [], form.folder_id || null);
+  const folders = treePath.length > 0 || !form.folder_id || form.folder_id !== doc?.folder_id
+    ? treePath
+    : [{ id: doc.folder_id, name: doc.folder_name, system_key: doc.folder_system_key }];
+  const crumb = (key: string, to: string, label: string) => (
+    <MLink key={key} component={Link} underline="hover" color="inherit" to={to} onClick={(event: React.MouseEvent) => followLink(event, to)} sx={{ display: 'block' }}>
+      <TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</TextTooltip>
+    </MLink>
+  );
+
   return (
-    <Box ref={workspaceRef} sx={{ display: 'contents' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1, flexWrap: 'wrap', gap: 1 }}>
-        <Breadcrumbs aria-label={t('common:labels.breadcrumb')}>
-          <MLink component={Link} underline="hover" color="inherit" to="/knowledge">{t('workspace.breadcrumbs.knowledge')}</MLink>
-          {libraryName && (
-            <MLink component={Link} underline="hover" color="inherit" to={libraryListUrl}>{libraryName}</MLink>
-          )}
-          <Typography color="text.primary">
+    <PortfolioDetailWorkspaceShell
+      breadcrumb={(
+        <Breadcrumbs
+          aria-label={t('common:labels.breadcrumb')}
+          sx={{
+            fontSize: 13,
+            color: 'kanap.text.tertiary',
+            // One line: the names are cut before the actions of the bar go to a second one.
+            '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+            '& .MuiBreadcrumbs-li': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+            '& .MuiBreadcrumbs-li:last-of-type': { flexShrink: 0 },
+          }}
+        >
+          {crumb('knowledge', '/knowledge', t('workspace.breadcrumbs.knowledge'))}
+          {libraryName && crumb('library', libraryListUrl, libraryName)}
+          {folders.map((folder) => crumb(folder.id, listUrl(folder.id), knowledgeFolderName(t, folder)))}
+          <Box component="span" sx={{ color: 'kanap.text.primary' }}>
             {isCreate
               ? t('workspace.breadcrumbs.newDocument')
               : (doc?.item_ref || (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id ?? '') ? '' : id))}
-          </Typography>
+          </Box>
         </Breadcrumbs>
-        <Stack direction="row" alignItems="center" spacing={1}>
-          {!isCreate && !!doc?.id && (
+      )}
+      actions={(
+        <>
+          {!!doc?.id && (
             <SendLinkButton
               size="small"
               itemType="document"
@@ -1996,24 +1818,55 @@ export default function KnowledgeWorkspacePage() {
               itemRef={doc.item_ref ?? null}
             />
           )}
-          {canRequestReview && (
+          {beingWritten && (
+            <ImportButton
+              buttonVariant="action"
+              onImportFile={handleDocumentImport}
+              onImported={handleDocumentImported}
+              onError={handleDocumentImportError}
+              hasContent={contentHasText}
+              disabled={!canEditContent}
+            />
+          )}
+          {/* A new document has nothing to export until its template gives it a text. */}
+          {(!isCreate || contentHasText) && (
+            <ExportButton
+              buttonVariant="action"
+              content={form.content_markdown || ''}
+              title={exportTitle}
+              disabled={!contentHasText}
+              getContent={getCurrentContentMarkdown}
+            />
+          )}
+          {/* Disabled, not removed, while something is still to save: the bar does not move as one types. */}
+          {offersReview && (
             <Button
               variant="action"
               size="small"
-              disabled={requestReviewMutation.isPending}
+              disabled={hasPendingWorkflowChanges || requestReviewMutation.isPending}
               onClick={() => requestReviewMutation.mutate()}
             >
               {t('workspace.actions.requestReview')}
             </Button>
           )}
-          {!isCreate && !creation.beingCreated && !workflowActive && !editMode && canManageDocument && (
-            <Button variant="action" size="small" startIcon={<EditIcon />} onClick={() => { void startEdit(); }}>
+          {beingWritten && !creation.beingCreated && !isManagedIntegratedDocument && (
+            <Button
+              variant="action"
+              size="small"
+              disabled={!canEditContent || workspaceReadOnly || createVersionMutation.isPending}
+              onClick={() => { void handleCreateVersion(); }}
+            >
+              {t('workspace.actions.createVersion')}
+            </Button>
+          )}
+          {offersEdit && !workflowActive && canManageDocument && (
+            <Button variant="action-primary" size="small" onClick={() => { void startEdit(); }}>
               {isLockedByAnotherUser ? t('workspace.actions.retryLock') : t('workspace.actions.edit')}
             </Button>
           )}
-          {!isCreate && workflowActive && canManageDocument && (
+          {offersEdit && workflowActive && canManageDocument && (
             <Button
-              variant="action"
+              variant="action-primary"
               size="small"
               onClick={() => cancelWorkflowMutation.mutate()}
               disabled={cancelWorkflowMutation.isPending}
@@ -2021,34 +1874,6 @@ export default function KnowledgeWorkspacePage() {
               {t('workspace.actions.cancelReviewAndEdit')}
             </Button>
           )}
-          {canCreateVersion && (
-            <Button
-              variant="action"
-              size="small"
-              startIcon={createVersionFeedback ? <CheckIcon /> : <HistoryIcon />}
-              onClick={handleCreateVersion}
-              disabled={saveMutation.isPending || createVersionMutation.isPending}
-            >
-              {createVersionActionLabel}
-            </Button>
-          )}
-          {!isCreate && canEditContent && (
-            <ImportButton
-              onImportFile={handleDocumentImport}
-              onImported={handleDocumentImported}
-              onError={handleDocumentImportError}
-              hasContent={contentHasText}
-              size="small"
-              buttonVariant="action"
-            />
-          )}
-          <ExportButton
-            buttonVariant="action"
-            content={form.content_markdown || ''}
-            title={String(form.title || (!isCreate ? doc?.item_ref : '') || 'knowledge-document')}
-            disabled={!contentHasText}
-            getContent={getCurrentContentMarkdown}
-          />
           {(isCreate ? canManageDocumentGlobal : creation.beingCreated) && (
             <CreationActions
               done={!isCreate}
@@ -2058,248 +1883,157 @@ export default function KnowledgeWorkspacePage() {
               onCancel={() => { void cancelAction(); }}
             />
           )}
-          {!isCreate && !creation.beingCreated && !workflowActive && editMode && canManageDocument && (
-            <Button
-              variant="action"
-              size="small"
-              startIcon={<CheckIcon />}
-              onClick={() => { void handleDoneEditing(); }}
-              disabled={workspaceSavePending}
-            >
+          {beingWritten && !creation.beingCreated && (
+            <Button variant="action-primary" size="small" onClick={() => { void handleDoneEditing(); }} disabled={workspaceSavePending}>
               {t('workspace.actions.done')}
             </Button>
           )}
-          <TextTooltip asChild title={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}>
-            <IconButton
-              size="small"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}
-            >
-              {sidebarOpen ? <ChevronRightIcon /> : <MenuOpenIcon />}
-            </IconButton>
-          </TextTooltip>
-        </Stack>
-      </Stack>
-
-      {!!error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-      {showReadOnlyAccessNotice && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {/*
-            `can_write` is the capability the backend returns for this document;
-            for a managed integrated document it follows the source item (its
-            status and its own permissions), so the edit actions above stay
-            hidden instead of failing on click.
-          */}
-          {isManagedIntegratedDocument
-            ? t('workspace.messages.managedReadOnly')
-            : t('workspace.messages.readOnlyAccess')}
-        </Alert>
+        </>
       )}
-
-      {workflowActive && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {t('workspace.messages.inReview')}
-        </Alert>
+      backLabel={t('workspace.breadcrumbs.knowledge')}
+      onBack={() => { if (isCreate) void cancelAction(); else leaveTo(listLeftUrl); }}
+      isCreate={isCreate}
+      readOnly={showReadOnlyAccessNotice && !isManagedIntegratedDocument}
+      title={isCreate ? '' : displayTitle}
+      titleFallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
+      titleEditor={(
+        <EditableTitle
+          value={isCreate ? '' : displayTitle}
+          fallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
+          canEdit={isCreate ? canManageDocumentGlobal : canEditContent && !isManagedIntegratedDocument}
+          autoEdit={isCreate}
+          emphasizeEmpty={isCreate}
+          error={isCreate ? titleCreation.titleError : undefined}
+          focusRequest={titleCreation.focusRequest}
+          onDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
+          onCancel={isCreate ? () => { void cancelAction(); } : undefined}
+          onSave={(value) => {
+            if (isCreate) {
+              titleCreation.commit(value);
+              return;
+            }
+            handleTitleSave(value);
+          }}
+          // Tab goes on to the text of a document, when it is on screen. In a new one the creation
+          // frame gives the title, and the document created puts the cursor in its text.
+          onTab={!isCreate && activeTab === 'document' ? () => setContentFocusNonce((n) => n + 1) : undefined}
+        />
       )}
-
-      {isLockedByAnotherUser && (
-        <Alert
-          severity="info"
-          sx={{ mb: 2 }}
-          action={canManageDocument && !workflowActive ? (
-            <Button size="small" onClick={() => { void startEdit(); }}>
-              {t('workspace.actions.retryLock')}
-            </Button>
-          ) : undefined}
-        >
-          {t('workspace.messages.lockedByUser', {
-            user: lockHolderLabel,
-            until: lockExpiryLabel ? t('workspace.messages.lockUntil', { value: lockExpiryLabel }) : '',
-          })}
-        </Alert>
-      )}
-
-      <Stack direction="row" spacing={0} sx={{ height: `calc(100vh - 130px - ${STEP_LINE_HEIGHT})` }}>
-        {/* Folder tree */}
-        {!!workspaceLibraryId && (
-          <FolderTreePanel
-            libraryId={workspaceLibraryId}
-            selectedFolderId={form.folder_id || null}
-            onSelectFolder={handleSelectFolder}
-            canManage={false}
-          />
-        )}
-
-        <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', ml: 2 }}>
-          <Box
-            sx={{
-              height: '100%',
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-              <Stack spacing={1} sx={{ mb: 2, flexShrink: 0 }}>
-                <Box data-creation-title="" sx={{ minWidth: 0 }}>
-                  <EditableTitle
-                    value={isCreate ? '' : displayTitle}
-                    fallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
-                    canEdit={isCreate ? canManageDocumentGlobal : canEditContent && !isManagedIntegratedDocument}
-                    autoEdit={isCreate}
-                    emphasizeEmpty={isCreate}
-                    error={isCreate ? titleCreation.titleError : undefined}
-                    focusRequest={titleCreation.focusRequest}
-                    onDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
-                    onCancel={isCreate ? () => { void cancelAction(); } : undefined}
-                    onSave={(value) => {
-                      if (isCreate) {
-                        titleCreation.commit(value);
-                        return;
-                      }
-                      handleTitleSave(value);
-                    }}
-                    onTab={() => {
-                      // Tab goes on to the text: at once on a document; on a new one, Tab gives
-                      // the title, and the document created puts the cursor in its text.
-                      if (!isCreate) setContentFocusNonce((n) => n + 1);
-                    }}
-                    typography={DOCUMENT_TITLE_TYPOGRAPHY}
-                  />
-                </Box>
-                {showTitleMeta && (
-                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                    {!isCreate && doc?.item_number && (
-                      <TextTooltip asChild title={t('workspace.messages.clickToCopyReference')}>
-                        <Box
-                          component="span"
-                          sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '0.8125rem', color: 'text.secondary', cursor: 'pointer' }}
-                          onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
-                        >
-                          DOC-{doc.item_number}
-                        </Box>
-                      </TextTooltip>
-                    )}
-                    {isManagedIntegratedDocument && (
-                      <Typography variant="body2" color="text.secondary">{t('workspace.values.integrated')}</Typography>
-                    )}
-                    {!isCreate && isValidatedCurrentRevision && (
-                      <ValidatedBadge size="small" validatedAtLabel={validatedAtLabel} />
-                    )}
-                    {!isCreate && (
-                      <>
-                        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                          <StatusDot color={getDotColor(currentStatusColor, theme.palette.mode)} />
-                          <Typography variant="body2" sx={{ color: getDotColor(currentStatusColor, theme.palette.mode), fontWeight: 500, fontSize: '0.8125rem' }}>
-                            {currentStatusLabel}
-                          </Typography>
-                        </Box>
-                        <TextTooltip asChild title={currentDocumentTypeLabel}>
-                          <Typography variant="body2" color="text.secondary">
-                            {t('workspace.values.typeLabel', { value: currentDocumentTypeLabel })}
-                          </Typography>
-                        </TextTooltip>
-                        <TextTooltip asChild title={currentOwnerLabel}>
-                          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {t('workspace.values.ownerLabel', { value: currentOwnerLabel })}
-                          </Typography>
-                        </TextTooltip>
-                      </>
-                    )}
-                  </Stack>
-                )}
-              </Stack>
-
-              <Box ref={editorHostRef} data-creation-description={canEditContent ? '' : undefined} sx={{ flex: 1, minHeight: 0 }}>
-                <CreationFrame dimmed={isCreate}>
-                <React.Suspense fallback={<MarkdownEditorLoadingFallback minRows={editorRows} />}>
-                  <MarkdownEditor
-                    key={`${activeEditorDocumentId}:${contentResetNonce}`}
-                    value={displayContentMarkdown}
-                    onChange={handleContentMarkdownChange}
-                    disabled={!canEditContent}
-                    focusNonce={contentFocusNonce}
-                    refreshNonce={contentResetNonce}
-                    onImageUpload={!isCreate ? uploadInlineImage : undefined}
-                    onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
-                    minRows={editorRows}
-                    maxRows={editorRows}
-                    fillHeight
-                    fullToolbar
-                    hideToolbarUntilFocus
-                    surface
-                  />
-                </React.Suspense>
-                </CreationFrame>
+      metadata={!isCreate && doc ? (
+        <Box sx={{ display: 'contents', color: 'kanap.text.tertiary' }}>
+          {doc.item_number && (
+            <TextTooltip asChild title={t('workspace.messages.clickToCopyReference')}>
+              <Box
+                component="span"
+                sx={{ fontFamily: MONO_FONT_FAMILY, cursor: 'pointer', '&:hover': { color: 'kanap.text.primary' } }}
+                onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
+              >
+                DOC-{doc.item_number}
               </Box>
-            </Box>
-          </Box>
+            </TextTooltip>
+          )}
+          {isManagedIntegratedDocument && <span>{t('workspace.values.integrated')}</span>}
+          {isValidatedCurrentRevision && <ValidatedBadge size="small" validatedAtLabel={validatedAtLabel} />}
+          <DotLabel color={KNOWLEDGE_STATUS_COLORS[form.status]} label={t(`statuses.${form.status || 'draft'}`)} />
+          {Number(doc.current_version_number) > 0 && <span>v{doc.current_version_number}</span>}
+          {ownerLabel && (
+            <TextTooltip asChild title={t('workspace.values.ownerLabel', { value: ownerLabel })}>
+              <Box component="span" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ownerLabel}</Box>
+            </TextTooltip>
+          )}
+          {doc.updated_at && <span>{t('common:dashboard.tiles.updated', { date: formatShortInstantDate(doc.updated_at, locale) })}</span>}
         </Box>
-
-        {/* Sidebar */}
-        {sidebarOpen && (
-          <Box
-            sx={{
-              width: 340,
-              minWidth: 340,
-              borderLeft: 1,
-              borderColor: 'divider',
-              overflow: 'hidden',
-              ml: 0,
-            }}
-          >
-            <CreationFrame dimmed={isCreate}>
-            <KnowledgeSidebar
-              doc={doc}
-              form={sidebarForm}
-              onChange={handleFormChange}
-              isCreate={isCreate}
-              editMode={canEditContent}
-              canManage={canManageDocumentState && !workspaceReadOnly}
-              canComment={canManageDocument && !workspaceReadOnly}
-              contributorOptions={contributorOptions}
-              contributorAssignments={contributorAssignments}
-              onContributorAssignmentsChange={handleContributorAssignmentsChange}
-              contributorsError={contributorsError}
-              documentTypeOptions={documentTypeOptionsForForm}
-              folderOptions={folderOptions}
-              classificationCategories={classificationCategories}
-              classificationStreams={classificationStreams}
-              classificationRows={classificationRows}
-              onClassificationRowsChange={handleClassificationRowsChange}
-              classificationError={classificationError}
-              relationSelections={relationSelections}
-              relationKeys={readableRelationKeys}
-              onRelationSelectionsChange={handleRelationSelectionsChange}
-              relationSearch={relationSearch}
-              onRelationSearchChange={handleRelationSearchChange}
-              onRelationOpen={handleRelationOpen}
-              relationOptions={allRelationOptions}
-              relationsError={relationsError}
-              versions={versionList}
-              onRevertVersion={handleRevertVersion}
-              revertingVersion={revertMutation.isPending}
-              lockToken={lockToken}
-              workflow={workflow}
-              latestApprovedWorkflow={doc?.latest_approved_workflow || null}
-              currentUserId={profile?.id || null}
-              canApproveWorkflow={canApproveWorkflow}
-              onApproveWorkflow={handleApproveWorkflow}
-              approvingWorkflow={approveWorkflowMutation.isPending}
-              onRequestWorkflowChanges={handleRequestWorkflowChanges}
-              requestingWorkflowChanges={requestChangesWorkflowMutation.isPending}
-              activities={activityList}
-              commentText={commentText}
-              onCommentTextChange={setCommentText}
-              onPostComment={handlePostComment}
-              postingComment={commentMutation.isPending}
+      ) : undefined}
+      notices={notices.length > 0 ? notices : undefined}
+      tabs={[
+        { key: 'document', label: t('shared.document') },
+        // Without a family the person reads, there is nothing to say about the links.
+        ...(readableRelationKeys.length > 0 ? [{ key: 'relations', label: t('portfolio:labels.relations'), disabled: isCreate }] : []),
+        { key: 'comments', label: t('sidebar.tabs.comments'), disabled: isCreate },
+        ...(isCreate ? [] : [{ key: RECORD_HISTORY_TAB_KEY, label: t('sidebar.tabs.history') }]),
+      ]}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      drawerStorageKey="kanap.knowledge.drawerOpen"
+      properties={(
+        <CreationFrame dimmed={isCreate}>
+          <KnowledgePropertiesPanel
+            doc={doc}
+            form={propertiesForm}
+            onChange={handleFormChange}
+            isCreate={isCreate}
+            canEdit={canEditContent && !workspaceReadOnly}
+            libraryId={workspaceLibraryId}
+            currentUserId={profile?.id || null}
+            contributorAssignments={contributorAssignments}
+            onContributorAssignmentsChange={handleContributorAssignmentsChange}
+            classificationRows={classificationRows}
+            onClassificationRowsChange={handleClassificationRowsChange}
+            versions={versionList}
+            onOpenHistory={openHistory}
+            activities={activityList}
+            decision={decision}
+            onFollowLink={followLink}
+          />
+        </CreationFrame>
+      )}
+    >
+      {/* The editor stays mounted behind the other tabs: the cursor and the undo steps are kept. */}
+      <Box
+        ref={editorHostRef}
+        hidden={activeTab !== 'document'}
+        data-creation-description={canEditContent ? '' : undefined}
+        sx={{ flex: '1 1 0px', minHeight: { xs: '60vh', md: 320 } }}
+      >
+        <CreationFrame dimmed={isCreate}>
+          <React.Suspense fallback={<MarkdownEditorLoadingFallback minRows={editorRows} />}>
+            <MarkdownEditor
+              key={`${activeEditorDocumentId}:${contentResetNonce}`}
+              value={displayContentMarkdown}
+              onChange={handleContentMarkdownChange}
+              disabled={!canEditContent}
+              focusNonce={contentFocusNonce}
+              refreshNonce={contentResetNonce}
+              onImageUpload={!isCreate ? uploadInlineImage : undefined}
+              onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
+              minRows={editorRows}
+              maxRows={editorRows}
+              fillHeight
+              fullToolbar
+              hideToolbarUntilFocus
+              surface
             />
-            </CreationFrame>
-          </Box>
-        )}
-      </Stack>
-    </Box>
+          </React.Suspense>
+        </CreationFrame>
+      </Box>
+      {activeTab === 'relations' && (
+        <KnowledgeRelationsTab
+          relationKeys={readableRelationKeys}
+          relationSelections={relationSelections}
+          onRelationSelectionsChange={handleRelationSelectionsChange}
+          canEdit={canEditContent && !workspaceReadOnly && !isManagedIntegratedDocument}
+          hint={isManagedIntegratedDocument ? t('sidebar.tooltips.managedRelations') : undefined}
+          onFollowLink={followLink}
+        />
+      )}
+      {activeTab === 'comments' && (
+        <KnowledgeCommentsTab
+          activities={activityList}
+          canComment={canManageDocument && !workspaceReadOnly}
+          text={commentText}
+          onTextChange={setCommentText}
+          onPost={() => commentMutation.mutate()}
+          posting={commentMutation.isPending}
+        />
+      )}
+      {activeTab === RECORD_HISTORY_TAB_KEY && doc?.id && (
+        <KnowledgeHistoryTab
+          documentId={String(doc.id)}
+          versions={versionList}
+          onRevertVersion={canEditContent && lockToken ? (versionNumber) => revertMutation.mutate(versionNumber) : undefined}
+          reverting={revertMutation.isPending}
+        />
+      )}
+    </PortfolioDetailWorkspaceShell>
   );
 }

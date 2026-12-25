@@ -786,9 +786,7 @@
     ]
   },
   "/knowledge": {
-    "params": {
-      "root_folder": "1"
-    },
+    "params": {},
     "filters": {
       "item_ref": "text",
       "title": "text",

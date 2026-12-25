@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenFolders, type FolderNode } from './folderTree';
+import { flattenFolders, folderPath, type FolderNode } from './folderTree';
 
 // The two move dialogs list the folders of a library as a flat choice: a folder and the ones under
 // it, in the order the tree shows them, each with the depth it sits at. The move dialog and the
@@ -31,5 +31,19 @@ describe('flattenFolders', () => {
   it('treats a folder with no children as a leaf', () => {
     expect(flattenFolders([node('x', 'Seule')])).toEqual([{ id: 'x', name: 'Seule', depth: 0 }]);
     expect(flattenFolders([node('y', 'Vide', [])])).toEqual([{ id: 'y', name: 'Vide', depth: 0 }]);
+  });
+});
+
+describe('folderPath', () => {
+  const tree = [node('a', 'Cave', [node('b', 'Affinage', [node('c', 'Capteurs')])]), node('d', 'Accueil')];
+
+  it('goes from the root of the library down to the folder, itself last', () => {
+    expect(folderPath(tree, 'c').map((folder) => folder.id)).toEqual(['a', 'b', 'c']);
+    expect(folderPath(tree, 'd').map((folder) => folder.id)).toEqual(['d']);
+  });
+
+  it('is empty for no folder and for one the tree does not hold', () => {
+    expect(folderPath(tree, null)).toEqual([]);
+    expect(folderPath(tree, 'z')).toEqual([]);
   });
 });

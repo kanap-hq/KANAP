@@ -28,16 +28,18 @@ Typische Muster:
 - Verwenden Sie die Bibliothek **Verwaltete Dokumente** für Dokumente, die aus einem anderen Arbeitsbereich stammen und teilweise dort gesteuert werden.
 
 Konsequenzen der Bibliothekswahl:
-- Die aktive Bibliothek bestimmt, welchen Ordnerbaum Sie sehen und wo neue leere Dokumente erstellt werden.
+- Die Bibliothek oder der Ordner, den Sie im Baum links auswählen, bestimmt, welche Dokumente Sie sehen und wo neue Dokumente angelegt werden.
 - In einer normalen Bibliothek verhalten sich Dokumente wie Standard-Wissensartikel.
 - In **Vorlagen** werden veröffentlichte Dokumente zu wiederverwendbaren Ausgangspunkten für neue Artikel und werden im Vorlagen-Picker nach Dokumenttyp gruppiert.
 - In **Verwaltete Dokumente** sind Artikel möglicherweise immer noch lesbar und bearbeitbar, aber einige Metadaten werden vom Quell-Arbeitsbereich gesteuert anstatt vom Modul Wissen selbst.
 
-Die Bibliotheksverwaltung ist absichtlich strenger als die Dokumentbearbeitung. Das Erstellen, Umbenennen, Löschen oder Reorganisieren von Bibliotheken ist eine Admin-Verantwortung, weil diese Änderungen die Navigation und Verantwortlichkeit für alle beeinflussen. Die Standardbibliothek (die erste in der Leiste, in der neue Dokumente angelegt werden) kann nicht gelöscht werden. Ebenso wenig eine integrierte Bibliothek oder die letzte Bibliothek, die Sie verwenden können: Legen Sie zuerst eine andere an.
+Jede Person mit `knowledge:member` kann mit **Neue Bibliothek**, dem Plus-Symbol über dem Baum, eine Bibliothek anlegen und wird deren Verantwortlicher. **Bibliothek verwalten**, das Symbol in der Zeile der Bibliothek, öffnet ihre Einstellungen: Name, Verantwortlicher, Zugriff und Löschen. Es steht dem Verantwortlichen der Bibliothek und Administratoren zur Verfügung. Integrierte Bibliotheken haben es nicht.
+
+Die Standardbibliothek (die erste im Baum) kann nicht gelöscht werden. Ebenso wenig eine integrierte Bibliothek oder die letzte Bibliothek, die Sie verwenden können: Legen Sie zuerst eine andere an.
 
 ### Eingeschränkte Bibliotheken
 
-Standardmäßig ist jede Bibliothek für jeden mit der `knowledge`-Berechtigung offen. Ein Bibliotheks-Administrator kann eine Bibliothek im Einstellungs-Dialog der Bibliothek auf **Eingeschränkten** Zugriff umschalten. Eingeschränkte Bibliotheken sind mit einem kleinen Schloss-Symbol auf der Bibliotheksregisterkarte gekennzeichnet.
+Standardmäßig ist jede Bibliothek für jeden mit der `knowledge`-Berechtigung offen. Ein Bibliotheks-Administrator kann eine Bibliothek im Einstellungs-Dialog der Bibliothek auf **Eingeschränkten** Zugriff umschalten. Eingeschränkte Bibliotheken sind mit einem kleinen Schloss-Symbol neben ihrem Namen im Baum gekennzeichnet.
 
 In einer eingeschränkten Bibliothek:
 
@@ -57,9 +59,10 @@ Ordner organisieren Dokumente innerhalb einer Bibliothek. Sie sind nicht kosmeti
 
 Wichtiges Verhalten:
 - Ordner existieren innerhalb einer Bibliothek. Sie werden nicht zwischen Bibliotheken geteilt.
-- In einer Einzelbibliotheks-Ansicht können Dokumente per Drag-and-Drop in Ordner gezogen werden, um sie schnell zu reorganisieren.
+- Wenn Sie einen Ordner auswählen, sehen Sie seine Dokumente und die seiner Unterordner.
+- Mit den Symbolen in der Zeile eines Ordners im Baum legen Sie einen Unterordner an, benennen den Ordner um oder löschen ihn. Das Symbol in der Zeile einer Bibliothek legt einen Ordner auf oberster Ebene an. Die Symbole erscheinen in der ausgewählten Zeile und in der Zeile unter dem Mauszeiger, in den Bibliotheken, in denen Sie schreiben dürfen.
 - Ordner können verschachtelt werden, um eine Browsing-Struktur zu erstellen.
-- Das Löschen eines Ordners löscht nicht seine Dokumente. Dokumente werden stattdessen zurück nach **Nicht eingeordnet** verschoben.
+- Das Löschen eines Ordners löscht nicht seine Dokumente. Dokumente werden stattdessen zurück nach **Nicht abgelegt** verschoben.
 - Ein Ordner mit Unterordnern kann nicht gelöscht werden: Kadratis sagt es, bevor Sie bestätigen. Verschieben oder löschen Sie zuerst seine Unterordner.
 
 Verwenden Sie Ordner für stabile Themenbereiche, nicht für temporäre Workflow-Status. Status und Workflow existieren bereits dafür.
@@ -85,7 +88,7 @@ Dokumenttypen sind wichtig, weil sie:
 
 Ein subtiles, aber wichtiges Verhalten: Wenn ein Dokument aus einer Vorlage erstellt wurde und Sie später seinen Dokumenttyp in einen anderen Typ ändern, wird die Vorlagenverknüpfung gelöscht. Das verhindert, dass der Artikel vorgibt, einer Vorlage zu folgen, der er nicht mehr entspricht.
 
-Beim Durchsuchen der Bibliothek **Vorlagen** öffnen Administratoren **Typen verwalten**, um die Dokumenttypen zu ändern. Jede Änderung wird von selbst gespeichert, und unten im Dialog steht, wann sie gespeichert ist.
+Administratoren öffnen **Typen verwalten**, das Symbol in der Zeile der Bibliothek **Vorlagen** im Baum, um die Dokumenttypen zu ändern. Jede Änderung wird von selbst gespeichert, und unten im Dialog steht, wann sie gespeichert ist.
 
 - **Typ hinzufügen** fügt unten eine Zeile hinzu, mit dem Cursor in ihrem Namen. Der Typ wird angelegt, sobald sein Name gespeichert ist; eine leer gelassene Zeile wird nie angelegt. Ein Name, den bereits ein anderer Typ trägt, wird abgelehnt.
 - Name, Beschreibung und Reihenfolge werden gespeichert, wenn Sie das Feld verlassen oder kurz nachdem Sie aufgehört haben zu tippen. **Nicht mehr anbieten** wird sofort gespeichert: Der Typ bleibt an den Dokumenten, die ihn haben, und wird für neue nicht mehr angeboten.
@@ -130,47 +133,49 @@ Das Standardraster konzentriert sich auf Dokumentidentität und Governance:
 
 **Zusätzliche Spalten** (standardmäßig ausgeblendet, über die Spaltenauswahl verfügbar):
 - **Vorlage**: zeigt die Vorlage, aus der das Dokument erstellt wurde, falls vorhanden
-- **Bibliothek**: erscheint automatisch, wenn **Alle Bibliotheken** aktiviert ist, und kann ansonsten manuell angezeigt werden
+- **Bibliothek**: erscheint automatisch, wenn im Baum **Alle Bibliotheken** ausgewählt ist, und kann ansonsten manuell angezeigt werden
 
 ### Suche, Filter und Browsing
 
-Das Modul Wissen unterstützt zwei Navigationsstile:
+Der Baum links zeigt, wo Sie sich befinden. Er bleibt auch während einer Suche sichtbar, und eine seiner Zeilen ist ausgewählt:
 
-- Eine Bibliothek mit ihrem Ordnerbaum durchsuchen, wenn Sie den Themenbereich bereits kennen.
-- Über alle Bibliotheken hinweg suchen, wenn Ihnen der Artikel mehr am Herzen liegt als sein Speicherort.
+- **Alle Bibliotheken** zeigt alle Dokumente, die Sie lesen dürfen.
+- Eine Bibliothek zeigt alle ihre Dokumente, auch die in ihren Ordnern. Wenn Sie eine Bibliothek auswählen, öffnet sie sich, und es ist immer nur eine geöffnet. Der Pfeil öffnet oder schließt sie, ohne sie auszuwählen.
+- **Nicht abgelegt**, unter der geöffneten Bibliothek, zeigt ihre Dokumente ohne Ordner.
+- Ein Ordner zeigt seine Dokumente und die seiner Unterordner.
 
-Der Schalter **Alle Bibliotheken** ändert das Erlebnis erheblich:
-- der Ordnerbaum ist nicht mehr der Haupttreiber
-- die Suche wird breiter
-- die Liste kann Inhalte über Bibliotheken hinweg vergleichen
-- die Bibliothek-Spalte wird Teil des Ergebnis-Kontextes
+Wenn Sie Wissen über das Menü öffnen, ist die erste Bibliothek ausgewählt. Der Titel über der Liste nennt den ausgewählten Ort und die Zahl der angezeigten Dokumente. Auf dem Telefon steht der Baum über der Liste: Der Pfeil neben **Bibliotheken** öffnet und schließt ihn.
 
-Das Durchsuchen einer einzelnen Bibliothek ist besser für die Kuration. Die Suche über alle Bibliotheken ist besser für das Auffinden.
+Das Suchfeld über der Liste durchsucht alle Bibliotheken, die Sie lesen dürfen. Sobald Sie suchen, wechselt der Baum zu **Alle Bibliotheken**:
+- Geben Sie Wörter aus Titel, Zusammenfassung oder Text ein, oder eine Referenz wie `DOC-12`. Die Nummer allein genügt ebenfalls.
+- Wählen Sie im Baum eine Bibliothek, **Nicht abgelegt** oder einen Ordner aus, um nur die Ergebnisse von dort zu behalten. Ihr Text bleibt im Feld, und wenn Sie ihn ändern, bleibt Ihre Auswahl bestehen.
+- Die Spalten **Bibliothek** und **Ordner** zeigen, wo jedes Ergebnis abgelegt ist.
+- **Meine Dokumente**, **Dokumente meines Teams** und die Spaltenfilter gelten weiterhin.
+- Leeren Sie das Feld, um dorthin zurückzukehren, wo Sie vor der Suche waren. Wenn Sie während der Suche einen Ort ausgewählt haben, bleiben Sie dort.
 
-**Filterung**:
-- Schnellsuchleiste oben im Raster
-- Spaltenfilter für **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** mit Kontrollkästchen-Set-Selektoren
+Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen. Wenn Sie im Baum einen Ort wählen, werden die Filter der Spalten **Bibliothek** und **Ordner** entfernt. Die anderen bleiben erhalten.
 
 ### Dokumente und Ordner verschieben
 
-In einer Einzelbibliotheks-Ansicht können Dokumente in Ordner gezogen werden. Beim Ziehen erscheint ein Ziehgriff in jeder Zeile, wenn das Ziehen verfügbar ist. Dies ist der schnellste Weg, eine Bibliothek zu organisieren, ohne jeden Artikel zu öffnen.
+Um ein Dokument zu verschieben, ziehen Sie es am Ziehgriff am Anfang seiner Zeile und legen es im Baum auf einem Ordner oder auf **Nicht abgelegt** ab. Sind mehrere Dokumente ausgewählt, werden sie zusammen verschoben. Das geht auch während einer Suche und in **Alle Bibliotheken**. Bei einem Dokument, das Sie nicht verschieben können, ist der Ziehgriff ausgegraut.
 
-Bibliotheksübergreifende Verschiebungen sind kontrollierter:
-- sie erfordern eine höhere Berechtigung (`knowledge:admin`)
-- sie sind für verwaltete Dokumente nicht verfügbar
-- Vorlagendokumente sind absichtlich eingeschränkt, weil Vorlagen im Vorlagensystem bleiben sollen, nicht in die Wildnis abwandern
-- sie funktionieren nicht in oder aus einer eingeschränkten Bibliothek, wenn dem Schreiber der Zugriff fehlt
+Um einen Ordner zu verschieben, ziehen Sie ihn im Baum auf einen anderen Ordner. Legen Sie ihn auf **Nicht abgelegt** oder auf dem Namen seiner Bibliothek ab, um ihn auf die oberste Ebene zu setzen.
 
-Ordner können auch zwischen Bibliotheken gezogen werden, indem sie auf die Ziel-Bibliotheksregisterkarte abgelegt werden. Ein Bestätigungsdialog wird geöffnet, damit Sie vor der Verschiebung einen Zielordner auswählen können.
+Um in eine andere Bibliothek zu verschieben, legen Sie das Dokument oder den Ordner auf dem Namen dieser Bibliothek ab, oder auf einem ihrer Ordner, wenn sie geöffnet ist. Ein Fenster öffnet sich, in dem Sie den Zielordner auswählen und bestätigen. Für diese Verschiebungen gelten Bedingungen:
+- sie erfordern die Berechtigung `knowledge:admin`
+- Sie müssen in beiden Bibliotheken schreiben dürfen
+- verwaltete Dokumente lassen sich nicht verschieben
+- in die Bibliothek **Vorlagen** und aus ihr heraus lässt sich nichts ziehen
+- in die Bibliothek **Verwaltete Dokumente** lässt sich nichts verschieben
 
-Ordnerverschiebungen folgen der gleichen Idee wie Dokumentverschiebungen. Das Reorganisieren eines Ordners ändert die Browsing-Struktur für alle, die diese Bibliothek verwenden, also behandeln Sie es als Informationsarchitektur-Änderung, nicht nur als persönliche Hausarbeit.
+Das Verschieben eines Ordners ändert den Baum für alle, die die Bibliothek verwenden.
 
 ### Listenaktionen
 
-- **Neu** (Split-Schaltfläche): erstellt ein leeres Dokument in der aktiven Bibliothek oder öffnet den Vorlagen-Picker, um aus einer veröffentlichten Vorlage zu erstellen
+- **Neues Dokument**: erstellt ein leeres Dokument in der Bibliothek oder dem Ordner, der im Baum ausgewählt ist. In **Alle Bibliotheken** kommt es ohne Ordner in die erste Bibliothek, in der Sie schreiben dürfen. Der Pfeil daneben bietet auch an, mit einer veröffentlichten Vorlage zu beginnen
 - **Verschieben**: verschiebt ausgewählte Dokumente in einen anderen Ordner oder eine andere Bibliothek
 - **Löschen**: entfernt ausgewählte Dokumente dauerhaft (nur Admin; nicht verfügbar für verwaltete Dokumente). Vor dem Löschen nennt die Bestätigung die behaltenen Dokumente mit dem Grund
-- **Typen verwalten**: nur innerhalb der Bibliothek **Vorlagen** für Administratoren sichtbar; öffnet die Liste der Dokumenttypen
+- **Typen verwalten**: das Symbol in der Zeile der Bibliothek **Vorlagen** im Baum, für Administratoren; öffnet die Liste der Dokumenttypen
 
 ## Ein Dokument erstellen und gestalten
 
@@ -181,9 +186,9 @@ Neue Artikel können auf zwei Arten beginnen:
 
 Wenn Sie aus einer Vorlage erstellen, wird der Vorlageninhalt in das neue Dokument kopiert. Ab diesem Zeitpunkt ist der neue Artikel unabhängig. Eine spätere Aktualisierung der Vorlage schreibt vorhandene Dokumente nicht neu.
 
-Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe in der Kopfzeile. Drücken Sie die Eingabetaste, um das Dokument zu erstellen, oder die Tabulatortaste, um es zu erstellen und direkt mit dem Text zu beginnen. Es öffnet sich im Bearbeitungsmodus, mit Editor, **Importieren** und Seitenleiste. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder es zur Bearbeitung geöffnet hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument im Bearbeitungsmodus klicken Sie auf den Titel in der Kopfzeile, um ihn zu ändern.
+Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe oben auf der Seite. Drücken Sie die Eingabetaste, um das Dokument zu erstellen, oder die Tabulatortaste, um es zu erstellen und direkt mit dem Text zu beginnen. Es öffnet sich im Bearbeitungsmodus, mit Editor, den Schaltflächen der Kopfzeile und Eigenschaftenbereich. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder es zur Bearbeitung geöffnet hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument im Bearbeitungsmodus klicken Sie auf den Titel, um ihn zu ändern. Der Titel eines verwalteten Dokuments lässt sich hier nicht ändern.
 
-Der Dokumenten-Arbeitsbereich hält das Schreiben in der Mitte und die Governance in der Seitenleiste.
+Die Seite zeigt den Text in der Mitte und die Eigenschaften in einem Bereich rechts: siehe [Die Dokumentseite](#die-dokumentseite).
 
 Kerneigenschaften umfassen:
 - **Titel**: die primäre Bezeichnung, nach der Leser suchen und die sie zitieren
@@ -226,16 +231,19 @@ Dies vermeidet stille Überschreibungen, was hervorragend für die Dokumentinteg
 Während Sie bearbeiten:
 - Änderungen werden ein paar Sekunden nach dem Aufhören mit dem Tippen automatisch gespeichert, solange Ihre Sperre aktiv ist
 - **Fertig** speichert Ausstehendes, gibt die Sperre frei und beendet den Bearbeitungsmodus
+- Escape, außerhalb eines Feldes und außerhalb des Textes gedrückt, bewirkt dasselbe und kehrt dann zur Bibliothek zurück. Auch ein Link im Navigationspfad speichert zuerst und öffnet dann die Liste
+- Wird ein Speichern abgelehnt, bleibt die Seite im Bearbeitungsmodus geöffnet und zeigt den Grund unter dem Titel
+- Die übrigen Aktionen bleiben in der Kopfzeile neben **Fertig**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern** und **Version erstellen**. Eine Aktion, die gerade nicht möglich ist, fehlt oder ist ausgegraut
 
 Der Arbeitsbereich unterstützt auch das Inline-Hochladen von Bildern innerhalb des Markdown-Inhaltsbereichs, sodass Screenshots und Diagramme mit dem Artikel leben können, anstatt in einem mysteriösen Ordner auf dem Desktop von jemandem. Wenn Sie ein Bild von einer externen URL einfügen oder referenzieren, wird das Bild automatisch importiert und im Dokument gespeichert, sodass es verfügbar bleibt, selbst wenn die ursprüngliche URL offline geht.
 
 ## Ein Word-Dokument importieren
 
-Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. Die Schaltfläche **Importieren** erscheint in der Arbeitsbereichs-Symbolleiste, wenn Sie sich im Bearbeitungsmodus befinden. Bei einem neuen Dokument ist sie verfügbar, sobald der Titel eingegeben ist.
+Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. **Importieren** befindet sich in der Kopfzeile, wenn Sie im Bearbeitungsmodus sind. Bei einem neuen Dokument ist die Aktion verfügbar, sobald der Titel eingegeben ist.
 
 So funktioniert es:
 
-- Klicken Sie auf **Importieren** und wählen Sie eine `.docx`-Datei von Ihrem Computer.
+- Wählen Sie **Importieren** und dann eine `.docx`-Datei von Ihrem Computer.
 - Wenn der Artikel bereits Inhalt hat, fragt ein Bestätigungsdialog, ob Sie ihn ersetzen möchten. Die Auswahl von **Fortfahren** überschreibt das aktuelle Markdown mit dem importierten Inhalt.
 - Der Word-Inhalt wird in Markdown konvertiert und in den Editor geladen. In der Word-Datei eingebettete Bilder werden extrahiert und als Inline-Anhänge gespeichert, sodass Sie sie nicht manuell erneut hochladen müssen.
 - Der importierte Inhalt wird automatisch gespeichert, wie jede andere Änderung.
@@ -254,7 +262,7 @@ Wissensartikel können exportiert werden als:
 - **DOCX**
 - **ODT**
 
-Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
+**Exportieren** steht in der Kopfzeile, beim Lesen und beim Bearbeiten. Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
 - ein Dokument außerhalb von Kadratis zirkulieren muss
 - ein Prüfer Word-Format-Markup bevorzugt
 - ein stabiler PDF-Snapshot zur Weitergabe oder zur Aufzeichnung benötigt wird
@@ -284,12 +292,15 @@ Der Review-Workflow ist optional, aber gewollt:
 
 - Prüfer arbeiten zuerst
 - Genehmiger handeln nach Abschluss der Review-Stufe
-- Genehmiger und Prüfer können Entscheidungs-Notizen aufzeichnen
+- Genehmiger und Prüfer können Entscheidungsnotizen hinterlassen; für das Anfordern von Änderungen ist eine Notiz erforderlich
 - Das Anfordern von Änderungen sendet das Dokument zur Überarbeitung zurück
-- Der Workflow verfolgt die letzte genehmigte Revision
+- Die Notiz der letzten Änderungsanforderung bleibt mit Verfasser und Datum im Eigenschaftenbereich sichtbar, bis der nächste Review angefordert wird
+- Das Datum der letzten genehmigten Version bleibt im Eigenschaftenbereich sichtbar
+
+Um einen Review zu starten, wählen Sie im Bearbeitungsmodus die Prüfer oder Genehmiger im Eigenschaftenbereich und klicken dann in der Kopfzeile auf **Review anfordern**. Während des Reviews weist eine Meldung unter dem Titel darauf hin, dass die Bearbeitung deaktiviert ist, und der Eigenschaftenbereich zeigt den Fortschritt. Die Personen, deren Entscheidung erwartet wird, schreiben dort ihre Notiz und klicken auf **Genehmigen** oder **Änderungen anfordern**. Um den Review zu beenden und zum Text zurückzukehren, klicken Sie in der Kopfzeile auf **Review abbrechen und bearbeiten**.
 
 Wichtige Konsequenzen:
-- Sie können kein Review anfordern, während es ungespeicherte Änderungen gibt
+- Sie können keinen Review anfordern, während es ungespeicherte Änderungen gibt: **Review anfordern** ist ausgegraut, bis alles gespeichert ist
 - Sie benötigen zugewiesene Prüfer oder Genehmiger, bevor ein Review angefordert werden kann
 - Archivierte und veraltete Dokumente sind keine Kandidaten für eine neue Review-Anfrage
 - Verwaltete (integrierte) Dokumente verwenden den Wissens-Review-Workflow nicht
@@ -297,38 +308,72 @@ Wichtige Konsequenzen:
 
 Dies macht den Review aussagekräftig. Wenn Autoren während der Genehmigung weiter am Inhalt arbeiten könnten, wäre das genehmigte Dokument ein bewegliches Ziel, was eine großartige Möglichkeit ist, Auseinandersetzungen zu schaffen, und eine schlechte Möglichkeit, Dokumentation zu erstellen.
 
-## Die Seitenleiste des Dokumenten-Arbeitsbereichs
+## Die Dokumentseite
 
-Die Seitenleiste hat drei Reiter: **Eigenschaften**, **Kommentare** und **Verlauf** (die Änderungen am Dokument, siehe [Verlauf der Datensätze](record-history.md)).
+Die Kopfzeile bleibt beim Scrollen stehen. Links nennt der Navigationspfad die Bibliothek, die Ordner und die Referenz des Dokuments. Klicken Sie auf die Bibliothek oder einen Ordner, um dort die Liste zu öffnen. Rechts stehen die Aktionen:
 
-### Reiter Eigenschaften
+- **Beim Lesen**: **Teilen**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, und **Bearbeiten**.
+- **Beim Bearbeiten**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, **Version erstellen** und **Fertig**. **Review anfordern** und **Version erstellen** fehlen, solange Sie das Dokument noch erstellen.
+- **Wenn jemand anderes bearbeitet**: Eine Meldung unter dem Titel nennt, wer die Sperre hält und bis wann. **Sperre erneut versuchen** ersetzt **Bearbeiten**.
+- **Wenn Sie nicht bearbeiten dürfen**: **Nur Lesen** steht neben dem Titel, und die Schaltfläche **Bearbeiten** fehlt. Bei einem verwalteten Dokument nennt eine Meldung unter dem Titel den Grund.
 
-Der Reiter Eigenschaften organisiert Governance-Daten in einklappbare Bereiche:
+Unter dem Titel zeigt eine Zeile die Referenz (zum Kopieren anklicken), den Status, die Nummer der letzten Version, den Verantwortlichen und das Datum der letzten Aktualisierung. **Integriert** kennzeichnet ein verwaltetes Dokument, **Validiert** ein Dokument, dessen aktueller Text in einem Review genehmigt wurde.
 
-- **Status, Ordner, Typ, Vorlage und Zusammenfassung** sind oben immer sichtbar.
-- **Mitwirkende**: Verantwortlichen, Autoren, Prüfer und Genehmiger zuweisen. Jede Rolle wird unabhängig vom Hauptdokument-Speichern gespeichert.
-- **Review-Workflow**: zeigt den aktuellen Workflow-Zustand an, wenn ein Review aktiv ist, einschließlich Stufenfortschritt, Teilnehmerentscheidungen und kürzlicher Workflow-Aktivität. Wenn kein Workflow aktiv ist, können Sie von hier aus einen Review anfordern.
-- **Klassifizierung**: das Dokument mit Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation taggen. Mehrere Klassifizierungszeilen können hinzugefügt werden.
-- **Beziehungen**: das Dokument mit Anwendungen, Assets, Projekten, Anfragen oder Aufgaben verknüpfen. Jeder Beziehungstyp hat sein eigenes Such- und Auswahlfeld.
-- **Versionen**: listet gespeicherte Revisionen mit Zeitstempeln auf. **Zurücksetzen** ist nur verfügbar, während Sie eine aktive Bearbeitungssperre halten.
+Die Seite hat vier Reiter: **Dokument** (der Text), **Beziehungen**, **Kommentare** und **Verlauf**. Sie können beim Bearbeiten den Reiter wechseln, ohne etwas zu verlieren. Bei einem neuen Dokument lassen sich **Beziehungen** und **Kommentare** öffnen, sobald das Dokument erstellt ist.
+
+### Eigenschaftenbereich
+
+Der Bereich rechts wird mit seinem vertikalen Reiter **Eigenschaften** geöffnet und geschlossen, oder mit der Taste P, wenn der Cursor außerhalb eines Feldes steht. Kadratis merkt sich Ihre Wahl. Ziehen Sie am linken Rand des Bereichs, um seine Breite zu ändern.
+
+Die Eigenschaften erscheinen als einfache Werte. Um sie zu ändern, klicken Sie auf **Bearbeiten**: Die Sperre schützt sie ebenso wie den Text.
+
+- **Status, Typ und Ordner**
+- **Klassifizierung**: die Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation. Ein Dokument kann mehrere haben.
+- **Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
+- **Verantwortlicher und Zusammenfassung**
+- **Autoren, Prüfer und Genehmiger**: Beim Lesen ist eine Rolle, die niemand innehat, ausgeblendet.
+- **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder sobald eine Version genehmigt wurde.
+- **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
+
+Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie bleiben beim Bearbeiten schreibgeschützt.
+
+### Reiter Beziehungen
+
+Der Reiter Beziehungen zeigt die mit dem Dokument verknüpften Datensätze nach Art: Anwendungen, Assets, Projekte, Anfragen, Aufgaben und Vorfälle. Klicken Sie auf einen Datensatz, um ihn zu öffnen.
+
+Um die Verknüpfungen zu ändern, klicken Sie auf **Bearbeiten**: Jede Art von Datensatz hat dann ihr eigenes Suchfeld. Bei einem verwalteten Dokument steuert der Quelldatensatz die Verknüpfungen, und sie bleiben schreibgeschützt.
+
+Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehlt, wenn Sie keine davon lesen dürfen.
 
 ### Reiter Kommentare
 
-Der Reiter Kommentare zeigt Aktivitäten rund um das Dokument: Kommentare, Workflow-Ereignisse und Änderungshistorie. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte.
+Der Reiter Kommentare zeigt, was zum Dokument geschrieben wurde: die Kommentare und die Notizen zu einer Review-Entscheidung. Versionen und Änderungen stehen im Reiter Verlauf. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte.
+
+Sie können kommentieren, ohne in den Bearbeitungsmodus zu wechseln, solange Sie das Dokument bearbeiten dürfen und niemand anderes es gerade bearbeitet.
+
+### Reiter Verlauf
+
+Der Reiter Verlauf hat zwei Teile:
+
+- **Versionen**: jede Version mit Nummer, Datum und Notiz. Im Bearbeitungsmodus stellt **Wiederherstellen** Titel, Zusammenfassung und Text einer Version wieder her. Der wiederhergestellte Stand wird zur neuesten Version.
+- **Änderungen**: wer was wann im Dokument geändert hat. Siehe [Verlauf der Datensätze](record-history.md).
+
+Das automatische Speichern fügt keine Version hinzu. Um den aktuellen Text als Version zu behalten, klicken Sie im Bearbeitungsmodus in der Kopfzeile auf **Version erstellen** (bei verwalteten Dokumenten nicht verfügbar). Auch eine Statusänderung fügt eine Version hinzu, wenn sich Titel, Zusammenfassung oder Text seit der letzten Version geändert haben.
 
 ## Beziehungen und arbeitsbereichübergreifender Kontext
 
-Wissensdokumente können direkt verknüpft werden mit:
+Im Reiter **Beziehungen** lässt sich ein Dokument direkt verknüpfen mit:
 
 - Anwendungen
 - Assets
 - Projekten
 - Anfragen
 - Aufgaben
+- Vorfällen
 
 Beziehungen sind nicht nur Tags. Sie steuern, wo das Dokument an anderer Stelle in Kadratis erscheint und wie Benutzer es aus operativen Arbeitsbereichen entdecken.
 
-Jede Art von Beziehung erscheint nur für Personen, die ihr Modul lesen dürfen: Anwendungen erfordern die Anwendungen, Assets die Infrastruktur, Projekte die Projekte, Anträge die Anträge, Aufgaben die Aufgaben. Eine Art, die Sie nicht lesen dürfen, fehlt im Dokument, auch in Kad, und das Speichern des Dokuments lässt ihre Verknüpfungen unverändert. Ein Business Contributor fügt nur die Projekte, Anträge, Anwendungen und Aufgaben hinzu, an denen er beteiligt ist.
+Jede Art von Beziehung erscheint nur für Personen, die ihr Modul lesen dürfen: Anwendungen erfordern die Anwendungen, Assets die Infrastruktur, Projekte die Projekte, Anträge die Anträge, Aufgaben die Aufgaben, Vorfälle die Vorfälle. Eine Art, die Sie nicht lesen dürfen, fehlt im Dokument, auch in Kad, und das Speichern des Dokuments lässt ihre Verknüpfungen unverändert. Ein Business Contributor fügt nur die Projekte, Anträge, Anwendungen und Aufgaben hinzu, an denen er beteiligt ist.
 
 Konsequenzen des Hinzufügens von Beziehungen:
 - das Dokument wird vom verknüpften Objekt aus leichter zu finden

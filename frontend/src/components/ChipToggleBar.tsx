@@ -8,12 +8,6 @@ export type ChipToggleItem = {
   tooltip?: React.ReactNode;
   /** Accessible name when the visible label alone would read badly. */
   ariaLabel?: string;
-  /** Drop target handlers, for items that accept something dragged onto them. */
-  onDragOver?: React.DragEventHandler<HTMLElement>;
-  onDragLeave?: React.DragEventHandler<HTMLElement>;
-  onDrop?: React.DragEventHandler<HTMLElement>;
-  /** Marks the item as the drop target under the pointer. */
-  highlighted?: boolean;
 };
 
 /** A toggle's height on one line (16px text, 4px padding, 1px border, top and bottom). */
@@ -75,10 +69,6 @@ export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, 
                 aria-label={item.ariaLabel}
                 disabled={disabled}
                 onClick={() => onSelect(item.id)}
-                onDragOver={item.onDragOver}
-                onDragLeave={item.onDragLeave}
-                onDrop={item.onDrop}
-                data-highlighted={item.highlighted ? 'true' : undefined}
                 sx={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -88,9 +78,8 @@ export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, 
                   py: 0.5,
                   borderRadius: 1,
                   border: '1px solid',
-                  // A drop target under the pointer reads like a hovered toggle, with a light fill.
-                  borderColor: isSelected || item.highlighted ? 'primary.main' : 'divider',
-                  bgcolor: isSelected ? 'primary.main' : item.highlighted ? 'action.hover' : 'transparent',
+                  borderColor: isSelected ? 'primary.main' : 'divider',
+                  bgcolor: isSelected ? 'primary.main' : 'transparent',
                   color: isSelected ? 'primary.contrastText' : 'text.primary',
                   minHeight: TOGGLE_HEIGHT,
                   fontSize: '0.8125rem',
@@ -161,7 +150,8 @@ export function ChipToggleContextLine({
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, rowGap: 1, minHeight: 32 }}>
         <Typography
           component="div"
-          sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: 'kanap.text.primary' }}
+          // Where the title would get less than this (a phone), the actions go under it.
+          sx={{ flex: '1 1 0%', minWidth: 'min(100%, 240px)', fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: 'kanap.text.primary' }}
         >
           {title}
         </Typography>

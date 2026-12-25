@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Delete this library? Its documents and folders move to the first library you can open in the bar, normally the default library.",
+    "deleteLibrary": "Delete this library? Its documents and folders move to the first library in the tree that you can open, normally the default library.",
     "resetLibraryAccess": "Switch this library back to open access and clear the custom reader and writer lists?"
   },
   "dialogs": {
@@ -86,7 +86,8 @@
   "empty": {
     "all": "No documents in these libraries yet.",
     "folder": "No documents in this folder yet.",
-    "library": "No documents in this library yet."
+    "library": "No documents in this library yet.",
+    "unfiled": "No unfiled documents in this library yet."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Drag folder",
       "newSubfolder": "New subfolder",
       "newTopLevelFolder": "New top-level folder",
       "rename": "Rename"
-    },
-    "aria": {
-      "folderActions": "Folder actions for {{name}}",
-      "rootActions": "Folder actions"
     },
     "confirmations": {
       "deleteFolder": "Documents in \"{{name}}\" will be moved to Unfiled. This cannot be undone."
@@ -128,13 +124,8 @@
       "parentFolder": "Parent folder"
     },
     "messages": {
-      "folderMoved": "Folder moved.",
-      "moveFailed": "Unable to move folder.",
-      "moveInProgress": "Folder move in progress",
       "deleteFailed": "Unable to delete the folder."
     },
-    "libraryRoot": "Library root",
-    "title": "Folders",
     "values": {
       "root": "Root"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} documents",
     "label": "Libraries",
     "manage": "Manage library",
-    "newChip": "New",
     "newLibrary": "New library",
     "restrictedAccess": "Restricted access"
   },
@@ -155,10 +145,8 @@
   "messages": {
     "documentMoved": "Document moved.",
     "documentsMoved": "Moved {{count}} documents.",
-    "dragSingleLibraryOnly": "Drag is available only in a single-library view.",
     "dragToFolderOrLibrary": "Drag to a folder or another library",
     "folderMoved": "Folder moved.",
-    "managedDocsCannotDelete": "Managed docs cannot be deleted from knowledge.",
     "managedDocsCannotMove": "Managed docs cannot be moved from knowledge.",
     "moveDocumentsFailed": "Unable to move documents.",
     "moveFolderFailed": "Unable to move folder.",
@@ -209,17 +197,10 @@
     "unknown": "Unknown"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Open template"
-    },
     "classification": {
-      "empty": "No classifications.",
       "fields": {
         "category": "Category",
         "stream": "Stream"
-      },
-      "messages": {
-        "saveFirst": "Save first to classify."
       },
       "values": {
         "select": "Select"
@@ -229,13 +210,12 @@
       "actions": {
         "post": "Post"
       },
-      "empty": "No activity yet.",
+      "empty": "No comments yet.",
       "fields": {
         "addComment": "Add comment"
       }
     },
     "contributors": {
-      "empty": "No contributors.",
       "fields": {
         "approvers": "Approvers",
         "authors": "Authors",
@@ -247,16 +227,6 @@
         "authors": "Add authors",
         "owner": "Select owner",
         "reviewers": "Add reviewers"
-      },
-      "messages": {
-        "saveFirst": "Save first to manage owners, reviewers, and approvers."
-      },
-      "primary": "Primary",
-      "roles": {
-        "approver": "Approver",
-        "author": "Author",
-        "owner": "Owner",
-        "reviewer": "Reviewer"
       }
     },
     "fields": {
@@ -267,7 +237,6 @@
       "type": "Type"
     },
     "relations": {
-      "empty": "No relations.",
       "labels": {
         "applications": "Applications",
         "assets": "Assets",
@@ -276,22 +245,17 @@
         "tasks": "Tasks",
         "incidents": "Incidents"
       },
-      "messages": {
-        "saveFirst": "Save first to create relations."
-      },
       "search": "Search {{value}}"
     },
     "sections": {
+      "changes": "Changes",
       "classification": "Classification",
-      "contributors": "Contributors",
-      "relations": "Relations",
       "versions": "Versions",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Comments",
-      "history": "History",
-      "properties": "Properties"
+      "history": "History"
     },
     "tooltips": {
       "managedFolder": "Managed docs keep folder placement controlled by the source workspace.",
@@ -332,7 +296,6 @@
         "reviewCancelled": "Review cancelled",
         "reviewRequested": "Review requested"
       },
-      "approvedOn": "Approved on {{value}}",
       "empty": "No workflow activity yet.",
       "fields": {
         "decisionNote": "Decision note",
@@ -341,10 +304,8 @@
       "lastApprovedVersion": "Last approved version",
       "messages": {
         "approversWaiting": "Approvers are waiting. They will be notified only after all reviewers approve.",
-        "noActiveWorkflow": "No active workflow. You can still publish directly, or assign reviewers and approvers to use the optional review flow.",
         "publishWhenApproversApprove": "This document will publish only when all approvers approve.",
-        "publishWhenReviewersApprove": "This document will publish when all reviewers approve.",
-        "unavailableForManagedDocs": "Review workflow is unavailable for managed integrated docs."
+        "publishWhenReviewersApprove": "This document will publish when all reviewers approve."
       },
       "recentActivity": "Recent workflow activity",
       "requestedBy": "Requested by {{user}}",
@@ -359,7 +320,6 @@
         "completed": "Completed",
         "neverApproved": "Never approved",
         "pending": "Pending",
-        "revision": "Revision {{count}}",
         "waiting": "Waiting",
         "you": "You"
       }
@@ -457,10 +417,8 @@
       "createVersion": "Create version",
       "done": "Done",
       "edit": "Edit",
-      "hideSidebar": "Hide sidebar",
       "requestReview": "Request review",
       "retryLock": "Retry lock",
-      "showSidebar": "Show sidebar",
       "versionAlreadyCurrent": "Already current",
       "versionCreated": "Version created"
     },
@@ -486,7 +444,6 @@
       "lockedByUser": "This knowledge article is locked by {{user}}{{until}}. You can read it while the lock is active.",
       "managedReadOnly": "This document is managed by another item. Editing follows that item's status and permissions.",
       "noDestinationLibrary": "No destination library available.",
-      "readOnlyAccess": "You have read-only access to this knowledge article.",
       "requestChangesFailed": "Failed to request changes.",
       "requestReviewFailed": "Failed to request review.",
       "saveClassificationsFailed": "Failed to save classifications.",
@@ -499,8 +456,6 @@
       "anotherUser": "another user",
       "integrated": "Integrated",
       "ownerLabel": "Owner: {{value}}",
-      "typeLabel": "Type: {{value}}",
-      "unassigned": "Unassigned",
       "untitled": "Untitled knowledge"
     },
     "errors": {

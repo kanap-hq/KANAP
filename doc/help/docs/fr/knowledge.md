@@ -28,16 +28,18 @@ Schémas typiques :
 - Utilisez la bibliothèque **Documents managés** pour les documents qui proviennent d'un autre espace de travail et restent en partie contrôlés depuis là.
 
 Conséquences du choix de bibliothèque :
-- La bibliothèque active détermine quelle arborescence de dossiers vous voyez et où les nouveaux documents vierges sont créés.
+- La bibliothèque ou le dossier choisi dans l'arbre de gauche détermine quels documents vous voyez et où les nouveaux documents sont créés.
 - Dans une bibliothèque normale, les documents se comportent comme des articles de connaissances standard.
 - Dans **Modèles**, les documents publiés deviennent des points de départ réutilisables pour de nouveaux articles et sont regroupés par type de document dans le sélecteur de modèles.
 - Dans **Documents managés**, les articles peuvent rester lisibles et modifiables, mais certaines métadonnées sont contrôlées par l'espace de travail source plutôt que depuis le module Connaissances lui-même.
 
-L'administration des bibliothèques est intentionnellement plus stricte que l'édition des documents. La création, le renommage, la suppression ou la réorganisation des bibliothèques est une responsabilité d'administrateur car ces changements affectent la navigation et la responsabilité pour tout le monde. La bibliothèque par défaut (la première de la barre, où sont créés les nouveaux documents) ne peut pas être supprimée. Une bibliothèque intégrée ne peut pas non plus être supprimée, ni la dernière bibliothèque que vous pouvez utiliser : créez-en d'abord une autre.
+Toute personne disposant de `knowledge:member` peut créer une bibliothèque avec **Nouvelle bibliothèque**, l'icône + au-dessus de l'arbre, et en devient responsable. **Gérer la bibliothèque**, l'icône sur la ligne de la bibliothèque, ouvre ses paramètres : nom, responsable, accès et suppression. Elle est proposée au responsable de la bibliothèque et aux administrateurs. Les bibliothèques intégrées ne l'ont pas.
+
+La bibliothèque par défaut (la première de l'arbre) ne peut pas être supprimée. Une bibliothèque intégrée ne peut pas non plus être supprimée, ni la dernière bibliothèque que vous pouvez utiliser : créez-en d'abord une autre.
 
 ### Bibliothèques restreintes
 
-Par défaut, chaque bibliothèque est ouverte à toute personne disposant de l'autorisation `knowledge`. Un administrateur de bibliothèque peut basculer une bibliothèque en accès **Restreint** depuis la boîte de dialogue des paramètres de la bibliothèque. Les bibliothèques restreintes sont marquées d'une petite icône cadenas sur l'onglet de la bibliothèque.
+Par défaut, chaque bibliothèque est ouverte à toute personne disposant de l'autorisation `knowledge`. Un administrateur de bibliothèque peut basculer une bibliothèque en accès **Restreint** depuis la boîte de dialogue des paramètres de la bibliothèque. Les bibliothèques restreintes sont marquées d'une petite icône cadenas à côté de leur nom dans l'arbre.
 
 Dans une bibliothèque restreinte :
 
@@ -57,9 +59,10 @@ Les dossiers organisent les documents au sein d'une bibliothèque. Ils ne sont p
 
 Comportement important :
 - Les dossiers existent à l'intérieur d'une bibliothèque. Ils ne sont pas partagés entre bibliothèques.
-- Dans une vue de bibliothèque unique, les documents peuvent être glissés-déposés dans des dossiers pour une réorganisation rapide.
+- Choisir un dossier affiche ses documents et ceux de ses sous-dossiers.
+- Sur la ligne d'un dossier de l'arbre, des icônes permettent de créer un sous-dossier, de renommer le dossier ou de le supprimer. Sur celle d'une bibliothèque, une icône crée un dossier au premier niveau. Elles apparaissent sur la ligne choisie et sur celle que vous survolez, dans les bibliothèques où vous pouvez écrire.
 - Les dossiers peuvent être imbriqués pour créer une structure de navigation.
-- Supprimer un dossier ne supprime pas ses documents. Les documents reviennent à **Non classés** à la place.
+- Supprimer un dossier ne supprime pas ses documents. Les documents reviennent à **Non classé** à la place.
 - Un dossier avec des sous-dossiers ne peut pas être supprimé : Kadratis l'indique avant de vous demander de confirmer. Déplacez ou supprimez d'abord ses sous-dossiers.
 
 Utilisez les dossiers pour des thématiques stables, pas pour des états de workflow temporaires. Le statut et le workflow existent déjà pour cela.
@@ -85,7 +88,7 @@ Les types de documents sont importants car ils :
 
 Un comportement subtil mais important : si un document a été créé à partir d'un modèle et que vous changez ensuite son type de document pour un type différent, le lien vers le modèle est effacé. Cela empêche l'article de prétendre suivre encore un modèle qu'il ne respecte plus.
 
-Lors de la navigation dans la bibliothèque **Modèles**, les administrateurs ouvrent **Gérer les types** pour modifier les types de documents. Chaque modification s'enregistre seule, et le bas de la fenêtre indique quand elle est enregistrée.
+Les administrateurs ouvrent **Gérer les types**, l'icône sur la ligne de la bibliothèque **Modèles** dans l'arbre, pour modifier les types de documents. Chaque modification s'enregistre seule, et le bas de la fenêtre indique quand elle est enregistrée.
 
 - **Ajouter un type** ajoute une ligne en bas, avec le curseur dans son nom. Le type est créé une fois son nom enregistré ; une ligne laissée vide n'est jamais créée. Un nom déjà porté par un autre type est refusé.
 - Le nom, la description et l'ordre s'enregistrent quand vous quittez le champ, ou un instant après que vous avez cessé de taper. **Ne plus proposer** s'enregistre aussitôt : le type reste sur les documents qui l'ont et n'est plus proposé pour les nouveaux.
@@ -130,47 +133,49 @@ La grille par défaut se concentre sur l'identité et la gouvernance des documen
 
 **Colonnes supplémentaires** (masquées par défaut, disponibles via le sélecteur de colonnes) :
 - **Modèle** : affiche le modèle à partir duquel le document a été créé, le cas échéant
-- **Bibliothèque** : apparaît automatiquement lorsque **Toutes les bibliothèques** est activé, et peut être affichée manuellement sinon
+- **Bibliothèque** : apparaît automatiquement lorsque **Toutes les bibliothèques** est choisi dans l'arbre, et peut être affichée manuellement sinon
 
 ### Recherche, filtres et navigation
 
-Le module Connaissances prend en charge deux styles de navigation :
+L'arbre de gauche indique où vous êtes. Il reste affiché pendant une recherche, et une de ses lignes est choisie :
 
-- Parcourir une bibliothèque avec son arborescence de dossiers lorsque vous connaissez déjà la thématique.
-- Rechercher dans toutes les bibliothèques lorsque vous vous souciez plus de l'article que de son emplacement de stockage.
+- **Toutes les bibliothèques** affiche tous les documents que vous pouvez lire.
+- Une bibliothèque affiche tous ses documents, y compris ceux de ses dossiers. Choisir une bibliothèque l'ouvre, et une seule est ouverte à la fois. Sa flèche l'ouvre ou la ferme sans la choisir.
+- **Non classé**, sous la bibliothèque ouverte, affiche ses documents sans dossier.
+- Un dossier affiche ses documents et ceux de ses sous-dossiers.
 
-Le commutateur **Toutes les bibliothèques** change l'expérience de manière significative :
-- l'arborescence de dossiers n'est plus le moteur principal
-- la recherche devient plus large
-- la liste peut comparer le contenu entre bibliothèques
-- la colonne Bibliothèque devient partie intégrante du contexte du résultat
+Quand vous ouvrez Connaissances depuis le menu, la première bibliothèque est choisie. Le titre au-dessus de la liste donne l'endroit choisi et le nombre de documents affichés. Sur un téléphone, l'arbre est au-dessus de la liste : la flèche à côté de **Bibliothèques** l'ouvre et le ferme.
 
-La navigation par bibliothèque unique est meilleure pour la curation. La recherche multi-bibliothèques est meilleure pour la récupération.
+Le champ de recherche en haut de la liste couvre toutes les bibliothèques que vous pouvez lire. Dès que vous cherchez, l'arbre passe sur **Toutes les bibliothèques** :
+- Saisissez des mots du titre, du résumé ou du texte, ou une référence comme `DOC-12`. Le numéro seul fonctionne aussi.
+- Choisissez une bibliothèque, **Non classé** ou un dossier dans l'arbre pour ne garder que les résultats qui s'y trouvent. Votre texte reste dans le champ, et le modifier conserve votre choix.
+- Les colonnes **Bibliothèque** et **Dossier** indiquent où chaque résultat est rangé.
+- **Mes documents**, **Documents de mon équipe** et les filtres de colonne continuent de s'appliquer.
+- Videz le champ pour revenir à l'endroit où vous étiez avant la recherche. Si vous avez choisi un endroit pendant la recherche, vous y restez.
 
-**Filtrage** :
-- Barre de recherche rapide en haut de la grille
-- Filtres de colonne sur **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** utilisant des sélecteurs par jeu de cases à cocher
+Les colonnes **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** ont un filtre à cases à cocher. Choisir un endroit dans l'arbre retire les filtres des colonnes **Bibliothèque** et **Dossier** et garde les autres.
 
 ### Déplacer des documents et des dossiers
 
-Dans une vue de bibliothèque unique, les documents peuvent être glissés-déposés dans des dossiers. Une poignée de glissement apparaît sur chaque ligne lorsque le glissement est disponible. C'est le moyen le plus rapide de ranger une bibliothèque sans ouvrir chaque article.
+Pour déplacer un document, faites-le glisser par la poignée au début de sa ligne et déposez-le dans l'arbre, sur un dossier ou sur **Non classé**. Si plusieurs documents sont sélectionnés, ils se déplacent ensemble. Cela fonctionne aussi pendant une recherche et dans **Toutes les bibliothèques**. La poignée est grisée sur un document que vous ne pouvez pas déplacer.
 
-Les déplacements entre bibliothèques sont plus contrôlés :
-- ils nécessitent une autorisation supérieure (`knowledge:admin`)
-- ils ne sont pas disponibles pour les documents managés
-- les documents modèles sont intentionnellement restreints car les modèles doivent rester dans le système de modèles, pas s'égarer dans la nature
-- ils ne fonctionneront pas vers ou depuis une bibliothèque restreinte si le rédacteur n'a pas accès
+Pour déplacer un dossier, faites-le glisser dans l'arbre sur un autre dossier. Déposez-le sur **Non classé** ou sur le nom de sa bibliothèque pour le placer au premier niveau.
 
-Les dossiers peuvent également être glissés entre bibliothèques en les déposant sur l'onglet de la bibliothèque cible. Une boîte de dialogue de confirmation s'ouvre pour vous permettre de choisir un dossier de destination avant l'exécution du déplacement.
+Pour changer de bibliothèque, déposez le document ou le dossier sur le nom de l'autre bibliothèque, ou sur l'un de ses dossiers si elle est ouverte. Une fenêtre s'ouvre pour choisir le dossier de destination et confirmer. Ces déplacements ont des conditions :
+- ils nécessitent l'autorisation `knowledge:admin`
+- vous devez pouvoir écrire dans les deux bibliothèques
+- les documents managés ne se déplacent pas
+- rien ne peut être glissé vers la bibliothèque **Modèles** ni hors de celle-ci
+- rien ne peut être déplacé vers la bibliothèque **Documents managés**
 
-Les déplacements de dossiers suivent la même idée que les déplacements de documents. Réorganiser un dossier change la structure de navigation pour tous ceux qui utilisent cette bibliothèque, alors traitez cela comme un changement d'architecture de l'information, pas comme un simple rangement personnel.
+Déplacer un dossier change l'arbre pour toutes les personnes qui utilisent la bibliothèque.
 
 ### Actions de la liste
 
-- **Nouveau** (bouton à options) : crée un document vierge dans la bibliothèque active, ou ouvre le sélecteur de modèles pour créer à partir d'un modèle publié
+- **Nouveau document** : crée un document vierge dans la bibliothèque ou le dossier choisi dans l'arbre. Dans **Toutes les bibliothèques**, il va dans la première bibliothèque où vous pouvez écrire, sans dossier. La flèche à côté propose aussi de partir d'un modèle publié
 - **Déplacer** : déplace les documents sélectionnés vers un autre dossier ou bibliothèque
 - **Supprimer** : supprime définitivement les documents sélectionnés (admin uniquement ; indisponible pour les documents managés). Avant toute suppression, la confirmation liste les documents conservés, avec la raison
-- **Gérer les types** : visible uniquement à l'intérieur de la bibliothèque **Modèles** pour les administrateurs ; ouvre la liste des types de documents
+- **Gérer les types** : l'icône sur la ligne de la bibliothèque **Modèles** dans l'arbre, pour les administrateurs ; ouvre la liste des types de documents
 
 ## Créer et façonner un document
 
@@ -181,9 +186,9 @@ Les nouveaux articles peuvent démarrer de deux manières :
 
 Lorsque vous créez à partir d'un modèle, le contenu du modèle est copié dans le nouveau document. À partir de ce moment, le nouvel article est indépendant. Mettre à jour le modèle plus tard ne réécrit pas les documents existants.
 
-Un nouveau document s'ouvre avec son titre à saisir dans l'en-tête. Appuyez sur Entrée pour créer le document, ou sur Tab pour le créer et commencer à saisir son texte. Il s'ouvre en mode édition, avec l'éditeur, **Importer** et le panneau latéral disponibles. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la revue ou l'a ouvert en modification, dès qu'un autre document le cite, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document en mode édition, cliquez sur le titre dans l'en-tête pour le modifier.
+Un nouveau document s'ouvre avec son titre à saisir en haut de la page. Appuyez sur Entrée pour créer le document, ou sur Tab pour le créer et commencer à saisir son texte. Il s'ouvre en mode édition, avec l'éditeur, les boutons de l'en-tête et le panneau Propriétés disponibles. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la revue ou l'a ouvert en modification, dès qu'un autre document y fait référence, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document en mode édition, cliquez sur le titre pour le modifier. Le titre d'un document managé ne se modifie pas ici.
 
-L'espace de travail document garde l'écriture au centre et la gouvernance dans la barre latérale.
+La page garde le texte au centre et les propriétés dans un panneau à droite : voir [La page d'un document](#la-page-dun-document).
 
 Les propriétés principales incluent :
 - **Titre** : le libellé principal que les lecteurs rechercheront et citeront
@@ -226,16 +231,19 @@ Cela évite les écrasements silencieux, ce qui est excellent pour l'intégrité
 Pendant que vous éditez :
 - les modifications sont enregistrées automatiquement quelques secondes après que vous arrêtez de taper, tant que votre verrou est actif
 - **Terminé** enregistre ce qui reste en attente, libère le verrou et quitte le mode édition
+- Échap, hors d'un champ et hors du texte, fait de même, puis revient à la bibliothèque. Un lien du fil d'Ariane enregistre aussi d'abord, puis ouvre la liste
+- si un enregistrement est refusé, la page reste ouverte en mode édition et affiche la raison sous le titre
+- les autres actions restent dans l'en-tête, à côté de **Terminé** : **Partager**, **Importer**, **Exporter**, **Demander une revue** et **Créer une version**. Une action impossible à ce moment-là est absente ou grisée
 
 L'espace de travail prend également en charge le téléversement d'images en ligne dans la zone de contenu markdown, afin que les captures d'écran et diagrammes puissent vivre avec l'article plutôt que dans un dossier mystérieux sur le bureau de quelqu'un. Lorsque vous collez ou référencez une image depuis une URL externe, l'image est automatiquement importée et stockée dans le document afin qu'elle reste disponible même si l'URL d'origine devient hors ligne.
 
 ## Importer un document Word
 
-Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. Le bouton **Importer** apparaît dans la barre d'outils de l'espace de travail lorsque vous êtes en mode édition. Sur un nouveau document, il est disponible dès que le titre est saisi.
+Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. **Importer** se trouve dans l'en-tête lorsque vous êtes en mode édition. Sur un nouveau document, l'action est disponible dès que le titre est saisi.
 
 Comment ça fonctionne :
 
-- Cliquez sur **Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
+- Choisissez **Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
 - Si l'article a déjà du contenu, une boîte de dialogue de confirmation demande si vous souhaitez le remplacer. Choisir **Continuer** écrase le markdown actuel avec le contenu importé.
 - Le contenu Word est converti en markdown et chargé dans l'éditeur. Les images intégrées dans le fichier Word sont extraites et stockées comme pièces jointes en ligne, vous n'avez donc pas à les téléverser à nouveau manuellement.
 - Le contenu importé est enregistré automatiquement, comme toute autre modification.
@@ -254,7 +262,7 @@ Les articles de la base de connaissances peuvent être exportés au format :
 - **DOCX**
 - **ODT**
 
-L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
+**Exporter** se trouve dans l'en-tête, en lecture comme en modification. L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
 - un document doit circuler en dehors de Kadratis
 - un relecteur préfère le balisage au format Word
 - un instantané PDF stable est nécessaire pour le partage ou l'archivage
@@ -284,12 +292,15 @@ Le workflow de revue est optionnel mais délibéré :
 
 - les relecteurs travaillent en premier
 - les approbateurs agissent après que l'étape de revue est terminée
-- les approbateurs et relecteurs peuvent enregistrer des notes de décision
+- les approbateurs et relecteurs peuvent enregistrer des notes de décision ; une note est obligatoire pour demander des modifications
 - demander des modifications renvoie le document pour révision
-- le workflow conserve la trace de la dernière révision approuvée
+- la note de la dernière demande de modifications reste dans le panneau Propriétés, avec son auteur et sa date, jusqu'à la demande de revue suivante
+- la date de la dernière version approuvée reste dans le panneau Propriétés
+
+Pour lancer une revue, choisissez les relecteurs ou les approbateurs dans le panneau Propriétés en mode édition, puis cliquez sur **Demander une revue** dans l'en-tête. Pendant la revue, un message sous le titre indique que la modification est désactivée, et le panneau Propriétés montre l'avancement. Les personnes dont la décision est attendue y écrivent leur note et cliquent sur **Approuver** ou **Demander des modifications**. Pour arrêter la revue et revenir au texte, cliquez sur **Annuler la revue et modifier** dans l'en-tête.
 
 Conséquences importantes :
-- vous ne pouvez pas demander de revue tant qu'il y a des modifications non sauvegardées
+- vous ne pouvez pas demander de revue tant qu'il y a des modifications non enregistrées : **Demander une revue** est grisé jusqu'à ce que tout soit enregistré
 - vous avez besoin de relecteurs ou approbateurs assignés avant qu'une revue puisse être demandée
 - les documents archivés et obsolètes ne sont pas candidats à une nouvelle demande de revue
 - les documents managés (intégrés) n'utilisent pas le workflow de revue du module Connaissances
@@ -297,38 +308,72 @@ Conséquences importantes :
 
 Cela rend la revue significative. Si les auteurs pouvaient continuer à modifier le contenu pendant l'approbation, le document approuvé serait une cible mouvante, ce qui est une excellente façon de créer des disputes et une mauvaise façon de créer de la documentation.
 
-## La barre latérale de l'espace de travail document
+## La page d'un document
 
-La barre latérale comporte trois onglets : **Propriétés**, **Commentaires** et **Historique** (les modifications apportées au document, voir [Historique des fiches](record-history.md)).
+L'en-tête reste en place pendant le défilement. À gauche, le fil d'Ariane donne la bibliothèque, les dossiers et la référence du document. Cliquez sur la bibliothèque ou sur un dossier pour y ouvrir la liste. À droite se trouvent les actions :
 
-### Onglet Propriétés
+- **En lecture** : **Partager**, **Exporter**, **Demander une revue** lorsqu'une revue est possible, et **Modifier**.
+- **En modification** : **Partager**, **Importer**, **Exporter**, **Demander une revue** lorsqu'une revue est possible, **Créer une version** et **Terminé**. **Demander une revue** et **Créer une version** sont absents tant que vous êtes en train de créer le document.
+- **Quand une autre personne modifie le document** : un message sous le titre indique qui tient le verrou et jusqu'à quand. **Réessayer le verrouillage** remplace **Modifier**.
+- **Quand vous ne pouvez pas modifier** : **Lecture seule** s'affiche à côté du titre, sans bouton **Modifier**. Sur un document managé, un message sous le titre en donne la raison.
 
-L'onglet Propriétés organise les données de gouvernance en sections rétractables :
+Sous le titre, une ligne donne la référence (cliquez dessus pour la copier), le statut, le numéro de la dernière version, le responsable et la date de la dernière mise à jour. **Intégré** signale un document managé, et **Validé** un document dont le texte actuel a été approuvé lors d'une revue.
 
-- **Statut, Dossier, Type, Modèle et Résumé** sont toujours visibles en haut.
-- **Contributeurs** : assigner responsable, auteurs, relecteurs et approbateurs. Chaque rôle est enregistré indépendamment de l'enregistrement principal du document.
-- **Workflow de revue** : affiche l'état actuel du workflow lorsqu'une revue est active, incluant la progression d'étape, les décisions des participants et l'activité récente du workflow. Lorsqu'aucun workflow n'est actif, vous pouvez demander une revue depuis ici.
-- **Classification** : taguer le document avec des catégories et flux de votre schéma de classification organisationnel. Plusieurs lignes de classification peuvent être ajoutées.
-- **Relations** : lier le document aux applications, actifs, projets, demandes ou tâches. Chaque type de relation a son propre champ recherche-et-sélection.
-- **Versions** : liste les révisions enregistrées avec horodatages. **Restaurer** est disponible uniquement pendant que vous détenez un verrou d'édition actif.
+La page comporte quatre onglets : **Document** (le texte), **Relations**, **Commentaires** et **Historique**. Vous pouvez changer d'onglet pendant que vous modifiez sans rien perdre. Sur un nouveau document, **Relations** et **Commentaires** s'ouvrent une fois le document créé.
+
+### Panneau Propriétés
+
+Le panneau de droite s'ouvre et se ferme avec son onglet vertical **Propriétés**, ou avec la touche P quand le curseur est hors d'un champ. Kadratis retient votre choix. Faites glisser le bord gauche du panneau pour changer sa largeur.
+
+Les propriétés se lisent comme de simples valeurs. Pour les changer, cliquez sur **Modifier** : le verrou les protège comme il protège le texte.
+
+- **Statut, Type et Dossier**
+- **Classification** : les catégories et les flux du schéma de classification de votre organisation. Un document peut en avoir plusieurs.
+- **Basé sur le modèle** : le modèle s'affiche seulement si le document en est issu, avec un lien vers lui.
+- **Responsable et Résumé**
+- **Auteurs, Relecteurs et Approbateurs** : en lecture, un rôle que personne ne tient est masqué.
+- **Workflow** : pendant une revue, qui l'a demandée et quand, l'avancement de chaque étape, les décisions et leurs notes. Viennent ensuite la date de la dernière version approuvée et l'activité récente. Après une demande de modifications, la note reste ici avec son auteur et sa date, jusqu'à la demande de revue suivante. Cette partie s'affiche seulement pendant une revue, après une demande de modifications ou une fois qu'une version a été approuvée.
+- **Version** : les trois dernières versions, avec leur numéro, leur date et leur note. **Historique** ouvre la liste complète dans l'onglet Historique. Cette partie est absente quand le document n'a aucune version.
+
+Sur un document managé, la fiche source contrôle le statut, le type, le dossier et le modèle : ils restent en lecture seule pendant que vous modifiez.
+
+### Onglet Relations
+
+L'onglet Relations montre les fiches liées au document, par type : applications, actifs, projets, demandes, tâches et incidents. Cliquez sur une fiche pour l'ouvrir.
+
+Pour changer les liens, cliquez sur **Modifier** : chaque type de fiche a alors son propre champ de recherche. Sur un document managé, la fiche source contrôle les liens et ils restent en lecture seule.
+
+Vous voyez seulement les types de fiche que vous pouvez lire. L'onglet est absent si vous ne pouvez en lire aucun.
 
 ### Onglet Commentaires
 
-L'onglet Commentaires affiche l'activité autour du document : commentaires, événements de workflow et historique des modifications. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article.
+L'onglet Commentaires affiche ce que chacun a écrit sur le document : les commentaires, et les notes laissées avec une décision de revue. Les versions et les modifications sont dans l'onglet Historique. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article.
+
+Vous pouvez commenter sans passer en mode édition, tant que vous avez le droit de modifier le document et que personne d'autre ne le modifie.
+
+### Onglet Historique
+
+L'onglet Historique comporte deux parties :
+
+- **Versions** : chaque version avec son numéro, sa date et sa note. En mode édition, **Restaurer** remet le titre, le résumé et le texte d'une version. Ce que vous restaurez devient la dernière version.
+- **Modifications** : qui a changé quoi dans le document, et quand. Voir [Historique des fiches](record-history.md).
+
+L'enregistrement automatique n'ajoute pas de version. Pour garder le texte actuel comme version, cliquez sur **Créer une version** dans l'en-tête en mode édition (indisponible sur un document managé). Un changement de statut en ajoute une aussi lorsque le titre, le résumé ou le texte a changé depuis la dernière version.
 
 ## Relations et contexte multi-espaces de travail
 
-Les documents de la base de connaissances peuvent être directement liés à :
+Dans son onglet **Relations**, un document peut être directement lié à :
 
 - Applications
 - Actifs
 - Projets
 - Demandes
 - Tâches
+- Incidents
 
 Les relations ne sont pas seulement des étiquettes. Elles contrôlent où le document apparaît ailleurs dans Kadratis et comment les utilisateurs le découvrent depuis les espaces de travail opérationnels.
 
-Chaque type de relation n'apparaît qu'aux personnes qui peuvent lire son module : les applications demandent les applications, les actifs l'infrastructure, les projets les projets, les demandes les demandes, les tâches les tâches. Un type que vous ne pouvez pas lire est absent du document, dans Kad aussi, et enregistrer le document laisse ses liens intacts. Un Business Contributor n'ajoute que les projets, demandes, applications et tâches auxquels il participe.
+Chaque type de relation n'apparaît qu'aux personnes qui peuvent lire son module : les applications demandent les applications, les actifs l'infrastructure, les projets les projets, les demandes les demandes, les tâches les tâches, les incidents les incidents. Un type que vous ne pouvez pas lire est absent du document, dans Kad aussi, et enregistrer le document laisse ses liens intacts. Un Business Contributor n'ajoute que les projets, demandes, applications et tâches auxquels il participe.
 
 Conséquences de l'ajout de relations :
 - le document devient plus facile à trouver depuis l'objet lié

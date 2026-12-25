@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek der Leiste verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
+    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek im Baum verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
     "resetLibraryAccess": "Diese Bibliothek wieder für alle freigeben und die benutzerdefinierten Leser- und Bearbeiterlisten löschen?"
   },
   "dialogs": {
@@ -86,7 +86,8 @@
   "empty": {
     "all": "Noch keine Dokumente in diesen Bibliotheken.",
     "folder": "Noch keine Dokumente in diesem Ordner.",
-    "library": "Noch keine Dokumente in dieser Bibliothek."
+    "library": "Noch keine Dokumente in dieser Bibliothek.",
+    "unfiled": "Noch keine nicht abgelegten Dokumente in dieser Bibliothek."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Ordner ziehen",
       "newSubfolder": "Neuer Unterordner",
       "newTopLevelFolder": "Neuer Ordner auf oberster Ebene",
       "rename": "Umbenennen"
-    },
-    "aria": {
-      "folderActions": "Ordneraktionen für {{name}}",
-      "rootActions": "Ordneraktionen"
     },
     "confirmations": {
       "deleteFolder": "Dokumente in „{{name}}“ werden nach Nicht abgelegt verschoben. Dies kann nicht rückgängig gemacht werden."
@@ -128,13 +124,8 @@
       "parentFolder": "Übergeordneter Ordner"
     },
     "messages": {
-      "folderMoved": "Ordner verschoben.",
-      "moveFailed": "Ordner konnte nicht verschoben werden.",
-      "moveInProgress": "Ordner wird verschoben",
       "deleteFailed": "Der Ordner konnte nicht gelöscht werden."
     },
-    "libraryRoot": "Stammverzeichnis",
-    "title": "Ordner",
     "values": {
       "root": "Stammverzeichnis"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} Dokumente",
     "label": "Bibliotheken",
     "manage": "Bibliothek verwalten",
-    "newChip": "Neu",
     "newLibrary": "Neue Bibliothek",
     "restrictedAccess": "Eingeschränkter Zugriff"
   },
@@ -155,10 +145,8 @@
   "messages": {
     "documentMoved": "Dokument verschoben.",
     "documentsMoved": "{{count}} Dokumente verschoben.",
-    "dragSingleLibraryOnly": "Ziehen ist nur in der Einzelbibliotheksansicht verfügbar.",
     "dragToFolderOrLibrary": "In einen Ordner oder eine andere Bibliothek ziehen",
     "folderMoved": "Ordner verschoben.",
-    "managedDocsCannotDelete": "Verwaltete Dokumente können nicht aus der Wissensdatenbank gelöscht werden.",
     "managedDocsCannotMove": "Verwaltete Dokumente können nicht aus der Wissensdatenbank verschoben werden.",
     "moveDocumentsFailed": "Dokumente konnten nicht verschoben werden.",
     "moveFolderFailed": "Ordner konnte nicht verschoben werden.",
@@ -209,17 +197,10 @@
     "unknown": "Unbekannt"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Vorlage öffnen"
-    },
     "classification": {
-      "empty": "Keine Klassifizierungen.",
       "fields": {
         "category": "Kategorie",
         "stream": "Stream"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um zu klassifizieren."
       },
       "values": {
         "select": "Auswählen"
@@ -229,13 +210,12 @@
       "actions": {
         "post": "Veröffentlichen"
       },
-      "empty": "Noch keine Aktivität.",
+      "empty": "Noch keine Kommentare.",
       "fields": {
         "addComment": "Kommentar hinzufügen"
       }
     },
     "contributors": {
-      "empty": "Keine Mitwirkenden.",
       "fields": {
         "approvers": "Genehmiger",
         "authors": "Autoren",
@@ -247,16 +227,6 @@
         "authors": "Autoren hinzufügen",
         "owner": "Verantwortlichen auswählen",
         "reviewers": "Prüfer hinzufügen"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verantwortliche, Prüfer und Genehmiger zu verwalten."
-      },
-      "primary": "Primär",
-      "roles": {
-        "approver": "Genehmiger",
-        "author": "Autor",
-        "owner": "Verantwortlicher",
-        "reviewer": "Prüfer"
       }
     },
     "fields": {
@@ -267,7 +237,6 @@
       "type": "Typ"
     },
     "relations": {
-      "empty": "Keine Verknüpfungen.",
       "labels": {
         "applications": "Anwendungen",
         "assets": "Assets",
@@ -276,22 +245,17 @@
         "tasks": "Aufgaben",
         "incidents": "Vorfälle"
       },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verknüpfungen zu erstellen."
-      },
       "search": "{{value}} suchen"
     },
     "sections": {
+      "changes": "Änderungen",
       "classification": "Klassifizierung",
-      "contributors": "Mitwirkende",
-      "relations": "Verknüpfungen",
       "versions": "Versionen",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Kommentare",
-      "history": "Verlauf",
-      "properties": "Eigenschaften"
+      "history": "Verlauf"
     },
     "tooltips": {
       "managedFolder": "Verwaltete Dokumente behalten die Ordnerplatzierung unter Kontrolle des Quellarbeitsbereichs.",
@@ -332,7 +296,6 @@
         "reviewCancelled": "Review abgebrochen",
         "reviewRequested": "Review angefordert"
       },
-      "approvedOn": "Genehmigt am {{value}}",
       "empty": "Noch keine Workflow-Aktivität.",
       "fields": {
         "decisionNote": "Entscheidungsnotiz",
@@ -341,10 +304,8 @@
       "lastApprovedVersion": "Letzte genehmigte Version",
       "messages": {
         "approversWaiting": "Genehmiger warten. Sie werden erst benachrichtigt, nachdem alle Prüfer genehmigt haben.",
-        "noActiveWorkflow": "Kein aktiver Workflow. Sie können direkt veröffentlichen oder Prüfer und Genehmiger zuweisen, um den optionalen Review-Ablauf zu nutzen.",
         "publishWhenApproversApprove": "Dieses Dokument wird erst veröffentlicht, wenn alle Genehmiger genehmigt haben.",
-        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben.",
-        "unavailableForManagedDocs": "Der Review-Workflow ist für verwaltete integrierte Dokumente nicht verfügbar."
+        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben."
       },
       "recentActivity": "Aktuelle Workflow-Aktivität",
       "requestedBy": "Angefordert von {{user}}",
@@ -359,7 +320,6 @@
         "completed": "Abgeschlossen",
         "neverApproved": "Nie genehmigt",
         "pending": "Ausstehend",
-        "revision": "Revision {{count}}",
         "waiting": "Wartend",
         "you": "Sie"
       }
@@ -457,10 +417,8 @@
       "createVersion": "Version erstellen",
       "done": "Fertig",
       "edit": "Bearbeiten",
-      "hideSidebar": "Seitenleiste ausblenden",
       "requestReview": "Review anfordern",
       "retryLock": "Sperre erneut versuchen",
-      "showSidebar": "Seitenleiste einblenden",
       "versionAlreadyCurrent": "Bereits aktuell",
       "versionCreated": "Version erstellt"
     },
@@ -486,7 +444,6 @@
       "lockedByUser": "Dieser Wissensartikel ist von {{user}}{{until}} gesperrt. Sie können ihn lesen, solange die Sperre aktiv ist.",
       "managedReadOnly": "Dieses Dokument wird von einem anderen Element verwaltet. Die Bearbeitung richtet sich nach dessen Status und Berechtigungen.",
       "noDestinationLibrary": "Keine Zielbibliothek verfügbar.",
-      "readOnlyAccess": "Sie haben nur Lesezugriff auf diesen Wissensartikel.",
       "requestChangesFailed": "Änderungsanforderung fehlgeschlagen.",
       "requestReviewFailed": "Review-Anforderung fehlgeschlagen.",
       "saveClassificationsFailed": "Klassifizierungen konnten nicht gespeichert werden.",
@@ -499,8 +456,6 @@
       "anotherUser": "ein anderer Benutzer",
       "integrated": "Integriert",
       "ownerLabel": "Verantwortlicher: {{value}}",
-      "typeLabel": "Typ: {{value}}",
-      "unassigned": "Nicht zugewiesen",
       "untitled": "Unbenanntes Dokument"
     },
     "errors": {

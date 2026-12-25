@@ -6,7 +6,7 @@ The history of a record lists the changes made to it: who changed what, and when
 
 - **History tab**, the last tab of the record: budget lines (see [Budget lines](budget-lines.md#history)), contracts, companies, departments, suppliers, locations, connections, interfaces, applications, assets, technologies, incidents, projects, requests, tasks and contributors.
 - **History button** in the header, which opens the history in a side panel: accounts, cost centers, working-day calendars, business processes, analytics dimensions and values, and contacts.
-- **History tab** in the right panel of a knowledge document.
+- **History tab** of a knowledge document, below the list of its versions.
 - **History tab** in the window of a person, after **Identity** and **Data access** (**Administration > Users**), and **History button** in the card of a role (**Administration > Roles**).
 
 An incident also keeps its **Journal** tab. The journal tells what happened during the incident. The history lists the changes made to the record.
