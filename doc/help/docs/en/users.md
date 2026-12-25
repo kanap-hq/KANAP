@@ -125,7 +125,7 @@ In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) 
 | **With Microsoft** (default) | Asks the person to open the workspace and choose **Sign in with Microsoft**. It holds no password link. Their first Microsoft sign-in links the account to their Microsoft identity and enables it. |
 | **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without Microsoft sign-in. For people outside your directory, such as consultants. |
 
-The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page.
+The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
 
 One way in is valid at a time: a **With Microsoft** invitation cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
 

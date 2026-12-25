@@ -1169,6 +1169,14 @@ export class UsersService {
       if (sqlStateOf(error) === '23505' && mapDatabaseError(error)?.constraint === 'uq_users_tenant_email') throw userEmailTaken();
       throw error;
     }
+    // The pending password links went to the former address. Another case is the same address.
+    if ((saved.email ?? '').toLowerCase() !== (existing.email ?? '').toLowerCase()) {
+      await this.cancelPasswordLinks(existing, { manager: opts?.manager ?? repo.manager });
+    }
+    // An account that is no longer enabled keeps no session, as in `disableUser`.
+    if (existing.status === 'enabled' && saved.status !== 'enabled') {
+      await (opts?.manager ?? repo.manager).getRepository(RefreshToken).delete({ user_id: id });
+    }
     if (this.audit) {
       await this.audit.log(
         {

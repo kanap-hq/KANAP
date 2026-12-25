@@ -125,7 +125,7 @@ Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-e
 | **Avec Microsoft** (par défaut) | Demande à la personne d'ouvrir l'espace de travail et de choisir **Se connecter avec Microsoft**. Elle ne contient aucun lien de mot de passe. Sa première connexion avec Microsoft lie le compte à son identité Microsoft et l'active. |
 | **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours par défaut, comme dans un espace de travail sans connexion Microsoft. Pour les personnes extérieures à votre annuaire, comme des consultants. |
 
-Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md).
+Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md). Changer l'adresse e-mail de la personne annule les liens envoyés à l'ancienne : envoyez un nouveau lien à la nouvelle adresse.
 
 Un seul accès est valable à la fois : une invitation **Avec Microsoft** annule les liens de mot de passe envoyés plus tôt à la personne, aussi bien le lien d'une invitation avec mot de passe qu'un lien de réinitialisation. Un lien annulé est refusé, comme un lien expiré.
 

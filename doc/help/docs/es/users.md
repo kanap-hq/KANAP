@@ -125,7 +125,7 @@ En un espacio de trabajo donde [Microsoft Entra ID](authentication.md#microsoft-
 | **Con Microsoft** (predeterminado) | Pide a la persona que abra el espacio de trabajo y elija **Iniciar sesión con Microsoft**. No contiene ningún enlace de contraseña. Su primer inicio de sesión con Microsoft vincula la cuenta a su identidad de Microsoft y la activa. |
 | **Con una contraseña** | Contiene el enlace para definir una contraseña, válido durante 7 días por defecto, como en un espacio de trabajo sin inicio de sesión con Microsoft. Para personas ajenas a su directorio, como consultores. |
 
-La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora por defecto. La instalación define ambas duraciones en su página [Seguridad](security.md).
+La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora por defecto. La instalación define ambas duraciones en su página [Seguridad](security.md). Cambiar la dirección de correo de la persona anula los enlaces enviados a la anterior: envíe un enlace nuevo a la nueva dirección.
 
 Solo un acceso es válido a la vez: una invitación **Con Microsoft** anula los enlaces de contraseña enviados antes a la persona, tanto el enlace de una invitación con contraseña como un enlace de restablecimiento de contraseña. Un enlace anulado se rechaza, igual que un enlace caducado.
 
