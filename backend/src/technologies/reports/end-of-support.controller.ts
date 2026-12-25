@@ -32,12 +32,25 @@ export class EndOfSupportController {
     return { scope };
   }
 
-  /** The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional (one type, or several comma separated). */
+  /**
+   * Projects show to a caller who reads them all: neither without `portfolio_projects:reader`, nor to
+   * a Business Contributor, whose missing projects would read as "no project".
+   */
+  private async readsProjects(ctx: TenantRequest): Promise<boolean> {
+    if (!hasLevel(ctx, 'portfolio_projects', 'reader')) return false;
+    const scope = await resolveBusinessContributorScopeForUser({ manager: requireManager(ctx.manager), userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin }, 'portfolio_projects', 'reader');
+    return !scope;
+  }
+
+  /**
+   * The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional (one type, or several
+   * comma separated), `?project=none,late` optional.
+   */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get()
   async deadlines(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
-    return this.svc.deadlines(query, this.opts(ctx), await this.applicationsReach(ctx));
+    return this.svc.deadlines(query, this.opts(ctx), await this.applicationsReach(ctx), await this.readsProjects(ctx));
   }
 
   /** The missing data that keeps the report from answering. */

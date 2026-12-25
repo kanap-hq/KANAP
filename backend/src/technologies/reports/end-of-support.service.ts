@@ -10,6 +10,7 @@ import type { ApplicationsReach } from '../technology-links.service';
 import { assetInServiceSql, inServiceSql, TechnologyReachService } from '../technology-reach.service';
 import { onPremHostingTypes } from '../hosting-type';
 import { technologyReference } from '../technology-rows';
+import { deadlineProjectsOf, projectStateOf, projectStatesOf, type DeadlineProject, type ProjectState } from './deadline-projects';
 import { versionInUseSql, versionSupportSql } from './version-support';
 import { END_OF_SUPPORT_EXPORT_LABELS } from './end-of-support-export-labels';
 
@@ -29,6 +30,9 @@ import { END_OF_SUPPORT_EXPORT_LABELS } from './end-of-support-export-labels';
  * reads a batch (`= ANY($n)`), never a query per row. Applications show only to a caller who reads
  * them, a Business Contributor's own only (`ApplicationsReach`): otherwise the application columns
  * are `null`, and the application rows and gaps are left out.
+ *
+ * The open projects of a deadline (`deadline-projects.ts`) show only to a caller who reads every
+ * project: otherwise `projects` and `project_state` are `null`, which is not "no project".
  */
 
 export const HORIZONS = [6, 12, 24, 36] as const;
@@ -74,6 +78,9 @@ export type DeadlineRow = {
   servers: ServerRef[];
   application_count: number | null;
   applications: ApplicationRef[] | null;
+  /** The open projects linked to the item, or to the servers of a version; null when the caller does not read every project. */
+  projects: DeadlineProject[] | null;
+  project_state: ProjectState | null;
 };
 
 export type GapRow = {
@@ -100,7 +107,7 @@ export function shownEndDate(row: Pick<DeadlineRow, 'state' | 'date' | 'standard
 }
 
 /** One deadline before its servers and applications are named. */
-type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications'> & {
+type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications' | 'projects' | 'project_state'> & {
   serverIds: string[];
   applicationIds: string[];
   /** An operating system: the assets it reaches (installed or carried), whose applications it touches. */
@@ -152,10 +159,14 @@ export class EndOfSupportService {
     return row;
   }
 
-  /** The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of `type`. */
-  async deadlines(query: { horizon_months?: unknown; type?: unknown }, opts: ReportOpts, applications: ApplicationsReach) {
+  /**
+   * The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of
+   * `type` and in the project states of `project`. `projects`: the caller reads every project.
+   */
+  async deadlines(query: { horizon_months?: unknown; type?: unknown; project?: unknown }, opts: ReportOpts, applications: ApplicationsReach, projects = false) {
     const horizon = horizonOf(query.horizon_months);
     const types = typesOf(query.type);
+    const projectStates = projectStatesOf(query.project, projects);
     const { manager: mg, tenantId } = opts;
     const window = await this.window(mg, horizon);
     const wants = (t: DeadlineType) => types.length === 0 || types.includes(t);
@@ -203,17 +214,24 @@ export class EndOfSupportService {
     const servers = await this.assetNames(mg, tenantId, candidates.flatMap((c) => c.serverIds));
     const apps = applications ? await this.visibleApplications(mg, tenantId, candidates.flatMap((c) => c.applicationIds), applications) : null;
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
-    const items: DeadlineRow[] = candidates.map(({ serverIds, applicationIds, touchedIds: _touched, ...row }) => {
+    const touching = candidates.map(({ serverIds, applicationIds, touchedIds: _touched, ...row }) => {
       const counts = (id: string) => row.type === 'application' || (!servers.get(id)!.is_cluster && id !== row.item_id);
       const serverRefs = Array.from(new Set(serverIds)).flatMap((id) => (servers.has(id) && counts(id) ? [{ id, name: servers.get(id)!.name, reference: servers.get(id)!.reference }] : [])).sort(byName);
       const appRefs = apps ? Array.from(new Set(applicationIds)).flatMap((id) => (apps.has(id) ? [apps.get(id)!] : [])).sort(byName) : null;
       return { ...row, server_count: serverRefs.length, servers: serverRefs, application_count: appRefs ? appRefs.length : null, applications: appRefs };
     });
+    const linked = projects ? await deadlineProjectsOf(mg, tenantId, touching) : null;
+    const items: DeadlineRow[] = touching
+      .map((row) => {
+        const own = linked ? linked.get(row.key) ?? [] : null;
+        return { ...row, projects: own, project_state: own ? projectStateOf(row, own) : null };
+      })
+      .filter((row) => projectStates.length === 0 || (row.project_state !== null && projectStates.includes(row.project_state)));
     items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
       || DEADLINE_TYPES.indexOf(a.type) - DEADLINE_TYPES.indexOf(b.type)
       || a.item_name.localeCompare(b.item_name, 'en', { sensitivity: 'base' })
       || String(a.version ?? '').localeCompare(String(b.version ?? '')));
-    return { horizon_months: horizon, today: window.today, until: window.until, applications_visible: !!applications, items };
+    return { horizon_months: horizon, today: window.today, until: window.until, applications_visible: !!applications, projects_visible: projects, items };
   }
 
   /** The missing data, one row per record to complete. */
