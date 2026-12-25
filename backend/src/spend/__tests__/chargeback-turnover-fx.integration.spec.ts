@@ -133,6 +133,9 @@ async function testMissingRateIsLeftOutWithAWarning() {
     assert.equal(newYork.turnoverRaw, 35000, 'the raw turnover stays in the base currency');
     assert.equal(newYork.costVsTurnoverPct, null);
     assert.equal(paris.turnover, 70000);
+    // The totals row follows the company report's group totals: Paris cost against Paris turnover.
+    assert.equal(global.kpiTotals!.amount, 1200, 'the total cost keeps every company');
+    assert.equal(Math.round(global.kpiTotals!.costVsTurnoverPct! * 100) / 100, 0.86, '600 / 70,000, not 1,200 / 70,000');
     assert.deepEqual(global.warnings, [{
       code: 'turnover_fx_missing',
       items: [{ companyId: seeded.newYork, companyName: 'New York', currency: 'USD', year: YEAR }],
