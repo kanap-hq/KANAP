@@ -11,7 +11,8 @@ import { caught, inRequest, req, type Seed, type UserKey, withSeededWorkspace } 
 // A password link opens the account of the address it was sent to. `PATCH /users/:id` with another
 // address cancels the person's pending links in the same transaction, and a link that names a former
 // address is refused by itself. The same address in another case is the same address: links stay.
-// An account a `PATCH` takes out of `enabled` keeps no session, as with the disabling of the list.
+// An account taken out of `enabled` (a `PATCH`, the disabling of the list, a row of the people file)
+// keeps no session, and its former sessions stay closed once it is enabled again.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret-of-at-least-32-characters';
@@ -106,6 +107,56 @@ async function testAccountNoLongerEnabledKeepsNoSession(users: any, dataSource: 
   });
 }
 
+async function testImportThatDisablesClosesTheSessions(users: any, dataSource: DataSource, s: Seed) {
+  await inRequest(dataSource, s, async (runner) => {
+    const auth = authOf(users, runner);
+    const load = async (row: string, dryRun = false) => {
+      const [header, values] = row.split('|');
+      const file = { buffer: Buffer.from(`${header}\n${values}\n`, 'utf8'), originalname: 'users.csv' };
+      const result = await users.svc.importCsv({ file, dryRun, userId: s.users.admin }, { manager: runner.manager });
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.equal(result.updated, 1);
+    };
+    const session = await auth.signTokens({ id: s.users.enabled, email: s.email('enabled'), tenant_id: s.tenantId }, runner.manager);
+    await auth.signTokens({ id: s.users.ua, email: s.email('ua'), tenant_id: s.tenantId }, runner.manager);
+    await load(`email,first_name|${s.email('enabled')},Ann`);
+    await load(`email,first_name,status|${s.email('enabled')},Anna,enabled`);
+    await load(`email,status|${s.email('enabled')},disabled`, true);
+    assert.equal(await sessions(runner, s.users.enabled), 1, 'a row that leaves the status, and a check, close nothing');
+
+    await load(`email,status|${s.email('enabled')},disabled`);
+    assert.equal(await sessions(runner, s.users.ua), 1, 'the sessions of the others stay');
+    await load(`email,status|${s.email('enabled')},enabled`);
+    const refused = await caught(auth.refreshAccessToken(session.refresh_token, s.tenantId, runner.manager));
+    assert.match(String((refused as Error)?.message), /Invalid refresh token/, 'the former session, once the account is enabled again');
+  });
+}
+
+/** The three ways to disable an account close its sessions by workspace and person. */
+async function testSessionsAreClosedInTheWorkspace(users: any, dataSource: DataSource, s: Seed) {
+  const file = { buffer: Buffer.from(`email,status\n${s.email('enabled')},disabled\n`, 'utf8'), originalname: 'users.csv' };
+  const ways: Array<[string, (runner: QueryRunner) => Promise<unknown>]> = [
+    ['PATCH', (runner) => users.update(s.users.enabled, { status: 'disabled' }, req(runner, s, 'admin'))],
+    ['disableUser', (runner) => users.svc.disableUser(s.users.enabled, s.users.admin, { manager: runner.manager })],
+    ['import', (runner) => users.svc.importCsv({ file, dryRun: false, userId: s.users.admin }, { manager: runner.manager })],
+  ];
+  const seen: Record<string, unknown> = {};
+  for (const [label, disable] of ways) {
+    await inRequest(dataSource, s, async (runner) => {
+      const deletes: Array<{ byTenant: boolean; params: unknown[] }> = [];
+      const query = runner.query.bind(runner);
+      (runner as any).query = (sql: string, params?: any[], structured?: any) => {
+        if (/DELETE FROM "?refresh_tokens/.test(sql)) deletes.push({ byTenant: /"?tenant_id"? = \$/.test(sql), params: [...(params ?? [])].sort() });
+        return query(sql, params, structured);
+      };
+      await disable(runner);
+      seen[label] = deletes;
+    });
+  }
+  const once = [{ byTenant: true, params: [s.tenantId, s.users.enabled].sort() }];
+  assert.deepEqual(seen, { PATCH: once, disableUser: once, import: once });
+}
+
 withSeededWorkspace('person-update-links-sessions.integration.spec', async (users, dataSource, s) => {
   const failures: string[] = [];
   for (const test of [
@@ -113,6 +164,8 @@ withSeededWorkspace('person-update-links-sessions.integration.spec', async (user
     testLinkOfAFormerAddressIsRefusedByItself,
     testAnotherCaseKeepsTheLinks,
     testAccountNoLongerEnabledKeepsNoSession,
+    testImportThatDisablesClosesTheSessions,
+    testSessionsAreClosedInTheWorkspace,
   ]) {
     try {
       await test(users, dataSource, s);

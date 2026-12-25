@@ -922,6 +922,14 @@ export class UsersService {
     );
   }
 
+  /**
+   * Closes the person's sessions in the caller's transaction: an account that is no longer enabled
+   * keeps none, and an account enabled again later starts without its former ones.
+   */
+  private async closeSessions(user: { id: string; tenant_id: string }, manager: EntityManager): Promise<void> {
+    await manager.getRepository(RefreshToken).delete({ tenant_id: user.tenant_id, user_id: user.id });
+  }
+
   /** Whether the person has a password of their own. The hash itself is never read here. */
   async hasPassword(id: string, opts?: { manager?: EntityManager }): Promise<boolean> {
     const rows: Array<{ has_password: boolean }> = await (opts?.manager ?? this.repo.manager).query(
@@ -1173,9 +1181,8 @@ export class UsersService {
     if ((saved.email ?? '').toLowerCase() !== (existing.email ?? '').toLowerCase()) {
       await this.cancelPasswordLinks(existing, { manager: opts?.manager ?? repo.manager });
     }
-    // An account that is no longer enabled keeps no session, as in `disableUser`.
     if (existing.status === 'enabled' && saved.status !== 'enabled') {
-      await (opts?.manager ?? repo.manager).getRepository(RefreshToken).delete({ user_id: id });
+      await this.closeSessions(existing, opts?.manager ?? repo.manager);
     }
     if (this.audit) {
       await this.audit.log(
@@ -1622,6 +1629,9 @@ export class UsersService {
         const next = { ...existing, ...body } as User;
         const saved = await repo.save(next);
         processed += 1;
+        if (before.status === 'enabled' && saved.status !== 'enabled') {
+          await this.closeSessions(before, opts?.manager ?? repo.manager);
+        }
         if (this.audit) {
           await this.audit.log(
             {
@@ -1713,7 +1723,7 @@ export class UsersService {
     const saved = await repo.save(user);
     // Kill live sessions immediately: without this the user could keep refreshing
     // tokens for the remainder of the sliding refresh-token window.
-    await (opts?.manager ?? repo.manager).getRepository(RefreshToken).delete({ user_id: id });
+    await this.closeSessions(user, opts?.manager ?? repo.manager);
     if (this.audit) {
       await this.audit.log(
         {
