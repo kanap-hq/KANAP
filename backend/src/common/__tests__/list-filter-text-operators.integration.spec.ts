@@ -35,6 +35,12 @@ const EXPECTED: Record<Operator, string[]> = {
   blank: ['C'],
   notBlank: ['A', 'B'],
 };
+// The empty row is NULL on `source_ref`: a NULL matches neither negative operator.
+const EXPECTED_NULL: Record<Operator, string[]> = {
+  ...EXPECTED,
+  notContains: [],
+  notEqual: ['B'],
+};
 
 async function insertId(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
   return (await runner.query(`${sql} RETURNING id`, params))[0].id;
@@ -65,9 +71,10 @@ async function run() {
       rows: Record<string, string>,
       list: (query: any) => Promise<{ items: Array<{ id: string }> }>,
       listIds: (query: any) => Promise<{ ids: string[] }>,
+      expected: Record<Operator, string[]> = EXPECTED,
     ) => {
       for (const type of OPERATORS) {
-        const wanted = EXPECTED[type].map((key) => rows[key]).sort();
+        const wanted = expected[type].map((key) => rows[key]).sort();
         const kept = (await list(queryWith(field, textModel(type)))).items.map((item) => item.id).sort();
         assert.deepEqual(kept, wanted, `${name} ${field} ${type}: the list keeps ${wanted.length} row(s)`);
         assert.deepEqual((await listIds(queryWith(field, textModel(type)))).ids.sort(), wanted, `${name} ${field} ${type}: the ids route keeps the same rows`);
@@ -112,14 +119,15 @@ async function run() {
 
     const incidents = app.get(IncidentsService);
     const incidentRows: Record<string, string> = {};
-    for (const [key, title] of [['A', 'Xray'], ['B', 'Plain Xray'], ['C', '']] as const) {
+    for (const [key, sourceRef] of [['A', 'Xray'], ['B', 'Plain Xray'], ['C', null]] as const) {
       incidentRows[key] = await insertId(runner,
-        `INSERT INTO incidents (tenant_id, item_number, title, severity) VALUES ($1, $2, $3, 'minor')`,
-        [tenantId, Object.keys(incidentRows).length + 1, title]);
+        `INSERT INTO incidents (tenant_id, item_number, title, severity, source_ref) VALUES ($1, $2, 'Incident', 'minor', $3)`,
+        [tenantId, Object.keys(incidentRows).length + 1, sourceRef]);
     }
-    await checkList('incidents', 'title', incidentRows,
+    await checkList('incidents', 'source_ref', incidentRows,
       (query) => incidents.list(query, opts),
-      (query) => incidents.listIds(query, opts));
+      (query) => incidents.listIds(query, opts),
+      EXPECTED_NULL);
     await checkEmptySet('incidents', 'status', (query) => incidents.list(query, opts));
 
     const knowledge = app.get(KnowledgeService);
