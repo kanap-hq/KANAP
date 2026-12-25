@@ -38,7 +38,7 @@ import {
 import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attach.util';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
-import { findRecordByName, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, undoneMatch } from '../common/name-matching';
+import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, undoneMatch } from '../common/name-matching';
 import { contractTermFields, contractTermsSql, passedTermEnd, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields, type ContractTermsInput } from './contract-terms';
 import { readDecisionWindowDays } from './contract-settings.service';
 import { renewalDecisionSql } from './contract-renewal';
@@ -178,6 +178,18 @@ function importRowUnchanged(stored: Contract, next: Partial<Record<keyof Contrac
   if (rowStatus && rowStatus !== status) return false;
   if (stored.status !== status) return false;
   return sameStoredValues(stored as unknown as Record<string, unknown>, next);
+}
+
+type CostCenterName = { id: string; name: string; code: string };
+
+/**
+ * How the contracts file writes a cost center: its name, or its code, as the budget file does, when
+ * several centers have that name. The import reads both.
+ */
+function costCenterCell(centers: readonly CostCenterName[]): (center: CostCenterName) => string {
+  const named = new Map<string, number>();
+  for (const { name } of centers) named.set(foldKey(name), (named.get(foldKey(name)) ?? 0) + 1);
+  return (center) => (named.get(foldKey(center.name))! > 1 ? center.code : center.name);
 }
 
 /** The `duration_months` and `notice_period_months` columns are 32-bit integers. */
@@ -937,9 +949,9 @@ export class ContractsService {
   /**
    * The body without the columns a write never takes, its referenced ids
    * checked in the session tenant (one query): an id of another tenant, or no
-   * id at all, is refused as "<Field> not found.".
+   * id at all, is refused as "<Field> not found.". `stored`: the contract the write updates.
    */
-  private async writableBody(mg: EntityManager, body: ContractUpsertDto): Promise<ContractUpsertDto> {
+  private async writableBody(mg: EntityManager, body: ContractUpsertDto, stored?: Contract): Promise<ContractUpsertDto> {
     const input = { ...(body ?? {}) } as Record<string, unknown>;
     for (const column of NOT_WRITABLE) delete input[column];
     const wanted: Array<{ table: string; label: string; id: string }> = [];
@@ -962,7 +974,8 @@ export class ContractsService {
       }
     }
     // The contract's place in the tree (spec §3.3): a group or a cost center of the tenant, active;
-    // a node of another tenant or inactive is a 400, before the placement check.
+    // a node of another tenant or inactive is a 400, before the placement check. The place the
+    // contract already has is kept as it is, inactive or not.
     const place = input['cost_center_id'];
     if (place != null && place !== '') {
       if (typeof place !== 'string' || !isUuid(place)) throw new BadRequestException('Cost center not found.');
@@ -971,7 +984,7 @@ export class ContractsService {
         [place.toLowerCase()],
       );
       if (!node) throw new BadRequestException('Cost center not found.');
-      if (node.status !== 'enabled') throw new BadRequestException('This cost center is disabled.');
+      if (node.status !== 'enabled' && !sameUuid(place, stored?.cost_center_id)) throw new BadRequestException('This cost center is disabled.');
       input['cost_center_id'] = place.toLowerCase();
     }
     return input as ContractUpsertDto;
@@ -1030,7 +1043,7 @@ export class ContractsService {
     // through a visible line): the clear 403 before the UPDATE policy would touch no row.
     await assertContractsEditable(mg, [id]);
     this.validateInput({ ...existing, ...rawBody });
-    const body = await this.writableBody(mg, rawBody);
+    const body = await this.writableBody(mg, rawBody, existing);
     // The notes are rich text: a changed text is checked as a write, the stored one is kept as it is.
     if (body.notes !== undefined) {
       body.notes = await normalizeMarkdownRichText(body.notes, { fieldName: 'notes', storedValue: existing.notes });
@@ -1421,11 +1434,13 @@ export class ContractsService {
         // One after the other: the request's single connection runs its queries in turn anyway.
         const sRows = await mg.query(`SELECT id, name FROM suppliers WHERE tenant_id = app_current_tenant() AND id = ANY($1)`, [sIds]);
         const cRows = await mg.query(`SELECT id, name FROM companies WHERE tenant_id = app_current_tenant() AND id = ANY($1)`, [cIds]);
-        const nRows = nIds.length ? await mg.query(`SELECT id, name FROM cost_centers WHERE tenant_id = app_current_tenant() AND id = ANY($1)`, [nIds]) : [];
+        // Every center, not the contracts' alone: a name another center has too is written as a code.
+        const nRows: CostCenterName[] = nIds.length ? await mg.query(`SELECT id, name, code FROM cost_centers WHERE tenant_id = app_current_tenant()`) : [];
+        const centerCell = costCenterCell(nRows);
         const uRows = uIds.length ? await mg.query(`SELECT id, email FROM users WHERE tenant_id = app_current_tenant() AND id = ANY($1)`, [uIds]) : [];
         const sMap = new Map<string, any>(sRows.map((r: any) => [r.id, r]));
         const cMap = new Map<string, any>(cRows.map((r: any) => [r.id, r]));
-        const nMap = new Map<string, any>(nRows.map((r: any) => [r.id, r]));
+        const nMap = new Map(nRows.map((row) => [row.id, centerCell(row)]));
         const uMap = new Map<string, any>(uRows.map((r: any) => [r.id, r]));
         for (const it of items) {
           const start = isoDate(it.start_date);
@@ -1434,7 +1449,7 @@ export class ContractsService {
             it.name,
             cMap.get(it.company_id)?.name ?? '',
             sMap.get(it.supplier_id)?.name ?? '',
-            it.cost_center_id ? (nMap.get(it.cost_center_id)?.name ?? '') : '',
+            it.cost_center_id ? (nMap.get(it.cost_center_id) ?? '') : '',
             dayCell(start),
             numberCell(it.duration_months),
             formatCsvBoolean(!!it.auto_renewal, language),
@@ -1466,6 +1481,9 @@ export class ContractsService {
    * match (`unmatched`). Two names case aside, or accents aside, refuse the row; each match beyond
    * case is listed (`matches`). Kad's proposal for a value (`proposals`) comes first: accepted when it
    * names a record the person reads, exactly or case aside; refused (`refusedProposals`) otherwise.
+   * A cost center is also found by its code, and a disabled one is refused to a contract that does
+   * not have it. The company, supplier or cost center a contract has, written as the export writes it,
+   * is always accepted: an export imported again as it is changes nothing.
    *
    * Under the clearing rule of the import route (`mode: 'enrich'`, D21 of 26.11.9) a blank cell
    * keeps the stored value and `-` clears the cost center, the owner or the notes; `-` on any other
@@ -1532,7 +1550,9 @@ export class ContractsService {
     const allCompanies: Named[] = await mg.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`);
     const allSuppliers: Named[] = await mg.query(`SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`);
     const allUsers = await mg.query(`SELECT id, email FROM users WHERE tenant_id = app_current_tenant()`);
-    const allNodes: Named[] = await mg.query(`SELECT id, name, code FROM cost_centers WHERE tenant_id = app_current_tenant() AND status = 'enabled'`);
+    const allNodes: Array<CostCenterName & { status: string }> = await mg.query(`SELECT id, name, code, status::text AS status FROM cost_centers WHERE tenant_id = app_current_tenant()`);
+    const enabledNodes = allNodes.filter((node) => node.status === 'enabled');
+    const centerCell = costCenterCell(allNodes);
     const uByEmail = new Map<string, any>(allUsers.map((r: any) => [r.email.toLowerCase(), r]));
     // The record a name names, in each family (lot I3 of 26.11.9); its matches beyond case, for the result.
     const state: ImportMatchState = { matches: new Map(), refused: new Map() };
@@ -1540,21 +1560,33 @@ export class ContractsService {
     const families = {
       company_name: { rows: allCompanies, module: 'companies', label: 'company', prefix: 'COMP' },
       supplier_name: { rows: allSuppliers, module: 'suppliers', label: 'supplier', prefix: 'SUP' },
-      cost_center: { rows: allNodes, module: 'cost_centers', label: 'cost center', prefix: null },
+      cost_center: { rows: enabledNodes, module: 'cost_centers', label: 'cost center', prefix: null },
     } as const;
     const refOf = (prefix: string | null, row: Named): string | null =>
       prefix && row.item_number != null && Number(row.item_number) > 0 ? `${prefix}-${Number(row.item_number)}` : null;
     // A record a refusal names: by its reference, a cost center (which has none) by its code.
     const labelOf = (prefix: string | null, row: Named): string | null => refOf(prefix, row) ?? row.code ?? null;
-    const recordOf = (column: keyof typeof families, value: string, line: number): Named | null => {
+    // `storedId`: the record the contract of the row has in this column.
+    const recordOf = (column: keyof typeof families, value: string, line: number, storedId?: string | null): Named | null => {
       const family = families[column];
+      const isCenter = column === 'cost_center';
+      const everyRow: readonly Named[] = isCenter ? allNodes : family.rows;
+      const stored = storedId ? everyRow.find((row) => row.id === storedId) : undefined;
+      if (stored && (value.trim() === stored.name.trim() || (isCenter && value.trim() === centerCell(stored as CostCenterName)))) return stored;
+      // A new place is an enabled center; the one the contract has counts too.
+      const rows: readonly Named[] = stored && !(family.rows as readonly Named[]).includes(stored) ? [...family.rows, stored] : family.rows;
+      const hasCode = (row: Named) => foldKey(row.code ?? '') === foldKey(value);
+      const hasName = (row: Named) => foldKey(row.name) === foldKey(value);
+      // A center's code comes after the names written so, and before the names accents aside.
+      const byCode = isCenter && !rows.some(hasName) ? rows.find(hasCode) : undefined;
+      if (byCode) return byCode;
       const reads = !!access && hasLevel(access, family.module, 'reader');
       const proposed = proposedRecord<Named>(state, {
-        proposals, unmatched, column, value, line, rows: family.rows, reads, caseBlind: false,
+        proposals, unmatched, column, value, line, rows, reads, caseBlind: false,
         ref: (row) => refOf(family.prefix, row), label: (row) => labelOf(family.prefix, row),
       });
       const beyondCase = !undoneMatch(unmatched, column, value) && reads;
-      const found = proposed ?? findRecordByName<Named>(family.rows, value, { beyondCase, caseBlind: false, label: (row) => labelOf(family.prefix, row) });
+      const found = proposed ?? findRecordByName<Named>(rows, value, { beyondCase, caseBlind: false, label: (row) => labelOf(family.prefix, row) });
       if (found.kind === 'one') {
         if ('how' in found && found.how === 'accents') {
           noteNameMatch(matches, {
@@ -1563,6 +1595,10 @@ export class ContractsService {
           }, line);
         }
         return found.row;
+      }
+      if (isCenter && found.kind === 'none' && allNodes.some((row) => hasCode(row) || hasName(row))) {
+        errors.push(rowError(line, column, 'CSV_REFERENCE_DISABLED', `${family.label} '${value}' is disabled`, { value }));
+        return null;
       }
       errors.push(found.kind === 'many'
         ? rowError(line, column, 'CSV_NAME_AMBIGUOUS_AMONG', `${family.label} '${value}' may designate several records: ${found.names.join(', ')}`, { value, names: found.names.join(', ') })
@@ -1582,6 +1618,8 @@ export class ContractsService {
     // tells a kept value from a cleared one on a stored contract.
     type ContractRow = {
       line: number; row: CsvDataRow; target?: Contract;
+      /** The contract the row updates, by its reference or by its name and supplier. */
+      exists: Contract | null;
       name: string; company: Named | null; supplier: Named | null; costCenterId: string | null; owner_email: string | null;
       start_date: string; duration_months: number; auto_renewal: boolean; notice_period_months: number;
       yearly_amount_at_signature: number; currency: string; billing_frequency: string; status: string | null; notes: string | null;
@@ -1659,18 +1697,20 @@ export class ContractsService {
       // a row may keep are required once the row is known to create a contract (below).
       if (!name && !(target && keeps(r, 'name'))) errors.push(rowError(line, 'name', 'CSV_VALUE_REQUIRED', 'name is required'));
       if (!company_name && !keeps(r, 'company_name')) errors.push(rowError(line, 'company_name', 'CSV_VALUE_REQUIRED', 'company_name is required'));
-      const company = company_name ? recordOf('company_name', company_name, line) : null;
+      const company = company_name ? recordOf('company_name', company_name, line, target?.company_id) : null;
       if (!supplier_name && !(target && keeps(r, 'supplier_name'))) errors.push(rowError(line, 'supplier_name', 'CSV_VALUE_REQUIRED', 'supplier_name is required'));
-      const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line) : null;
+      const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
+      const exists = target
+        ?? (name && supplier ? await repo.findOne({ where: { tenant_id: sessionTenant(), name: name as any, supplier_id: supplier.id as any } }) : null);
       if (owner_email && !uByEmail.has(owner_email.toLowerCase())) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
-      const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line) : null;
+      const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
       if (!start_date && !keeps(r, 'start_date')) errors.push(rowError(line, 'start_date', 'CSV_VALUE_REQUIRED', 'start_date is required'));
       if (currency && currency.length !== 3) errors.push(rowError(line, 'currency', 'CSV_CURRENCY_INVALID', 'currency must be 3 letters', { value: currency }));
       if (!BILLING_FREQUENCIES.includes(billing_frequency)) {
         errors.push(rowError(line, 'billing_frequency', 'CSV_ENUM_INVALID', 'billing_frequency invalid', { value: billing_frequency, allowed: BILLING_FREQUENCIES.join(', ') }));
       }
       norm.push({
-        line, row: r, target, name, company, supplier, costCenterId: costCenter?.id ?? null, owner_email,
+        line, row: r, target, exists, name, company, supplier, costCenterId: costCenter?.id ?? null, owner_email,
         start_date, duration_months, auto_renewal, notice_period_months, yearly_amount_at_signature, currency, billing_frequency, status, notes,
       });
     }
@@ -1685,7 +1725,6 @@ export class ContractsService {
     let inserted = 0; let updated = 0; let unchanged = 0;
     const updates: ImportUpdate[] = [];
     const toWrite: typeof unique = [];
-    const existingOf = new Map<typeof unique[number], Contract | null>();
     // A filled reference that renames its contract or moves it to another supplier is said, without
     // blocking (D12): a file of another workspace names unrelated contracts by the same references.
     const warnings: ImportReportError[] = [];
@@ -1702,8 +1741,7 @@ export class ContractsService {
     for (const item of unique) {
       // A row without a reference names its supplier: it is the key.
       const supplierId = item.supplier?.id ?? item.target!.supplier_id;
-      const exists = item.target
-        ?? await repo.findOne({ where: { tenant_id: sessionTenant(), name: item.name as any, supplier_id: supplierId as any } });
+      const { exists } = item;
       if (exists && item.target) {
         const reference = contractReference(exists.item_number) ?? '';
         const renamed = referenceRenameWarning(item.line, { family: 'contract', reference, stored: exists.name, next: item.name || exists.name });
@@ -1744,7 +1782,6 @@ export class ContractsService {
         }
         firstLineOfNewContract.set(key, item.line);
       }
-      existingOf.set(item, exists);
       // A new contract takes every value, the defaults included; a stored one only the columns the
       // row writes (`keepsStoredValue`): a row matched by its reference may rename the contract or
       // change its supplier.
@@ -1805,7 +1842,7 @@ export class ContractsService {
     // Commit
     let processed = 0;
     for (const item of toWrite) {
-      const exists = existingOf.get(item) ?? null;
+      const { exists } = item;
       // The file has no end of validity: a status equal to the current one (read from the date)
       // or blank keeps the stored date; a new contract is enabled unless the row says disabled.
       const status = exists
