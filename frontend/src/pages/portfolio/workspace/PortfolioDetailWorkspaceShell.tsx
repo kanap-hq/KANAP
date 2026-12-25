@@ -21,7 +21,7 @@ import { SaveStatus } from '../../../components/design/SaveStatus';
 import type { AutosaveStatus } from '../../../hooks/useAutosave';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../components/workspace/PanelResizeHandle';
 import { taskDetailTokens, taskDetailTypography } from '../../tasks/theme/taskDetailTokens';
-import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs';
+import WorkspaceTabs, { withTabClick, type WorkspaceTab } from './WorkspaceTabs';
 
 export type PortfolioDetailWorkspaceTab = WorkspaceTab;
 
@@ -267,12 +267,13 @@ export default function PortfolioDetailWorkspaceShell({
   titleDraftSeed,
   titleRequiredMessage,
   properties,
-  tabs,
+  tabs: pageTabs,
   title,
   titleEditor,
   titleError,
   titleFallback,
 }: PortfolioDetailWorkspaceShellProps) {
+  const tabs = withTabClick(pageTabs, isCreate ? undefined : onTabClick);
   const theme = useTheme();
   const { t } = useTranslation(['portfolio', 'admin']);
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -606,7 +607,7 @@ export default function PortfolioDetailWorkspaceShell({
 
           {hasTabRow && (
             <Box data-testid="workspace-tab-row" sx={{ minWidth: 0 }} style={{ marginRight: `${tabRowDrawerReserve}px` }}>
-              <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} onTabClick={isCreate ? undefined : onTabClick} />
+              <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
             </Box>
           )}
         </Box>

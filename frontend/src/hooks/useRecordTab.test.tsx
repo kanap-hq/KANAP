@@ -9,7 +9,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ profile: userId ? { id
 vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug }) }));
 
 import { createAppTheme } from '../config/ThemeContext';
-import WorkspaceTabs from '../pages/portfolio/workspace/WorkspaceTabs';
+import WorkspaceTabs, { withTabClick } from '../pages/portfolio/workspace/WorkspaceTabs';
 import { useRecordTab, useRecordTabMemory } from './useRecordTab';
 
 let store: Record<string, string>;
@@ -41,7 +41,7 @@ function RecordPage() {
     <>
       <output>{`${location.pathname}${location.search}${location.hash}`}</output>
       <i>{JSON.stringify(location.state)}</i>
-      <WorkspaceTabs tabs={TABS} activeTab={tab} onTabChange={(next) => go(`/it/applications/${params.id}/${next}`)} onTabClick={rememberTab} />
+      <WorkspaceTabs tabs={withTabClick(TABS, rememberTab)} activeTab={tab} onTabChange={(next) => go(`/it/applications/${params.id}/${next}`)} />
     </>
   );
 }

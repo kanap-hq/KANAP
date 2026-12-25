@@ -19,7 +19,7 @@ import TaskMetadataBar from './TaskMetadataBar';
 import SendLinkButton from '../../../components/workspace/SendLinkButton';
 import type { TaskCrumb } from '../taskWorkspaceOrigin';
 import DeleteIconButton from '../../../components/workspace/DeleteIconButton';
-import WorkspaceTabs, { type WorkspaceTab } from '../../portfolio/workspace/WorkspaceTabs';
+import WorkspaceTabs, { withTabClick, type WorkspaceTab } from '../../portfolio/workspace/WorkspaceTabs';
 import EditableTitle from '../../../components/workspace/EditableTitle';
 import { CreationPreview } from '../../../components/workspace/creation';
 
@@ -336,7 +336,7 @@ export default function TaskDetailHeader({
           </Box>
         </Box>
 
-        <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} onTabClick={onTabClick} />
+        <WorkspaceTabs tabs={withTabClick(tabs, onTabClick)} activeTab={activeTab} onTabChange={onTabChange} />
       </Box>
     </Box>
   );
