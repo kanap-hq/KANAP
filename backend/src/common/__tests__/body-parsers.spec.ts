@@ -6,6 +6,7 @@ import * as zlib from 'node:zlib';
 import { AddressInfo } from 'node:net';
 import express = require('express');
 import * as jwt from 'jsonwebtoken';
+import { ExpressAdapter } from '@nestjs/platform-express';
 import { createBodyParsers, JSON_BODY_LIMIT, LARGE_JSON_BODY_LIMIT, LARGE_JSON_ROUTES, OAUTH_JSON_BODY_LIMIT, URLENCODED_BODY_LIMIT } from '../body-parsers';
 import { backendPath } from './backend-root';
 
@@ -65,6 +66,8 @@ async function run() {
   const app = express();
   const seenRaw: number[] = [];
   app.use(...createBodyParsers((req, _res, buffer) => { seenRaw.push(buffer.length); (req as any).rawBody = buffer; }));
+  // As Nest does when the application starts: it adds none of its own parsers after these.
+  new ExpressAdapter(app).registerParserMiddleware('', false);
   app.post(['/echo', '/oauth/token', '/discovery-call/calcom', '/knowledge/:id', '/tasks', '/ai/chat/stream'], (req, res) => res.json({ body: req.body ?? null }));
   app.use((error: any, _req: any, res: any, _next: any) => res.status(error.status || 500).json({ type: error.type }));
   const server = http.createServer(app);

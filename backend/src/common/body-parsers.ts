@@ -62,14 +62,16 @@ export function createBodyParsers(keepRawBody?: VerifyFn): RequestHandler[] {
   const largeJson = express.json({ limit: LARGE_JSON_BODY_LIMIT, inflate: false });
   const oauthJson = express.json({ limit: OAUTH_JSON_BODY_LIMIT, inflate: false });
   const signedJson = express.json({ limit: JSON_BODY_LIMIT, inflate: false, ...(keepRawBody ? { verify: keepRawBody } : {}) });
-  return [
+  // Nest adds its own parser (100 KB, compressed bodies read) unless one of this name is installed.
+  function jsonParser(...[req, res, next]: Parameters<RequestHandler>): void {
     // Express matches routes in any letter case: so do these tests.
-    (req, res, next) => {
-      if (/^\/oauth\//i.test(req.path)) return oauthJson(req, res, next);
-      if (SIGNED_JSON_ROUTE.test(req.path)) return signedJson(req, res, next);
-      if (!LARGE_JSON_ROUTES.test(req.path)) return json(req, res, next);
-      return carriesAccessToken(req) ? largeJson(req, res, next) : next();
-    },
+    if (/^\/oauth\//i.test(req.path)) return oauthJson(req, res, next);
+    if (SIGNED_JSON_ROUTE.test(req.path)) return signedJson(req, res, next);
+    if (!LARGE_JSON_ROUTES.test(req.path)) return json(req, res, next);
+    return carriesAccessToken(req) ? largeJson(req, res, next) : next();
+  }
+  return [
+    jsonParser,
     express.urlencoded({ limit: URLENCODED_BODY_LIMIT, extended: false, inflate: false }),
   ];
 }
