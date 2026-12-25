@@ -41,7 +41,7 @@ export function applyHttpMiddleware(app: INestApplication): void {
       (req as any).rawBody = buffer;
     }
   };
-  app.use('/stripe/webhook', express.raw({ type: '*/*' }));
+  app.use('/stripe/webhook', express.raw({ type: '*/*', inflate: false }));
   app.use(...createBodyParsers(rawBodySaver));
   // Ops metrics middleware — must be registered before tenancy so it wraps the full pipeline
   const opsMetricsStore = app.get(OpsMetricsStore);
