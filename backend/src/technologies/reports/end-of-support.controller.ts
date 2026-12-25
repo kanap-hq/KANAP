@@ -62,15 +62,15 @@ export class EndOfSupportController {
   }
 
   /**
-   * One list as a CSV or Excel file (`?list=deadlines|gaps`, `horizon_months`, `type`, `format`, `language`),
+   * One list as a CSV or Excel file (`?list=deadlines|gaps`, `horizon_months`, `type`, `project`, `format`, `language`),
    * from the same calls as the screen; a path ending with /export: recorded as an export.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get('export')
   async export(@Query() query: Record<string, unknown>, @Res() res: Response, @Tenant() ctx: TenantRequest) {
-    const request = await reportExportRequest(query, ctx, ['list', 'horizon_months', 'type']);
-    const exp = await this.svc.exportTable(query, request.language, this.opts(ctx), await this.applicationsReach(ctx));
+    const request = await reportExportRequest(query, ctx, ['list', 'horizon_months', 'type', 'project']);
+    const exp = await this.svc.exportTable(query, request.language, this.opts(ctx), await this.applicationsReach(ctx), await this.readsProjects(ctx));
     res.send(await reportExportBody(res, writeReportExport(exp, request)));
   }
 }

@@ -12,7 +12,7 @@ import { onPremHostingTypes } from '../hosting-type';
 import { technologyReference } from '../technology-rows';
 import { deadlineProjectsOf, projectStateOf, projectStatesOf, type DeadlineProject, type ProjectState } from './deadline-projects';
 import { versionInUseSql, versionSupportSql } from './version-support';
-import { END_OF_SUPPORT_EXPORT_LABELS } from './end-of-support-export-labels';
+import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './end-of-support-export-labels';
 
 /**
  * The "End of support" report (lot T4 of planning/cartographie-technologies): what reaches or has
@@ -388,20 +388,22 @@ export class EndOfSupportService {
   /**
    * One of the two lists as a report table export (`list`: deadlines or gaps; common/report-export), in
    * the screen's words and order: the columns the CSV always had, the end date a date, the counts numbers,
-   * and the application columns only for a caller who reads applications. `horizon_months` and `type`
-   * belong to the deadlines.
+   * and the application columns only for a caller who reads applications, the project columns and the
+   * `project` parameter for one who reads every project (`projects`). `horizon_months`, `type` and
+   * `project` belong to the deadlines.
    */
   async exportTable(
-    query: { list?: unknown; horizon_months?: unknown; type?: unknown },
+    query: { list?: unknown; horizon_months?: unknown; type?: unknown; project?: unknown },
     language: CsvLanguage,
     opts: ReportOpts,
     applications: ApplicationsReach,
+    projects = false,
   ): Promise<ReportExport> {
     const labels = END_OF_SUPPORT_EXPORT_LABELS[language];
     const list = query.list === undefined || query.list === '' ? 'deadlines' : String(query.list);
     if (list === 'gaps') {
-      if ((query.horizon_months ?? '') !== '' || (query.type ?? '') !== '') {
-        throw new BadRequestException('horizon_months and type apply to the deadlines list only.');
+      if ((query.horizon_months ?? '') !== '' || (query.type ?? '') !== '' || (query.project ?? '') !== '') {
+        throw new BadRequestException('horizon_months, type and project apply to the deadlines list only.');
       }
       const { items } = await this.gaps(opts, applications);
       const record = { application: labels.type_application, asset: labels.record_asset, technology: labels.type_technology };
@@ -427,8 +429,9 @@ export class EndOfSupportService {
       };
     }
     if (list !== 'deadlines') throw new BadRequestException('list must be deadlines or gaps.');
-    const report = await this.deadlines(query, opts, applications);
+    const report = await this.deadlines(query, opts, applications, projects);
     const types = typesOf(query.type);
+    const projectStates = projectStatesOf(query.project, projects);
     const months = fillLabel(report.horizon_months === 1 ? labels.monthsOne : labels.monthsOther, 'count', String(report.horizon_months));
     const count = (value: number | null): ReportCell => ({ kind: 'number', value: value ?? 0 });
     return {
@@ -438,6 +441,7 @@ export class EndOfSupportService {
         [labels.view, labels.deadlinesSheet],
         [labels.horizon, months],
         [labels.typeFilter, types.length > 0 ? types.map((type) => labels[`type_${type}`]).join(', ') : labels.allTypes],
+        ...(projects ? [[labels.projectFilter, projectStates.length > 0 ? projectStates.map((state) => labels[`project_${state}`]).join(', ') : labels.allProjects] as [string, string]] : []),
       ],
       tables: [{
         key: 'deadlines',
@@ -454,6 +458,12 @@ export class EndOfSupportService {
           { header: labels.serverNames, kind: 'text' },
           ...(applications ? [{ header: labels.applicationNames, kind: 'text' as const }] : []),
           { header: labels.extendedEnd, kind: 'date' },
+          ...(projects ? [
+            { header: labels.projectReferences, kind: 'text' as const },
+            { header: labels.projectNames, kind: 'text' as const },
+            { header: labels.earliestPlannedEnd, kind: 'date' as const },
+            { header: labels.projectState, kind: 'text' as const },
+          ] : []),
         ],
         rows: report.items.map((r): ReportCell[] => [
           labels[`type_${r.type}`],
@@ -467,9 +477,22 @@ export class EndOfSupportService {
           r.servers.map((s) => s.name).join(', '),
           ...(applications ? [(r.applications ?? []).map((a) => a.name).join(', ')] : []),
           r.state === 'extended_support' && r.extended_support_end ? { kind: 'date', iso: r.extended_support_end } : null,
+          ...(projects ? this.projectCells(r, labels) : []),
         ]),
       }],
     };
+  }
+
+  /** The project cells of an exported deadline: the projects come sorted by planned end, those without one last. */
+  private projectCells(row: DeadlineRow, labels: EndOfSupportExportLabels): ReportCell[] {
+    const projects = row.projects ?? [];
+    const earliest = projects[0]?.planned_end ?? null;
+    return [
+      projects.map((project) => project.reference).join(', '),
+      projects.map((project) => project.name).join(', '),
+      earliest ? { kind: 'date', iso: earliest } : null,
+      row.project_state ? labels[`project_${row.project_state}`] : null,
+    ];
   }
 
   /**

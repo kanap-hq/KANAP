@@ -363,7 +363,9 @@
         "allTypes": "Alle Typen",
         "horizon": "Zeitraum",
         "months_one": "{{count}} Monat",
-        "months_other": "{{count}} Monate"
+        "months_other": "{{count}} Monate",
+        "project": "Projekt",
+        "allProjects": "Alle"
       },
       "types": {
         "technology": "Technologie",
@@ -382,6 +384,13 @@
         "extended_support": "Erweiterter Support",
         "upcoming": "Endet bald"
       },
+      "projectStates": {
+        "none": "Kein Projekt",
+        "late": "Endet zu spät",
+        "linked": "Verknüpftes Projekt"
+      },
+      "projectCount_one": "{{count}} Projekt",
+      "projectCount_other": "{{count}} Projekte",
       "extendedUntil": "bis {{date}}",
       "milestones": {
         "end_of_life": "Lebensende",
@@ -393,6 +402,7 @@
         "version": "Version",
         "date": "Enddatum",
         "state": "Status",
+        "project": "Projekt",
         "servers": "Server",
         "applications": "Anwendungen",
         "missing": "Fehlende Daten",
@@ -401,7 +411,12 @@
       },
       "detail": {
         "servers": "Server",
-        "applications": "Anwendungen"
+        "applications": "Anwendungen",
+        "projects": "Projekte",
+        "projectServers_one": "{{linked}} von {{count}} Server",
+        "projectServers_other": "{{linked}} von {{count}} Servern",
+        "plannedEnd": "Geplantes Ende {{date}}",
+        "noPlannedEnd": "Kein geplantes Ende"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -415,7 +430,8 @@
       },
       "empty": {
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
-        "gaps": "Keine fehlenden Daten."
+        "gaps": "Keine fehlenden Daten.",
+        "projects": "Keine Frist entspricht diesem Filter."
       }
     },
     "vulnerabilities": {

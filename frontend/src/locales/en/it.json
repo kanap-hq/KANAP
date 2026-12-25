@@ -363,7 +363,9 @@
         "allTypes": "All types",
         "horizon": "Horizon",
         "months_one": "{{count}} month",
-        "months_other": "{{count}} months"
+        "months_other": "{{count}} months",
+        "project": "Project",
+        "allProjects": "All"
       },
       "types": {
         "technology": "Technology",
@@ -382,6 +384,13 @@
         "extended_support": "Extended support",
         "upcoming": "Ends soon"
       },
+      "projectStates": {
+        "none": "No project",
+        "late": "Ends too late",
+        "linked": "Linked project"
+      },
+      "projectCount_one": "{{count}} project",
+      "projectCount_other": "{{count}} projects",
       "extendedUntil": "until {{date}}",
       "milestones": {
         "end_of_life": "End of life",
@@ -393,6 +402,7 @@
         "version": "Version",
         "date": "End date",
         "state": "State",
+        "project": "Project",
         "servers": "Servers",
         "applications": "Applications",
         "missing": "Missing data",
@@ -401,7 +411,12 @@
       },
       "detail": {
         "servers": "Servers",
-        "applications": "Applications"
+        "applications": "Applications",
+        "projects": "Projects",
+        "projectServers_one": "{{linked}} of {{count}} server",
+        "projectServers_other": "{{linked}} of {{count}} servers",
+        "plannedEnd": "Planned end {{date}}",
+        "noPlannedEnd": "No planned end"
       },
       "gaps": {
         "application_without_server": "Hosted application without a server",
@@ -415,7 +430,8 @@
       },
       "empty": {
         "deadlines": "Nothing reaches its end of support within this horizon.",
-        "gaps": "No missing data."
+        "gaps": "No missing data.",
+        "projects": "No deadline matches this filter."
       }
     },
     "vulnerabilities": {

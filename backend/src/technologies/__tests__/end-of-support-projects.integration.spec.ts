@@ -3,6 +3,7 @@ import 'dotenv/config';
 import type { QueryRunner } from 'typeorm';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { DEFAULT_HOSTING_TYPES } from '../../it-ops-settings/it-ops-settings.service';
+import { writeReportExport } from '../../common/report-export';
 import { EndOfSupportController } from '../reports/end-of-support.controller';
 import { EndOfSupportService } from '../reports/end-of-support.service';
 import { TechnologyReachService } from '../technology-reach.service';
@@ -210,12 +211,48 @@ async function testRights() {
   });
 }
 
+/** The file: the project columns last, the filter named on the Parameters sheet; neither without the read of every project. */
+async function testExport() {
+  await inRolledBackTransaction(async (runner) => {
+    const g = await seed(runner, 'eosp-export');
+    await g.link('application_projects', g.app, await g.project('Second', null));
+    await g.link('application_projects', g.app, await g.project('First', g.before));
+    await g.link('asset_projects', g.assets.host, await g.project('Late', g.after));
+    const opts = { manager: runner.manager, tenantId: g.tenantId };
+    const exp = await service().exportTable({ list: 'deadlines' }, 'en', opts, ALL, true);
+    const [table] = exp.tables;
+    assert.deepEqual(table.columns.slice(-4).map((column) => [column.header, column.kind]), [
+      ['Project references', 'text'], ['Project names', 'text'], ['Earliest planned end', 'date'], ['Project state', 'text'],
+    ]);
+    const cells = (type: string) => table.rows.find((row) => row[0] === type)!.slice(-4);
+    assert.deepEqual(cells('Application'), ['PRJ-2, PRJ-1', 'First, Second', { kind: 'date', iso: g.before }, 'Linked project']);
+    assert.deepEqual(cells('Hardware'), ['PRJ-3', 'Late', { kind: 'date', iso: g.after }, 'Ends too late']);
+    assert.deepEqual(cells('Technology'), ['', '', null, 'No project']);
+    assert.deepEqual(exp.parameters[3], ['Project', 'All']);
+    const file = writeReportExport(exp, { format: 'csv', language: 'en', timeZone: 'UTC', generatedAt: new Date('2026-12-25T10:00:00Z'), generatedBy: 'Probe' });
+    assert.match(file.body.toString('utf8'), /Project references,Project names,Earliest planned end,Project state/);
+
+    const both = await service().exportTable({ list: 'deadlines', project: 'none,late' }, 'fr', opts, ALL, true);
+    assert.deepEqual(both.parameters[3], ['Projet', 'Aucun projet, Finit trop tard']);
+    assert.equal(both.tables[0].rows.length, 4);
+    assert.ok(both.tables[0].rows.every((row) => row[0] !== 'Application'), 'the filter applies');
+
+    const hidden = await service().exportTable({ list: 'deadlines', project: '' }, 'en', opts, ALL);
+    assert.ok(!hidden.tables[0].columns.some((column) => /project|planned/i.test(column.header)));
+    assert.equal(hidden.tables[0].rows[0].length, hidden.tables[0].columns.length);
+    assert.equal(hidden.parameters.length, 3);
+    await assert.rejects(service().exportTable({ list: 'deadlines', project: 'none' }, 'en', opts, ALL), /right to read every project/);
+    await assert.rejects(service().exportTable({ list: 'gaps', project: 'none' }, 'en', opts, ALL, true), /deadlines list only/);
+  });
+}
+
 runSpecs('end-of-support-projects.integration.spec', [
   ['which projects a deadline shows', testWhichProjects],
   ['open projects only', testOpenProjectsOnly],
   ['ends too late', testEndsTooLate],
   ['project filter', testFilter],
   ['who reads the projects', testRights],
+  ['export', testExport],
 ]).catch((err) => {
   console.error(err);
   process.exit(1);

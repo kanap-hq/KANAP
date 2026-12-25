@@ -363,7 +363,9 @@
         "allTypes": "Todos los tipos",
         "horizon": "Horizonte",
         "months_one": "{{count}} mes",
-        "months_other": "{{count}} meses"
+        "months_other": "{{count}} meses",
+        "project": "Proyecto",
+        "allProjects": "Todos"
       },
       "types": {
         "technology": "Tecnología",
@@ -382,6 +384,13 @@
         "extended_support": "Soporte extendido",
         "upcoming": "Termina pronto"
       },
+      "projectStates": {
+        "none": "Sin proyecto",
+        "late": "Termina demasiado tarde",
+        "linked": "Proyecto vinculado"
+      },
+      "projectCount_one": "{{count}} proyecto",
+      "projectCount_other": "{{count}} proyectos",
       "extendedUntil": "hasta el {{date}}",
       "milestones": {
         "end_of_life": "Fin de vida",
@@ -393,6 +402,7 @@
         "version": "Versión",
         "date": "Fecha de fin",
         "state": "Estado",
+        "project": "Proyecto",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "missing": "Dato que falta",
@@ -401,7 +411,12 @@
       },
       "detail": {
         "servers": "Servidores",
-        "applications": "Aplicaciones"
+        "applications": "Aplicaciones",
+        "projects": "Proyectos",
+        "projectServers_one": "{{linked}} de {{count}} servidor",
+        "projectServers_other": "{{linked}} de {{count}} servidores",
+        "plannedEnd": "Fin previsto {{date}}",
+        "noPlannedEnd": "Sin fin previsto"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -415,7 +430,8 @@
       },
       "empty": {
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
-        "gaps": "No faltan datos."
+        "gaps": "No faltan datos.",
+        "projects": "Ningún vencimiento coincide con este filtro."
       }
     },
     "vulnerabilities": {
