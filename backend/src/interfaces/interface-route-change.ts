@@ -406,10 +406,12 @@ export class InterfaceRouteChangeService {
       );
       await touchUpdatedAt(mg, 'interfaces', intf.id);
     }
-    const { middleware_application_ids: _middleware, ...before } = intf;
+    // Rows of their own, named on both sides when the change replaces them.
+    const { middleware_application_ids: middleware, ...before } = intf;
     entries.push({
-      table: 'interfaces', recordId: intf.id, action: 'update', before,
-      after: run.middlewareChanged ? { ...saved, middleware_applications_changed: true } : saved, userId, ...audit,
+      table: 'interfaces', recordId: intf.id, action: 'update',
+      before: run.middlewareChanged ? { ...before, middleware_application_ids: middleware } : before,
+      after: run.middlewareChanged ? { ...saved, middleware_application_ids: next.middleware_application_ids } : saved, userId, ...audit,
     });
     let legs: InterfaceLeg[] = [];
     if (run.routeChanged) {

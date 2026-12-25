@@ -97,24 +97,25 @@ function flowHeader(legs: Ends[]): Header {
 }
 
 async function writeHeader(mg: EntityManager, tenant: string, before: Header, after: Header, audit: AuditContext,
-  middlewareDropped: boolean): Promise<AuditEntry[]> {
+  dropped: string[]): Promise<AuditEntry[]> {
   const { id } = audit.parent;
   const changed = stable(before) !== stable(after);
   if (changed) await mg.query(`UPDATE interfaces SET source_application_id=$3, target_application_id=$4, integration_route_type=$5
     WHERE tenant_id=$1 AND id=$2`, [tenant, id, after.source_application_id, after.target_application_id, after.integration_route_type]);
-  return changed || middlewareDropped ? [{ ...audit, table: 'interfaces', recordId: id, action: 'update', before,
-    after: middlewareDropped ? { ...after, middleware_applications_changed: true } : after }] : [];
+  return changed || dropped.length ? [{ ...audit, table: 'interfaces', recordId: id, action: 'update',
+    before: dropped.length ? { ...before, middleware_application_ids: dropped } : before,
+    after: dropped.length ? { ...after, middleware_application_ids: [] } : after }] : [];
 }
 
 /** Once nothing goes through a middleware, a declared one would still be counted and offered. A
  * transformation left without an output goes nowhere, but keeps the relay it names. */
-async function dropUnusedMiddleware(mg: EntityManager, tenant: string, id: string) {
+async function dropUnusedMiddleware(mg: EntityManager, tenant: string, id: string): Promise<string[]> {
   const [{ dropped }] = await mg.query(`WITH dropped AS (DELETE FROM interface_middleware_applications m
     WHERE m.tenant_id = $1 AND m.interface_id = $2 AND NOT EXISTS (SELECT 1 FROM interface_legs l
       WHERE l.tenant_id = m.tenant_id AND l.interface_id = m.interface_id
-        AND (l.leg_type IN ('extract','load') OR l.from_relay_id IS NOT NULL OR l.to_relay_id IS NOT NULL)) RETURNING 1)
-    SELECT count(*)::int AS dropped FROM dropped`, [tenant, id]);
-  return dropped > 0;
+        AND (l.leg_type IN ('extract','load') OR l.from_relay_id IS NOT NULL OR l.to_relay_id IS NOT NULL)) RETURNING m.application_id)
+    SELECT COALESCE(array_agg(application_id ORDER BY application_id), '{}') AS dropped FROM dropped`, [tenant, id]);
+  return dropped;
 }
 
 /** The stored steps that only this output uses. The view leaves out the unused transformation of an old template. */
@@ -398,7 +399,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     await insertFieldReferences(mg, tenant, references);
     entries.push(...await reviseRules(mg, tenant, audit, moved.map(r => ({ before: r, after: limited(r) ? { ...r, applies_to_leg_id: null } : r })), fields, references));
   }
-  const middlewareDropped = !!changedRoute && type === 'direct' && await dropUnusedMiddleware(mg, tenant, id);
+  const middlewareDropped = changedRoute && type === 'direct' ? await dropUnusedMiddleware(mg, tenant, id) : [];
   entries.push(...await writeHeader(mg, tenant, before, header, audit, middlewareDropped));
   await lock.checkDuplicates();
   await touchUpdatedAt(mg, 'interfaces', id);

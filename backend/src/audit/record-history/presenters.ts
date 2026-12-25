@@ -1560,7 +1560,7 @@ function interfaceLegRef(ctx: PageContext, entry: Record<string, unknown>): Reco
 }
 
 /** What the Flow tab writes on the interface itself: its only source and target, empty as soon as it has several. */
-const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application_id', 'integration_route_type', 'middleware_applications_changed']);
+const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application_id', 'integration_route_type', 'middleware_applications_changed', 'middleware_application_ids']);
 
 /** Emptied or filled again by the Flow tab, the single end follows the legs, which name what was added or removed. */
 function followsLegs(row: AuditRow, change: RecordHistoryChange): boolean {
@@ -1786,7 +1786,9 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
         if (deepEqual(previous[field], leg[field])) continue;
         const refs = (value: unknown, index: typeof beforeById) => Array.isArray(value)
           ? value.flatMap(key => index.has(key) ? [interfaceLegRef(ctx, index.get(key)!)] : []) : [];
-        changes.push({ field, before: refs(previous[field], beforeById), after: refs(leg[field], afterById) });
+        const [was, now] = [refs(previous[field], beforeById), refs(leg[field], afterById)];
+        // A direct flow has no list and a flow through a middleware may have an empty one: nothing to say.
+        if (was.length || now.length) changes.push({ field, before: was, after: now });
       }
       for (const field of ['flow_label', 'leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
         if (!deepEqual(previous[field], leg[field])) {
@@ -2015,7 +2017,7 @@ function processLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChang
   return [];
 }
 
-/** The interface's middleware applications, written as an id list by older writers. */
+/** The interface's middleware applications: a save that changes them writes both id lists. */
 function middlewareChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const idsOf = (value: unknown): string[] => (
     Array.isArray(value) ? value.filter(isUuid).map((id) => id.toLowerCase()) : []

@@ -1844,7 +1844,7 @@
         },
         "own_technologies": {
           "title": "Vos technologies",
-          "hint": "Cliquez sur Nouvelle technologie, puis ouvrez son onglet Applications."
+          "hint": "Ouvrez une technologie ou cliquez sur Nouvelle technologie, puis allez à Applications."
         },
         "own_assets": {
           "title": "Vos actifs",

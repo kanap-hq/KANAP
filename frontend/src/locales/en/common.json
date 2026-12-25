@@ -1844,7 +1844,7 @@
         },
         "own_technologies": {
           "title": "Your technologies",
-          "hint": "Click New technology, then open its Applications tab."
+          "hint": "Open a technology, or click New technology, then open its Applications tab."
         },
         "own_assets": {
           "title": "Your assets",

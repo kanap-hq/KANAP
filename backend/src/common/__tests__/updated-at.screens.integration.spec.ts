@@ -319,7 +319,7 @@ async function testBudgetLineAndIncident() {
     assert.deepEqual(flagsOf(documentRows.at(-1)), ['contributors_changed'], 'a contributor added: the row names the contributors');
     assert.deepEqual(flagsOf(documentRows.at(-2)), [], 'the same contributors: no flag');
 
-    // An interface's middleware applications: rows of their own, named the same way.
+    // An interface's middleware applications: rows of their own, listed on both sides of the row.
     await manager.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, ids.applications]);
     const saveInterface = (middleware: string[]) => app.get(InterfacesCrudService, { strict: false })
       .update(ids.interfaces, { middleware_application_ids: middleware }, tenantId, ids.user, { manager });
@@ -327,7 +327,7 @@ async function testBudgetLineAndIncident() {
     await saveInterface([ids.applications]);
     const afterAdd = await updates('interfaces');
     assert.equal(afterAdd.length, before + 1, 'a middleware added writes one row');
-    assert.deepEqual(flagsOf(afterAdd.at(-1)), ['middleware_applications_changed']);
+    assert.deepEqual(afterAdd.at(-1)?.middleware_application_ids, [ids.applications]);
     await saveInterface([ids.applications.toUpperCase()]);
     assert.equal((await updates('interfaces')).length, before + 1, 'the same middleware (in another case) writes no row');
 

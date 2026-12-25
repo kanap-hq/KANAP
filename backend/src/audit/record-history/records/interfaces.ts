@@ -95,9 +95,9 @@ const INTERFACE_FIELDS: HistoryFields = {
   data_class: shown(),
   contains_pii: shown(),
   classification_incomplete: shown(),
-  // An id list written by older writers; presented as added or removed applications.
+  // Both id lists of a save that changed them; presented as added or removed applications.
   middleware_application_ids: shown('application'),
-  // The flag of a save that changed the middleware applications, rows of their own.
+  // The flag older rows hold in place of the id lists.
   middleware_applications_changed: listChanged(),
   overview_notes: hidden('long free text, read on the overview'),
   impact_of_failure: hidden('long free text, read on the overview'),

@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -115,7 +116,7 @@ describe('Application classification workspace surfaces', () => {
 
   it.each([
     ['incomplete data', { app: { ...completeApp, cyber_criticality: null } }],
-    ['an active save', { saving: true }],
+    ['a review being recorded', { reviewing: true }],
     ['a server error', { error: 'The classification could not be saved.' }],
     ['an up-to-date review', { app: { ...completeApp, classification_review_state: 'reviewed' as const, classification_review_reason: null, classification_reviewed_at: '2026-09-05T10:00:00Z' } }],
   ])('disables review during %s', (_label, props) => {
@@ -131,6 +132,22 @@ describe('Application classification workspace surfaces', () => {
     expect(onReview).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
     expect(onReview).toHaveBeenCalledOnce();
+  });
+
+  it('goes from the justification to the review button with Tab, and saves only a changed text', async () => {
+    const user = userEvent.setup();
+    const { onPatch } = renderPanel();
+    const justification = screen.getByPlaceholderText(/Why these levels were chosen/);
+
+    await user.click(justification);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Mark as reviewed' })).toHaveFocus();
+    expect(onPatch).not.toHaveBeenCalled();
+
+    await user.type(justification, ' Checked.');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Mark as reviewed' })).toHaveFocus();
+    expect(onPatch).toHaveBeenCalledExactlyOnceWith({ classification_justification: 'Customer operations require same-day recovery. Checked.' });
   });
 
   it('blocks review while a duration draft is invalid even when the saved classification is complete', () => {

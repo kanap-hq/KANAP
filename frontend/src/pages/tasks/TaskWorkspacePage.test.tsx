@@ -174,8 +174,10 @@ vi.mock('./components/TaskDetailHeader', () => ({
     onTabChange,
     hasConvertedRequest,
     convertDisabledTitle,
+    isProjectTask,
   }: {
     saveStatus?: string;
+    isProjectTask?: boolean;
     hasConvertedRequest?: boolean;
     convertDisabledTitle?: string;
     tabs?: Array<{ key: string; label: string }>;
@@ -195,6 +197,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
       <div
         data-testid="task-detail-header"
         data-save={saveStatus}
+        data-project-task={isProjectTask ? 'true' : 'false'}
         data-converted={hasConvertedRequest ? 'true' : 'false'}
         data-convert-title={convertDisabledTitle ?? ''}
       >
@@ -525,6 +528,15 @@ describe('TaskWorkspacePage relation changes', () => {
     expect(header).toHaveAttribute('data-save', 'saving');
     await act(async () => { fail(new Error('Refused')); });
     expect(header).toHaveAttribute('data-save', 'idle');
+  });
+
+  it('shows a project priority only once the project is chosen', async () => {
+    const { unmount } = renderEditPage();
+    expect(await screen.findByTestId('task-detail-header')).toHaveAttribute('data-project-task', 'true');
+    unmount();
+    taskQueryMock.task = makeTask({ related_object_id: null, related_object_name: null, phase_id: null, phase_name: null, priority_score: 70 });
+    renderEditPage();
+    expect(await screen.findByTestId('task-detail-header')).toHaveAttribute('data-project-task', 'false');
   });
 
   it('uses the global move endpoint when moving a task into another project', async () => {
