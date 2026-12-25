@@ -3628,6 +3628,7 @@ export class KnowledgeService {
       'title',
       'status',
       'item_number',
+      'item_ref',
       'published_at',
       'review_due_at',
       'current_version_number',
@@ -3641,11 +3642,14 @@ export class KnowledgeService {
     // Text sorts alphabetically, case and accents ignored (`textSortKey`), on the expressions the
     // output aliases name (an alias cannot take a collation). The library column of the screen
     // (`library_key`) follows the library bar order: the shipped libraries show in the reader's
-    // language, so an order on the stored English name would look random.
+    // language, so an order on the stored English name would look random. The reference column
+    // (`item_ref`) sorts by its number, not by the text `DOC-1`, `DOC-10`, `DOC-2`.
     const textExpression = KNOWLEDGE_TEXT_SORTS[sortField];
     const sortExpression = sortField === 'library_key'
       ? 'dl.display_order'
-      : textExpression ? (await textSortKey(manager))(textExpression) : `d.${sortField}`;
+      : sortField === 'item_ref'
+        ? 'd.item_number'
+        : textExpression ? (await textSortKey(manager))(textExpression) : `d.${sortField}`;
     const secondarySortExpression = sortField === 'library_key'
       ? (await textSortKey(manager))(KNOWLEDGE_TEXT_SORTS.library_name)
       : null;
@@ -3920,7 +3924,9 @@ export class KnowledgeService {
     const orderBy = (target: typeof qb) => {
       target.orderBy(sortExpression, direction);
       if (secondarySortExpression) target.addOrderBy(secondarySortExpression, direction);
-      target.addOrderBy('d.item_number', 'DESC');
+      // The tie-break is keyed on the same expression as a sort by number: adding it would
+      // overwrite the primary sort instead of breaking ties.
+      if (sortExpression !== 'd.item_number') target.addOrderBy('d.item_number', 'DESC');
     };
     return { qb, orderBy };
   }

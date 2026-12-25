@@ -177,8 +177,11 @@ export class BusinessProcessesService {
    * right after its parent); text alphabetically; then the id.
    */
   private async orderList(qb: SelectQueryBuilder<BusinessProcess>, sort: { field: string; direction: string }) {
-    const field = ['name', 'status', 'updated_at', 'created_at', 'process_type', 'parent_name', 'path'].includes(sort.field) ? sort.field : 'name';
-    if (field === 'path') {
+    const field = ['name', 'status', 'updated_at', 'created_at', 'process_type', 'parent_name', 'owner_name', 'path'].includes(sort.field) ? sort.field : 'name';
+    if (field === 'owner_name') {
+      // The owner's name the list shows (name, else e-mail), alphabetically; the name breaks ties.
+      await orderListQuery(qb, BUSINESS_PROCESS_FILTER_TARGETS.owner_name.expression, sort.direction, { text: true, idExpr: 'bp.id', thenByText: 'bp.name' });
+    } else if (field === 'path') {
       const textKey = await textSortKey((qb as any).queryRunner?.manager ?? qb.connection.manager);
       await orderListQuery(qb, businessProcessTreeSortSql('bp', textKey), sort.direction, { text: false, idExpr: 'bp.id' });
     } else if (field === 'parent_name') {
