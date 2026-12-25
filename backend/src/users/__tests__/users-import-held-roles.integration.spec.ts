@@ -3,7 +3,10 @@ import * as assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
+import { AuthService } from '../../auth/auth.service';
+import { PasswordResetToken } from '../../auth/password-reset-token.entity';
 import { PermissionGuard } from '../../auth/permission.guard';
+import { RefreshToken } from '../../auth/refresh-token.entity';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { RolePermission } from '../../permissions/role-permission.entity';
@@ -15,6 +18,9 @@ import { heldRoles, inRequest, personState, req, Seed, withSeededWorkspace } fro
 //   additional roles, which the file does not carry; `role_id` alone on `PATCH /users/:id` does the same;
 // - an export imported again as it is changes nothing for a person with several roles;
 // - a person the import creates holds their role as a person created on the screen does;
+// - Contact is the absence of a role, never kept beside another one: its main role would refuse the
+//   sign-in. A person imported without a role opens with none, and signs in once given one; a file
+//   that says Contact takes every role away;
 // - a person imported before that, with no row, is read with their main role, and keeps it.
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -81,7 +87,7 @@ async function testAReducedRoleLosesItsRights(users: any, dataSource: DataSource
   for (const [label, change] of changes) {
     await inRequest(dataSource, s, async (runner) => {
       const person = s.users.enabled;
-      await giveRoles(users, runner, s, person, [s.roles.budgetAdmin, s.roles.contact]);
+      await giveRoles(users, runner, s, person, [s.roles.budgetAdmin, s.roles.userAdmin]);
       assert.equal(await budgetAllowed(users, dataSource, runner, person, 'admin'), true, `${label}: budget administrator before`);
       const entries = await auditCount(runner, person, 'user_roles');
 
@@ -90,7 +96,7 @@ async function testAReducedRoleLosesItsRights(users: any, dataSource: DataSource
       assert.equal((await personState(runner, person)).role_id, s.roles.budgetReader, `${label}: main role`);
       assert.deepEqual(await heldRoles(runner, person), [
         { role_id: s.roles.budgetReader, is_primary: true },
-        { role_id: s.roles.contact, is_primary: false },
+        { role_id: s.roles.userAdmin, is_primary: false },
       ], `${label}: the former main role is gone, the additional one stays`);
       assert.equal(await budgetAllowed(users, dataSource, runner, person, 'admin'), false, `${label}: the guard refuses budget admin`);
       assert.equal(await budgetAllowed(users, dataSource, runner, person, 'reader'), true, `${label}: the guard reads the new role`);
@@ -112,7 +118,7 @@ async function testAnAdditionalRoleBecomesTheMainOne(users: any, dataSource: Dat
 async function testAnExportImportedAgainChangesNothing(users: any, dataSource: DataSource, s: Seed) {
   await inRequest(dataSource, s, async (runner) => {
     const person = s.users.enabled;
-    await giveRoles(users, runner, s, person, [s.roles.budgetAdmin, s.roles.contact]);
+    await giveRoles(users, runner, s, person, [s.roles.budgetAdmin, s.roles.userAdmin]);
     const before = await heldRoles(runner, person);
     const entries = [await auditCount(runner, person, 'users'), await auditCount(runner, person, 'user_roles')];
     const file = await users.svc.exportCsv('data', { manager: runner.manager });
@@ -157,12 +163,61 @@ async function testAPersonWithoutARowKeepsTheirMainRole(users: any, dataSource: 
   });
 }
 
+/** The whole path of a person imported without a role: their record, a role given on it, a new password, the sign-in. */
+async function testAPersonImportedWithoutARoleSignsInOnceGivenOne(users: any, dataSource: DataSource, s: Seed) {
+  await inRequest(dataSource, s, async (runner) => {
+    const admin = req(runner, s, 'admin');
+    const email = s.email('no-role');
+    const result = await load(users, runner, s, `email,status\n${email},enabled\n`);
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    const [person] = await runner.query(`SELECT id, email, tenant_id FROM users WHERE email = $1`, [email]);
+    assert.deepEqual(await users.getUserRoles(person.id, admin), { items: [] }, 'the record opens without a role');
+
+    // As the record sends it, Contact still in the list or not.
+    await users.update(person.id, { role_ids: [s.roles.contact, s.roles.budgetReader] }, admin);
+    assert.equal((await personState(runner, person.id)).role_id, s.roles.budgetReader, 'the role given is the main one');
+    assert.deepEqual(await heldRoles(runner, person.id), [{ role_id: s.roles.budgetReader, is_primary: true }]);
+
+    const auth = new AuthService(users.svc, runner.manager.getRepository(RefreshToken), runner.manager.getRepository(PasswordResetToken));
+    const token = await auth.createPasswordResetToken(person, runner.manager);
+    await auth.resetPasswordWithToken(token, 'a password for the import probe', { manager: runner.manager });
+    assert.equal((await auth.validateUser(email, 'a password for the import probe', runner.manager)).id, person.id, 'they sign in');
+  });
+}
+
+async function testContactIsTheAbsenceOfARole(users: any, dataSource: DataSource, s: Seed) {
+  const person = s.users.enabled;
+  const file = `email,role\n${s.email('enabled')},Contact\n`;
+  const none: Array<[string, (runner: QueryRunner) => Promise<unknown>]> = [
+    ['import', (runner) => load(users, runner, s, file)],
+    ['PATCH role_id', (runner) => users.update(person, { role_id: s.roles.contact }, req(runner, s, 'admin'))],
+    ['PUT roles', (runner) => users.setUserRoles(person, { role_ids: [s.roles.contact] }, req(runner, s, 'admin'))],
+  ];
+  for (const [label, change] of none) {
+    await inRequest(dataSource, s, async (runner) => {
+      await giveRoles(users, runner, s, person, [s.roles.budgetReader, s.roles.administrator]);
+      await change(runner);
+      assert.equal((await personState(runner, person)).role_id, s.roles.contact, `${label}: Contact`);
+      assert.deepEqual(await heldRoles(runner, person), [], `${label}: no role left beside it, Administrator included`);
+      assert.equal((await load(users, runner, s, file)).unchanged, 1, `${label}: the same file changes nothing more`);
+    });
+  }
+  // A Contact row stored beside the others goes with the next main role.
+  await inRequest(dataSource, s, async (runner) => {
+    await runner.query(`INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) VALUES ($1, $2, $3, false)`, [s.tenantId, person, s.roles.contact]);
+    await load(users, runner, s, `email,role\n${s.email('enabled')},Budget administrator\n`);
+    assert.deepEqual(await heldRoles(runner, person), [{ role_id: s.roles.budgetAdmin, is_primary: true }]);
+  });
+}
+
 withSeededWorkspace('users-import-held-roles.integration.spec', async (users, dataSource, s) => {
   await testAReducedRoleLosesItsRights(users, dataSource, s);
   await testAnAdditionalRoleBecomesTheMainOne(users, dataSource, s);
   await testAnExportImportedAgainChangesNothing(users, dataSource, s);
   await testACreatedPersonHoldsTheirRole(users, dataSource, s);
   await testAPersonWithoutARowKeepsTheirMainRole(users, dataSource, s);
+  await testAPersonImportedWithoutARoleSignsInOnceGivenOne(users, dataSource, s);
+  await testContactIsTheAbsenceOfARole(users, dataSource, s);
 }).catch((error) => {
   console.error(error);
   process.exit(1);

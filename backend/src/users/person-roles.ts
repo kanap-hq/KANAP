@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import type { AuditService } from '../audit/audit.service';
-import { roleNameKey } from '../roles/system-roles';
+import { isContactRole } from '../roles/system-roles';
 import { User } from './user.entity';
 import { UserRole } from './user-role.entity';
 
@@ -10,14 +10,17 @@ import { UserRole } from './user-role.entity';
  * main one included, in `user_roles`. The rights add both up (`PermissionGuard`), so whoever changes
  * the main role goes through `writePersonRoles`: a former main role left in `user_roles` would keep
  * giving its rights.
+ *
+ * Contact is the absence of a role. It stands on `users.role_id`, which is NOT NULL, and never beside
+ * another role: a person whose main role is Contact is refused at the sign-in whatever else they hold.
  */
 
 export type PersonRole = { id: string; name: string | null; is_primary: boolean };
 
 /**
  * The roles of a person as their record lists them, the main one first. A person without a row
- * (created by the people import when it wrote none) holds their main role alone. Contact without a
- * row is a person without a role: the column is NOT NULL and falls back to it.
+ * (created by the people import when it wrote none) holds their main role alone, and Contact without a
+ * row is no role.
  */
 export async function readPersonRoles(manager: EntityManager, userId: string): Promise<PersonRole[]> {
   const rows = await manager.getRepository(UserRole).find({
@@ -27,22 +30,26 @@ export async function readPersonRoles(manager: EntityManager, userId: string): P
   });
   if (rows.length > 0) return rows.map((row) => ({ id: row.role_id, name: row.role?.role_name ?? null, is_primary: row.is_primary }));
   const user = await manager.getRepository(User).findOne({ where: { id: userId }, relations: ['role'] });
-  if (!user?.role || roleNameKey(user.role.role_name) === 'contact') return [];
+  if (!user?.role || isContactRole(user.role)) return [];
   return [{ id: user.role_id, name: user.role.role_name, is_primary: true }];
 }
 
 /**
  * The additional roles of each person, in the order they were given: what stays when their main role
- * is replaced. A row marked primary is a main role too, even when `users.role_id` names another.
+ * is replaced. A row marked primary is a main role too, even when `users.role_id` names another, and
+ * Contact is no role.
  */
 export async function readAdditionalRoleIds(manager: EntityManager, userIds: string[]): Promise<Map<string, string[]>> {
   const additional = new Map<string, string[]>(userIds.map((id) => [id, []]));
   if (userIds.length === 0) return additional;
   const rows: Array<{ user_id: string; role_id: string }> = await manager.query(
     `SELECT ur.user_id, ur.role_id
-       FROM user_roles ur JOIN users u ON u.id = ur.user_id AND u.tenant_id = ur.tenant_id
+       FROM user_roles ur
+       JOIN users u ON u.id = ur.user_id AND u.tenant_id = ur.tenant_id
+       JOIN roles r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
       WHERE ur.tenant_id = app_current_tenant() AND ur.user_id = ANY($1::uuid[])
         AND NOT ur.is_primary AND ur.role_id <> u.role_id
+        AND lower(trim(r.role_name)) <> 'contact'
       ORDER BY ur.created_at, ur.id`,
     [userIds],
   );
@@ -50,9 +57,12 @@ export async function readAdditionalRoleIds(manager: EntityManager, userIds: str
   return additional;
 }
 
-/** The roles of a person once `mainRoleId` is their main role: it comes first, the additional roles follow. */
-export function withMainRole(mainRoleId: string, additionalRoleIds: string[]): string[] {
-  return [mainRoleId, ...additionalRoleIds.filter((id) => id !== mainRoleId)];
+/**
+ * The roles of a person once `main` is their main role: it comes first, the additional roles follow.
+ * Contact as the main role leaves them none, the additional ones included.
+ */
+export function withMainRole(main: { id: string; role_name: string }, additionalRoleIds: string[]): string[] {
+  return isContactRole(main) ? [] : [main.id, ...additionalRoleIds.filter((id) => id !== main.id)];
 }
 
 /**

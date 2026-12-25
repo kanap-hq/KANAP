@@ -81,7 +81,7 @@ The columns:
 |---|---|
 | `email` | Required. Matching ignores upper and lower case. If several people share the address, the row is refused. |
 | `first_name`, `last_name` | The person's name |
-| `role` | The role to give. A new person without one gets the **Contact** role. On a person who has a role, it replaces the main role: the former one and its rights go, the additional roles stay |
+| `role` | The role to give. A new person without one gets the **Contact** role. On a person who has a role, it replaces the main role: the former one and its rights go, the additional roles stay. **Contact** takes every role away |
 | `company_name` | The company, by name. Optional |
 | `department_name` | The department, by name, in the company of the row. A row that changes the company clears the department, unless it names one |
 | `status` | `contact`, `invited`, `enabled` or `disabled`. A new person without one gets `contact` |

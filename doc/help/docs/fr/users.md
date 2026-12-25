@@ -81,7 +81,7 @@ Les colonnes :
 |---|---|
 | `email` | Obligatoire. Les majuscules et minuscules sont équivalentes. Si plusieurs personnes ont cette adresse, la ligne est refusée. |
 | `first_name`, `last_name` | Le nom de la personne |
-| `role` | Le rôle à attribuer. Une nouvelle personne sans rôle reçoit le rôle **Contact**. Pour une personne qui a déjà un rôle, il remplace le rôle principal : l'ancien et ses droits disparaissent, les rôles supplémentaires restent |
+| `role` | Le rôle à attribuer. Une nouvelle personne sans rôle reçoit le rôle **Contact**. Pour une personne qui a déjà un rôle, il remplace le rôle principal : l'ancien et ses droits disparaissent, les rôles supplémentaires restent. **Contact** retire tous les rôles |
 | `company_name` | La société, par son nom. Facultatif |
 | `department_name` | Le département, par son nom, dans la société de la ligne. Une ligne qui change la société efface le département, sauf si elle en nomme un |
 | `status` | `contact`, `invited`, `enabled` ou `disabled`. Une nouvelle personne sans statut reçoit `contact` |

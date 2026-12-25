@@ -1565,6 +1565,10 @@ export class UsersService {
       opts?.manager ?? repo.manager,
       toWrite.filter(changesMainRole).map((item) => item.existing!.id),
     );
+    /** The roles of a stored person whose main role changes. A role the load still has to create reads ''. */
+    const rolesAfter = (item: Normalized) => withMainRole(
+      { id: item.role!.id ?? '', role_name: item.role!.name }, additionalRoles.get(item.existing!.id)!,
+    );
     // A row changes no person who has more rights than the one importing, and leaves an enabled
     // Administrator: the row is refused.
     if (roleGrant) {
@@ -1582,9 +1586,7 @@ export class UsersService {
           userId: item.existing!.id,
           status: item.values.status ?? item.existing!.status,
           // A role the load still has to create (a check) is not the Administrator role.
-          ...(changesMainRole(item)
-            ? { roleIds: [...(item.role!.id ? [item.role!.id] : []), ...additionalRoles.get(item.existing!.id)!] }
-            : {}),
+          ...(changesMainRole(item) ? { roleIds: rolesAfter(item).filter((id) => id !== '') } : {}),
         })),
       ));
       for (const item of toWrite) {
@@ -1640,12 +1642,11 @@ export class UsersService {
         }
         if (changesMainRole(item)) {
           // Written with the other roles, never with the row's values: its one change is said once.
-          const mainRoleId = item.role!.id!;
           await writePersonRoles(
             opts?.manager ?? repo.manager,
             this.audit,
             existing.id,
-            { roleIds: withMainRole(mainRoleId, additionalRoles.get(existing.id)!), mainRoleId },
+            { roleIds: rolesAfter(item), mainRoleId: item.role!.id! },
             userId ?? null,
           );
         }
@@ -1670,11 +1671,14 @@ export class UsersService {
         }
       }
     }
-    // A person the import creates holds their role as one created on the screen does (`createUser`).
+    // A person the import creates holds their role in a row, as one created on the screen; Contact is
+    // no role, and has none (see `person-roles.ts`).
     if (createdIds.length > 0) {
       await (opts?.manager ?? repo.manager).query(
         `INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary)
-         SELECT tenant_id, id, role_id, true FROM users WHERE tenant_id = app_current_tenant() AND id = ANY($1::uuid[])`,
+         SELECT u.tenant_id, u.id, u.role_id, true
+           FROM users u JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
+          WHERE u.tenant_id = app_current_tenant() AND u.id = ANY($1::uuid[]) AND lower(trim(r.role_name)) <> 'contact'`,
         [createdIds],
       );
     }

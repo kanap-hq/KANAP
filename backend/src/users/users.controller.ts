@@ -28,6 +28,7 @@ import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations
 import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseInviteSignIn } from './invite-sign-in';
+import { isContactRole } from '../roles/system-roles';
 import { readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
 import {
   assertKeepsAnActiveAdministrator,
@@ -217,7 +218,9 @@ export class UsersController {
     if (canManageUsers && !roleIds && body?.role_id) {
       const person = await manager.getRepository(User).findOne({ where: { id: userId }, select: { id: true, role_id: true } });
       if (person && person.role_id !== body.role_id) {
-        roleIds = withMainRole(body.role_id, (await readAdditionalRoleIds(manager, [userId])).get(userId) ?? []);
+        const main = await manager.getRepository(Role).findOne({ where: { id: body.role_id } });
+        if (!main) throw roleNotFound();
+        roleIds = withMainRole(main, (await readAdditionalRoleIds(manager, [userId])).get(userId) ?? []);
       }
     }
     const roleList = roleIds ? await this.readRoleList(userId, roleIds, req) : null;
@@ -256,6 +259,7 @@ export class UsersController {
    * The roles a request sets on `userId` (`PUT /users/:id/roles`, `role_ids` of `PATCH /users/:id`;
    * null for the person `POST /users` creates), checked before anything is written: an empty list
    * falls back to the Contact system role, and a person does not take away their own last role.
+   * Contact is no role (see `person-roles.ts`): it is taken out of the list.
    */
   private async readRoleList(userId: string | null, raw: unknown, req: any): Promise<{ roleIds: string[]; mainRoleId: string }> {
     const manager = req?.queryRunner?.manager;
@@ -264,13 +268,15 @@ export class UsersController {
     // Empty list is allowed: the user keeps no app access and falls back to
     // the Contact system role (same state as a freshly provisioned SSO user).
     // A role named twice counts once (the first place keeps the order: the first role is the main one).
-    const roleIds: string[] = Array.isArray(raw) ? [...new Set(raw as string[])] : [];
-    if (roleIds.length === 0 && req.user?.sub === userId) {
+    const requested: string[] = Array.isArray(raw) ? [...new Set(raw as string[])] : [];
+    if (requested.length === 0 && req.user?.sub === userId) {
       throw new BadRequestException('You cannot remove your own last role.');
     }
     // Validate all roles exist
-    const roles = roleIds.length > 0 ? await roleRepo.find({ where: roleIds.map(rid => ({ id: rid })) }) : [];
-    if (roles.length !== roleIds.length) throw roleNotFound();
+    const roles = requested.length > 0 ? await roleRepo.find({ where: requested.map(rid => ({ id: rid })) }) : [];
+    if (roles.length !== requested.length) throw roleNotFound();
+    const contactIds = new Set(roles.filter(isContactRole).map((role: Role) => role.id));
+    const roleIds = requested.filter((id) => !contactIds.has(id));
     if (userId && !(await userRepo.findOne({ where: { id: userId } }))) throw new BadRequestException('User not found');
     // Legacy role_id column is NOT NULL: first role, or the Contact system
     // role when the list is empty (no roles = no access -> pending).
