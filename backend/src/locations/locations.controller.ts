@@ -62,6 +62,13 @@ export class LocationsController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('locations', 'reader')
+  @Get('filter-values')
+  listFilterValues(@Query() query: any, @Req() req: any) {
+    return this.svc.listFilterValues(query, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('locations', 'reader')
   @Get('ids')
   listIds(@Query() query: any, @Req() req: any) {
     return this.svc.listIds(query, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });

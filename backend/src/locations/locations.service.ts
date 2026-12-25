@@ -7,7 +7,7 @@ import { LocationContactLink } from './location-contact.entity';
 import { LocationLink } from './location-link.entity';
 import { LocationSubItem } from './location-sub-item.entity';
 import { buildWhereFromAgFilters, parsePagination } from '../common/pagination';
-import { andCondition, compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
+import { andCondition, compileAgFilterCondition, createParamNameGenerator, assertSetFilterModes, escapeLikePattern, normalizeAgFilterModel, setFilterMode } from '../common/ag-grid-filtering';
 import { AuditService, AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
 import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
@@ -237,6 +237,72 @@ export class LocationsService {
     qb.addSelect(`(${expression})`, 'list_sort_key').orderBy('list_sort_key', direction, 'NULLS LAST').addOrderBy('location.id', 'ASC');
   }
 
+  /**
+   * The where clause of the list filters, shared by `list` and `listIds`. The provider
+   * filters on the value the column displays: the catalog code of a hosted site, the
+   * operating company of an internal one (see `providerFilter`); the other columns
+   * filter on their own value.
+   */
+  private buildLocationWhere(filters: any): Record<string, any> {
+    const rest = { ...(filters ?? {}) };
+    const providerModel = rest.provider;
+    delete rest.provider;
+    const where: Record<string, any> = buildWhereFromAgFilters(rest, ['location_reference', 'name', 'hosting_type', 'country_iso', 'city']);
+    const created = createdAtFilter(filters);
+    if (created) where.created_at = created;
+    if (providerModel) {
+      const condition = this.providerFilter(providerModel);
+      if (condition) {
+        where.provider = condition;
+      } else if (normalizeAgFilterModel(providerModel)?.filterType === 'date') {
+        // A date model on the provider column, as `buildWhereFromAgFilters` reads it.
+        const fallback = buildWhereFromAgFilters({ provider: providerModel }, ['provider']);
+        if (fallback.provider) where.provider = fallback.provider;
+      }
+    }
+    return where;
+  }
+
+  /**
+   * A filter on the provider, read on the displayed value: the `provider` code of a
+   * hosted site, the operating company's name of an internal one. A set keeps the
+   * rows whose displayed value is ticked (the blank value keeps the rows showing
+   * neither); a text model matches either source. Returns `undefined` when the
+   * model carries no condition (an empty text filter), like `buildWhereFromAgFilters`.
+   */
+  private providerFilter(modelRaw: any): FindOperator<any> | undefined {
+    const model = normalizeAgFilterModel(modelRaw);
+    if (!model || typeof model !== 'object' || model.filterType === 'date') return undefined;
+    if (model.filterType === 'set' || model.type === 'set') {
+      if (!Array.isArray(model.values)) return undefined;
+      if (setFilterMode(model) === 'exclude') {
+        throw new BadRequestException(`The filter on "provider" cannot exclude values on this list: send the values to keep instead.`);
+      }
+      if (model.values.length === 0) return Raw(() => '1=0');
+      const nonNull = model.values.filter((value: any) => value !== null && value !== undefined);
+      const hasNull = model.values.some((value: any) => value === null || value === undefined);
+      const parts: string[] = [];
+      const params: Record<string, any> = {};
+      if (nonNull.length > 0) {
+        params.locProviderCodes = nonNull;
+        params.locProviderNames = nonNull;
+        parts.push('(location.provider IN (:...locProviderCodes) OR location.operating_company_id IN (SELECT id FROM companies WHERE tenant_id = location.tenant_id AND name IN (:...locProviderNames)))');
+      }
+      if (hasNull) parts.push('(location.provider IS NULL AND location.operating_company_id IS NULL)');
+      return Raw(() => parts.join(' OR '), params);
+    }
+    const nextParam = createParamNameGenerator('locProvider');
+    const onProvider = compileAgFilterCondition(model, { expression: 'location.provider', dataType: 'string' }, nextParam);
+    if (!onProvider) return undefined;
+    const onCompany = compileAgFilterCondition(
+      model,
+      { expression: '(SELECT c.name FROM companies c WHERE c.id = location.operating_company_id AND c.tenant_id = location.tenant_id)', dataType: 'string' },
+      nextParam,
+    );
+    if (!onCompany) return Raw(() => onProvider.sql, onProvider.params);
+    return Raw(() => `(${onProvider.sql} OR ${onCompany.sql})`, { ...onProvider.params, ...onCompany.params });
+  }
+
   async list(query: any, opts?: { manager?: EntityManager; tenantId?: string }) {
     const repo = this.getRepo(opts?.manager);
     const { page, limit, skip, sort, q, filters } = parsePagination(query, {
@@ -244,10 +310,7 @@ export class LocationsService {
       direction: 'DESC',
     });
     assertSetFilterModes(filters, ['created_at']);
-    const allowedFilters = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city'];
-    const where: Record<string, any> = buildWhereFromAgFilters(filters, allowedFilters);
-    const created = createdAtFilter(filters);
-    if (created) where.created_at = created;
+    const where: Record<string, any> = this.buildLocationWhere(filters);
     // Explicit tenant_id filtering (defense-in-depth alongside RLS)
     if (opts?.tenantId) {
       where.tenant_id = opts.tenantId;
@@ -318,10 +381,7 @@ export class LocationsService {
       direction: 'DESC',
     });
     assertSetFilterModes(filters, ['created_at']);
-    const allowedFilters = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city'];
-    const where: Record<string, any> = buildWhereFromAgFilters(filters, allowedFilters);
-    const created = createdAtFilter(filters);
-    if (created) where.created_at = created;
+    const where: Record<string, any> = this.buildLocationWhere(filters);
     if (opts?.tenantId) {
       where.tenant_id = opts.tenantId;
     }
@@ -368,6 +428,27 @@ export class LocationsService {
 
     const results: Record<string, Array<string | null>> = {};
     for (const field of fields) {
+      if (field === 'provider') {
+        // The values the column displays: the provider code of a hosted site, the
+        // operating company's name of an internal one, and the blank value when a
+        // site shows neither.
+        const rows: Array<{ value: string }> = await mg.query(
+          `SELECT DISTINCT value FROM (
+             SELECT provider AS value FROM locations WHERE tenant_id = $1 AND provider IS NOT NULL
+             UNION
+             SELECT c.name AS value FROM locations l
+             JOIN companies c ON c.id = l.operating_company_id AND c.tenant_id = l.tenant_id
+             WHERE l.tenant_id = $1
+           ) AS displayed ORDER BY value ASC`,
+          [tenantId],
+        );
+        const [blank] = await mg.query(
+          `SELECT EXISTS (SELECT 1 FROM locations WHERE tenant_id = $1 AND provider IS NULL AND operating_company_id IS NULL) AS has_blank`,
+          [tenantId],
+        );
+        results[field] = blank?.has_blank ? [...rows.map((row) => row.value), null] : rows.map((row) => row.value);
+        continue;
+      }
       const column = FILTER_VALUE_FIELDS[field];
       const rows: Array<{ value: string | null }> = await mg.query(
         `SELECT DISTINCT ${column} as value FROM locations WHERE tenant_id = $1 ORDER BY value ASC NULLS LAST`,
