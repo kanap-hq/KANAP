@@ -1008,7 +1008,8 @@ export class ContractsService {
     const lifecycle = resolveLifecycleState({
       nextStatus: statusInput,
       nextDisabledAt: rest.start_date
-        ? requestedEndOfValidity(statusInput, disabled_at, { start_date: rest.start_date, duration_months: durationMonths, auto_renewal: autoRenewal }, utcDateYmd(now))
+        // A new contract has no end of validity to clear: the page sends its empty field as null.
+        ? requestedEndOfValidity(statusInput, disabled_at ?? undefined, { start_date: rest.start_date, duration_months: durationMonths, auto_renewal: autoRenewal }, utcDateYmd(now))
         : disabled_at,
       nowFactory: () => now,
     });

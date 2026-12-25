@@ -308,7 +308,7 @@ export class AnalyticsAxesService {
   // Writes -----------------------------------------------------------------
 
   async create(body: AnalyticsAxisInput, ctx: AnalyticsContext): Promise<AnalyticsAxisDetail> {
-    const lifecycle = resolveAnalyticsLifecycle(null, body);
+    const lifecycle = resolveAnalyticsLifecycle(undefined, body);
     let sortOrder: number;
     if (body?.sort_order !== undefined && body?.sort_order !== null) sortOrder = normalizeSortOrder(body.sort_order);
     else {

@@ -733,7 +733,7 @@ export class WorkingDayProfilesService {
       nextStatus = status as StatusState;
     }
     return resolveLifecycleState({
-      currentDisabledAt: existing?.disabled_at ?? null,
+      currentDisabledAt: existing ? existing.disabled_at ?? null : undefined,
       nextStatus,
       nextDisabledAt,
     });

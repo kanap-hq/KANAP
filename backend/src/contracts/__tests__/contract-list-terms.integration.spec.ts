@@ -160,6 +160,12 @@ async function testDisablingAnExpiredContract() {
       name: 'Created disabled', company_id, supplier_id, start_date: addMonthsYmd(TODAY, -24), duration_months: 12, auto_renewal: false, status: StatusState.DISABLED,
     }, undefined, opts);
     assert.deepEqual(await read(created.id), { end: firstEnd, state: 'expired', index: 0, status: 'disabled' }, 'created disabled');
+    // The page sends its empty end of validity as null beside the status: still disabled.
+    const fromPage = { name: 'Created disabled on the page', company_id, supplier_id, duration_months: 12, auto_renewal: false, status: StatusState.DISABLED, disabled_at: null };
+    const past = await svc.create({ ...fromPage, start_date: addMonthsYmd(TODAY, -24) }, undefined, opts);
+    assert.deepEqual(await read(past.id), { end: firstEnd, state: 'expired', index: 0, status: 'disabled' }, 'created disabled on the page, past its term');
+    const current = await svc.create({ ...fromPage, start_date: TODAY }, undefined, opts);
+    assert.deepEqual([(await read(current.id)).status, (await read(current.id)).end], ['disabled', TODAY], 'created disabled on the page, inside its term');
 
     // Renewal turned off by the same edit on a contract already renewed: today, its past terms kept.
     await runner.query(`UPDATE contracts SET start_date = $2 WHERE id = $1`, [ids.renewed, addMonthsYmd(TODAY, -30)]);
