@@ -128,7 +128,7 @@ Vea las asignaciones de costes entre todas las empresas con KPI resumen y flujos
 
 **Tarjeta de total general**: El total global para la métrica y año seleccionados, más conteos de empresas, líneas detalladas y cobertura de KPI.
 
-**Tabla de totales por empresa** (cuando está habilitada):
+**Tabla de totales por empresa** (cuando está habilitada): toda empresa que consume o que paga. Una empresa que solo paga muestra un importe de 0 y un neto negativo. La tabla de KPI y sus totales conservan las empresas que consumen.
 
 - Nombre de la empresa
 - Importe para la métrica seleccionada

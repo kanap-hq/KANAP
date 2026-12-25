@@ -150,6 +150,36 @@ async function testMissingRateIsLeftOutWithAWarning() {
   });
 }
 
+// A holding that pays the line and consumes nothing is in the companies table, so the nets add up to
+// zero; the indicators keep the companies that consume, the same totals in both reports.
+async function testACompanyThatOnlyPays() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const opts = { manager: runner.manager };
+    const svc = service(seeded, { [`live:${YEAR}:USD`]: 0.9 });
+    const before = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+    const { companyId: holding } = await seedCompany(runner, seeded.tenantId, 'Holding');
+    await runner.query(
+      `INSERT INTO company_metrics (tenant_id, company_id, fiscal_year, headcount, it_users, turnover) VALUES ($1, $2, $3, 5, 5, 0.1)`,
+      [seeded.tenantId, holding, YEAR],
+    );
+    await runner.query(`UPDATE spend_items SET paying_company_id = $2 WHERE tenant_id = $1`, [seeded.tenantId, holding]);
+
+    const global = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+    const row = global.companies.find((entry) => entry.companyId === holding);
+    assert.deepEqual([row?.companyName, row?.amount, row?.paid, row?.net, row?.share], ['Holding', 0, 1200, -1200, 0]);
+    assert.equal(global.companies.reduce((sum, entry) => sum + entry.net, 0), 0, 'the nets add up to zero');
+    assert.deepEqual(global.kpis, before.kpis, 'the indicators keep the companies that consume');
+    assert.deepEqual(global.kpiTotals, before.kpiTotals);
+    const { globalKpi } = await svc.generateCompany(YEAR, 'budget', seeded.paris, seeded.tenantId, opts);
+    assert.deepEqual(
+      [globalKpi!.amount, globalKpi!.headcount, globalKpi!.itUsers, globalKpi!.turnover, globalKpi!.costPerUser, globalKpi!.costVsTurnoverPct],
+      [1200, 20, null, 101500, 60, 1.18],
+      'the company report: the same group totals',
+    );
+  });
+}
+
 async function testAVersionNotCountedGivesNoWarning() {
   await inRolledBackTransaction(async (runner) => {
     const seeded = await seed(runner);
@@ -184,6 +214,7 @@ async function testAVersionNotCountedGivesNoWarning() {
 }
 
 void runSpecs('chargeback-turnover-fx.integration.spec', [
+  ['testACompanyThatOnlyPays', testACompanyThatOnlyPays],
   ['testAVersionNotCountedGivesNoWarning', testAVersionNotCountedGivesNoWarning],
   ['testTurnoverIndicatorsAreInTheReportingCurrency', testTurnoverIndicatorsAreInTheReportingCurrency],
   ['testFrozenVersionsConvertAtTheirRateSet', testFrozenVersionsConvertAtTheirRateSet],

@@ -267,7 +267,13 @@ type GlobalReport = Awaited<ReturnType<ChargebackReportService['generateGlobal']
 function globalRows(report: GlobalReport, nature: BudgetNature | null): AiChargebackRow[] {
   const companies = new Map(report.companies.map((row) => [row.companyId, row] as const));
   const kpis = new Map(report.kpis.map((row) => [row.companyId, row] as const));
-  return report.detailedRows.map((row) => {
+  // A company that pays without consuming is in no detailed row: its row follows, for its paid and net.
+  const detailed = new Set(report.detailedRows.map((row) => row.companyId));
+  const payers = report.companies.filter((row) => !detailed.has(row.companyId)).map((row) => ({
+    rowType: 'company' as const, companyId: row.companyId, companyName: row.companyName, departmentId: null, departmentName: null,
+    amount: row.amount, share: row.share, headcount: null, costPerUser: null,
+  }));
+  return [...report.detailedRows, ...payers].map((row) => {
     const common = { company_id: row.companyId, company: row.companyName, nature, amount: row.amount, share: row.share, headcount: row.headcount, cost_per_user: row.costPerUser };
     if (row.rowType === 'company') {
       const company = companies.get(row.companyId);

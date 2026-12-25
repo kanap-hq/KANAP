@@ -193,7 +193,8 @@ export default function GlobalChargebackReport() {
 
   const chartData = useMemo(() => {
     const rows: GlobalChargebackCompanyRow[] = data?.companies ?? [];
-    return rows.map((row: GlobalChargebackCompanyRow) => ({ label: row.companyName, value: row.amount }));
+    // The chart draws what is charged: a company that only pays has no bar.
+    return rows.filter((row) => row.amount !== 0).map((row) => ({ label: row.companyName, value: row.amount }));
   }, [data?.companies]);
 
   const detailedColumns = useMemo<ColDef[]>(() => [

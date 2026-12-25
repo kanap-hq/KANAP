@@ -422,8 +422,10 @@ export class ChargebackReportService {
       return (a.departmentName ?? '').localeCompare(b.departmentName ?? '');
     });
 
-    const companies = Array.from(ctx.companyTotals.entries())
-      .map(([companyId, amount]) => {
+    // Every company that consumes or pays: without the ones that only pay, the nets do not balance.
+    const companies = Array.from(new Set([...ctx.companyTotals.keys(), ...ctx.paidTotals.keys()]))
+      .map((companyId) => {
+        const amount = ctx.companyTotals.get(companyId) ?? 0;
         const company = ctx.companyById.get(companyId);
         const amountRaw = ctx.companyTotalsRaw.get(companyId) ?? 0;
         const paid = ctx.paidTotals.get(companyId) ?? 0;
@@ -442,36 +444,11 @@ export class ChargebackReportService {
           share: chargebackShare(toCurrency(amount), toCurrency(ctx.total)),
         };
       })
-      .filter((row) => Math.abs(row.amount) > 0.0001)
+      .filter((row) => Math.abs(row.amount) > 0.0001 || Math.abs(row.paid) > 0.0001)
       .sort((a, b) => (b.amount !== a.amount ? b.amount - a.amount : a.companyName.localeCompare(b.companyName)));
 
-    const kpis = companies.map((row) => {
-      const amount = ctx.companyTotals.get(row.companyId) ?? 0;
-      const amountRaw = ctx.companyTotalsRaw.get(row.companyId) ?? 0;
-      const metricRow = ctx.companyMetrics.get(row.companyId);
-      const headcount = metricRow ? Number(metricRow.headcount ?? 0) : 0;
-      const itUsers = metricRow && metricRow.it_users != null ? Number(metricRow.it_users) : null;
-      // The turnover in the reporting currency, as the amount; the raw one in the company's base currency.
-      const turnoverMillions = ctx.turnovers.get(row.companyId) ?? null;
-      const turnoverAbsolute = turnoverMillions != null ? turnoverMillions * 1_000_000 : null;
-      const turnoverRaw = metricRow && metricRow.turnover != null ? Number(metricRow.turnover) * 1_000_000 : null;
-      const perUser = headcount > 0 ? amount / headcount : null;
-      const perItUser = itUsers && itUsers > 0 ? amount / itUsers : null;
-      const vsTurnover = turnoverAbsolute && turnoverAbsolute !== 0 ? (amount / turnoverAbsolute) * 100 : null;
-      return {
-        companyId: row.companyId,
-        companyName: row.companyName,
-        amount: toCurrency(amount),
-        amountRaw,
-        headcount: headcount > 0 ? headcount : null,
-        itUsers,
-        turnover: turnoverAbsolute != null ? toCurrency(turnoverAbsolute) : null,
-        turnoverRaw,
-        costPerUser: perUser != null ? toCurrency(perUser) : null,
-        costPerItUser: perItUser != null ? toCurrency(perItUser) : null,
-        costVsTurnoverPct: vsTurnover != null ? Math.round(vsTurnover * 100) / 100 : null,
-      };
-    });
+    const kpis = this.companyKpis(ctx)
+      .sort((a, b) => (b.amount !== a.amount ? b.amount - a.amount : a.companyName.localeCompare(b.companyName)));
 
     // Build intercompany flows (gross) list for UI
     const flowRows: Array<{
@@ -519,6 +496,42 @@ export class ChargebackReportService {
       reportingCurrency: ctx.reportingCurrency,
       warnings: ctx.warnings,
     };
+  }
+
+  /**
+   * The indicators of the companies that consume, the perimeter of both reports' totals
+   * (`chargebackKpiTotals`): a company that only pays has no cost to set against its headcount or turnover.
+   */
+  private companyKpis(ctx: ChargebackComputationContext) {
+    const rows = [];
+    for (const [companyId, amount] of ctx.companyTotals) {
+      if (Math.abs(toCurrency(amount)) <= 0.0001) continue;
+      const amountRaw = ctx.companyTotalsRaw.get(companyId) ?? 0;
+      const metricRow = ctx.companyMetrics.get(companyId);
+      const headcount = metricRow ? Number(metricRow.headcount ?? 0) : 0;
+      const itUsers = metricRow && metricRow.it_users != null ? Number(metricRow.it_users) : null;
+      // The turnover in the reporting currency, as the amount; the raw one in the company's base currency.
+      const turnoverMillions = ctx.turnovers.get(companyId) ?? null;
+      const turnoverAbsolute = turnoverMillions != null ? turnoverMillions * 1_000_000 : null;
+      const turnoverRaw = metricRow && metricRow.turnover != null ? Number(metricRow.turnover) * 1_000_000 : null;
+      const perUser = headcount > 0 ? amount / headcount : null;
+      const perItUser = itUsers && itUsers > 0 ? amount / itUsers : null;
+      const vsTurnover = turnoverAbsolute && turnoverAbsolute !== 0 ? (amount / turnoverAbsolute) * 100 : null;
+      rows.push({
+        companyId,
+        companyName: ctx.companyById.get(companyId)?.name ?? 'Unknown company',
+        amount: toCurrency(amount),
+        amountRaw,
+        headcount: headcount > 0 ? headcount : null,
+        itUsers,
+        turnover: turnoverAbsolute != null ? toCurrency(turnoverAbsolute) : null,
+        turnoverRaw,
+        costPerUser: perUser != null ? toCurrency(perUser) : null,
+        costPerItUser: perItUser != null ? toCurrency(perItUser) : null,
+        costVsTurnoverPct: vsTurnover != null ? Math.round(vsTurnover * 100) / 100 : null,
+      });
+    }
+    return rows;
   }
 
   async generateCompany(
@@ -700,44 +713,21 @@ export class ChargebackReportService {
       },
     ];
 
-    let globalHeadcount = 0;
-    let globalItUsers = 0;
-    // The global turnover adds the turnovers in the reporting currency; the raw one their base-currency values.
-    // The cost/turnover ratio sets the cost of the companies whose turnover converted against that
-    // turnover alone: a company without a rate (named in the `turnover_fx_missing` warning) is left
-    // out of both sides.
-    let globalTurnover = 0;
-    let globalTurnoverRaw = 0;
-    let globalCostWithTurnover = 0;
-    for (const metricRow of ctx.companyMetrics.values()) {
-      globalHeadcount += Number(metricRow.headcount ?? 0);
-      if (metricRow.it_users != null) {
-        globalItUsers += Number(metricRow.it_users);
-      }
-      if (metricRow.turnover != null) {
-        globalTurnoverRaw += Number(metricRow.turnover) * 1_000_000;
-        const converted = ctx.turnovers.get(metricRow.company_id);
-        if (converted != null) {
-          globalTurnover += converted * 1_000_000;
-          globalCostWithTurnover += ctx.companyTotals.get(metricRow.company_id) ?? 0;
-        }
-      }
-    }
-
-    const globalCostPerUser = globalHeadcount > 0 ? ctx.total / globalHeadcount : null;
-    const globalCostPerItUser = globalItUsers > 0 ? ctx.total / globalItUsers : null;
-    const globalCostVsTurnoverPctRaw = globalTurnover > 0 ? (globalCostWithTurnover / globalTurnover) * 100 : null;
+    // The group's totals: the same rule and the same companies as the global report.
+    const groupKpis = this.companyKpis(ctx);
+    const group = chargebackKpiTotals(groupKpis);
+    const globalTurnoverRaw = groupKpis.reduce((sum, row) => sum + (row.turnoverRaw ?? 0), 0);
 
     const globalKpi = {
       amount: toCurrency(ctx.total),
       amountRaw: ctx.totalRaw,
-      headcount: globalHeadcount > 0 ? globalHeadcount : null,
-      itUsers: globalItUsers > 0 ? globalItUsers : null,
-      turnover: globalTurnover > 0 ? toCurrency(globalTurnover) : null,
+      headcount: group && group.headcount > 0 ? group.headcount : null,
+      itUsers: group && group.itUsers > 0 ? group.itUsers : null,
+      turnover: group && group.turnover > 0 ? group.turnover : null,
       turnoverRaw: globalTurnoverRaw > 0 ? globalTurnoverRaw : null,
-      costPerUser: globalCostPerUser != null ? toCurrency(globalCostPerUser) : null,
-      costPerItUser: globalCostPerItUser != null ? toCurrency(globalCostPerItUser) : null,
-      costVsTurnoverPct: globalCostVsTurnoverPctRaw != null ? Math.round(globalCostVsTurnoverPctRaw * 100) / 100 : null,
+      costPerUser: group?.costPerUser != null ? toCurrency(group.costPerUser) : null,
+      costPerItUser: group?.costPerItUser != null ? toCurrency(group.costPerItUser) : null,
+      costVsTurnoverPct: group?.costVsTurnoverPct != null ? Math.round(group.costVsTurnoverPct * 100) / 100 : null,
     };
 
     // Build company-centric intercompany flows lists

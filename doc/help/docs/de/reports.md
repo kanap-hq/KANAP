@@ -128,7 +128,7 @@ Zeigen Sie Kostenzuordnungen über alle Unternehmen hinweg mit Zusammenfassungs-
 
 **Gesamtsummen-Karte**: Die Gesamtsumme für die ausgewählte Kennzahl und das Jahr, plus Anzahl der Unternehmen, Detailzeilen und KPI-Abdeckung.
 
-**Unternehmens-Summentabelle** (wenn aktiviert):
+**Unternehmens-Summentabelle** (wenn aktiviert): jedes Unternehmen, das verbraucht oder bezahlt. Ein Unternehmen, das nur bezahlt, zeigt einen Betrag von 0 und ein negatives Netto. Die KPI-Tabelle und ihre Summen behalten die Unternehmen, die verbrauchen.
 
 - Unternehmensname
 - Betrag für die ausgewählte Kennzahl
