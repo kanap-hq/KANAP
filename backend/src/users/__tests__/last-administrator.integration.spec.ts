@@ -93,8 +93,6 @@ async function testLastAdministrator(app: any, runner: QueryRunner) {
   await refused(() => users.setUserRoles(last, { role_ids: [s.reader] }, asLast), 'PUT roles');
   // Taking every role away from oneself has its own refusal: through the other person.
   await refused(() => users.setUserRoles(last, { role_ids: [] }, req(runner, s, s.admin2)), 'PUT roles (none)');
-  // The main role, once the extra row is gone: only `role_id` holds the role.
-  await runner.query(`DELETE FROM user_roles WHERE user_id = $1`, [last]);
   await refused(() => users.update(last, { role_id: s.reader }, asLast), 'PATCH main role');
   await refused(() => users.update(last, { status: 'disabled' }, asLast), 'PATCH status');
   await refused(() => users.disable(last, asLast), 'disable');
@@ -108,13 +106,20 @@ async function testLastAdministrator(app: any, runner: QueryRunner) {
   assert.equal(bulk.failed[0]?.code, 'LAST_ADMINISTRATOR', 'bulk delete');
   const check = await users.deleteCheck({ ids: [last] }, other);
   assert.equal(check.refused[0]?.code, 'LAST_ADMINISTRATOR', 'delete check');
-  for (const dryRun of ['true', 'false']) {
-    for (const [role, status] of [['Administrator', 'disabled'], ['Budget reader', 'enabled']]) {
-      const result = await users.import(csv([[s.email('admin'), role, status]]), dryRun, 'en', undefined, undefined, asLast);
-      assert.equal(result.ok, false, `import (${role}, ${status}, dryRun ${dryRun}) refused`);
-      assert.equal(result.errors[0]?.code, 'LAST_ADMINISTRATOR');
+  const importRefused = async (label: string) => {
+    for (const dryRun of ['true', 'false']) {
+      for (const [role, status] of [['Administrator', 'disabled'], ['Budget reader', 'enabled'], ['Role to create', 'enabled']]) {
+        const result = await users.import(csv([[s.email('admin'), role, status]]), dryRun, 'en', undefined, undefined, asLast);
+        assert.equal(result.ok, false, `import, ${label} (${role}, ${status}, dryRun ${dryRun}) refused`);
+        assert.equal(result.errors[0]?.code, 'LAST_ADMINISTRATOR');
+      }
     }
-  }
+  };
+  await importRefused('role row');
+  // A person without a role row (imported before the import wrote one): only `role_id` holds the role.
+  await runner.query(`DELETE FROM user_roles WHERE user_id = $1`, [last]);
+  await refused(() => users.update(last, { role_id: s.reader }, asLast), 'PATCH main role, no role row');
+  await importRefused('no role row');
   const after = await state(runner, last);
   assert.equal(after.status, before.status, 'still enabled');
   assert.equal(after.role_id, s.adminRole, 'still Administrator');
@@ -129,7 +134,7 @@ async function testLastAdministrator(app: any, runner: QueryRunner) {
   await users.setUserRoles(s.admin2, { role_ids: [s.adminRole] }, asLast);
   const loaded = await users.import(csv([[s.email('admin2'), 'Budget reader', 'enabled']]), 'false', 'en', undefined, undefined, asLast);
   assert.equal(loaded.ok, true, 'import: one Administrator stays');
-  await runner.query(`UPDATE users SET role_id = $2 WHERE id = $1`, [s.admin2, s.adminRole]);
+  await users.setUserRoles(s.admin2, { role_ids: [s.adminRole] }, asLast);
   await users.delete(s.admin2, asLast);
   assert.equal(await state(runner, s.admin2), null, 'deleted while another stays');
 }

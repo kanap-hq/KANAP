@@ -81,7 +81,7 @@ Las columnas:
 |---|---|
 | `email` | Obligatoria. La búsqueda ignora mayúsculas y minúsculas. Si varias personas tienen esa dirección, se rechaza la fila. |
 | `first_name`, `last_name` | El nombre de la persona |
-| `role` | El rol que se asignará. Una persona nueva sin rol recibe el rol **Contact** |
+| `role` | El rol que se asignará. Una persona nueva sin rol recibe el rol **Contact**. En una persona que ya tiene un rol, sustituye el rol principal: el anterior y sus permisos desaparecen, los roles adicionales se conservan |
 | `company_name` | La empresa, por su nombre. Opcional |
 | `department_name` | El departamento, por su nombre, en la empresa de la fila. Una fila que cambia la empresa borra el departamento, salvo si nombra uno |
 | `status` | `contact`, `invited`, `enabled` o `disabled`. Una persona nueva sin estado recibe `contact` |

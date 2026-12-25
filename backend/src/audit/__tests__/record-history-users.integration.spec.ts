@@ -275,7 +275,8 @@ async function testEntries(seeded: Seeded) {
     { action: 'update', subject: 'record', lines: [`primary_role ${itReader.name} -> ${budgetAdmin.name}`] },
     { action: 'update', subject: 'set', lines: [`role added ${itReader.name}`] },
     { action: 'update', subject: 'record', lines: [`primary_role ${budgetAdmin.name} -> ${itReader.name}`] },
-    { action: 'update', subject: 'set', lines: [`role added ${budgetAdmin.name}`] },
+    // The person had no role row: the role they lose is their main one.
+    { action: 'update', subject: 'set', lines: [`role added ${budgetAdmin.name}`, `role removed ${contact.name}`] },
     { action: 'update', subject: 'record', lines: [`primary_role ${contact.name} -> ${budgetAdmin.name}`] },
     { action: 'update', subject: 'record', lines: ['external_auth_provider null -> entra'] },
     {
@@ -320,7 +321,7 @@ async function personEntries(seeded: Seeded, id: string): Promise<string[]> {
  * A role deleted since reads as a deleted role.
  */
 async function testEveryWriterOfTheRoles(seeded: Seeded) {
-  const { budgetAdmin, itReader } = seeded.roles;
+  const { budgetAdmin, itReader, temporary } = seeded.roles;
   assert.deepEqual(await personEntries(seeded, seeded.createdWithTwoRoles), [
     `update: role added ${itReader.name}`,
     `create: primary_role ${budgetAdmin.name}`,
@@ -329,11 +330,14 @@ async function testEveryWriterOfTheRoles(seeded: Seeded) {
     `create: primary_role ${budgetAdmin.name}`,
   ], 'created by the dialog with one role');
   assert.deepEqual(await personEntries(seeded, seeded.imported), [
+    `update: role added ${budgetAdmin.name} | role removed ${itReader.name}`,
     `update: primary_role ${itReader.name} -> ${budgetAdmin.name}`,
     `create: primary_role ${itReader.name}`,
   ], 'created by an import, then given a stronger main role by another');
   assert.deepEqual(await personEntries(seeded, seeded.patched), [
+    `update: role added ${budgetAdmin.name} | role removed ${temporary.name}`,
     `update: primary_role (deleted role) -> ${budgetAdmin.name}`,
+    `update: role added ${temporary.name} | role removed ${itReader.name}`,
     `update: primary_role ${itReader.name} -> (deleted role)`,
     `create: primary_role ${itReader.name}`,
   ], 'changed by PATCH with role_id, through a role deleted since');

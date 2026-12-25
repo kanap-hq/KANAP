@@ -81,7 +81,7 @@ Die Spalten:
 |---|---|
 | `email` | Pflicht. Groß- und Kleinschreibung spielen keine Rolle. Gehört die Adresse zu mehreren Personen, wird die Zeile abgelehnt. |
 | `first_name`, `last_name` | Der Name der Person |
-| `role` | Die zuzuweisende Rolle. Eine neue Person ohne Rolle erhält die Rolle **Contact** |
+| `role` | Die zuzuweisende Rolle. Eine neue Person ohne Rolle erhält die Rolle **Contact**. Bei einer Person, die bereits eine Rolle hat, ersetzt sie die Hauptrolle: Die bisherige Rolle und ihre Rechte entfallen, die zusätzlichen Rollen bleiben |
 | `company_name` | Das Unternehmen, über seinen Namen. Optional |
 | `department_name` | Die Abteilung, über ihren Namen, im Unternehmen der Zeile. Eine Zeile, die das Unternehmen ändert, leert die Abteilung, außer sie nennt eine |
 | `status` | `contact`, `invited`, `enabled` oder `disabled`. Eine neue Person ohne Status erhält `contact` |
