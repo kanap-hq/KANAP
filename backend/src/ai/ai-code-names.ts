@@ -497,6 +497,8 @@ export const AI_CODE_LISTS = {
     prefixed('state_', ['out_of_support', 'extended_support', 'upcoming']))),
   endOfSupportMilestone: fixed('it:pages.endOfSupport.milestones', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
     prefixed('milestone_', ['end_of_life', 'support_contract']))),
+  endOfSupportProject: fixed('it:pages.endOfSupport.projectStates', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
+    prefixed('project_', ['none', 'late', 'linked']))),
   supportGap: fixed('it:pages.endOfSupport.gaps', fromExport(END_OF_SUPPORT_EXPORT_LABELS, prefixed('gap_', [
     'application_without_server', 'vm_without_host', 'technology_not_installed', 'technology_without_hosting_type',
     'database_server_without_dbms', 'sso_application_without_identity', 'link_without_version', 'version_without_end_date',
@@ -739,6 +741,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     state: one(L.endOfSupportState),
     subject_type: one(L.endOfSupportType),
     milestone: one(L.endOfSupportMilestone),
+    project_state: one(L.endOfSupportProject),
   },
   support_gaps: {
     // A gap row's `status` is its gap.

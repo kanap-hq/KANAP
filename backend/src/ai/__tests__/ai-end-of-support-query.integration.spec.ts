@@ -15,6 +15,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   reference exactly and any other value on the name.
 // - A caller who does not read applications gets `applications_visible: false` and a note: the
 //   empty application columns and counts are "not read", never "none".
+// - The open projects of a deadline (`project_state`, `projects`, `project_count`) filter and group; a
+//   caller who does not read every project gets null and a note, never "none".
 // - An application's version, go-live date, end of support date and retirement date filter, sort
 //   and group through the registry (query_entities), and the end of support groups by year.
 // - Without `infrastructure:reader` the two report families are refused; no row carries a UUID.
@@ -97,8 +99,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, $3, 'Tester', $4, 'enabled')`,
     [tenantId, `${key}-${tag}@example.test`, key, roleId]);
   const users = {
-    full: await user('Full', await role('Full report', ['infrastructure', 'applications'])),
-    bc: await user('Contributor', await role('Business Contributor', ['infrastructure', 'applications'])),
+    full: await user('Full', await role('Full report', ['infrastructure', 'applications', 'portfolio_projects'])),
+    bc: await user('Contributor', await role('Business Contributor', ['infrastructure', 'applications', 'portfolio_projects'])),
     infra: await user('Infra', await role('Infra only', ['infrastructure'])),
     apps: await user('Apps', await role('Apps only', ['applications'])),
   };
@@ -153,6 +155,17 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await install(srv2, linux, linux24, true);
   await install(srv10, versioned, null);
   await install(srv1, versioned, null);
+
+  // The projects of three deadlines: APP-1 in time, APP-2 too late, AST-1 closed (so none).
+  const project = async (n: number, name: string, status: string, plannedEnd: number, table: string, owner: string, ownerId: string) => {
+    const id = await insertId(runner,
+      `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, planned_end) VALUES ($1, $2, $3, $4, $5)`,
+      [tenantId, n, name, status, shift(today, plannedEnd)]);
+    await runner.query(`INSERT INTO ${table} (tenant_id, ${owner}, project_id) VALUES ($1, $2, $3)`, [tenantId, ownerId, id]);
+  };
+  await project(1, 'Portal rewrite', 'on_hold', 40, 'application_projects', 'application_id', apps.owned);
+  await project(12, 'Slow move', 'in_progress', 200, 'application_projects', 'application_id', apps.other);
+  await project(13, 'Closed work', 'done', 10, 'asset_projects', 'asset_id', srv10);
 
   return {
     tenantId,
@@ -401,6 +414,52 @@ async function testReportWithoutApplicationRead(harness: Harness, runner: QueryR
   assert.ok(!aggregate.groups.some((group: any) => group.key === 'application'), 'no empty application group');
 }
 
+async function testDeadlineProjects(harness: Harness, runner: QueryRunner, s: Seed) {
+  const context = ctx(runner, s, 'full');
+  const list = async (user: keyof Seed['users'], filters: Record<string, unknown> = {}) =>
+    harness.executor.execute(ctx(runner, s, user), { entity_type: 'support_deadlines', filters, limit: 100 });
+  const all = await list('full');
+  assert.equal(all.projects_visible, true);
+  assert.equal(all.projects_visible_note, undefined);
+  const of = (ref: string) => all.items.find((item: any) => item.ref === ref).metadata;
+  assert.deepEqual([of('APP-1').project_state, of('APP-1').projects, of('APP-1').project_count], ['linked', 'PRJ-1 Portal rewrite', 1]);
+  assert.deepEqual([of('APP-2').project_state, of('APP-2').projects], ['late', 'PRJ-12 Slow move']);
+  assert.deepEqual([of('AST-10').project_state, of('AST-10').projects, of('AST-10').project_count], ['none', null, 0], 'a closed project is none');
+
+  const none = await list('full', { project_state: ['none'] });
+  assert.deepEqual(none.filters_ignored, []);
+  assert.equal(none.total, all.items.filter((item: any) => item.metadata.project_state === 'none').length);
+  assert.ok(none.total > 0 && none.items.every((item: any) => item.metadata.project_state === 'none'));
+  assert.deepEqual((await list('full', { projects: 'PRJ-1' })).items.map((item: any) => item.ref), ['APP-1'], 'PRJ-1 does not keep PRJ-12');
+  assert.deepEqual((await list('full', { projects: 'slow' })).items.map((item: any) => item.ref), ['APP-2'], 'any other value matches the name');
+  assert.deepEqual(
+    (await list('full', { project_count: { op: 'gte', value: 1 } })).items.map((item: any) => item.ref).sort(), ['APP-1', 'APP-2'],
+  );
+  const grouped = await harness.aggregates.execute(context, { entity_type: 'support_deadlines', group_by: 'project_state' });
+  assert.equal(grouped.projects_visible, true);
+  assert.deepEqual(new Map(grouped.groups.map((group: any) => [group.key, group.count])), new Map([['none', all.total - 2], ['late', 1], ['linked', 1]]));
+  const values = await harness.executor.executeFilterValues(context, { entity_type: 'support_deadlines', fields: ['project_state'] });
+  assert.deepEqual(values.values.project_state, ['none', 'late', 'linked']);
+
+  // Without the read of projects, and for a person limited to their participations.
+  for (const user of ['infra', 'bc'] as const) {
+    const hidden = await list(user);
+    assert.equal(hidden.projects_visible, false, user);
+    assert.match(hidden.projects_visible_note, /not "none"/);
+    assert.ok(hidden.items.length > 0 && hidden.items.every((item: any) => item.metadata.project_state === null
+      && item.metadata.projects === null && item.metadata.project_count === null), `${user}: null, never "none"`);
+    const filtered = await list(user, { project_state: ['none'] });
+    assert.deepEqual([filtered.total, filtered.projects_visible], [0, false]);
+    assert.match(filtered.projects_visible_note, /tells nothing/);
+    const groups = await harness.aggregates.execute(ctx(runner, s, user), { entity_type: 'support_deadlines', group_by: 'project_state' });
+    assert.equal(groups.projects_visible, false);
+    assert.match(groups.projects_visible_note, /not "none"/);
+    assert.deepEqual(groups.groups.map((group: any) => group.key), [null], `${user}: no group "none"`);
+  }
+  const gaps = await harness.executor.execute(context, { entity_type: 'support_gaps', limit: 10 });
+  assert.ok(!('projects_visible' in gaps), 'the gaps name no project');
+}
+
 async function testExactReferenceFilters(harness: Harness, runner: QueryRunner, s: Seed) {
   const context = ctx(runner, s, 'full');
   const byReference = await harness.executor.execute(context, { entity_type: 'support_gaps', filters: { subject: 'APP-1' }, limit: 100 });
@@ -548,6 +607,7 @@ async function run() {
       await testSupportDeadlinesMatchTheRoute(harness, runner, seedData);
       await testBusinessContributorDefaultHorizon(harness, runner, seedData);
       await testReportWithoutApplicationRead(harness, runner, seedData);
+      await testDeadlineProjects(harness, runner, seedData);
       await testExactReferenceFilters(harness, runner, seedData);
       await testHorizonAndScopeRefusals(harness, runner, seedData);
       await testDeadlineNameListsAreBounded(harness, runner, seedData);

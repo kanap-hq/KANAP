@@ -181,6 +181,18 @@ export async function resolveAiApplicationsReach(
   return pending;
 }
 
+/**
+ * Whether the caller reads every project, as the End of support report asks: neither without the
+ * read of projects, nor for a Business Contributor, whose missing projects would read as "none".
+ */
+export async function readsEveryAiProject(
+  context: AiExecutionContextWithManager,
+  policy?: { canReadEntityType(context: AiExecutionContextWithManager, entityType: AiSearchEntityType | AiContextEntityType, manager: EntityManager): Promise<boolean> },
+): Promise<boolean> {
+  if (!policy || !(await policy.canReadEntityType(context, 'projects', context.manager))) return false;
+  return !(await resolveAiParticipationAccessScope(context, 'projects'));
+}
+
 /** Set columns (registry `grid`), compared without case where `ci`. */
 const SET_COLUMNS: Record<string, { ci: boolean }> = {
   reference: { ci: true },
