@@ -51,6 +51,9 @@ export type NetboxMatcherIndex = {
   bySerial: Map<string, string[]>;
   byHost: Map<string, string[]>;
   byName: Map<string, string[]>;
+  /** First-label keys, kept apart from the whole values: a shared label is a resemblance, not an identity. */
+  byHostLabel: Map<string, string[]>;
+  byNameLabel: Map<string, string[]>;
   byIp: Map<string, string[]>;
 };
 
@@ -77,27 +80,31 @@ function push(index: Map<string, string[]>, key: string | null, assetId: string)
 }
 
 /**
- * Indexes the tenant's assets once per run. Both the host keys and the name
- * keys carry the full value and its first label, so a shortname asset is still
- * found from an FQDN in Netbox and the other way round — as a candidate, since
- * a first-label hit is only offered, never linked. The two are indexed
- * separately so
- * a match reports the field it really came from: an asset with no host name
- * that matches on its name is a name match, not an FQDN one.
+ * Indexes the tenant's assets once per run. Whole values and first labels go
+ * into separate maps: a whole-value hit links, a first-label hit only offers
+ * candidates, and mixing the two would let a short Netbox name find an asset
+ * whose first label happens to be that name. A value with no dot is its own
+ * first label, so a short asset is still offered from a long Netbox name.
+ * Host and name keys are indexed separately so a match reports the field it
+ * really came from: an asset with no host name that matches on its name is a
+ * name match, not an FQDN one.
  */
 export function buildMatcherIndex(assets: ExistingAsset[]): NetboxMatcherIndex {
-  const index: NetboxMatcherIndex = { bySerial: new Map(), byHost: new Map(), byName: new Map(), byIp: new Map() };
+  const index: NetboxMatcherIndex = {
+    bySerial: new Map(), byHost: new Map(), byName: new Map(),
+    byHostLabel: new Map(), byNameLabel: new Map(), byIp: new Map(),
+  };
   for (const asset of assets) {
     push(index.bySerial, normalize(asset.serial_number), asset.id);
     for (const value of [asset.hostname, asset.fqdn]) {
       const normalized = normalize(value);
       if (!normalized) continue;
       push(index.byHost, normalized, asset.id);
-      push(index.byHost, firstLabel(normalized), asset.id);
+      push(index.byHostLabel, firstLabel(normalized) ?? normalized, asset.id);
     }
     const name = normalize(asset.name);
     push(index.byName, name, asset.id);
-    push(index.byName, name ? firstLabel(name) : null, asset.id);
+    push(index.byNameLabel, name ? firstLabel(name) ?? name : null, asset.id);
     for (const entry of Array.isArray(asset.ip_addresses) ? asset.ip_addresses : []) {
       push(index.byIp, normalize(entry?.ip), asset.id);
     }
@@ -150,14 +157,16 @@ export function matchNetboxObject(
   }
 
   const name = normalize(mapping.object.name);
-  const label = name ? firstLabel(name) : null;
+  // A short name is its own first label, so it is looked up in the label
+  // maps too: a long asset sharing it is a candidate, not a match.
+  const label = name ? firstLabel(name) ?? name : null;
   // The host name the mapper kept, when a declared DNS suffix was cut off it.
   const shortened = normalize(mapping.asset.hostname);
   const whole = shortened && shortened !== name ? [name, shortened] : [name];
   const levels: Array<{ matchedBy: NetboxMatchedBy; exact: string[]; similar: string[] }> = [
     { matchedBy: 'serial', exact: lookup(index.bySerial, [normalize(mapping.object.serial)]), similar: [] },
-    { matchedBy: 'fqdn', exact: lookup(index.byHost, whole), similar: lookup(index.byHost, [label]) },
-    { matchedBy: 'name', exact: lookup(index.byName, whole), similar: lookup(index.byName, [label]) },
+    { matchedBy: 'fqdn', exact: lookup(index.byHost, whole), similar: lookup(index.byHostLabel, [label]) },
+    { matchedBy: 'name', exact: lookup(index.byName, whole), similar: lookup(index.byNameLabel, [label]) },
   ];
 
   // The first level with an exact hit decides. A level that only has similar
