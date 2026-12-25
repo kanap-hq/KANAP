@@ -36,7 +36,7 @@ export default function KnowledgeCommentsTab({ activities, canComment, text, onT
   return (
     <Stack spacing={2.5} sx={{ pt: 1 }}>
       {canComment && (
-        <Stack spacing={1} alignItems="flex-end">
+        <Stack spacing={1} alignItems="flex-end" sx={{ maxWidth: 900 }}>
           <TextField
             multiline
             minRows={2}
