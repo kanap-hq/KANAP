@@ -57,6 +57,9 @@ async function testFilterValuesAndSetFilters() {
     assert.deepEqual(await rows(setFilter('country_iso', [null])), [blank], 'a set filter on the blank country keeps the sites showing no country');
     assert.deepEqual(await ids(setFilter('provider', ['Acme'])), [internal], 'the ids follow the provider filter');
     assert.deepEqual(await ids(setFilter('country_iso', ['DE'])), [internal], 'the ids follow the country filter');
+    const sorted = (sort: string) => svc.list({ page: 1, limit: 50, sort }, opts).then((page) => page.items.map((row: any) => row.id));
+    assert.deepEqual(await sorted('provider:ASC'), [internal, cloud, blank], 'the provider sorts by what its column shows: Acme, aws, then the site without one');
+    assert.deepEqual(await sorted('provider:DESC'), [cloud, internal, blank], 'and downwards');
     assert.deepEqual(await rows(setFilter('hosting_type', ['on_prem'])), [internal], 'a set filter on the hosting type keeps the internal sites');
   });
 }

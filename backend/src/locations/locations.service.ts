@@ -54,6 +54,9 @@ function createdAtFilter(filters: any): FindOperator<Date> | undefined {
   return Raw((alias) => condition.sql.split(column).join(alias), condition.params);
 }
 
+/** The name of a site's operating company, for a query on `location`. */
+const OPERATING_COMPANY_NAME_SQL = '(SELECT c.name FROM companies c WHERE c.id = location.operating_company_id AND c.tenant_id = location.tenant_id)';
+
 @Injectable()
 export class LocationsService {
   constructor(
@@ -216,8 +219,9 @@ export class LocationsService {
 
   /**
    * Orders a list query built from find options, shared by `list` and `listIds`: the reference
-   * sorts by its number (LOC-1 before LOC-10 before LOC-2), the asset count by its count, text
-   * columns alphabetically, and the id breaks ties. Called after any `select`, which would
+   * sorts by its number (LOC-2 before LOC-10), the asset count by its count, the provider by what its
+   * column shows (the operating company of an internal site), text columns alphabetically, and the id
+   * breaks ties. Called after any `select`, which would
    * replace the sort key.
    */
   private async applyLocationSort(qb: SelectQueryBuilder<Location>, repo: Repository<Location>, sort: { field: string; direction: string }) {
@@ -229,6 +233,8 @@ export class LocationsService {
       expression = `CAST(NULLIF(substring(location.location_reference FROM '([0-9]+)$'), '') AS integer)`;
     } else if (sortField === 'servers_count') {
       expression = `(SELECT COUNT(*) FROM assets a WHERE a.location_id = location.id AND a.tenant_id = location.tenant_id)`;
+    } else if (sortField === 'provider') {
+      expression = (await textSortKey(repo.manager))(`COALESCE(location.provider, ${OPERATING_COMPANY_NAME_SQL})`);
     } else {
       const column = repo.metadata.findColumnWithPropertyName(sortField)!;
       const target = `location.${column.databaseName}`;
@@ -296,7 +302,7 @@ export class LocationsService {
     if (!onProvider) return undefined;
     const onCompany = compileAgFilterCondition(
       model,
-      { expression: '(SELECT c.name FROM companies c WHERE c.id = location.operating_company_id AND c.tenant_id = location.tenant_id)', dataType: 'string' },
+      { expression: OPERATING_COMPANY_NAME_SQL, dataType: 'string' },
       nextParam,
     );
     if (!onCompany) return Raw(() => onProvider.sql, onProvider.params);

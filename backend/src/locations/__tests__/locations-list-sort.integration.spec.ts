@@ -7,7 +7,7 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spe
 
 /**
  * The locations list sorts on the columns its screen shows: the reference by its number
- * (LOC-1 before LOC-10 before LOC-2) and the asset count. The rows and the ids the
+ * (LOC-2 before LOC-10) and the asset count. The rows and the ids the
  * navigation reads follow the same order, in both directions, whatever the creation dates say.
  */
 
