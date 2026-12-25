@@ -186,7 +186,7 @@ Les nouveaux articles peuvent démarrer de deux manières :
 
 Lorsque vous créez à partir d'un modèle, le contenu du modèle est copié dans le nouveau document. À partir de ce moment, le nouvel article est indépendant. Mettre à jour le modèle plus tard ne réécrit pas les documents existants.
 
-Un nouveau document s'ouvre avec son titre à saisir en haut de la page. Appuyez sur Entrée pour créer le document, ou sur Tab pour le créer et commencer à saisir son texte. Il s'ouvre en mode édition, avec l'éditeur, les boutons de l'en-tête et le panneau Propriétés disponibles. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la revue ou l'a ouvert en modification, dès qu'un autre document y fait référence, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document en mode édition, cliquez sur le titre pour le modifier. Le titre d'un document managé ne se modifie pas ici.
+Un nouveau document s'ouvre avec son titre à saisir en haut de la page. Appuyez sur Entrée ou sur Tab pour créer le document et commencer à saisir son texte. Le document s'ouvre prêt à écrire, avec la barre de mise en forme, les boutons de l'en-tête et le panneau Propriétés. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la revue ou a commencé à y écrire, dès qu'un autre document y fait référence, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document que vous pouvez modifier, cliquez sur le titre pour le modifier. Le titre d'un document managé ne se modifie pas ici.
 
 La page garde le texte au centre et les propriétés dans un panneau à droite : voir [La page d'un document](#la-page-dun-document).
 
@@ -207,7 +207,7 @@ Le statut n'est pas décoratif. Il indique aux lecteurs avec quel sérieux ils d
 | Statut | Signification | Conséquence pratique |
 |--------|---------------|----------------------|
 | **Brouillon** | Travail en cours | Convient à la rédaction et à l'itération interne |
-| **En revue** | Sous revue formelle | L'édition est bloquée pendant que le workflow est actif. Un document publié reste **Publié** pendant sa revue, avec **En revue** à côté |
+| **En revue** | Sous revue formelle | La modification est bloquée pendant que le workflow est actif. Un document publié reste **Publié** pendant sa revue, avec **En revue** à côté |
 | **Publié** | Approuvé pour usage normal | Meilleur choix pour le contenu sur lequel les gens doivent s'appuyer |
 | **Archivé** | Conservé pour archive | Souvent encore utile pour l'historique, pas pour les recommandations actives |
 | **Obsolète** | Remplacé ou plus valide | Les lecteurs ne devraient pas le suivre comme pratique actuelle |
@@ -216,26 +216,28 @@ Les agents IA ne lisent et ne citent que les documents publiés. Kad lit tous le
 
 Le module Connaissances permet la publication directe même sans workflow de revue formel. C'est utile pour le matériel à faible risque, mais cela signifie aussi que les équipes ont besoin de discipline sur le moment où la revue est optionnelle et celui où elle devrait être attendue.
 
-## Écriture, verrous et sauvegarde automatique
+## Écrire et enregistrer
 
-Le module Connaissances utilise un verrou d'édition pour qu'une seule personne édite activement un document à la fois.
+Cliquez dans le texte et écrivez. Le titre et les propriétés fonctionnent de la même façon : cliquez sur le titre, ou dans un champ du panneau Propriétés, et modifiez-le. Ouvrir un document, y cliquer, sélectionner ou copier son texte ne change rien.
 
-Comment ça fonctionne :
-- entrer en mode édition acquiert le verrou
-- les autres utilisateurs peuvent toujours ouvrir et lire l'article
-- ils ne peuvent pas modifier pendant que le verrou est détenu par quelqu'un d'autre
-- si le verrou expire ou est perdu, le mode édition s'arrête et doit être ré-entré
+- **L'enregistrement est automatique**, quelques secondes après la fin de la saisie. L'état s'affiche à droite de l'en-tête : **Enregistrement…**, **Enregistré** ou **Non enregistré**. Lorsqu'un enregistrement est refusé, la raison s'affiche sous le titre.
+- **Ctrl+S** (**Cmd+S** sur un Mac) enregistre tout de suite.
+- **Quand vous quittez la page**, ce qui est en attente est d'abord enregistré. Si cet enregistrement est refusé, la page reste ouverte et affiche la raison. Après le bouton Retour du navigateur, vous êtes déjà sur l'autre page : un message y nomme le document et donne la raison.
+- **Quand vous fermez la fenêtre** avec des modifications en attente, le navigateur vous demande de confirmer.
 
-Cela évite les écrasements silencieux, ce qui est excellent pour l'intégrité du document et moins excellent si deux personnes pensent toutes les deux avoir « juste un petit ajustement à faire ».
+Vous pouvez coller des images dans le texte ou les insérer depuis la barre de mise en forme. Elles sont conservées avec le document. Une image qui vient d'une adresse web est copiée dans le document : elle reste disponible si l'original disparaît.
 
-Pendant que vous éditez :
-- les modifications sont enregistrées automatiquement quelques secondes après que vous arrêtez de taper, tant que votre verrou est actif
-- **Terminé** enregistre ce qui reste en attente, libère le verrou et quitte le mode édition
-- Échap, hors d'un champ et hors du texte, fait de même, puis revient à la bibliothèque. Un lien du fil d'Ariane enregistre aussi d'abord, puis ouvre la liste
-- si un enregistrement est refusé, la page reste ouverte en mode édition et affiche la raison sous le titre
-- les autres actions restent dans l'en-tête, à côté de **Terminé** : **Partager**, **Importer**, **Exporter**, **Demander une revue** et **Publier**. Une action impossible à ce moment-là est absente ou grisée
+### Quand plusieurs personnes ouvrent le même document
 
-L'espace de travail prend également en charge le téléversement d'images en ligne dans la zone de contenu markdown, afin que les captures d'écran et diagrammes puissent vivre avec l'article plutôt que dans un dossier mystérieux sur le bureau de quelqu'un. Lorsque vous collez ou référencez une image depuis une URL externe, l'image est automatiquement importée et stockée dans le document afin qu'elle reste disponible même si l'URL d'origine devient hors ligne.
+Une seule personne écrit à la fois, et toutes les autres peuvent lire.
+
+- Le document vous est réservé à votre première modification. Il est rendu deux minutes après votre dernière modification, ou quand vous le quittez. Votre modification suivante le réserve de nouveau, sans rien à cliquer.
+- Pendant qu'une autre personne écrit, un message sous le titre indique qui. Le texte, le titre, les propriétés et les liens sont en lecture seule. La page consulte le document toutes les 10 secondes, affiche ce que cette personne a enregistré, et vous laisse écrire de nouveau une fois le document rendu.
+- Une page restée ouverte suit le document : un texte enregistré ou publié ailleurs s'affiche en moins de 10 secondes, ou dès que vous revenez à la fenêtre ou cliquez dans le texte. Un message près du texte le dit lorsque le texte où vous étiez a été remplacé. Si vous veniez de commencer à écrire, votre saisie est reprise dans le dernier texte, au même endroit. Quand ce passage a changé lui aussi, elle va à la fin du même paragraphe, ou du plus proche.
+
+### Documents archivés et obsolètes
+
+Le titre, le résumé et le texte d'un document archivé ou obsolète sont en lecture seule. Ses autres propriétés restent modifiables. Pour y écrire de nouveau, choisissez un autre statut.
 
 ## Texte publié et modifications non publiées
 
@@ -252,29 +254,32 @@ Tant que vous n'avez pas publié :
 - Les autres lisent le texte publié et ne voient pas **Modifications non publiées**. Les agents IA et les nouveaux documents créés à partir d'un modèle gardent aussi le texte publié.
 - Le reste change tout de suite pour tout le monde : dossier, type, classification, contributeurs et relations.
 
-**Publier** est présent en lecture comme en modification, dès qu'il y a quelque chose à publier : un document au statut **Brouillon**, ou des modifications non publiées. Kadratis enregistre d'abord ce qui est en attente, et vous pouvez continuer à écrire ensuite. En mode édition, choisir le statut **Publié** sur un tel document fait de même. **Publier** est absent tant que vous êtes en train de créer le document, pendant une revue, quand une autre personne modifie le document, et sur un document managé, archivé ou obsolète.
+**Publier** est présent dès qu'il y a quelque chose à publier : un document au statut **Brouillon**, ou des modifications non publiées. Kadratis enregistre d'abord ce qui est en attente, et vous pouvez continuer à écrire ensuite. Sur un document au statut **Brouillon**, choisir le statut **Publié** fait de même. **Publier** est absent tant que vous êtes en train de créer le document, pendant une revue, quand une autre personne écrit, et sur un document managé, archivé ou obsolète.
 
 **Revenir au texte publié**, sous le titre, retire les modifications non publiées après confirmation. Elles restent dans les sauvegardes automatiques de l'[onglet Historique](#onglet-historique).
 
 Si vous changez le statut alors qu'il y a des modifications non publiées :
 
 - **Brouillon** : les modifications non publiées deviennent le texte du document, et toute personne qui peut l'ouvrir les lit. Ce que vous écrivez ensuite se lit tout de suite, jusqu'à la publication suivante.
-- **Archivé** ou **Obsolète** : les lecteurs gardent le texte publié, et vos modifications restent non publiées. Pour les publier, choisissez le statut **Publié** en mode édition.
+- **Archivé** ou **Obsolète** : les lecteurs gardent le texte publié, et vos modifications restent non publiées. Pour les publier, choisissez le statut **Publié**.
+
+Kadratis vous demande de confirmer avant un statut qui montre ces modifications à tous les lecteurs.
 
 Un document managé n'a pas de modifications non publiées : ce que vous écrivez se lit tout de suite.
 
 ## Importer un document Word
 
-Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. **Importer** se trouve dans l'en-tête lorsque vous êtes en mode édition. Sur un nouveau document, l'action est disponible dès que le titre est saisi.
+Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. **Importer** se trouve dans l'en-tête lorsque vous pouvez écrire dans le document. Sur un nouveau document, l'action apparaît une fois le document créé.
 
 Comment ça fonctionne :
 
 - Choisissez **Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
 - Si l'article a déjà du contenu, une boîte de dialogue de confirmation demande si vous souhaitez le remplacer. Choisir **Continuer** écrase le markdown actuel avec le contenu importé.
 - Le contenu Word est converti en markdown et chargé dans l'éditeur. Les images intégrées dans le fichier Word sont extraites et stockées comme pièces jointes en ligne, vous n'avez donc pas à les téléverser à nouveau manuellement.
+- Ce que vous venez de saisir est enregistré d'abord, et le texte que l'import remplace est gardé en sauvegarde automatique.
 - Le contenu importé est enregistré automatiquement, comme toute autre modification.
 
-Si l'import rencontre un conflit de verrou (quelqu'un d'autre a acquis le verrou) ou un verrou expiré, le mode édition se termine et un message approprié est affiché. Ré-entrez en mode édition et réessayez.
+Si une autre personne écrit dans le document, l'import est refusé et un message sous le titre indique qui. Importez de nouveau le fichier une fois le document libre.
 
 Les avertissements d'import (par exemple, un formatage non pris en charge qui a été simplifié pendant la conversion) apparaissent brièvement comme une notification en bas de l'écran.
 
@@ -288,7 +293,7 @@ Les articles de la base de connaissances peuvent être exportés au format :
 - **DOCX**
 - **ODT**
 
-**Exporter** se trouve dans l'en-tête, en lecture comme en modification. L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
+**Exporter** se trouve dans l'en-tête. L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
 - un document doit circuler en dehors de Kadratis
 - un relecteur préfère le balisage au format Word
 - un instantané PDF stable est nécessaire pour le partage ou l'archivage
@@ -299,7 +304,7 @@ L'export ne remplace pas l'article en direct. La version dans la base de connais
 
 Si l'Assistant IA est activé dans votre Kadratis, vous pouvez lui demander de rédiger un article de connaissances pour vous depuis le chat. L'assistant prépare un aperçu que vous examinez avant que quoi que ce soit ne soit enregistré. Confirmer l'aperçu crée un véritable document de connaissances avec le contenu, le type, la lignée de modèle et toutes les relations que vous avez spécifiées, exactement comme si vous l'aviez écrit vous-même.
 
-Les documents générés suivent les mêmes règles de gouvernance que ceux écrits à la main : responsabilité, statut, historique des versions, verrous et workflow de revue s'appliquent tous.
+Les documents générés suivent les mêmes règles de gouvernance que ceux écrits à la main : responsabilité, statut, historique des versions et workflow de revue s'appliquent tous.
 
 Kad modifie aussi un document existant, une fois que vous avez approuvé son aperçu. Sur un document publié, un changement du titre, du résumé ou du texte va dans les modifications non publiées, et l'aperçu le dit. Demandez à Kad de publier le document quand il est prêt : un second aperçu montre ce que la publication change, et vous l'approuvez aussi. Il faut à Kad les droits qu'il vous faut sur la page. Il ne publie ni un document managé, ni un document en revue.
 
@@ -327,7 +332,7 @@ Le workflow de revue est optionnel mais délibéré :
 - la note de la dernière demande de modifications reste dans le panneau Propriétés, avec son auteur et sa date, jusqu'à la demande de revue suivante
 - la date de la dernière version approuvée reste dans le panneau Propriétés
 
-Pour lancer une revue, cliquez sur **Demander une revue** dans l'en-tête, en lecture ou en modification. Une fenêtre s'ouvre avec les relecteurs et les approbateurs du document :
+Pour lancer une revue, cliquez sur **Demander une revue** dans l'en-tête. Une fenêtre s'ouvre avec les relecteurs et les approbateurs du document :
 
 - Gardez les personnes que vous voulez solliciter, retirez les autres, ou ajoutez quelqu'un.
 - Une personne ajoutée rejoint le document dans ce rôle. Une personne retirée reste sur le document et n'est pas sollicitée.
@@ -344,47 +349,62 @@ Un document publié reste disponible pour ses lecteurs pendant sa revue. Son sta
 
 Conséquences importantes :
 - ce qui reste à enregistrer part avant la demande : si un enregistrement est refusé, la revue n'est pas demandée et la page affiche la raison
-- une revue ne peut pas être demandée pendant qu'une autre personne modifie le document
+- une revue ne peut pas être demandée pendant qu'une autre personne écrit dans le document
 - les documents archivés et obsolètes ne sont pas candidats à une nouvelle demande de revue
 - les documents managés (intégrés) n'utilisent pas le workflow de revue du module Connaissances
-- une fois que la revue commence, l'édition normale est désactivée jusqu'à la fin de la revue : toutes les personnes sollicitées ont approuvé, des modifications sont demandées, ou la revue est annulée
+- une fois que la revue commence, la modification est désactivée jusqu'à la fin de la revue : toutes les personnes sollicitées ont approuvé, des modifications sont demandées, ou la revue est annulée
 
 Cela rend la revue significative. Si les auteurs pouvaient continuer à modifier le contenu pendant l'approbation, le document approuvé serait une cible mouvante, ce qui est une excellente façon de créer des disputes et une mauvaise façon de créer de la documentation.
 
 ## La page d'un document
 
-L'en-tête reste en place pendant le défilement. À gauche, le fil d'Ariane donne la bibliothèque, les dossiers et la référence du document. Cliquez sur la bibliothèque ou sur un dossier pour y ouvrir la liste. À droite se trouvent les actions :
+L'en-tête reste en place pendant le défilement. Sur un téléphone, il défile avec la page. À gauche, le fil d'Ariane donne la bibliothèque, les dossiers et la référence du document. Cliquez sur la bibliothèque ou sur un dossier pour y ouvrir la liste. À droite se trouvent les actions :
 
-- **En lecture** : **Partager**, **Exporter**, **Demander une revue** lorsqu'une revue est possible, **Publier** lorsqu'il y a quelque chose à publier, et **Modifier**.
-- **En modification** : **Partager**, **Importer**, **Exporter**, **Demander une revue**, **Publier** et **Terminé**, aux mêmes conditions. **Demander une revue** et **Publier** sont absents tant que vous êtes en train de créer le document.
-- **Quand une autre personne modifie le document** : un message sous le titre indique qui tient le verrou et jusqu'à quand. **Réessayer le verrouillage** remplace **Modifier**.
-- **Quand vous ne pouvez pas modifier** : **Lecture seule** s'affiche à côté du titre, sans bouton **Modifier**. Sur un document managé, un message sous le titre en donne la raison.
+- **Quand vous pouvez écrire** : **Partager**, **Importer**, **Exporter**, **Demander une revue** lorsqu'une revue est possible, et **Publier** lorsqu'il y a quelque chose à publier.
+- **Pendant la création du document** : **Partager**, **Importer**, **Exporter**, **Annuler** et **Terminé**.
+- **Quand une autre personne écrit** : **Partager** et **Exporter**. Un message sous le titre indique qui écrit.
+- **Pendant une revue** : **Partager** et **Exporter**, ainsi que **Annuler la revue et modifier** pour les personnes qui peuvent modifier le document.
+- **Quand le document est archivé ou obsolète** : **Partager** et **Exporter**.
+- **Quand vous pouvez seulement lire** : **Partager** et **Exporter**. **Lecture seule** s'affiche à côté du titre. Sur un document managé, un message sous le titre donne la raison à la place.
 
 Sous le titre, une ligne donne la référence (cliquez dessus pour la copier), le statut, le numéro de la dernière version, le responsable et la date de la dernière mise à jour. **Intégré** signale un document managé, et **Validé** un document dont le texte actuel a été approuvé lors d'une revue. Lorsqu'il y a des modifications non publiées et que vous pouvez modifier le document, la ligne affiche aussi **Modifications non publiées** et **Revenir au texte publié**.
 
-La page comporte quatre onglets : **Document** (le texte), **Relations**, **Commentaires** et **Historique**. Vous pouvez changer d'onglet pendant que vous modifiez sans rien perdre. Sur un nouveau document, **Relations** et **Commentaires** s'ouvrent une fois le document créé.
+La page comporte quatre onglets : **Document** (le texte), **Relations**, **Commentaires** et **Historique**. Vous pouvez changer d'onglet pendant que vous écrivez sans rien perdre. Après avoir ouvert une fiche depuis **Relations**, le bouton Retour du navigateur ramène à cet onglet. Sur un nouveau document, **Relations** et **Commentaires** s'ouvrent une fois le document créé.
+
+### Texte, mise en forme et sommaire
+
+La barre de mise en forme se trouve au-dessus du texte dès que vous pouvez écrire, et reste visible pendant le défilement. Elle contient les styles, les listes, les liens, les emojis, les images, les tableaux, les blocs de code, les encadrés et les séparateurs. Le dernier bouton affiche le texte en source Markdown. Dans un bloc de code, la barre affiche le langage du code.
+
+Tapez `/` dans un paragraphe vide pour insérer un titre, une liste, un tableau, un encadré ou un bloc de code. Continuez à taper pour réduire la liste, choisissez avec les flèches et Entrée, ou appuyez sur Échap pour la fermer.
+
+Sur une page large, **Sommaire** liste les trois premiers niveaux de titre à gauche du texte, à partir de deux titres. Cliquez sur un titre pour y aller. Le titre que vous lisez est marqué.
+
+Au clavier :
+
+- **Tab** décale un élément de liste, et **Maj+Tab** le ramène. Dans un tableau, ces touches passent à la cellule suivante ou précédente. Dans un paragraphe ordinaire, elles ne font rien.
+- **Échap** sort du texte et va au premier bouton de l'en-tête. **Tab** passe ensuite aux boutons suivants. Appuyez de nouveau sur **Échap** pour revenir à la liste.
 
 ### Panneau Propriétés
 
 Le panneau de droite s'ouvre et se ferme avec son onglet vertical **Propriétés**, ou avec la touche P quand le curseur est hors d'un champ. Kadratis retient votre choix. Faites glisser le bord gauche du panneau pour changer sa largeur.
 
-Les propriétés se lisent comme de simples valeurs. Pour les changer, cliquez sur **Modifier** : le verrou les protège comme il protège le texte.
+Pour changer une propriété, cliquez dans son champ. Chaque changement s'enregistre tout seul. Si vous pouvez seulement lire, les propriétés s'affichent comme de simples valeurs.
 
 - **Statut, Type et Dossier**
 - **Classification** : les catégories et les flux du schéma de classification de votre organisation. Un document peut en avoir plusieurs.
 - **Basé sur le modèle** : le modèle s'affiche seulement si le document en est issu, avec un lien vers lui.
 - **Responsable et Résumé**
-- **Auteurs, Relecteurs et Approbateurs** : en lecture, un rôle que personne ne tient est masqué.
+- **Auteurs, Relecteurs et Approbateurs** : si vous pouvez seulement les lire, un rôle que personne ne tient est masqué.
 - **Workflow** : pendant une revue, qui l'a demandée et quand, l'avancement de chaque étape, les décisions et leurs notes. Après une demande de modifications, la note reste ici avec son auteur et sa date, jusqu'à la demande de revue suivante. Après une revue sans approbateur, **Revue terminée** et les avis restent de la même façon. Viennent ensuite la date de la dernière version approuvée et l'activité récente. Cette partie s'affiche seulement pendant une revue, après une demande de modifications ou une revue terminée, ou une fois qu'une version a été approuvée.
 - **Version** : les trois dernières versions, avec leur numéro, leur date et leur note. **Historique** ouvre la liste complète dans l'onglet Historique. Cette partie est absente quand le document n'a aucune version.
 
-Sur un document managé, la fiche source contrôle le statut, le type, le dossier et le modèle : ils restent en lecture seule pendant que vous modifiez.
+Sur un document managé, la fiche source contrôle le statut, le type, le dossier et le modèle : ils sont ici en lecture seule.
 
 ### Onglet Relations
 
 L'onglet Relations montre les fiches liées au document, par type : applications, actifs, projets, demandes, tâches et incidents. Cliquez sur une fiche pour l'ouvrir.
 
-Pour changer les liens, cliquez sur **Modifier** : chaque type de fiche a alors son propre champ de recherche. Sur un document managé, la fiche source contrôle les liens et ils restent en lecture seule.
+Pour lier une fiche, cliquez sur **Ajouter** à côté de son type, puis cherchez la fiche et choisissez-la. Pour retirer un lien, pointez la ligne et cliquez sur l'icône à son extrémité : la fiche elle-même reste. Les deux s'enregistrent tout de suite. Sur un document managé, la fiche source contrôle les liens et ils sont en lecture seule.
 
 Vous voyez seulement les types de fiche que vous pouvez lire. L'onglet est absent si vous ne pouvez en lire aucun.
 
@@ -392,7 +412,7 @@ Vous voyez seulement les types de fiche que vous pouvez lire. L'onglet est absen
 
 L'onglet Commentaires affiche ce que chacun a écrit sur le document : les commentaires, et les notes laissées avec une décision de revue. Les versions et les modifications sont dans l'onglet Historique. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article. Sur un document publié, ces notes ne s'affichent que pour les personnes qui peuvent le modifier et pour celles dont la décision est attendue.
 
-Vous pouvez commenter sans passer en mode édition, tant que vous avez le droit de modifier le document et que personne d'autre ne le modifie.
+Vous pouvez commenter tant que vous avez le droit de modifier le document et que personne d'autre n'y écrit.
 
 ### Onglet Historique
 
@@ -406,15 +426,16 @@ La première version est le document tel qu'il a été créé. Chaque publicatio
 
 Kadratis fait une sauvegarde automatique :
 
-- avant le premier changement du texte, chaque fois qu'une personne modifie le document. Quand vous revenez à votre propre texte moins de dix minutes après une sauvegarde automatique, celle-ci suffit
+- avant le premier changement du texte, chaque fois qu'une personne commence à écrire dans le document. Quand vous revenez à votre propre texte moins de dix minutes après une sauvegarde automatique, celle-ci suffit
 - avant la restauration d'une version ou d'une sauvegarde automatique
+- avant l'import d'un document Word
 - quand une revue est demandée
 - quand vous revenez au texte publié
 - quand une publication remplace un texte qu'aucune version ne contient
 
 Un texte déjà contenu dans la dernière version ou la dernière sauvegarde automatique n'est pas sauvegardé de nouveau. Kadratis garde les 20 sauvegardes automatiques les plus récentes d'un document.
 
-En mode édition, **Restaurer** remet le titre, le résumé et le texte d'une version ou d'une sauvegarde automatique. Le texte remplacé est gardé en sauvegarde automatique. Sur un document publié, ce que vous restaurez va dans les modifications non publiées : cliquez sur **Publier** pour en faire le texte publié. Sur un document qui n'est pas publié et n'a pas de modifications non publiées, il devient la dernière version. Sur un document managé, il devient aussi la dernière version, sans sauvegarde automatique.
+**Restaurer** remet le titre, le résumé et le texte d'une version ou d'une sauvegarde automatique. Le texte remplacé est gardé en sauvegarde automatique. Sur un document publié, ce que vous restaurez va dans les modifications non publiées : cliquez sur **Publier** pour en faire le texte publié. Sur un document qui n'est pas publié et n'a pas de modifications non publiées, il devient la dernière version. Sur un document managé, il devient aussi la dernière version, sans sauvegarde automatique. **Restaurer** est absent quand vous pouvez seulement lire le texte : pendant une revue, quand une autre personne écrit, et sur un document archivé ou obsolète.
 
 ## Relations et contexte multi-espaces de travail
 

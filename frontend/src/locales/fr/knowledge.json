@@ -244,8 +244,7 @@
         "requests": "Demandes",
         "tasks": "Tâches",
         "incidents": "Incidents"
-      },
-      "search": "Rechercher {{value}}"
+      }
     },
     "sections": {
       "changes": "Modifications",
@@ -286,6 +285,7 @@
       "automatic": {
         "title": "Sauvegardes automatiques",
         "beforeEditing": "Avant modification",
+        "beforeImport": "Avant un import",
         "beforeRestore": "Avant une restauration",
         "draftDiscarded": "Modifications non publiées retirées",
         "replacedByDraft": "Texte publié remplacé",
@@ -423,10 +423,7 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Annuler la revue et modifier",
-      "done": "Terminé",
-      "edit": "Modifier",
       "requestReview": "Demander une revue",
-      "retryLock": "Réessayer le verrouillage",
       "backToPublished": "Revenir au texte publié",
       "publish": "Publier"
     },
@@ -438,17 +435,12 @@
       "titlePlaceholder": "Titre du document"
     },
     "messages": {
-      "acquireLockBeforeImport": "Obtenez un verrou d'édition avant d'importer un document.",
-      "acquireLockFailed": "Impossible d'obtenir le verrou.",
       "approveWorkflowFailed": "Échec de l'approbation du workflow.",
       "cancelReviewFailed": "Échec de l'annulation de la revue.",
       "clickToCopyReference": "Cliquer pour copier la référence",
-      "importAvailableAfterCreate": "L'importation de document est disponible après la création du document.",
       "importFailed": "Échec de l'importation du document.",
       "inReview": "Ce document est en revue. La modification est désactivée jusqu'à ce que le workflow soit approuvé, que des modifications soient demandées ou que la revue soit annulée.",
-      "lockExpired": "Le verrouillage d'édition a expiré. Repassez en mode édition pour continuer.",
-      "lockUntil": " jusqu'au {{value}}",
-      "lockedByUser": "Cet article est verrouillé par {{user}}{{until}}. Vous pouvez le lire tant que le verrou est actif.",
+      "lockedByUser": "{{user}} est en train de modifier ce document.",
       "managedReadOnly": "Ce document est géré par un autre élément. Son édition suit le statut et les droits de cet élément.",
       "noDestinationLibrary": "Aucune bibliothèque de destination disponible.",
       "requestChangesFailed": "Échec de la demande de modifications.",
@@ -457,15 +449,20 @@
       "saveContributorsFailed": "Échec de l'enregistrement des contributeurs.",
       "saveFailed": "Échec de l'enregistrement du document.",
       "saveRelationsFailed": "Échec de l'enregistrement des relations.",
-      "selectOwnerBeforeSaving": "Sélectionnez un responsable avant d'enregistrer les contributeurs.",
       "backToPublishedConfirm": "Les modifications non publiées seront retirées du document. Elles restent dans l'historique, sous Sauvegardes automatiques.",
       "backToPublishedDone": "Le document est revenu à son texte publié.",
       "backToPublishedFailed": "Échec du retour au texte publié.",
       "publishFailed": "Échec de la publication du document.",
-      "textChangedBeforeDecision": "Le texte a changé depuis que vous l'avez ouvert. Relisez-le avant de décider."
+      "textChangedBeforeDecision": "Le texte a changé depuis que vous l'avez ouvert. Relisez-le avant de décider.",
+      "showChangesTitle": "Rendre visibles les modifications non publiées ?",
+      "showChangesConfirm": "Avec ce statut, toutes les personnes qui peuvent lire le document verront ses modifications non publiées.",
+      "showChangesAction": "Changer le statut",
+      "changedWhileWriting": "Ce document a changé ailleurs, et vos dernières modifications ne sont pas enregistrées. Copiez-les, rechargez la page, puis ajoutez-les de nouveau.",
+      "textRefreshed": "Ce document a changé depuis que vous l'avez ouvert. La page affiche maintenant son dernier texte.",
+      "textMerged": "Ce document a changé depuis que vous l'avez ouvert. La page affiche son dernier texte, avec ce que vous venez de saisir.",
+      "leftUnsaved": "Les dernières modifications de {{document}} n'ont pas été enregistrées. {{reason}}"
     },
     "values": {
-      "anotherUser": "un autre utilisateur",
       "integrated": "Intégré",
       "ownerLabel": "Responsable : {{value}}",
       "untitled": "Document sans titre",

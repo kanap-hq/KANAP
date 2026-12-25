@@ -1480,6 +1480,7 @@
   "markdownEditor": {
     "insertEmoji": "Insertar emoji",
     "blockStyle": "Estilo de bloque",
+    "outline": "Índice",
     "placeholder": "Empiece a escribir…",
     "mdx": {
       "admonitions": {

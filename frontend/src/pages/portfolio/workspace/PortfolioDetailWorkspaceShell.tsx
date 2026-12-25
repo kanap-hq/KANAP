@@ -43,7 +43,9 @@ type PortfolioDetailWorkspaceShellProps = {
   /**
    * The document page: this breadcrumb takes the place of the way back in the top bar, the actions
    * sit at its right, and that bar alone stays in place. The title, metadata, notices and tabs
-   * scroll with the content, centred on `PAGE_MAX_WIDTH`, and the panel starts under the bar.
+   * scroll with the content, centred on `PAGE_MAX_WIDTH`, and the panel starts under the bar. On a
+   * phone the bar scrolls too, as the header of the other records.
+   * `--page-sticky-top` is the `top` of what stays in place in the content.
    */
   breadcrumb?: React.ReactNode;
   canEditTitle?: boolean;
@@ -141,6 +143,11 @@ const TOPBAR_LINE_HEIGHT = 30;
 const PAGE_TOPBAR_HEIGHT = 48;
 /** The widest the document page (`breadcrumb`) draws its title, tabs and content. */
 const PAGE_MAX_WIDTH = 1100;
+
+/** The padding of the app scroller (`p: 2` in Layout), where a sticky box stops. */
+const PAGE_SCROLLER_PADDING = 16;
+/** The padding above the content column, for the same reason. */
+const CONTENT_PADDING_TOP = 8;
 
 /** The width of the "Properties" handle on the drawer's left edge. */
 const DRAWER_HANDLE_WIDTH = 26;
@@ -571,17 +578,16 @@ export default function PortfolioDetailWorkspaceShell({
       ref={rootRef}
       data-workspace-shell=""
       sx={{
-        // Below md the page itself scrolls: the root grows with it, so the bar stays in view to its end.
-        ...(isPage && isMobile ? { minHeight: '100%' } : { height: '100%' }),
+        height: '100%',
+        // A sticky box stops at the padding of its scroller, the page itself below md: it is taken back.
+        ...(isPage ? { '--page-sticky-top': `-${isMobile ? PAGE_SCROLLER_PADDING : CONTENT_PADDING_TOP}px` } : {}),
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
       }}
       onKeyDownCapture={(event) => followCreationFields(event, titleOnTab)}
     >
-      {/* A sticky box stops at the scroller's padding (`p: 2` in Layout): it is taken back, so nothing
-          scrolls in view above the bar. */}
-      <Box sx={{ flexShrink: 0, minWidth: 0, ...(isPage && isMobile ? { position: 'sticky', top: theme.spacing(-2), zIndex: 3, bgcolor: 'background.default' } : {}) }}>
+      <Box sx={{ flexShrink: 0, minWidth: 0 }}>
         <Box
           component="header"
           sx={(theme) => ({
@@ -684,7 +690,7 @@ export default function PortfolioDetailWorkspaceShell({
             minWidth: 0,
             overflow: isMobile ? 'visible' : 'auto',
             outline: 'none',
-            pt: '8px',
+            pt: `${CONTENT_PADDING_TOP}px`,
             pl: isCompact ? 2 : 3,
             pr: isCompact ? 2 : (isMobile || !hasProperties ? 3 : '29px'),
             pb: 3,

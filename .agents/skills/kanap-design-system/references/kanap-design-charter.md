@@ -150,6 +150,8 @@ fontFamily: {
 
 Only two weights: **400 (regular)** and **500 (medium)**. Never use 600, 700, or higher — they look heavy against the rest of the UI.
 
+**Sanctioned exception: the text of a document.** In the text of a document page (`MarkdownEditor` `page`), bold and third-level headings are 600: at 14px, 500 does not stand out from the lines around it. The page's own title, labels and buttons keep 400 and 500.
+
 ### Type scale
 
 | Element | Size | Weight | Color | Notes |
@@ -562,6 +564,14 @@ Rich text editors can hide their toolbar at rest and reveal it on focus:
 
 Use the `MarkdownEditor` `surface` prop, which adds the `kanap-mdx-surface` class, for description-like long-form editors. The surface remains visible at rest; only the toolbar may toggle.
 
+**Sanctioned exception: the document page (`MarkdownEditor` `page` prop).** The text is the main content of the page, so its editor is a sheet:
+
+- **Toolbar**: always visible as soon as the text may be changed, so nothing moves at the first click. It sticks under the top bar while the page scrolls (`--page-sticky-top`), shows every tool without a "…" menu, and wraps to a second line when room is short. A reader gets no toolbar.
+- **Sheet**: the text takes its own height and the page alone scrolls. Lines stop at 860px; tables, code and images use the full width.
+- **Outline**: 184px on the left of the sheet, from two headings on (levels 1 to 3), sticky, with the heading being read marked in teal. It goes when the text would have less than 600px.
+
+Every other editor keeps the toolbar hidden until focus. Style: `frontend/src/components/markdownEditorPageStyle.ts`.
+
 ### Long-form text surfaces
 
 Long-form readable/editable text must sit on a defined surface so it is clearly separated from the page background in both light and dark mode.
@@ -846,7 +856,7 @@ All fields inside groups use the PropertyRow pattern. All Selects use `drawerSel
 
 **Document page mode of the shell (`breadcrumb` prop).** `PortfolioDetailWorkspaceShell` draws a document page when it receives `breadcrumb`:
 
-- The top bar (48px on one line) holds the breadcrumb on the left, in place of the back link, and the actions on the right, as buttons. When room is short, the breadcrumb is cut before the actions wrap. The bar alone stays in place.
+- The top bar (48px on one line) holds the breadcrumb on the left, in place of the back link, and the actions on the right, as buttons. When room is short, the breadcrumb is cut before the actions wrap. The bar alone stays in place; on a phone it scrolls with the page, and only the toolbar of the text sticks.
 - The title, metadata, notices and tabs scroll with the content, centered on 1,100px at most.
 - The properties panel and its vertical tab start under the bar. P, the panel width, Escape and the phone layout are those of every record page.
 
@@ -1053,9 +1063,9 @@ Most form fields save on every change, optimistically update the UI, and show a 
     Preserve the themed tooltip for rich content and delegated interactions in dense diagrams.
     A native HTML `title` bypasses the theme. Check hover, focus and Escape in both themes.
 15. **No save buttons for in-place editing.** All existing-entity workspace fields auto-save by default, including drawer fields, metadata controls, relations, linked URLs, and child-tab detail panels. Selects/dates/autocompletes/toggles save on change; titles save on blur; short text saves on blur or short debounce; long-form text saves on debounce. Ctrl+S may flush pending autosave, but it must not be required. Create forms, dialogs, composers, imports, and uploads still have explicit submit buttons.
-16. **No permanent toolbars** on rich text editors. Hide them, reveal on focus.
+16. **No permanent toolbars** on rich text editors. Hide them, reveal on focus. The text of a document page is the exception (Rich text editors).
 17. **No auto-focus on form inputs at page load.** Let users orient themselves first. The one exception is a record the person has just created: the cursor goes to its description, else to the first field they may change (Record creation, `SKILL.md`).
-18. **No font weights other than 400 and 500.** No 600, 700, or bold.
+18. **No font weights other than 400 and 500.** No 600, 700, or bold. The text of a document page is the exception (Font weights).
 19. **No more than 2 color ramps** in a single component (gray + one accent max).
 20. **No `MuiDrawer`** for contained side panels. Build a custom flex layout.
 21. **No inlined sx props** that should be shared constants.
@@ -1099,7 +1109,7 @@ Before merging any new UI component, verify:
 - [ ] Uses theme tokens (`kanap.*`) instead of hardcoded colors
 - [ ] No `FormControl` or `InputLabel` on any form field
 - [ ] No `cursor: help`, no permanent disabled buttons
-- [ ] Font weights are only 400 or 500
+- [ ] Font weights are only 400 or 500 (600 in the text of a document page only)
 - [ ] Sentence case throughout
 - [ ] All technical IDs in monospace font
 - [ ] Workspace title/list references use display references, not UUID fragments

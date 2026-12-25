@@ -2,19 +2,20 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
 import { resetCreationStore } from '../../components/workspace/creation/creationStore';
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import api from '../../api';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
 
 // Creation at the title (lot V4): the title committed on the new page creates the document with
-// what the former Save sent, takes its lock and moves to it in edit mode; "Cancel" deletes it
-// while the person stays, "Create" saves what is pending, releases the lock and closes it.
+// what the former Save sent and moves to it, ready to write; "Cancel" deletes it while the person
+// stays, "Done" saves what is pending and closes it.
 
 const translation = {
   t: (key: string, opts?: unknown) => {
@@ -92,6 +93,7 @@ function renderPage(
     if (url === '/knowledge-types') return { data: TYPES } as never;
     if (url === '/knowledge/tpl-1') return { data: TEMPLATE } as never;
     if (url === '/knowledge/DOC-9' || url === '/knowledge/doc-new') return { data: detail } as never;
+    if (url === '/knowledge/DOC-9/state') return { data: stateOf(detail) } as never;
     if (url === '/knowledge/doc-new/creation') return { data: { changes } } as never;
     return { data: [] } as never;
   });
@@ -138,6 +140,12 @@ async function createRunbook() {
 }
 
 describe('Document creation at the title', () => {
+  // The page gives its lock back as it goes: not in the next test.
+  afterEach(async () => {
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -157,7 +165,6 @@ describe('Document creation at the title', () => {
     expect(screen.getByRole('button', { name: 'common:buttons.create' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'common:buttons.save' })).toBeNull();
-    expect(screen.queryByText('workspace.actions.done')).toBeNull();
 
     // The editor and the properties, out of reach; the document's own tabs have nothing to show yet.
     const previews = await screen.findAllByTestId('creation-preview');
@@ -175,7 +182,7 @@ describe('Document creation at the title', () => {
     expect(mocked.patch).not.toHaveBeenCalled();
   });
 
-  it('creates the document with the former payload, locks it and opens it in edit mode', async () => {
+  it('creates the document with the former payload and opens it ready to write, without its lock', async () => {
     renderPage(['/knowledge/new?library=runbooks&project_id=prj-1&folder_id=folder-1']);
     await commitTitle();
     await waitFor(() => expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0'));
@@ -191,17 +198,15 @@ describe('Document creation at the title', () => {
       relations: { applications: [], assets: [], projects: ['prj-1'], requests: [], tasks: [], incidents: [] },
       owner_user_id: 'user-1',
     });
-    expect(mocked.post).toHaveBeenCalledWith('/knowledge/doc-new/locks');
     expect(await screen.findByRole('button', { name: TITLE })).toHaveTextContent('Cheese cellar runbook');
     expect(screen.queryByTestId('creation-preview')).toBeNull();
     expect(screen.getByTestId('document-properties')).toHaveTextContent('live');
     expect(screen.getByLabelText('Document body')).toBeTruthy();
-    // Create and Cancel; neither Done, Edit, Publish nor Request review.
+    // Done and Cancel; neither Publish nor Request review.
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
-    expect(screen.queryByText('workspace.actions.done')).toBeNull();
-    expect(screen.queryByText('workspace.actions.edit')).toBeNull();
     expect(screen.queryByText('workspace.actions.publish')).toBeNull();
     expect(screen.queryByText('workspace.actions.requestReview')).toBeNull();
+    expect(mocked.post.mock.calls.filter(([url]) => String(url).endsWith('/locks'))).toEqual([]);
   });
 
   it('creates from a template with its content and type', async () => {
@@ -256,14 +261,24 @@ describe('Document creation at the title', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(mocked.delete).not.toHaveBeenCalledWith('/knowledge/doc-new/creation', expect.anything());
     expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0');
+
+    // Deleted: its lock goes with it.
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.cancel' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common:buttons.delete' }));
+    await waitFor(() => expect(location()).not.toContain('DOC-9'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mocked.delete.mock.calls.map(([url]) => url)).toEqual(['/knowledge/doc-new/creation']);
   });
 
   it('keeps the document on Done, releases its lock and goes back where the creation started', async () => {
     renderPage(['/start']);
     fireEvent.click(await screen.findByRole('button', { name: 'new document' }));
     await createRunbook();
+    fireEvent.change(await screen.findByLabelText('Document body'), { target: { value: 'Heat the sugar' } });
     fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.done' }));
     await waitFor(() => expect(location()).toBe('/start'));
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalled());
     expect(mocked.delete).toHaveBeenCalledWith('/knowledge/DOC-9/locks', { headers: { 'X-Lock-Token': 'lock-1' } });
     expect(mocked.delete).not.toHaveBeenCalledWith('/knowledge/doc-new/creation', expect.anything());
     expect(mocked.post.mock.calls.filter(([url]) => url === '/knowledge')).toHaveLength(1);
@@ -284,16 +299,12 @@ describe('Document creation at the title', () => {
     expect(mocked.post.mock.calls.filter(([url]) => url === '/knowledge')).toHaveLength(1);
   });
 
-  it('offers to write the new document again once its lock has expired', async () => {
+  it('saves the new document on Done although its lock has expired', async () => {
     renderPage(['/start']);
     fireEvent.click(await screen.findByRole('button', { name: 'new document' }));
     await createRunbook();
     fireEvent.change(await screen.findByLabelText('Document body'), { target: { value: 'Heat the sugar' } });
     mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
-    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
-    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'workspace.actions.edit' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
     await waitFor(() => expect(location()).toBe('/start'));
     expect(mocked.patch.mock.calls[1][1]).toEqual(expect.objectContaining({ content_markdown: 'Heat the sugar' }));

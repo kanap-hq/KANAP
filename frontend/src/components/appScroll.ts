@@ -12,6 +12,11 @@
 export const PRIMARY_SCROLL_ATTR = 'data-primary-scroll';
 const PRIMARY_SCROLL_SELECTOR = `[${PRIMARY_SCROLL_ATTR}]`;
 
+/** The box that scrolls `element` with its page: the content column of a workspace, or the whole page. */
+export function pageScrollerOf(element: Element): Element {
+  return element.closest(`${PRIMARY_SCROLL_SELECTOR}, .kanap-app-scroll`) ?? document.documentElement;
+}
+
 const OVERLAY_SELECTOR = '[role="dialog"], [role="presentation"], [role="menu"], [role="listbox"], [role="tooltip"]';
 
 function isEditable(el: Element): boolean {

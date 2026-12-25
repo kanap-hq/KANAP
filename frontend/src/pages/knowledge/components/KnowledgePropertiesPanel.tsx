@@ -11,6 +11,7 @@ import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx, longFormSurfaceFieldSx } from '../../../theme/formSx';
 import { knowledgeFolderName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import DocumentStatus from './DocumentStatus';
+import { isTextClosed } from '../documentRead';
 import { flattenFolders } from './folderTree';
 import KnowledgePeopleField, { meFirst, PersonOption } from './KnowledgePeopleField';
 import KnowledgeReviewGroup, { completedReview, type ReviewDecision } from './KnowledgeReviewGroup';
@@ -50,7 +51,7 @@ type Props = {
   form: PropertiesForm;
   onChange: (field: string, value: any) => void;
   isCreate: boolean;
-  /** The fields may be changed: the person holds the document's lock. Otherwise they read as values. */
+  /** The person may write the document as it stands. Otherwise its properties read as values. */
   canEdit: boolean;
   libraryId: string | null;
   currentUserId: string | null;
@@ -64,7 +65,7 @@ type Props = {
   onOpenHistory: () => void;
   activities: any[];
   decision: ReviewDecision;
-  /** A link of the panel leaves the page: the page saves first when the document is being written. */
+  /** A link of the panel leaves the page: the page saves what is pending first. */
   onFollowLink: (event: React.MouseEvent, to: string) => void;
 };
 
@@ -375,7 +376,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           </PropertyRow>
         )}
         <PropertyRow label={t('sidebar.fields.summary')}>
-          {canEdit ? (
+          {canEdit && !isTextClosed(form.status) ? (
             <TextField
               variant="standard"
               value={form.summary || ''}

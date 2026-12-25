@@ -147,6 +147,83 @@ async function testWhoReadsTheDraft(t: DraftTenant) {
   assert.equal(exported, 'Published body');
 }
 
+/** The light reading of an open page: what it says to each person, and that it says nothing of a draft to a reader. */
+async function testStateOfAnOpenPage(t: DraftTenant) {
+  assert.deepEqual(
+    Reflect.getMetadata(REQUIRE_LEVEL_KEY, (KnowledgeController.prototype as any).getState),
+    { resource: 'knowledge', level: 'reader' },
+  );
+  const state = (id: string, person: Person, of = t) => request(of.tenantId, ({ knowledge, manager }) => (
+    knowledge.getState(id, { manager, userId: of.people[person] })
+  ));
+  const doc = await createDocument(t);
+  const without = await state(doc.id, 'reader');
+  assert.deepEqual(without, { revision: doc.revision, draft_revision: null, edit_lock: null });
+
+  const { draft } = await session(t, doc.id, 'writer', { content_markdown: 'Secret draft' });
+  assert.deepEqual(await state(doc.id, 'reader'), without, 'a reader is told nothing of a draft');
+  assert.deepEqual(await state(`DOC-${doc.item_number}`, 'colleague'), { ...without, draft_revision: draft.revision });
+
+  const { lock_token: token } = await request(t.tenantId, ({ knowledge, manager }) => knowledge.acquireLock(doc.id, t.people.writer, { manager }));
+  const { edit_lock: lock } = await state(doc.id, 'colleague');
+  assert.equal(lock?.holder_user_id, t.people.writer);
+  assert.equal(lock?.holder_name, 'Writer Tester');
+  assert.deepEqual(lock, (await read(t, doc.id, 'colleague')).edit_lock, 'the lock as the document gives it');
+  await request(t.tenantId, ({ knowledge, manager }) => knowledge.releaseLock(doc.id, t.people.writer, token, { manager }));
+
+  // The reviewer of the review in progress reads the draft; the other readers learn nothing of either.
+  await request(t.tenantId, ({ workflows, manager }) => workflows.requestWorkflowReview(
+    doc.id, { revision: doc.revision, draft_revision: draft.revision, reviewer_ids: [t.people.reviewer] }, t.people.writer, null, { manager },
+  ));
+  assert.equal((await state(doc.id, 'reviewer')).draft_revision, draft.revision);
+  assert.deepEqual(await state(doc.id, 'approver'), without);
+  assert.deepEqual(Object.keys(await state(doc.id, 'approver')), Object.keys(without));
+  await request(t.tenantId, ({ workflows, manager }) => workflows.cancelWorkflowReview(doc.id, t.people.writer, null, { manager }));
+  assert.equal((await state(doc.id, 'reviewer')).draft_revision, null, 'nor the reviewer once the review is over');
+
+  const published = await publish(t, doc.id);
+  assert.deepEqual(await state(doc.id, 'reader'), { ...without, revision: published.revision });
+
+  // The access of `get`: another tenant, and a library closed to the person.
+  const other = await seedDraftTenant();
+  try {
+    await refused(state(doc.id, 'writer', other), 404, 'another tenant finds no document');
+  } finally {
+    await dropDraftTenant(other.tenantId);
+  }
+  await request(t.tenantId, ({ manager }) => manager.query(
+    `UPDATE document_libraries SET access_mode = 'restricted' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, t.libraryId],
+  ));
+  try {
+    const status = (error: any) => error.getStatus();
+    const refusal = await read(t, doc.id, 'reader').then(() => null, status);
+    assert.ok([403, 404].includes(refusal), 'a closed library is read by its members only');
+    assert.equal(await state(doc.id, 'reader').then(() => null, status), refusal, 'refused as the document is');
+  } finally {
+    await request(t.tenantId, ({ manager }) => manager.query(
+      `UPDATE document_libraries SET access_mode = 'default' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, t.libraryId],
+    ));
+  }
+}
+
+/** A text that comes whole in place of another (an import) leaves the one before in the automatic versions. */
+async function testAnImportKeepsTheTextBefore(t: DraftTenant) {
+  for (const status of ['draft', 'published']) {
+    const doc = await createDocument(t, { status });
+    const saved = await session(
+      t, doc.id, 'writer', { content_markdown: 'Typed' }, { content_markdown: 'Typed, then more' },
+      { content_markdown: 'Imported', replaces_text: true }, { content_markdown: 'Imported, then more' },
+    );
+    assert.equal((saved.draft ?? saved).content_markdown, 'Imported, then more');
+    const automatic = (await versions(t, doc.id)).filter((version) => version.version_number === null);
+    assert.deepEqual(automatic.map((version) => [version.content_markdown, version.change_note]), [['Typed, then more', 'Before import']], status);
+    assert.equal(saved.current_version_number, 1, 'no numbered version');
+  }
+  const doc = await createDocument(t);
+  await session(t, doc.id, 'writer', { content_markdown: 'Published body', replaces_text: true });
+  assert.equal((await versions(t, doc.id)).length, 1, 'the same text replaces nothing');
+}
+
 async function testAnotherTenantReadsNothing(t: DraftTenant) {
   const doc = await createDocument(t);
   await session(t, doc.id, 'writer', { content_markdown: 'Tenant secret' });
@@ -760,7 +837,7 @@ async function run() {
   try {
     testRouteLevels();
     for (const test of [
-      testTextGoesToTheDraft, testDraftConflicts, testWhoReadsTheDraft, testAnotherTenantReadsNothing, testPublish,
+      testTextGoesToTheDraft, testDraftConflicts, testWhoReadsTheDraft, testStateOfAnOpenPage, testAnImportKeepsTheTextBefore, testAnotherTenantReadsNothing, testPublish,
       testLeavingPublished, testDiscard, testAutomaticVersions, testRestore, testReviewOfChosenPeople,
       testReviewOfAPublishedDocument, testReviewWithoutApprover, testReviewOfAnArchivedDraft, testReviewEmails,
       testDecisionOnTheTextRead, testNoManualVersionBesideADraft, testAutomaticVersionsOfSeveralPeople, testConcurrency, testRowOrder, testImagesOfTheDraft,

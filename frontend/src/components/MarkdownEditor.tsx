@@ -62,10 +62,16 @@ import {
   shouldHandleRichClipboardImport,
 } from '../lib/richClipboardMarkdown';
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
+import { mayChangeText, PERSON_EVENTS, sameButOwnLinks } from './markdownEditorChanges';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import { listTabPlugin } from './markdownEditorListTab';
+import { outlinePlugin } from './markdownEditorOutline';
+import { arrowIntoBlockPlugin, leaveTextPlugin, MarkdownEditorPageFrame, nestedTypingPlugin, PageTools, typedTextPlugin } from './markdownEditorPage';
+import { pageEditorSx } from './markdownEditorPageStyle';
+import { slashMenuPlugin } from './markdownEditorSlashMenu';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
+import { MONO_FONT_FAMILY } from '../config/ThemeContext';
 import { markdownEditorTranslation } from './markdownEditorTranslation';
 
 interface MarkdownEditorProps {
@@ -78,7 +84,6 @@ interface MarkdownEditorProps {
    *  focus (via :focus-within), then expands to minRows/maxRows. Lets a read-mode
    *  description stay compact and reveal more of the page below it. */
   collapsedRows?: number;
-  fillHeight?: boolean;
   disabled?: boolean;
   focusNonce?: number;
   refreshNonce?: number;
@@ -96,6 +101,13 @@ interface MarkdownEditorProps {
   onModEnter?: () => void;
   /** Called when Ctrl+S or Cmd+S is pressed inside the editor. */
   onModSave?: () => void;
+  /** The text of a document: it takes its own height in the page, which scrolls it, with its tools
+   *  always in view above it, its outline beside it and "/" to insert a block. */
+  page?: boolean;
+  /** With `page`, Escape in the text gives the keyboard back to the page through this. */
+  onLeaveText?: () => void;
+  /** With `page`, called as a person types in a cell or in a note; `giveNestedText` hands that text to `onChange`. */
+  onTyping?: () => void;
 }
 
 // Each emoji with the key of its name in `common:markdownEditor.emoji`.
@@ -324,7 +336,7 @@ function insertTypedText(editor: LexicalEditor, text: string): void {
   });
 }
 
-const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<LexicalEditor | null> }>({
+const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<LexicalEditor | null>; onTypedText: () => void }>({
   init(realm, params) {
     if (!params?.editorRef) return;
 
@@ -334,7 +346,10 @@ const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<
       let release = () => undefined as void;
       const stopRoot = rootEditor.registerRootListener((root) => {
         release();
-        release = root ? registerTypedTextInsertion(root, (text) => insertTypedText(rootEditor, text)) : () => undefined;
+        release = root ? registerTypedTextInsertion(root, (text) => {
+          params.onTypedText();
+          insertTypedText(rootEditor, text);
+        }) : () => undefined;
       });
       return () => {
         stopRoot();
@@ -354,7 +369,6 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   minRows = 10,
   maxRows = 18,
   collapsedRows,
-  fillHeight = false,
   disabled = false,
   focusNonce,
   refreshNonce,
@@ -366,6 +380,9 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   delegateWheelUntilFocus = false,
   onModEnter,
   onModSave,
+  page = false,
+  onLeaveText,
+  onTyping,
 }: MarkdownEditorProps) {
   const { t } = useTranslation('common');
   const theme = useTheme();
@@ -373,10 +390,10 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const minHeight = minRows * 24;
   const maxHeight = maxRows * 24;
   const contentHeightOffset = disabled ? 0 : 24;
-  const editorContentMinHeight = fillHeight ? 0 : (minHeight - contentHeightOffset);
-  const editorContentMaxHeight = fillHeight ? '100%' : (maxHeight - contentHeightOffset);
+  const editorContentMinHeight = minHeight - contentHeightOffset;
+  const editorContentMaxHeight = maxHeight - contentHeightOffset;
   const collapsedContentMaxHeight =
-    collapsedRows && !fillHeight ? Math.max(0, collapsedRows * 24 - contentHeightOffset) : undefined;
+    collapsedRows ? Math.max(0, collapsedRows * 24 - contentHeightOffset) : undefined;
   // Overrides applied to the content area while the editor is NOT focused:
   //  - cap the height (read-mode collapse via collapsedRows), and
   //  - for editable wheel-delegating editors, disable internal scrolling so a
@@ -393,9 +410,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     unfocusedContentSx.overflowY = 'hidden';
     unfocusedContentSx.overscrollBehavior = 'auto';
   }
-  const fixedSourceEditorHeight = fillHeight
-    ? '100%'
-    : (minRows === maxRows ? (maxHeight - contentHeightOffset) : undefined);
+  const fixedSourceEditorHeight = minRows === maxRows ? (maxHeight - contentHeightOffset) : undefined;
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const mdxRef = React.useRef<MDXEditorMethods>(null);
   const lexicalEditorRef = React.useRef<LexicalEditor | null>(null);
@@ -404,23 +419,31 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   // The editor reads a stored text in its display form (`toEditorDisplayMarkdown`), which only
   // the editor sees: `onChange` reports a text once a person has changed it.
   const editorMarkdownRef = React.useRef('');
+  // The text the editor was given, and the same text as it writes it (a table realigned, another
+  // bullet), until a person does something that may change it (`settled`).
+  const givenRef = React.useRef({ text: '', rewritten: '', settled: false });
   // Set when the editor could not read the display form of the current text: it is then given
   // the plain form, where the accepted tags are text too.
   const plainDisplayRef = React.useRef(false);
   const onChangeRef = React.useRef<MarkdownEditorProps['onChange']>(onChange);
   const onModEnterRef = React.useRef<MarkdownEditorProps['onModEnter']>(onModEnter);
   const onModSaveRef = React.useRef<MarkdownEditorProps['onModSave']>(onModSave);
+  const onLeaveTextRef = React.useRef<MarkdownEditorProps['onLeaveText']>(onLeaveText);
+  const onTypingRef = React.useRef<() => void>();
+  const outlineSlotRef = React.useRef<HTMLDivElement>(null);
   const imageUploadHandlerRef = React.useRef<MarkdownEditorProps['onImageUpload']>(onImageUpload);
   const imageUrlImportHandlerRef = React.useRef<MarkdownEditorProps['onImageUrlImport']>(onImageUrlImport);
   onChangeRef.current = onChange;
   onModEnterRef.current = onModEnter;
   onModSaveRef.current = onModSave;
+  onLeaveTextRef.current = onLeaveText;
+  onTypingRef.current = () => { if (givenRef.current.settled) onTyping?.(); };
   imageUploadHandlerRef.current = onImageUpload;
   imageUrlImportHandlerRef.current = onImageUrlImport;
   const [editorInstanceKey, setEditorInstanceKey] = React.useState(0);
   const mdxRootClassName = React.useMemo(
-    () => `kanap-mdx-root ${isDarkMode ? 'dark-theme' : 'light-theme'}${hideToolbarUntilFocus ? ' kanap-mdx-hide-toolbar' : ''}${surface ? ' kanap-mdx-surface' : ''}`,
-    [isDarkMode, hideToolbarUntilFocus, surface],
+    () => `kanap-mdx-root ${isDarkMode ? 'dark-theme' : 'light-theme'}${hideToolbarUntilFocus ? ' kanap-mdx-hide-toolbar' : ''}${surface ? ' kanap-mdx-surface' : ''}${page ? ' kanap-mdx-page' : ''}`,
+    [isDarkMode, hideToolbarUntilFocus, page, surface],
   );
   const mdxEditorKey = React.useMemo(
     () => `${editorInstanceKey}:${disabled ? 'readonly' : 'editable'}:${onImageUpload ? 'image' : 'no-image'}`,
@@ -509,11 +532,17 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
 
   const handleChange = React.useCallback(
     (markdown: string, initialMarkdownNormalize: boolean) => {
-      if (initialMarkdownNormalize) return;
       const normalized = normalizeMarkdownForRichTextEditor(markdown);
-      currentMarkdownRef.current = normalized;
+      const given = givenRef.current;
+      if (initialMarkdownNormalize || !given.settled) {
+        given.rewritten = normalized;
+        return;
+      }
+      const next = sameButOwnLinks(normalized, given.rewritten) ? given.text : normalized;
+      if (sameButOwnLinks(next, currentMarkdownRef.current)) return;
+      currentMarkdownRef.current = next;
       internalChangeRef.current = true;
-      onChangeRef.current(normalized);
+      onChangeRef.current(next);
     },
     [],
   );
@@ -521,6 +550,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const readForEditor = React.useCallback((markdown: string) => {
     const display = toEditorDisplayMarkdown(markdown, { plain: plainDisplayRef.current });
     editorMarkdownRef.current = display;
+    givenRef.current = { text: markdown, rewritten: display.trim(), settled: false };
     return display;
   }, []);
   // The editor reads its `markdown` prop when it mounts only: once per editor instance.
@@ -528,6 +558,13 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     () => readForEditor(currentMarkdownRef.current),
     [mdxEditorKey, readForEditor], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  React.useEffect(() => {
+    // On the page: the lists and dialogs of the editor are outside of it.
+    const settle = (event: Event) => { givenRef.current.settled ||= mayChangeText(event); };
+    PERSON_EVENTS.forEach((name) => document.addEventListener(name, settle, true));
+    return () => PERSON_EVENTS.forEach((name) => document.removeEventListener(name, settle, true));
+  }, []);
 
   const handleError = React.useCallback(
     ({ source }: { error: string; source: string }) => {
@@ -696,11 +733,11 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const plugins = React.useMemo(() => {
     const toolbarConfig = getMarkdownEditorToolbarConfig(fullToolbar);
     const basePlugins = [
-      captureRootEditorPlugin({ editorRef: lexicalEditorRef }),
+      captureRootEditorPlugin({ editorRef: lexicalEditorRef, onTypedText: () => { givenRef.current.settled = true; } }),
       htmlAsTextPlugin(),
       headingsPlugin({ allowedHeadingLevels: toolbarConfig.allowedHeadingLevels }),
       listsPlugin(),
-      listTabPlugin(),
+      listTabPlugin({ listsOnly: page }),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),
@@ -728,47 +765,44 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       markdownShortcutPlugin(),
     ];
 
+    if (page) basePlugins.push(outlinePlugin({ slotRef: outlineSlotRef }));
+    if (page && !disabled) basePlugins.push(typedTextPlugin({ onTypedText: () => { givenRef.current.settled = true; } }), nestedTypingPlugin({ onTypingRef }), arrowIntoBlockPlugin(), slashMenuPlugin(), leaveTextPlugin({ onLeaveTextRef }));
+
     if (!disabled) {
+      const tools = () => (
+        <>
+          <UndoRedo />
+          <Separator />
+          <KanapBlockStyleSelect allowedHeadingLevels={toolbarConfig.allowedHeadingLevels} />
+          <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
+          <StrikeThroughSupSubToggles options={toolbarConfig.strikeThroughOptions} />
+          {toolbarConfig.showHighlight ? <HighlightToggle /> : null}
+          <CodeToggle />
+          <Separator />
+          <ListsToggle options={['bullet', 'number', 'check']} />
+          <Separator />
+          <CreateLink />
+          {toolbarConfig.showEmoji ? <EmojiPickerButton /> : null}
+          {onImageUpload ? <InsertImage /> : null}
+          {toolbarConfig.showTable ? <InsertTable /> : null}
+          <InsertCodeBlock />
+          {toolbarConfig.showAdmonition ? <InsertAdmonition /> : null}
+          {toolbarConfig.showThematicBreak ? <InsertThematicBreak /> : null}
+        </>
+      );
       basePlugins.push(
         toolbarPlugin({
           toolbarClassName: 'kanap-mdx-toolbar',
           toolbarContents: () => (
             <DiffSourceToggleWrapper options={['rich-text', 'source']}>
-              <ConditionalContents
-                options={[
-                  {
-                    when: (editor) => editor?.editorType === 'codeblock',
-                    contents: () => (
-                      <>
-                        <ChangeCodeMirrorLanguage />
-                      </>
-                    ),
-                  },
-                  {
-                    fallback: () => (
-                      <>
-                        <UndoRedo />
-                        <Separator />
-                        <KanapBlockStyleSelect allowedHeadingLevels={toolbarConfig.allowedHeadingLevels} />
-                        <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
-                        <StrikeThroughSupSubToggles options={toolbarConfig.strikeThroughOptions} />
-                        {toolbarConfig.showHighlight ? <HighlightToggle /> : null}
-                        <CodeToggle />
-                        <Separator />
-                        <ListsToggle options={['bullet', 'number', 'check']} />
-                        <Separator />
-                        <CreateLink />
-                        {toolbarConfig.showEmoji ? <EmojiPickerButton /> : null}
-                        {onImageUpload ? <InsertImage /> : null}
-                        {toolbarConfig.showTable ? <InsertTable /> : null}
-                        <InsertCodeBlock />
-                        {toolbarConfig.showAdmonition ? <InsertAdmonition /> : null}
-                        {toolbarConfig.showThematicBreak ? <InsertThematicBreak /> : null}
-                      </>
-                    ),
-                  },
-                ]}
-              />
+              {page ? <PageTools>{tools()}</PageTools> : (
+                <ConditionalContents
+                  options={[
+                    { when: (editor) => editor?.editorType === 'codeblock', contents: () => <ChangeCodeMirrorLanguage /> },
+                    { fallback: tools },
+                  ]}
+                />
+              )}
             </DiffSourceToggleWrapper>
           ),
         }),
@@ -776,14 +810,16 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     }
 
     return basePlugins;
-  }, [codeBlockLanguages, disabled, fullToolbar, onImageUpload]);
+  }, [codeBlockLanguages, disabled, fullToolbar, onImageUpload, page]);
 
-  return (
+  const editor = (
     <>
       <GlobalStyles
         styles={{
           '.kanap-mdx-root.kanap-mdx-root': mdxThemeVariables,
           '.kanap-mdx-root.kanap-mdx-root *': mdxThemeVariablesImportant,
+          // The lists and dialogs the editor opens in the page body carry these classes too.
+          ...(page ? { '.kanap-mdx-root.kanap-mdx-page': { fontFamily: theme.typography.fontFamily, '--font-mono': MONO_FONT_FAMILY } } : {}),
           '.mdxeditor-select-content, .kanap-mdx-root .mdxeditor-select-content': {
             backgroundColor: `${theme.palette.background.paper} !important`,
             color: `${theme.palette.text.primary} !important`,
@@ -861,11 +897,11 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
           event.stopPropagation();
           submit();
         }}
-        sx={{
+        sx={page ? pageEditorSx(disabled) : {
           position: 'relative',
           display: 'flex',
           flexDirection: 'column',
-          height: fillHeight ? '100%' : 'auto',
+          height: 'auto',
           minHeight: 0,
           overflow: 'visible',
           border: 1,
@@ -911,7 +947,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
           '& .kanap-mdx-root': {
             display: 'flex',
             flexDirection: 'column',
-            height: fillHeight ? '100%' : 'auto',
+            height: 'auto',
             minHeight: 0,
             overflow: 'visible',
           },
@@ -919,26 +955,10 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
-            ...(fillHeight ? { flex: 1, height: '100%' } : {}),
-          },
-          '& .kanap-mdx-root .mdxeditor-rich-text-editor': {
-            ...(fillHeight ? { minHeight: 0, height: '100%' } : {}),
-          },
-          '& .kanap-mdx-root .mdxeditor-root-contenteditable': {
-            ...(fillHeight ? { display: 'flex', flex: 1, minHeight: 0, height: '100%' } : {}),
-          },
-          // The library wraps the text in one div. Chrome warns of the text, and moves the focus to
-          // it on a click outside, when that wrapper is a flex container: the text keeps the full
-          // height of its wrapper as a block, and still scrolls inside it.
-          '& .kanap-mdx-root .mdxeditor-root-contenteditable > div': {
-            ...(fillHeight
-              ? { display: 'block', flex: 1, minHeight: 0, height: '100%' }
-              : {}),
           },
           '& .kanap-mdx-root .mdxeditor-source-editor': {
             minHeight: editorContentMinHeight,
             maxHeight: editorContentMaxHeight,
-            ...(fillHeight ? { flex: 1, height: '100%' } : {}),
             ...(fixedSourceEditorHeight !== undefined ? { height: fixedSourceEditorHeight } : {}),
             overflow: 'hidden',
           },
@@ -958,7 +978,6 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
             p: 1.5,
             minHeight: editorContentMinHeight,
             maxHeight: editorContentMaxHeight,
-            ...(fillHeight ? { flex: 1, height: '100%' } : {}),
             overflowY: 'auto',
             overflowX: 'hidden',
             overscrollBehavior: 'contain',
@@ -1049,6 +1068,8 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       </Box>
     </>
   );
+  if (!page) return editor;
+  return <MarkdownEditorPageFrame outlineSlotRef={outlineSlotRef} onLeaveText={onLeaveText}>{editor}</MarkdownEditorPageFrame>;
 });
 
 export default MarkdownEditor;

@@ -214,6 +214,14 @@ export class KnowledgeController {
     return this.docs.get(idOrRef, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
+  /** What tells an open page that the document changed: its revisions and its lock (`KnowledgeService.getState`). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('knowledge', 'reader')
+  @Get(':idOrRef/state')
+  getState(@Param('idOrRef') idOrRef: string, @Tenant() ctx: TenantRequest) {
+    return this.docs.getState(idOrRef, { manager: ctx.manager, userId: ctx.userId || null });
+  }
+
   @ShareRateLimit()
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'reader')

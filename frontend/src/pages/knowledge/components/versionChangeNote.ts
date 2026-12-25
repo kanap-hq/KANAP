@@ -5,6 +5,7 @@ const SYSTEM_VERSION_NOTES: Record<string, string> = {
   'Review requested': 'sidebar.workflow.activity.reviewRequested',
   'Workflow approved': 'sidebar.workflow.activity.approvedPublished',
   'Before editing': 'sidebar.versions.automatic.beforeEditing',
+  'Before import': 'sidebar.versions.automatic.beforeImport',
   'Before restore': 'sidebar.versions.automatic.beforeRestore',
   'Draft discarded': 'sidebar.versions.automatic.draftDiscarded',
   'Replaced by the draft': 'sidebar.versions.automatic.replacedByDraft',

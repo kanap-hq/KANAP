@@ -244,8 +244,7 @@
         "requests": "Solicitudes",
         "tasks": "Tareas",
         "incidents": "Incidentes"
-      },
-      "search": "Buscar {{value}}"
+      }
     },
     "sections": {
       "changes": "Cambios",
@@ -286,6 +285,7 @@
       "automatic": {
         "title": "Guardados automáticos",
         "beforeEditing": "Antes de la edición",
+        "beforeImport": "Antes de una importación",
         "beforeRestore": "Antes de una restauración",
         "draftDiscarded": "Cambios sin publicar retirados",
         "replacedByDraft": "Texto publicado sustituido",
@@ -423,10 +423,7 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Cancelar revisión y editar",
-      "done": "Listo",
-      "edit": "Editar",
       "requestReview": "Solicitar revisión",
-      "retryLock": "Reintentar bloqueo",
       "backToPublished": "Volver al texto publicado",
       "publish": "Publicar"
     },
@@ -438,17 +435,12 @@
       "titlePlaceholder": "Título del documento"
     },
     "messages": {
-      "acquireLockBeforeImport": "Obtenga un bloqueo de edición antes de importar un documento.",
-      "acquireLockFailed": "No se pudo obtener el bloqueo.",
       "approveWorkflowFailed": "Error al aprobar el flujo de trabajo.",
       "cancelReviewFailed": "Error al cancelar la revisión.",
       "clickToCopyReference": "Haga clic para copiar la referencia",
-      "importAvailableAfterCreate": "La importación de documentos está disponible después de crear el documento.",
       "importFailed": "Error en la importación del documento.",
       "inReview": "Este documento está en revisión. La edición está desactivada hasta que el flujo de trabajo sea aprobado, se soliciten cambios o se cancele la revisión.",
-      "lockExpired": "El bloqueo de edición ha expirado. Vuelva a entrar en modo de edición para continuar.",
-      "lockUntil": " hasta {{value}}",
-      "lockedByUser": "Este artículo está bloqueado por {{user}}{{until}}. Puede leerlo mientras el bloqueo esté activo.",
+      "lockedByUser": "{{user}} está editando este documento.",
       "managedReadOnly": "Este documento lo gestiona otro elemento. Su edición sigue el estado y los permisos de ese elemento.",
       "noDestinationLibrary": "No hay biblioteca de destino disponible.",
       "requestChangesFailed": "Error al solicitar cambios.",
@@ -457,15 +449,20 @@
       "saveContributorsFailed": "No se pudieron guardar los colaboradores.",
       "saveFailed": "No se pudo guardar el documento.",
       "saveRelationsFailed": "No se pudieron guardar las relaciones.",
-      "selectOwnerBeforeSaving": "Seleccione un responsable antes de guardar los colaboradores.",
       "backToPublishedConfirm": "Los cambios sin publicar se retirarán del documento. Permanecen en el historial, en Guardados automáticos.",
       "backToPublishedDone": "El documento ha vuelto a su texto publicado.",
       "backToPublishedFailed": "No se pudo volver al texto publicado.",
       "publishFailed": "No se pudo publicar el documento.",
-      "textChangedBeforeDecision": "El texto ha cambiado desde que lo abrió. Vuelva a leerlo antes de decidir."
+      "textChangedBeforeDecision": "El texto ha cambiado desde que lo abrió. Vuelva a leerlo antes de decidir.",
+      "showChangesTitle": "¿Mostrar los cambios sin publicar?",
+      "showChangesConfirm": "Con este estado, todas las personas que pueden leer el documento verán sus cambios sin publicar.",
+      "showChangesAction": "Cambiar el estado",
+      "changedWhileWriting": "Este documento ha cambiado en otro lugar y sus últimos cambios no están guardados. Cópielos, vuelva a cargar la página y añádalos de nuevo.",
+      "textRefreshed": "Este documento ha cambiado desde que lo abrió. La página muestra ahora su último texto.",
+      "textMerged": "Este documento ha cambiado desde que lo abrió. La página muestra su último texto, con lo que acaba de escribir.",
+      "leftUnsaved": "Los últimos cambios de {{document}} no se han guardado. {{reason}}"
     },
     "values": {
-      "anotherUser": "otro usuario",
       "integrated": "Integrado",
       "ownerLabel": "Responsable: {{value}}",
       "untitled": "Documento sin título",

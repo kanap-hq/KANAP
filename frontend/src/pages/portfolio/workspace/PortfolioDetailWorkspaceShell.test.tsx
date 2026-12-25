@@ -452,11 +452,13 @@ describe('PortfolioDetailWorkspaceShell document page', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the bar in view on a phone, where the whole page scrolls', () => {
+  it('lets the bar scroll with the whole page on a phone', () => {
     stubMatchMedia(true);
     renderShell(page);
-    // Up to the scroller's edge, over its 16px padding.
-    expect(screen.getByRole('banner').parentElement).toHaveStyle({ position: 'sticky', top: '-16px' });
+    const bar = screen.getByRole('banner').parentElement!;
+    expect(getComputedStyle(bar).position).not.toBe('sticky');
+    // What stays in place in the content goes up to the scroller's edge, over its 16px padding.
+    expect(getComputedStyle(bar.parentElement!).getPropertyValue('--page-sticky-top')).toBe('-16px');
     expect(screen.getByRole('complementary')).toHaveTextContent('drawer fields');
   });
 });

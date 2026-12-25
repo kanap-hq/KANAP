@@ -186,7 +186,7 @@ New articles can start in two ways:
 
 When you create from a template, the template content is copied into the new document. From that point on, the new article is independent. Updating the template later does not rewrite existing documents.
 
-A new document opens with its title to type at the top of the page. Press Enter to create the document, or Tab to create it and start typing its text. It opens in edit mode, with the editor, the header buttons and the properties panel available. **Create** does the same as Enter. Once the document is created, **Create** becomes **Done**: click it to save and return to where you started, or to the library. Click **Cancel** to delete the document instead. Kadratis asks first when you entered more than the title. **Cancel** is refused once another person has changed it, commented on it, asked for its review or opened it for editing, once another document cites it, or once a relation is added after its creation, even by you. On any document in edit mode, click the title to change it. The title of a managed document cannot be changed here.
+A new document opens with its title to type at the top of the page. Press Enter or Tab to create the document and start typing its text. The document opens ready to write, with the formatting bar, the header buttons and the properties panel. **Create** does the same as Enter. Once the document is created, **Create** becomes **Done**: click it to save and return to where you started, or to the library. Click **Cancel** to delete the document instead. Kadratis asks first when you entered more than the title. **Cancel** is refused once another person has changed it, commented on it, asked for its review or started writing in it, once another document cites it, or once a relation is added after its creation, even by you. On any document you can edit, click the title to change it. The title of a managed document cannot be changed here.
 
 The page keeps the text in the center and the properties in a panel on the right: see [The document page](#the-document-page).
 
@@ -216,26 +216,28 @@ AI agents read and cite published documents only. Kad reads every document you c
 
 Knowledge allows direct publishing even without a formal review workflow. That is useful for low-risk material, but it also means teams need discipline about when review is optional and when it should be expected.
 
-## Writing, locks, and autosave
+## Writing and saving
 
-Knowledge uses an edit lock so only one person actively edits a document at a time.
+Click in the text and write. The title and the properties work the same way: click the title, or a field of the properties panel, and change it. Opening a document, clicking in it, selecting or copying its text changes nothing.
 
-How it works:
-- entering edit mode acquires the lock
-- other users can still open and read the article
-- they cannot edit while the lock is held by someone else
-- if the lock expires or is lost, edit mode stops and must be re-entered
+- **Saving is automatic**, a couple of seconds after you stop typing. The state shows at the right of the header: **Saving…**, **Saved** or **Not saved**. When a save is refused, the reason shows under the title.
+- **Ctrl+S** (**Cmd+S** on a Mac) saves at once.
+- **When you leave the page**, what is still pending is saved first. If that save is refused, the page stays open and shows the reason. After the browser's Back button, you are already on the other page: a message there names the document and gives the reason.
+- **When you close the window** with changes still pending, the browser asks you to confirm.
 
-This avoids silent overwrites, which is excellent for document integrity and less excellent if two people both thought they had "just one quick tweak."
+You can paste images in the text or insert them from the formatting bar. They are stored with the document. An image that comes from a web address is copied into the document, so it stays available if the original disappears.
 
-While you are editing:
-- changes are saved automatically a couple of seconds after you stop typing, while your lock is active
-- **Done** saves what is pending, releases the lock, and leaves edit mode
-- Escape, pressed outside a field and outside the text, does the same, then returns to the library. A link of the breadcrumb also saves first, then opens the list
-- if a save is refused, the page stays open in edit mode and shows the reason under the title
-- the other actions stay in the header, next to **Done**: **Share**, **Import**, **Export**, **Request review** and **Publish**. An action that is not possible at that moment is absent or grayed out
+### When several people open the same document
 
-The workspace also supports inline image upload inside the markdown content area, so screenshots and diagrams can live with the article rather than in a mysterious folder on somebody's desktop. When you paste or reference an image from an external URL, the image is automatically imported and stored within the document so it remains available even if the original URL goes offline.
+One person writes at a time, and everyone else can read.
+
+- The document is reserved for you at your first change. It is released two minutes after your last change, or when you leave it. Your next change reserves it again, without anything to click.
+- While another person is writing, a message under the title says who. The text, the title, the properties and the links are read-only. The page checks the document every 10 seconds, shows what that person has saved, and lets you write again once the document is released.
+- A page left open follows the document: a text saved or published elsewhere shows within 10 seconds, or as soon as you come back to the window or click in the text. A message near the text says so when the text you were in was replaced. If you had just started typing, what you typed goes on the latest text, at the same place. When that passage has changed too, it goes to the end of the same paragraph, or of the nearest one.
+
+### Archived and obsolete documents
+
+The title, the summary and the text of an archived or obsolete document are read-only. Its other properties can still be changed. To write in it again, choose another status.
 
 ## Published text and unpublished changes
 
@@ -252,29 +254,32 @@ Until you publish:
 - Everyone else reads the published text and does not see **Unpublished changes**. AI agents and new documents created from a template also keep the published text.
 - The rest changes at once for everyone: folder, type, classification, contributors and relations.
 
-**Publish** is there while you read and while you edit, as soon as there is something to publish: a document with the status **Draft**, or unpublished changes. Kadratis saves what is pending first, and you can keep writing afterwards. In edit mode, choosing the status **Published** on such a document does the same. **Publish** is absent while you are still creating the document, during a review, while someone else is editing, and on a managed, archived or obsolete document.
+**Publish** is there as soon as there is something to publish: a document with the status **Draft**, or unpublished changes. Kadratis saves what is pending first, and you can keep writing afterwards. On a document with the status **Draft**, choosing the status **Published** does the same. **Publish** is absent while you are still creating the document, during a review, while someone else is writing, and on a managed, archived or obsolete document.
 
 **Go back to the published text**, under the title, removes the unpublished changes after a confirmation. They stay in the automatic saves of the [History tab](#history-tab).
 
 If you change the status while there are unpublished changes:
 
 - **Draft**: the unpublished changes become the text of the document, and everyone who can open it reads them. What you write next is read at once, until you publish again.
-- **Archived** or **Obsolete**: readers keep the published text, and your changes stay unpublished. To publish them, choose the status **Published** in edit mode.
+- **Archived** or **Obsolete**: readers keep the published text, and your changes stay unpublished. To publish them, choose the status **Published**.
+
+Kadratis asks you to confirm before a status that shows these changes to every reader.
 
 A managed document has no unpublished changes: what you write is read at once.
 
 ## Importing a Word document
 
-You can import a Word document (`.docx`) into an existing Knowledge article. **Import** is in the header when you are in edit mode. On a new document, it is available as soon as the title is entered.
+You can import a Word document (`.docx`) into an existing Knowledge article. **Import** is in the header when you can write in the document. On a new document, it appears once the document is created.
 
 How it works:
 
 - Choose **Import** and select a `.docx` file from your computer.
 - If the article already has content, a confirmation dialog asks whether you want to replace it. Choosing **Continue** overwrites the current markdown with the imported content.
 - The Word content is converted to markdown and loaded into the editor. Images embedded in the Word file are extracted and stored as inline attachments, so you do not have to re-upload them manually.
+- What you typed just before is saved first, and the text the import replaces is kept as an automatic save.
 - The imported content is saved automatically, like any other change.
 
-If the import encounters a lock conflict (someone else acquired the lock) or an expired lock, editing mode ends and an appropriate message is shown. Re-enter edit mode and try again.
+If someone else is writing in the document, the import is refused and a message under the title says who. Import the file again once the document is free.
 
 Import warnings (for example, unsupported formatting that was simplified during conversion) appear briefly as a notification at the bottom of the screen.
 
@@ -288,7 +293,7 @@ Knowledge articles can be exported as:
 - **DOCX**
 - **ODT**
 
-**Export** is in the header, while you read and while you edit. It is available when the article has content. This is useful when:
+**Export** is in the header. It is available when the article has content. This is useful when:
 - a document needs to circulate outside Kadratis
 - a reviewer prefers Word-format markup
 - a stable PDF snapshot is needed for sharing or recordkeeping
@@ -299,7 +304,7 @@ Export does not replace the live article. The Knowledge version remains the gove
 
 If the AI Assistant is enabled in your Kadratis, you can ask it to draft a Knowledge article for you from chat. The assistant prepares a preview that you review before anything is saved. Confirming the preview creates a real Knowledge document with the content, type, template lineage, and any relations you specified, exactly as if you had written it yourself.
 
-Generated documents follow the same governance rules as hand-written ones: ownership, status, version history, locks, and review workflow all apply.
+Generated documents follow the same governance rules as hand-written ones: ownership, status, version history, and review workflow all apply.
 
 Kad also changes an existing document, once you approve its preview. On a published document, a change of the title, the summary or the text goes into the unpublished changes, and the preview says so. Ask Kad to publish the document when it is ready: a second preview shows what the publication changes, and you approve it too. Kad needs the rights you need on the page. It publishes neither a managed document nor a document in review.
 
@@ -327,7 +332,7 @@ The review workflow is optional but deliberate:
 - the note of the last request for changes stays in the properties panel, with its author and date, until the next review is requested
 - the date of the last approved version stays in the properties panel
 
-To start a review, click **Request review** in the header, while you read or while you edit. A window opens with the reviewers and approvers of the document:
+To start a review, click **Request review** in the header. A window opens with the reviewers and approvers of the document:
 
 - Keep the people you want to ask, take out the others, or add someone.
 - A person you add joins the document in that role. A person you take out stays on the document and is not asked.
@@ -344,7 +349,7 @@ A published document stays available to its readers during its review. Its statu
 
 Important consequences:
 - what is still being saved goes before the request: if a save is refused, the review is not requested and the page shows the reason
-- a review cannot be requested while someone else is editing the document
+- a review cannot be requested while someone else is writing in the document
 - archived and obsolete documents are not candidates for a new review request
 - managed (integrated) documents do not use the Knowledge review workflow
 - once review starts, normal editing is disabled until the review ends: every person asked has approved, changes are requested, or the review is cancelled
@@ -353,38 +358,53 @@ This makes review meaningful. If authors could keep editing the content during a
 
 ## The document page
 
-The header stays in place while you scroll. On its left, the breadcrumb gives the library, the folders and the reference of the document. Click the library or a folder to open the list on it. On its right are the actions:
+The header stays in place while you scroll. On a phone, it scrolls with the page. On its left, the breadcrumb gives the library, the folders and the reference of the document. Click the library or a folder to open the list on it. On its right are the actions:
 
-- **While you read**: **Share**, **Export**, **Request review** when a review is possible, **Publish** when there is something to publish, and **Edit**.
-- **While you edit**: **Share**, **Import**, **Export**, **Request review**, **Publish** and **Done**, under the same conditions. **Request review** and **Publish** are absent while you are still creating the document.
-- **When someone else is editing**: a message under the title says who holds the lock and until when. **Retry lock** replaces **Edit**.
-- **When you cannot edit**: **Read only** shows next to the title, and there is no **Edit** button. On a managed document, a message under the title gives the reason.
+- **When you can write**: **Share**, **Import**, **Export**, **Request review** when a review is possible, and **Publish** when there is something to publish.
+- **While you are creating the document**: **Share**, **Import**, **Export**, **Cancel** and **Done**.
+- **When someone else is writing**: **Share** and **Export**. A message under the title says who is writing.
+- **During a review**: **Share** and **Export**, and **Cancel review and edit** for the people who can edit the document.
+- **When the document is archived or obsolete**: **Share** and **Export**.
+- **When you can only read**: **Share** and **Export**. **Read only** shows next to the title. On a managed document, a message under the title gives the reason instead.
 
 Under the title, one line gives the reference (click it to copy it), the status, the number of the last version, the owner and the date of the last update. **Integrated** marks a managed document, and **Validated** a document whose current text was approved in a review. When there are unpublished changes and you can edit the document, the line also shows **Unpublished changes** and **Go back to the published text**.
 
-The page has four tabs: **Document** (the text), **Relations**, **Comments** and **History**. You can change tabs while you edit without losing anything. On a new document, **Relations** and **Comments** open once the document is created.
+The page has four tabs: **Document** (the text), **Relations**, **Comments** and **History**. You can change tabs while you write without losing anything. After opening a record from **Relations**, the browser's Back button returns to that tab. On a new document, **Relations** and **Comments** open once the document is created.
+
+### Text, formatting and contents
+
+The formatting bar is above the text as soon as you can write, and stays in view while you scroll. It holds the styles, lists, links, emojis, images, tables, code blocks, highlighted notes and separators. The last button shows the text as Markdown source. In a code block, the bar shows the language of the code.
+
+Type `/` in an empty paragraph to insert a heading, a list, a table, a highlighted note or a code block. Keep typing to narrow the list, choose with the arrows and Enter, or press Escape to close it.
+
+On a wide page, **Contents** lists the first three levels of headings to the left of the text, from two headings on. Click a heading to go to it. The heading you are reading is marked.
+
+With the keyboard:
+
+- **Tab** indents a list item, and **Shift+Tab** moves it back. In a table, they move to the next or previous cell. In an ordinary paragraph, they do nothing.
+- **Escape** leaves the text and goes to the first button of the header. **Tab** then moves to the next buttons. Press **Escape** again to return to the list.
 
 ### Properties panel
 
 The panel on the right opens and closes with its vertical **Properties** tab, or with the P key when the cursor is outside a field. Kadratis remembers your choice. Drag the left edge of the panel to change its width.
 
-The properties read as plain values. To change them, click **Edit**: the lock protects them as it protects the text.
+To change a property, click its field. Each change saves by itself. When you can only read, the properties show as plain values.
 
 - **Status, Type and Folder**
 - **Classification**: the categories and streams of your organization's classification scheme. A document can have several.
 - **Based on template**: the template shows only when the document comes from one, with a link to it.
 - **Owner and Summary**
-- **Authors, Reviewers and Approvers**: while you read, a role nobody holds is hidden.
+- **Authors, Reviewers and Approvers**: when you can only read them, a role nobody holds is hidden.
 - **Workflow**: during a review, who requested it and when, the progress of each stage, the decisions and their notes. After a request for changes, the note stays here with its author and date until the next review is requested. After a review without approvers, **Review completed** and the opinions stay in the same way. The date of the last approved version and the recent activity follow. This part shows only during a review, after a request for changes or a completed review, or once a version has been approved.
 - **Version**: the last three versions, with their number, date and note. **History** opens the full list in the History tab. This part is absent when the document has no version.
 
-On a managed document, the source record controls the status, type, folder and template: they stay read-only while you edit.
+On a managed document, the source record controls the status, type, folder and template: they are read-only here.
 
 ### Relations tab
 
 The Relations tab shows the records linked to the document, by type: applications, assets, projects, requests, tasks and incidents. Click a record to open it.
 
-To change the links, click **Edit**: each type of record then has its own search field. On a managed document, the source record controls the links and they stay read-only.
+To link a record, click **Add** beside its type, then search for the record and choose it. To remove a link, point at the row and click the icon at its end: the record itself stays. Both are saved at once. On a managed document, the source record controls the links and they are read-only.
 
 You see only the types of record you can read. The tab is absent when you can read none of them.
 
@@ -392,7 +412,7 @@ You see only the types of record you can read. The tab is absent when you can re
 
 The Comments tab shows what people wrote about the document: the comments, and the notes left with a review decision. Versions and changes are in the History tab. Use comments for review context, editorial clarification, or change rationale that should stay attached to the article. On a published document, these notes show only to the people who can edit it and to those asked for a decision.
 
-You can comment without entering edit mode, as long as you are allowed to edit the document and nobody else is editing it.
+You can comment as long as you are allowed to edit the document and nobody else is writing in it.
 
 ### History tab
 
@@ -406,15 +426,16 @@ The first version is the document as it was created. Each publication then adds 
 
 Kadratis makes an automatic save:
 
-- before the first change of the text each time someone edits the document. When you come back to your own text within ten minutes of an automatic save, that save is enough
+- before the first change of the text each time someone starts writing in the document. When you come back to your own text within ten minutes of an automatic save, that save is enough
 - before a version or an automatic save is restored
+- before a Word document is imported
 - when a review is requested
 - when you go back to the published text
 - when a publication replaces a text that no version holds
 
 A text that the last version or the last automatic save already holds is not saved again. Kadratis keeps the 20 most recent automatic saves of a document.
 
-In edit mode, **Revert** puts back the title, summary and text of a version or of an automatic save. The text it replaces is kept as an automatic save. On a published document, what you restore goes into the unpublished changes: click **Publish** to make it the published text. On a document that is not published and has no unpublished changes, it becomes the latest version. On a managed document, it also becomes the latest version, without an automatic save.
+**Revert** puts back the title, summary and text of a version or of an automatic save. The text it replaces is kept as an automatic save. On a published document, what you restore goes into the unpublished changes: click **Publish** to make it the published text. On a document that is not published and has no unpublished changes, it becomes the latest version. On a managed document, it also becomes the latest version, without an automatic save. **Revert** is absent when you can only read the text: during a review, while someone else is writing, and on an archived or obsolete document.
 
 ## Relations and cross-workspace context
 
