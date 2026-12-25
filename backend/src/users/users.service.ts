@@ -1,11 +1,12 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { User } from './user.entity';
 import { Role } from '../roles/role.entity';
 import { RolesService } from '../roles/roles.service';
 import { isReservedRoleName, isSystemRoleName } from '../roles/system-roles';
 import { UserRole } from './user-role.entity';
+import { accountOfAddress, addressKey } from './account-address';
 import { readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
 import * as argon2 from 'argon2';
 import { parsePagination, parseExportPagination } from '../common/pagination';
@@ -218,7 +219,7 @@ async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exc
     .createQueryBuilder('u')
     .select('u.id')
     .where('u.tenant_id = app_current_tenant()')
-    .andWhere('lower(u.email) = lower(:email)', { email: value });
+    .andWhere('lower(btrim(u.email)) = lower(:email)', { email: value });
   const existing = exceptUserId ? await lookup.andWhere('u.id <> :exceptUserId', { exceptUserId }).getOne() : await lookup.getOne();
   if (existing) throw userEmailTaken();
 }
@@ -860,22 +861,26 @@ export class UsersService {
     return result;
   }
 
-  findByEmail(email: string, opts?: { manager?: EntityManager }) {
-    const repo = this.getRepo(opts?.manager);
-    return repo.findOne({ where: { email }, relations: ['role'] });
+  /** The account of the workspace an address names, and its role (`accountOfAddress`), or null. */
+  findByEmail(email: string, opts?: { manager?: EntityManager }): Promise<User | null> {
+    return this.findAccount(this.getRepo(opts?.manager).createQueryBuilder('u'), email);
   }
 
   /**
-   * Sign-in only: the user and its role, with the password hash that no other read of a user
-   * selects (`select: false` on the column).
+   * Sign-in only: the account `findByEmail` finds, with the password hash that no other read of a
+   * user selects (`select: false` on the column).
    */
-  findByEmailForSignIn(email: string, opts?: { manager?: EntityManager }) {
-    return this.getRepo(opts?.manager)
-      .createQueryBuilder('u')
-      .addSelect('u.password_hash')
+  findByEmailForSignIn(email: string, opts?: { manager?: EntityManager }): Promise<User | null> {
+    return this.findAccount(this.getRepo(opts?.manager).createQueryBuilder('u').addSelect('u.password_hash'), email);
+  }
+
+  private async findAccount(qb: SelectQueryBuilder<User>, email: string): Promise<User | null> {
+    const accounts = await qb
       .leftJoinAndSelect('u.role', 'role')
-      .where('u.email = :email', { email })
-      .getOne();
+      .where('u.tenant_id = app_current_tenant()')
+      .andWhere('(u.email = :typed OR lower(btrim(u.email)) = :key)', { typed: String(email ?? '').trim(), key: addressKey(email) })
+      .getMany();
+    return accountOfAddress(accounts, email);
   }
 
   /**
@@ -1345,7 +1350,7 @@ export class UsersService {
     const matches = (): Promise<Array<{ id: string; address: string }>> => fileEmails.length
       ? repo.manager.query(
         `SELECT u.id, file.address FROM unnest($1::text[]) AS file(address)
-           JOIN users u ON u.tenant_id = app_current_tenant() AND lower(u.email) = lower(file.address)`,
+           JOIN users u ON u.tenant_id = app_current_tenant() AND lower(btrim(u.email)) = lower(file.address)`,
         [fileEmails],
       )
       : Promise.resolve([]);

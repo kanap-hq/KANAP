@@ -58,7 +58,7 @@ Rate limiting (default enabled):
     - Admin safety: users with the `Administrator` role have `admin` across all resources.
     - `seat_limit` is `null` (unlimited) unless a platform administrator set a user limit on the tenant's plan. `seats_used` counts users with `status='enabled'`.
 - POST `/auth/password-reset/request` → `{ email }`
-  - Body: `{ email: string }` (case-insensitive). Returns `{ ok: true }` whether or not the account exists.
+  - Body: `{ email: string }` (case and surrounding spaces do not count, as at the sign-in). The link goes to the address stored on the account. When two accounts differ by case alone, the exact address wins; without one, no link is sent. Returns `{ ok: true }` whether or not the account exists.
   - Requires `RESEND_API_KEY` to be configured. Links are built from the configured application address: `APP_BASE_URL` (or `PUBLIC_APP_URL`) in single-tenant mode; in multi-tenant mode, the address of the request's tenant derived from the first of `APP_BASE_URL`, `PUBLIC_APP_URL`, `APP_URL` (for example `https://acme.kanap.net`). `Host` and `X-Forwarded-*` headers are followed only in development mode (`APP_ENV=development`) on a local development host (`lvh.me`, `localhost`, `dev.kanap.net` and their subdomains).
   - Without a configured address: `400` `application URL is not configured: set APP_BASE_URL`, checked before the account lookup, so every address gets the same answer.
   - Security: reset links now carry the token in URL fragment form (`/reset-password#token=...`) instead of query string.

@@ -1,5 +1,6 @@
 import { Body, Controller, Post, BadRequestException, Get, Req, Res, UnauthorizedException, UseGuards, Logger } from '@nestjs/common';
 import { Throttle, ThrottlerException } from '@nestjs/throttler';
+import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -45,7 +46,11 @@ import {
   setRefreshTokenCookie,
 } from './auth-cookie.util';
 
+/** The spaces a paste or a phone keyboard leaves around an address do not make it invalid. */
+const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 class LoginDto {
+  @Transform(trimmed)
   @IsEmail()
   email!: string;
 
@@ -55,6 +60,7 @@ class LoginDto {
 }
 
 class PasswordResetRequestDto {
+  @Transform(trimmed)
   @IsEmail()
   email!: string;
 }
@@ -332,8 +338,7 @@ export class AuthController {
     // The link base comes from the configuration and is checked before the account lookup:
     // without it every address gets the same answer.
     const baseUrl = resolveAppBaseUrl(req);
-    const email = body.email.trim().toLowerCase();
-    const user = await this.runInRequestTenant(req, (manager) => this.users.findByEmail(email, { manager }));
+    const user = await this.runInRequestTenant(req, (manager) => this.users.findByEmail(body.email, { manager }));
     if (!user) {
       this.recordAuthEvent(req, { action: 'password_reset_requested', reason: 'unknown_user' });
       return { ok: true };
@@ -353,7 +358,8 @@ export class AuthController {
       // The event's address and agent, read now: the request is answered before the send ends.
       requestDetails: { ip: clientAddress(req), headers: { 'user-agent': req?.headers?.['user-agent'] } },
       baseUrl,
-      to: email,
+      // The address stored on the account, never the one typed: only its owner gets the link.
+      to: user.email,
       firstName: user.first_name ?? null,
       // `getEmailStrings` / `resolveEmailLocale` treat null and undefined identically.
       locale: user.locale ?? undefined,
