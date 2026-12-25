@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, FindOperator, ILike, In, Raw, Repository } from 'typeorm';
+import { EntityManager, FindOperator, ILike, In, Raw, Repository, SelectQueryBuilder } from 'typeorm';
 import { Location } from './location.entity';
 import { LocationUserContact } from './location-user-contact.entity';
 import { LocationContactLink } from './location-contact.entity';
@@ -18,7 +18,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { shareRecipientsOf } from '../notifications/share-recipients';
 import { displayName } from '../common/display-name';
-import { sortedFindQuery } from '../common/list-sort';
+import { isTextColumn, textSortKey } from '../common/list-sort';
 import { assertWebLinkUrl } from '../common/web-link-url';
 import { duplicateNameException } from '../common/duplicate-name';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
@@ -214,6 +214,29 @@ export class LocationsService {
     return location;
   }
 
+  /**
+   * Orders a list query built from find options, shared by `list` and `listIds`: the reference
+   * sorts by its number (LOC-1 before LOC-10 before LOC-2), the asset count by its count, text
+   * columns alphabetically, and the id breaks ties. Called after any `select`, which would
+   * replace the sort key.
+   */
+  private async applyLocationSort(qb: SelectQueryBuilder<Location>, repo: Repository<Location>, sort: { field: string; direction: string }) {
+    const allowedSortFields = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city', 'servers_count', 'created_at', 'updated_at'];
+    const sortField = allowedSortFields.includes(sort.field) ? sort.field : 'created_at';
+    const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
+    let expression: string;
+    if (sortField === 'location_reference') {
+      expression = `CAST(NULLIF(substring(location.location_reference FROM '([0-9]+)$'), '') AS integer)`;
+    } else if (sortField === 'servers_count') {
+      expression = `(SELECT COUNT(*) FROM assets a WHERE a.location_id = location.id AND a.tenant_id = location.tenant_id)`;
+    } else {
+      const column = repo.metadata.findColumnWithPropertyName(sortField)!;
+      const target = `location.${column.databaseName}`;
+      expression = isTextColumn(column) ? (await textSortKey(repo.manager))(target) : target;
+    }
+    qb.addSelect(`(${expression})`, 'list_sort_key').orderBy('list_sort_key', direction, 'NULLS LAST').addOrderBy('location.id', 'ASC');
+  }
+
   async list(query: any, opts?: { manager?: EntityManager; tenantId?: string }) {
     const repo = this.getRepo(opts?.manager);
     const { page, limit, skip, sort, q, filters } = parsePagination(query, {
@@ -242,10 +265,10 @@ export class LocationsService {
         { ...where, region: andCondition(where.region, like) },
       ];
     }
-    const allowedSortFields = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city', 'created_at', 'updated_at'];
-    const sortField = allowedSortFields.includes(sort.field) ? sort.field : 'created_at';
-    const sorted = await sortedFindQuery(repo, 'location', whereArr ?? where, { field: sortField, direction: sort.direction });
-    const [rows, total] = await sorted.offset(skip).limit(limit).getManyAndCount();
+    const qb = repo.createQueryBuilder('location').setFindOptions({ where: whereArr ?? where });
+    const total = await qb.clone().getCount();
+    await this.applyLocationSort(qb, repo, sort);
+    const rows = await qb.offset(skip).limit(limit).getMany();
     const mg = opts?.manager ?? repo.manager;
     const companyIds = Array.from(new Set(rows.map((row) => row.operating_company_id).filter(Boolean))) as string[];
     let companyMap: Record<string, string> = {};
@@ -317,13 +340,14 @@ export class LocationsService {
       ];
     }
 
-    const allowedSortFields = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city', 'created_at', 'updated_at'];
-    const sortField = allowedSortFields.includes(sort.field) ? sort.field : 'created_at';
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
-    const sorted = await sortedFindQuery(repo, 'location', whereArr ?? where, { field: sortField, direction: sort.direction });
-    const [rows, total] = await sorted.select(['location.id', 'location.location_reference']).limit(limit).getManyAndCount();
-    const ids = rows.map((row) => row.id);
-    const refs = rows.map((row) => row.location_reference || row.id);
+    const qb = repo.createQueryBuilder('location').setFindOptions({ where: whereArr ?? where });
+    const total = await qb.clone().getCount();
+    qb.select('location.id', 'id').addSelect('location.location_reference', 'location_reference');
+    await this.applyLocationSort(qb, repo, sort);
+    const rows = await qb.limit(limit).getRawMany();
+    const ids = rows.map((row: any) => row.id);
+    const refs = rows.map((row: any) => row.location_reference || row.id);
     return { ids, refs, total };
   }
 
