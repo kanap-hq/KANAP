@@ -53,10 +53,12 @@ export type UserInput = {
   job_title?: string | null;
   business_phone?: string | null;
   mobile_phone?: string | null;
-  role_ids: string[];
+  /** Absent from the save of an existing person whose roles nobody touched. */
+  role_ids?: string[];
   company_id?: string | null;
   department_id?: string | null;
-  status: string;
+  /** Absent from the save of an existing person whose switch nobody touched. */
+  status?: string;
   external_auth_provider?: string | null;
 };
 
@@ -132,6 +134,9 @@ const UserForm = forwardRef<UserFormHandle, {
   const schema = useMemo(() => createUserFormSchema(t), [t]);
   const methods = useZodForm<UserFormValues>({ schema, defaultValues: resolvedDefaults as any });
   const { register, handleSubmit, formState, watch, control, reset, getValues, setValue } = methods;
+  const existingPerson = defaultValues != null;
+  const statusTouched = !!formState.dirtyFields.status;
+  const rolesTouched = !!formState.dirtyFields.role_ids;
 
   // Reset when the person changes. Validating here would show "required" under the email of a
   // new user before anything is typed. isValid is still computed on mount, without those messages,
@@ -154,6 +159,10 @@ const UserForm = forwardRef<UserFormHandle, {
         // The directory writes these fields: they are never sent, so a value the form cannot hold
         // (a phone longer than its limit) does not read as a change.
         if (managedByEntra) for (const field of DIRECTORY_FIELDS) delete payload[field];
+        // The switch holds two values of the four a status has (a contact and an invited person read
+        // as off): sent untouched, it would disable them. The roles likewise are sent when changed.
+        if (existingPerson && !statusTouched) delete payload.status;
+        if (existingPerson && !rolesTouched) delete payload.role_ids;
         let ok = false;
         try {
           ok = (await onSubmit(payload as UserInput, intent)) !== false;
@@ -163,7 +172,7 @@ const UserForm = forwardRef<UserFormHandle, {
         }
       }, () => resolve(false))();
     }),
-    [handleSubmit, managedByEntra, onSubmit, reset],
+    [existingPerson, handleSubmit, managedByEntra, onSubmit, reset, rolesTouched, statusTouched],
   );
   useImperativeHandle(ref, () => ({ submit }), [submit]);
 
