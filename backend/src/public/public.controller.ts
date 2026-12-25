@@ -299,9 +299,17 @@ export class PublicController {
         // Whether "Sign in with Microsoft" works here: the installation has it and the workspace is
         // connected to a directory. Nothing else about the connection.
         microsoftSignIn: Features.ENTRA_SSO && detail?.sso_provider === 'entra' && !!detail?.entra_tenant_id,
+        // The name on the button of the workspace's OpenID Connect sign-in, null without one.
+        oidcSignIn: detail?.sso_provider === 'oidc' && detail.sso_enabled ? await this.oidcName(tenant.id) : null,
       };
     }
     return { marketing: true };
+  }
+
+  private async oidcName(tenantId: string): Promise<string | null> {
+    const [server] = await withTenant(this.dataSource, tenantId, (manager) =>
+      manager.query(`SELECT display_name FROM tenant_oidc_settings WHERE tenant_id = $1`, [tenantId]));
+    return server?.display_name ?? null;
   }
 
   /** The web app manifest: an installed app takes the workspace's organisation name. */

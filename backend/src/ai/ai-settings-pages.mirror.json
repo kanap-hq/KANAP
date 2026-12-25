@@ -4263,11 +4263,7 @@
           }
         ]
       },
-      "availability": {
-        "features": [
-          "sso"
-        ]
-      },
+      "availability": {},
       "doc": {
         "page": "authentication"
       },
@@ -4305,18 +4301,6 @@
           }
         },
         {
-          "key": "admin:auth.entra.tenantId",
-          "installation": false,
-          "open": null,
-          "change": null,
-          "label": {
-            "en": "Directory (tenant) ID",
-            "fr": "Identifiant du répertoire (tenant)",
-            "de": "Verzeichnis-ID (Mandant)",
-            "es": "ID de directorio (inquilino)"
-          }
-        },
-        {
           "key": "admin:auth.actions.connect",
           "installation": false,
           "open": null,
@@ -4326,18 +4310,6 @@
             "fr": "Connecter",
             "de": "Verbinden",
             "es": "Conectar"
-          }
-        },
-        {
-          "key": "admin:auth.actions.testSignIn",
-          "installation": false,
-          "open": null,
-          "change": null,
-          "label": {
-            "en": "Test sign-in",
-            "fr": "Tester la connexion",
-            "de": "Anmeldung testen",
-            "es": "Probar inicio de sesión"
           }
         },
         {
@@ -4386,6 +4358,30 @@
             "fr": "ID d'application (client)",
             "de": "Anwendungs-ID (Client-ID)",
             "es": "Id. de aplicación (cliente)"
+          }
+        },
+        {
+          "key": "admin:auth.oidc.title",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "OpenID Connect",
+            "fr": "OpenID Connect",
+            "de": "OpenID Connect",
+            "es": "OpenID Connect"
+          }
+        },
+        {
+          "key": "admin:auth.oidc.issuer",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Server address",
+            "fr": "Adresse du serveur",
+            "de": "Serveradresse",
+            "es": "Dirección del servidor"
           }
         }
       ]

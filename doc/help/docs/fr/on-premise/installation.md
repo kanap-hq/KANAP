@@ -26,7 +26,7 @@ Un MinIO déjà en service continue de fonctionner avec Kadratis : rien à chang
 Facultatif :
 
 - Configuration de l'e-mail sortant : clé d'API Resend ou paramètres d'un relais ou serveur SMTP
-- SSO Microsoft Entra (voir [SSO Microsoft Entra](sso-entra.md))
+- Authentification unique : Microsoft Entra ID (voir [SSO Microsoft Entra](sso-entra.md)) ou votre propre serveur OpenID Connect (voir [SSO OpenID Connect](sso-openid-connect.md))
 - Un agent IA de programmation capable de mener l'installation pour vous (voir [Installation assistée par IA](installation-ai.md))
 
 ## Nom et certificat

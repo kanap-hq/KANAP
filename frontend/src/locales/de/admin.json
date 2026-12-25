@@ -324,9 +324,9 @@
       "refresh_denied": "Sitzungsverlängerung abgelehnt",
       "restored": "Wiederherstellen",
       "share": "Link gesendet",
-      "sso_login": "Anmeldung mit Microsoft",
-      "sso_login_failed": "Fehlgeschlagene Anmeldung mit Microsoft",
-      "sso_link_requested": "Bestätigung der Microsoft-Verknüpfung angefordert",
+      "sso_login": "Single Sign-On",
+      "sso_login_failed": "Fehlgeschlagenes Single Sign-On",
+      "sso_link_requested": "Bestätigung der Kontoverknüpfung angefordert",
       "trial": {
         "discovery_call_clicked": "Link zum Kennenlerngespräch geöffnet",
         "discovery_call_removed": "Kennenlerngespräch abgesagt",
@@ -1838,16 +1838,16 @@
       "bad_password": "Falsches Passwort",
       "disabled": "Konto deaktiviert",
       "email_not_sent": "E-Mail konnte nicht gesendet werden",
-      "email_unverified": "Adresse nicht von Microsoft bestätigt",
+      "email_unverified": "E-Mail-Adresse nicht bestätigt",
       "expired": "Sitzung abgelaufen",
       "external_account": "Konto wird im Unternehmensverzeichnis verwaltet",
-      "invalid_state": "Anmeldung mit Microsoft konnte nicht geprüft werden",
+      "invalid_state": "Single Sign-On konnte nicht geprüft werden",
       "invalid_token": "Link oder Sitzung ungültig",
       "no_password": "Konto ohne Passwort",
       "not_allowed": "Rolle darf sich nicht anmelden",
       "provisioning": "Link zur Einrichtung des Arbeitsbereichs",
-      "sso_failed": "Anmeldung mit Microsoft fehlgeschlagen",
-      "sso_not_configured": "Anmeldung mit Microsoft nicht eingerichtet",
+      "sso_failed": "Single Sign-On fehlgeschlagen",
+      "sso_not_configured": "Single Sign-On nicht eingerichtet",
       "tenant_mismatch": "Microsoft-Verzeichnis passt nicht zum Arbeitsbereich",
       "too_many_attempts": "Zu viele Versuche",
       "unknown_user": "Kein Konto mit dieser Adresse"
@@ -2151,6 +2151,7 @@
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
       "working_day_profiles": "Arbeitstagekalender",
       "installation_entra_settings": "Microsoft-Anwendung der Installation",
+      "tenant_oidc_settings": "OpenID Connect-Anmeldung",
       "portfolio_cost_rates": "Tageskosten",
       "portfolio_cost_shares": "Anteile der Budgetzeilen an den Kosten",
       "portfolio_cost_coverage": "Von einer Budgetzeile abgedeckte Mitglieder",
@@ -2435,7 +2436,8 @@
       "needPassword_other": "{{count}} Konten haben kein Passwort und legen eines über Passwort vergessen fest",
       "needPasswordNoEmail_one": "{{count}} Konto hat kein Passwort: Ein Administrator legt es fest (Passwort zurücksetzen im Betriebshandbuch)",
       "needPasswordNoEmail_other": "{{count}} Konten haben kein Passwort: Ein Administrator legt sie fest (Passwort zurücksetzen im Betriebshandbuch)",
-      "ownPassword": "Ihr neues Passwort"
+      "ownPassword": "Ihr neues Passwort",
+      "titleOther": "{{provider}} trennen"
     },
     "entra": {
       "appMissing": "Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet",
@@ -2445,7 +2447,8 @@
       "connectedToSince": "Verbunden mit {{directory}} seit {{date}}",
       "notConnected": "Nicht verbunden",
       "tenantId": "Verzeichnis-ID (Mandant)",
-      "title": "Microsoft Entra ID"
+      "title": "Microsoft Entra ID",
+      "otherProvider": "Nicht verbunden: Dieser Arbeitsbereich meldet sich mit {{provider}} an"
     },
     "messages": {
       "connectStartFailed": "Der Verbindungsvorgang konnte nicht gestartet werden.",
@@ -2496,6 +2499,54 @@
       "loadFailed": "Die Microsoft-Anwendung konnte nicht geladen werden.",
       "saveFailed": "Die Microsoft-Anwendung konnte nicht gespeichert werden.",
       "testFailed": "Der Test konnte nicht ausgeführt werden."
+    },
+    "oidc": {
+      "title": "OpenID Connect",
+      "hint": "Anmeldung mit Ihrem eigenen Server: Keycloak oder jeder andere Server, der OpenID Connect unterstützt.",
+      "displayName": "Name auf der Schaltfläche",
+      "displayNamePlaceholder": "Keycloak",
+      "issuerPlaceholder": "https://sso.example.com/realms/company",
+      "displayNameHint": "Die Anmeldeseite zeigt „Mit … anmelden“ mit diesem Namen.",
+      "issuer": "Serveradresse",
+      "issuerHint": "Bei Keycloak: die Adresse des Servers, dann /realms/ und der Name des Realms.",
+      "issuerLocked": "Die Konten sind mit diesem Server verknüpft. Trennen Sie die Verbindung, um die Adresse zu ändern.",
+      "clientId": "Client-ID",
+      "clientIdHint": "Bei Keycloak: die Client ID des Clients, der für diesen Arbeitsbereich angelegt wurde, auf dessen Registerkarte Settings.",
+      "clientSecret": "Client-Geheimnis",
+      "clientSecretHint": "Bei Keycloak: die Registerkarte Credentials des Clients.",
+      "scopes": "Scopes",
+      "scopesHint": "Was die Anmeldung beim Server abfragt, durch Leerzeichen getrennt. Leer gilt der Standardwert, der zu Keycloak passt.",
+      "emailClaim": "E-Mail-Feld",
+      "emailClaimHint": "Das Feld, das die E-Mail-Adresse der Person enthält. Der Test listet die empfangenen Felder auf.",
+      "requireVerifiedEmail": "Nur bestätigte E-Mail-Adressen akzeptieren",
+      "requireVerifiedEmailHint": "Der Server gibt an, ob er eine Adresse bestätigt hat. Schalten Sie dies nur aus, wenn Ihre Administratoren jede Adresse auf dem Server selbst festlegen.",
+      "returnAddress": "Rückkehradresse",
+      "returnAddressHint": "Tragen Sie sie beim Client auf Ihrem Server ein. Bei Keycloak: Valid redirect URIs, auf der Registerkarte Settings.",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "saveAndTest": "Speichern und testen",
+      "turnOn": "Einschalten",
+      "guide": "Einrichtungsanleitung",
+      "noEmail": "Diese Installation versendet keine E-Mails. Wer bereits ein Passwort hat, kann sich so nicht anmelden: Die Verknüpfung mit dem Konto wird per E-Mail bestätigt.",
+      "fieldsReceived": "Empfangene Felder",
+      "testPassed": "Der Test war erfolgreich. Sie können diese Anmeldung einschalten.",
+      "testPassedOn": "Der Test war erfolgreich.",
+      "status": {
+        "notSetUp": "Nicht eingerichtet",
+        "tested": "Getestet, nicht eingeschaltet",
+        "testedOther": "Getestet. Trennen Sie Microsoft Entra ID, um es einzuschalten",
+        "on": "Eingeschaltet: Personen können sich mit {{name}} anmelden",
+        "closed": "Anmeldung geschlossen, bis die geänderten Einstellungen einen Test bestehen",
+        "failed": "Der letzte Test ist fehlgeschlagen"
+      },
+      "noPasswordTitle": "Einschalten, obwohl kein Administrator ein Passwort hat?",
+      "noPasswordMessage": "Kein Administrator hat ein Passwort. Antwortet {{name}} nicht mehr, kann niemand diesen Arbeitsbereich verwalten. Legen Sie zuerst für einen Administrator ein Passwort fest.",
+      "removeTitle": "{{name}} entfernen?",
+      "removeMessage": "Die Einstellungen und ihr Geheimnis werden gelöscht. Dies kann nicht rückgängig gemacht werden.",
+      "loadFailed": "Die OpenID Connect-Einstellungen konnten nicht geladen werden.",
+      "saveFailed": "Die OpenID Connect-Einstellungen konnten nicht gespeichert werden.",
+      "testFailed": "Der Test konnte nicht gestartet werden.",
+      "turnOnFailed": "Die Anmeldung konnte nicht eingeschaltet werden."
     }
   },
   "billing": {
@@ -3468,7 +3519,8 @@
       "delete": "Löschen",
       "disableSelected": "Deaktivieren ({{count}})",
       "dataAccess": "Datenzugriff",
-      "unlinkMicrosoft": "Von Microsoft trennen"
+      "unlinkMicrosoft": "Von Microsoft trennen",
+      "unlinkOidc": "Vom Single Sign-On trennen"
     },
     "columns": {
       "lastName": "Nachname",
@@ -3517,17 +3569,20 @@
       "disableSelectedConfirm_one": "{{count}} Konto deaktivieren? Der Benutzer wird sofort abgemeldet.",
       "disableSelectedConfirm_other": "{{count}} Konten deaktivieren? Sie werden sofort abgemeldet.",
       "disableSelectedResult_one": "{{count}} deaktiviert; {{failed}} fehlgeschlagen",
-      "disableSelectedResult_other": "{{count}} deaktiviert; {{failed}} fehlgeschlagen"
+      "disableSelectedResult_other": "{{count}} deaktiviert; {{failed}} fehlgeschlagen",
+      "unlinkOidcConfirm": "{{name}} meldet sich künftig mit einem Passwort an. Dieses Konto vom Single Sign-On trennen?"
     },
     "invite": {
       "signIn": "Anmeldung",
       "withMicrosoft": "Mit Microsoft",
+      "withProvider": "Mit {{provider}}",
       "withPassword": "Mit einem Passwort"
     },
     "exportTitle": "Benutzer exportieren",
     "importTitle": "Benutzer importieren",
     "accountType": {
       "entra": "Microsoft Entra",
+      "oidc": "OpenID Connect",
       "local": "Lokal"
     },
     "status": {
@@ -3805,7 +3860,7 @@
         "users": "Echte Benutzerkonten und ihre Rollen",
         "subscription": "Das Abonnement",
         "identity": "Name, Adresse und Logo des Arbeitsbereichs",
-        "microsoft": "Die Microsoft-Anmeldung",
+        "microsoft": "Die Single-Sign-On-Verbindung",
         "ai": "Die KI-Einstellungen",
         "audit": "Das Audit-Protokoll"
       },
@@ -4070,7 +4125,7 @@
     "sessionsSection": "Sitzungen und Links",
     "sessionIdle": "Inaktivität bis zur Abmeldung",
     "passwordResetLink": "Link zum Zurücksetzen des Passworts",
-    "passwordResetLinkHint": "Dient auch zur Bestätigung der Verknüpfung eines Microsoft-Kontos.",
+    "passwordResetLinkHint": "Dient auch zur Bestätigung der Verknüpfung eines Single-Sign-On-Kontos.",
     "invitationLink": "Einladungslink",
     "sessionsNote": "Eine neue Dauer gilt für danach gesendete Links und für jede Sitzung bei ihrer nächsten Verlängerung.",
     "retentionSection": "Aufbewahrung",

@@ -95,7 +95,7 @@ Once erased, the workspace is empty and the page offers **Load sample data**.
 - real user accounts and their roles
 - the subscription
 - the name, address and logo of the workspace
-- the Microsoft sign-in connection
+- the single sign-on connection
 - AI settings
 - the audit log
 

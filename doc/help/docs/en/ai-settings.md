@@ -193,7 +193,7 @@ Each key or connected application accepts up to 60 requests a minute. Past that,
 
 1. Add Kadratis as a custom connector: in Claude, open **Settings > Connectors** and click **Add custom connector**.
 2. Paste the server address. If Claude asks how to sign in, choose **Sign in now** and **Use Claude's published identity**. **Register automatically** does not work with Kadratis, and no client ID or secret is needed.
-3. Confirm. Claude opens the Kadratis sign-in page. Sign in with your password or with Microsoft.
+3. Confirm. Claude opens the Kadratis sign-in page. Sign in with your password or with single sign-on.
 4. Kadratis shows *Claude wants to read your Kadratis data*. The screen lists what Claude can do (read what you can see, within your own access rights), the host it returns to, and the account and workspace you are signed in with. If the account is not yours, click **Not you?** to sign in with another one.
 5. Click **Allow**. Claude is connected. **Refuse** closes the request and nothing is connected.
 
@@ -228,7 +228,7 @@ ChatGPT and Grok connect the same way as Claude.
 1. Add Kadratis as a custom MCP server with the server address:
     - **ChatGPT**: add a custom MCP server or custom app. The menu depends on your plan and workspace, and a workspace administrator may have to allow it first. See [Developer mode and MCP apps in ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt).
     - **Grok**: open `grok.com/connectors`, click **New Connector**, then **Custom**. On Grok Business and Enterprise, a team administrator adds the connector first in the xAI console. See [Grok connectors](https://docs.x.ai/grok/connectors).
-2. Sign in to Kadratis with your password or with Microsoft.
+2. Sign in to Kadratis with your password or with single sign-on.
 3. Kadratis shows the same screen as for Claude, with the name of the application and the host it returns to (`chatgpt.com`, `grok.com` or `console.x.ai`).
 4. Click **Allow**.
 

@@ -38,6 +38,18 @@ type UserOpenParams = ICellRendererParams<any, any> & {
   onOpen?: (row: any) => void;
 };
 
+/** The label of an account type: how the person signs in. */
+function accountTypeKey(provider: unknown): string {
+  return `users.accountType.${provider === 'entra' || provider === 'oidc' ? provider : 'local'}`;
+}
+
+/** The unlink of an account, in the words of what it is linked to. */
+function unlinkTexts(row: any): { action: string; confirm: string } {
+  return row?.external_auth_provider === 'oidc'
+    ? { action: 'users.actions.unlinkOidc', confirm: 'users.messages.unlinkOidcConfirm' }
+    : { action: 'users.actions.unlinkMicrosoft', confirm: 'users.messages.unlinkMicrosoftConfirm' };
+}
+
 function UserOpenCell(params: UserOpenParams) {
   return (
     <Box
@@ -162,11 +174,11 @@ export default function UsersPage() {
       await dialogs.alert(t('users.messages.inviteSentOne', { email: row.email }));
     } catch (e: any) { await dialogs.alert(getApiErrorMessage(e, t, String(e))); }
   };
-  const handleRowUnlinkMicrosoft = async (row: any) => {
+  const handleRowUnlink = async (row: any) => {
     closeRowMenu();
     const okToGo = await dialogs.confirm({
-      message: t('users.messages.unlinkMicrosoftConfirm', { name: userDisplayName(row) }),
-      confirmLabel: t('users.actions.unlinkMicrosoft'),
+      message: t(unlinkTexts(row).confirm, { name: userDisplayName(row) }),
+      confirmLabel: t(unlinkTexts(row).action),
     });
     if (!okToGo) return;
     try {
@@ -344,10 +356,11 @@ export default function UsersPage() {
         values: [
           { value: 'local', label: t('users.accountType.local') },
           { value: 'entra', label: t('users.accountType.entra') },
+          { value: 'oidc', label: t('users.accountType.oidc') },
         ],
         searchable: false,
       },
-      valueGetter: (params) => (params.data?.external_auth_provider === 'entra' ? t('users.accountType.entra') : t('users.accountType.local')),
+      valueGetter: (params) => t(accountTypeKey(params.data?.external_auth_provider)),
       ...openCell,
     },
     { field: 'company', headerName: t('users.columns.company'), width: 200, valueGetter: (params) => params.data?.company?.name || '', ...openCell },
@@ -522,7 +535,7 @@ export default function UsersPage() {
           <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowReset(menuRow)}>{t('users.actions.sendReset')}</MenuItem>
         )}
         {canManageUsers && menuRowChangeable && !!menuRow?.external_auth_provider && (
-          <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowUnlinkMicrosoft(menuRow)}>{t('users.actions.unlinkMicrosoft')}</MenuItem>
+          <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowUnlink(menuRow)}>{t(unlinkTexts(menuRow).action)}</MenuItem>
         )}
         {menuRowChangeable && (
           <MenuItem sx={{ fontSize: 13, color: 'error.main' }} onClick={() => menuRow && handleRowDelete(menuRow)}>{t('users.actions.delete')}</MenuItem>

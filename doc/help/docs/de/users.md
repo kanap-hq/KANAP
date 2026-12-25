@@ -18,7 +18,7 @@ Verwalten Sie, wer auf Kadratis zugreifen kann und was die jeweiligen Personen t
 - **Status**: Ein farbiger Punkt mit dem Kontozustand. Siehe unten.
 - **Letzte Anmeldung**: Wann die Person sich zuletzt angemeldet hat, oder **Nie**
 - **Rollen**: Alle dem Benutzer zugewiesenen Rollen
-- **Kontotyp**: **Lokal** für Konten, die sich mit E-Mail und Passwort anmelden, **Microsoft Entra** für Konten, die sich mit Microsoft anmelden
+- **Kontotyp**: **Lokal** für Konten, die sich mit E-Mail und Passwort anmelden, **Microsoft Entra** für Konten, die sich mit Microsoft anmelden, **OpenID Connect** für Konten, die sich mit Ihrem eigenen Server anmelden
 - **Unternehmen** / **Abteilung**: Organisatorische Zuordnung des Benutzers
 
 **Zusätzliche Spalten** (über Spaltenauswahl):
@@ -61,9 +61,10 @@ Zeilenaktionen über das Menü am Ende jeder Zeile:
 |--------|--------------|
 | **Bearbeiten** | Öffnet den Benutzer zur Bearbeitung. Ein Klick auf die Zeile bewirkt dasselbe. |
 | **Aktivieren** / **Deaktivieren** | Schaltet das Konto ein oder aus. Beim Deaktivieren wird die Person sofort abgemeldet. |
-| **Einladung senden** | Sendet eine Einladung per E-Mail. Siehe [Einladungen](#einladungen). Für Microsoft Entra-Konten ausgeblendet. |
+| **Einladung senden** | Sendet eine Einladung per E-Mail. Siehe [Einladungen](#einladungen). Für Konten, die mit Microsoft oder OpenID Connect verknüpft sind, ausgeblendet. |
 | **Passwort-Zurücksetzung senden** | Sendet einen Link zum Zurücksetzen des Passworts per E-Mail. Nur für aktive lokale Konten sichtbar. |
 | **Von Microsoft trennen** | Macht ein Microsoft Entra-Konto nach einer Bestätigung lokal: Es meldet sich mit seinem Passwort an oder legt eines über **Passwort vergessen** fest. Für ein Konto, das mit dem falschen Microsoft-Konto verknüpft ist. Sichtbar für Microsoft Entra-Konten. |
+| **Vom Single Sign-On trennen** | Dasselbe für ein Konto, das mit OpenID Connect verknüpft ist. |
 | **Datenzugriff** | Öffnet den Benutzer auf dem Reiter **Datenzugriff**. Sichtbar für Personen mit Zugriff auf alle Daten, in den Zeilen anderer Personen. |
 | **Löschen** | Entfernt den Benutzer dauerhaft. Die Datensätze, an denen er gearbeitet hat, bleiben ohne ihn erhalten. Ihr eigenes Konto können Sie nicht löschen. Um den Zugang einer Person zu sperren und das Konto zu behalten, deaktivieren Sie es stattdessen. |
 
@@ -116,18 +117,19 @@ Wenn Sie einen Benutzer bearbeiten, hat das Fenster zwei Reiter: **Identität**,
 
 **Einladung senden**, **Einladen** und **Speichern und einladen** senden der Person nach einer Bestätigung eine Einladung per E-Mail.
 
-In einem Arbeitsbereich ohne Microsoft-Anmeldung enthält die Einladung einen Link zum Festlegen eines Passworts. Der Link ist standardmäßig 7 Tage gültig; eine neue Einladung sendet einen neuen Link.
+In einem Arbeitsbereich ohne Single Sign-On enthält die Einladung einen Link zum Festlegen eines Passworts. Der Link ist standardmäßig 7 Tage gültig; eine neue Einladung sendet einen neuen Link.
 
-In einem Arbeitsbereich, in dem [Microsoft Entra ID](authentication.md#microsoft-entra-id) verbunden ist, fragt die Bestätigung außerdem, wie sich die Person anmelden wird:
+In einem Arbeitsbereich, in dem [Microsoft Entra ID](authentication.md#microsoft-entra-id) verbunden oder [OpenID Connect](authentication.md#openid-connect) eingeschaltet ist, fragt die Bestätigung außerdem, wie sich die Person anmelden wird:
 
 | Auswahl | Die Einladung |
 |--------|----------------|
 | **Mit Microsoft** (Standard) | Bittet die Person, den Arbeitsbereich zu öffnen und **Mit Microsoft anmelden** zu wählen. Sie enthält keinen Passwort-Link. Die erste Anmeldung mit Microsoft verknüpft das Konto mit ihrer Microsoft-Identität und aktiviert es. |
-| **Mit einem Passwort** | Enthält den Link zum Festlegen eines Passworts, standardmäßig 7 Tage gültig, wie in einem Arbeitsbereich ohne Microsoft-Anmeldung. Für Personen außerhalb Ihres Verzeichnisses, etwa Berater. |
+| **Mit Keycloak** (Standard, mit dem Namen Ihres OpenID Connect-Servers) | Dasselbe mit Ihrem eigenen Server: Die Person wählt dessen Schaltfläche auf der Anmeldeseite. |
+| **Mit einem Passwort** | Enthält den Link zum Festlegen eines Passworts, standardmäßig 7 Tage gültig, wie in einem Arbeitsbereich ohne Single Sign-On. Für Personen außerhalb Ihres Verzeichnisses, etwa Berater. |
 
 Das Konto zeigt **Eingeladen** bis zur ersten Anmeldung der Person. Ein Link zum Zurücksetzen des Passworts, gesendet über **Passwort-Zurücksetzung senden** oder von der Anmeldeseite, bleibt standardmäßig 1 Stunde gültig. Die Installation legt beide Dauern auf ihrer Seite [Sicherheit](security.md) fest.
 
-Es gilt immer nur ein Zugang: Eine Einladung **Mit Microsoft** macht die Passwort-Links ungültig, die der Person zuvor gesendet wurden, sowohl den Link einer Einladung mit Passwort als auch einen Link zum Zurücksetzen des Passworts. Ein ungültig gewordener Link wird abgelehnt, wie ein abgelaufener.
+Es gilt immer nur ein Zugang: Eine Einladung **Mit Microsoft** oder mit Ihrem eigenen Server macht die Passwort-Links ungültig, die der Person zuvor gesendet wurden, sowohl den Link einer Einladung mit Passwort als auch einen Link zum Zurücksetzen des Passworts. Ein ungültig gewordener Link wird abgelehnt, wie ein abgelaufener.
 
 ## Mehrfach-Rollenzuweisung
 
@@ -172,3 +174,14 @@ Ein neues Konto startet mit der Systemrolle **Kontakt** und ohne Berechtigungen.
 > Ihr Konto hat noch keinen Zugriff. Bitten Sie Ihren Administrator, Ihnen Zugriff zu gewähren.
 
 Administratoren erhalten in diesem Fall eine E-Mail. Um der Person Zugriff zu geben, öffnen Sie **Administration → Benutzer**, suchen Sie sie über den Status **Zugriff ausstehend** und weisen Sie eine Rolle zu.
+## Anmeldung mit OpenID Connect
+
+Ist [OpenID Connect](authentication.md#openid-connect) eingeschaltet, folgen erste Anmeldungen denselben Regeln: Eine neue Person erhält ein Konto mit der Rolle **Kontakt**, ein bestehendes Konto wird nach einer Bestätigung per E-Mail verknüpft, und ein **eingeladenes** Konto ohne Passwort wird sofort verknüpft.
+
+Drei Punkte unterscheiden sich von Microsoft Entra:
+
+- Kadratis übernimmt vom Server nur Vor- und Nachnamen, wenn das Konto keine hat. Alle Felder bleiben hier änderbar.
+- Nachts läuft keine Synchronisierung. Verlässt jemand das Unternehmen, deaktivieren Sie sein Konto in Kadratis.
+- Ein Konto, das mit der falschen Person oder mit einem auf dem Server neu angelegten Konto verknüpft ist, lösen Sie mit **Vom Single Sign-On trennen**.
+
+Ein verknüpftes Konto kann weder eine Einladung noch einen Link zum Zurücksetzen des Passworts erhalten. Ein Passwort, das es vor der Verknüpfung hatte, bleibt gültig. Siehe [Was mit den Konten geschieht](on-premise/sso-openid-connect.md#accounts).

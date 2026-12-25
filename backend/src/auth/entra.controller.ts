@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Logger, Optional, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { DataSource, EntityManager } from 'typeorm';
@@ -23,19 +23,20 @@ import { AuthEvent, AuthEventReason } from '../audit/security-events';
 import { NeverRejects } from '../common/never-rejects';
 import { RateLimitGuard } from '../common/rate-limit.guard';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { EmailService, isExampleRecipient, maskEmailAddresses } from '../email/email.service';
-import { clientAddress } from '../common/client-address';
+import { EmailService, maskEmailAddresses } from '../email/email.service';
 import { Features } from '../config/features';
-import { getPasswordResetTtl } from './password-reset.util';
-import { linkTtlMinutes } from './token-ttl.util';
+import { lockTenantConnection, lockTenantConnectionForChange } from './entra-link-confirmation';
 import {
-  consumeLinkConfirmation,
-  hasRecentLinkConfirmation,
-  lockAccountForLink,
-  lockTenantConnection,
-  lockTenantConnectionForChange,
-  storeLinkConfirmation,
-} from './entra-link-confirmation';
+  confirmExternalLink,
+  deliverLinkConfirmation,
+  ExternalProviderCodes,
+  openExternalAccount,
+  openExternalSession,
+  PendingLinkConfirmation,
+  requestLinkConfirmation,
+} from './external-accounts';
+
+export { linksWithoutConfirmation } from './external-accounts';
 
 /** The short code of a failed single sign-on, from the error; the provider's message is not kept. */
 export function ssoFailureReason(error: unknown): AuthEventReason {
@@ -48,42 +49,22 @@ export function ssoFailureReason(error: unknown): AuthEventReason {
   return 'sso_failed';
 }
 
-/** Statuses of an account that may be linked to a Microsoft account and sign in with it. */
-const LINKABLE_STATUSES = new Set(['enabled', 'invited']);
+const ENTRA_CODES: ExternalProviderCodes = {
+  notAllowed: 'Entra user is not allowed to sign in',
+  linked: 'ENTRA_ACCOUNT_LINKED',
+  needsEmail: 'ENTRA_LINK_NEEDS_EMAIL',
+  linkInvalid: 'ENTRA_LINK_INVALID',
+};
 
-/**
- * Whether a Microsoft sign-in whose account is not linked yet links the existing account that
- * carries its address right away. Only an invited account that has no local password yet does:
- * an administrator prepared it (an invitation to sign in with Microsoft, a password invitation not
- * accepted yet, an import), and it has no other way in. Every other account waits for the
- * confirmation e-mailed to its address. Decided from the account as locked at sign-in.
- */
-export function linksWithoutConfirmation(account: { status: string; has_password: boolean }): boolean {
-  return account.status === 'invited' && !account.has_password;
+/** One sign-in provider per workspace: an OpenID Connect connection is removed before Microsoft is connected. */
+function assertNoOtherProvider(provider: string | null | undefined): void {
+  if (provider === 'oidc') {
+    throw new ConflictException({ statusCode: 409, code: 'SSO_OTHER_PROVIDER', message: 'Disconnect the current sign-in first: a workspace has one sign-in provider.' });
+  }
 }
 
 /** The confirmation e-mail of a link request, sent once the sign-in transaction is committed. */
 type LinkConfirmationMail = Parameters<EmailService['sendEntraLinkConfirmationEmail']>[0];
-
-/**
- * A link request recorded with the sign-in. `mail` is null when a confirmation sent a few minutes
- * earlier is still pending: no new link, no new e-mail.
- */
-type PendingLinkConfirmation = {
-  email: string;
-  userId: string;
-  tenantId: string;
-  token: string | null;
-  mail: LinkConfirmationMail | null;
-  /** The address and agent of the sign-in, read before it is answered, for the request's event. */
-  requestDetails: { ip: unknown; headers: Record<string, unknown> };
-};
-
-/** A database error raised by a unique index. */
-function isUniqueViolation(error: unknown): boolean {
-  const failure = error as { code?: unknown; driverError?: { code?: unknown } } | null;
-  return failure?.code === '23505' || failure?.driverError?.code === '23505';
-}
 
 /** A query value as text, cut to `max` characters; null when it is not a single string. */
 function boundedQueryText(value: unknown, max: number): string | null {
@@ -129,6 +110,8 @@ export class EntraController {
     if (!tenantMeta?.id) {
       throw new BadRequestException('TENANT_REQUIRED');
     }
+
+    assertNoOtherProvider((await this.tenants.findById(tenantMeta.id))?.sso_provider);
 
     const { url } = await this.entra.buildAuthorizationUrl({
       mode: 'setup',
@@ -367,20 +350,8 @@ export class EntraController {
       throw new BadRequestException('SSO_NOT_CONFIGURED');
     }
 
-    const tokens = await withTenant(this.dataSource, handoff.tenantId, async (manager) => {
-      const user = await manager.getRepository(User).findOne({
-        where: { id: handoff.userId } as any,
-        relations: ['role'],
-      });
-      if (!user || user.status !== 'enabled' || !user.role) {
-        throw new BadRequestException('Entra user is not allowed to sign in');
-      }
-      await this.users.touchLastLogin(user.id, { manager });
-      return this.auth.signTokens(
-        { id: user.id, email: user.email, role: user.role, tenant_id: handoff.tenantId },
-        manager,
-      );
-    });
+    const tokens = await withTenant(this.dataSource, handoff.tenantId, (manager) =>
+      openExternalSession({ users: this.users, auth: this.auth }, manager, { tenantId: handoff.tenantId, userId: handoff.userId, codes: ENTRA_CODES }));
 
     setRefreshTokenCookie(res, tokens.refresh_token, tokens.refresh_expires_in, isSecureRequest(req));
     const redirectPath = handoff.redirectTo && typeof handoff.redirectTo === 'string' && handoff.redirectTo.startsWith('/')
@@ -475,12 +446,7 @@ export class EntraController {
     res.redirect(`${settingsUrl}?consent=${granted ? 'success' : 'error'}`);
   }
 
-  /**
-   * A Microsoft sign-in found an existing account by its address: a link that confirms the link is
-   * stored and e-mailed to that address. A confirmation sent less than a few minutes ago stands:
-   * no new link, no new e-mail. Without an e-mail service, an existing account is not linked this
-   * way.
-   */
+  /** The link request of a Microsoft sign-in that found an existing account by its address. */
   private async requestLinkConfirmation(
     manager: EntityManager,
     tenantId: string,
@@ -488,101 +454,54 @@ export class EntraController {
     claims: any,
     req: any,
     tenantSlug: string,
-  ): Promise<PendingLinkConfirmation> {
-    const oid = String(claims?.oid ?? '');
-    const tid = String(claims?.tid ?? '');
-    if (!LINKABLE_STATUSES.has(account.status)) {
-      throw new BadRequestException('Entra user is not allowed to sign in');
-    }
-    if (!Features.EMAIL_ENABLED || !this.email) {
-      throw new BadRequestException('ENTRA_LINK_NEEDS_EMAIL');
-    }
-    if (!tid) {
-      throw new BadRequestException('Entra tenant id (tid) is missing');
-    }
-    // Requests and confirmations of one account run one after the other.
-    const locked = await lockAccountForLink(manager, tenantId, account.id);
-    if (!locked || locked.external_auth_provider) {
-      throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-    }
-    const pending = {
-      email: account.email,
-      userId: account.id,
+  ): Promise<PendingLinkConfirmation<LinkConfirmationMail>> {
+    return requestLinkConfirmation<LinkConfirmationMail>(manager, {
       tenantId,
-      requestDetails: { ip: clientAddress(req), headers: { 'user-agent': req?.headers?.['user-agent'] } },
-    };
-    if (await hasRecentLinkConfirmation(manager, tenantId, account.id)) {
-      return { ...pending, token: null, mail: null };
-    }
-    // Read once: the link, its stored expiry and the e-mail state the same duration.
-    const lifetime = getPasswordResetTtl();
-    const { token, expiresAt } = this.entra.signLinkConfirmation(
-      {
-        tenantId,
-        userId: account.id,
-        email: account.email.trim().toLowerCase(),
-        oid,
-        tid,
-        name: claims?.name,
-        username: claims?.preferred_username,
+      account,
+      codes: ENTRA_CODES,
+      emailReady: Features.EMAIL_ENABLED && !!this.email,
+      req,
+      sign: (lifetime) => this.entra.signLinkConfirmation(
+        {
+          tenantId,
+          userId: account.id,
+          email: account.email.trim().toLowerCase(),
+          oid: String(claims?.oid ?? ''),
+          tid: String(claims?.tid ?? ''),
+          name: claims?.name,
+          username: claims?.preferred_username,
+        },
+        lifetime,
+      ),
+      mail: (token, expiresInMinutes) => {
+        const shown = this.entra.verifyLinkConfirmation(token);
+        const base = resolveTenantAppBaseUrl(req, tenantSlug).replace(/\/$/, '');
+        return {
+          to: account.email,
+          confirmUrl: `${base}/login/link-microsoft#${new URLSearchParams({ token }).toString()}`,
+          expiresInMinutes,
+          microsoftAccount: { name: shown.name ?? null, username: shown.username ?? null },
+          requestedAt: new Date(),
+          firstName: account.first_name ?? null,
+          tenantId,
+          locale: account.locale ?? undefined,
+        };
       },
-      lifetime,
-    );
-    await storeLinkConfirmation(manager, { tenantId, userId: account.id, token, expiresAt });
-    const shown = this.entra.verifyLinkConfirmation(token);
-    const base = resolveTenantAppBaseUrl(req, tenantSlug).replace(/\/$/, '');
-    return {
-      ...pending,
-      token,
-      mail: {
-        to: account.email,
-        confirmUrl: `${base}/login/link-microsoft#${new URLSearchParams({ token }).toString()}`,
-        expiresInMinutes: linkTtlMinutes(lifetime),
-        microsoftAccount: { name: shown.name ?? null, username: shown.username ?? null },
-        requestedAt: new Date(),
-        firstName: account.first_name ?? null,
-        tenantId,
-        locale: account.locale ?? undefined,
-      },
-    };
+    });
   }
 
-  /**
-   * Sends a link confirmation once the sign-in has answered, then records the
-   * `sso_link_requested` event, as a password reset request records its own: the account, the
-   * address and agent, and the reason `email_not_sent` when the e-mail could not be sent. Never
-   * awaited by the route, never handed the request's entity manager, and never rejects: a failed
-   * send is logged without the link, its token or an address. A request held off by a recent
-   * confirmation makes no link and records nothing.
-   */
+  /** See `deliverLinkConfirmation` (external-accounts.ts): never awaited by the route, never rejects. */
   @NeverRejects()
-  private async deliverLinkConfirmation(link: PendingLinkConfirmation): Promise<void> {
-    if (!link.mail || !link.token || !this.email) return;
-    // EmailService never writes to a reserved `.example` address: nothing goes out.
-    let reason: AuthEventReason | null = isExampleRecipient(link.mail.to) ? 'email_not_sent' : null;
-    try {
-      await this.email.sendEntraLinkConfirmationEmail(link.mail);
-    } catch (error) {
-      reason = 'email_not_sent';
-      let message = String((error as { message?: unknown } | null)?.message ?? error);
-      message = message.split(link.mail.confirmUrl).join('[link]').split(link.token).join('[token]');
-      this.logger.error(
-        `Microsoft link confirmation e-mail not sent (tenant ${link.tenantId}, user ${link.userId}): ${maskEmailAddresses(message)}`,
-      );
-    }
-    await this.securityEvents.recordAuthEvent(
-      link.tenantId,
-      { action: 'sso_link_requested', userId: link.userId, reason },
-      link.requestDetails,
+  private async deliverLinkConfirmation(link: PendingLinkConfirmation<LinkConfirmationMail>): Promise<void> {
+    const email = this.email;
+    if (!email) return;
+    await deliverLinkConfirmation(
+      { logger: this.logger, securityEvents: this.securityEvents, providerName: 'Microsoft', send: (mail) => email.sendEntraLinkConfirmationEmail(mail) },
+      link,
     );
   }
 
-  /**
-   * The owner of an account confirms, from the e-mailed link, its link to the Microsoft account
-   * that signed in. The link works once, until it expires, and only while it is the account's
-   * latest; the account must still carry the address it was sent to and have no link, and the
-   * Microsoft account must not be linked to another account. The local password stays.
-   */
+  /** The owner of an account confirms its link to the Microsoft account that signed in (`confirmExternalLink`). */
   @Post('link')
   @HttpCode(200)
   @UseGuards(RateLimitGuard)
@@ -611,56 +530,13 @@ export class EntraController {
       if (connection?.sso_provider !== 'entra' || connection.entra_tenant_id !== link.tid) {
         throw new BadRequestException('ENTRA_LINK_INVALID');
       }
-      // Requests and confirmations of one account run one after the other.
-      const account = await lockAccountForLink(manager, tenantId, link.userId);
-      const userId = await consumeLinkConfirmation(manager, tenantId, body.token);
-      if (!account || !userId || userId !== link.userId) {
-        throw new BadRequestException('ENTRA_LINK_INVALID');
-      }
-      if (String(account.email).trim().toLowerCase() !== link.email || !LINKABLE_STATUSES.has(account.status)) {
-        throw new BadRequestException('ENTRA_LINK_INVALID');
-      }
-      const [taken] = await manager.query(
-        `SELECT 1 FROM users WHERE tenant_id = $1 AND external_auth_provider = 'entra' AND external_subject = $2 LIMIT 1`,
-        [tenantId, link.oid],
-      );
-      if (account.external_auth_provider || taken) {
-        throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-      }
-      // The two link columns only: the password and the rest of the account stay as they are. The
-      // same Microsoft account confirmed for another account at the same moment hits the unique
-      // index: the account stays unlinked.
-      let changed: Array<{ count: number }>;
-      try {
-        changed = await manager.query(
-          `WITH changed AS (
-             UPDATE users SET external_auth_provider = 'entra', external_subject = $3
-             WHERE tenant_id = $1 AND id = $2 AND external_auth_provider IS NULL
-             RETURNING 1
-           )
-           SELECT count(*)::int AS count FROM changed`,
-          [tenantId, userId, link.oid],
-        );
-      } catch (error) {
-        if (isUniqueViolation(error)) throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-        throw error;
-      }
-      if (changed[0]?.count !== 1) {
-        throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-      }
-      await this.audit.log(
-        {
-          table: 'users',
-          recordId: userId,
-          action: 'update',
-          before: { external_auth_provider: null, external_subject: null },
-          after: { external_auth_provider: 'entra', external_subject: link.oid, email: account.email },
-          userId,
-          source: 'system',
-          sourceRef: 'entra-link-confirmed',
-        },
-        { manager },
-      );
+      await confirmExternalLink({ audit: this.audit }, manager, {
+        tenantId,
+        token: body.token,
+        link: { userId: link.userId, email: link.email, subject: link.oid },
+        provider: 'entra',
+        codes: ENTRA_CODES,
+      });
     });
     return { linked: true };
   }
@@ -679,9 +555,10 @@ export class EntraController {
       await lockTenantConnectionForChange(manager, tenantId);
       // The daily sync choice, read on the locked row: one made during the Graph call stands.
       const [choice] = await manager.query(
-        `SELECT entra_metadata->'directory_sync'->>'enabled' = 'false' AS sync_off FROM tenants WHERE id = $1 FOR NO KEY UPDATE`,
+        `SELECT sso_provider, entra_metadata->'directory_sync'->>'enabled' = 'false' AS sync_off FROM tenants WHERE id = $1 FOR NO KEY UPDATE`,
         [tenantId],
       );
+      assertNoOtherProvider(choice?.sso_provider);
       await this.tenants.updateTenant(
         tenantId,
         {
@@ -769,7 +646,7 @@ export class EntraController {
 
     let jitProvisioned = false;
     // Set when the sign-in found an existing account that waits for its owner's confirmation.
-    const pending: { link?: PendingLinkConfirmation } = {};
+    const pending: { link?: PendingLinkConfirmation<LinkConfirmationMail> } = {};
     const userId = await withTenant(this.dataSource, tenantId, async (manager) => {
       // The workspace is still connected to this directory, until the end of the transaction: a
       // disconnect waits for this sign-in, and one made meanwhile is read here.
@@ -777,132 +654,32 @@ export class EntraController {
       if (connection?.sso_provider !== 'entra' || connection.entra_tenant_id !== (claims as any)?.tid) {
         throw new BadRequestException('SSO_NOT_CONFIGURED');
       }
-      const repo = manager.getRepository(User);
-
-      let found = await repo.findOne({
-        where: {
-          external_auth_provider: 'entra' as any,
-          external_subject: oid,
-        } as any,
-        relations: ['role', 'company', 'department'],
-      });
-      if (found) {
-        // Locked, then read again, as the directory sync does: an administrator may have unlinked
-        // the account meanwhile (Unlink from Microsoft, a disconnect, the sync keeping the last
-        // Administrator). An account no longer linked to this Microsoft account is not linked back
-        // here: it follows the rule of an existing account below.
-        const locked = await lockAccountForLink(manager, tenantId, found.id);
-        found = locked && locked.external_auth_provider === 'entra'
-          ? await repo.findOne({
-            where: { id: found.id, external_auth_provider: 'entra' as any, external_subject: oid } as any,
-            relations: ['role', 'company', 'department'],
-          })
-          : null;
-      }
-
-      if (!found) {
-        const local = await repo
-          .createQueryBuilder('u')
-          .leftJoinAndSelect('u.role', 'role')
-          .leftJoinAndSelect('u.company', 'company')
-          .leftJoinAndSelect('u.department', 'department')
-          .where('LOWER(u.email) = :email', { email })
-          .getOne();
-
-        // An account linked to another Microsoft account keeps that link: only an administrator removes it.
-        if (local?.external_auth_provider) {
-          throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-        }
-        // Sign-ins and confirmations of one account run one after the other: the account is read
-        // again once locked, so two sign-ins at once never both link it.
-        const locked = local ? await lockAccountForLink(manager, tenantId, local.id) : null;
-        if (local && (!locked || locked.external_auth_provider)) {
-          throw new BadRequestException('ENTRA_ACCOUNT_LINKED');
-        }
-        if (local && locked && !linksWithoutConfirmation(locked)) {
-          // An existing account is linked only once its owner confirms from the link e-mailed to it.
+      const account = await openExternalAccount({ users: this.users, audit: this.audit }, manager, {
+        tenantId,
+        identity: { provider: 'entra', subject: oid, email },
+        codes: ENTRA_CODES,
+        newAccount: {
+          first_name: firstName || null,
+          last_name: lastName || null,
+          job_title: jobTitle || null,
+          business_phone: businessPhone || null,
+          mobile_phone: mobilePhone || null,
+        },
+        waitForOwner: async (local) => {
           pending.link = await this.requestLinkConfirmation(manager, tenantId, local, claims, req, tenantSlug);
-          return null;
-        }
-
-        found = local;
-        if (found) {
-          // Saved once, below, with the profile. The account is read without its password and
-          // two-step secret: after a save TypeORM holds them as null, and a second save of the
-          // same object would write that null.
-          found.external_auth_provider = 'entra' as any;
-          found.external_subject = oid;
-          await this.audit.log(
-            {
-              table: 'users',
-              recordId: found.id,
-              action: 'update',
-              before: { external_auth_provider: null, external_subject: null },
-              after: { external_auth_provider: 'entra', external_subject: oid, email: found.email },
-              userId: found.id,
-              source: 'system',
-              sourceRef: 'entra-auto-link',
-            },
-            { manager },
-          );
-        }
-      }
-
-      if (!found) {
-        const created = await this.users.createUser(
-          {
-            email,
-            first_name: firstName || null,
-            last_name: lastName || null,
-            job_title: jobTitle || null,
-            business_phone: businessPhone || null,
-            mobile_phone: mobilePhone || null,
-            tenant_id: tenantId,
-            role_name: 'Contact',
-            password: null,
-            status: 'enabled',
-          },
-          { manager },
-        );
-        const full = await this.users.findById(created.id, { manager });
-        if (!full) {
-          throw new BadRequestException('Failed to create user for Entra identity');
-        }
-        full.external_auth_provider = 'entra' as any;
-        full.external_subject = oid;
-        // Saved once, below, with the profile.
-        found = full;
-        await this.audit.log(
-          {
-            table: 'users',
-            recordId: found.id,
-            action: 'update',
-            before: null,
-            after: { external_auth_provider: 'entra', external_subject: oid, email: found.email },
-            userId: found.id,
-            source: 'system',
-            sourceRef: 'entra-jit-provisioning',
-          },
-          { manager },
-        );
-        jitProvisioned = true;
-      }
-
-      // An invitation ends at the first sign-in: with Microsoft as with the password link, the
-      // invited account is enabled (within the subscription's seats). A disabled one stays refused.
-      if (found.status === 'invited') {
-        await this.users.enableUser(found.id, null, { manager });
-        found.status = 'enabled' as any;
-      }
+        },
+      });
+      if (!account) return null;
+      jitProvisioned = account.created;
 
       // Directory-owned fields: same merge rules as the scheduled sync
       // (non-empty Entra value wins, empty never clears, locale only if unset).
       await this.directorySync.applyDirectoryProfile(
-        found,
+        account.user,
         { ...(graphProfile ?? {}), givenName: firstName || null, surname: lastName || null },
         manager,
       );
-      found = await repo.save(found);
+      const found = await manager.getRepository(User).save(account.user);
 
       // Reporting line, when this person is a contributor and their directory
       // manager already has a KANAP account. Nothing to do otherwise.
@@ -917,7 +694,7 @@ export class EntraController {
 
     if (pending.link || !userId) {
       // The confirmation e-mail goes out once the link request is committed, without holding the answer.
-      const link = pending.link as PendingLinkConfirmation;
+      const link = pending.link as PendingLinkConfirmation<LinkConfirmationMail>;
       void this.deliverLinkConfirmation(link);
       const base = resolveTenantAppBaseUrl(req, tenantSlug).replace(/\/$/, '');
       res.redirect(`${base}/login?ssoNotice=ENTRA_LINK_SENT#${new URLSearchParams({ to: link.email }).toString()}`);
@@ -928,7 +705,7 @@ export class EntraController {
       // Fire-and-forget: the login redirect must not wait on admin emails.
       const displayName = [firstName, lastName].filter(Boolean).join(' ').trim() || email;
       this.notifications
-        .notifySsoUserProvisioned({ userName: displayName, userEmail: email, tenantId })
+        .notifySsoUserProvisioned({ userName: displayName, userEmail: email, tenantId, provider: 'Microsoft Entra' })
         .catch((err) => this.logger.warn(`SSO provisioning notification failed: ${err?.message || err}`));
     }
 

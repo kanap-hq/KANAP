@@ -35,6 +35,9 @@ export const ENTRA_LOGIN_HANDOFF_TYPE = 'entra_login_handoff';
  * a key derived from the SSO state key under this label.
  */
 export const ENTRA_LINK_CONFIRMATION_PURPOSE = `${TOKEN_SECRET_LABEL_PREFIX}entra-link-confirmation`;
+/** OpenID Connect sign-in (auth/oidc): the hand-off to the page that opens the session, and the e-mailed link confirmation. */
+export const OIDC_LOGIN_HANDOFF_PURPOSE = `${TOKEN_SECRET_LABEL_PREFIX}oidc-login-handoff`;
+export const OIDC_LINK_CONFIRMATION_PURPOSE = `${TOKEN_SECRET_LABEL_PREFIX}oidc-link-confirmation`;
 /** MCP OAuth (ai/oauth): the authorization code and the access token of an MCP client. */
 export const MCP_OAUTH_CODE_PURPOSE = TOKEN_SECRET_LABEL['mcp-oauth-code'];
 export const MCP_ACCESS_PURPOSE = TOKEN_SECRET_LABEL['mcp-access'];
@@ -51,6 +54,8 @@ export const FOREIGN_TOKEN_MARKERS: readonly string[] = [
   ENTRA_CONSENT_STATE_PURPOSE,
   ENTRA_LOGIN_HANDOFF_TYPE,
   ENTRA_LINK_CONFIRMATION_PURPOSE,
+  OIDC_LOGIN_HANDOFF_PURPOSE,
+  OIDC_LINK_CONFIRMATION_PURPOSE,
   MCP_OAUTH_CODE_PURPOSE,
   MCP_ACCESS_PURPOSE,
 ];

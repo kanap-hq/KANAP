@@ -424,7 +424,7 @@ export function ConnectionSwitchField({ label, hint, checked, onChange, locked =
 }
 
 /** One line under the fields: what a save did, or why it was refused. */
-export function ConnectionNotice({ tone, children }: { tone: 'success' | 'error'; children: React.ReactNode }) {
+export function ConnectionNotice({ tone, children }: { tone: 'success' | 'info' | 'error'; children: React.ReactNode }) {
   return (
     <Typography
       role={tone === 'error' ? 'alert' : 'status'}

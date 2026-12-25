@@ -15,6 +15,11 @@ import { TenantsModule } from '../tenants/tenants.module';
 import { EntraAuthModule } from './entra-auth.module';
 import { EntraController } from './entra.controller';
 import { AdminAuthController } from './admin-auth.controller';
+import { AiProviderSupportModule } from '../ai/ai-provider-support.module';
+import { AdminOidcController } from './oidc/admin-oidc.controller';
+import { OidcController } from './oidc/oidc.controller';
+import { OidcProtocolService } from './oidc/oidc-protocol.service';
+import { OidcSettingsService } from './oidc/oidc-settings.service';
 import { EntraDisconnectService } from './entra-disconnect.service';
 import { EntraDirectorySyncService } from './entra-directory-sync.service';
 import { RefreshToken } from './refresh-token.entity';
@@ -42,9 +47,11 @@ import { PortfolioModule } from '../portfolio/portfolio.module';
     NotificationsModule,
     // The directory sync writes the contributor reporting line.
     PortfolioModule,
+    // The cipher of the OpenID Connect client secret.
+    AiProviderSupportModule,
   ],
-  providers: [AuthService, JwtAuthGuard, RolesGuard, PermissionGuard, RateLimitGuard, EntraDirectorySyncService, EntraDisconnectService, loginAttemptLimitProvider],
-  controllers: [AuthController, EntraController, AdminAuthController],
+  providers: [AuthService, JwtAuthGuard, RolesGuard, PermissionGuard, RateLimitGuard, EntraDirectorySyncService, EntraDisconnectService, OidcProtocolService, OidcSettingsService, loginAttemptLimitProvider],
+  controllers: [AuthController, EntraController, AdminAuthController, OidcController, AdminOidcController],
   exports: [JwtAuthGuard, RolesGuard, PermissionGuard, AuthService],
 })
 export class AuthModule {}

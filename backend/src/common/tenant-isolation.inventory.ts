@@ -236,6 +236,7 @@ export const TENANT_SCOPED_TABLES = [
   'technology_support_contacts',
   'technology_versions',
   'technology_vulnerabilities',
+  'tenant_oidc_settings',
   'tenant_onboarding',
   'trial_discovery_calls',
   'trial_mails',

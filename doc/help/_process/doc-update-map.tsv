@@ -105,6 +105,8 @@ users.md	frontend/src/pages/users/UserDialog.tsx
 audit-log.md	frontend/src/pages/admin/AuditLogsPage.tsx
 billing.md	frontend/src/pages/admin/BillingCenter.tsx
 authentication.md	frontend/src/pages/admin/AdminAuthPage.tsx
+authentication.md	frontend/src/components/admin/OidcSignInCard.tsx
+on-premise/sso-openid-connect.md	frontend/src/components/admin/OidcSignInCard.tsx
 my-account.md	frontend/src/pages/settings/NotificationsTab.tsx
 my-account.md	frontend/src/pages/settings/ProfileTab.tsx
 my-account.md	frontend/src/pages/settings/SecurityTab.tsx

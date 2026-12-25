@@ -1817,7 +1817,7 @@
           "title": "A colleague",
           "portfolioTitle": "Your contributor profile",
           "hint": {
-            "budget": "Invite your colleagues by creating their user accounts. Use the Authentication menu to set up SSO with Entra ID.",
+            "budget": "Invite your colleagues by creating their user accounts. Use the Authentication menu to set up SSO with Entra ID or OpenID Connect.",
             "cartography": "Invite an application or asset owner.",
             "portfolio": "Here is your contributor profile. Set your project availability."
           }

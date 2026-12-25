@@ -1,6 +1,13 @@
 # Authentifizierung
 
-Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Auf einer On-Premise-Installation ist diese Seite immer verfügbar. In der Cloud ist sie verfügbar, wenn das SSO-Feature aktiviert ist oder der Arbeitsbereich mit Microsoft verbunden ist. Vom Plattform-Admin-Host aus ist sie nicht zugänglich.
+Legen Sie fest, wie sich Personen mit ihrem Firmenkonto bei Ihrem Arbeitsbereich anmelden. Diese Seite gibt es in jedem Arbeitsbereich, in der Cloud und On-Premise. Vom Plattform-Admin-Host aus ist sie nicht zugänglich.
+
+Zwei Arten von Anbietern stehen zur Verfügung:
+
+- **[Microsoft Entra ID](#microsoft-entra-id)**: Anmeldung mit Microsoft-Konten und eine tägliche Synchronisierung des Verzeichnisses.
+- **[OpenID Connect](#openid-connect)**: Anmeldung mit Ihrem eigenen Server, zum Beispiel Keycloak.
+
+Ein Arbeitsbereich nutzt jeweils einen davon. Um zu wechseln, trennen Sie den ersten und schalten dann den anderen ein. Passwörter gelten bei beiden weiter.
 
 ## Wo Sie es finden
 
@@ -9,7 +16,7 @@ Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Auf einer On-Prem
 - Route: `/admin/auth`
 - Berechtigung: `organization:reader` zum Anzeigen. Jede Aktion erfordert `organization:admin`, `users:admin` und Zugriff auf alle Daten
 
-Organisation auf der Stufe Leser oder Administrator zeigt die Verbindung, die Ergebnisse der Synchronisierung, die Schaltflächen und den Schalter, inaktiv. **Trennen** und **Jetzt synchronisieren** erscheinen nur für Personen mit `users:admin` und Zugriff auf alle Daten. Die Aktionen ändern die Konten des gesamten Arbeitsbereichs oder führen zu einer Synchronisierung, die das tut: Eine Verbindung zu einem anderen Verzeichnis, gefolgt von der Synchronisierung, deaktiviert die verknüpften Konten, die dieses Verzeichnis nicht kennt. **Verbinden**, **Erneut verbinden**, **Anmeldung testen**, **Zugriff in Microsoft Entra gewähren**, **Jetzt synchronisieren**, der Schalter unter **Verzeichnissynchronisierung** und **Trennen** erfordern Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten.
+Organisation auf der Stufe Leser oder Administrator zeigt die Verbindung, die Ergebnisse der Synchronisierung, die Schaltflächen und den Schalter, inaktiv. **Trennen** und **Jetzt synchronisieren** erscheinen nur für Personen mit `users:admin` und Zugriff auf alle Daten. Die Aktionen ändern die Konten des gesamten Arbeitsbereichs oder führen zu einer Synchronisierung, die das tut: Eine Verbindung zu einem anderen Verzeichnis, gefolgt von der Synchronisierung, deaktiviert die verknüpften Konten, die dieses Verzeichnis nicht kennt. **Verbinden**, **Erneut verbinden**, **Anmeldung testen**, **Zugriff in Microsoft Entra gewähren**, **Jetzt synchronisieren**, der Schalter unter **Verzeichnissynchronisierung**, **Trennen** und alle Aktionen der Karte **OpenID Connect** erfordern Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten.
 
 Auf einer On-Premise-Installation erscheint darunter die Karte **Microsoft Entra-Anwendung** für den Administrator mit Zugriff auf alle Daten, der die Installation betreibt. Niemand sonst sieht sie.
 
@@ -27,7 +34,8 @@ Verbinden Sie Kadratis mit Ihrem Microsoft Entra ID-Mandanten für SSO:
 Die Karte **Microsoft Entra ID** zeigt ihren Zustand rechts:
 
 - **Verbunden mit Contoso (contoso.com) seit 12. Nov. 26**: der Name des Microsoft-Verzeichnisses, die Domäne des Kontos, das die Verbindung hergestellt hat, und der Tag, an dem sie hergestellt wurde. Ohne den Namen (Microsoft hat ihn nicht geliefert) nennt die Zeile die Domäne; **Erneut verbinden** ergänzt ihn. Bei einer Verbindung, die hergestellt wurde, bevor Kadratis diese Angaben speicherte, nennt die Zeile nur, was bekannt ist, bis hin zu **Verbunden**. Die Karte zeigt außerdem die **Verzeichnis-ID (Mandant)**, schreibgeschützt.
-- **Nicht verbunden**: nur lokale Authentifizierung.
+- **Nicht verbunden**: Niemand meldet sich mit Microsoft an.
+- **Nicht verbunden: Dieser Arbeitsbereich meldet sich mit Keycloak an**: OpenID Connect ist eingeschaltet, unter dem Namen, den Sie vergeben haben. **Verbinden** bleibt inaktiv, bis Sie es trennen.
 - **Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet**: Die Installation hat keine Microsoft-Anwendung oder nicht alle ihre vier Werte (siehe [Die Microsoft-Anwendung der Installation](#die-microsoft-anwendung-der-installation)). Die Anmeldung mit Microsoft und die Verzeichnissynchronisierung halten an. Ein verbundener Arbeitsbereich behält **Trennen** als einzige Aktion.
 
 ## Die Microsoft-Anwendung der Installation
@@ -57,20 +65,24 @@ Jedes Speichern erscheint im Verlauf der Seite und im Audit-Protokoll, ohne das 
 
 ## Aktionen
 
+Diese Aktionen befinden sich auf der Karte **Microsoft Entra ID**. Die der anderen Karte stehen unter [OpenID Connect](#openid-connect).
+
 | Aktion | Beschreibung |
 |--------|--------------|
 | **Verbinden** | Microsoft Entra-Einrichtungsablauf starten |
 | **Erneut verbinden** | Einrichtungsablauf erneut durchführen (wird angezeigt, wenn bereits verbunden) |
 | **Anmeldung testen** | Mit Ihrem Microsoft-Konto anmelden, um die Verbindung zu prüfen (wird angezeigt, wenn verbunden) |
-| **Trennen** | Entfernt die Verbindung. Jedes Microsoft Entra-Konto wird ein lokales Konto. Siehe [Verbindung trennen](#verbindung-trennen) |
+| **Trennen** | Entfernt die Verbindung. Jedes verknüpfte Konto wird ein lokales Konto. Siehe [Verbindung trennen](#verbindung-trennen) |
 
-Solange der Arbeitsbereich nicht verbunden ist, ist **Mit Microsoft anmelden** auf der Anmeldeseite ausgegraut, mit **Die Anmeldung mit Microsoft ist für diesen Arbeitsbereich nicht eingerichtet.** beim Darüberfahren. Eine Installation ohne Microsoft-Anmeldung zeigt diese Schaltfläche nicht.
+Solange der Arbeitsbereich nicht verbunden ist, ist **Mit Microsoft anmelden** auf der Anmeldeseite ausgegraut, mit **Die Anmeldung mit Microsoft ist für diesen Arbeitsbereich nicht eingerichtet.** beim Darüberfahren. Eine Installation ohne Microsoft-Anmeldung zeigt diese Schaltfläche nicht. Ist OpenID Connect eingeschaltet, steht dessen Schaltfläche an dieser Stelle.
 
 ## Verbindung trennen
 
 **Trennen** öffnet eine Bestätigung mit zwei Zahlen: die Konten, die ihr Passwort behalten, und die Konten, die keines haben und eines über **Passwort vergessen** auf der Anmeldeseite festlegen. Ihnen wird keine E-Mail gesendet. Auf einer Installation ohne E-Mail sagt die zweite Zeile, dass ein Administrator ihr Passwort festlegt, wie unter [Passwort zurücksetzen](on-premise/operations.md#passwort-zurucksetzen) beschrieben. Hat Ihr eigenes Konto kein Passwort, fragt die Bestätigung Sie nach einem (mindestens 8 Zeichen).
 
-Nach dem Trennen ist jedes mit Microsoft verknüpfte Konto ein lokales Konto: Es behält sein Passwort, und sein Verlauf hält die Änderung fest. Bereits offene Sitzungen bleiben offen. Die tägliche Verzeichnissynchronisierung endet und lässt diese Konten unverändert. Verbinden Sie den Arbeitsbereich später erneut, werden bestehende Konten wieder verknüpft, wie unter [Just-in-time-Anmeldung mit Microsoft](users.md#just-in-time-anmeldung-mit-microsoft) beschrieben.
+Die Bestätigung ist bei Microsoft Entra ID und OpenID Connect dieselbe. Nach dem Trennen ist jedes verknüpfte Konto ein lokales Konto: Es behält das Passwort, das es hat, und sein Verlauf hält die Änderung fest. Bereits offene Sitzungen bleiben offen. Bei Microsoft Entra ID endet die tägliche Verzeichnissynchronisierung und lässt diese Konten unverändert. Bei OpenID Connect werden die Einstellungen und das Client-Geheimnis gelöscht.
+
+Verbinden Sie den Arbeitsbereich später erneut, werden bestehende Konten wieder verknüpft, wie unter [Just-in-time-Anmeldung mit Microsoft](users.md#just-in-time-anmeldung-mit-microsoft) und [Anmeldung mit OpenID Connect](users.md#anmeldung-mit-openid-connect) beschrieben.
 
 ## Tägliche Verzeichnissynchronisierung
 
@@ -93,12 +105,37 @@ Die Synchronisierung erfordert eine einmalige Genehmigung durch einen Microsoft 
 
 Die Einrichtungsschritte für die Entra-App-Registrierung finden Sie unter [Microsoft Entra SSO](on-premise/sso-entra.md).
 
+## OpenID Connect
+
+Die Karte **OpenID Connect** verbindet Ihren eigenen Server. Die Schritte, von Keycloak bis zur ersten Anmeldung, stehen unter [OpenID Connect-SSO](on-premise/sso-openid-connect.md). **Einrichtungsanleitung** auf der Karte öffnet dieselbe Seite.
+
+1. Kopieren Sie die **Rückkehradresse** und tragen Sie sie auf Ihrem Server ein.
+2. Füllen Sie **Name auf der Schaltfläche**, **Serveradresse**, **Client-ID** und **Client-Geheimnis** aus.
+3. Klicken Sie auf **Speichern und testen** und melden Sie sich mit Ihrem eigenen Konto auf Ihrem Server an. Der Test legt kein Konto an und lässt Ihre Sitzung unverändert.
+4. Klicken Sie auf **Einschalten**. Auf der Anmeldeseite erscheint die Schaltfläche mit dem Namen, zum Beispiel **Mit Keycloak anmelden**.
+
+Die Karte zeigt rechts ihren Zustand:
+
+| Zustand | Bedeutung |
+|---------|-----------|
+| **Nicht eingerichtet** | Es sind keine Einstellungen gespeichert. |
+| **Gespeichert, noch nicht getestet** | Die Einstellungen sind gespeichert und warten auf einen Test. |
+| **Getestet, nicht eingeschaltet** | **Einschalten** ist verfügbar. |
+| **Getestet. Trennen Sie Microsoft Entra ID, um es einzuschalten** | Die Einstellungen sind bereit, und der Arbeitsbereich meldet sich noch mit Microsoft an. |
+| **Eingeschaltet: Personen können sich mit Keycloak anmelden** | Die Schaltfläche steht auf der Anmeldeseite, unter dem Namen, den Sie vergeben haben. |
+| **Anmeldung geschlossen, bis die geänderten Einstellungen einen Test bestehen** | Die Einstellungen wurden nach dem Einschalten geändert. Die Anmeldung öffnet sich von selbst wieder, sobald ein Test erfolgreich ist. |
+| **Der letzte Test ist fehlgeschlagen** | Die Karte nennt die Ursache und was zu tun ist. |
+
+**Entfernen** löscht Einstellungen, die nicht eingeschaltet sind. **Trennen** schaltet die Anmeldung aus und macht die verknüpften Konten lokal. Siehe [Verbindung trennen](#verbindung-trennen).
+
+Mit OpenID Connect gibt es keine Verzeichnissynchronisierung: Namen bleiben in Kadratis änderbar, und wer das Unternehmen verlässt, wird unter **[Benutzer](users.md)** deaktiviert.
+
 ## Anmeldelimits
 
 Kadratis begrenzt wiederholte Anmeldeanfragen:
 
 - **Anmeldung mit Passwort**: 60 Anfragen pro Minute von derselben IP-Adresse. Nach 5 Fehlversuchen für ein Konto von derselben IP-Adresse innerhalb von 15 Minuten kann sich dieses Konto 15 Minuten lang nicht von dieser Adresse anmelden. Dasselbe Konto kann sich weiterhin von einer anderen Adresse anmelden, andere Konten auch von derselben Adresse. Eine erfolgreiche Anmeldung setzt den Zähler zurück.
-- **Anmeldung mit Microsoft**: 60 Anfragen pro Minute von derselben IP-Adresse.
+- **Anmeldung mit Microsoft oder OpenID Connect**: 60 Anfragen pro Minute von derselben IP-Adresse.
 
 Die Limits pro Adresse sind hoch, weil die Beschäftigten einer Organisation Kadratis oft über dieselbe ausgehende Adresse erreichen. Ist ein Limit pro Adresse erreicht, wartet die Person eine Minute und versucht es erneut. Hinter einem Reverse Proxy zählt Kadratis die IP-Adresse jeder Person, sofern der Proxy sie weitergibt.
 

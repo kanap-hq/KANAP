@@ -21,7 +21,7 @@ This document describes the technical design for on-premise deployments. User-fa
 - **Billing:** Disabled when `STRIPE_SECRET_KEY` is not set (backend returns `FEATURE_DISABLED`, UI hides billing features)
 - **Migrations:** Run automatically on container startup (`migrate-and-start.js`), under an advisory lock that every migration run takes. A deployment that migrates in a step of its own (a Kubernetes Job) runs `node scripts/migrate-and-start.js --migrate-only` and starts the API with `SKIP_MIGRATIONS=true`; the readiness probe `/health/ready` answers 503 until the migrations ran
 - **Local Auth:** Username/password works without external dependencies
-- **SSO:** Entra ID is optional; local auth is fallback
+- **SSO:** Entra ID or the customer's own OpenID Connect server (Keycloak), one per workspace; both optional, local auth is fallback
 - **FX Rates:** Gracefully degrades if API keys are not configured
 - **Email links:** Built from `APP_BASE_URL` in single-tenant mode (no subdomain derivation); request headers are not read outside local development
 
@@ -40,7 +40,7 @@ This document describes the technical design for on-premise deployments. User-fa
 - First-boot initialization (auto-create tenant/admin/subscription)
 - Platform-admin access (fully disabled in single-tenant)
 - SaaS-only endpoints (return 404 in single-tenant)
-- UI elements (billing, platform admin, SSO hidden when features disabled)
+- UI elements (billing, platform admin, Microsoft sign-in hidden when features disabled)
 
 ## Feature Flags
 
@@ -241,6 +241,9 @@ service reads the same rules).
 | Entra SSO state (sign-in, setup) | `purpose: 'kanap:v1:entra-state'`; the workspace travels as a sealed reference | `ENTRA_STATE_SECRET`, else derived | `EntraAuthService.verifyState` |
 | Entra admin-consent state (directory sync) | `purpose: 'kanap:v1:entra-consent-state'`, one hour; names the workspace and the administrator who opened the consent | idem SSO state | `EntraAuthService.verifyConsentState` |
 | Entra login handoff | `type: 'entra_login_handoff'` | idem SSO state | `EntraAuthService.verifyLoginHandoff` |
+| OpenID Connect login handoff | `purpose: 'kanap:v1:oidc-login-handoff'`, two minutes | derived from the SSO state key, one key per purpose | `verifyOidcHandoff` (`auth/oidc/oidc-round-trip.ts`) |
+| OpenID Connect link confirmation | `purpose: 'kanap:v1:oidc-link-confirmation'`, the lifetime of a password-reset link, one use | idem | `verifyOidcLinkConfirmation` |
+| OpenID Connect sign-in in progress (cookie `oidc_…`, not a JWT) | AES-256-GCM, `HttpOnly`, path `/api/auth/oidc`, ten minutes; holds the state, the nonce, the PKCE verifier and the workspace | derived from the SSO state key, label `kanap:v1:oidc-journey` | `takeJourney` |
 | MCP OAuth authorization code | `purpose: 'kanap:v1:mcp-oauth-code'` | `MCP_OAUTH_CODE_SECRET`, else derived | `McpOAuthService` (token endpoint) |
 | MCP OAuth access token | `purpose: 'kanap:v1:mcp-access'` | `MCP_ACCESS_TOKEN_SECRET`, else derived | `McpApiKeyAuthGuard` (MCP endpoint only) |
 | Creation token (HMAC, not a JWT) | label `kanap:v1:creation`, signs tenant, family, record, creator, issue time | `CREATION_TOKEN_SECRET`, else derived | `verifyCreationToken` (`DELETE /applications/:id/creation`) |
@@ -329,7 +332,7 @@ Rules:
 | `feature-gates.ts` | `MultiTenantOnlyGuard` | Throws 404 when `SINGLE_TENANT` is true |
 | `feature-gates.ts` | `SingleTenantOnlyGuard` | Throws 404 when `SINGLE_TENANT` is false |
 | `installation/installation-entra.controller.ts` | `SingleTenantOnlyGuard`, then `JwtAuthGuard` and `InstallationAdminGuard`, on `admin/installation/entra` (`GET`, `PATCH`, `POST test`) | Multi-tenant: 404 before any other check; the application stays in the file. Single-tenant: the Administrator with access to all data reads, writes and tests the Microsoft application (domain `entra`, table `installation_entra_settings`); `PATCH` commits and refreshes the snapshot of the process before answering |
-| `ai/ai-help-manual.service.ts` | User manual of the assistant (`list_help_topics`, `read_help_section`) | The on-premise installation pages (`on-premise/`) are listed and read in single-tenant mode only |
+| `ai/ai-help-manual.service.ts` | User manual of the assistant (`list_help_topics`, `read_help_section`) | The on-premise installation pages (`on-premise/`) are listed and read in single-tenant mode only, except the OpenID Connect guide, written for both modes |
 | `ai/ai-settings-pages.ts` | `find_setting`: the settings pages by mode and flag (`settingsFeatureFlags`) | Single-tenant: the Installation pages for the Administrator with access to all data, no billing, sample data or platform page. Multi-tenant: installation and platform settings answered as held by the platform operator, without a screen name |
 
 #### Sample data (cloud only, `!Features.SINGLE_TENANT`)
@@ -374,6 +377,16 @@ Optional in both modes: true when the four values of the Microsoft application a
 | `entra-directory-sync.service.ts` | `entra-directory-sync` scheduled task (default daily 03:00) | Registered in both modes; handler `runAll` returns `skipped` when `ENTRA_SSO` is false, otherwise iterates active tenants with `sso_provider='entra'` under RLS. Tenants whose Entra admin has not granted application consent are reported `consent_required` and keep login-time enrichment only. The contributor reporting line imported from the directory rides on the same gate (`syncDirectoryManagers`, same file) |
 | `admin-auth.controller.ts` | `@Post('directory-sync')` | 400 `SSO_NOT_CONFIGURED` when `ENTRA_SSO` is false |
 | `admin-auth.controller.ts` | `getSettings` → `directory_sync` | `null` unless the tenant is connected to Entra and `ENTRA_SSO` is true |
+
+#### OpenID Connect sign-in (no gate)
+
+Available in both modes, without a feature flag or an environment variable of its own. Each workspace holds its server in `tenant_oidc_settings` (RLS) and turns it on through `tenants.sso_provider = 'oidc'` / `sso_enabled`. A workspace has one provider: connecting Microsoft while OpenID Connect is on, or the reverse, answers 409 `SSO_OTHER_PROVIDER`.
+
+| File | What | By mode |
+|------|------|---------|
+| `auth/oidc/oidc-protocol.service.ts` | Calls to the server (configuration, keys, token, userinfo): HTTPS only, no redirect followed, 10 seconds each | Multi-tenant: a name that leads to a private address is refused (`oidc_address_private`). Single-tenant: private addresses are accepted; an internal authority is trusted through `NODE_EXTRA_CA_CERTS` |
+| `auth/oidc/oidc.controller.ts` | Return address: workspace address followed by `/api/auth/oidc/callback` | Single-tenant: `APP_BASE_URL`. Multi-tenant: the workspace's own address |
+| `auth/oidc/oidc-settings.service.ts` | Client secret, encrypted with `SETTINGS_ENCRYPTION_SECRET` | 409 `OIDC_ENCRYPTION_KEY_MISSING` without the variable, in both modes |
 
 #### Billing (`Features.STRIPE_BILLING`)
 
@@ -536,7 +549,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|----------------|
 | `config.features.email` | `/forgot-password`: redirects to `/login` if email is off |
 | `config.features.billing` | `/admin/billing`, `/admin/choose-plan`: not rendered |
-| `config.features.sso`, the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`), or `isSingleTenant` (`useSettingsPageFeatures`) | `/admin/auth`: always registered, the page decides once the session is read (`AdminAuthPage`); otherwise it goes home. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
+| none | `/admin/auth`: always registered, in both modes, for `organization:reader` (`AdminAuthPage`); not on the platform host. The **Microsoft Entra ID** card says when the installation has no Microsoft application; the **OpenID Connect** card (`components/admin/OidcSignInCard.tsx`) is always there. The page's history and `find_setting` follow the same rule |
 | `!isSingleTenant` | `/admin/tenants`, `/admin/trials`, `/admin/coa-templates`, `/admin/standard-accounts`, `/admin/ops-dashboard`, `/admin/platform-ai`: not rendered |
 | `/admin/sample-data` | Always registered. The page refuses itself (`ForbiddenPage`) when the flag is off (on-premise), for a non-Administrator or on the platform host. A direct page load never falls to the catch-all |
 
@@ -546,7 +559,6 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|--------|
 | `adminPlace()` (`pages/admin/adminMenu.ts`) | The Administration menu is one list, `ADMIN_MENU`, read by the side menu and by `/admin` (first permitted entry). Its groups show on a workspace host of the cloud, on the platform host (`isPlatformHost && !isSingleTenant`) or on site. The **Installation** group shows on site and on the platform host, to `isInstallationOperator` only |
 | `!config.features.billing` | Billing nav item filtered out |
-| `!config.features.sso`, the workspace not connected to Microsoft and not on site | Auth/SSO nav item filtered out |
 | `config.features.billing` | `SubscriptionBanner` hidden when this is false |
 | `!isPlatformHost && !isSingleTenant && config.features.sampleData && claims?.isGlobalAdmin` | **Sample data** admin nav item (after Branding) added; absent otherwise |
 
@@ -554,7 +566,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 
 | File | Condition | Effect |
 |------|-----------|--------|
-| `LoginPage.tsx` | `config.features.sso` | "Sign in with Microsoft" button hidden |
+| `LoginPage.tsx` | `config.features.sso`; `oidcSignIn` of `/public/tenant-info` | "Sign in with Microsoft" button hidden without the flag. When the workspace's OpenID Connect sign-in is on, its button takes that place, whatever the flag |
 | `LoginPage.tsx` | `config.features.email` | "Forgot password" link hidden |
 | `ForgotPasswordPage.tsx` | `!config.features.email` | Shows "contact your administrator" message instead of form |
 | `SubscriptionBanner.tsx` | `!config.features.billing` | Returns null (hidden) |

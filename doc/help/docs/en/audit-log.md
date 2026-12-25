@@ -28,8 +28,8 @@ The Audit Log page keeps the history of data changes and of security events in y
 | **Session renewal refused** | The session could not be renewed, for example because it expired |
 | **Password reset requested** / **Password reset completed** | Someone asks for a reset link, then sets a new password with it. When the email with the link could not be sent, the **Reason** says so |
 | **Password changed** / **Password change refused** | Someone changes their own password in **My account** → **Security**, or the change is refused on its current password. After five refusals within 15 minutes, the **Reason** says **Too many attempts** and the change is blocked for 15 minutes |
-| **Sign-in with Microsoft** / **Failed sign-in with Microsoft** | A sign-in through Microsoft Entra ID succeeds or fails |
-| **Microsoft link confirmation requested** | A Microsoft sign-in found an existing account with the same email address and a confirmation link was sent to it. When the email could not be sent, the **Reason** says so |
+| **Single sign-on** / **Failed single sign-on** | A sign-in through Microsoft Entra ID or OpenID Connect succeeds or fails |
+| **Account link confirmation requested** | A single sign-on found an existing account with the same email address and a confirmation link was sent to it. When the email could not be sent, the **Reason** says so |
 
 **Exports** (table **Export**): every file Kadratis produces from your data: list and report exports in CSV or Excel, documents and PDF reports. The row says what was exported and by whom. Its details give the format, the parameters of the export (filters, search, sort, year and so on) and, for a file of rows, the number of rows written. A parameter Kadratis has no name for is listed under **Other parameters**, as it was sent. A column filter it cannot read in full is shown as sent, after the column's name. Exporting the audit log is recorded too.
 

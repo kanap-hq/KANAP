@@ -1124,6 +1124,13 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     key: 'portfolio:settings.phaseTemplates.dialog.milestoneNamePlaceholder', fallback: 'Milestone name',
   },
   'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Directory (tenant) ID' },
+  // The workspace's OpenID Connect settings, named as their card names them.
+  'tenant_oidc_settings.display_name': { key: 'admin:auth.oidc.displayName', fallback: 'Name shown on the button' },
+  'tenant_oidc_settings.issuer': { key: 'admin:auth.oidc.issuer', fallback: 'Server address' },
+  'tenant_oidc_settings.client_id': { key: 'admin:auth.oidc.clientId', fallback: 'Client ID' },
+  'tenant_oidc_settings.scopes': { key: 'admin:auth.oidc.scopes', fallback: 'Scopes' },
+  'tenant_oidc_settings.email_claim': { key: 'admin:auth.oidc.emailClaim', fallback: 'Email field' },
+  'tenant_oidc_settings.require_verified_email': { key: 'admin:auth.oidc.requireVerifiedEmail', fallback: 'Accept verified email addresses only' },
   // The installation's Microsoft application, named as its card on the Authentication page names it.
   'installation_entra_settings.client_id': { key: 'admin:auth.application.clientId', fallback: 'Application (client) ID' },
   'installation_entra_settings.authority': { key: 'admin:auth.application.authority', fallback: 'Authority' },
@@ -1552,7 +1559,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'tenants_plan.latest_invoice_status': 'admin:billing.invoiceStatuses',
   'tenants.interval': 'admin:billing.subscription.values',
   'tenants.payment_path': { card: 'admin:billing.subscription.values.card', transfer: 'admin:billing.subscription.values.bankTransfer' },
-  'tenants.sso_provider': { entra: 'admin:auth.entra.title', none: 'auditLogs.values.ssoProvider.none' },
+  'tenants.sso_provider': { entra: 'admin:auth.entra.title', oidc: 'admin:auth.oidc.title', none: 'auditLogs.values.ssoProvider.none' },
   'tenants_admin.status': 'admin:tenants.statuses',
   'ai_adapter_configs.role_map': 'auditLogs.values.assetKind',
   // What a workspace reset did with the default chart of accounts.

@@ -35,3 +35,18 @@ browser, or call the local API or database from a script.
 - DB: `postgres://app:app@localhost:5432/appdb`. The `app` role is not superuser, so RLS applies:
   run `SET app.current_tenant = '<tenant uuid>'` before reading tenant tables.
 - Reset DB: `bash infra/scripts/db-reset.sh`.
+
+## Keycloak, for the OpenID Connect sign-in
+
+- `bash infra/keycloak/start.sh` starts it on the network of the dev stack:
+  `https://keycloak.lvh.me:8449`, the same address for the browser and the api container, with a
+  certificate of a development authority made on the first run (`infra/keycloak/certs/`, gitignored).
+  `KEYCLOAK_VERSION` picks another version.
+- The realms and their accounts are in `infra/keycloak/realms/` (every password is `keycloak`, the
+  client `kadratis` has the secret `kadratis-dev-secret`). They are imported again at each start.
+- The api container needs three things, in the local files: `./keycloak/certs:/etc/kadratis-dev-ca:ro`
+  in the volumes of `api` (`infra/docker-compose.yml`), then in `backend/env.dev`
+  `NODE_EXTRA_CA_CERTS=/etc/kadratis-dev-ca/ca.pem` and `keycloak.lvh.me` in `SSRF_ALLOWED_HOSTS`
+  (the server is at a private address, which the cloud mode refuses).
+- A return address is accepted when the client lists it: add the workspace's own to `redirectUris`
+  in the realm file, then start again.

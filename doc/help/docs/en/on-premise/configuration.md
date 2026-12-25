@@ -387,6 +387,16 @@ See the dedicated guide: [Microsoft Entra SSO](sso-entra.md).
 
 It covers the app registration, the delegated and application permissions, and the daily directory sync that refreshes user attributes and disables accounts removed from the directory. The variables are `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` and `ENTRA_REDIRECT_URI`; all four are needed. They can also be entered on **Administration → Authentication**, and the file wins over the page. When the file sets some of them but not all, the API names the missing ones in a `[CONFIG]` warning at start. Without `ENTRA_REDIRECT_URI`, the redirect URI is `APP_BASE_URL` followed by `/api/auth/entra/callback`. The API needs outbound access to `login.microsoftonline.com` and `graph.microsoft.com`.
 
+## Optional: OpenID Connect SSO
+
+See the dedicated guide: [OpenID Connect SSO](sso-openid-connect.md).
+
+People sign in with your own OpenID Connect server, such as Keycloak. Everything is set on **Administration → Authentication**: no variable is specific to it. The installation needs three things:
+
+- `APP_BASE_URL`, from which the return address is built.
+- `SETTINGS_ENCRYPTION_SECRET`, which encrypts the client secret. Generate it with `openssl rand -hex 32`.
+- Outbound access from the API to your server over HTTPS. When an internal authority signs its certificate, add that authority as described in [Certificates from an internal authority](#optional-certificates-from-an-internal-authority).
+
 ## Optional: AI features
 
 All AI features are off by default on an on-premise installation. Three switches turn them on, and one secret lets Kadratis store the keys of your AI provider.
@@ -841,6 +851,7 @@ Only required if the corresponding feature is enabled.
 | Your SMTP relay or provider | 25 / 465 / 587 | Transactional email via SMTP | If `SMTP_HOST` is set |
 | `login.microsoftonline.com` | 443 | Entra ID SSO metadata & tokens | If Entra SSO is configured |
 | `graph.microsoft.com` | 443 | Profile enrichment at sign-in and the daily directory sync | If Entra SSO is configured |
+| Your OpenID Connect server | 443 or your server's port | Its configuration, its keys and the sign-in exchange | If OpenID Connect SSO is configured |
 | The AI provider you configure (or your own model server) | 443 or your server's port | Chat, agents | If AI features are enabled and a model is set up |
 | `claude.ai` | 443 | Reads the description of Claude, Claude Desktop or Claude Code when a user connects it over MCP without a key | If `AI_MCP_ENABLED=true` and users connect over OAuth (not needed for API keys) |
 | `chatgpt.com`, `grok.com` | 443 | Reads the description of ChatGPT or Grok when a user connects it over MCP without a key | Same as `claude.ai` |

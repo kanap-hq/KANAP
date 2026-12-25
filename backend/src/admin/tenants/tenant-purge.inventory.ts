@@ -266,6 +266,7 @@ export const TENANT_PURGE_TABLES = [
   'user_dashboard_config',
   'onboarding_steps',
   'onboarding_dismissals',
+  'tenant_oidc_settings',
   'tenant_onboarding',
   'trial_discovery_calls',
   'trial_mails',

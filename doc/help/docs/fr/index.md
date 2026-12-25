@@ -131,7 +131,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Accès aux données](data-access.md): Limiter une personne au budget et aux contrats de certaines sociétés ou de certains centres de coûts
 - [Journal d'audit](audit-log.md): Consultez les modifications de données, les connexions et les exports avec des filtres, une vue détaillée et un export CSV ou Excel
 - [Facturation](billing.md): Abonnement, offre, informations de facturation et factures
-- [Authentification](authentication.md): Single sign-on avec Microsoft Entra ID et synchronisation quotidienne de l'annuaire
+- [Authentification](authentication.md): Authentification unique avec Microsoft Entra ID ou votre propre serveur OpenID Connect, et synchronisation quotidienne de l'annuaire
 - [Personnalisation](branding.md): Personnalisez le logo de votre tenant et les couleurs primaires en mode clair et sombre
 - [Données d'exemple](sample-data.md): Découvrez Kadratis avec une entreprise fictive, puis effacez-la et repartez de zéro
 - [Historique des fiches](record-history.md): Qui a modifié une fiche, quoi et quand, depuis son onglet Historique
@@ -145,7 +145,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 ### Déploiement et opérations
 
-- [Déploiement on-premise](on-premise/index.md): Installation avec Docker Compose ou Kubernetes, configuration, exploitation, configuration des e-mails SMTP/Resend et SSO Microsoft Entra pour les déploiements single-tenant
+- [Déploiement on-premise](on-premise/index.md): Installation avec Docker Compose ou Kubernetes, configuration, exploitation, configuration des e-mails SMTP/Resend et authentification unique avec Microsoft Entra ID ou OpenID Connect
 
 ---
 

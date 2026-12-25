@@ -28,6 +28,8 @@ const hash = (token: string) => crypto.createHash('sha256').update(token).digest
 function buildInviteService(opts: {
   user?: Record<string, unknown>;
   tenant?: Record<string, unknown> | null;
+  /** The name on the button of the workspace's OpenID Connect server, when people sign in with it. */
+  oidcName?: string;
 } = {}) {
   const invitee: any = {
     id: 'u-1', email: 'julie.martin@example.invalid', first_name: 'Julie', last_name: 'Martin',
@@ -44,6 +46,10 @@ function buildInviteService(opts: {
   // the person's pending password links (the double plays that UPDATE on `tokens`).
   const manager: any = {
     query: async (sql: string, params: any[] = []) => {
+      if (/FROM tenant_oidc_settings/.test(sql)) {
+        assert.deepEqual(params, ['t-1']);
+        return opts.oidcName ? [{ display_name: opts.oidcName }] : [];
+      }
       if (!/UPDATE password_reset_tokens SET used_at = now\(\)/.test(sql)) return [];
       assert.match(sql, /tenant_id = \$1 AND user_id = \$2 AND used_at IS NULL AND token_hash NOT LIKE \$3/);
       const [tenantId, userId, pattern] = params;
@@ -245,6 +251,28 @@ async function testMicrosoftInvitationNeedsEntraSignIn() {
   }
 }
 
+async function testOidcInvitationNamesTheServer() {
+  const { service, manager, tokens, saves, passwordMails, microsoftMails } = buildInviteService({ oidcName: 'Keycloak' });
+  await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager, signIn: 'oidc' });
+  assert.equal(passwordMails.length + tokens.length, 0, 'no password link is issued');
+  assert.equal(microsoftMails.length, 1);
+  assert.equal(microsoftMails[0].provider, 'Keycloak');
+  assert.equal(saves.at(-1)?.status, 'invited');
+
+  const closed = buildInviteService();
+  await assert.rejects(
+    closed.service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager: closed.manager, signIn: 'oidc' }),
+    (err: unknown) => err instanceof BadRequestException && (err.getResponse() as { code?: string }).code === 'SSO_SIGN_IN_NOT_SET_UP',
+  );
+  assert.equal(closed.microsoftMails.length + closed.saves.length, 0);
+
+  const linked = buildInviteService({ oidcName: 'Keycloak', user: { external_auth_provider: 'oidc', status: 'enabled' } });
+  await assert.rejects(
+    linked.service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager: linked.manager, signIn: 'oidc' }),
+    /signs in with single sign-on/,
+  );
+}
+
 async function testAnEntraAccountGetsNoInvitation() {
   for (const signIn of ['password', 'microsoft'] as const) {
     const { service, manager, tokens, saves, passwordMails, microsoftMails } = buildInviteService({
@@ -303,6 +331,7 @@ async function main() {
   await testMicrosoftInvitationKeepsAnEnabledAccount();
   await testMicrosoftInvitationCancelsPendingPasswordLinks();
   await testMicrosoftInvitationNeedsEntraSignIn();
+  await testOidcInvitationNamesTheServer();
   await testAnEntraAccountGetsNoInvitation();
   await testTheRouteReadsTheChoice();
   console.log('users.invite-sign-in.spec: ok');

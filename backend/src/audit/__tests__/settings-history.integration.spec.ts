@@ -15,7 +15,7 @@ import {
   findSettings,
   readSettingsAccessSources,
   settingsAccessContext,
-  workspaceSettingsFeatureFlags,
+  settingsFeatureFlags,
   type SettingsAccessRule,
 } from '../../ai/ai-settings-pages';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
@@ -455,10 +455,9 @@ async function testAuditLogFilter(tenantId: string, rows: Seeded[], admin: Perso
 }
 
 /**
- * An installation without its Microsoft application: a workspace connected to Microsoft keeps its
- * Authentication page (the screen shows that state), so its history reads and Kad's find_setting
- * leads to it. On site every workspace has the page, where the operator sets the application; in
- * the cloud a workspace never connected has neither, as before.
+ * The Authentication page exists in every workspace, with or without a Microsoft application and
+ * whatever it signs in with (OpenID Connect is set there): its history reads and Kad's
+ * find_setting leads to it, on site and in the cloud.
  */
 async function testAuthenticationWithoutApplication(linked: string, neverLinked: string, admin: Person, adminB: Person) {
   setMode('onprem');
@@ -467,23 +466,23 @@ async function testAuthenticationWithoutApplication(linked: string, neverLinked:
     await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'entra', entra_tenant_id = $2 WHERE id = $1`, [linked, randomUUID()]));
     const history = await read(linked, admin, 'org.auth', 'organization');
     assert.ok(history.items.length > 0, 'a connected workspace reads the history of its Authentication page');
-    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 200, 'on site the page exists without the application');
+    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 200, 'the page exists without the application');
 
     const found = (tenantId: string, person: Person) => inTenant(tenantId, async (runner) => findSettings({
       query: 'Microsoft Entra',
       language: 'en',
       context: settingsAccessContext(await readSettingsAccessSources(policy(), { tenantId, userId: person.id, isPlatformHost: false, manager: runner.manager })),
-      features: await workspaceSettingsFeatureFlags(runner.manager, tenantId),
+      features: settingsFeatureFlags(),
       origin: null,
     }));
     const forLinked = (await found(linked, admin)).items.find((item: any) => item.id === 'org.auth') as any;
     assert.ok(forLinked?.you_can_open, 'Kad leads a connected workspace to its Authentication page');
-    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), true, 'on site Kad leads to it too');
+    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), true, 'and one never connected');
 
     setMode('cloud');
     (Features as any).ENTRA_SSO = false;
-    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 404, 'in the cloud a workspace never connected has no Authentication page');
-    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), false, 'and Kad does not lead to it');
+    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 200, 'in the cloud too');
+    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), true, 'and Kad leads to it');
   } finally {
     await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'none', entra_tenant_id = NULL WHERE id = $1`, [linked]));
     restoreFlags();

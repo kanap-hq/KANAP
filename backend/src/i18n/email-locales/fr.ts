@@ -238,7 +238,7 @@ export const fr: EmailStrings = {
   auth: {
     ssoUserProvisioned: {
       subject: '{{userName}} attend un accès',
-      sentence: '{{userName}} ({{userEmail}}) vient de se connecter avec Microsoft Entra. Son compte a été créé sans aucun accès, en attendant que vous lui attribuiez un rôle.',
+      sentence: '{{userName}} ({{userEmail}}) vient de se connecter avec {{provider}}. Son compte a été créé sans aucun accès, en attendant que vous lui attribuiez un rôle.',
       cta: 'Ouvrir les utilisateurs',
     },
     activation: {
@@ -259,6 +259,13 @@ export const fr: EmailStrings = {
       requestedBy: 'Compte Microsoft : {{account}}, {{date}}',
       button: 'Relier mon compte Microsoft',
     },
+    ssoLinkConfirmation: {
+      subject: 'Confirmer votre connexion avec {{provider}} sur {{organisation}}',
+      intro: 'Une connexion avec {{provider}} a utilisé votre adresse. Le bouton ci-dessous relie ce compte {{provider}} à votre compte\u00a0; il reste valable {{duration}}.',
+      ignore: 'Si vous ne vous êtes pas connecté avec {{provider}}, ignorez ce message\u00a0: rien ne change sur votre compte.',
+      requestedBy: 'Compte {{provider}}\u00a0: {{account}}, {{date}}',
+      button: 'Relier mon compte {{provider}}',
+    },
     userInvite: {
       subject: 'Invitation à rejoindre {{organisation}}',
       intro: '{{inviterName}} vous invite à rejoindre {{place}}.',
@@ -275,6 +282,7 @@ export const fr: EmailStrings = {
       placeWorkspace: `l'espace {{organisation}} sur ${PRODUCT_NAME}`,
       placeProduct: PRODUCT_NAME,
       signIn: 'Connectez-vous avec votre compte Microsoft\u00a0: sur la page de connexion, choisissez «\u00a0Se connecter avec Microsoft\u00a0».',
+      signInWithProvider: 'Connectez-vous avec votre compte {{provider}}\u00a0: sur la page de connexion, choisissez «\u00a0Se connecter avec {{provider}}\u00a0».',
       address: "Adresse de l'espace\u00a0:",
       textAction: 'Ouvrir {{organisation}}\u00a0: {{url}}',
     },

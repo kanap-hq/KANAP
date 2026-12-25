@@ -131,7 +131,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Datenzugriff](data-access.md): Eine Person auf Budget und Verträge bestimmter Unternehmen oder Kostenstellen begrenzen
 - [Audit-Protokoll](audit-log.md): Datenänderungen, Anmeldungen und Exporte mit Filtern, Detailansicht und Export als CSV oder Excel prüfen
 - [Abrechnung](billing.md): Abonnement, Tarif, Rechnungsinformationen und Rechnungen
-- [Authentifizierung](authentication.md): Single Sign-On mit Microsoft Entra ID und tägliche Synchronisierung des Verzeichnisses
+- [Authentifizierung](authentication.md): Single Sign-On mit Microsoft Entra ID oder Ihrem eigenen OpenID Connect-Server und tägliche Synchronisierung des Verzeichnisses
 - [Branding](branding.md): Ihr Mandanten-Logo und die Primärfarben für hell/dunkel anpassen
 - [Beispieldaten](sample-data.md): Kadratis mit einem fiktiven Unternehmen erkunden, dann alles löschen und neu beginnen
 - [Verlauf der Datensätze](record-history.md): Wer einen Datensatz wann und wie geändert hat, im Tab Verlauf
@@ -145,7 +145,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 ### Bereitstellung & Betrieb
 
-- [On-Premise-Bereitstellung](on-premise/index.md): Installation mit Docker Compose oder Kubernetes, Konfiguration, Betrieb, E-Mail-Einrichtung mit SMTP/Resend und Microsoft Entra SSO für Single-Tenant-Bereitstellungen
+- [On-Premise-Bereitstellung](on-premise/index.md): Installation mit Docker Compose oder Kubernetes, Konfiguration, Betrieb, E-Mail-Einrichtung mit SMTP/Resend und Single Sign-On mit Microsoft Entra ID oder OpenID Connect
 
 ---
 

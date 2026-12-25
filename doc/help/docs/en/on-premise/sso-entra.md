@@ -2,6 +2,7 @@
 
 This guide explains how to enable Microsoft Entra (Azure AD) SSO for an on-premise Kadratis deployment.
 Entra SSO is optional; if you do not configure it, local email/password authentication remains available.
+For another provider, such as Keycloak, see [OpenID Connect SSO](sso-openid-connect.md). A workspace uses one provider at a time.
 
 ## Overview
 

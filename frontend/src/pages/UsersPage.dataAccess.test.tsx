@@ -48,6 +48,7 @@ vi.mock('../auth/AuthContext', () => ({
   }),
 }));
 vi.mock('../api', () => ({ default: { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ oidcSignIn: 'Keycloak' }) }));
 vi.mock('../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 function paintCell(column: { cellRenderer?: (params: any) => React.ReactNode; cellRendererParams?: object } | undefined, params: Record<string, unknown>) {
   if (!column?.cellRenderer) return null;

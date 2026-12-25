@@ -324,9 +324,9 @@
       "refresh_denied": "Renouvellement de session refusé",
       "restored": "Restaurer",
       "share": "Lien envoyé",
-      "sso_login": "Connexion avec Microsoft",
-      "sso_login_failed": "Échec de connexion avec Microsoft",
-      "sso_link_requested": "Confirmation de liaison Microsoft demandée",
+      "sso_login": "Authentification unique",
+      "sso_login_failed": "Échec de l'authentification unique",
+      "sso_link_requested": "Confirmation de liaison de compte demandée",
       "trial": {
         "discovery_call_clicked": "Lien de l'appel découverte ouvert",
         "discovery_call_removed": "Appel découverte annulé",
@@ -1838,16 +1838,16 @@
       "bad_password": "Mot de passe incorrect",
       "disabled": "Compte désactivé",
       "email_not_sent": "L'e-mail n'a pas pu être envoyé",
-      "email_unverified": "Adresse non vérifiée par Microsoft",
+      "email_unverified": "Adresse e-mail non vérifiée",
       "expired": "Session expirée",
       "external_account": "Compte géré par l'annuaire de l'entreprise",
-      "invalid_state": "La connexion avec Microsoft n'a pas pu être vérifiée",
+      "invalid_state": "L'authentification unique n'a pas pu être vérifiée",
       "invalid_token": "Lien ou session non valide",
       "no_password": "Compte sans mot de passe",
       "not_allowed": "Rôle non autorisé à se connecter",
       "provisioning": "Lien de création de l'espace de travail",
-      "sso_failed": "La connexion avec Microsoft a échoué",
-      "sso_not_configured": "Connexion avec Microsoft non configurée",
+      "sso_failed": "L'authentification unique a échoué",
+      "sso_not_configured": "Authentification unique non configurée",
       "tenant_mismatch": "L'annuaire Microsoft ne correspond pas à l'espace de travail",
       "too_many_attempts": "Trop de tentatives",
       "unknown_user": "Aucun compte avec cette adresse"
@@ -2151,6 +2151,7 @@
       "vulnerability_notifications": "E-mails de vulnérabilités envoyés",
       "working_day_profiles": "Calendriers de jours ouvrés",
       "installation_entra_settings": "Application Microsoft de l'installation",
+      "tenant_oidc_settings": "Connexion OpenID Connect",
       "portfolio_cost_rates": "Coûts journaliers",
       "portfolio_cost_shares": "Parts des lignes budgétaires dans les coûts",
       "portfolio_cost_coverage": "Membres couverts par une ligne budgétaire",
@@ -2435,7 +2436,8 @@
       "needPassword_other": "{{count}} comptes n'ont pas de mot de passe et en créeront un par Mot de passe oublié",
       "needPasswordNoEmail_one": "{{count}} compte n'a pas de mot de passe : un administrateur le définit (Réinitialisation du mot de passe, guide d'exploitation)",
       "needPasswordNoEmail_other": "{{count}} comptes n'ont pas de mot de passe : un administrateur les définit (Réinitialisation du mot de passe, guide d'exploitation)",
-      "ownPassword": "Votre nouveau mot de passe"
+      "ownPassword": "Votre nouveau mot de passe",
+      "titleOther": "Déconnecter {{provider}}"
     },
     "entra": {
       "appMissing": "L'application Microsoft de cette installation n'est pas configurée",
@@ -2445,7 +2447,8 @@
       "connectedToSince": "Connecté à {{directory}} depuis le {{date}}",
       "notConnected": "Non connecté",
       "tenantId": "Identifiant du répertoire (tenant)",
-      "title": "Microsoft Entra ID"
+      "title": "Microsoft Entra ID",
+      "otherProvider": "Non connecté : cet espace de travail se connecte avec {{provider}}"
     },
     "messages": {
       "connectStartFailed": "Impossible de démarrer le flux de connexion.",
@@ -2496,6 +2499,54 @@
       "loadFailed": "L'application Microsoft n'a pas pu être chargée.",
       "saveFailed": "L'application Microsoft n'a pas pu être enregistrée.",
       "testFailed": "Le test n'a pas pu être lancé."
+    },
+    "oidc": {
+      "title": "OpenID Connect",
+      "hint": "Connexion avec votre propre serveur : Keycloak, ou tout autre serveur compatible OpenID Connect.",
+      "displayName": "Nom affiché sur le bouton",
+      "displayNamePlaceholder": "Keycloak",
+      "issuerPlaceholder": "https://sso.example.com/realms/company",
+      "displayNameHint": "La page de connexion affiche « Se connecter avec », suivi de ce nom.",
+      "issuer": "Adresse du serveur",
+      "issuerHint": "Avec Keycloak : l'adresse du serveur, puis /realms/ et le nom du realm.",
+      "issuerLocked": "Les comptes sont reliés à ce serveur. Déconnectez-le pour changer cette adresse.",
+      "clientId": "ID client",
+      "clientIdHint": "Avec Keycloak : le Client ID du client créé pour cet espace de travail, dans son onglet Settings.",
+      "clientSecret": "Secret client",
+      "clientSecretHint": "Avec Keycloak : l'onglet Credentials du client.",
+      "scopes": "Scopes",
+      "scopesHint": "Ce que la connexion demande au serveur, séparé par des espaces. Laissez vide pour la valeur par défaut, qui convient à Keycloak.",
+      "emailClaim": "Champ de l'e-mail",
+      "emailClaimHint": "Le champ qui contient l'adresse e-mail de la personne. Le test liste les champs reçus.",
+      "requireVerifiedEmail": "Accepter seulement les adresses e-mail vérifiées",
+      "requireVerifiedEmailHint": "Le serveur indique s'il a vérifié une adresse. Désactivez cette option seulement si vos administrateurs saisissent eux-mêmes toutes les adresses sur le serveur.",
+      "returnAddress": "Adresse de retour",
+      "returnAddressHint": "Ajoutez-la au client sur votre serveur. Avec Keycloak : Valid redirect URIs, dans l'onglet Settings.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "saveAndTest": "Enregistrer et tester",
+      "turnOn": "Activer",
+      "guide": "Guide de configuration",
+      "noEmail": "Cette installation n'envoie pas d'e-mail. Une personne qui a déjà un mot de passe ne peut pas se connecter ainsi : la liaison à son compte se confirme par e-mail.",
+      "fieldsReceived": "Champs reçus",
+      "testPassed": "Le test a réussi. Vous pouvez activer cette connexion.",
+      "testPassedOn": "Le test a réussi.",
+      "status": {
+        "notSetUp": "Non configuré",
+        "tested": "Testé, pas encore activé",
+        "testedOther": "Testé. Déconnectez Microsoft Entra ID pour l'activer",
+        "on": "Activé : les personnes peuvent se connecter avec {{name}}",
+        "closed": "Connexion fermée jusqu'à la réussite d'un test des paramètres modifiés",
+        "failed": "Le dernier test a échoué"
+      },
+      "noPasswordTitle": "Activer alors qu'aucun administrateur n'a de mot de passe ?",
+      "noPasswordMessage": "Aucun administrateur n'a de mot de passe. Si {{name}} ne répond plus, personne ne pourra administrer cet espace de travail. Définissez d'abord un mot de passe pour un administrateur.",
+      "removeTitle": "Retirer {{name}} ?",
+      "removeMessage": "Les paramètres et leur secret sont supprimés. Cette action est irréversible.",
+      "loadFailed": "Les paramètres OpenID Connect n'ont pas pu être chargés.",
+      "saveFailed": "Les paramètres OpenID Connect n'ont pas pu être enregistrés.",
+      "testFailed": "Le test n'a pas pu démarrer.",
+      "turnOnFailed": "La connexion n'a pas pu être activée."
     }
   },
   "billing": {
@@ -3468,7 +3519,8 @@
       "delete": "Supprimer",
       "disableSelected": "Désactiver ({{count}})",
       "dataAccess": "Accès aux données",
-      "unlinkMicrosoft": "Délier de Microsoft"
+      "unlinkMicrosoft": "Délier de Microsoft",
+      "unlinkOidc": "Délier de l'authentification unique"
     },
     "columns": {
       "lastName": "Nom",
@@ -3517,17 +3569,20 @@
       "disableSelectedConfirm_one": "Désactiver {{count}} compte ? Son utilisateur sera déconnecté immédiatement.",
       "disableSelectedConfirm_other": "Désactiver {{count}} comptes ? Ils seront déconnectés immédiatement.",
       "disableSelectedResult_one": "{{count}} désactivé ; {{failed}} en échec",
-      "disableSelectedResult_other": "{{count}} désactivés ; {{failed}} en échec"
+      "disableSelectedResult_other": "{{count}} désactivés ; {{failed}} en échec",
+      "unlinkOidcConfirm": "{{name}} se connectera désormais avec un mot de passe. Délier ce compte de l'authentification unique ?"
     },
     "invite": {
       "signIn": "Connexion",
       "withMicrosoft": "Avec Microsoft",
+      "withProvider": "Avec {{provider}}",
       "withPassword": "Avec un mot de passe"
     },
     "exportTitle": "Exporter les utilisateurs",
     "importTitle": "Importer les utilisateurs",
     "accountType": {
       "entra": "Microsoft Entra",
+      "oidc": "OpenID Connect",
       "local": "Local"
     },
     "status": {
@@ -3805,7 +3860,7 @@
         "users": "Les comptes utilisateurs réels et leurs rôles",
         "subscription": "L'abonnement",
         "identity": "Le nom, l'adresse et le logo de l'espace de travail",
-        "microsoft": "La connexion Microsoft",
+        "microsoft": "La connexion d'authentification unique",
         "ai": "Les paramètres d'IA",
         "audit": "Le journal d'audit"
       },
@@ -4070,7 +4125,7 @@
     "sessionsSection": "Sessions et liens",
     "sessionIdle": "Inactivité avant déconnexion",
     "passwordResetLink": "Lien de réinitialisation du mot de passe",
-    "passwordResetLinkHint": "Sert aussi à confirmer la liaison d'un compte Microsoft.",
+    "passwordResetLinkHint": "Sert aussi à confirmer la liaison d'un compte d'authentification unique.",
     "invitationLink": "Lien d'invitation",
     "sessionsNote": "Une nouvelle durée vaut pour les liens envoyés ensuite et pour chaque session à son prochain renouvellement.",
     "retentionSection": "Conservation",

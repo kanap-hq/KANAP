@@ -8,7 +8,7 @@ const organizationReader = level('organization', 'reader');
 // The audit log shows the before and after of every table: the server reserves it, reads included,
 // to people with access to all data (`useAuditLogReadable`).
 const auditLogReader = allOf(organizationReader, fullDataAccess);
-// Connecting, syncing and disconnecting Microsoft write the persons of the whole workspace: they ask
+// Connecting and disconnecting the single sign-on, and syncing Microsoft, write the persons of the whole workspace: they ask
 // the Organization and Users Admin levels and access to all data (`canWritePersons`, `AdminAuthPage`).
 const directoryWriter = allOf(level('organization', 'admin'), usersAdmin, fullDataAccess);
 const aiSettingsAdmin = allOf(custom('aiSettingsSurface'), level('ai_settings', 'admin'));
@@ -114,24 +114,23 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     path: '/admin/auth',
     component: 'AdminAuthPage',
     // The Microsoft application of the installation, shown to its operator on site, has its own card.
-    source: ['pages/admin/AdminAuthPage.tsx', 'components/admin/EntraApplicationCard.tsx'],
+    source: ['pages/admin/AdminAuthPage.tsx', 'components/admin/EntraApplicationCard.tsx', 'components/admin/OidcSignInCard.tsx'],
     labelKey: 'nav:sidebar.admin.authentication',
     menuKeys: ADMIN_MENU,
     settingKeys: [
       'admin:auth.entra.title',
-      'admin:auth.entra.tenantId',
       'admin:auth.actions.connect',
-      'admin:auth.actions.testSignIn',
       'admin:auth.sync.syncNow',
       'admin:auth.sync.daily',
       'admin:auth.application.title',
       'admin:auth.application.clientId',
+      'admin:auth.oidc.title',
+      'admin:auth.oidc.issuer',
     ],
     installationSettingKeys: ['admin:auth.application.title', 'admin:auth.application.clientId'],
     open: organizationReader,
     change: directoryWriter,
-    // On site the page always exists (`settingsPageFeatures`): its operator sets the application there.
-    availability: { features: ['sso'] },
+    availability: {},
     doc: { page: 'authentication' },
   },
   {

@@ -36,6 +36,7 @@ vi.mock('../../auth/AuthContext', () => ({
   }),
 }));
 vi.mock('../../api', () => ({ default: { get, post, put, patch, delete: vi.fn() } }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ oidcSignIn: 'Keycloak' }) }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../components/fields/CompanySelect', () => ({
   default: (props: { onChange: (id: string | null, company?: { id: string; name: string } | null) => void }) => (
@@ -721,6 +722,18 @@ describe('UserDialog save and invite', () => {
     expect(within(choice).getByRole('radio', { name: 'users.invite.withPassword' })).not.toBeChecked();
     fireEvent.click(within(dialog).getByRole('button', { name: 'users.actions.sendInvite' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/users/new-1/invite', { sign_in: 'microsoft' }));
+  });
+
+  it('invites with the OpenID Connect server by default in a workspace that signs in with it', async () => {
+    auth.tenantAuth = { sso_provider: 'oidc', sso_enabled: true };
+    post.mockImplementation(async (url: string) => (
+      url === '/users' ? { data: { id: 'new-1' } } : { data: {} }
+    ));
+    const dialog = await askToInvite();
+    expect(within(dialog).getByRole('radio', { name: /^users\.invite\.withProvider/ })).toBeChecked();
+    expect(within(dialog).queryByRole('radio', { name: 'users.invite.withMicrosoft' })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'users.actions.sendInvite' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/users/new-1/invite', { sign_in: 'oidc' }));
   });
 
   it('invites with a password link when the administrator chooses it', async () => {

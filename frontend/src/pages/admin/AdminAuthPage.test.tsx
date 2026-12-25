@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
@@ -21,7 +21,7 @@ const t = vi.hoisted(() => (key: string, options?: Record<string, unknown>) => {
   return key;
 });
 const features = vi.hoisted(() => ({ email: true, sso: true }));
-const tenant = vi.hoisted(() => ({ isPlatformHost: false }));
+const tenant = vi.hoisted(() => ({ isPlatformHost: false, oidcSignIn: null as string | null, refreshTenantInfo: vi.fn(async () => undefined) }));
 // On site (`isSingleTenant`) or in the cloud.
 const site = vi.hoisted(() => ({ singleTenant: false }));
 // The reader's rights: every level by default (an Administrator), or the levels listed.
@@ -33,6 +33,7 @@ const auth = vi.hoisted(() => {
     claims: null as null | { isGlobalAdmin?: boolean },
     // The workspace is connected to Microsoft (`/auth/me`).
     tenantAuth: { sso_provider: 'entra', sso_enabled: true },
+    refreshMe: vi.fn(async () => undefined),
     hasLevel: (resource: string, level: string) => {
       if (!state.rights) return true;
       const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
@@ -54,6 +55,17 @@ vi.mock('../../components/history/SettingsHistoryButton', () => ({ SettingsHisto
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isSingleTenant: site.singleTenant }) }));
 // The installation's application has its own test (EntraApplicationCard.test.tsx).
 vi.mock('../../components/admin/EntraApplicationCard', () => ({ default: () => <div>entra-application-card</div> }));
+
+// The OpenID Connect card has its own test (OidcSignInCard.test.tsx).
+vi.mock('../../components/admin/OidcSignInCard', async (original) => ({
+  ...await original<typeof import('../../components/admin/OidcSignInCard')>(),
+  default: (props: any) => (
+    <div>
+      {`oidc-card write:${props.canWrite} microsoft:${props.microsoftConnected} test:${JSON.stringify(props.returnedTest)}`}
+      <button type="button" onClick={props.onDisconnect}>oidc-disconnect</button>
+    </div>
+  ),
+}));
 
 function settings(directorySync: Record<string, unknown>, metadata: Record<string, unknown> | null = null) {
   return {
@@ -78,19 +90,24 @@ function settings(directorySync: Record<string, unknown>, metadata: Record<strin
 
 const NOT_CONNECTED = { sso_provider: 'none', entra_tenant_id: null, sso_enabled: false, entra_metadata: null, directory_sync: null, disconnect: null };
 
-function renderPage() {
+function renderPage(at = '/admin/auth') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <ThemeProvider theme={createAppTheme('light')}>
       <KanapDialogProvider>
         <QueryClientProvider client={client}>
-          <MemoryRouter><AdminAuthPage /></MemoryRouter>
+          <MemoryRouter initialEntries={[at]}><AdminAuthPage /><Address /></MemoryRouter>
         </QueryClientProvider>
       </KanapDialogProvider>
     </ThemeProvider>
   );
   const view = render(tree());
   return { ...view, rerenderPage: () => view.rerender(tree()) };
+}
+
+function Address() {
+  const location = useLocation();
+  return <span data-testid="address">{`${location.pathname}${location.search}${location.hash}`}</span>;
 }
 
 function button(name: string): HTMLButtonElement {
@@ -103,6 +120,7 @@ beforeEach(() => {
   features.email = true;
   features.sso = true;
   tenant.isPlatformHost = false;
+  tenant.oidcSignIn = null;
   auth.dataAccess = null;
   auth.rights = null;
   auth.claims = null;
@@ -426,6 +444,48 @@ describe('AdminAuthPage rights', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+describe('AdminAuthPage with an OpenID Connect server', () => {
+  const OIDC = { ...NOT_CONNECTED, sso_provider: 'oidc', sso_enabled: true, disconnect: { keep_password: 2, need_password: 1, password_required: false } };
+
+  it('says which sign-in the workspace has, and keeps Connect off', async () => {
+    tenant.oidcSignIn = 'Keycloak';
+    api.get.mockResolvedValue({ data: OIDC });
+    renderPage();
+    expect(await screen.findByText('auth.entra.otherProvider')).toBeTruthy();
+    expect(button('auth.actions.connect').disabled).toBe(true);
+    expect(screen.getByText(/oidc-card write:true microsoft:false test:null/)).toBeTruthy();
+  });
+
+  it('disconnects it with the same confirmation, then reads the workspace again', async () => {
+    api.get.mockResolvedValue({ data: OIDC });
+    api.post.mockResolvedValue({ data: { ok: true, accounts_made_local: 3 } });
+    auth.refreshMe.mockClear();
+    renderPage();
+    fireEvent.click(await screen.findByText('oidc-disconnect'));
+    expect(await screen.findByText('auth.disconnect.titleOther')).toBeTruthy();
+    expect(screen.getByText('auth.disconnect.keepPassword (2)')).toBeTruthy();
+    fireEvent.click(button('auth.actions.disconnect'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/auth/disconnect', {}));
+    await waitFor(() => expect(auth.refreshMe).toHaveBeenCalled());
+    expect(tenant.refreshTenantInfo).toHaveBeenCalled();
+  });
+
+  it('hands the result of a test to the card and takes it out of the address', async () => {
+    api.get.mockResolvedValue({ data: NOT_CONNECTED });
+    window.sessionStorage.setItem('kanap.oidcTestStarted', '1');
+    renderPage(`/admin/auth?keep=1#${new URLSearchParams({ oidcTest: JSON.stringify({ ok: false, code: 'oidc_clock', detail: '<b>300 s</b>' }) })}`);
+    expect(await screen.findByText(/test:\{"ok":false,"code":"oidc_clock","detail":"<b>300 s<\/b>"\}/)).toBeTruthy();
+    expect(screen.getByTestId('address').textContent).toBe('/admin/auth?keep=1');
+  });
+
+  it('gives the card to a reader without the right to write', async () => {
+    auth.rights = { organization: 'reader' };
+    api.get.mockResolvedValue({ data: NOT_CONNECTED });
+    renderPage();
+    expect(await screen.findByText(/oidc-card write:false/)).toBeTruthy();
   });
 });
 

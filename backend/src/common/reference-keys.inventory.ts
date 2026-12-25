@@ -100,6 +100,7 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   'asset_external_links.external_id': EXTERNAL,
   'installation_entra_settings.client_id': EXTERNAL,
   'location_sub_items.external_id': EXTERNAL,
+  'tenant_oidc_settings.client_id': EXTERNAL,
   'subscriptions.default_payment_method_id': EXTERNAL,
   'subscriptions.latest_invoice_id': EXTERNAL,
   'subscriptions.stripe_customer_id': EXTERNAL,
@@ -113,6 +114,8 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   'trial_discovery_calls.external_id': EXTERNAL,
 
   // Not references.
+  'tenant_oidc_settings.revision': NOT_A_REFERENCE,
+  'tenant_oidc_settings.tested_revision': NOT_A_REFERENCE,
   'ai_api_keys.oauth_code_jti': NOT_A_REFERENCE,
   'ai_runs.request_id': NOT_A_REFERENCE,
   'applications.sequential_id': NOT_A_REFERENCE,

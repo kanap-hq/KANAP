@@ -7,8 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from './config/ThemeContext';
 import { KanapDialogProvider } from './components/design';
 
-// An installation without its Microsoft application: the Authentication page exists for a
-// workspace connected to Microsoft (it shows that state), and only for it.
+// An installation without its Microsoft application: the Authentication page exists for every
+// workspace (its own OpenID Connect server is set there), connected to Microsoft or not.
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 // `ready`: the session is read (`/auth/me` answered); before, the profile, claims and connection are unknown.
 const auth = vi.hoisted(() => ({ provider: 'entra', ready: true }));
@@ -32,7 +32,9 @@ vi.mock('./auth/AuthContext', () => ({
     tenantAuth: auth.ready ? { sso_provider: auth.provider, sso_enabled: auth.provider === 'entra' } : null,
   }),
 }));
-vi.mock('./tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: false }) }));
+vi.mock('./tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: false, oidcSignIn: null, refreshTenantInfo: async () => undefined }) }));
+// The card has its own test (OidcSignInCard.test.tsx).
+vi.mock('./components/admin/OidcSignInCard', () => ({ default: () => null, OIDC_QUERY_KEY: ['oidc'], returnedOidcTest: () => null }));
 vi.mock('./config/FeaturesContext', () => ({
   FeaturesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useFeatures: () => ({
@@ -123,11 +125,12 @@ describe('App routes: the Authentication page without the Microsoft application'
     expect(api.get).toHaveBeenCalledWith('/admin/auth/settings');
   });
 
-  it('does not exist for a workspace never connected', async () => {
+  it('opens for a workspace never connected', async () => {
     auth.provider = 'none';
+    api.get.mockResolvedValue({ data: { ...LINKED_SETTINGS.data, sso_provider: 'none', entra_tenant_id: null, sso_enabled: false, disconnect: null } });
     renderAt('/admin/auth');
-    expect(await screen.findByText('home page')).toBeInTheDocument();
-    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
-    expect(api.get).not.toHaveBeenCalledWith('/admin/auth/settings');
+    expect(await screen.findByText('auth.entra.appMissing')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/admin/auth');
+    expect(screen.queryByRole('button', { name: 'auth.actions.disconnect' })).toBeNull();
   });
 });

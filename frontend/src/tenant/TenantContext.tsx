@@ -49,6 +49,8 @@ export type TenantContextValue = {
    * directory). True when the server does not say.
    */
   microsoftSignIn: boolean;
+  /** The name of the workspace's OpenID Connect sign-in, on its button; null without one. */
+  oidcSignIn: string | null;
   refreshTenantInfo: () => Promise<void>;
 };
 
@@ -70,6 +72,7 @@ type State =
     primaryColorLight: string | null;
     primaryColorDark: string | null;
     microsoftSignIn: boolean;
+    oidcSignIn: string | null;
   }
   | { status: 'missing'; marketingUrl: string };
 
@@ -103,6 +106,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         primaryColorLight: normalizeHexColor(data.primaryColorLight),
         primaryColorDark: normalizeHexColor(data.primaryColorDark),
         microsoftSignIn: data.microsoftSignIn !== false,
+        oidcSignIn: typeof data.oidcSignIn === 'string' && data.oidcSignIn.trim() ? data.oidcSignIn.trim() : null,
       };
     } catch (error: any) {
       const marketing = error?.response?.data?.marketingUrl || marketingUrl;
@@ -123,6 +127,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         primaryColorLight: null,
         primaryColorDark: null,
         microsoftSignIn: true,
+        oidcSignIn: null,
       };
     }
   }, [marketingUrl]);
@@ -146,6 +151,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         primaryColorLight: null,
         primaryColorDark: null,
         microsoftSignIn: true,
+        oidcSignIn: null,
         refreshTenantInfo,
       };
     }
@@ -165,6 +171,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         primaryColorLight: state.primaryColorLight,
         primaryColorDark: state.primaryColorDark,
         microsoftSignIn: state.microsoftSignIn,
+        oidcSignIn: state.oidcSignIn,
         refreshTenantInfo,
       };
     }
@@ -180,6 +187,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       primaryColorLight: null,
       primaryColorDark: null,
       microsoftSignIn: true,
+      oidcSignIn: null,
       refreshTenantInfo,
     };
   }, [apiBase, refreshTenantInfo, state]);

@@ -22,8 +22,9 @@ export const HELP_SECTION_MAX_CHARS = 12_000;
 /** The pages a filtered table of contents lists at most. */
 export const HELP_TOPICS_FILTERED_MAX_PAGES = 10;
 
-/** The on-premise installation pages: left out in the cloud (multi-tenant mode). */
+/** The on-premise installation pages: left out in the cloud (multi-tenant mode), except the guides written for both. */
 const ON_PREMISE_PREFIX = 'on-premise/';
+const CLOUD_GUIDES = new Set(['on-premise/sso-openid-connect']);
 
 export type HelpManualSection = {
   /** The anchor of the heading on doc.kadratis.com (`commitment-and-coverage`). */
@@ -316,7 +317,7 @@ export class AiHelpManualService {
   private pagesOf(language: AiScreenLanguage): { language: AiScreenLanguage; pages: HelpManualPage[] } {
     const resolved = this.pages.get(language)?.size ? language : 'en';
     const pages = Array.from(this.pages.get(resolved)?.values() ?? [])
-      .filter((page) => Features.SINGLE_TENANT || !page.path.startsWith(ON_PREMISE_PREFIX));
+      .filter((page) => Features.SINGLE_TENANT || !page.path.startsWith(ON_PREMISE_PREFIX) || CLOUD_GUIDES.has(page.path));
     return { language: resolved, pages };
   }
 

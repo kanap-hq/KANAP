@@ -1,6 +1,13 @@
 # Authentification
 
-Configurez le single sign-on (SSO) pour votre organisation. Sur une installation on-premise, cette page est toujours disponible. Dans le cloud, elle est disponible lorsque la fonctionnalité SSO est activée, ou lorsque l'espace de travail est connecté à Microsoft. Elle n'est pas accessible depuis l'hôte platform-admin.
+Choisissez comment les personnes se connectent à votre espace de travail avec leur compte d'entreprise. Cette page existe dans chaque espace de travail, dans le cloud comme on-premise. Elle n'est pas accessible depuis l'hôte platform-admin.
+
+Deux types de fournisseur sont disponibles :
+
+- **[Microsoft Entra ID](#microsoft-entra-id)** : la connexion avec les comptes Microsoft, et une synchronisation quotidienne de l'annuaire.
+- **[OpenID Connect](#openid-connect)** : la connexion avec votre propre serveur, par exemple Keycloak.
+
+Un espace de travail en utilise un seul à la fois. Pour changer, déconnectez le premier, puis activez l'autre. Les mots de passe restent valables avec l'un comme avec l'autre.
 
 ## Où la trouver
 
@@ -9,7 +16,7 @@ Configurez le single sign-on (SSO) pour votre organisation. Sur une installation
 - Route : `/admin/auth`
 - Autorisation : `organization:reader` pour consulter. Chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données
 
-Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, l'interrupteur sous **Synchronisation de l'annuaire** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
+Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, l'interrupteur sous **Synchronisation de l'annuaire**, **Déconnecter** et toutes les actions de la carte **OpenID Connect** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
 
 Sur une installation on-premise, la carte **Application Microsoft Entra** apparaît en dessous pour l'Administrateur avec l'accès à toutes les données, qui exploite l'installation. Personne d'autre ne la voit.
 
@@ -27,7 +34,8 @@ Connectez Kadratis à votre tenant Microsoft Entra ID pour le SSO :
 La carte **Microsoft Entra ID** indique son état à droite :
 
 - **Connecté à Contoso (contoso.com) depuis le 12 nov. 26** : le nom du répertoire Microsoft, le domaine du compte qui a établi la connexion, et le jour où elle l'a été. Sans le nom (Microsoft ne l'a pas donné), la ligne donne le domaine ; **Reconnecter** le complète. Pour une connexion établie avant que Kadratis ne les conserve, la ligne ne donne que ce qui est connu, jusqu'à **Connecté** seul. La carte montre aussi l'**Identifiant du répertoire (tenant)**, en lecture seule.
-- **Non connecté** : authentification locale uniquement.
+- **Non connecté** : personne ne se connecte avec Microsoft.
+- **Non connecté : cet espace de travail se connecte avec Keycloak** : OpenID Connect est activé, sous le nom que vous lui avez donné. **Connecter** reste inactif tant que vous ne le déconnectez pas.
 - **L'application Microsoft de cette installation n'est pas configurée** : l'installation n'a pas d'application Microsoft, ou pas ses quatre valeurs (voir [L'application Microsoft de l'installation](#lapplication-microsoft-de-linstallation)). La connexion avec Microsoft et la synchronisation de l'annuaire s'arrêtent. Un espace de travail connecté garde **Déconnecter** comme seule action.
 
 ## L'application Microsoft de l'installation
@@ -57,20 +65,24 @@ Chaque enregistrement apparaît dans l'historique de la page et dans le journal 
 
 ## Actions
 
+Ces actions sont sur la carte **Microsoft Entra ID**. Celles de l'autre carte sont dans [OpenID Connect](#openid-connect).
+
 | Action | Description |
 |--------|-------------|
 | **Connecter** | Lancer le flux de configuration Microsoft Entra |
 | **Reconnecter** | Relancer le flux de configuration (affiché lorsque déjà connecté) |
 | **Tester la connexion** | Se connecter avec votre compte Microsoft pour vérifier la connexion (affiché une fois connecté) |
-| **Déconnecter** | Retire la connexion. Chaque compte Microsoft Entra devient un compte local. Voir [Déconnexion](#deconnexion) |
+| **Déconnecter** | Retire la connexion. Chaque compte relié devient un compte local. Voir [Déconnexion](#deconnexion) |
 
-Tant que l'espace de travail n'est pas connecté, **Se connecter avec Microsoft** sur la page de connexion est grisé, avec **La connexion avec Microsoft n'est pas configurée pour cet espace de travail.** au survol. Une installation sans connexion Microsoft n'affiche pas ce bouton.
+Tant que l'espace de travail n'est pas connecté, **Se connecter avec Microsoft** sur la page de connexion est grisé, avec **La connexion avec Microsoft n'est pas configurée pour cet espace de travail.** au survol. Une installation sans connexion Microsoft n'affiche pas ce bouton. Quand OpenID Connect est activé, son bouton prend cette place.
 
 ## Déconnexion
 
 **Déconnecter** ouvre une confirmation avec deux nombres : les comptes qui gardent leur mot de passe, et les comptes qui n'en ont pas et en créeront un avec **Mot de passe oublié** sur la page de connexion. Aucun e-mail ne leur est envoyé. Sur une installation sans e-mail, la seconde ligne indique qu'un administrateur définit leur mot de passe, comme décrit dans [Réinitialisation du mot de passe](on-premise/operations.md#reinitialisation-du-mot-de-passe). Si votre propre compte n'a pas de mot de passe, la confirmation vous en demande un (au moins 8 caractères).
 
-Après la déconnexion, chaque compte relié à Microsoft est un compte local : il garde le mot de passe qu'il a, et son historique enregistre le changement. Les sessions déjà ouvertes restent ouvertes. La synchronisation quotidienne de l'annuaire s'arrête et ne touche plus ces comptes. Si vous connectez de nouveau l'espace plus tard, les comptes existants sont reliés de nouveau comme décrit dans [Connexion à la volée avec Microsoft](users.md#connexion-a-la-volee-avec-microsoft).
+La confirmation est la même pour Microsoft Entra ID et pour OpenID Connect. Après la déconnexion, chaque compte relié est un compte local : il garde le mot de passe qu'il a, et son historique enregistre le changement. Les sessions déjà ouvertes restent ouvertes. Pour Microsoft Entra ID, la synchronisation quotidienne de l'annuaire s'arrête et ne touche plus ces comptes. Pour OpenID Connect, les paramètres et le secret client sont supprimés.
+
+Si vous connectez de nouveau l'espace plus tard, les comptes existants sont reliés de nouveau comme décrit dans [Connexion à la volée avec Microsoft](users.md#connexion-a-la-volee-avec-microsoft) et [Connexion avec OpenID Connect](users.md#connexion-avec-openid-connect).
 
 ## Synchronisation quotidienne de l'annuaire
 
@@ -93,12 +105,37 @@ La synchronisation nécessite une approbation unique par un administrateur Micro
 
 Les étapes de configuration de l'enregistrement d'application Entra sont décrites dans [SSO Microsoft Entra](on-premise/sso-entra.md).
 
+## OpenID Connect
+
+La carte **OpenID Connect** connecte votre propre serveur. Les étapes, de Keycloak à la première connexion, sont dans [SSO OpenID Connect](on-premise/sso-openid-connect.md). **Guide de configuration** sur la carte ouvre la même page.
+
+1. Copiez l'**Adresse de retour** et déclarez-la sur votre serveur.
+2. Remplissez **Nom affiché sur le bouton**, **Adresse du serveur**, **ID client** et **Secret client**.
+3. Cliquez sur **Enregistrer et tester**, et connectez-vous sur votre serveur avec votre propre compte. Le test ne crée aucun compte et laisse votre session telle quelle.
+4. Cliquez sur **Activer**. Le bouton **Se connecter avec** suivi du nom apparaît sur la page de connexion.
+
+La carte affiche son état à droite :
+
+| État | Ce qu'il signifie |
+|------|-------------------|
+| **Non configuré** | Aucun paramètre n'est enregistré. |
+| **Enregistré, pas encore testé** | Les paramètres sont enregistrés et attendent un test. |
+| **Testé, pas encore activé** | **Activer** est disponible. |
+| **Testé. Déconnectez Microsoft Entra ID pour l'activer** | Les paramètres sont prêts, et l'espace de travail se connecte encore avec Microsoft. |
+| **Activé : les personnes peuvent se connecter avec Keycloak** | Le bouton est sur la page de connexion, avec le nom que vous avez donné. |
+| **Connexion fermée jusqu'à la réussite d'un test des paramètres modifiés** | Les paramètres ont changé après l'activation de la connexion. Elle se rouvre d'elle-même dès qu'un test réussit. |
+| **Le dernier test a échoué** | La carte donne la cause et ce qu'il faut faire. |
+
+**Retirer** supprime des paramètres qui ne sont pas activés. **Déconnecter** arrête la connexion et rend locaux les comptes reliés. Voir [Déconnexion](#deconnexion).
+
+Il n'y a pas de synchronisation de l'annuaire avec OpenID Connect : les noms restent modifiables dans Kadratis, et une personne qui part se désactive dans **[Utilisateurs](users.md)**.
+
 ## Limites de connexion
 
 Kadratis limite les demandes de connexion répétées :
 
 - **Connexion par mot de passe** : 60 demandes par minute depuis la même adresse IP. Après 5 échecs sur un compte depuis la même adresse IP en 15 minutes, ce compte ne peut plus se connecter depuis cette adresse pendant 15 minutes. Le même compte peut toujours se connecter depuis une autre adresse, et les autres comptes depuis la même adresse. Une connexion réussie remet le compteur à zéro.
-- **Connexion Microsoft** : 60 demandes par minute depuis la même adresse IP.
+- **Connexion avec Microsoft ou OpenID Connect** : 60 demandes par minute depuis la même adresse IP.
 
 Les limites par adresse sont hautes parce que les collaborateurs d'une même organisation accèdent souvent à Kadratis depuis la même adresse sortante. Une fois une limite par adresse atteinte, la personne patiente une minute et réessaie. Derrière un reverse proxy, Kadratis compte l'adresse IP de chaque personne, tant que le proxy la transmet.
 

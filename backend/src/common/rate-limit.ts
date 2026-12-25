@@ -35,7 +35,8 @@ export const RATE_LIMITS = {
    */
   authPasswordChangeFailures: { limit: 5, ttl: 15 * 60_000 },
   /**
-   * Sign-in with Microsoft (`GET /auth/entra/callback`, `POST /auth/entra/session`): every
+   * Sign-in with Microsoft or an OpenID Connect server (`GET /auth/{entra,oidc}/callback`,
+   * `POST /auth/{entra,oidc}/session`, `GET /auth/oidc/login`): every
    * successful sign-in passes through both routes, and the staff of one organisation often share
    * one outbound address, so this budget is a wide one.
    */
@@ -109,6 +110,8 @@ export const RATE_LIMITS = {
    * user: each test reads the authority's metadata and may ask Microsoft for a token.
    */
   entraApplicationTest: { limit: 10, ttl: 60_000 },
+  /** Test of the workspace's OpenID Connect settings (`POST admin/auth/oidc/test`), per user: each one calls the server. */
+  oidcSettingsTest: { limit: 10, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

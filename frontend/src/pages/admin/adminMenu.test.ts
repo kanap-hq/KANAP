@@ -31,7 +31,7 @@ function context(overrides: Partial<AdminMenuContext> & { grants?: Grants } = {}
       return !!granted && rank[granted] >= rank[level];
     },
     dataAccessLimited: false,
-    features: { billing: !singleTenant, sso: true, sampleData: !singleTenant },
+    features: { billing: !singleTenant, sampleData: !singleTenant },
     aiSettingsAvailable: false,
     canShowIntegrations: grants.infrastructure === 'admin',
     ...rest,
@@ -58,7 +58,6 @@ describe('adminMenu: the first page /admin opens, by profile of the recette', ()
     ['organization reader alone, in the cloud', context({ grants: { organization: 'reader' } }), '/admin/roles'],
     ['organization administrator alone, on site', context({ singleTenant: true, grants: { organization: 'admin' } }), '/admin/roles'],
     ['organization reader with a limited access, in the cloud', context({ grants: { organization: 'reader' }, dataAccessLimited: true }), '/admin/auth'],
-    ['organization reader with a limited access, single sign-on off', { ...context({ grants: { organization: 'reader' }, dataAccessLimited: true }), features: { billing: true, sso: false, sampleData: true } }, '/admin/branding'],
   ])('%s', (_profile, ctx, expected) => {
     expect(firstAdminEntry(ctx)?.to ?? null).toBe(expected);
   });
@@ -103,11 +102,6 @@ describe('adminMenu: the pages of the Organization right', () => {
       ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/security', '/admin/installation/feeds', '/admin/installation/scheduled-tasks',
       '/admin/installation/configuration-file', allSettings,
     ]);
-  });
-
-  it('keeps Authentication behind single sign-on for an organization reader', () => {
-    const ctx = context({ grants: { organization: 'reader' } });
-    expect(paths({ ...ctx, features: { ...ctx.features, sso: false } })).toEqual(['/admin/roles', '/admin/audit-logs', '/admin/branding', allSettings]);
   });
 
   it('shows none of them on the platform host', () => {
@@ -223,11 +217,6 @@ describe('adminMenu: flags', () => {
     const ctx = context({ claims: administrator });
     expect(paths({ ...ctx, features: { ...ctx.features, billing: false } })).not.toContain('/admin/billing');
     expect(paths(ctx)).toContain('/admin/billing');
-  });
-
-  it('hides Authentication while single sign-on is off', () => {
-    const ctx = context({ claims: administrator });
-    expect(paths({ ...ctx, features: { ...ctx.features, sso: false } })).not.toContain('/admin/auth');
   });
 
   it('shows Sample data after Branding to the Administrator of a cloud workspace only', () => {

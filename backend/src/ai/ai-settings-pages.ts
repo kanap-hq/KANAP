@@ -30,7 +30,7 @@ export const SETTINGS_RULE_KINDS = ['signedIn', 'level', 'anyOf', 'allOf', 'admi
 /** The conditions kept in code the server reads (`readSettingsAccessContext`). */
 export const SETTINGS_CUSTOM_RULES = ['aiSettingsSurface', 'aiAgentsInstance', 'libraryManage', 'billingAdmin', 'localPassword'] as const;
 /** The flags of `GET /config/public` a page may need, read here from `Features` (`settingsFeatureFlags`). */
-export const SETTINGS_FEATURE_FLAGS = ['billing', 'sso', 'aiSettings', 'aiMcp', 'sampleData'] as const;
+export const SETTINGS_FEATURE_FLAGS = ['billing', 'aiSettings', 'aiMcp', 'sampleData'] as const;
 
 export type SettingsCustomRuleName = typeof SETTINGS_CUSTOM_RULES[number];
 export type SettingsFeatureFlag = typeof SETTINGS_FEATURE_FLAGS[number];
@@ -172,28 +172,10 @@ export function settingsAccessAnswer(rule: SettingsAccessRule, context: Settings
 export function settingsFeatureFlags(): Record<SettingsFeatureFlag, boolean> {
   return {
     billing: Features.STRIPE_BILLING,
-    sso: Features.ENTRA_SSO,
     aiSettings: Features.AI_SETTINGS_ENABLED,
     aiMcp: Features.AI_MCP_ENABLED,
     sampleData: !Features.SINGLE_TENANT,
   };
-}
-
-/**
- * The flags for a workspace, as its screen reads them (`useSettingsPageFeatures`): those of the
- * installation, with `sso` also on on site, where the Authentication page holds the installation's
- * Microsoft application, and in a workspace connected to Microsoft whose installation has no
- * Microsoft application any more. Its Authentication page shows that state and keeps Disconnect.
- */
-export async function workspaceSettingsFeatureFlags(
-  manager: Pick<EntityManager, 'query'>,
-  tenantId: string | null | undefined,
-): Promise<Record<SettingsFeatureFlag, boolean>> {
-  const flags = settingsFeatureFlags();
-  if (Features.SINGLE_TENANT) return { ...flags, sso: true };
-  if (flags.sso || !tenantId) return flags;
-  const rows: unknown[] = await manager.query(`SELECT 1 FROM tenants WHERE id = $1 AND sso_provider = 'entra'`, [tenantId]);
-  return rows.length > 0 ? { ...flags, sso: true } : flags;
 }
 
 export type SettingsEnvironment = {

@@ -73,7 +73,7 @@ On a contract, a project or a request, a person with limited data access sees th
 ## Values the history does not show
 
 - A change of the email, phone, mobile or notes of a contact reads as **Email changed**, **Phone changed**, **Mobile changed** or **Notes changed**. The value stays out of the history.
-- The history of a person shows their name, email, job title, phones, company, department, status, account type, roles (the main role included) and data access. Their password, two-step verification, Microsoft identifier and sign-ins stay out of it; sign-ins are in the [Audit log](audit-log.md).
+- The history of a person shows their name, email, job title, phones, company, department, status, account type, roles (the main role included) and data access. Their password, two-step verification, single sign-on identifier and sign-ins stay out of it; sign-ins are in the [Audit log](audit-log.md).
 - The history of a role shows its name, description, each right with its level before and after, and the role a copy was made from.
 - For long content, the entry says only that it changed: **Content changed** for the body of a knowledge document, **Working days changed** for the days of a working-day calendar, **Description changed**, **Purpose changed** or **Current situation changed** for the long texts of the other records.
 
