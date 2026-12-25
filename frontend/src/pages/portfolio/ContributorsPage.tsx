@@ -266,7 +266,7 @@ export default function ContributorsPage() {
       setAddDialogOpen(false);
       setSelectedUserId(null);
       refetch();
-      navigate(buildItemPath('contributor', formatItemRef('contributor', res.data.item_number)));
+      navigate(`${buildItemPath('contributor', formatItemRef('contributor', res.data.item_number))}/general`);
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('contributors.messages.addFailed')));
     } finally {

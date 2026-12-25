@@ -93,7 +93,7 @@ export default function InterfaceMapConnectionCard({ connection, captions }: { c
             size="small"
             variant="text"
             onClick={() => {
-              navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`);
+              navigate(`/it/connections/${connection.connection_reference || connection.id}`);
             }}
           >
             {t('pages.interfaceMap.openConnection')}

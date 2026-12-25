@@ -495,7 +495,7 @@ describe('BudgetListPage', () => {
       const el = column('cost_center_label')!.cellRenderer!({ data, value: '', colDef: {} });
       return (el.props as { getHref: (row: unknown) => string | null }).getHref(data);
     };
-    expect(hrefOf({ id: 'o-1', nature: 'opex', item_number: 3, cost_center_id: 'cc-1' })).toBe('/master-data/cost-centers/cc-1/overview');
+    expect(hrefOf({ id: 'o-1', nature: 'opex', item_number: 3, cost_center_id: 'cc-1' })).toBe('/master-data/cost-centers/cc-1');
     expect(hrefOf({ id: 'o-1', nature: 'opex', item_number: 3, cost_center_id: null })).toBeNull();
   });
 
@@ -522,7 +522,7 @@ describe('BudgetListPage', () => {
     const data = { id: 'o-1', nature: 'opex', item_number: 3, cost_center_id: 'cc-1', budget_holder_name: 'Ada Holder' };
     const el = holder!.cellRenderer!({ data, value: 'Ada Holder', colDef: {} });
     const href = (el.props as { getHref: (row: unknown) => string | null }).getHref(data);
-    expect(href).toMatch(/^\/ops\/budget\/BL-3\/overview/);
+    expect(href).toMatch(/^\/ops\/budget\/BL-3/);
   });
 
   it('gives the cost pool its own dimension column, named after it, hidden by default, and no column of its own', async () => {
@@ -562,7 +562,7 @@ describe('BudgetListPage', () => {
     // The cell opens the line.
     const data = { id: 'o-1', nature: 'opex', item_number: 3, analytics_nature: 'Licences' };
     const el = column('analytics_nature')!.cellRenderer!({ data, value: 'Licences', colDef: {} });
-    expect((el.props as { getHref: (row: unknown) => string | null }).getHref(data)).toMatch(/^\/ops\/budget\/BL-3\/overview/);
+    expect((el.props as { getHref: (row: unknown) => string | null }).getHref(data)).toMatch(/^\/ops\/budget\/BL-3/);
 
     // A set filter on the values the server lists for that dimension, in the dimension's order
     // (the server's), blank last.
@@ -870,10 +870,10 @@ describe('BudgetListPage', () => {
     const row = { id: 'c-1', nature: 'opex', item_number: 7, to_check: ['quantity_price', 'coa_mismatch', 'run_build', 'linked_values'] };
     const { unmount } = render(<MemoryRouter>{check.cellRenderer!({ data: row, value: '', colDef: {} })}</MemoryRouter>);
     expect(screen.getByRole('link', { name: 'shared.quantityPrice' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/budget\?/);
-    expect(screen.getByRole('link', { name: 'shared.accountOutsideChart' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
+    expect(screen.getByRole('link', { name: 'shared.accountOutsideChart' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\?/);
     // The linked values: the Overview, where the field that differs is marked.
-    expect(screen.getByRole('link', { name: 'shared.runBuild' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
-    expect(screen.getByRole('link', { name: 'shared.linkedValues' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\/overview\?/);
+    expect(screen.getByRole('link', { name: 'shared.runBuild' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\?/);
+    expect(screen.getByRole('link', { name: 'shared.linkedValues' }).getAttribute('href')).toMatch(/^\/ops\/budget\/BL-7\?/);
     unmount();
     const empty = render(<MemoryRouter>{check.cellRenderer!({ data: { ...row, to_check: null }, value: '', colDef: {} })}</MemoryRouter>);
     expect(empty.container.textContent).toBe('');
@@ -888,7 +888,7 @@ describe('BudgetListPage', () => {
       return (el.props as { getHref: (row: unknown) => string | null }).getHref(data);
     };
     const row = { id: 'c-1', nature: 'capex', item_number: 7, latest_contract_id: 'k-1' };
-    expect(hrefOf('contract_name', row)).toBe('/ops/contracts/k-1/overview');
+    expect(hrefOf('contract_name', row)).toBe('/ops/contracts/k-1');
     const Y = new Date().getFullYear();
     expect(hrefOf('yPlus1Revision', row)).toMatch(new RegExp(`^/ops/budget/BL-7/budget\\?.*year=${Y + 1}`));
     expect(new URLSearchParams(hrefOf('product_name', row)!.split('?')[1]).has('year')).toBe(false);
@@ -901,7 +901,7 @@ describe('BudgetListPage', () => {
       const col = column(id)!;
       const renderer = col.cellRenderer ?? col.cellRendererSelector!({ node: {} }).component as (p: any) => React.ReactElement;
       const href = (renderer({ data: row, value: '', colDef: {} }).props as { getHref: (row: unknown) => string | null }).getHref(row);
-      expect(href).toMatch(/^\/ops\/budget\/BL-3\//);
+      expect(href).toMatch(/^\/ops\/budget\/BL-3[/?]/);
       return new URLSearchParams(href!.split('?')[1]).get('year');
     };
     expect(yearOf('product_name')).toBe('2025');

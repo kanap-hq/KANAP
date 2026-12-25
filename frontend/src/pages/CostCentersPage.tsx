@@ -79,7 +79,7 @@ function CostCentersList() {
   }, []);
 
   const getWorkspaceHref = useCallback(
-    (row: CostCenterListRow) => (row?.id ? `/master-data/cost-centers/${row.id}/overview?${buildWorkspaceSearch().toString()}` : null),
+    (row: CostCenterListRow) => (row?.id ? `/master-data/cost-centers/${row.id}?${buildWorkspaceSearch().toString()}` : null),
     [buildWorkspaceSearch],
   );
 

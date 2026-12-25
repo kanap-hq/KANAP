@@ -227,7 +227,7 @@ export default function AssetsPage() {
 
   const getAssetHref = useCallback((row: AssetRow) => {
     const sp = buildWorkspaceSearch();
-    return `/it/assets/${row.asset_reference || row.id}/overview?${sp.toString()}`;
+    return `/it/assets/${row.asset_reference || row.id}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const handleInternalNavigate = useCallback((event: React.MouseEvent, href: string) => {

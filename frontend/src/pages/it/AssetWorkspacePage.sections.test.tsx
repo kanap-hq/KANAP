@@ -36,6 +36,7 @@ vi.mock('react-i18next', () => ({
 const features = vi.hoisted(() => ({ vulnerabilityFeed: false }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
 vi.mock('../../api', () => ({ default: { get, patch, post, delete: del } }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.hasLevel(resource, level) }),
 }));
@@ -161,6 +162,7 @@ function renderAt(path: string, reach: unknown = REACH, asset: typeof ASSET | ((
           <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path="/it/assets" element={<LocationProbe />} />
+              <Route path="/it/assets/:id" element={<><AssetWorkspacePage /><LocationProbe /></>} />
               <Route path="/it/assets/:id/:tab" element={<><AssetWorkspacePage /><LocationProbe /></>} />
             </Routes>
           </MemoryRouter>
@@ -1000,6 +1002,19 @@ describe('Asset workspace: section placement', () => {
     it('sends the hardware tab of a virtual asset to the overview', async () => {
       renderAt('/it/assets/asset-1/hardware');
       await waitFor(() => expect(currentPath()).toBe('/it/assets/AST-1/overview'));
+    });
+
+    it('opened from the list after the hardware of a physical one, a virtual asset keeps its list context', async () => {
+      const store: Record<string, string> = { 'kanap-record-tab:acme:anon:asset': 'hardware' };
+      vi.stubGlobal('localStorage', { getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; } });
+      try {
+        renderAt('/it/assets/AST-1?sort=name%3AASC');
+        await waitFor(() => expect(currentPath()).toBe('/it/assets/AST-1/overview'));
+        expect(screen.getByTestId('search').textContent).toBe('?sort=name%3AASC');
+        expect(store['kanap-record-tab:acme:anon:asset']).toBe('hardware');
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it('sends a creation on a tab it cannot open to the overview', async () => {

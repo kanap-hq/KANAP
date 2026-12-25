@@ -43,6 +43,7 @@ vi.mock('../../config/FeaturesContext', async () => {
   };
 });
 
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string) => harness.canAdmin && (resource === 'ai_agents' || resource === 'ai_settings'),
@@ -172,6 +173,39 @@ function renderPage(path = '/agents/payroll') {
     </ThemeProvider>,
   );
 }
+
+describe('AgentWorkspacePage last tab used', () => {
+  let store: Record<string, string>;
+  beforeEach(async () => {
+    shownDefinition = definition;
+    harness.canAdmin = true;
+    store = {};
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; } });
+    await i18n.changeLanguage('en');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens on the tab clicked last, on the one the address names, and on Monitor for a tab out of reach', async () => {
+    const { unmount } = renderPage();
+    expect(await screen.findByRole('tab', { name: 'Monitor' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    const key = Object.keys(store).find((name) => name.endsWith(':agent'))!;
+    expect(store[key]).toBe('settings');
+    unmount();
+
+    const second = renderPage();
+    expect(await screen.findByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    second.unmount();
+    const named = renderPage('/agents/payroll?tab=performance');
+    expect(await screen.findByRole('tab', { name: 'Performance & autonomy' })).toHaveAttribute('aria-selected', 'true');
+    named.unmount();
+
+    harness.canAdmin = false;
+    renderPage();
+    expect(await screen.findByRole('tab', { name: 'Monitor' })).toHaveAttribute('aria-selected', 'true');
+    expect(store[key]).toBe('settings');
+  });
+});
 
 describe('AgentWorkspacePage header', () => {
   beforeEach(async () => {

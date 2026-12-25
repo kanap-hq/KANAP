@@ -539,14 +539,15 @@ function BudgetListPageView() {
     if (!item?.id) return null;
     if (colId === 'contract_name') {
       const contractId = item.latest_contract_id;
-      return contractId ? `/ops/contracts/${item.latest_contract_item_number ? `CTR-${item.latest_contract_item_number}` : contractId}/overview` : null;
+      return contractId ? `/ops/contracts/${item.latest_contract_item_number ? `CTR-${item.latest_contract_item_number}` : contractId}` : null;
     }
     if (colId === 'cost_center_label') {
-      return item.cost_center_id ? `/master-data/cost-centers/${item.cost_center_id}/overview` : null;
+      return item.cost_center_id ? `/master-data/cost-centers/${item.cost_center_id}` : null;
     }
     const next = new URLSearchParams(gridSearch());
     next.set('list', 'budget');
-    let tab = 'overview';
+    // An ordinary cell names no tab: the line opens on the last one used.
+    let tab: string | null = null;
     const amountYear = amountColumnYear(colId, Y);
     if (colId === 'allocation_label') {
       tab = 'allocations';
@@ -563,7 +564,7 @@ function BudgetListPageView() {
     // A cell with no year of its own opens the line on the year the list address names, if any.
     if (!next.has('year') && listYear) next.set('year', listYear);
     const ref = item.item_number != null ? formatItemRef('budget', item.item_number) : item.id;
-    return `/ops/budget/${ref}/${tab}?${next.toString()}`;
+    return `/ops/budget/${ref}${tab ? `/${tab}` : ''}?${next.toString()}`;
   }, [Y, gridSearch, listYear]);
 
   const columns: ColDef<SummaryRow>[] = useMemo(() => [

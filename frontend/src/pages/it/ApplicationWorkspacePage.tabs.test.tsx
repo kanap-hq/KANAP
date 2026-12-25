@@ -34,6 +34,7 @@ vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }
 vi.mock('../../components/fields/ContactSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 const auth = vi.hoisted(() => ({ hasLevel: (_resource: string, _level: string): boolean => true }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.hasLevel(resource, level) }),
 }));

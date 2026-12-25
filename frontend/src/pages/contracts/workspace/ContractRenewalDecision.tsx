@@ -76,7 +76,7 @@ export default function ContractRenewalDecision({
   const taskLink = taskRef ? (
     <Box
       component={RouterLink}
-      to={`/portfolio/tasks/${taskRef}/overview`}
+      to={`/portfolio/tasks/${taskRef}`}
       sx={{ fontFamily: MONO_FONT_FAMILY, color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
     >
       {taskRef}

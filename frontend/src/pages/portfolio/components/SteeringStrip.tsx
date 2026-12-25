@@ -174,7 +174,7 @@ function StaleProjectsDialog({
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography
                 component={RouterLink}
-                to={`/portfolio/projects/${project.ref}/summary`}
+                to={`/portfolio/projects/${project.ref}`}
                 onClick={onClose}
                 sx={{
                   fontSize: 13,

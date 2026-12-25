@@ -127,7 +127,7 @@ describe('FirstStepsTile', () => {
     };
     renderAt('/', <FirstStepsTile />);
     fireEvent.click(await screen.findByRole('button', { name: 'A budget line' }));
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/budget/BL-7?step=budget_line'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/budget/BL-7/overview?step=budget_line'));
     expect((asked as { params: { limit: number; sort: string } }).params).toMatchObject({ limit: 1, sort: expect.stringMatching(/:DESC$/) });
   });
 
@@ -140,7 +140,7 @@ describe('FirstStepsTile', () => {
     };
     renderAt('/', <FirstStepsTile />);
     fireEvent.click(await screen.findByRole('button', { name: 'An application record' }));
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/applications/app-1?step=map_application'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/applications/app-1/overview?step=map_application'));
     expect(asked.url).toBe('/onboarding/showcase-application');
   });
 

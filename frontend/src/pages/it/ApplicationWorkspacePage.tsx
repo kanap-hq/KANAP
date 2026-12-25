@@ -25,7 +25,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { KanapDialog, PropertyGroup, PropertyRow, StatusDot } from '../../components/design';
@@ -44,6 +44,7 @@ import { companyRemovalOf } from './components/ApplicationCompanyRemovalDialog';
 import ForbiddenPage from '../ForbiddenPage';
 import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicationFeedback';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { useApplicationNav } from '../../hooks/useApplicationNav';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
@@ -1055,7 +1056,7 @@ export default function ApplicationWorkspacePage() {
   const theme = useTheme();
   const locale = useLocale();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('application');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
@@ -1373,6 +1374,7 @@ export default function ApplicationWorkspacePage() {
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={handleTabChange}
+        onTabClick={rememberTab}
         saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.applications.drawerOpen"
         backLabel={t('pages.applications.title')}

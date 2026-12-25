@@ -12,10 +12,12 @@ export type WorkspaceTab = {
  * The tab row of a record page: sentence-case labels, the active one in teal, an optional count
  * badge on each. The workspace shell draws it under the title; a page without the shell uses it as is.
  */
-export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel }: {
+export default function WorkspaceTabs({ tabs, activeTab, onTabChange, onTabClick, ariaLabel }: {
   tabs: WorkspaceTab[];
   activeTab: string;
   onTabChange: (nextTab: string) => void;
+  /** Each click on a tab, the active one included: what the page remembers (`useRecordTab`). */
+  onTabClick?: (tab: string) => void;
   ariaLabel?: string;
 }) {
   return (
@@ -72,6 +74,7 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
           )}
           value={tab.key}
           disabled={tab.disabled}
+          onClick={onTabClick ? () => onTabClick(tab.key) : undefined}
           sx={(theme) => ({
             position: 'relative',
             overflow: 'visible',

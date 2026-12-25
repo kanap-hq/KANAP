@@ -76,6 +76,7 @@ interface TaskDetailHeaderProps {
   tabs: WorkspaceTab[];
   activeTab: string;
   onTabChange: (nextTab: string) => void;
+  onTabClick?: (tab: string) => void;
 
   // Creation at the title (the new page, and the task while it is being created)
   /** Create and Cancel: shown in place of the record actions, the close button and the previous/next chip. */
@@ -131,6 +132,7 @@ export default function TaskDetailHeader({
   tabs,
   activeTab,
   onTabChange,
+  onTabClick,
   creationActions,
   titleToGive = false,
   titleError,
@@ -334,7 +336,7 @@ export default function TaskDetailHeader({
           </Box>
         </Box>
 
-        <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+        <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} onTabClick={onTabClick} />
       </Box>
     </Box>
   );

@@ -147,7 +147,7 @@ describe('InterfaceRelationsTab', () => {
     await waitFor(() => expect(onCountChange).toHaveBeenLastCalledWith(5));
 
     fireEvent.click(within(downstream).getByText('Invoices'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/interfaces/INT-4/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/interfaces/INT-4');
   });
 
   it('shows the empty line of a section without links', async () => {
@@ -200,7 +200,7 @@ describe('InterfaceRelationsTab', () => {
     expect(screen.queryByLabelText('linksAndFiles.attachFile')).toBeNull();
     expect(screen.getByTestId('documents')).toHaveAttribute('data-create', 'no');
     fireEvent.click(screen.getByText('Customer master'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/interfaces/INT-2/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/interfaces/INT-2');
   });
 
   it('saves each web link at once and deletes a file only after confirmation', async () => {

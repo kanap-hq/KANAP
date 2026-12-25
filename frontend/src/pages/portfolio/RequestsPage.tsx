@@ -242,7 +242,7 @@ export default function RequestsPage() {
         if (!data?.id) return null;
         const sp = buildWorkspaceSearch();
         const ref = data.item_number ? `REQ-${data.item_number}` : data.id;
-        return `/portfolio/requests/${ref}/summary?${sp.toString()}`;
+        return `/portfolio/requests/${ref}?${sp.toString()}`;
       }}
       onNavigate={(href) => navigate(href)}
     />

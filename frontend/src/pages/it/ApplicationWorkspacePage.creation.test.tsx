@@ -36,6 +36,7 @@ vi.mock('../../components/fields/DepartmentMultiSelect', () => ({ default: () =>
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 vi.mock('../ForbiddenPage', () => ({ default: () => <div data-testid="forbidden" /> }));
 const auth = vi.hoisted(() => ({ admin: false }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_resource: string, level: string) => auth.admin || level !== 'admin' }) }));
 vi.mock('../../components/IntegratedDocumentEditor', () => ({
   default: () => <div data-testid="description-editor" aria-label="description editor" contentEditable suppressContentEditableWarning />,

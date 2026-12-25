@@ -149,11 +149,11 @@ describe('IT list link cells', () => {
     const row = { ...ROW, sequential_id: 'APP-2' };
     // Suites column
     const suites = draw('suites_count', row).container.querySelector('a')!;
-    expect(suites.getAttribute('href')).toMatch(/^\/it\/applications\/APP-1\/overview/);
+    expect(suites.getAttribute('href')).toMatch(/^\/it\/applications\/APP-1/);
     cleanup();
     // "Included in" chip of the name cell (shown while the suites column is hidden)
     const chip = Array.from(draw('name', row).container.querySelectorAll('a')).find((a) => a.textContent?.includes('Suite'))!;
-    expect(chip.getAttribute('href')).toMatch(/^\/it\/applications\/APP-1\/overview/);
+    expect(chip.getAttribute('href')).toMatch(/^\/it\/applications\/APP-1/);
   });
 
   it.each([

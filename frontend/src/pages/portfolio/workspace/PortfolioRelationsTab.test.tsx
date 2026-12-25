@@ -237,7 +237,7 @@ describe('PortfolioRelationsTab', () => {
     expect(screen.queryByRole('region', { name: 'workspace.application.relations.sections.related' })).toBeNull();
 
     fireEvent.click(within(processes).getByText('Order to cash'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1');
 
     // The processes sit after the technologies and before the source requests.
     const titles = Array.from(document.querySelectorAll('section[aria-label]')).map((node) => node.getAttribute('aria-label'));
@@ -249,11 +249,11 @@ describe('PortfolioRelationsTab', () => {
     fireEvent.click(within(budget).getByText('Licences'));
     expect(screen.getByTestId('location')).toHaveTextContent('/ops/budget/BL-4');
     fireEvent.click(within(applications).getByText('SAP S/4HANA'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-4/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-4');
     fireEvent.click(within(assets).getByText('sap-prd-db01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-2/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-2');
     fireEvent.click(within(technologies).getByText('Oracle Database'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/technologies/TEC-9/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/it/technologies/TEC-9');
     fireEvent.click(within(source).getByText('Replace the ledger'));
     expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/requests/REQ-3');
   });
@@ -277,7 +277,7 @@ describe('PortfolioRelationsTab', () => {
     expect(screen.getByText('60,000')).toBeTruthy();
 
     fireEvent.click(within(processes).getByText('Order to cash'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1/overview');
+    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/business-processes/bp-1');
     fireEvent.click(within(resulting).getByText('New billing'));
     expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/projects/PRJ-8');
   });

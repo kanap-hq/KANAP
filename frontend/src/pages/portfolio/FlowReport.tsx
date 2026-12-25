@@ -22,6 +22,7 @@ import { formatShortDate } from '../../lib/dateFormat';
 import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { useLocale } from '../../i18n/useLocale';
 import { useTaskTypeLabel } from '../../hooks/useLocalizedTaskTypes';
+import { withoutDefaultTab } from '../../lib/recordTabs';
 import {
   idsFromParams,
   idsParam,
@@ -1519,7 +1520,7 @@ export default function FlowReport() {
                 >
                   <Typography
                     component={RouterLink}
-                    to={item.itemPath}
+                    to={withoutDefaultTab(item.itemPath)}
                     sx={{
                       ...LINK_SX,
                       fontFamily: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace",

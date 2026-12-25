@@ -15,6 +15,7 @@ vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: {
 vi.mock('../../api', () => ({ default: { get, patch: vi.fn(), post, delete: del } }));
 // What the person may do: edit the infrastructure, and (or not) the applications' assignments.
 const auth = vi.hoisted(() => ({ assign: true }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (resource === 'infrastructure' && level !== 'admin') || (resource === 'applications' && (level === 'reader' || auth.assign)),
@@ -167,7 +168,7 @@ describe('Asset workspace: assignments and clusters', () => {
     renderOperations();
     const link = await screen.findByRole('link', { name: 'PAR-SQL-CL01' });
     // The cluster opens by its reference (by its id without one: AssetConnectionsSection).
-    expect(link.getAttribute('href')).toBe('/it/assets/SRV-1/overview');
+    expect(link.getAttribute('href')).toBe('/it/assets/SRV-1');
     const inheritedRow = screen.getByText('CheeseTrack').closest('tr') as HTMLElement;
     expect(within(inheritedRow).queryAllByRole('button').map((button) => button.textContent)).toEqual(['CheeseTrack']);
     expect(within(inheritedRow).getByText(/^via/)).toBeTruthy();

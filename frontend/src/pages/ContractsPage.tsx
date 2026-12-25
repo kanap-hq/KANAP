@@ -421,7 +421,7 @@ export default function ContractsPage() {
     if (state?.statusScope) sp.set('scope', state.statusScope);
     // The budget figures the list sorts and filters on, so prev/next follows the same order.
     for (const [key, value] of Object.entries(budgetParams)) sp.set(key, value);
-    return `/ops/contracts/${itemAddress('contract', row)}/overview?${sp.toString()}`;
+    return `/ops/contracts/${itemAddress('contract', row)}?${sp.toString()}`;
   }, [searchParams, budgetParams]);
 
   const linkCell = useCallback((params: any) => (

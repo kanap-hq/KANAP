@@ -194,10 +194,14 @@ function renderPage(entry = '/it/interface-map', map: (typeof MAP | typeof LINKE
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/it/interface-map" element={<><InterfaceMapPage /><Where /></>} />
+            <Route path="/it/assets/:id" element={<Where />} />
             <Route path="/it/assets/:id/:tab" element={<Where />} />
+            <Route path="/it/applications/:id" element={<Where />} />
             <Route path="/it/applications/:id/:tab" element={<Where />} />
             <Route path="/it/connection-map" element={<Where />} />
+            <Route path="/it/connections/:id" element={<Where />} />
             <Route path="/it/connections/:id/:tab" element={<Where />} />
+            <Route path="/it/interfaces/:id" element={<Where />} />
             <Route path="/it/interfaces/:id/:tab" element={<Where />} />
           </Routes>
         </MemoryRouter>
@@ -288,14 +292,14 @@ describe('InterfaceMapPage application panel', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node CheeseTrack' }));
     fireEvent.click(await screen.findByRole('button', { name: 'PAR-SQL-02' }));
-    expect(screen.getByTestId('where').textContent).toBe('/it/assets/sql-2/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/assets/sql-2');
   });
 
   it('opens the application workspace from the panel', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node CheeseTrack' }));
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.openApplication' }));
-    expect(screen.getByTestId('where').textContent).toBe('/it/applications/app-1/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/applications/app-1');
   });
 });
 
@@ -309,7 +313,7 @@ describe('InterfaceMapPage panel addresses', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node CheeseTrack' }));
     fireEvent.click(await screen.findByRole('button', { name: 'PAR-SQL-02' }));
-    expect(screen.getByTestId('where').textContent).toBe('/it/assets/SRV-12/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/assets/SRV-12');
   });
 
   it('opens the application by its reference', async () => {
@@ -317,7 +321,7 @@ describe('InterfaceMapPage panel addresses', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node CheeseTrack' }));
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.openApplication' }));
-    expect(screen.getByTestId('where').textContent).toBe('/it/applications/APP-1/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/applications/APP-1');
   });
 });
 
@@ -355,7 +359,7 @@ describe('InterfaceMapPage connection card', () => {
     renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', DEPLOYED_MAP);
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.openConnection' }));
     expect(screen.queryByRole('button', { name: 'common:buttons.edit' })).toBeNull();
-    expect(screen.getByTestId('where').textContent).toBe('/it/connections/CN-1/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/connections/CN-1');
   });
 });
 
@@ -492,6 +496,6 @@ describe('InterfaceMapPage link labels', () => {
     // button joins the right record even when two interfaces share a name.
     expect(await screen.findByRole('heading', { name: 'CODE-2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaceMap.openInterface' }));
-    expect(screen.getByTestId('where').textContent).toBe('/it/interfaces/IF-2/overview');
+    expect(screen.getByTestId('where').textContent).toBe('/it/interfaces/IF-2');
   });
 });

@@ -76,6 +76,8 @@ type PortfolioDetailWorkspaceShellProps = {
   /** Ctrl+S (Cmd+S) on a saved record. A record being created takes it as Create (`CreationActions`). */
   onSaveShortcut?: () => void;
   onTabChange: (nextTab: string) => void;
+  /** Each click in the tab bar of a saved record (`useRecordTab`); a record being created remembers nothing. */
+  onTabClick?: (tab: string) => void;
   onTitleSave?: (nextTitle: string) => void;
   /** Fired on each keystroke in the title, so the page can drop a refusal the draft has answered. */
   onTitleDraftChange?: (draft: string) => void;
@@ -253,6 +255,7 @@ export default function PortfolioDetailWorkspaceShell({
   onCopyReference,
   onSaveShortcut,
   onTabChange,
+  onTabClick,
   onTitleSave,
   onTitleDraftChange,
   onTitleBlurDraft,
@@ -603,7 +606,7 @@ export default function PortfolioDetailWorkspaceShell({
 
           {hasTabRow && (
             <Box data-testid="workspace-tab-row" sx={{ minWidth: 0 }} style={{ marginRight: `${tabRowDrawerReserve}px` }}>
-              <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+              <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} onTabClick={isCreate ? undefined : onTabClick} />
             </Box>
           )}
         </Box>

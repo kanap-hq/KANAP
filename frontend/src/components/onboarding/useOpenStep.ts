@@ -57,7 +57,7 @@ export function useOpenStep() {
         if (!line) return null;
         const ref = line.item_number != null ? formatItemRef('budget', line.item_number) : line.id;
         return {
-          path: buildItemPath('budget', ref),
+          path: `${buildItemPath('budget', ref)}/overview`,
           record: [line.item_number != null ? ref : null, line.product_name].filter(Boolean).join(' '),
         };
       }
@@ -78,7 +78,7 @@ export function useOpenStep() {
       }
       const res = await api.get<{ item: Application | null }>('/onboarding/showcase-application');
       const application = res.data.item;
-      return application ? { path: buildItemPath('application', application.sequential_id || application.id), record: application.name } : null;
+      return application ? { path: `${buildItemPath('application', application.sequential_id || application.id)}/overview`, record: application.name } : null;
     };
     try {
       const opened = await find();

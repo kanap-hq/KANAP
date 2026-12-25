@@ -6,6 +6,8 @@ Willkommen im Kadratis-Benutzerhandbuch. Diese Dokumentation behandelt alle Funk
 
 Kadratis unterstützt IT- und Finanzteams bei der Verwaltung ihrer Technologielandschaft, Budgets und Abläufe. Nutzen Sie das Navigationsmenü, um die verschiedenen Module zu erkunden.
 
+Kadratis merkt sich für jede Art von Datensatz den Tab, den Sie zuletzt angeklickt haben: Nach **Beziehungen** bei einer Anwendung öffnet sich die nächste Anwendung, die Sie über eine Liste oder einen Link in Kadratis aufrufen, auf **Beziehungen**, und Projekte behalten ihren eigenen Tab. Ein geteilter Link oder ein Link in einer E-Mail oder einer Antwort von Kad öffnet den Tab, den er nennt, oder den Haupttab (**Übersicht** bei den meisten Datensätzen), damit alle dieselbe Seite sehen. Der letzte Tab wird in Ihrem Browser gespeichert, je Benutzer und Arbeitsbereich: Ein anderer Computer hat seinen eigenen.
+
 Wenn Sie schnellstmöglich produktiv werden möchten, beginnen Sie mit den Fast-Track-Anleitungen, bevor Sie sich in die ausführlichen Referenzseiten vertiefen.
 
 ## Ihre ersten Schritte
