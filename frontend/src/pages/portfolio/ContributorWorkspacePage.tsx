@@ -243,14 +243,15 @@ export default function ContributorWorkspacePage() {
     enabled: isSelfRoute ? anyPortfolioReader : !!contributorId,
   });
 
-  // The History tab once the contributor is stored: one's own page opens before its first save.
+  // The History tab once the contributor is stored: one's own page opens before its first save. While
+  // the contributor loads it is there too, so a page opened on it does not show General first.
   const hasRecord = !!member?.id;
   const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
     { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
     { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
     ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
-    ...(hasRecord ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
-  ], [canViewTime, hasRecord, t]);
+    ...(hasRecord || isLoading ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
+  ], [canViewTime, hasRecord, isLoading, t]);
   const activeTab: ContributorTabKey = (
     isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
   ) ? tab : 'general';

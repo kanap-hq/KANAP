@@ -143,17 +143,17 @@ const pageParams = (state: Parameters<typeof visibleFteFields>[0]) => ({ shape: 
 /**
  * The checks of the "To check" column, the server's `to_check` (`budget-line-checks.ts`), in its
  * order: one entry per check, never a column of its own. `opens`: the cell its link stands for
- * (`getBudgetHref`), where the line is put right.
+ * (`getBudgetHref`), or the Overview by name, where the line is put right.
  */
 const LINE_CHECKS = [
   // The Budget tab, where the columns to check are marked.
   { value: 'quantity_price', label: 'shared.quantityPrice', opens: 'to_check' },
   // The line on its account.
-  { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'account_display' },
+  { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'overview' },
   // The line's Overview, where the field that differs from its linked value is marked: Run or build,
-  // or a dimension (the line's name cell opens that tab too).
-  { value: 'run_build', label: 'shared.runBuild', opens: 'run_build' },
-  { value: 'linked_values', label: 'shared.linkedValues', opens: 'product_name' },
+  // or a dimension.
+  { value: 'run_build', label: 'shared.runBuild', opens: 'overview' },
+  { value: 'linked_values', label: 'shared.linkedValues', opens: 'overview' },
 ] as const;
 type LineCheck = (typeof LINE_CHECKS)[number]['value'];
 
@@ -558,7 +558,7 @@ function BudgetListPageView() {
     } else if (colId === 'to_check') {
       // The quantity and price check: the marks of the columns to check are on the Budget tab.
       tab = 'budget';
-    } else if (colId === 'latest_task_text') {
+    } else if (colId === 'overview' || colId === 'latest_task_text') {
       tab = 'overview'; // tasks now live in the overview tab
     }
     // A cell with no year of its own opens the line on the year the list address names, if any.

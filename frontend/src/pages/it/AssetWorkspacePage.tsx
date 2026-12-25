@@ -806,12 +806,13 @@ function AssetWorkspaceRoute() {
   // Compute valid tab value for Tabs component (prevents MUI warning)
   const validTab = React.useMemo<TabKey>(() => {
     if (isCreate && CREATE_DISABLED_TABS.has(tab)) return 'overview'; // Fallback while redirect happens
-    if (!settings) return tab;
+    // The kind is not known yet: the tab asked for stays, the overview never shows before it.
+    if (!settings || !data) return tab;
     if (PHYSICAL_ONLY_TABS.has(tab) && !isPhysicalAsset) {
       return 'overview'; // Fallback while redirect happens
     }
     return tab;
-  }, [isCreate, tab, isPhysicalAsset, settings]);
+  }, [data, isCreate, tab, isPhysicalAsset, settings]);
 
   const domainOptions = React.useMemo(
     () => offeredCatalogOptions(settings?.domains, domain).map((d) => (isHeldUnknown(d) ? {
@@ -1706,7 +1707,7 @@ function AssetWorkspaceRoute() {
     navigate(`/it/assets/${targetId}/${tab}${qs ? `?${qs}` : ''}`);
   }, [listContextParams, navigate, tab]);
 
-  const showPhysicalTabs = isPhysicalAsset || (!settings && PHYSICAL_ONLY_TABS.has(tab));
+  const showPhysicalTabs = isPhysicalAsset || (!isCreate && (!settings || !data) && PHYSICAL_ONLY_TABS.has(tab));
 
   const workspaceTabs = [
     { key: 'overview', label: t('workspace.asset.tabs.overview') },

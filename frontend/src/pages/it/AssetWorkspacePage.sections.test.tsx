@@ -999,6 +999,16 @@ describe('Asset workspace: section placement', () => {
       expect(screen.getByRole('tab', { name: new RegExp(`workspace.asset.tabs.${to}`) })).toHaveAttribute('aria-selected', 'true');
     });
 
+    it('shows the hardware tab of a physical server while it loads, never the overview first', async () => {
+      let answer!: (value: unknown) => void;
+      renderAt('/it/assets/AST-1/hardware', REACH, () => new Promise((resolve) => { answer = resolve; }));
+      const hardware = () => screen.getByRole('tab', { name: 'workspace.asset.tabs.hardware' });
+      await waitFor(() => expect(hardware()).toHaveAttribute('aria-selected', 'true'));
+      await act(async () => { answer({ data: { ...ASSET, kind: 'physical_server' } }); });
+      await waitFor(() => expect(hardware()).toHaveAttribute('aria-selected', 'true'));
+      expect(currentPath()).toBe('/it/assets/AST-1/hardware');
+    });
+
     it('sends the hardware tab of a virtual asset to the overview', async () => {
       renderAt('/it/assets/asset-1/hardware');
       await waitFor(() => expect(currentPath()).toBe('/it/assets/AST-1/overview'));

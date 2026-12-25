@@ -140,9 +140,9 @@ describe('LocationRelationsTab', () => {
   it('opens the asset or the application of a row', async () => {
     renderTab();
     fireEvent.click(await screen.findByText('lyon-vm07'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-5');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-5');
     fireEvent.click(screen.getByText('SAP S/4HANA'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-4');
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-4');
   });
 
   it('leaves the sub-location column out when no asset has one', async () => {
@@ -194,6 +194,6 @@ describe('LocationRelationsTab', () => {
     expect(screen.queryByRole('button', { name: /linksAndFiles\.editLinkNamed/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /linksAndFiles\.removeNamed/ })).toBeNull();
     fireEvent.click(screen.getByText('lyon-db01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-2');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-2');
   });
 });

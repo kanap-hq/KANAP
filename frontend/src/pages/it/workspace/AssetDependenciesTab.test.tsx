@@ -179,7 +179,7 @@ describe('AssetDependenciesTab', () => {
     expect(within(screen.getByRole('region', { name: A('dependedOnBy') })).getByText('backup-01')).toBeTruthy();
 
     fireEvent.click(within(screen.getByRole('region', { name: A('containedBy') })).getByText('esx-host-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-3');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-3');
   });
 
   it('folds what the members of a cluster depend on, closed first and opened on click', async () => {
@@ -207,7 +207,7 @@ describe('AssetDependenciesTab', () => {
     expect(within(region).queryByRole('button', { name: /san-01|nas-02/ })).toBeNull();
 
     fireEvent.click(within(region).getByText('san-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-4');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-4');
   });
 
   it('shows the folded line of a cluster whose only dependencies come from its members', async () => {
@@ -598,6 +598,6 @@ describe('AssetDependenciesTab', () => {
     expect(screen.queryByText('workspace.application.relations.add')).toBeNull();
     expect(screen.queryByRole('button', { name: /relations\.remove/ })).toBeNull();
     fireEvent.click(screen.getByText('san-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-4');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-4');
   });
 });

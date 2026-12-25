@@ -1177,9 +1177,10 @@ export default function ApplicationWorkspacePage() {
     navigate(isCreate ? creationReturn : listPath);
   }, [creationReturn, isCreate, listPath, navigate]);
 
-  const canonicalPathFor = React.useCallback((targetId: string, tab: TabKey = routeTab) => {
+  // `null` names no tab: another application opens on the last one used.
+  const canonicalPathFor = React.useCallback((targetId: string, tab: TabKey | null = routeTab) => {
     const qs = searchParams.toString();
-    return `/it/applications/${targetId}/${tab}${qs ? `?${qs}` : ''}`;
+    return `/it/applications/${targetId}${tab ? `/${tab}` : ''}${qs ? `?${qs}` : ''}`;
   }, [searchParams, routeTab]);
 
   const handleTabChange = React.useCallback((nextTab: string) => {
@@ -1546,7 +1547,7 @@ export default function ApplicationWorkspacePage() {
             editorRef={overviewEditorRef}
             canManage={canManage}
             connections={connections}
-            onOpenApplication={(appId) => navigate(canonicalPathFor(appId, 'overview'))}
+            onOpenApplication={(appId) => navigate(canonicalPathFor(appId, null))}
             onShowInterfaces={() => handleTabChange('interfaces')}
             onPatch={patchApplication}
             onRefresh={async () => { await appQuery.refetch(); }}
@@ -1565,7 +1566,7 @@ export default function ApplicationWorkspacePage() {
             error={interfacesQuery.error}
             onRetry={() => { void interfacesQuery.refetch(); }}
             interfaceHref={(id) => `/it/interfaces/${id}/environments`}
-            applicationHref={(id) => canonicalPathFor(id, 'overview')}
+            applicationHref={(id) => canonicalPathFor(id, null)}
           />
         )}
 

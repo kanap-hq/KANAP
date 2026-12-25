@@ -47,7 +47,7 @@ function renderTab(props: Partial<React.ComponentProps<typeof ApplicationInterfa
           error={null}
           onRetry={onRetry}
           interfaceHref={(id) => `/it/interfaces/${id}/environments`}
-          applicationHref={(id) => `/it/applications/${id}/overview`}
+          applicationHref={(id) => `/it/applications/${id}`}
           {...props}
         />
       </MemoryRouter>
@@ -90,7 +90,7 @@ describe('ApplicationInterfacesTab', () => {
     expect(within(qa).queryByRole('img')).toBeNull();
     expect(within(bodyRows(none)[0]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['INT-33Leads', '—', 'Source', 'ERP', '—']);
     expect(within(prod).getAllByRole('link', { name: /Movements/ })[0].getAttribute('href')).toBe('/it/interfaces/INT-31/environments');
-    expect(within(prod).getAllByRole('link', { name: 'ERP' })[0].getAttribute('href')).toBe('/it/applications/APP-2/overview');
+    expect(within(prod).getAllByRole('link', { name: 'ERP' })[0].getAttribute('href')).toBe('/it/applications/APP-2');
     expect(document.body.textContent).not.toMatch(UUID);
   });
 

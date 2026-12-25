@@ -148,7 +148,7 @@ describe('ContractRelationsTab', () => {
     expect(within(technologies).getByText('pages.technologies.columns.editor')).toBeTruthy();
 
     fireEvent.click(within(applications).getByText('SAP S/4HANA'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-4');
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-4');
   });
 
   it('adds an application from the picker and leaves out the ones already linked', async () => {
@@ -250,7 +250,7 @@ describe('ContractRelationsTab', () => {
     expect(screen.queryByRole('button', { name: 'linksAndFiles.addLink' })).toBeNull();
     expect(screen.queryByLabelText('linksAndFiles.attachFile')).toBeNull();
     fireEvent.click(screen.getByText('sap-prd-db01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-2');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-2');
   });
 
   it('adds a web link and deletes a file only after confirmation', async () => {
