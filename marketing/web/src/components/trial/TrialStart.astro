@@ -39,7 +39,7 @@ const c = getTrialContent(locale).start;
 
         <div class="mk-tf__field">
           <label for="tf-org">{c.form.orgLabel}</label>
-          <input id="tf-org" name="org_name" type="text" required autocomplete="organization" />
+          <input id="tf-org" name="org_name" type="text" maxlength="120" required autocomplete="organization" />
         </div>
 
         <CountryField

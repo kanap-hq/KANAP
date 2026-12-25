@@ -245,7 +245,7 @@ export class BillingController {
     }
     const mg = req?.queryRunner?.manager as import('typeorm').EntityManager | undefined;
     const subscription = await this.billing.getSubscriptionSummary({ manager: mg, forceStripeRefresh: true });
-    const profile = await this.billing.getBillingProfile({ tenantId });
+    const profile = await this.billing.getBillingProfile({ tenantId, manager: mg });
     return { subscription, ...profile };
   }
 

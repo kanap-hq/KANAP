@@ -3,6 +3,7 @@ import { ArgumentMetadata, BadRequestException, ValidationPipe } from '@nestjs/c
 import { BillingService } from '../billing.service';
 import { ChangePlanDto, CreateCheckoutSessionDto, RequestInvoiceDto } from '../billing.controller';
 import { Subscription } from '../subscription.entity';
+import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 import { GTC_VERSION } from '../terms';
 import { assertWriterCases } from '../../audit/__tests__/audit-fixture-forms';
@@ -180,6 +181,7 @@ function createService(opts: {
         const qb: any = { leftJoin: () => qb, where: () => qb, andWhere: () => qb, getCount: async () => 3 };
         return { createQueryBuilder: () => qb };
       }
+      if (entity === Tenant) return tenants;
       throw new Error('Unexpected repository');
     },
   };

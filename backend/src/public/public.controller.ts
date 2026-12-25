@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, GoneException, Header, InternalServerErrorException, Logger, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, GoneException, Header, InternalServerErrorException, Logger, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Features } from '../config/features';
 import { throwNotAvailableInMode } from '../common/feature-gates';
 import { InjectThrottlerStorage, Throttle, ThrottlerException, ThrottlerStorage } from '@nestjs/throttler';
@@ -21,6 +21,8 @@ import { clientAddress } from '../common/client-address';
 import { enrollTrialMails } from '../email/trial-mails/trial-mails.service';
 import { trialMailFounder } from '../email/trial-mails/trial-mail-founder';
 import { withTenant } from '../common/tenant-runner';
+import { requestDbTimeoutDefaults } from '../common/request-db-timeouts';
+import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { TurnstileService } from './turnstile.service';
 import { Subscription, SubscriptionStatus } from '../billing/subscription.entity';
 import { INVOICE_PAYMENT_TERM_DAYS, trialEndFromSignup } from '../billing/plans.config';
@@ -84,14 +86,19 @@ function platformTrialsUrl(): string | null {
   return base ? `${base.replace(/\/$/, '')}/admin/trials` : null;
 }
 
+/** The longest organisation name, as on the Branding page (admin-branding.controller.ts). */
+export const ORGANISATION_NAME_MAX = 120;
+
 export class StartTrialDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(ORGANISATION_NAME_MAX)
   @IsOptional()
   org?: string;
 
   @IsString()
   @MinLength(2)
+  @MaxLength(ORGANISATION_NAME_MAX)
   @IsOptional()
   org_name?: string;
 
@@ -247,6 +254,11 @@ type SupportInvoiceRequest = {
   vatNumber: string | null;
 };
 
+/**
+ * The routes read without an account. None uses the request's transaction: without it each holds one
+ * connection at a time, whatever host it is called on.
+ */
+@SkipTenantTransaction()
 @Controller('public')
 export class PublicController {
   private readonly logger = new Logger(PublicController.name);
@@ -274,6 +286,8 @@ export class PublicController {
   ) {}
 
   @Get('tenant-info')
+  @UseGuards(RateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.publicTenantInfo })
   async tenantInfo(@Req() req: any) {
     if (req?.isPlatformHost) {
       return { platform: true };
@@ -638,6 +652,8 @@ export class PublicController {
   }
 
   @Post('activate-trial')
+  @UseGuards(RateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.publicActivateTrial })
   async activateTrial(@Body() body: ActivateTrialDto, @Req() req: any) {
     if (Features.SINGLE_TENANT) throwNotAvailableInMode();
     const token = body.token?.trim();
@@ -664,6 +680,17 @@ export class PublicController {
     let tenant: any;
     let owner: any;
     try {
+      const { lockTimeoutMs, statementTimeoutMs } = requestDbTimeoutDefaults();
+      // One activation of a sign-up at a time: another one meanwhile is answered at once.
+      const [activation] = await runner.query(
+        `SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true),
+                pg_try_advisory_xact_lock(hashtextextended('trial-activation:' || $3, 0)) AS claimed`,
+        [String(lockTimeoutMs), String(statementTimeoutMs), signup.id],
+      );
+      if (activation?.claimed !== true) {
+        throw new ConflictException({ code: 'ACTIVATION_IN_PROGRESS', message: 'This workspace is already being created.' });
+      }
+
       tenant = await this.tenants.findBySlug(signup.slug, { manager: runner.manager });
       if (tenant) throw new BadRequestException('Tenant already exists');
 

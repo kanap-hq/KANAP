@@ -18,6 +18,7 @@ import { isPlatformAdmin } from './platform-admin.util';
 import { FxIngestionService } from '../currency/fx-ingestion.service';
 import { DataSource, EntityManager } from 'typeorm';
 import { withTenant } from '../common/tenant-runner';
+import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { PROVISIONING_PURPOSE } from './access-token.util';
 import { getProvisioningSecret } from './token-secret.util';
 import { getPasswordResetTtl } from './password-reset.util';
@@ -127,6 +128,12 @@ export class AuthController {
     if (refusal) this.recordAuthEvent(req, { action, reason: refusal.reason, userId: refusal.userId });
   }
 
+  /**
+   * Runs `fn` in a transaction of its own in the request's tenant, committed before the answer. Its
+   * routes carry `@SkipTenantTransaction()`: this is their only connection (a second one taken while
+   * the request holds the first can wait for ever on a full pool), and what they write apart (the
+   * events, the counts, a refused session closed) does not depend on the outcome of the request.
+   */
   private async runInRequestTenant<T>(
     req: any,
     fn: (manager?: EntityManager) => Promise<T>,
@@ -142,6 +149,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.authLogin })
   async login(@Body() body: LoginDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
@@ -198,7 +206,7 @@ export class AuthController {
       throw new UnauthorizedException({ code: 'USER_DISABLED', message: 'User disabled' });
     }
     const tenantId = req?.tenant?.id;
-    const tenant = tenantId ? await this.tenants.findById(tenantId) : null;
+    const tenant = tenantId ? await this.tenants.findById(tenantId, { manager }) : null;
     const tenantAuth = tenant
       ? { sso_provider: tenant.sso_provider ?? 'none', sso_enabled: !!tenant.sso_enabled }
       : { sso_provider: 'none', sso_enabled: false };
@@ -290,6 +298,7 @@ export class AuthController {
   }
 
   @Post('exchange-provisioning-token')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.authProvisioningExchange })
   async exchangeProvisioningToken(@Body() body: { token?: string }, @Req() req: any) {
@@ -325,6 +334,7 @@ export class AuthController {
   }
 
   @Post('password-reset/request')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.authPasswordResetRequest })
   async requestPasswordReset(@Body() body: PasswordResetRequestDto, @Req() req: any) {
@@ -425,6 +435,7 @@ export class AuthController {
   }
 
   @Post('password-reset/complete')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.authPasswordResetComplete })
   async completePasswordReset(@Body() body: CompletePasswordResetDto, @Req() req: any) {
@@ -445,6 +456,7 @@ export class AuthController {
    * clears the sign-in blocks of the account.
    */
   @Post('change-password')
+  @SkipTenantTransaction()
   @UseGuards(JwtAuthGuard, UserRateLimitGuard)
   @Throttle({ default: RATE_LIMITS.authPasswordChange })
   async changePassword(@Body() body: ChangePasswordDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
@@ -494,6 +506,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @SkipTenantTransaction()
   // Per refresh token first (auth/refresh-session-limit.ts): a renewal it refuses does not count
   // against the address, so a client that loops does not block its neighbours. Then per client
   // address and tenant (two organisations behind one NAT or VPN do not share a budget).
@@ -509,6 +522,12 @@ export class AuthController {
       refreshed = await this.runInRequestTenant(req, (manager) => this.auth.refreshAccessToken(refreshToken, req?.tenant?.id, manager));
     } catch (error) {
       this.recordRefusal(req, 'refresh_denied', error);
+      // The refusal rolled back the removal of the session: closed here, in a transaction of its own.
+      const reason = authRefusalOf(error)?.reason;
+      if (reason === 'expired' || reason === 'disabled') {
+        await this.runInRequestTenant(req, (manager) => this.auth.revokeToken(refreshToken, req?.tenant?.id, manager))
+          .catch((failure) => this.logger.warn(`Refused session not closed: ${failure instanceof Error ? failure.message : failure}`));
+      }
       throw error;
     }
     setRefreshTokenCookie(res, refreshToken, refreshed.refresh_expires_in, isSecureRequest(req));
@@ -516,6 +535,9 @@ export class AuthController {
   }
 
   @Post('logout')
+  @SkipTenantTransaction()
+  @UseGuards(RateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.authLogout })
   async logout(@Body() body: LogoutDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
     // Same origin rule as CORS, before the cookie is cleared or the token revoked.
     assertRequestOriginAllowed(req);

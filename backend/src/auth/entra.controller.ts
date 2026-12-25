@@ -10,6 +10,7 @@ import { EntraAuthService } from './entra-auth.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { AuthService } from './auth.service';
 import { withTenant } from '../common/tenant-runner';
+import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { resolveTenantAppBaseUrl } from '../common/url';
@@ -157,7 +158,10 @@ export class EntraController {
     res.status(500).json({ message: 'Failed to start Entra setup' });
   }
 
+  // The sign-in routes open their own short transactions: without the request's, each holds one
+  // connection at a time, and none during the calls to Microsoft.
   @Get('login')
+  @SkipTenantTransaction()
   async startLogin(@Req() req: any, @Res() res: Response) {
     if (req?.isPlatformHost) {
       throw new BadRequestException('Entra login is not available on the platform admin host');
@@ -194,6 +198,7 @@ export class EntraController {
   }
 
   @Get('callback')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async callback(@Req() req: any, @Res() res: Response) {
@@ -306,6 +311,7 @@ export class EntraController {
   }
 
   @Post('session')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async completeLoginSession(@Body() body: any, @Req() req: any, @Res({ passthrough: true }) res: Response) {
@@ -585,6 +591,7 @@ export class EntraController {
    */
   @Post('link')
   @HttpCode(200)
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async confirmLink(@Body() body: any, @Req() req: any) {

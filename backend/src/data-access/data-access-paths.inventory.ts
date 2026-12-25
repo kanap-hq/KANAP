@@ -208,9 +208,20 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
 
   // withTenant: a tenant transaction of its own, never with a person's access.
   // Sign-in, sessions, SSO and accounts: users, tokens, auth events, tenant SSO settings.
+  { file: 'auth/auth.controller.ts', member: 'login', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'sign-in: opens its own transaction (runInRequestTenant)' },
+  { file: 'auth/auth.controller.ts', member: 'exchangeProvisioningToken', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'provisioning sign-in: opens its own transaction' },
+  { file: 'auth/auth.controller.ts', member: 'requestPasswordReset', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'password reset request: opens its own transactions' },
+  { file: 'auth/auth.controller.ts', member: 'completePasswordReset', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'password reset: opens its own transaction' },
+  { file: 'auth/auth.controller.ts', member: 'changePassword', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'the person changes their own password in a transaction of its own (users, sessions and tokens)' },
+  { file: 'auth/auth.controller.ts', member: 'refreshToken', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'session renewal: opens its own transaction' },
+  { file: 'auth/auth.controller.ts', member: 'logout', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'sign-out: opens its own transaction' },
   { file: 'auth/auth.controller.ts', member: 'runInRequestTenant', site: 'with_tenant', class: 'no_scoped_table', reason: 'sign-in, refresh, sign-out and password reset routes: users, sessions and tokens' },
   { file: 'auth/auth.controller.ts', member: 'exchangeProvisioningToken', site: 'with_tenant', class: 'no_scoped_table', reason: 'provisioning sign-in: finds the person by email (users)' },
   { file: 'auth/auth.controller.ts', member: 'deliverPasswordReset', site: 'with_tenant', class: 'no_scoped_table', reason: 'password reset token (users, password reset tokens)' },
+  { file: 'auth/entra.controller.ts', member: 'startLogin', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'Entra sign-in: reads the tenant, then redirects' },
+  { file: 'auth/entra.controller.ts', member: 'callback', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'Entra callbacks: open their own transactions' },
+  { file: 'auth/entra.controller.ts', member: 'completeLoginSession', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'Entra sign-in: opens its own transaction' },
+  { file: 'auth/entra.controller.ts', member: 'confirmLink', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'Microsoft link confirmation: opens its own transaction' },
   { file: 'auth/entra.controller.ts', member: 'handleLoginCallback', site: 'with_tenant', class: 'no_scoped_table', reason: 'Entra sign-in callback: users and sessions' },
   { file: 'auth/entra.controller.ts', member: 'handleConsentCallback', site: 'with_tenant', class: 'no_scoped_table', reason: 'Entra consent callback: audit_log entry on the tenant' },
   { file: 'auth/entra.controller.ts', member: 'confirmLink', site: 'with_tenant', class: 'no_scoped_table', reason: 'Microsoft link confirmation: the account, its pending link and an audit_log entry' },
@@ -218,10 +229,12 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'auth/entra.controller.ts', member: 'issueLoginSession', site: 'with_tenant', class: 'no_scoped_table', reason: 'Entra sign-in: the person and their session' },
   { file: 'auth/entra-directory-sync.service.ts', member: 'runTenantSync', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Entra directory sync (schedule, setup, admin route): short transactions on the connection that holds the sync lock (users, the accounts it disables, their managers)' },
   { file: 'audit/security-events.service.ts', member: 'recordAuthEvent', site: 'with_tenant', class: 'no_scoped_table', reason: 'writes a sign-in event to audit_log' },
+  { file: 'public/public.controller.ts', member: 'PublicController', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'routes without an account: the tenant, trial sign-ups, a new tenant', routes: ['activateTrial', 'getCaptchaConfig', 'requestSupportInvoice', 'sendContact', 'serveBrandingLogo', 'startTrial', 'tenantInfo', 'webAppManifest'] },
   { file: 'public/public.controller.ts', member: 'activateTrial', site: 'with_tenant', class: 'no_scoped_table', reason: 'trial activation: password reset token of the new administrator (users)' },
 
   // Billing and AI usage counters.
   { file: 'billing/billing.service.ts', member: 'updateSubscriptionCustomer', site: 'with_tenant', class: 'no_scoped_table', reason: 'invoicing details of the subscription (subscriptions)' },
+  { file: 'billing/stripe-webhook.controller.ts', member: 'handleWebhook', site: 'skip_tenant_transaction', class: 'system', reason: 'Stripe webhook: the service opens the transactions of the tenant it finds' },
   { file: 'billing/stripe-webhook.service.ts', member: 'lookupTenant', site: 'with_tenant', class: 'system', reason: 'Stripe webhook: finds the tenant of a subscription (subscriptions)' },
   { file: 'billing/stripe-webhook.service.ts', member: 'applyEventToTenant', site: 'with_tenant', class: 'system', reason: 'Stripe webhook: updates the subscription (subscriptions)' },
   { file: 'billing/stripe-webhook.service.ts', member: 'applyPaymentIntentFailure', site: 'with_tenant', class: 'system', count: 2, reason: 'Stripe webhook: reads the latest invoice of the subscription, then writes the reason of a refused payment (subscriptions, audit_log)' },

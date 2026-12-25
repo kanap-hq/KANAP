@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager, DataSource } from 'typeorm';
+import { Repository, EntityManager, DataSource, IsNull } from 'typeorm';
 import { PaymentMode, Subscription, SubscriptionType, SubscriptionStatus, CollectionMethod } from './subscription.entity';
 import { User } from '../users/user.entity';
 import { Tenant } from '../tenants/tenant.entity';
@@ -19,6 +19,7 @@ import { computePriceAmount, computeStripePriceAmount, normaliseStripePrice, typ
 import { euVatTaxIdValue, missingInvoiceFields, normaliseVatNumber, stripeAddress, toIsoCountry } from './billing-profile.util';
 import { customerSiren, invoiceCustomFields, invoiceLocale } from './invoice-mentions';
 import { withTenant } from '../common/tenant-runner';
+import { NeverRejects } from '../common/never-rejects';
 import { Features } from '../config/features';
 import { AuditService } from '../audit/audit.service';
 import { GTC_URLS, GTC_VERSION, type TermsPaymentPath } from './terms';
@@ -287,8 +288,8 @@ export class BillingService {
     };
   }
 
-  async getBillingProfile(opts: { tenantId: string }) {
-    const tenant = await this.requireTenant(opts.tenantId);
+  async getBillingProfile(opts: { tenantId: string; manager?: EntityManager }) {
+    const tenant = await this.requireTenant(opts.tenantId, opts.manager);
     const customer = this.getCustomerContact(tenant);
     const invoice = this.getInvoiceContact(tenant);
     const invoices = await this.listRecentInvoices(tenant);
@@ -394,7 +395,7 @@ export class BillingService {
     }
 
     const client = this.getStripeClientOrThrow();
-    const tenant = await this.requireTenant(opts.tenantId);
+    const tenant = await this.requireTenant(opts.tenantId, opts.manager);
     const invoiceProfile = this.requireCompleteInvoiceProfile(tenant);
     const manager = opts.manager ?? null;
     // A checkout starts a second subscription: refused, before any change in Stripe, while the
@@ -452,7 +453,7 @@ export class BillingService {
 
   async createCustomerPortalSession(opts: { tenantId: string; manager?: EntityManager; returnUrl?: string | null }) {
     const client = this.getStripeClientOrThrow();
-    const tenant = await this.requireTenant(opts.tenantId);
+    const tenant = await this.requireTenant(opts.tenantId, opts.manager);
     const customerId = await this.ensureStripeCustomerForTenant(tenant, { manager: opts.manager ?? null });
     const returnUrl = opts.returnUrl ?? this.stripeConfig.getBillingPortalReturnUrl() ?? this.stripeConfig.getCheckoutSuccessUrl();
 
@@ -513,7 +514,7 @@ export class BillingService {
       return { ...summary, change };
     }
 
-    const tenant = await this.requireTenant(tenantId);
+    const tenant = await this.requireTenant(tenantId, mg);
     const customerId = this.stripeObjectId(stripeSub.customer) ?? tenant.stripe_customer_id ?? null;
 
     // A bank transfer subscription moves to card: without a card its first card invoice would
@@ -707,7 +708,7 @@ export class BillingService {
     const client = this.getStripeClientOrThrow();
     await client.subscriptionSchedules.release(scheduleId);
     if (stripeSub.collection_method === 'send_invoice') {
-      const tenant = await this.requireTenant(tenantId);
+      const tenant = await this.requireTenant(tenantId, manager);
       const customerId = this.stripeObjectId(stripeSub.customer) ?? tenant.stripe_customer_id ?? null;
       const types = customerId ? await this.resolveInvoicePaymentMethodTypes(customerId, stripeSub.default_payment_method) : [];
       const country = this.resolveEuBankTransferCountry(this.getInvoiceContact(tenant).address.country);
@@ -1039,7 +1040,7 @@ export class BillingService {
       throw new BadRequestException('Stripe price not configured for requested plan');
     }
 
-    const tenant = await this.requireTenant(tenantId);
+    const tenant = await this.requireTenant(tenantId, manager);
     const invoiceContact = this.requireCompleteInvoiceProfile(tenant);
     const mg = manager ?? this.subs.manager;
     const sub = await this.ensureSubscription(mg);
@@ -1266,9 +1267,22 @@ export class BillingService {
     // The tenant was loaded by the caller before the Stripe calls: write the
     // customer id only, never the rest of that copy.
     tenant.stripe_customer_id = customer.id;
-    await this.tenants.update({ id: tenant.id }, { stripe_customer_id: customer.id });
+    const tenants = opts.manager ? opts.manager.getRepository(Tenant) : this.tenants;
+    await tenants.update({ id: tenant.id }, { stripe_customer_id: customer.id });
+    // Not awaited: the request keeps its only connection and never waits for a second one.
+    if (opts.manager) void this.keepStripeCustomer(tenant.id, previousCustomerId, customer.id);
     await this.updateSubscriptionCustomer(tenant.id, customer.id, { manager: opts.manager });
     return customer.id;
+  }
+
+  /**
+   * Keeps the id of a customer just created when the request then fails: its rollback takes the id
+   * back, and the Stripe events of that customer would no longer find the workspace. Waits for the
+   * request to end (the row it wrote is locked), and changes nothing once the request has saved it.
+   */
+  @NeverRejects()
+  private async keepStripeCustomer(tenantId: string, previous: string | null, customerId: string): Promise<void> {
+    await this.tenants.update({ id: tenantId, stripe_customer_id: previous ?? IsNull() }, { stripe_customer_id: customerId });
   }
 
   /**

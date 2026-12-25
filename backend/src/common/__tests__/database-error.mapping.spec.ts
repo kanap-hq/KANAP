@@ -65,6 +65,12 @@ function testConnectionErrors() {
       `${reason}: why no connection could be had is kept for the log`,
     );
   }
+  // The same wait outside the request's transaction (a route that opens its own): the same answer.
+  const poolTimeout = mapDatabaseError(new Error('timeout exceeded when trying to connect'));
+  assert.equal(poolTimeout?.exception.getStatus(), 503);
+  assert.equal(poolTimeout?.cause, 'no connection');
+  assert.equal(poolTimeout?.note, 'timeout exceeded when trying to connect');
+  assert.equal(mapDatabaseError(new Error('another error')), null);
   assert.ok(isReleasedRunnerError(new QueryRunnerAlreadyReleasedError()));
   assert.ok(isReleasedRunnerError(new QueryRunnerProviderAlreadyReleasedError()));
   assert.equal(isReleasedRunnerError(new Error('Query runner already released')), false, 'by class, not by message');
