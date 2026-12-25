@@ -7,7 +7,7 @@ import { RolesService } from '../roles/roles.service';
 import { isReservedRoleName, isSystemRoleName } from '../roles/system-roles';
 import { UserRole } from './user-role.entity';
 import { accountOfAddress, addressKey } from './account-address';
-import { peopleHoldingAFormerMainRole, readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
+import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
 import * as argon2 from 'argon2';
 import { parsePagination, parseExportPagination } from '../common/pagination';
 import { orderListQuery, textSortKey } from '../common/list-sort';
@@ -1575,10 +1575,14 @@ export class UsersService {
     const rolesAfter = (item: Normalized) => withMainRole(
       { id: item.role!.id ?? '', role_name: item.role!.name }, additionalRoles.get(item.existing!.id)!,
     );
+    // As on the record, a person does not take away their own last role: the row is refused.
+    const refused: { row: number; message: string }[] = toWrite
+      .filter((item) => !!userId && item.existing?.id === userId && changesMainRole(item) && rolesAfter(item).length === 0)
+      .map((item) => rowError(lineOf.get(item) ?? 0, 'role', 'OWN_LAST_ROLE', OWN_LAST_ROLE_MESSAGE));
+    const ownLastRole = refused.length > 0 ? userId : null;
     // A row changes no person who has more rights than the one importing, and leaves an enabled
     // Administrator: the row is refused.
     if (roleGrant) {
-      const refused: { row: number; message: string }[] = [];
       for (const item of toWrite) {
         if (item.existing && await personAboveActorRights(opts?.manager ?? repo.manager, roleGrant, item.existing.id)) {
           refused.push(rowError(lineOf.get(item) ?? 0, 'email', 'PERSON_ABOVE_OWN_RIGHTS', PERSON_ABOVE_OWN_RIGHTS_MESSAGE));
@@ -1596,16 +1600,16 @@ export class UsersService {
         })),
       ));
       for (const item of toWrite) {
-        if (item.existing && leaving.has(item.existing.id)) {
+        if (item.existing && item.existing.id !== ownLastRole && leaving.has(item.existing.id)) {
           refused.push(rowError(lineOf.get(item) ?? 0, 'email', 'LAST_ADMINISTRATOR', LAST_ADMINISTRATOR_MESSAGE));
         }
       }
-      if (refused.length > 0) {
-        return {
-          ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0, errors: refused,
-          rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
-        };
-      }
+    }
+    if (refused.length > 0) {
+      return {
+        ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0, errors: refused,
+        rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
+      };
     }
     // A role the file gives (a new person, or a main role that changes) stays within the rights of
     // the person importing, unless the person already holds it. A role the load creates gives no

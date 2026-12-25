@@ -288,6 +288,7 @@
   "CALENDAR_IN_USE": "This calendar is used by {{usages}}. Disable it instead of deleting it.",
   "USER_OWN_ACCOUNT": "You cannot delete your own account. Disable it instead if needed.",
   "PERSON_ABOVE_OWN_RIGHTS": "This person has more rights than you.",
+  "OWN_LAST_ROLE": "You cannot remove your own last role.",
   "LAST_ADMINISTRATOR": "The workspace needs at least one active administrator.",
   "USER_EMAIL_TAKEN": "A person already has this email address.",
   "USER_EMAIL_REQUIRED": "An email address is required.",

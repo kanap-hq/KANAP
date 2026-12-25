@@ -29,7 +29,7 @@ import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseInviteSignIn } from './invite-sign-in';
 import { isContactRole } from '../roles/system-roles';
-import { peopleHoldingAFormerMainRole, readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
+import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
 import {
   assertKeepsAnActiveAdministrator,
   assertPersonWithinActorRights,
@@ -269,14 +269,14 @@ export class UsersController {
     // the Contact system role (same state as a freshly provisioned SSO user).
     // A role named twice counts once (the first place keeps the order: the first role is the main one).
     const requested: string[] = Array.isArray(raw) ? [...new Set(raw as string[])] : [];
-    if (requested.length === 0 && req.user?.sub === userId) {
-      throw new BadRequestException('You cannot remove your own last role.');
-    }
     // Validate all roles exist
     const roles = requested.length > 0 ? await roleRepo.find({ where: requested.map(rid => ({ id: rid })) }) : [];
     if (roles.length !== requested.length) throw roleNotFound();
     const contactIds = new Set(roles.filter(isContactRole).map((role: Role) => role.id));
     const roleIds = requested.filter((id) => !contactIds.has(id));
+    if (roleIds.length === 0 && req.user?.sub === userId) {
+      throw new BadRequestException({ code: 'OWN_LAST_ROLE', message: OWN_LAST_ROLE_MESSAGE });
+    }
     if (userId && !(await userRepo.findOne({ where: { id: userId } }))) throw new BadRequestException('User not found');
     // Legacy role_id column is NOT NULL: first role, or the Contact system
     // role when the list is empty (no roles = no access -> pending).

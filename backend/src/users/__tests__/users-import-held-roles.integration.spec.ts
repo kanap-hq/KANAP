@@ -240,6 +240,18 @@ async function testContactIsTheAbsenceOfARole(users: any, dataSource: DataSource
   });
 }
 
+/** As on the record: a person does not take away their own last role, by a check or a load. */
+async function testNobodyTakesTheirOwnLastRoleAway(users: any, dataSource: DataSource, s: Seed) {
+  await inRequest(dataSource, s, async (runner) => {
+    for (const dryRun of ['true', 'false']) {
+      const result = await users.import(csv(`email,role\n${s.email('ua')},Contact\n`), dryRun, 'en', undefined, undefined, req(runner, s, 'ua'));
+      assert.equal(result.ok, false, `dryRun ${dryRun}: refused`);
+      assert.deepEqual(result.errors.map((error: any) => [error.row, error.column, error.code]), [[2, 'role', 'OWN_LAST_ROLE']]);
+    }
+    assert.deepEqual(await heldRoles(runner, s.users.ua), [{ role_id: s.roles.userAdmin, is_primary: true }]);
+  });
+}
+
 withSeededWorkspace('users-import-held-roles.integration.spec', async (users, dataSource, s) => {
   await testAReducedRoleLosesItsRights(users, dataSource, s);
   await testAnAdditionalRoleBecomesTheMainOne(users, dataSource, s);
@@ -249,6 +261,7 @@ withSeededWorkspace('users-import-held-roles.integration.spec', async (users, da
   await testAPersonImportedWithoutARoleSignsInOnceGivenOne(users, dataSource, s);
   await testAFormerMainRoleLeftBehindIsTakenAway(users, dataSource, s);
   await testContactIsTheAbsenceOfARole(users, dataSource, s);
+  await testNobodyTakesTheirOwnLastRoleAway(users, dataSource, s);
 }).catch((error) => {
   console.error(error);
   process.exit(1);

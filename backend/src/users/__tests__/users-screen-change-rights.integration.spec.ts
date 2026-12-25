@@ -171,14 +171,16 @@ async function run() {
     );
     assert.deepEqual(await row(runner, s.users.peer), both, 'a refused role writes neither the profile nor the roles');
 
-    await refusedWith(() => users.update(s.users.ua, { first_name: 'Nobody', role_ids: [] }, ua), BadRequestException, null, 'own last role');
+    for (const roles of [{ role_ids: [] }, { role_ids: [s.roles.contact] }, { role_id: s.roles.contact }]) {
+      await refusedWith(() => users.update(s.users.ua, { first_name: 'Nobody', ...roles }, ua), BadRequestException, 'OWN_LAST_ROLE', `own last role: ${JSON.stringify(roles)}`);
+    }
     assert.equal((await row(runner, s.users.ua)).first_name, 'ua', 'own last role: profile not written');
 
     // The last enabled Administrator keeps their role, and their profile stays as it was.
     await users.update(s.users.admin2, { status: 'disabled' }, admin);
     const lastBefore = await row(runner, s.users.admin);
     await refusedWith(
-      () => users.update(s.users.admin, { first_name: 'Last', role_ids: [s.roles.contact] }, admin),
+      () => users.update(s.users.admin, { first_name: 'Last', role_ids: [s.roles.budgetReader] }, admin),
       ConflictException, 'LAST_ADMINISTRATOR', 'last Administrator',
     );
     assert.deepEqual(await row(runner, s.users.admin), lastBefore, 'last Administrator: nothing written');

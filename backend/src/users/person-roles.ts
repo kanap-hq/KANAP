@@ -15,6 +15,9 @@ import { UserRole } from './user-role.entity';
  * another role: a person whose main role is Contact is refused at the sign-in whatever else they hold.
  */
 
+/** A person does not take away their own last role: they would lock themselves out. */
+export const OWN_LAST_ROLE_MESSAGE = 'You cannot remove your own last role.';
+
 export type PersonRole = { id: string; name: string | null; is_primary: boolean };
 
 /**
