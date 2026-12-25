@@ -36,7 +36,7 @@ Die Liste gibt Ihnen einen durchsuchbaren Überblick über jeden registrierten S
 
 **Filterung**:
 - Schnellsuche: Freitextsuche über alle Zeilen
-- Spaltenfilter: Textfilter für Referenz, Name und Stadt; Set-Filter für Hosting-Typ
+- Spaltenfilter: Textfilter für Referenz, Name und Stadt; Listen mit Werten zum Ankreuzen für Hosting-Typ, Anbieter / Unternehmen und Land
 
 **Aktionen**:
 - **Standort hinzufügen**: Einen neuen Standort erstellen (erfordert `locations:member`)
