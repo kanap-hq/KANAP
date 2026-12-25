@@ -93,7 +93,7 @@ describe('switching a flow between direct and a middleware', () => {
     const window = await from('Phonebook');
     fireEvent.click(route('Via middleware'));
     fireEvent.click(window.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/Set up this flow again/)).toBeInTheDocument();
+    expect(await screen.findByText('Set up this flow again in the Prod environment.')).toBeInTheDocument();
     expect(screen.getByText(/EXPORT_ORDERS/)).toBeInTheDocument();
     expect(applied()).toEqual([]);
   });

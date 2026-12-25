@@ -200,6 +200,20 @@ describe('Application creation at the title', () => {
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
   });
 
+  it('reads the whole record once created: its number of users is never a false zero', async () => {
+    renderPage(['/it/applications/new/overview']);
+    let answer: (value: unknown) => void = () => {};
+    const read = mocked.get.getMockImplementation()!;
+    mocked.get.mockImplementation((url: string, config?) => (url === '/applications/APP-7'
+      ? new Promise((resolve) => { answer = resolve; }) as never : read(url, config)));
+    await createBilling();
+    await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/applications/APP-7', expect.anything()));
+    const count = (await screen.findAllByText(/ownership\.usersCount/))[0];
+    expect(count).not.toBeVisible();
+    await act(async () => { answer({ data: { ...detail, derived_total_users: 1715 } }); });
+    await waitFor(() => expect(screen.getAllByText(/ownership\.usersCount/)[0]).toBeVisible());
+  });
+
   it('shows a refused name under the title and keeps the field open, nothing created', async () => {
     renderPage(['/it/applications/new/overview']);
     mocked.post.mockRejectedValueOnce({ response: { status: 409, data: { message: 'An application named Billing already exists.' } } });

@@ -352,7 +352,8 @@ async function oneSimpleRouteLeft(w: World) {
   const { changes, entries } = await remove(w, w.people);
   assert.deepEqual([changes.interface_middleware_applications, await declared(w)], [[1, 0], []]);
   assert.deepEqual(await headerOf(w), { source: w.hr, target: w.time, route: 'direct' });
-  assert.ok(entries.some((row) => row.table === 'interfaces' && row.after.middleware_applications_changed), 'its history says it');
+  const named = entries.find((row) => row.table === 'interfaces');
+  assert.deepEqual([named?.before.middleware_application_ids, named?.after.middleware_application_ids], [[w.hub], []], 'its history names it');
   assert.equal((await flowOf(w)).singlePath, true);
   await w.runner.query('ROLLBACK TO SAVEPOINT route');
 

@@ -984,7 +984,7 @@ function ComplianceTab({
   onRefresh,
   onReview,
   onOpenKnowledge,
-  saving,
+  reviewing,
   error,
 }: {
   app: ApplicationDetail;
@@ -993,7 +993,7 @@ function ComplianceTab({
   onRefresh: () => Promise<void>;
   onReview: () => Promise<void>;
   onOpenKnowledge: () => void;
-  saving: boolean;
+  reviewing: boolean;
   error: string | null;
 }) {
   const { t } = useTranslation(['it', 'common']);
@@ -1020,7 +1020,7 @@ function ComplianceTab({
       onReview={onReview}
       recoveryLinks={<Button variant="text" onClick={onOpenKnowledge} sx={{ alignSelf: 'flex-start' }}>{classificationText("View linked knowledge documents")}</Button>}
       recoveryDependencies={app.recovery_wave && !dependenciesQuery.isError ? dependenciesQuery.data ?? [] : []}
-      saving={saving}
+      reviewing={reviewing}
       error={error}
     >
         <PropertyRow label={<HelpLabel text="Data residency" help="Data residency help" />} sx={horizontalRowSx} labelSx={horizontalLabelSx} valueSx={compactValueSx}>
@@ -1204,7 +1204,7 @@ export default function ApplicationWorkspacePage() {
   const classificationSaveFailed = React.useRef(false);
   const currentApp = React.useRef(app);
   React.useEffect(() => { currentApp.current = app; }, [app]);
-  const [classificationSaving, setClassificationSaving] = React.useState(false);
+  const [reviewing, setReviewing] = React.useState(false);
   const { status: saveStatus, track } = useRecordSaveStatus(routeId);
   const patchApplication = React.useCallback(async (patch: Partial<ApplicationDetail>, applicationId?: string) => {
     const work = saveQueue.current.then(async () => {
@@ -1225,7 +1225,6 @@ export default function ApplicationWorkspacePage() {
         });
         return;
       }
-      setClassificationSaving(true);
       classificationSaveFailed.current = false;
       setError(null);
       try {
@@ -1237,7 +1236,7 @@ export default function ApplicationWorkspacePage() {
         classificationSaveFailed.current = true;
         setError(getApiErrorMessage(err, t, t('messages.saveClassificationFailed')));
         throw err;
-      } finally { setClassificationSaving(false); }
+      }
     });
     saveQueue.current = work;
     // Keep failed saves visible and block review; a subsequent edit can retry.
@@ -1260,11 +1259,12 @@ export default function ApplicationWorkspacePage() {
       });
       creation.startCreation({ recordId: created.id, token, returnTo: creationReturn });
       const target = created.sequential_id || created.id;
-      // The page keeps its header while the full record loads: the title button takes the focus.
+      // The page keeps its header while the full record loads: the title button takes the focus. The
+      // header is not the record (no companies, no count of users): stale at once, so the page reads it.
       queryClient.setQueryData<ApplicationDetail>(['application-workspace', target], {
         owners: [], companies: [], departments: [], data_residency: [], access_methods: [], links: [], attachments: [], deployments: [],
         ...created,
-      } as ApplicationDetail);
+      } as ApplicationDetail, { updatedAt: 0 });
       navigate(canonicalPathFor(target, 'overview'), { replace: true });
     },
     errorMessage: (err) => getApiErrorMessage(err, t, t('messages.createApplicationFailed')),
@@ -1585,18 +1585,18 @@ export default function ApplicationWorkspacePage() {
             app={app}
             canManage={canManage}
             onOpenKnowledge={openKnowledge}
-            saving={classificationSaving}
+            reviewing={reviewing}
             error={error}
             onReview={async () => {
               try {
+                setReviewing(true);
                 await saveQueue.current;
                 if (classificationSaveFailed.current || !currentApp.current) return;
-                setClassificationSaving(true);
                 await api.post(`/applications/${currentApp.current.id}/classification-review`, { expected_revision: currentApp.current.classification_revision });
                 await appQuery.refetch();
                 await queryClient.invalidateQueries({ predicate: (query) => ['applications', 'applications-classification-summary'].some((key) => String(query.queryKey[0]).startsWith(key)) });
               } catch (err: any) { setError(getApiErrorMessage(err, t, t('messages.reviewFailed'))); }
-              finally { setClassificationSaving(false); }
+              finally { setReviewing(false); }
             }}
             onPatch={patchApplication}
             onRefresh={async () => { await appQuery.refetch(); }}
