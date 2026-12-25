@@ -279,6 +279,25 @@ export class AiApiKeysService {
   }
 
   /**
+   * Writes the date a key or a connection was last used, and that column alone: the row read before
+   * is never written back, so a revocation committed since stays. False when the credential is
+   * revoked: the caller refuses it.
+   */
+  async recordUse(record: AiApiKey, usedAt: Date, opts?: { manager?: EntityManager }): Promise<boolean> {
+    const [{ count }] = await (opts?.manager ?? this.repo.manager).query(
+      `WITH changed AS (
+         UPDATE ai_api_keys SET last_used_at = $3
+          WHERE tenant_id = $1 AND id = $2 AND revoked_at IS NULL
+         RETURNING 1
+       ) SELECT count(*)::int AS count FROM changed`,
+      [record.tenant_id, record.id, usedAt],
+    );
+    if (Number(count) !== 1) return false;
+    record.last_used_at = usedAt;
+    return true;
+  }
+
+  /**
    * The owner of a key or an OAuth grant may use it: an enabled user whose primary role is a
    * custom role or Administrator. Same rule as the AI policy's permission state (ai-policy.service.ts):
    * the other system roles get no AI access, the AI roles come as additional roles.
@@ -310,7 +329,6 @@ export class AiApiKeysService {
       throw new UnauthorizedException('Invalid MCP API key.');
     }
 
-    const repo = this.getRepo(opts?.manager);
     const records = await this.findWithHash(keyPrefix, opts);
     const record = records.find(
       (candidate) => !!candidate.key_hash && this.hashService.matches(presentedKey, candidate.key_hash),
@@ -337,14 +355,13 @@ export class AiApiKeysService {
     }
     // Revoked, expired and owner-not-allowed refusals throw here. The guard writes the audit
     // row afterwards, in its own transaction: a write on this manager would roll back with it.
-    if (record.revoked_at) {
-      throw new McpKeyRefusedException('MCP API key has been revoked.', {
-        tenantId: record.tenant_id,
-        keyId: record.id,
-        userId: record.user_id,
-        reason: 'key_revoked',
-      });
-    }
+    const revoked = () => new McpKeyRefusedException('MCP API key has been revoked.', {
+      tenantId: record.tenant_id,
+      keyId: record.id,
+      userId: record.user_id,
+      reason: 'key_revoked',
+    });
+    if (record.revoked_at) throw revoked();
     if (record.expires_at && record.expires_at.getTime() <= Date.now()) {
       throw new McpKeyRefusedException('MCP API key has expired.', {
         tenantId: record.tenant_id,
@@ -365,8 +382,8 @@ export class AiApiKeysService {
     }
 
     const before = this.toView(record);
-    record.last_used_at = new Date();
-    await repo.save(record);
+    // Revoked since it was read: refused.
+    if (!(await this.recordUse(record, new Date(), { manager: opts?.manager }))) throw revoked();
     await this.logAudit(
       {
         table: 'ai_api_keys',

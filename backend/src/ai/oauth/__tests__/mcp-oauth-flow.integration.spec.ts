@@ -837,6 +837,47 @@ async function testRevocationIsImmediate(a: Seed) {
 
 }
 
+/** A revocation committed while a request is being authenticated: refused, and the revocation stays whole. */
+async function testRevocationDuringAuthentication(a: Seed) {
+  const executor = new AiTenantExecutionService(dataSource);
+  const apiKeys = new AiApiKeysService(
+    dataSource.getRepository(AiApiKey),
+    {} as any,
+    new McpApiKeyHashService(),
+    { find: async () => null } as any,
+  );
+  const created = await executor.run(a.tenantId, (manager) => apiKeys.createKey(
+    { tenantId: a.tenantId, userId: a.userId, label: 'Revoked in flight', createdByUserId: a.userId },
+    { manager },
+  ));
+  assert.equal((await toolsList(a, created.key)).status, 200);
+  assert.ok((await grantRow(a, 'id = $2', [created.record.id])).last_used_at, 'the use is dated');
+
+  const connection = await connect(a);
+  const grantId = (jwt.decode(connection.access_token) as any).grant;
+  // The date of a connection's use is written once a minute at most.
+  await executor.run(a.tenantId, (manager) => manager.query(
+    `UPDATE ai_api_keys SET last_used_at = now() - interval '1 hour' WHERE tenant_id = $1 AND id = $2`, [a.tenantId, grantId]));
+
+  for (const [label, id, bearer] of [
+    ['an API key', created.record.id, created.key],
+    ['a connection', grantId, connection.access_token],
+  ]) {
+    harness.onOwnerRead = async () => {
+      await executor.run(a.tenantId, (manager) => apiKeys.revokeKey(id, {
+        manager, tenantId: a.tenantId, userId: a.userId, revocationReason: 'spec',
+      }));
+    };
+    const during = await toolsList(a, bearer);
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.ok(row.revoked_at, `${label}: still revoked`);
+    assert.equal(row.revoked_by_user_id, a.userId, `${label}: by whom`);
+    assert.equal(row.revocation_reason, 'spec', `${label}: why`);
+    assert.equal(during.status, 401, `${label}: the request is refused`);
+    assert.equal((await toolsList(a, bearer)).status, 401, `${label}: and so is the next one`);
+  }
+}
+
 async function testIsolation(a: Seed, b: Seed) {
   const token = await connect(a);
   // A token that passes every claim check for tenant B, naming a grant of tenant A: the grant is
@@ -965,6 +1006,7 @@ async function run() {
     await testClientsConnectWithoutClientAuthentication(a);
     await testCodeReplayRevokesTheGrant(a);
     await testRevocationIsImmediate(a);
+    await testRevocationDuringAuthentication(a);
     await testIsolation(a, b);
     await testRememberedConsent(a);
     await testDisabledDeploymentAnswersNothing(a);

@@ -651,15 +651,13 @@ export class McpOAuthService {
     const claims = verifyAccessToken(token, { issuer: host.origin, resource: mcpResourceUrl(host.origin) });
     if (!claims || claims.tenant_id !== host.tenantId) return null;
     return this.tenantExecutor.run(host.tenantId, async (manager) => {
-      const repo = manager.getRepository(AiApiKey);
-      const grant = await repo.findOne({ where: { id: claims.grant, tenant_id: host.tenantId } });
+      const grant = await manager.getRepository(AiApiKey).findOne({ where: { id: claims.grant, tenant_id: host.tenantId } });
       if (!grant || grant.credential_kind !== 'oauth' || grant.user_id !== claims.sub) return null;
       // A known connection refused throws, as a known API key does: the MCP guard writes the
       // refusal to the MCP journal and to the general audit log, each in its own transaction.
       const refusal = { tenantId: host.tenantId, keyId: grant.id, userId: grant.user_id };
-      if (grant.revoked_at) {
-        throw new McpKeyRefusedException('MCP connection has been revoked.', { ...refusal, reason: 'key_revoked' });
-      }
+      const revoked = () => new McpKeyRefusedException('MCP connection has been revoked.', { ...refusal, reason: 'key_revoked' });
+      if (grant.revoked_at) throw revoked();
       if (grant.expires_at && grant.expires_at.getTime() <= Date.now()) {
         throw new McpKeyRefusedException('MCP connection has expired.', { ...refusal, reason: 'key_expired' });
       }
@@ -672,8 +670,8 @@ export class McpOAuthService {
       }
       const now = Date.now();
       if (!grant.last_used_at || now - grant.last_used_at.getTime() >= LAST_USED_RESOLUTION_MS) {
-        grant.last_used_at = new Date(now);
-        await repo.update({ id: grant.id, tenant_id: host.tenantId }, { last_used_at: grant.last_used_at });
+        // Revoked since it was read: refused.
+        if (!(await this.apiKeys.recordUse(grant, new Date(now), { manager }))) throw revoked();
       }
       return { grant, user, claims };
     });
