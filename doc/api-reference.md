@@ -104,16 +104,16 @@ A workspace's own server (tested with Keycloak 26). Available in both modes, wit
 - GET `/auth/oidc/login?redirectTo=/path`
   - Public. 302 to the server's authorization endpoint (authorization code, PKCE S256, `state`, `nonce`). The sign-in in progress is kept in an encrypted `HttpOnly` cookie for 10 minutes. A failure returns to `/login?ssoError=<code>`.
 - GET `/auth/oidc/callback`
-  - Public. Return address to register on the server. Exchanges the code, verifies the ID token (signature, issuer, audience, nonce, dates with 60 seconds of tolerance), reads userinfo when the token lacks the email or `email_verified`.
+  - Public. Return address to register on the server. Exchanges the code, verifies the ID token (signature, issuer, audience, nonce, dates with 60 seconds of tolerance), reads userinfo when the token lacks the email or `email_verified`. With the verified address required, the address of another email field must be the one in `email`, the only one `email_verified` speaks of.
   - Sign-in: finds the account by issuer subject (`external_auth_provider='oidc'`, `external_subject`), else follows the rules of the Microsoft sign-in: an account created with the Contact role, an `invited` account without a password linked at once, any other account sent a confirmation link (`/login/link-account#token=...`) with a return to `/login?ssoNotice=SSO_LINK_SENT#to=<email>`. Then redirects to `/login/callback#handoff=...&provider=oidc`.
-  - Refusals return to `/login?ssoError=<code>`: `SSO_NOT_CONFIGURED`, `SSO_NOT_ALLOWED`, `SSO_ACCOUNT_LINKED`, `SSO_LINK_NEEDS_EMAIL`, or an `oidc_*` code.
+  - Refusals return to `/login?ssoError=<code>`: `SSO_SIGN_IN_NOT_SET_UP`, `SSO_NOT_ALLOWED`, `SSO_ACCOUNT_LINKED`, `SSO_LINK_NEEDS_EMAIL`, or an `oidc_*` code.
   - Test of the settings: writes nothing but the result of the test, and returns to `/admin/auth#oidcTest=<result>`.
 - POST `/auth/oidc/session`
-  - Public, body `{ handoff: string }`. Same answer and same cookie as POST `/auth/entra/session`.
+  - Public, body `{ handoff: string }`. Same answer and same cookie as POST `/auth/entra/session`. The hand-off works once, in the browser that signed in: the callback leaves its other half there in an `HttpOnly` cookie.
 - POST `/auth/oidc/link`
   - Public, body `{ token: string }`. Links the account the confirmation names, keeps its password, and returns `{ linked: true }`. `400` `SSO_LINK_INVALID` or `SSO_ACCOUNT_LINKED`.
 - GET `/admin/auth/oidc`
-  - Requires `organization:reader`. Returns `{ settings, encryption_available, tested, last_test, active, sign_in_open, administrator_has_password, redirect_uri }`. `settings` is `null` before the first save and never holds the client secret.
+  - Requires `organization:reader`. Returns `{ settings, encryption_available, email_available, tested, last_test, active, sign_in_open, administrator_has_password, redirect_uri }`. `settings` is `null` before the first save and never holds the client secret.
 - PUT `/admin/auth/oidc`
   - This route and the next three require `organization:admin` and `users:admin`, reserved to unscoped data access. Those that change the settings answer the same state as GET.
   - Body: `{ display_name, issuer, client_id, client_secret?, scopes?, email_claim?, require_verified_email? }`. Without `client_secret`, the stored one stays; a new `issuer` asks for it again. A change of anything but `display_name` asks for a new test; while the sign-in is on, it is closed until that test passes.

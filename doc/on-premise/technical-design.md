@@ -241,7 +241,7 @@ service reads the same rules).
 | Entra SSO state (sign-in, setup) | `purpose: 'kanap:v1:entra-state'`; the workspace travels as a sealed reference | `ENTRA_STATE_SECRET`, else derived | `EntraAuthService.verifyState` |
 | Entra admin-consent state (directory sync) | `purpose: 'kanap:v1:entra-consent-state'`, one hour; names the workspace and the administrator who opened the consent | idem SSO state | `EntraAuthService.verifyConsentState` |
 | Entra login handoff | `type: 'entra_login_handoff'` | idem SSO state | `EntraAuthService.verifyLoginHandoff` |
-| OpenID Connect login handoff | `purpose: 'kanap:v1:oidc-login-handoff'`, two minutes | derived from the SSO state key, one key per purpose | `verifyOidcHandoff` (`auth/oidc/oidc-round-trip.ts`) |
+| OpenID Connect login handoff | `purpose: 'kanap:v1:oidc-login-handoff'`, two minutes, for the browser that signed in (its other half in an `HttpOnly` cookie) | derived from the SSO state key, one key per purpose | `takeHandoff` (`auth/oidc/oidc-round-trip.ts`) |
 | OpenID Connect link confirmation | `purpose: 'kanap:v1:oidc-link-confirmation'`, the lifetime of a password-reset link, one use | idem | `verifyOidcLinkConfirmation` |
 | OpenID Connect sign-in in progress (cookie `oidc_…`, not a JWT) | AES-256-GCM, `HttpOnly`, path `/api/auth/oidc`, ten minutes; holds the state, the nonce, the PKCE verifier and the workspace | derived from the SSO state key, label `kanap:v1:oidc-journey` | `takeJourney` |
 | MCP OAuth authorization code | `purpose: 'kanap:v1:mcp-oauth-code'` | `MCP_OAUTH_CODE_SECRET`, else derived | `McpOAuthService` (token endpoint) |
