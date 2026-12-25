@@ -263,7 +263,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     recordType: 'Tipo de ficha',
     projectReferences: 'Referencias de proyectos',
     projectNames: 'Nombres de proyectos',
-    earliestPlannedEnd: 'Fin previsto más próximo',
+    earliestPlannedEnd: 'Fin planificado más próximo',
     projectState: 'Estado del proyecto',
   },
 };

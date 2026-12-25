@@ -415,8 +415,8 @@
         "projects": "Proyectos",
         "projectServers_one": "{{linked}} de {{count}} servidor",
         "projectServers_other": "{{linked}} de {{count}} servidores",
-        "plannedEnd": "Fin previsto {{date}}",
-        "noPlannedEnd": "Sin fin previsto"
+        "plannedEnd": "Fin planificado {{date}}",
+        "noPlannedEnd": "Sin fin planificado"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
