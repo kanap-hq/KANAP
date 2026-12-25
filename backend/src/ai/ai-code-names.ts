@@ -708,7 +708,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
   chart_of_accounts: { scope: one(L.chartScope), country_iso: one(L.country) },
   suppliers: { status: one(L.enabled) },
   departments: { status: one(L.enabled) },
-  users: { status: one(L.enabled), data_access: one(L.dataAccessMode), locale: one(L.language) },
+  users: { status: one(L.userStatus), data_access: one(L.dataAccessMode), locale: one(L.language) },
   analytics_axes: { status: one(L.enabled), applies_to: one(L.lineUsage), required_for: many(L.budgetNature) },
   working_day_calendars: { status: one(L.enabled) },
   vulnerabilities: {
