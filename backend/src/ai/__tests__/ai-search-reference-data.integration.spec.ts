@@ -159,7 +159,7 @@ async function testGroupItFirst(): Promise<void> {
     assert.equal(first.ref, 'DSI-GRP');
     assert.equal(first.label, 'Group IT');
     assert.equal(first.status, 'enabled');
-    assert.equal(first.page_url, `/master-data/cost-centers/${s.ids.group}`);
+    assert.equal(first.page_url, `/master-data/cost-centers/${s.ids.group}/overview`);
     assert.equal(first.metadata.matched_on, 'name');
     const centers = ofType(result, 'cost_centers').map((item: any) => item.ref);
     assert.deepEqual(centers, ['DSI-GRP', 'CC-SUP'], 'the exact name, then the partial one; the path does not count');

@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import type { Options } from 'react-markdown';
 import { useAuth } from '../../auth/AuthContext';
 import { richTextLinkAddress } from '../../lib/richTextLinkAddress';
-import { buildEntityUrl } from './entityUrls';
+import { withDefaultTab } from '../../lib/recordTabs';
+import { buildAssistantEntityUrl } from './entityUrls';
 
 /**
  * The reference families whose workspace page opens by the reference itself (`/it/incidents/INC-26`),
@@ -36,7 +37,7 @@ const LINKED_REFERENCE_FAMILIES: Record<string, { entityType: string; resource: 
 };
 
 function referenceUrl(entityType: string, reference: string): string | null {
-  return buildEntityUrl(entityType, reference);
+  return buildAssistantEntityUrl(entityType, reference);
 }
 
 /**
@@ -47,7 +48,7 @@ function referenceUrl(entityType: string, reference: string): string | null {
 export function entityPageUrl(entityType: string, id: string, ref: string | null | undefined): string | null {
   const match = ref ? /^([A-Z]+)-[1-9]\d*$/.exec(ref) : null;
   const family = match ? LINKED_REFERENCE_FAMILIES[match[1]] : undefined;
-  return buildEntityUrl(entityType, ref && family?.entityType === entityType ? ref : id);
+  return buildAssistantEntityUrl(entityType, ref && family?.entityType === entityType ? ref : id);
 }
 
 /**
@@ -144,6 +145,8 @@ function linkReferencesIn(node: MarkdownNode, options: ReferenceLinkOptions): vo
       linkReferencesIn(text, options);
       return text.children ?? [];
     }
+    // An address the model wrote, or one of an older conversation, names its tab as ours do.
+    if (child.type === 'link' && child.url) child.url = withDefaultTab(child.url);
     linkReferencesIn(child, options);
     return [child];
   });

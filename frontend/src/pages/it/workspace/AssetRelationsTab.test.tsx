@@ -185,15 +185,15 @@ describe('AssetRelationsTab', () => {
     expect(within(incidents).getByText('enums.incidentSeverity.high')).toBeTruthy();
 
     fireEvent.click(within(budget).getByText('Hosting'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/ops/budget/BL-12');
+    expect(screen.getByTestId('location').textContent).toBe('/ops/budget/BL-12');
     fireEvent.click(within(contracts).getByText('VMware support'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/ops/contracts/c-1/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/ops/contracts/c-1');
     fireEvent.click(within(projects).getByText('Datacenter move'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/projects/PRJ-4');
+    expect(screen.getByTestId('location').textContent).toBe('/portfolio/projects/PRJ-4');
     fireEvent.click(within(tasks).getByText('Patch the host'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/tasks/T-7');
+    expect(screen.getByTestId('location').textContent).toBe('/portfolio/tasks/T-7');
     fireEvent.click(within(incidents).getByText('Disk full'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/incidents/INC-5/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/incidents/INC-5');
   });
 
   it('adds in each type and only offers the open incidents', async () => {
@@ -272,7 +272,7 @@ describe('AssetRelationsTab', () => {
     expect(screen.queryByRole('button', { name: 'linksAndFiles.addLink' })).toBeNull();
     expect(screen.queryByLabelText('linksAndFiles.attachFile')).toBeNull();
     fireEvent.click(screen.getByText('Datacenter move'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/projects/PRJ-4');
+    expect(screen.getByTestId('location').textContent).toBe('/portfolio/projects/PRJ-4');
   });
 
   it('saves a web link at once and deletes a file only after confirmation', async () => {

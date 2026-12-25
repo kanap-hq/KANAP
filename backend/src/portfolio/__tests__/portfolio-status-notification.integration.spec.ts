@@ -134,23 +134,23 @@ async function main() {
     }));
     assert.equal(mails.length, 1, `one mail, to the lead (${mails.map((mail) => mail.to).join(', ')})`);
     assert.match(mails[0].to, /^lead-/, 'the lead is notified, the author is not');
-    linked(mails, /^lead-/, '/portfolio/projects/PRJ-7');
+    linked(mails, /^lead-/, '/portfolio/projects/PRJ-7/summary');
     console.log('  project status change notified after the request: OK');
 
     mails = await deferred((manager) => projects.update(seed.project, { business_sponsor_id: seed.sponsor }, tenantId, seed.author, { manager }));
-    linked(mails, /^sponsor-/, '/portfolio/projects/PRJ-7');
+    linked(mails, /^sponsor-/, '/portfolio/projects/PRJ-7/summary');
     console.log('  new project sponsor notified after the request: OK');
 
     mails = await deferred((manager) => projects.shareProject(seed.project, share, tenantId, seed.author, { manager }));
-    linked(mails, /^sponsor-/, '/portfolio/projects/PRJ-7');
+    linked(mails, /^sponsor-/, '/portfolio/projects/PRJ-7/summary');
     console.log('  project share sent after the request: OK');
 
     mails = await deferred((manager) => requests.update(seed.request, { business_sponsor_id: seed.sponsor }, tenantId, seed.author, { manager }));
-    linked(mails, /^sponsor-/, '/portfolio/requests/REQ-8');
+    linked(mails, /^sponsor-/, '/portfolio/requests/REQ-8/summary');
     console.log('  new request sponsor notified after the request: OK');
 
     mails = await deferred((manager) => requests.shareRequest(seed.request, share, tenantId, seed.author, { manager }));
-    linked(mails, /^sponsor-/, '/portfolio/requests/REQ-8');
+    linked(mails, /^sponsor-/, '/portfolio/requests/REQ-8/summary');
     console.log('  request share sent after the request: OK');
     console.log('portfolio-status-notification.integration.spec: ok');
   } finally {

@@ -27,6 +27,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../api', () => ({ default: { get, patch, post: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.manage && resource === 'infrastructure' && level === 'member' }),
 }));

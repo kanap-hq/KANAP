@@ -160,7 +160,7 @@ export default function IncidentsPage() {
   const getIncidentHref = useCallback((row: IncidentRow) => {
     const sp = buildWorkspaceSearch();
     const ref = row.item_number != null ? formatItemRef('incident', row.item_number) : row.id;
-    return `/it/incidents/${ref}/overview?${sp.toString()}`;
+    return `/it/incidents/${ref}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const handleInternalNavigate = useCallback((event: React.MouseEvent, href: string) => {

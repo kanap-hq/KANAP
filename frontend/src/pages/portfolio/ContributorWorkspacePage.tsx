@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Menu, MenuItem, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
 import { daysPerWeekFromMonth, formatFigure } from './figures';
 import useAutosave, { autosaveErrorMessage, type AutosaveStatus } from '../../hooks/useAutosave';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerMenuItemSx, longFormSurfaceFieldSx } from '../../theme/formSx';
@@ -174,7 +175,7 @@ export default function ContributorWorkspacePage() {
   const { t } = useTranslation(['portfolio', 'common', 'nav', 'errors']);
   const dialogs = useKanapDialogs();
   const locale = useLocale();
-  const { id: idParam, tab } = useParams<{ id?: string; tab?: string }>();
+  const { params: { id: idParam, tab }, rememberTab } = useRecordTab('contributor');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { hasLevel, profile, refreshMe, tenantAuth } = useAuth();
@@ -222,7 +223,7 @@ export default function ContributorWorkspacePage() {
   const legacyDefaultsLink = tab === LEGACY_DEFAULTS_TAB;
   const initialDrawerOpenRef = useRef<boolean | undefined>(legacyDefaultsLink ? true : undefined);
   useEffect(() => {
-    if (legacyDefaultsLink) navigate(basePath, { replace: true });
+    if (legacyDefaultsLink) navigate(`${basePath}/general`, { replace: true });
   }, [basePath, legacyDefaultsLink, navigate]);
 
   // ---- Data -----------------------------------------------------------------
@@ -242,14 +243,15 @@ export default function ContributorWorkspacePage() {
     enabled: isSelfRoute ? anyPortfolioReader : !!contributorId,
   });
 
-  // The History tab once the contributor is stored: one's own page opens before its first save.
+  // The History tab once the contributor is stored: one's own page opens before its first save. While
+  // the contributor loads it is there too, so a page opened on it does not show General first.
   const hasRecord = !!member?.id;
   const tabs = useMemo<PortfolioDetailWorkspaceTab[]>(() => [
     { key: 'general', label: t('portfolio:workspace.contributor.tabs.general') },
     { key: 'skills', label: t('portfolio:workspace.contributor.tabs.skills') },
     ...(canViewTime ? [{ key: 'time-logged', label: t('portfolio:workspace.contributor.tabs.timeLogged') }] : []),
-    ...(hasRecord ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
-  ], [canViewTime, hasRecord, t]);
+    ...(hasRecord || isLoading ? [{ key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') }] : []),
+  ], [canViewTime, hasRecord, isLoading, t]);
   const activeTab: ContributorTabKey = (
     isContributorTab(tab) && tabs.some((tabDef) => tabDef.key === tab)
   ) ? tab : 'general';
@@ -261,8 +263,7 @@ export default function ContributorWorkspacePage() {
   useEffect(() => {
     if (isSelfRoute || !member || !reference || !referencePath || contributorId === reference) return;
     queryClient.setQueryData(['portfolio-contributor', reference], member);
-    const suffix = isContributorTab(tab) && tab !== 'general' ? `/${tab}` : '';
-    navigate(`${referencePath}${suffix}`, { replace: true });
+    navigate(`${referencePath}/${isContributorTab(tab) ? tab : 'general'}`, { replace: true });
   }, [contributorId, isSelfRoute, member, navigate, queryClient, reference, referencePath, tab]);
 
   const { data: timeStats } = useQuery({
@@ -438,7 +439,7 @@ export default function ContributorWorkspacePage() {
   const handleTabChange = useCallback(async (nextTab: string) => {
     if (nextTab === activeTab) return;
     if (!(await flushOrLeave())) return;
-    navigate(nextTab === 'general' ? basePath : `${basePath}/${nextTab}`);
+    navigate(`${basePath}/${nextTab}`);
   }, [activeTab, basePath, flushOrLeave, navigate]);
 
   const backPath = isSelfRoute ? '/settings/profile' : '/portfolio/contributors';
@@ -457,8 +458,7 @@ export default function ContributorWorkspacePage() {
   const navIndex = reference ? orderedRefs.indexOf(reference) : -1;
   const goToContributor = useCallback(async (targetRef: string | undefined) => {
     if (!targetRef || !(await flushOrLeave())) return;
-    const path = buildItemPath('contributor', targetRef);
-    navigate(activeTab === 'general' ? path : `${path}/${activeTab}`);
+    navigate(`${buildItemPath('contributor', targetRef)}/${activeTab}`);
   }, [activeTab, flushOrLeave, navigate]);
   const nav = navIndex >= 0 ? {
     currentIndex: navIndex + 1,
@@ -663,6 +663,7 @@ export default function ContributorWorkspacePage() {
         activeTab={activeTab}
         tabs={tabs}
         onTabChange={(next) => { void handleTabChange(next); }}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.contributors.drawerOpen"
         initialDrawerOpen={initialDrawerOpenRef.current}
         backLabel={isSelfRoute ? t('nav:breadcrumbs.settings') : t('nav:breadcrumbs.contributors')}

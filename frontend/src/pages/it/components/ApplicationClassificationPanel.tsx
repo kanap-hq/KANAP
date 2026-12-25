@@ -167,7 +167,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
             {dependencies.map((dependency) => (
               <Typography key={dependency.interface_id} sx={hintSx}>
                 {t('classification.recovery_dependency', { app: dependency.application_name, wave: waveLabel(dependency.recovery_wave) })}
-                {' '}<Link component={RouterLink} to={`/it/interfaces/${dependency.interface_reference || dependency.interface_id}/overview`} sx={{ fontSize: 12 }}>{dependency.interface_reference || dependency.interface_name}</Link>
+                {' '}<Link component={RouterLink} to={`/it/interfaces/${dependency.interface_reference || dependency.interface_id}`} sx={{ fontSize: 12 }}>{dependency.interface_reference || dependency.interface_name}</Link>
               </Typography>
             ))}
           </PropertyRow>

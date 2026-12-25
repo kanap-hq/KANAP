@@ -143,17 +143,17 @@ const pageParams = (state: Parameters<typeof visibleFteFields>[0]) => ({ shape: 
 /**
  * The checks of the "To check" column, the server's `to_check` (`budget-line-checks.ts`), in its
  * order: one entry per check, never a column of its own. `opens`: the cell its link stands for
- * (`getBudgetHref`), where the line is put right.
+ * (`getBudgetHref`), or the Overview by name, where the line is put right.
  */
 const LINE_CHECKS = [
   // The Budget tab, where the columns to check are marked.
   { value: 'quantity_price', label: 'shared.quantityPrice', opens: 'to_check' },
   // The line on its account.
-  { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'account_display' },
+  { value: 'coa_mismatch', label: 'shared.accountOutsideChart', opens: 'overview' },
   // The line's Overview, where the field that differs from its linked value is marked: Run or build,
-  // or a dimension (the line's name cell opens that tab too).
-  { value: 'run_build', label: 'shared.runBuild', opens: 'run_build' },
-  { value: 'linked_values', label: 'shared.linkedValues', opens: 'product_name' },
+  // or a dimension.
+  { value: 'run_build', label: 'shared.runBuild', opens: 'overview' },
+  { value: 'linked_values', label: 'shared.linkedValues', opens: 'overview' },
 ] as const;
 type LineCheck = (typeof LINE_CHECKS)[number]['value'];
 
@@ -539,14 +539,15 @@ function BudgetListPageView() {
     if (!item?.id) return null;
     if (colId === 'contract_name') {
       const contractId = item.latest_contract_id;
-      return contractId ? `/ops/contracts/${item.latest_contract_item_number ? `CTR-${item.latest_contract_item_number}` : contractId}/overview` : null;
+      return contractId ? `/ops/contracts/${item.latest_contract_item_number ? `CTR-${item.latest_contract_item_number}` : contractId}` : null;
     }
     if (colId === 'cost_center_label') {
-      return item.cost_center_id ? `/master-data/cost-centers/${item.cost_center_id}/overview` : null;
+      return item.cost_center_id ? `/master-data/cost-centers/${item.cost_center_id}` : null;
     }
     const next = new URLSearchParams(gridSearch());
     next.set('list', 'budget');
-    let tab = 'overview';
+    // An ordinary cell names no tab: the line opens on the last one used.
+    let tab: string | null = null;
     const amountYear = amountColumnYear(colId, Y);
     if (colId === 'allocation_label') {
       tab = 'allocations';
@@ -557,13 +558,13 @@ function BudgetListPageView() {
     } else if (colId === 'to_check') {
       // The quantity and price check: the marks of the columns to check are on the Budget tab.
       tab = 'budget';
-    } else if (colId === 'latest_task_text') {
+    } else if (colId === 'overview' || colId === 'latest_task_text') {
       tab = 'overview'; // tasks now live in the overview tab
     }
     // A cell with no year of its own opens the line on the year the list address names, if any.
     if (!next.has('year') && listYear) next.set('year', listYear);
     const ref = item.item_number != null ? formatItemRef('budget', item.item_number) : item.id;
-    return `/ops/budget/${ref}/${tab}?${next.toString()}`;
+    return `/ops/budget/${ref}${tab ? `/${tab}` : ''}?${next.toString()}`;
   }, [Y, gridSearch, listYear]);
 
   const columns: ColDef<SummaryRow>[] = useMemo(() => [

@@ -34,6 +34,7 @@ vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }
 vi.mock('../../components/fields/ContactSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
 const auth = vi.hoisted(() => ({ hasLevel: (_resource: string, _level: string): boolean => true }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.hasLevel(resource, level) }),
 }));
@@ -376,6 +377,7 @@ describe('Application workspace vulnerabilities', () => {
           <KanapDialogProvider>
             <MemoryRouter initialEntries={[path]}>
               <Routes>
+                <Route path="/it/applications/:id" element={<><ApplicationWorkspacePage /><Location /></>} />
                 <Route path="/it/applications/:id/:tab" element={<><ApplicationWorkspacePage /><Location /></>} />
                 <Route path="*" element={<Location />} />
               </Routes>
@@ -416,7 +418,7 @@ describe('Application workspace vulnerabilities', () => {
     const orders = await screen.findByRole('link', { name: /Orders/ });
     expect(orders.getAttribute('href')).toBe('/it/interfaces/INT-1/environments');
     // The counterpart opens by its reference, by its id only when it has none.
-    expect(screen.getAllByRole('link', { name: 'ERP' }).map((link) => link.getAttribute('href'))).toEqual(['/it/applications/APP-2/overview', '/it/applications/app-2/overview']);
+    expect(screen.getAllByRole('link', { name: 'ERP' }).map((link) => link.getAttribute('href'))).toEqual(['/it/applications/APP-2', '/it/applications/app-2']);
     expect(screen.getByText('workspace.application.interfaces.viaNames(names=Hub)')).toBeInTheDocument();
     expect(screen.queryByText(/names=Billing/)).toBeNull();
     expect(screen.getAllByText('enums.environment.prod')[0]).toBeInTheDocument();
@@ -432,6 +434,16 @@ describe('Application workspace vulnerabilities', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('/it/applications/APP-2/overview'));
     fireEvent.click(await screen.findByRole('button', { name: 'CRM' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('/it/applications/app-3/overview'));
+  });
+
+  it('opens a connected application on the last tab used on an application', async () => {
+    localStorage.setItem('kanap-record-tab:acme:anon:application', 'operations');
+    renderPage('/it/applications/app-1/overview', reach, null, [{
+      id: 'int-1', name: 'Orders', interface_reference: 'INT-1', environment: 'prod', via_middleware: false, middleware_application_ids: [], middleware_application_names: [],
+      source_application_id: 'app-1', source_application_name: 'Billing', target_application_id: 'app-2', target_application_name: 'ERP', target_application_reference: 'APP-2',
+    }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'ERP' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('/it/applications/APP-2/operations'));
   });
 
   it('says the interfaces could not be loaded and reads them again on retry', async () => {

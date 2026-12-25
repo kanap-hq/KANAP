@@ -92,7 +92,7 @@ describe('Suppliers list', () => {
         <SuppliersPage />
       </MemoryRouter>,
     );
-    await waitFor(() => expect(document.querySelector('a[href^="/master-data/suppliers/SUP-12/overview"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('a[href^="/master-data/suppliers/SUP-12?"]')).not.toBeNull());
     expect(document.querySelector('a[href^="/master-data/suppliers/s-1"]')).toBeNull();
   }, 20_000);
 });

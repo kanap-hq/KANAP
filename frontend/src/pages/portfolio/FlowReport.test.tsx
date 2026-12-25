@@ -588,7 +588,7 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     expect(screen.getByText('Item PRJ-2')).toBeTruthy();
     expect(screen.getByText('Item PRJ-3')).toBeTruthy();
     expect(screen.queryByText('Item PRJ-4')).toBeNull();
-    expect(linkHref('PRJ-2')).toBe('/portfolio/projects/PRJ-2/summary');
+    expect(linkHref('PRJ-2')).toBe('/portfolio/projects/PRJ-2');
     expect(screen.getAllByText('In this status since 4 May 26').length).toBe(2);
     expect(screen.getByText('Planned end 31 Mar 26 · past due')).toBeTruthy();
 
@@ -618,7 +618,7 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     await waitFor(() =>
       expect(screen.getByText('In progress · in this status for over 30 days · 2')).toBeTruthy(),
     );
-    expect(linkHref('T-1')).toBe('/portfolio/tasks/T-1/overview');
+    expect(linkHref('T-1')).toBe('/portfolio/tasks/T-1');
     // Tasks carry no planned end, so the list never mentions one.
     expect(within(openPanel()).queryByText(/Planned end/)).toBeNull();
 

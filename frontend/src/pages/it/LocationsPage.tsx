@@ -65,7 +65,7 @@ export default function LocationsPage() {
   const getLocationHref = useCallback((row: LocationRow) => {
     const sp = buildWorkspaceSearch();
     const qs = sp.toString();
-    return `/it/locations/${row.location_reference || row.id}/overview${qs ? `?${qs}` : ''}`;
+    return `/it/locations/${row.location_reference || row.id}${qs ? `?${qs}` : ''}`;
   }, [buildWorkspaceSearch]);
 
   const ClickableCell = useMemo(() => {

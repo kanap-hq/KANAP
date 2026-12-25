@@ -1,7 +1,8 @@
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Box, IconButton, LinearProgress, Stack, Typography, useTheme,
@@ -117,7 +118,7 @@ export default function ProjectWorkspacePage() {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('project');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
@@ -908,6 +909,7 @@ export default function ProjectWorkspacePage() {
           disabled: isCreate && tab.key !== 'summary',
         }))}
         onTabChange={(nextTab) => onTabChange(null as any, nextTab as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.project.drawerOpen"
         initialDrawerOpen={initialDrawerOpenRef.current}
         backLabel={t('portfolio:projects.backToList')}
@@ -1016,7 +1018,7 @@ export default function ProjectWorkspacePage() {
             {originLabel && (
               <PortfolioMetadataItem
                 label={t('portfolio:workspace.project.fields.origin')}
-                onClick={sourceRequest?.id ? () => navigate(`${buildItemPath('request', itemAddress('request', sourceRequest))}/summary`) : undefined}
+                onClick={sourceRequest?.id ? () => navigate(buildItemPath('request', itemAddress('request', sourceRequest))) : undefined}
                 title={sourceRequest?.id ? t('portfolio:workspace.project.origin.viewSourceRequest', { name: sourceRequest.name }) : undefined}
                 mono={!!sourceRequestReference}
               >

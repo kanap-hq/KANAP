@@ -126,7 +126,7 @@ describe('PreviewCard, the rows of an applications import that look like an exis
   it('lists each row with the application it looks like, by its reference and name, its reason in a tooltip', async () => {
     renderCard(card());
     expect(screen.getByText('Looks like an existing application')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'APP-4' })).toHaveAttribute('href', '/it/applications/APP-4');
+    expect(screen.getByRole('link', { name: 'APP-4' })).toHaveAttribute('href', '/it/applications/APP-4/overview');
     fireEvent.mouseOver(screen.getByRole('group', { name: ROW_3 }).parentElement!.previousSibling as HTMLElement);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Same name, accents aside');
   });

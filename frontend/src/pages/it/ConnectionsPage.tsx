@@ -110,7 +110,7 @@ export default function ConnectionsPage() {
   const getConnectionHref = useCallback((row: ConnectionRow) => {
     const sp = buildWorkspaceSearch();
     const qs = sp.toString();
-    return `/it/connections/${row.connection_reference || row.id}/overview${qs ? `?${qs}` : ''}`;
+    return `/it/connections/${row.connection_reference || row.id}${qs ? `?${qs}` : ''}`;
   }, [buildWorkspaceSearch]);
 
   const ClickToWorkspace = useMemo(() => {

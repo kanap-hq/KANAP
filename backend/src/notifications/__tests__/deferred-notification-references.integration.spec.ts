@@ -136,12 +136,12 @@ async function main() {
       },
       {
         name: 'task status',
-        path: '/portfolio/tasks/T-4',
+        path: '/portfolio/tasks/T-4/overview',
         gesture: (m) => app.get(TasksUnifiedService).updateById(seed.task, { status: 'in_progress' } as any, seed.author, { manager: m, tenantId }),
       },
       {
         name: 'task share',
-        path: '/portfolio/tasks/T-4',
+        path: '/portfolio/tasks/T-4/overview',
         gesture: (m) => app.get(TasksUnifiedService).share(seed.task, { recipient_user_ids: [seed.owner], message: 'À voir' } as any, tenantId, seed.author, { manager: m }),
       },
       {

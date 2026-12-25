@@ -27,6 +27,7 @@ const auth = vi.hoisted(() => ({
 
 const LEVEL_RANK: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
 
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level = 'reader') => (auth.levels
@@ -267,7 +268,7 @@ describe('ContributorWorkspacePage autosave', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'portfolio:workspace.contributor.tabs.skills' }));
 
     await screen.findByRole('alert');
-    expect(screen.getByTestId('location').textContent).toBe(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    expect(screen.getByTestId('location').textContent).toBe(`/portfolio/contributors/${CONTRIBUTOR_REF}/general`);
     await waitFor(() => {
       const refetches = vi.mocked(api.get).mock.calls.filter(([url]) => url === `/portfolio/team-members/${CONTRIBUTOR_REF}`).length;
       expect(refetches).toBeGreaterThan(getCallsBefore);
@@ -294,7 +295,7 @@ describe('ContributorWorkspacePage autosave', () => {
     fireEvent.change(field, { target: { value: 'hello' } });
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/portfolio/team-members/me', { notes: 'hello' }), { timeout: 2000 });
     expect(await screen.findByText('MEM-3')).toBeTruthy();
-    expect(screen.getByTestId('location').textContent).toBe('/portfolio/contributors/me');
+    expect(screen.getByTestId('location').textContent).toBe('/portfolio/contributors/me/general');
   });
 
   it('shows the MEM reference on the self route when the config exists', async () => {
@@ -305,7 +306,7 @@ describe('ContributorWorkspacePage autosave', () => {
 
   it('redirects legacy /defaults links to the general tab', async () => {
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}/defaults`);
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/portfolio/contributors/${CONTRIBUTOR_REF}`));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/portfolio/contributors/${CONTRIBUTOR_REF}/general`));
   });
 
   it('rewrites a legacy UUID URL to the MEM reference, keeping the tab', async () => {
@@ -649,7 +650,7 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
     const link = await screen.findByRole('button', { name: /metadata\.manager\s*Grace HOPPER/ });
     fireEvent.click(link);
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/portfolio/contributors/MEM-7'));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/portfolio/contributors/MEM-7/general'));
   });
 
   it('leaves a manager who is not a contributor unlinked', async () => {

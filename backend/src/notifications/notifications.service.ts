@@ -218,19 +218,21 @@ export class NotificationsService {
         : null;
     const id = ref ?? itemId;
 
+    // The default tab is written in the address: without it, the reader would get the last tab they
+    // used on that type of record.
     switch (itemType) {
       case 'request':
-        return `${base}/portfolio/requests/${id}`;
+        return `${base}/portfolio/requests/${id}/summary`;
       case 'project':
-        return `${base}/portfolio/projects/${id}`;
+        return `${base}/portfolio/projects/${id}/summary`;
       case 'task':
-        return `${base}/portfolio/tasks/${id}`;
+        return `${base}/portfolio/tasks/${id}/overview`;
       case 'contract':
         return `${base}/ops/contracts/${id}/overview`;
       case 'opex':
-        return `${base}/ops/budget/${id}`;
+        return `${base}/ops/budget/${id}/overview`;
       case 'capex':
-        return `${base}/ops/budget/${id}`;
+        return `${base}/ops/budget/${id}/overview`;
       case 'asset':
         return `${base}/it/assets/${id}/overview`;
       case 'application':

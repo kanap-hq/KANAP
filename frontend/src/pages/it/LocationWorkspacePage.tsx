@@ -22,6 +22,7 @@ import LocationOverviewTab from './workspace/LocationOverviewTab';
 import LocationContactsTab from './workspace/LocationContactsTab';
 import LocationRelationsTab from './workspace/LocationRelationsTab';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { useLocationItemNav } from '../../hooks/useModuleItemNav';
 import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
 import { deleteFailureReason } from '../../utils/deleteRefusal';
@@ -95,7 +96,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   const dialogs = useKanapDialogs();
   const { hasLevel } = useAuth();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('location');
   const [searchParams] = useSearchParams();
   const routeId = String(params.id || '');
   const isCreate = routeId === 'new';
@@ -655,6 +656,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
         activeTab={validTab}
         tabs={workspaceTabs}
         onTabChange={handleTabChange}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.locations.drawerOpen"
         backLabel={t('pages.locations.title')}
         onBack={isCreate ? leaveCreation : handleClose}

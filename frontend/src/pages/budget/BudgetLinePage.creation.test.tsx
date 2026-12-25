@@ -48,6 +48,7 @@ const access = vi.hoisted(() => ({
   realAccountPicker: false,
   realCostCenterPicker: false,
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     profile: { id: 'me' },

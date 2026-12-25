@@ -34,6 +34,7 @@ vi.mock('../../hooks/useBusinessProcessNav', () => ({
 }));
 const auth = vi.hoisted(() => ({ level: 'member' as 'reader' | 'member' | 'admin', applications: true, portfolio: true }));
 const RANK = { reader: 1, contributor: 2, member: 3, manager: 3, admin: 4 } as const;
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: keyof typeof RANK) => {

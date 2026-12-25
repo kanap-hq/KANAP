@@ -212,7 +212,7 @@ describe('Application classification workspace surfaces', () => {
     const dependencies = [{ interface_id: 'i1', interface_reference: 'INT-8', interface_name: 'Orders feed', direction: 'source' as const, application_id: 'a2', application_ref: 'APP-2', application_name: 'CRM', recovery_wave: 'vital' }];
     const { unmount } = renderPanel({ recoveryDependencies: dependencies });
     expect(screen.getByText(/Exchanges with CRM, planned in V1 — Vital activities/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'INT-8' })).toHaveAttribute('href', '/it/interfaces/INT-8/overview');
+    expect(screen.getByRole('link', { name: 'INT-8' })).toHaveAttribute('href', '/it/interfaces/INT-8');
     unmount();
     renderPanel({ app: { ...completeApp, recovery_wave: null }, recoveryDependencies: dependencies });
     expect(screen.queryByText(/Exchanges with/)).not.toBeInTheDocument();

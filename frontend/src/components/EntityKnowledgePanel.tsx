@@ -234,15 +234,15 @@ function formatSourceLabel(source: KnowledgeContextSource): string {
 
 function sourceHref(source: KnowledgeContextSource): string {
   const routeId = source.item_ref || source.entity_id;
-  if (source.entity_type === 'applications') return `/it/applications/${routeId}/overview`;
-  if (source.entity_type === 'assets') return `/it/assets/${routeId}/overview`;
-  if (source.entity_type === 'projects') return `/portfolio/projects/${routeId}/summary`;
-  if (source.entity_type === 'requests') return `/portfolio/requests/${routeId}/summary`;
-  if (source.entity_type === 'locations') return `/it/locations/${routeId}/overview`;
-  if (source.entity_type === 'connections') return `/it/connections/${routeId}/overview`;
-  if (source.entity_type === 'interfaces') return `/it/interfaces/${routeId}/overview`;
-  if (source.entity_type === 'incidents') return `/it/incidents/${routeId}/overview`;
-  return `/portfolio/tasks/${routeId}/overview`;
+  if (source.entity_type === 'applications') return `/it/applications/${routeId}`;
+  if (source.entity_type === 'assets') return `/it/assets/${routeId}`;
+  if (source.entity_type === 'projects') return `/portfolio/projects/${routeId}`;
+  if (source.entity_type === 'requests') return `/portfolio/requests/${routeId}`;
+  if (source.entity_type === 'locations') return `/it/locations/${routeId}`;
+  if (source.entity_type === 'connections') return `/it/connections/${routeId}`;
+  if (source.entity_type === 'interfaces') return `/it/interfaces/${routeId}`;
+  if (source.entity_type === 'incidents') return `/it/incidents/${routeId}`;
+  return `/portfolio/tasks/${routeId}`;
 }
 
 function KnowledgeGroupTable({

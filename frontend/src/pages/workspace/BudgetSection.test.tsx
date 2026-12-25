@@ -647,7 +647,7 @@ describe('BudgetSection budget tiles', () => {
   it('opens each renewal on its contract', async () => {
     renderPage();
     const tile = await screen.findByRole('region', { name: 'dashboard.nextRenewals' });
-    expect(await within(tile).findByRole('link', { name: /Office suite/ })).toHaveAttribute('href', '/ops/contracts/CTR-8/overview');
+    expect(await within(tile).findByRole('link', { name: /Office suite/ })).toHaveAttribute('href', '/ops/contracts/CTR-8');
   });
 
   it('hides the tasks and renewals tiles from a user who cannot read them, and asks nothing', async () => {

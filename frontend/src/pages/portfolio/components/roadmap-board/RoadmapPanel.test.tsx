@@ -245,7 +245,7 @@ describe('RoadmapPanel, to complete', () => {
     expect(within(panel()).getByRole('link', { name: 'PRJ-7No effort' })).toHaveAttribute('href', '/portfolio/projects/PRJ-7/effort');
     expect(panel().textContent).toContain('Project you cannot read');
     expect(within(panel()).getByRole('link', { name: 'PRJ-1Project 1' })).toHaveAttribute('href', '/portfolio/projects/PRJ-1/team');
-    expect(within(panel()).getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4');
+    expect(within(panel()).getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4/general');
     expect(panel().textContent).not.toContain('Done work');
   });
 

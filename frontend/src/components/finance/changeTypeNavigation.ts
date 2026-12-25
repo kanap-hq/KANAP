@@ -26,7 +26,7 @@ export function openLineAfterTypeChange(
   // address may still carry an older reference of it): nothing to navigate to.
   const inPlace = (!!shown.id && shown.id === line.id) || (!!line.reference && line.reference === shown.reference);
   if (inPlace) return;
-  navigate(budgetLinePath(line));
+  navigate(`${budgetLinePath(line)}/overview`);
 }
 
 /**
@@ -50,5 +50,5 @@ export function refreshAfterTypeChange(queryClient: QueryClient, lineId: string)
 
 /** The workspace of a line of either type, by its BL reference (its id without one). */
 export function budgetLinePath(line: { id: string; reference: string | null; nature: LineType }): string {
-  return `/ops/budget/${line.reference ?? line.id}/overview`;
+  return `/ops/budget/${line.reference ?? line.id}`;
 }

@@ -1,6 +1,6 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, IconButton, Link as MuiLink, Stack, Typography } from '@mui/material';
 import { CreationActions, changedFields, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
@@ -11,6 +11,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
 import { useContractNav } from '../../hooks/useContractNav';
+import { useRecordTab, useRecordTabMemory } from '../../hooks/useRecordTab';
 import useAutosave, { autosaveErrorMessage, useAutosaveRegistry } from '../../hooks/useAutosave';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
@@ -146,7 +147,7 @@ function useListContext() {
 }
 
 export default function ContractWorkspacePage() {
-  const params = useParams();
+  const { params } = useRecordTab('contract');
   const location = useLocation();
   // The address names the contract by its reference (`CTR-5`); a uuid or `ctr-5` moves to it once read.
   const id = String(params.id || '');
@@ -166,6 +167,7 @@ export default function ContractWorkspacePage() {
 const sectionStackSx = { pt: 1, maxWidth: 960 } as const;
 
 function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
+  const { remember: rememberTab } = useRecordTabMemory('contract');
   const { t } = useTranslation(['ops', 'common']);
   const theme = useTheme();
   const navigate = useNavigate();
@@ -541,6 +543,7 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
         activeTab={tab}
         tabs={tabs}
         onTabChange={(next) => { if (!isCreate) void go(`${LIST_PATH}/${reference ?? id}/${next}`); }}
+        onTabClick={rememberTab}
         drawerStorageKey={DRAWER_KEY}
         drawerOpenRequest={drawerOpenRequest}
         backLabel={t('contracts.title')}

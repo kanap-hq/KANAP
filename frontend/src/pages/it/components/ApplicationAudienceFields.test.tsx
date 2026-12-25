@@ -394,9 +394,9 @@ describe('ApplicationAudienceFields', () => {
       expect(within(dialog()).getByText('workspace.application.removal.title')).toBeInTheDocument();
       expect(within(dialog()).getByText('workspace.application.removal.interface.remove_companies:1')).toBeInTheDocument();
       expect(within(dialog()).getByText('workspace.application.removal.interface.delete:1')).toBeInTheDocument();
-      expect(within(dialog()).getByRole('link', { name: 'Both feed' })).toHaveAttribute('href', '/it/interfaces/INT-1/overview');
+      expect(within(dialog()).getByRole('link', { name: 'Both feed' })).toHaveAttribute('href', '/it/interfaces/INT-1');
       const deleted = within(dialog()).getByRole('link', { name: 'Armor feed' });
-      expect(deleted).toHaveAttribute('href', '/it/interfaces/INT-2/overview');
+      expect(deleted).toHaveAttribute('href', '/it/interfaces/INT-2');
       // Only what the deletion takes: the counts that are not zero.
       const row = deleted.closest('li')!.textContent;
       expect(row).toContain('workspace.application.removal.contents.legs:2');

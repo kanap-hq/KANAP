@@ -174,13 +174,13 @@ export function buildOriginPath(origin: TaskOrigin, search: URLSearchParams, ori
 export function buildParentPath(type: RelatedKind, id: string): string {
   switch (type) {
     case 'project':
-      return `/portfolio/projects/${id}/summary`;
+      return `/portfolio/projects/${id}`;
     case 'spend_item':
-      return `/ops/budget/${id}/overview`;
+      return `/ops/budget/${id}`;
     case 'contract':
-      return `/ops/contracts/${id}/overview`;
+      return `/ops/contracts/${id}`;
     case 'incident':
-      return `/it/incidents/${id}/overview`;
+      return `/it/incidents/${id}`;
   }
 }
 

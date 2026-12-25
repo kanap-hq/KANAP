@@ -34,6 +34,7 @@ import { formatEuro } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
+import { useRecordTabMemory } from '../../hooks/useRecordTab';
 import { isTransientSaveFailure, useAutosaveQueue, useAutosaveRegistry, type AutosaveQueue, type AutosaveRegistry, type AutosaveStatus } from '../../hooks/useAutosave';
 import { SettingField, SettingsSection, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
 import {
@@ -2915,12 +2916,21 @@ export default function AgentWorkspacePage() {
   const { hasLevel } = useAuth();
   const queryClient = useQueryClient();
   const data = useAgentControlData();
-  const activeTab = (searchParams.get('tab') as WorkspaceTab | null) && TABS.includes(searchParams.get('tab') as WorkspaceTab)
-    ? searchParams.get('tab') as WorkspaceTab
-    : 'monitor';
   const definition = data.queueQuery.data?.definitions.find((item) => item.agent_key === agentKey) ?? null;
   const canAdmin = hasLevel('ai_agents', 'admin') || hasLevel('ai_settings', 'admin');
   const tabs = TABS.filter((tab) => tab !== 'settings' || canAdmin);
+  // As on the record pages (`useRecordTab`), with the tab in `?tab=`: an address without one opens
+  // the last tab used on an agent, then names it. A tab the person may not open shows Monitor.
+  const { recall: recallTab, remember: rememberTab } = useRecordTabMemory('agent');
+  const addressTab = searchParams.get('tab');
+  const requestedTab = (addressTab ?? recallTab()) as WorkspaceTab;
+  const activeTab: WorkspaceTab = tabs.includes(requestedTab) ? requestedTab : 'monitor';
+  React.useEffect(() => {
+    if (addressTab !== null) return;
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', activeTab);
+    setSearchParams(params, { replace: true });
+  }, [activeTab, addressTab, searchParams, setSearchParams]);
   // Switching tab unmounts the Settings form. Its autosave controllers register
   // here so a debounced or in-flight save is drained BEFORE the switch — and if
   // it fails, the switch is aborted so the error alert (and the edit) stay on
@@ -3048,8 +3058,8 @@ export default function AgentWorkspacePage() {
           read-only facts live in the Monitor tab's "Status" section. */}
       <AgentControlBar agentKey={definition.agent_key} onTest={openTestSection} />
       <Stack spacing={2}>
-        <Tabs value={tabs.includes(activeTab) ? activeTab : 'monitor'} onChange={setTab} variant="scrollable" scrollButtons="auto">
-          {tabs.map((tab) => <Tab key={tab} value={tab} label={t(`workspace.tabs.${tab}`)} disabled={flushingTab} />)}
+        <Tabs value={activeTab} onChange={setTab} variant="scrollable" scrollButtons="auto">
+          {tabs.map((tab) => <Tab key={tab} value={tab} label={t(`workspace.tabs.${tab}`)} disabled={flushingTab} onClick={() => rememberTab(tab)} />)}
         </Tabs>
         {activeTab === 'monitor' && <MonitorTab agentKey={definition.agent_key} />}
         {activeTab === 'approvals' && <AgentsApprovalsPage agentKey={definition.agent_key} />}

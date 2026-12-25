@@ -19,7 +19,7 @@ import TaskMetadataBar from './TaskMetadataBar';
 import SendLinkButton from '../../../components/workspace/SendLinkButton';
 import type { TaskCrumb } from '../taskWorkspaceOrigin';
 import DeleteIconButton from '../../../components/workspace/DeleteIconButton';
-import WorkspaceTabs, { type WorkspaceTab } from '../../portfolio/workspace/WorkspaceTabs';
+import WorkspaceTabs, { withTabClick, type WorkspaceTab } from '../../portfolio/workspace/WorkspaceTabs';
 import EditableTitle from '../../../components/workspace/EditableTitle';
 import { CreationPreview } from '../../../components/workspace/creation';
 
@@ -76,6 +76,7 @@ interface TaskDetailHeaderProps {
   tabs: WorkspaceTab[];
   activeTab: string;
   onTabChange: (nextTab: string) => void;
+  onTabClick?: (tab: string) => void;
 
   // Creation at the title (the new page, and the task while it is being created)
   /** Create and Cancel: shown in place of the record actions, the close button and the previous/next chip. */
@@ -131,6 +132,7 @@ export default function TaskDetailHeader({
   tabs,
   activeTab,
   onTabChange,
+  onTabClick,
   creationActions,
   titleToGive = false,
   titleError,
@@ -334,7 +336,7 @@ export default function TaskDetailHeader({
           </Box>
         </Box>
 
-        <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+        <WorkspaceTabs tabs={withTabClick(tabs, onTabClick)} activeTab={activeTab} onTabChange={onTabChange} />
       </Box>
     </Box>
   );

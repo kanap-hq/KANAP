@@ -453,7 +453,7 @@ export default function ConnectionOverviewTab({
             </TableHead>
             <TableBody>
               {derivationRows.map((row) => (
-                <TableRow key={row.interface_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/it/interfaces/${row.interface_reference || row.interface_id}/overview`)}>
+                <TableRow key={row.interface_id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/it/interfaces/${row.interface_reference || row.interface_id}`)}>
                   <TableCell sx={{ fontSize: 13 }}>
                     <Stack direction="row" spacing={1} alignItems="center">
                       <Typography component="span" sx={{ fontSize: 12, fontFamily: "'JetBrains Mono Variable', monospace", color: 'kanap.text.secondary' }}>
