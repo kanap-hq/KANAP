@@ -453,7 +453,7 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
           readOnly: state.active,
           hint: state.active ? t('auth.oidc.issuerLocked') : undefined,
         })}
-        {text('clientId', { placeholder: 'kadratis' })}
+        {text('clientId', { placeholder: t('auth.oidc.clientIdPlaceholder') })}
         <ConnectionSecretField
           key={secretKey}
           label={t('auth.oidc.clientSecret')}
