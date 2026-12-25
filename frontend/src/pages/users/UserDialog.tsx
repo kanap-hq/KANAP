@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
+import { useRecordTabMemory } from '../../hooks/useRecordTab';
 import { KanapDialog } from '../../components/design';
 import RecordHistoryTab from '../../components/history/RecordHistoryTab';
 import DataAccessPanel, {
@@ -27,6 +28,7 @@ type Props = {
   mode: 'create' | 'edit';
   userId?: string | number | null;
   personName?: string;
+  /** The tab asked for. Without one, a person opens on the last tab used, a new one on the identity. */
   initialTab?: UserDialogTab;
   onClose: () => void;
   onSaved?: () => void;
@@ -46,7 +48,7 @@ export default function UserDialog({
   mode,
   userId,
   personName,
-  initialTab = 'identity',
+  initialTab,
   onClose,
   onSaved,
 }: Props) {
@@ -91,9 +93,15 @@ export default function UserDialog({
     tab === 'identity' || (tab === 'access' && showAccessTab) || (tab === 'history' && showHistoryTab)
   ), [showAccessTab, showHistoryTab]);
 
-  const [activeTab, setActiveTab] = React.useState<UserDialogTab>(initialTab);
-  const [accessMounted, setAccessMounted] = React.useState(initialTab === 'access');
-  // Read on first open of the tab only: opening a person never reads their history.
+  const { recall: recallTab, remember: rememberTab } = useRecordTabMemory('user');
+  // Read once per opening: a click in the tab bar, which changes the memory, moves nothing by itself.
+  const openingTab = React.useMemo(
+    () => initialTab ?? ((mode === 'edit' && open && (recallTab() as UserDialogTab | null)) || 'identity'),
+    [initialTab, mode, open, recallTab],
+  );
+  const [activeTab, setActiveTab] = React.useState<UserDialogTab>(openingTab);
+  const [accessMounted, setAccessMounted] = React.useState(openingTab === 'access');
+  // Read on first open of the tab only: a person shown on another tab never has their history read.
   const [historyMounted, setHistoryMounted] = React.useState(false);
   const resolvedTab: UserDialogTab = tabShown(activeTab) ? activeTab : 'identity';
 
@@ -102,9 +110,9 @@ export default function UserDialog({
   // dialog forgets the tab and the history read: kept mounted and opened again, it opens on the tab
   // asked for and reads the history only when that tab is opened.
   React.useEffect(() => {
-    setActiveTab(initialTab);
+    setActiveTab(openingTab);
     if (!open) setHistoryMounted(false);
-  }, [initialTab, open]);
+  }, [openingTab, open]);
 
   React.useEffect(() => {
     if (resolvedTab === 'access') setAccessMounted(true);
@@ -296,6 +304,7 @@ export default function UserDialog({
             id="user-tab-identity"
             aria-controls="user-tabpanel-identity"
             value="identity"
+            onClick={() => rememberTab('identity')}
             disableRipple
             label={t('users.dialogs.identity')}
             sx={textTabSx(resolvedTab === 'identity')}
@@ -305,6 +314,7 @@ export default function UserDialog({
               id="user-tab-access"
               aria-controls="user-tabpanel-access"
               value="access"
+              onClick={() => rememberTab('access')}
               disableRipple
               label={t('users.actions.dataAccess')}
               sx={textTabSx(resolvedTab === 'access')}
@@ -315,6 +325,7 @@ export default function UserDialog({
               id="user-tab-history"
               aria-controls="user-tabpanel-history"
               value="history"
+              onClick={() => rememberTab('history')}
               disableRipple
               label={t('auditLogs.history.title')}
               sx={textTabSx(resolvedTab === 'history')}

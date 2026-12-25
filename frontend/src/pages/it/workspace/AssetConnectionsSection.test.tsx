@@ -86,7 +86,7 @@ describe('AssetConnectionsSection', () => {
       via_clusters: [CLUSTER],
     })]);
     const link = await screen.findByRole('link', { name: 'PAR-SQL-CL01' });
-    expect(link.getAttribute('href')).toBe('/it/assets/cl-1/overview');
+    expect(link.getAttribute('href')).toBe('/it/assets/cl-1');
     expect(link.closest('td')?.textContent).toContain('components.clusterAssignment.via');
   });
 

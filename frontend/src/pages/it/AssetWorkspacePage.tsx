@@ -28,6 +28,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import api from '../../api';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import LocationSelect from '../../components/fields/LocationSelect';
@@ -419,7 +420,7 @@ function AssetWorkspaceRoute() {
   const feedbackRef = React.useRef<ApplicationFeedback>({ error: () => undefined, undo: () => undefined, info: () => undefined });
   const { hasLevel } = useAuth();
   const theme = useTheme();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('asset');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const routeId = String(params.id || '');
@@ -797,19 +798,21 @@ function AssetWorkspaceRoute() {
     if (!routeMatchesLoadedAsset) return;
     if (!settings) return; // Wait for asset type metadata before deciding physical-only tabs
     if (PHYSICAL_ONLY_TABS.has(tab) && !isPhysicalAsset) {
-      navigate(`/it/assets/${workspaceRouteId}/overview`, { replace: true });
+      const qs = searchParams.toString();
+      navigate(`/it/assets/${workspaceRouteId}/overview${qs ? `?${qs}` : ''}`, { replace: true });
     }
-  }, [tab, isPhysicalAsset, isCreate, data, navigate, routeMatchesLoadedAsset, settings, workspaceRouteId]);
+  }, [tab, isPhysicalAsset, isCreate, data, navigate, routeMatchesLoadedAsset, searchParams, settings, workspaceRouteId]);
 
   // Compute valid tab value for Tabs component (prevents MUI warning)
   const validTab = React.useMemo<TabKey>(() => {
     if (isCreate && CREATE_DISABLED_TABS.has(tab)) return 'overview'; // Fallback while redirect happens
-    if (!settings) return tab;
+    // The kind is not known yet: the tab asked for stays, the overview never shows before it.
+    if (!settings || !data) return tab;
     if (PHYSICAL_ONLY_TABS.has(tab) && !isPhysicalAsset) {
       return 'overview'; // Fallback while redirect happens
     }
     return tab;
-  }, [isCreate, tab, isPhysicalAsset, settings]);
+  }, [data, isCreate, tab, isPhysicalAsset, settings]);
 
   const domainOptions = React.useMemo(
     () => offeredCatalogOptions(settings?.domains, domain).map((d) => (isHeldUnknown(d) ? {
@@ -1704,7 +1707,7 @@ function AssetWorkspaceRoute() {
     navigate(`/it/assets/${targetId}/${tab}${qs ? `?${qs}` : ''}`);
   }, [listContextParams, navigate, tab]);
 
-  const showPhysicalTabs = isPhysicalAsset || (!settings && PHYSICAL_ONLY_TABS.has(tab));
+  const showPhysicalTabs = isPhysicalAsset || (!isCreate && (!settings || !data) && PHYSICAL_ONLY_TABS.has(tab));
 
   const workspaceTabs = [
     { key: 'overview', label: t('workspace.asset.tabs.overview') },
@@ -2179,7 +2182,7 @@ function AssetWorkspaceRoute() {
                 {clusterMembers.map((member) => (
                   <TableRow key={member.id} hover>
                     <TableCell>
-                      <Button size="small" onClick={() => navigate(`/it/assets/${member.asset_reference || member.id}/overview`)}>
+                      <Button size="small" onClick={() => navigate(`/it/assets/${member.asset_reference || member.id}`)}>
                         {member.name}
                       </Button>
                     </TableCell>
@@ -2204,7 +2207,7 @@ function AssetWorkspaceRoute() {
               {clustersForServer.map((c) => (
                 <Stack key={c.id} direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
-                    <Button size="small" onClick={() => navigate(`/it/assets/${c.reference || c.id}/overview`)}>{c.name}</Button>
+                    <Button size="small" onClick={() => navigate(`/it/assets/${c.reference || c.id}`)}>{c.name}</Button>
                     <Typography variant="caption" color="text.secondary" display="block">
                       {environmentLabel(c.environment)} / {labelFor('lifecycleStatus', c.status) || c.status}
                     </Typography>
@@ -2256,6 +2259,7 @@ function AssetWorkspaceRoute() {
         activeTab={validTab}
         tabs={workspaceTabs}
         onTabChange={handleTabChange}
+        onTabClick={rememberTab}
         saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.assets.drawerOpen"
         backLabel={t('pages.assets.title')}

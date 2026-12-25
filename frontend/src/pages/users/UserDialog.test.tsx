@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 
@@ -25,6 +25,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
@@ -183,7 +184,7 @@ describe('UserDialog tabs', () => {
   });
 
   it('opens again on Identity without reading the history when the parent keeps it mounted', async () => {
-    const { setOpen } = renderDialog();
+    const { setOpen } = renderDialog({ initialTab: 'identity' });
     await screen.findByRole('textbox', { name: 'userForm.fields.email' });
     const historyReads = () => get.mock.calls.filter(([url]) => url === '/records/users/u-1/history').length;
     fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
@@ -194,6 +195,37 @@ describe('UserDialog tabs', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(historyReads()).toBe(1);
     expect(screen.queryByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeNull();
+  });
+
+  describe('last tab used', () => {
+    const KEY = 'kanap-record-tab:acme:someone-else:user';
+    let store: Record<string, string>;
+    beforeEach(() => {
+      store = {};
+      vi.stubGlobal('localStorage', { getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; } });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const history = () => screen.findByRole('tab', { name: 'auditLogs.history.title' });
+
+    it('opens the next person on the tab clicked on this one', async () => {
+      const { unmount } = renderDialog();
+      fireEvent.click(await history());
+      expect(store[KEY]).toBe('history');
+      unmount();
+      renderDialog();
+      await waitFor(async () => expect(await history()).toHaveAttribute('aria-selected', 'true'));
+    });
+
+    it('opens on the tab asked for, and on Identity when the remembered one is not shown', async () => {
+      store[KEY] = 'history';
+      const { unmount } = renderDialog({ initialTab: 'access' });
+      expect(await screen.findByRole('tab', { name: 'users.actions.dataAccess' })).toHaveAttribute('aria-selected', 'true');
+      unmount();
+      auth.admin = false;
+      renderDialog();
+      expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeVisible();
+      expect(store[KEY]).toBe('history');
+    });
   });
 
   it('has no tab bar in create mode and keeps Save and invite', async () => {

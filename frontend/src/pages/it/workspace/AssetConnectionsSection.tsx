@@ -240,14 +240,14 @@ export default function AssetConnectionsSection({ assetId }: { assetId: string }
               <TableCell>
                 <Button
                   size="small"
-                  onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}
+                  onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}`)}
                   sx={{ fontFamily: "'JetBrains Mono Variable', monospace", textTransform: 'none' }}
                 >
                   {connection.connection_reference}
                 </Button>
               </TableCell>
               <TableCell>
-                <Button size="small" onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}/overview`)}>
+                <Button size="small" onClick={() => navigate(`/it/connections/${connection.connection_reference || connection.id}`)}>
                   {connection.name}
                 </Button>
                 {lineUnderName(connection)}

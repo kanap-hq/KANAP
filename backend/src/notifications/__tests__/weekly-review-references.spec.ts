@@ -43,14 +43,14 @@ function testTemplate() {
   });
   assert.ok(email);
   const expected = [
-    `${APP}/portfolio/tasks/T-4`,
-    `${APP}/portfolio/projects/PRJ-2`,
-    `${APP}/portfolio/tasks/T-5`,
-    `${APP}/portfolio/tasks/T-6`,
-    `${APP}/portfolio/projects/PRJ-3`,
-    `${APP}/portfolio/projects/PRJ-8`,
-    `${APP}/portfolio/requests/REQ-7`,
-    `${APP}/portfolio/requests/${REQUEST}`,
+    `${APP}/portfolio/tasks/T-4/overview`,
+    `${APP}/portfolio/projects/PRJ-2/summary`,
+    `${APP}/portfolio/tasks/T-5/overview`,
+    `${APP}/portfolio/tasks/T-6/overview`,
+    `${APP}/portfolio/projects/PRJ-3/summary`,
+    `${APP}/portfolio/projects/PRJ-8/summary`,
+    `${APP}/portfolio/requests/REQ-7/summary`,
+    `${APP}/portfolio/requests/${REQUEST}/summary`,
   ];
   assert.deepEqual(hrefs(email.html), expected, 'the HTML links each record by its reference, a row without a number by its uuid');
   assert.deepEqual(textLinks(email.text), expected, 'the text links each record by its reference, a row without a number by its uuid');
@@ -101,13 +101,13 @@ async function testService() {
   }
   assert.equal(sent.length, 1);
   assert.deepEqual(hrefs(sent[0].html), [
-    `${APP}/portfolio/tasks/T-4`,
-    `${APP}/portfolio/projects/PRJ-2`,
-    `${APP}/portfolio/tasks/T-5`,
-    `${APP}/portfolio/tasks/T-6`,
-    `${APP}/portfolio/projects/PRJ-3`,
-    `${APP}/portfolio/projects/PRJ-8`,
-    `${APP}/portfolio/requests/REQ-7`,
+    `${APP}/portfolio/tasks/T-4/overview`,
+    `${APP}/portfolio/projects/PRJ-2/summary`,
+    `${APP}/portfolio/tasks/T-5/overview`,
+    `${APP}/portfolio/tasks/T-6/overview`,
+    `${APP}/portfolio/projects/PRJ-3/summary`,
+    `${APP}/portfolio/projects/PRJ-8/summary`,
+    `${APP}/portfolio/requests/REQ-7/summary`,
   ], 'the service hands every record number to the template');
   console.log('  weekly review service: the numbers read with the rows reach the links: OK');
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Link as MuiLink, Stack, Typography } from '@mui/material';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import ConnectionOverviewTab, { type ConnectionProtocol } from './workspace/Conn
 import ConnectionPathTab from './workspace/ConnectionPathTab';
 import useClusterConnectionQuestion from './components/useClusterConnectionQuestion';
 import { useConnectionItemNav } from '../../hooks/useModuleItemNav';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import type { ConnectionPathHop } from './workspace/ConnectionPathSection';
@@ -188,7 +189,7 @@ export default function ConnectionWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('connection');
   const [searchParams] = useSearchParams();
   const { labelFor } = useItOpsEnumOptions();
   const routeId = String(params.id || '');
@@ -883,6 +884,7 @@ export default function ConnectionWorkspacePage() {
         activeTab={isCreate ? 'overview' : validTab}
         tabs={workspaceTabs}
         onTabChange={handleTabChange}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.connections.drawerOpen"
         backLabel={t('pages.connections.title')}
         onBack={() => { void handleClose(); }}

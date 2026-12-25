@@ -413,7 +413,7 @@ describe('ContributorsPage add contributor', () => {
       '/portfolio/team-members',
       { user_id: 'u-grace' },
     ));
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/portfolio/contributors/MEM-4'));
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/portfolio/contributors/MEM-4/general'));
   });
 
   it('carries its title', async () => {

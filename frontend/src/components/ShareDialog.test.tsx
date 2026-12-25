@@ -127,7 +127,7 @@ describe('ShareDialog budget links', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={() => undefined} itemType={itemType} itemId="uuid" itemName="Line" itemNumber={127} />
     </ThemeProvider></QueryClientProvider>);
-    expect(screen.getByText(`${window.location.origin}/ops/budget/BL-127`)).toBeInTheDocument();
+    expect(screen.getByText(`${window.location.origin}/ops/budget/BL-127/overview`)).toBeInTheDocument();
     expect(screen.getByText('BL-127')).toBeInTheDocument();
   });
 
@@ -144,6 +144,20 @@ describe('ShareDialog budget links', () => {
     await closeRecipients(input);
     fireEvent.click(await screen.findByRole('button', { name: 'share.sendEmail' }));
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/budget-lines/line-1/share', expect.objectContaining({ recipient_emails: ['buyer@example.com'] })));
+  });
+});
+
+describe('ShareDialog link', () => {
+  // Without a tab in the address, the recipient would get the last tab they used.
+  it.each([
+    ['task', '/portfolio/tasks/X-1/overview'], ['project', '/portfolio/projects/X-1/summary'], ['request', '/portfolio/requests/X-1/summary'],
+    ['asset', '/it/assets/X-1/overview'], ['application', '/it/applications/X-1/overview'], ['location', '/it/locations/X-1/overview'],
+    ['connection', '/it/connections/X-1/overview'], ['interface', '/it/interfaces/X-1/overview'], ['document', '/knowledge/X-1'],
+  ] as const)('names the default tab of a %s', (itemType, path) => {
+    render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+      <ShareDialog open onClose={() => undefined} itemType={itemType} itemId="uuid" itemName="Item" itemRef="X-1" />
+    </ThemeProvider></QueryClientProvider>);
+    expect(screen.getByText(`${window.location.origin}${path}`)).toBeInTheDocument();
   });
 });
 

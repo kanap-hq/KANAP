@@ -17,6 +17,7 @@ import MultiChoiceField from './fields/MultiChoiceField';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, type UserOption } from './fields/userLookup';
 import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
+import { withDefaultTab } from '../lib/recordTabs';
 import { formatItemRef } from '../utils/item-ref';
 import { getApiErrorCode, getApiErrorMessage } from '../utils/apiErrorMessage';
 import KanapDialog from './design/KanapDialog';
@@ -48,21 +49,21 @@ function buildItemPath(itemType: ShareItemType, itemId: string): string {
     case 'request':
       return `/portfolio/requests/${itemId}`;
     case 'contract':
-      return `/ops/contracts/${itemId}/overview`;
+      return `/ops/contracts/${itemId}`;
     case 'opex':
       return `/ops/budget/${itemId}`;
     case 'capex':
       return `/ops/budget/${itemId}`;
     case 'asset':
-      return `/it/assets/${itemId}/overview`;
+      return `/it/assets/${itemId}`;
     case 'application':
-      return `/it/applications/${itemId}/overview`;
+      return `/it/applications/${itemId}`;
     case 'location':
-      return `/it/locations/${itemId}/overview`;
+      return `/it/locations/${itemId}`;
     case 'connection':
-      return `/it/connections/${itemId}/overview`;
+      return `/it/connections/${itemId}`;
     case 'interface':
-      return `/it/interfaces/${itemId}/overview`;
+      return `/it/interfaces/${itemId}`;
     case 'document':
       return `/knowledge/${itemId}`;
   }
@@ -128,7 +129,7 @@ export default function ShareDialog({
   // The link names the item by its reference when it has one (a contract's CTR-n included), else by its id.
   const displayRef = itemRef || (itemNumber ? formatItemRef(itemType === 'opex' || itemType === 'capex' ? 'budget' : itemType, itemNumber) : null);
   const refOrId = displayRef || itemId;
-  const itemUrl = `${window.location.origin}${buildItemPath(itemType, refOrId)}`;
+  const itemUrl = `${window.location.origin}${withDefaultTab(buildItemPath(itemType, refOrId))}`;
 
   // People searched as the user types, once the recipients list opens in an open dialog (names only).
   // The field is never disabled while a search runs: a disabled field loses the focus, the list

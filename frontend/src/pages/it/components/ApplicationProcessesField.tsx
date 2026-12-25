@@ -111,7 +111,7 @@ export default function ApplicationProcessesField({ applicationId, canManage, te
             {processes.map((row) => (
               <PickedNameRow
                 key={row.id}
-                href={`/master-data/business-processes/${row.id}/overview`}
+                href={`/master-data/business-processes/${row.id}`}
                 muted={row.status === 'disabled'}
                 title={businessProcessPathTitle(row)}
                 onRemove={editable ? () => { void remove(row.id); } : undefined}

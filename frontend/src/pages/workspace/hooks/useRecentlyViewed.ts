@@ -193,7 +193,7 @@ export const ENTITY_TYPE_CONFIG: Record<
     labelKey: 'dashboard.tiles.entityTypes.capexItem',
   },
   incident: {
-    route: (id, ref) => `/it/incidents/${ref || id}/overview`,
+    route: (id, ref) => `/it/incidents/${ref || id}`,
     resource: 'incidents',
     icon: 'ReportProblem',
     labelKey: 'dashboard.tiles.entityTypes.incident',

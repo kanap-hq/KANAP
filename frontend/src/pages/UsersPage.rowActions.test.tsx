@@ -19,6 +19,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => i18n,
 }));
+vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: () => true, tenantAuth: null, profile: { id: 'u-self' } }),
 }));

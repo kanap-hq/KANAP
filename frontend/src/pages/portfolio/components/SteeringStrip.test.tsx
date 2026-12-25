@@ -206,7 +206,7 @@ describe('SteeringStrip', () => {
     fireEvent.click(await screen.findByText('1 project without activity for 30 days'));
     expect(await screen.findByText('Projects without activity')).toBeTruthy();
     expect(screen.getByText('PRJ-12')).toBeTruthy();
-    expect(screen.getByText('Invoice archive').getAttribute('href')).toBe('/portfolio/projects/PRJ-12/summary');
+    expect(screen.getByText('Invoice archive').getAttribute('href')).toBe('/portfolio/projects/PRJ-12');
     // Never an ISO string: the dialog shows the short display date.
     expect(screen.getByText(/^Last activity 2 Jul/)).toBeTruthy();
   });

@@ -155,7 +155,7 @@ describe('DeploymentsEditor servers', () => {
     }));
     renderEditor(true);
     const link = await screen.findByRole('link', { name: 'CAVE-EDGE-01' });
-    expect(link.getAttribute('href')).toBe('/it/assets/AST-7/overview');
+    expect(link.getAttribute('href')).toBe('/it/assets/AST-7');
   });
 
   it('shows the date since without a leading zero', async () => {

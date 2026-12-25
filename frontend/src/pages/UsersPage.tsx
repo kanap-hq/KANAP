@@ -230,7 +230,7 @@ export default function UsersPage() {
   };
   const handleEdit = (row: any) => {
     if (!canManageUsers) return;
-    setUserDialog({ mode: 'edit', id: row.id, name: userDisplayName(row), tab: 'identity' });
+    setUserDialog({ mode: 'edit', id: row.id, name: userDisplayName(row) });
   };
   // A person with more rights than the reader (the server says so on the row) is only viewed: the
   // server refuses every change on them.

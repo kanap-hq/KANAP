@@ -706,7 +706,7 @@ describe('TaskWorkspacePage unsaved close', () => {
     await screen.findByLabelText('Task description');
     fireEvent.click(screen.getByRole('button', { name: 'parent-breadcrumb' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/projects/project-a/summary'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/projects/project-a'));
   });
 
   it('asks before the parent breadcrumb leaves a dirty task, and Stay keeps the description', async () => {
@@ -732,7 +732,7 @@ describe('TaskWorkspacePage unsaved close', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('common:unsaved.saveAndLeave.message__0')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:unsaved.saveAndLeave.cancel__0' }));
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/projects/project-a/activity'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/projects/project-a'));
     expect(field).toHaveValue('');
     expect(api.patch).not.toHaveBeenCalled();
   });

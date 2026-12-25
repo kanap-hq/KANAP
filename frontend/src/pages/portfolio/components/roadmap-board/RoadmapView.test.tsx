@@ -139,7 +139,7 @@ describe('RoadmapView, the address and the panel', () => {
     const panel = screen.getByTestId('roadmap-panel');
     expect(fact).toHaveAttribute('aria-expanded', 'true');
     expect(within(panel).getByRole('link', { name: 'PRJ-21No effort' })).toHaveAttribute('href', '/portfolio/projects/PRJ-21/effort');
-    expect(within(panel).getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4');
+    expect(within(panel).getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4/general');
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.queryByTestId('roadmap-panel')).toBeNull();
     fireEvent.click(fact);

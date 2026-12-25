@@ -92,6 +92,7 @@ function renderPage(entry = '/it/connection-map', map: typeof MAP = MAP, summari
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/it/connection-map" element={<><ConnectionMapPage /><Search /></>} />
+            <Route path="/it/assets/:id" element={<Where />} />
             <Route path="/it/assets/:id/:tab" element={<Where />} />
           </Routes>
         </MemoryRouter>
@@ -170,7 +171,7 @@ describe('ConnectionMapPage node panel', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'node QA-VM1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'pages.connectionMap.openServer' }));
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/it/assets/srv-1/overview'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/it/assets/srv-1'));
   });
 
   it('distinguishes hidden applications from an empty assignment list', async () => {
@@ -212,7 +213,7 @@ describe('ConnectionMapPage node panel', () => {
     const cluster = screen.getByText('pages.connectionMap.clusterLine');
     const link = cluster.parentElement?.querySelector('a');
     expect(link?.textContent).toBe('QA-CL-Z');
-    expect(link?.getAttribute('href')).toBe('/it/assets/cl-9/overview');
+    expect(link?.getAttribute('href')).toBe('/it/assets/cl-9');
   });
 
   it('shows a dash for the IP and the cluster when neither is known', async () => {
@@ -234,7 +235,7 @@ describe('ConnectionMapPage node panel', () => {
     const line = inheritedApp.parentElement as HTMLElement;
     expect(line.textContent).toBe('CheeseTrackcomponents.clusterAssignment.via QA-CL-A');
     expect(screen.getAllByText('components.clusterAssignment.via').length).toBe(1);
-    expect(line.querySelector('a')?.getAttribute('href')).toBe('/it/assets/cl-1/overview');
+    expect(line.querySelector('a')?.getAttribute('href')).toBe('/it/assets/cl-1');
   });
 });
 

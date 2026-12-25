@@ -1,6 +1,6 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -10,6 +10,7 @@ import api from '../../api';
 import { evaluateLinkedValues, linkedPatch } from './linkedValues';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useBudgetLineNav } from '../../hooks/useBudgetLineNav';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import type { LineType } from '../../constants/lineTypeUsage';
 import { BUDGET_NATURE_CONFIG } from './natureConfig';
 import { budgetLineDetailQuery } from '../../hooks/budgetItemDetailQuery';
@@ -306,7 +307,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('budget');
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsString = searchParams.toString();
   const queryClient = useQueryClient();
@@ -1489,6 +1490,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
           badge: tab.key === 'relations' ? (relationsCountQuery.data || undefined) : undefined,
         }))}
         onTabChange={(next) => { void goToTab(next as TabKey); }}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.budget.drawerOpen"
         backLabel={t('budget.title')}
         onBack={() => { void closeWorkspace(); }}

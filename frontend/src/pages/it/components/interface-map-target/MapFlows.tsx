@@ -50,7 +50,7 @@ export function ApplicationFlows({ sides, group }: { sides: FlowSides<Named>; gr
           <Typography variant="subtitle2">{t(`${base}.${side}`)}</Typography>
           {rows.map(({ intf, flow }) => (
             <Box key={intf.id}>
-              <Button variant="text" size="small" onClick={() => navigate(`/it/interfaces/${intf.interface_reference || intf.id}/overview`)}
+              <Button variant="text" size="small" onClick={() => navigate(`/it/interfaces/${intf.interface_reference || intf.id}`)}
                 sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0, height: 'auto' }}>
                 {[intf.interface_reference, intf.name].filter(Boolean).join(' · ')}
               </Button>

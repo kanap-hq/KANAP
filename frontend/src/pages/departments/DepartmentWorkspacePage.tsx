@@ -1,10 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Link as MuiLink, Stack, TextField, Typography } from '@mui/material';
 import { CreationActions, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { UNSCOPED_PLACEMENT, useFillOnce, useOnlyCompany } from '../../hooks/useOnlyChoice';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDepartmentNav } from '../../hooks/useDepartmentNav';
@@ -76,7 +77,7 @@ function departmentRefusalField(error: unknown): DepartmentField | null {
 export default function DepartmentWorkspacePage() {
   const { t } = useTranslation(['master-data', 'common']);
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('department');
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
@@ -362,6 +363,7 @@ export default function DepartmentWorkspacePage() {
         activeTab={tab}
         tabs={tabs}
         onTabChange={(next) => goTo(reference ?? id, next as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.departments.drawerOpen"
         backLabel={t('departments.title')}
         onBack={isCreate ? leave : handleClose}
