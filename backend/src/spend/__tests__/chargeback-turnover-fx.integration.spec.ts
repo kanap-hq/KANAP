@@ -180,6 +180,17 @@ async function testACompanyThatOnlyPays() {
   });
 }
 
+async function testAYearWithoutALineReadsInTheReportingCurrency() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const fx = { ...fakeFx({}), resolveRates: async () => ({ settings: { reportingCurrency: 'CHF' }, map: new Map() }) };
+    const svc = new ChargebackReportService(undefined as any, undefined as any, fx as any);
+    const opts = { manager: runner.manager };
+    assert.equal((await svc.generateGlobal(YEAR + 1, 'budget', seeded.tenantId, opts)).reportingCurrency, 'CHF');
+    assert.equal((await svc.generateCompany(YEAR + 1, 'budget', seeded.paris, seeded.tenantId, opts)).reportingCurrency, 'CHF');
+  });
+}
+
 async function testAVersionNotCountedGivesNoWarning() {
   await inRolledBackTransaction(async (runner) => {
     const seeded = await seed(runner);
@@ -215,6 +226,7 @@ async function testAVersionNotCountedGivesNoWarning() {
 
 void runSpecs('chargeback-turnover-fx.integration.spec', [
   ['testACompanyThatOnlyPays', testACompanyThatOnlyPays],
+  ['testAYearWithoutALineReadsInTheReportingCurrency', testAYearWithoutALineReadsInTheReportingCurrency],
   ['testAVersionNotCountedGivesNoWarning', testAVersionNotCountedGivesNoWarning],
   ['testTurnoverIndicatorsAreInTheReportingCurrency', testTurnoverIndicatorsAreInTheReportingCurrency],
   ['testFrozenVersionsConvertAtTheirRateSet', testFrozenVersionsConvertAtTheirRateSet],

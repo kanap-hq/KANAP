@@ -835,6 +835,7 @@ export class ChargebackReportService {
       .getRawMany<{ id: string; spend_item_id: string }>();
 
     if (versions.length === 0) {
+      const { settings } = await this.fxRates.resolveRates(tenantId, [], { manager });
       return {
         year: yr,
         metric,
@@ -858,7 +859,7 @@ export class ChargebackReportService {
         companyMetrics: new Map(),
         departmentMetrics: new Map(),
         versionMeta: new Map(),
-        reportingCurrency: 'EUR',
+        reportingCurrency: settings.reportingCurrency,
         fxByVersion: new Map(),
         turnoverRateSetId: null,
         turnovers: new Map(),
