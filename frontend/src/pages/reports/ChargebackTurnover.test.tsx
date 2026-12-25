@@ -124,6 +124,8 @@ describe('chargeback turnover indicator', () => {
   it('shows the turnover of the global report in the reporting currency', async () => {
     renderReport(<GlobalChargebackReport />);
     await waitFor(() => expect(cellTexts()).toContain('Acme France'));
+    // The total names its currency, as the company report's.
+    expect(screen.getByText(/ • GBP$/)).toBeInTheDocument();
     expect(cellTexts().filter((text) => text === EXPECTED)).toHaveLength(2);
   });
 });
