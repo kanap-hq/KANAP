@@ -5,8 +5,6 @@ import { webLinkUrlsOf } from '../common/web-link-url';
 import { markLinkedEnds } from '../common/relations/linked-ends';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, ILike, In, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import {
   FeasibilityReview,
   FeasibilityReviewEntry,
@@ -57,6 +55,7 @@ import {
 import { PortfolioCriteriaService } from './portfolio-criteria.service';
 import { validateUploadedFile } from '../common/upload-validation';
 import { fixMulterFilename } from '../common/upload';
+import { newStoredFile } from '../common/storage/storage-key';
 import { extractInlineImageUrls } from '../common/content-image-urls';
 import { isInlineAttachmentShownInContent, isStoragePathReferencedInAnyTable, lockStoragePaths, unreferencedPaths } from '../common/storage-path-refs';
 import { detectChanges, REQUEST_TRACKED_FIELDS, resolveDisplayNames } from '../common/change-detection';
@@ -2657,14 +2656,7 @@ export class PortfolioRequestsService {
       size: file.size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      request.tenant_id,
-      'portfolio-requests',
-      requestId,
-      stored
-    );
+    const { storedName, key } = newStoredFile([request.tenant_id, 'portfolio-requests', request.id], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -2679,7 +2671,7 @@ export class PortfolioRequestsService {
       tenant_id: request.tenant_id,
       request_id: requestId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,
@@ -2772,15 +2764,7 @@ export class PortfolioRequestsService {
       size: file.size,
     }, { scope: 'inline-image' });
     const originalName = decodedName || `image${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      request.tenant_id,
-      'portfolio-requests',
-      requestId,
-      'inline',
-      stored
-    );
+    const { storedName, key } = newStoredFile([request.tenant_id, 'portfolio-requests', request.id, 'inline'], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -2795,7 +2779,7 @@ export class PortfolioRequestsService {
       tenant_id: request.tenant_id,
       request_id: requestId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,

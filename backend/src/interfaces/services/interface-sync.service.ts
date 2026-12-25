@@ -1,8 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
@@ -19,6 +17,7 @@ import {
 } from './interfaces-base.service';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { fixMulterFilename } from '../../common/upload';
+import { newStoredFile } from '../../common/storage/storage-key';
 
 /**
  * Service for sync operations and attachments management.
@@ -53,7 +52,7 @@ export class InterfaceSyncService extends InterfacesBaseService {
    * Upload an attachment for an interface.
    */
   async uploadAttachment(
-    interfaceId: string,
+    idOrRef: string,
     file: Express.Multer.File,
     body: any,
     userId: string | null,
@@ -62,6 +61,8 @@ export class InterfaceSyncService extends InterfacesBaseService {
     const mg = opts?.manager ?? this.repo.manager;
     if (!file) throw new BadRequestException('No file uploaded');
     const tenant_id = await this.resolveTenantId(mg);
+    // Before the file is stored: an interface that does not exist takes none.
+    const interfaceId = await this.resolveInterfaceIdentifier(idOrRef, mg);
     const buf = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from(file.buffer as any);
     if (!buf) throw new BadRequestException('Empty upload');
     const decodedName = fixMulterFilename(file.originalname);
@@ -72,8 +73,7 @@ export class InterfaceSyncService extends InterfacesBaseService {
       size: (file as any).size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join('files', tenant_id, 'interfaces', interfaceId, stored);
+    const { storedName, key } = newStoredFile([tenant_id, 'interfaces', interfaceId], validated.extension);
     await this.storage.putObject({
       key,
       body: buf as Buffer,
@@ -89,7 +89,7 @@ export class InterfaceSyncService extends InterfacesBaseService {
         interface_id: interfaceId,
         kind,
         original_filename: originalName,
-        stored_filename: stored,
+        stored_filename: storedName,
         mime_type: validated.mimeType || null,
         size: validated.size,
         storage_path: key,
