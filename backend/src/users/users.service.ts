@@ -1510,22 +1510,6 @@ export class UsersService {
       };
     }
 
-    // The load creates the roles the file names, once its rows are known good.
-    // A check creates nothing and answers with `rolesToCreate` instead.
-    if (!dryRun) {
-      for (const name of rolesToCreate) {
-        const created = await this.rolesService.createRole({ role_name: name, role_description: `${name} role` }, { manager: opts?.manager });
-        if (!created) {
-          return {
-            ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0,
-            errors: [{ row: 0, message: `Unknown role '${name}'` }],
-            rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
-          };
-        }
-        roleByName.get(name.toLowerCase())!.id = created.id;
-      }
-    }
-
     // Deduplicate by email (lowercased)
     const uniqueByEmail = new Map<string, Normalized>();
     for (const item of normalized) {
@@ -1610,6 +1594,22 @@ export class UsersService {
         ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0, errors: refused,
         rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
       };
+    }
+    // The load creates the roles the file names, once no row is refused any more: a refused file
+    // answers without an error, so what it wrote would stay. A check creates nothing and answers
+    // with `rolesToCreate` instead.
+    if (!dryRun) {
+      for (const name of rolesToCreate) {
+        const created = await this.rolesService.createRole({ role_name: name, role_description: `${name} role` }, { manager: opts?.manager });
+        if (!created) {
+          return {
+            ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0,
+            errors: [{ row: 0, message: `Unknown role '${name}'` }],
+            rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
+          };
+        }
+        roleByName.get(name.toLowerCase())!.id = created.id;
+      }
     }
     // A role the file gives (a new person, or a main role that changes) stays within the rights of
     // the person importing, unless the person already holds it. A role the load creates gives no

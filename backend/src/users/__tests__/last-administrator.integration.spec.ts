@@ -114,6 +114,8 @@ async function testLastAdministrator(app: any, runner: QueryRunner) {
         assert.equal(result.errors[0]?.code, 'LAST_ADMINISTRATOR');
       }
     }
+    const left = await runner.query(`SELECT id FROM roles WHERE role_name = 'Role to create'`);
+    assert.deepEqual(left, [], `import, ${label}: a refused load creates no role`);
   };
   await importRefused('role row');
   // A person without a role row (imported before the import wrote one): only `role_id` holds the role.
