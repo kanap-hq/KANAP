@@ -74,7 +74,7 @@ async function testCheckoutIgnoresForeignReturnUrls() {
         received = opts;
         return { url: 'https://checkout.stripe.test/cs_1', id: 'cs_1' };
       },
-    } as any);
+    } as any, {} as any);
     await controller.createCheckout(request(host), { plan_key: 'max', interval: 'monthly', success_url: url, cancel_url: url } as any);
     assert.equal(received!.successUrl, kept ? url : null, `checkout success_url, ${label}`);
     assert.equal(received!.cancelUrl, kept ? url : null, `checkout cancel_url, ${label}`);
@@ -89,7 +89,7 @@ async function testChangePlanIgnoresForeignReturnUrls() {
         received = args;
         return {};
       },
-    } as any);
+    } as any, {} as any);
     await controller.changePlan(request(host), { plan_key: 'max', subscription_type: 'monthly', success_url: url, cancel_url: url } as any);
     assert.deepEqual(received![6], kept ? { successUrl: url, cancelUrl: url } : { successUrl: null, cancelUrl: null }, `change-plan, ${label}`);
   }
@@ -103,7 +103,7 @@ async function testPortalIgnoresAForeignReturnUrl() {
         received = opts;
         return { url: 'https://billing.stripe.test/p_1', id: 'p_1' };
       },
-    } as any);
+    } as any, {} as any);
     await controller.openPortal(request(host), { returnUrl: url } as any);
     assert.equal(received!.returnUrl, kept ? url : null, `portal, ${label}`);
   }

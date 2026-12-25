@@ -30,13 +30,13 @@ import { EntraController } from '../../auth/entra.controller';
 import { loginAttemptLimitProvider } from '../../auth/login-attempt-limit';
 import { BillingController } from '../../billing/billing.controller';
 import { BillingService } from '../../billing/billing.service';
+import { StripeWebhookService } from '../../billing/stripe-webhook.service';
 import { StripeClientService } from '../../billing/stripe/stripe.client';
 import { StripeConfigService } from '../../billing/stripe/stripe.config';
 import { Subscription } from '../../billing/subscription.entity';
 import { GTC_VERSION } from '../../billing/terms';
 import { Features } from '../../config/features';
 import { FxIngestionService } from '../../currency/fx-ingestion.service';
-import { dataAccessAvailability } from '../../data-access/data-access-availability';
 import { DemoDataService } from '../../demo-data/demo-data.service';
 import { EmailService } from '../../email/email.service';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -54,6 +54,7 @@ import { UsersService } from '../../users/users.service';
 import { waitForBackgroundWork } from '../background-work';
 import { ListContextsService } from '../list-context/list-contexts.service';
 import { RATE_LIMITS } from '../rate-limit';
+import { createRequestFinalizer } from '../request-finalizer.middleware';
 import { useRequestPipeline } from '../request-pipeline';
 import { StorageService } from '../storage/storage.service';
 
@@ -72,6 +73,23 @@ let svc: Services;
 let a: ActivatedTenant;
 let customersCreated = 0;
 
+/** The plan the fake Stripe subscription is on; a schedule plans a switch to monthly. */
+let plan: { interval: 'month' | 'year'; scheduled: boolean };
+let subscriptionsCreated: string[] = [];
+/** Runs once, between the creation of the subscription and the end of the request that made it. */
+let duringTheOrder: (() => Promise<void>) | null = null;
+let failSubscriptions = false;
+
+const stripePrice = () => ({
+  id: plan.interval === 'year' ? process.env.STRIPE_PRICE_MAX_ANNUAL : process.env.STRIPE_PRICE_MAX_MONTHLY,
+  currency: 'eur', unit_amount: 100, recurring: { interval: plan.interval },
+});
+const stripeSubscription = (id: string, collectionMethod = 'send_invoice') => ({
+  object: 'subscription', id, customer: 'cus_one_connection', status: 'active', collection_method: collectionMethod, currency: 'eur',
+  latest_invoice: { id: 'in_one', status: 'paid' }, metadata: { tenant_id: a.tenantId }, schedule: plan.scheduled ? 'sched_1' : null,
+  items: { data: [{ id: 'si_1', quantity: 1, price: stripePrice() }] },
+});
+
 const stripeClient = {
   customers: {
     create: async () => { customersCreated += 1; return { id: 'cus_one_connection' }; },
@@ -81,9 +99,35 @@ const stripeClient = {
     createTaxId: async () => ({}),
   },
   billingPortal: { sessions: { create: async () => ({ id: 'bps_1', url: 'https://billing.example.test/session' }) } },
-  invoices: { list: async () => ({ data: [] }) },
+  checkout: { sessions: { create: async () => ({ id: 'cs_1', url: 'https://checkout.example.test/session' }) } },
+  invoices: {
+    list: async () => {
+      const run = duringTheOrder;
+      duringTheOrder = null;
+      await run?.();
+      return { data: [] };
+    },
+    retrieve: async (id: string) => ({ id, status: 'paid', hosted_invoice_url: 'https://invoice.example.test' }),
+    update: async () => ({}),
+  },
   paymentMethods: { list: async () => ({ data: [] }) },
-  subscriptions: { create: async () => { throw new Error('Stripe is unavailable'); } },
+  subscriptionSchedules: {
+    retrieve: async (id: string) => ({
+      id, status: 'active', current_phase: { end_date: 2_000_000_000 },
+      phases: [{ start_date: 2_000_000_000, items: [{ price: process.env.STRIPE_PRICE_MAX_MONTHLY }] }],
+    }),
+    release: async () => ({}),
+  },
+  subscriptions: {
+    create: async () => {
+      if (failSubscriptions) throw new Error('Stripe is unavailable');
+      const id = `sub_one_${subscriptionsCreated.length + 1}`;
+      subscriptionsCreated.push(id);
+      return stripeSubscription(id);
+    },
+    retrieve: async (id: string) => stripeSubscription(id, plan.interval === 'month' ? 'charge_automatically' : 'send_invoice'),
+    update: async (id: string) => stripeSubscription(id),
+  },
 };
 
 const entraStub = {
@@ -233,11 +277,27 @@ async function testMicrosoftRoutes() {
 
 async function testSignedInRoutes() {
   const token = accessToken();
-  // Checked once a minute per process, on a connection of its own.
-  await dataAccessAvailability(dataSource);
+  // Nothing read before: the first requests also check the data access, on the connection they hold.
   await together('me', 200, () => call('GET', '/auth/me', undefined, token));
   await together('refused password change', 400, () => call('POST', '/auth/change-password', { current_password: 'Wrong-pass-0', new_password: 'Another-pass-2026' }, token));
   assert.equal(await events('password_change_failed', 'bad_password'), AT_ONCE);
+}
+
+const ORDER = { plan_key: 'max', subscription_type: 'annual', terms_version: GTC_VERSION };
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function termsAccepted(): Promise<number> {
+  const [row] = await inTenant(a.tenantId, (manager) => manager.query(
+    `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND source_ref = 'terms_acceptance'`, [a.tenantId]));
+  return row.n;
+}
+
+/** The workspace's subscription row: on `id`, active, or without any. */
+async function setSubscription(id: string | null): Promise<void> {
+  await inTenant(a.tenantId, (manager) => manager.query(
+    `UPDATE subscriptions SET stripe_subscription_id = $2, stripe_customer_id = $3, status = $4 WHERE tenant_id = $1`,
+    [a.tenantId, id, id ? 'cus_one_connection' : null, id ? 'active' : 'trialing'],
+  ));
 }
 
 async function customerId(): Promise<string | null> {
@@ -254,18 +314,76 @@ async function testBillingRoutes() {
     `UPDATE tenants SET stripe_customer_id = NULL, billing_invoice_info = $2 WHERE id = $1`,
     [a.tenantId, JSON.stringify({ company: 'Probe', email: 'billing@example.test', address: { line1: '1 High Street', postal_code: 'SW1A 1AA', city: 'London', country: 'GB' } })],
   );
-  const order = { plan_key: 'max', subscription_type: 'annual', terms_version: GTC_VERSION };
-  await together('refused invoice request', 500, () => call('POST', '/billing/request-invoice', order, token));
+  failSubscriptions = true;
+  await together('refused invoice request', 500, () => call('POST', '/billing/request-invoice', ORDER, token));
+  failSubscriptions = false;
   assert.equal(await customerId(), 'cus_one_connection', 'the id of the customer created is kept');
-  const [terms] = await inTenant(a.tenantId, (manager) => manager.query(
-    `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND source_ref = 'terms_acceptance'`, [a.tenantId]));
-  assert.equal(terms.n, 0, 'the rest of the failed request is rolled back');
+  assert.equal(await termsAccepted(), 0, 'the rest of the failed request is rolled back');
 
   await dataSource.query(`UPDATE tenants SET stripe_customer_id = NULL WHERE id = $1`, [a.tenantId]);
   customersCreated = 0;
   await together('billing portal', 201, () => call('POST', '/billing/portal', {}, token));
   assert.equal(await customerId(), 'cus_one_connection');
   assert.ok(customersCreated > 0);
+
+  await dataSource.query(`UPDATE tenants SET stripe_customer_id = NULL WHERE id = $1`, [a.tenantId]);
+  await together('checkout', 201, () => call('POST', '/billing/checkout', { plan_key: 'max', interval: 'annual', terms_version: GTC_VERSION }, token));
+  assert.equal(await customerId(), 'cus_one_connection');
+  assert.equal(await termsAccepted(), AT_ONCE, 'each accepted checkout is recorded');
+}
+
+/** A running subscription, then a plan change and the cancellation of a planned one. */
+async function testPlanChanges() {
+  const token = accessToken();
+  await setSubscription('sub_one_running');
+  plan = { interval: 'month', scheduled: false };
+  await together('plan change', 201, () => call('POST', '/billing/change-plan', ORDER, token));
+  plan = { interval: 'year', scheduled: true };
+  await together('planned change cancelled', 201, () => call('POST', '/billing/scheduled-change/cancel', {}, token));
+  plan = { interval: 'year', scheduled: false };
+}
+
+/**
+ * Stripe tells the subscription while the request that creates it still runs, then the person
+ * leaves: the request is rolled back, the event has found the workspace, and a second request
+ * changes that subscription instead of creating another one. The pool has room here: on a full one
+ * the event would wait for a connection until the request ends, and prove nothing.
+ */
+async function testEventDuringAnAbandonedOrder() {
+  const token = accessToken();
+  (dataSource.driver as any).master.options.max = 6;
+  await setSubscription(null);
+  await dataSource.query(`UPDATE tenants SET stripe_customer_id = NULL WHERE id = $1`, [a.tenantId]);
+  subscriptionsCreated = [];
+  const webhooks = new StripeWebhookService(new StripeConfigService(), { getClient: () => stripeClient } as any, dataSource, svc.audit);
+  const leave = new AbortController();
+  let event: Promise<void> | null = null;
+  duringTheOrder = async () => {
+    event = webhooks.processEvent({
+      id: 'evt_one', type: 'customer.subscription.created', data: { object: stripeSubscription(subscriptionsCreated[0]) },
+    });
+    event.catch(() => undefined);
+    await pause(300); // the event looks for the workspace, then waits for the row the request holds
+    leave.abort();
+    await pause(300);
+  };
+  const { port } = app.getHttpServer().address() as AddressInfo;
+  await assert.rejects(fetch(`http://127.0.0.1:${port}/billing/request-invoice`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify(ORDER),
+    signal: leave.signal,
+  }), { name: 'AbortError' });
+  assert.ok(event, 'the event came during the request');
+  await event;
+  await pause(500);
+  const [row] = await inTenant(a.tenantId, (manager) => manager.query(`SELECT stripe_subscription_id FROM subscriptions WHERE tenant_id = $1`, [a.tenantId]));
+  assert.equal(row.stripe_subscription_id, 'sub_one_1', 'the event is recorded on the workspace');
+  assert.equal(await customerId(), 'cus_one_connection');
+
+  const second = await call('POST', '/billing/request-invoice', ORDER, token);
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  assert.deepEqual(subscriptionsCreated, ['sub_one_1'], 'one subscription only');
 }
 
 /** The limits per client address of the routes that had none. */
@@ -288,6 +406,7 @@ async function main() {
   process.env.APP_BASE_URL = 'https://kanap.example.test';
   process.env.JWT_SECRET ||= 'one-connection-spec-signing-key-0123456789';
   process.env.STRIPE_PRICE_MAX_ANNUAL ||= 'price_probe_annual';
+  process.env.STRIPE_PRICE_MAX_MONTHLY ||= 'price_probe_monthly';
   (Features as any).EMAIL_ENABLED = true;
   (Features as any).ENTRA_SSO = true;
   (Features as any).STRIPE_BILLING = true;
@@ -296,6 +415,7 @@ async function main() {
 
   const setup = async () => {
     svc = buildServices();
+    plan = { interval: 'year', scheduled: false };
     a = await createActivatedTenant(svc, { tag: 'onec', orgName: 'One connection' });
     const hash = await argon2.hash(PASSWORD, { type: argon2.argon2id });
     await inTenant(a.tenantId, (manager) => manager.query(`UPDATE users SET password_hash = $3, status = 'enabled' WHERE tenant_id = $1 AND id = $2`, [a.tenantId, a.ownerId, hash]));
@@ -303,6 +423,8 @@ async function main() {
     app = await NestFactory.create(moduleOf(svc), { logger: false });
     // The tenant middleware's job.
     app.use((req: any, _res: any, next: () => void) => { req.tenant = { id: a.tenantId, slug: a.slug, name: 'One connection' }; next(); });
+    // As in the application: a client that leaves rolls its request back.
+    app.use(createRequestFinalizer());
     useRequestPipeline(app, dataSource);
     await app.listen(0, '127.0.0.1');
   };
@@ -311,7 +433,8 @@ async function main() {
     await cleanupTenants([a?.tenantId]);
   };
   await runSpecs('one-connection-per-request-http.integration.spec', [
-    setup, testRateLimits, testRoutesWithoutAnAccount, testMicrosoftRoutes, testSignedInRoutes, testBillingRoutes, teardown,
+    setup, testRateLimits, testRoutesWithoutAnAccount, testMicrosoftRoutes, testSignedInRoutes, testBillingRoutes, testPlanChanges,
+    testEventDuringAnAbandonedOrder, teardown,
   ]);
 }
 

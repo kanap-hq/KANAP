@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager, DataSource, IsNull } from 'typeorm';
+import { Repository, EntityManager, DataSource } from 'typeorm';
 import { PaymentMode, Subscription, SubscriptionType, SubscriptionStatus, CollectionMethod } from './subscription.entity';
 import { User } from '../users/user.entity';
 import { Tenant } from '../tenants/tenant.entity';
@@ -19,7 +19,7 @@ import { computePriceAmount, computeStripePriceAmount, normaliseStripePrice, typ
 import { euVatTaxIdValue, missingInvoiceFields, normaliseVatNumber, stripeAddress, toIsoCountry } from './billing-profile.util';
 import { customerSiren, invoiceCustomFields, invoiceLocale } from './invoice-mentions';
 import { withTenant } from '../common/tenant-runner';
-import { NeverRejects } from '../common/never-rejects';
+import type { ReleaseConnectionFn } from '../common/import-connection';
 import { Features } from '../config/features';
 import { AuditService } from '../audit/audit.service';
 import { GTC_URLS, GTC_VERSION, type TermsPaymentPath } from './terms';
@@ -370,16 +370,10 @@ export class BillingService {
     /** The version of the general terms of sale the user accepted (GTC_VERSION). */
     termsVersion?: string | null;
     userId?: string | null;
+    /** Commits the request's writes, then gives it a new transaction (see ensureStripeCustomerForTenant). */
+    releaseConnection?: ReleaseConnectionFn;
   }) {
-    await this.acceptTerms({
-      tenantId: opts.tenantId,
-      termsVersion: opts.termsVersion,
-      paymentPath: 'card',
-      planKey: opts.planKey,
-      interval: opts.interval,
-      userId: opts.userId,
-      manager: opts.manager,
-    });
+    this.assertTermsAccepted(opts.termsVersion);
     // Only a current plan can be bought, always at its configured price.
     const planKey = opts.planKey;
     const interval = opts.interval;
@@ -397,14 +391,29 @@ export class BillingService {
     const client = this.getStripeClientOrThrow();
     const tenant = await this.requireTenant(opts.tenantId, opts.manager);
     const invoiceProfile = this.requireCompleteInvoiceProfile(tenant);
-    const manager = opts.manager ?? null;
+    let manager = opts.manager ?? null;
     // A checkout starts a second subscription: refused, before any change in Stripe, while the
     // tenant's own still runs (its plan is changed instead; an unpaid one is paid first).
     const row = await (manager ?? this.subs.manager).getRepository(Subscription).findOne({ where: {} });
     if (row && (await this.retrieveLiveSubscription(row))) {
       throw new BadRequestException('SUBSCRIPTION_PAYMENT_PENDING');
     }
-    const customerId = await this.ensureStripeCustomerForTenant(tenant, { manager, invoiceProfile });
+    const stripeCustomer = await this.ensureStripeCustomerForTenant(tenant, {
+      manager,
+      invoiceProfile,
+      releaseConnection: opts.releaseConnection,
+    });
+    const { customerId } = stripeCustomer;
+    manager = stripeCustomer.manager;
+    await this.acceptTerms({
+      tenantId: opts.tenantId,
+      termsVersion: opts.termsVersion,
+      paymentPath: 'card',
+      planKey,
+      interval,
+      userId: opts.userId,
+      manager,
+    });
 
     const successUrl = opts.successUrl ?? this.stripeConfig.getCheckoutSuccessUrl();
     const cancelUrl = opts.cancelUrl ?? this.stripeConfig.getCheckoutCancelUrl();
@@ -451,10 +460,18 @@ export class BillingService {
     return { url: session.url, id: session.id };
   }
 
-  async createCustomerPortalSession(opts: { tenantId: string; manager?: EntityManager; returnUrl?: string | null }) {
+  async createCustomerPortalSession(opts: {
+    tenantId: string;
+    manager?: EntityManager;
+    returnUrl?: string | null;
+    releaseConnection?: ReleaseConnectionFn;
+  }) {
     const client = this.getStripeClientOrThrow();
     const tenant = await this.requireTenant(opts.tenantId, opts.manager);
-    const customerId = await this.ensureStripeCustomerForTenant(tenant, { manager: opts.manager ?? null });
+    const { customerId } = await this.ensureStripeCustomerForTenant(tenant, {
+      manager: opts.manager ?? null,
+      releaseConnection: opts.releaseConnection,
+    });
     const returnUrl = opts.returnUrl ?? this.stripeConfig.getBillingPortalReturnUrl() ?? this.stripeConfig.getCheckoutSuccessUrl();
 
     const session = await client.billingPortal.sessions.create({
@@ -1027,8 +1044,10 @@ export class BillingService {
     userId?: string | null,
     manager?: EntityManager,
     termsVersion?: string | null,
+    /** Commits the request's writes, then gives it a new transaction (see ensureStripeCustomerForTenant). */
+    releaseConnection?: ReleaseConnectionFn,
   ) {
-    await this.acceptTerms({ tenantId, termsVersion, paymentPath: 'transfer', planKey, interval, userId, manager });
+    this.assertTermsAccepted(termsVersion);
     const client = this.getStripeClientOrThrow();
 
     if (!isBankTransferEligible(planKey, interval)) {
@@ -1042,14 +1061,21 @@ export class BillingService {
 
     const tenant = await this.requireTenant(tenantId, manager);
     const invoiceContact = this.requireCompleteInvoiceProfile(tenant);
-    const mg = manager ?? this.subs.manager;
+    let mg = manager ?? this.subs.manager;
     const sub = await this.ensureSubscription(mg);
     const before = this.subscriptionAuditSnapshot(sub);
     // A subscription that still runs (as Stripe has it now) is never doubled: changed when in
     // good standing, refused while unpaid, before any change in Stripe.
     const stripeSub = await this.retrieveLiveSubscription(sub);
     if (stripeSub) this.assertSubscriptionCanChange(stripeSub);
-    const customerId = await this.ensureStripeCustomerForTenant(tenant, { manager: mg, invoiceProfile: invoiceContact });
+    const stripeCustomer = await this.ensureStripeCustomerForTenant(tenant, {
+      manager: mg,
+      invoiceProfile: invoiceContact,
+      releaseConnection,
+    });
+    const { customerId } = stripeCustomer;
+    mg = stripeCustomer.manager ?? mg;
+    await this.acceptTerms({ tenantId, termsVersion, paymentPath: 'transfer', planKey, interval, userId, manager: manager ? mg : undefined });
     const euBankTransferCountry = this.resolveEuBankTransferCountry(invoiceContact.address.country);
     let stripeSubResult: any | null = null;
     let previousLatestInvoiceId: string | null = null;
@@ -1167,9 +1193,7 @@ export class BillingService {
     userId?: string | null;
     manager?: EntityManager | null;
   }): Promise<void> {
-    if (opts.termsVersion !== GTC_VERSION) {
-      throw new BadRequestException({ message: 'TERMS_NOT_ACCEPTED' });
-    }
+    this.assertTermsAccepted(opts.termsVersion);
     await this.audit.log(
       {
         table: 'tenants',
@@ -1191,6 +1215,10 @@ export class BillingService {
     );
   }
 
+  private assertTermsAccepted(termsVersion?: string | null): void {
+    if (termsVersion !== GTC_VERSION) throw new BadRequestException({ message: 'TERMS_NOT_ACCEPTED' });
+  }
+
   /**
    * The invoice details a subscription needs (company, email, address, ISO country,
    * EU VAT number). Checked before any Stripe call: Stripe refuses a `send_invoice`
@@ -1210,11 +1238,14 @@ export class BillingService {
    * (subscribe time), the customer also gets the current invoice details and EU VAT
    * tax id; errors are not swallowed, and a VAT number Stripe refuses becomes
    * VAT_NUMBER_INVALID.
+   *
+   * With `releaseConnection`, the id of a customer just created is committed at once, with what the
+   * request has written so far: the caller writes the rest after, with the manager returned.
    */
   private async ensureStripeCustomerForTenant(
     tenant: Tenant,
-    opts: { manager: EntityManager | null; invoiceProfile?: BillingContact },
-  ): Promise<string> {
+    opts: { manager: EntityManager | null; invoiceProfile?: BillingContact; releaseConnection?: ReleaseConnectionFn },
+  ): Promise<{ customerId: string; manager: EntityManager | null }> {
     const client = this.getStripeClientOrThrow();
     const profile = opts.invoiceProfile ?? null;
     // Read before a deleted or stale customer id is cleared below: it keys the creation.
@@ -1239,7 +1270,7 @@ export class BillingService {
         const customerId = tenant.stripe_customer_id;
         if (profile) await this.pushCustomerProfile(customerId, tenant, profile);
         await this.updateSubscriptionCustomer(tenant.id, customerId, { manager: opts.manager });
-        return customerId;
+        return { customerId, manager: opts.manager };
       }
     }
 
@@ -1269,20 +1300,13 @@ export class BillingService {
     tenant.stripe_customer_id = customer.id;
     const tenants = opts.manager ? opts.manager.getRepository(Tenant) : this.tenants;
     await tenants.update({ id: tenant.id }, { stripe_customer_id: customer.id });
-    // Not awaited: the request keeps its only connection and never waits for a second one.
-    if (opts.manager) void this.keepStripeCustomer(tenant.id, previousCustomerId, customer.id);
-    await this.updateSubscriptionCustomer(tenant.id, customer.id, { manager: opts.manager });
-    return customer.id;
-  }
-
-  /**
-   * Keeps the id of a customer just created when the request then fails: its rollback takes the id
-   * back, and the Stripe events of that customer would no longer find the workspace. Waits for the
-   * request to end (the row it wrote is locked), and changes nothing once the request has saved it.
-   */
-  @NeverRejects()
-  private async keepStripeCustomer(tenantId: string, previous: string | null, customerId: string): Promise<void> {
-    await this.tenants.update({ id: tenantId, stripe_customer_id: previous ?? IsNull() }, { stripe_customer_id: customerId });
+    // Committed before anything is created for this customer: the Stripe events find the workspace by
+    // this id, even those sent while the request runs, and a request that fails keeps it.
+    const manager = opts.releaseConnection
+      ? (await opts.releaseConnection(async () => undefined)).manager
+      : opts.manager;
+    await this.updateSubscriptionCustomer(tenant.id, customer.id, { manager });
+    return { customerId: customer.id, manager };
   }
 
   /**
