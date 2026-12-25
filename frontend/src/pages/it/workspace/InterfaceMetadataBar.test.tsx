@@ -72,8 +72,8 @@ describe('InterfaceMetadataBar flow', () => {
 
   it('links the source and the target to their application pages, the arrow staying text', () => {
     renderFlow({ sourceName: 'Adobe Acrobat Pro', targetName: 'Figma' });
-    expect(screen.getByRole('link', { name: 'Adobe Acrobat Pro' })).toHaveAttribute('href', '/it/applications/app-s/overview');
-    expect(screen.getByRole('link', { name: 'Figma' })).toHaveAttribute('href', '/it/applications/app-t/overview');
+    expect(screen.getByRole('link', { name: 'Adobe Acrobat Pro' })).toHaveAttribute('href', '/it/applications/app-s');
+    expect(screen.getByRole('link', { name: 'Figma' })).toHaveAttribute('href', '/it/applications/app-t');
     expect(screen.getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('Adobe Acrobat Pro').parentElement).toHaveTextContent('Adobe Acrobat Pro -> Figma');
   });

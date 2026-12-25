@@ -6,7 +6,7 @@ Welcome to the Kadratis user manual. This documentation covers all features avai
 
 Kadratis helps IT and finance teams manage their technology landscape, budgets, and operations. Use the navigation menu to explore the different modules.
 
-Kadratis remembers the last tab you clicked for each type of record: after **Relations** on an application, the next application you open from a list or a link in the app opens on **Relations**, and projects keep their own tab. A shared link, or a link in an email or an answer from Kad, opens on the tab it names, or on the main tab (**Overview** on most records), so everyone sees the same page. The last tab is kept in your browser, per user and per workspace: another computer has its own.
+Your browser remembers the last tab you clicked for each type of record: after **Relations** on an application, the next application you open from a list or a link in the app opens on **Relations**, and projects keep their own tab. A shared link, or a link in an email or an answer from Kad, opens on the tab it names, or on the main tab (**Overview** on most records), so everyone sees the same page.
 
 If you want the shortest path to productivity, start with the Fast Track guides before diving into the full reference pages.
 

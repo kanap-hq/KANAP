@@ -6,7 +6,7 @@ Bienvenido al manual de usuario de Kadratis. Esta documentación cubre todas las
 
 Kadratis ayuda a los equipos de IT y finanzas a gestionar su panorama tecnológico, presupuestos y operaciones. Utilice el menú de navegación para explorar los diferentes módulos.
 
-Kadratis recuerda la última pestaña en la que hizo clic para cada tipo de registro: después de **Relaciones** en una aplicación, la siguiente aplicación que abra desde una lista o un enlace dentro de Kadratis se abre en **Relaciones**, y los proyectos conservan su propia pestaña. Un enlace compartido, o un enlace en un correo o en una respuesta de Kad, se abre en la pestaña que indica, o en la pestaña principal (**Vista general** en la mayoría de los registros), para que todos vean la misma página. La última pestaña se guarda en su navegador, por usuario y por espacio de trabajo: otro ordenador tiene la suya.
+Su navegador recuerda la última pestaña en la que hizo clic para cada tipo de registro: después de **Relaciones** en una aplicación, la siguiente aplicación que abra desde una lista o un enlace dentro de Kadratis se abre en **Relaciones**, y los proyectos conservan su propia pestaña. Un enlace compartido, o un enlace en un correo o en una respuesta de Kad, se abre en la pestaña que indica, o en la pestaña principal (**Vista general** en la mayoría de los registros), para que todos vean la misma página.
 
 Si desea el camino más corto hacia la productividad, comience con las guías de Inicio Rápido antes de consultar las páginas de referencia completas.
 

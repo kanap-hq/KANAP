@@ -152,9 +152,9 @@ describe('TaskWorkspacePage address', () => {
     await waitFor(() => expect(location()).toBe('/start'));
   });
 
-  it('keeps the shape of an address without a tab', async () => {
+  it('names the reference and the tab in an address without one', async () => {
     renderPage([`/portfolio/tasks/${TASK.id}`]);
-    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9'));
+    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview'));
   });
 
   it('names the project by its reference in the project link, the panel link and the way back', async () => {
@@ -162,7 +162,7 @@ describe('TaskWorkspacePage address', () => {
     const projectLink = await screen.findByRole('link', { name: /context.project.*Cheese cellar/ });
     expect(projectLink).toHaveAttribute('href', '/portfolio/projects/PRJ-3');
     fireEvent.click(screen.getByRole('button', { name: 'portfolio:workspace.openProperties' }));
-    expect((await screen.findByTestId('task-properties')).dataset.projectLink).toBe('/portfolio/projects/PRJ-3/overview');
+    expect((await screen.findByTestId('task-properties')).dataset.projectLink).toBe('/portfolio/projects/PRJ-3');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
     await waitFor(() => expect(location()).toBe('/portfolio/projects/PRJ-3/tasks'));
   });
@@ -171,14 +171,14 @@ describe('TaskWorkspacePage address', () => {
     renderPage(['/portfolio/tasks/T-9/overview']);
     await waitFor(() => expect(screen.getAllByRole('link', { name: /Cheese cellar/ })).toHaveLength(2));
     const hrefs = screen.getAllByRole('link', { name: /Cheese cellar/ }).map((link) => link.getAttribute('href')).sort();
-    expect(hrefs).toEqual(['/portfolio/projects/PRJ-3', '/portfolio/projects/PRJ-3/summary']);
+    expect(hrefs).toEqual(['/portfolio/projects/PRJ-3', '/portfolio/projects/PRJ-3']);
   });
 
   it('keeps the uuid of a project whose number the person does not read', async () => {
     renderPage(['/portfolio/tasks/T-9/overview'], { ...TASK, project_item_number: null });
     await waitFor(() => expect(screen.getAllByRole('link', { name: /Cheese cellar/ })).toHaveLength(2));
     const hrefs = screen.getAllByRole('link', { name: /Cheese cellar/ }).map((link) => link.getAttribute('href')).sort();
-    expect(hrefs).toEqual([`/portfolio/projects/${TASK.related_object_id}`, `/portfolio/projects/${TASK.related_object_id}/summary`]);
+    expect(hrefs).toEqual([`/portfolio/projects/${TASK.related_object_id}`, `/portfolio/projects/${TASK.related_object_id}`]);
   });
 
   it('refreshes the project pages read under their reference when the task moves to another project', async () => {
@@ -228,7 +228,7 @@ describe('TaskWorkspacePage address', () => {
   it('names the parent record by its reference in the breadcrumb, whatever its family', async () => {
     const incidentTask = { ...TASK, related_object_type: 'incident', related_object_id: 'i0b1c2d3-0000-4000-8000-000000000003', related_object_name: 'INC-3 · Cellar flood', project_item_number: null };
     renderPage(['/portfolio/tasks/T-9/overview'], incidentTask);
-    expect(await screen.findByRole('link', { name: 'INC-3 · Cellar flood' })).toHaveAttribute('href', '/it/incidents/INC-3/overview');
+    expect(await screen.findByRole('link', { name: 'INC-3 · Cellar flood' })).toHaveAttribute('href', '/it/incidents/INC-3');
   });
 
   // A task names a line of either nature `spend_item`: the breadcrumb says Budget for a CAPEX line too.
@@ -238,7 +238,7 @@ describe('TaskWorkspacePage address', () => {
     renderPage(['/portfolio/tasks/T-9/overview'], lineTask, {
       [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
     });
-    expect(await screen.findByRole('link', { name: 'portfolio:context.spend_item · BL-8 · Cheese wax' })).toHaveAttribute('href', '/ops/budget/BL-8/overview');
+    expect(await screen.findByRole('link', { name: 'portfolio:context.spend_item · BL-8 · Cheese wax' })).toHaveAttribute('href', '/ops/budget/BL-8');
   });
 
   it('reads no origin in `capexItemId`, a key of before: the way back is the tasks list', async () => {
@@ -247,7 +247,7 @@ describe('TaskWorkspacePage address', () => {
     renderPage(['/portfolio/tasks/T-9/overview?capexItemId=BL-8&originTab=budget'], lineTask, {
       [`/budget-lines/${lineId}`]: { id: lineId, item_number: 8, product_name: 'Cheese wax', nature: 'capex' },
     });
-    expect(await screen.findByRole('link', { name: 'portfolio:context.spend_item · BL-8 · Cheese wax' })).toHaveAttribute('href', '/ops/budget/BL-8/overview');
+    expect(await screen.findByRole('link', { name: 'portfolio:context.spend_item · BL-8 · Cheese wax' })).toHaveAttribute('href', '/ops/budget/BL-8');
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
     await waitFor(() => expect(location()).toMatch(/^\/portfolio\/tasks(\?|$)/));
   });

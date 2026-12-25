@@ -6,7 +6,7 @@ Bienvenue dans le manuel utilisateur Kadratis. Cette documentation couvre toutes
 
 Kadratis aide les équipes IT et finance à gérer leur cartographie technologique, leurs budgets et leurs opérations. Utilisez le menu de navigation pour explorer les différents modules.
 
-Kadratis se souvient du dernier onglet sur lequel vous avez cliqué, pour chaque type de fiche : après **Relations** sur une application, la prochaine application que vous ouvrez depuis une liste ou un lien dans Kadratis s'ouvre sur **Relations**, et les projets gardent leur propre onglet. Un lien partagé, ou un lien dans un e-mail ou une réponse de Kad, s'ouvre sur l'onglet qu'il indique, ou sur l'onglet principal (**Vue d'ensemble** sur la plupart des fiches), pour que tout le monde voie la même page. Le dernier onglet est mémorisé dans votre navigateur, par utilisateur et par espace de travail : un autre ordinateur a le sien.
+Votre navigateur retient le dernier onglet sur lequel vous avez cliqué, pour chaque type de fiche : après **Relations** sur une application, la prochaine application que vous ouvrez depuis une liste ou un lien dans Kadratis s'ouvre sur **Relations**, et les projets gardent leur propre onglet. Un lien partagé, ou un lien dans un e-mail ou une réponse de Kad, s'ouvre sur l'onglet qu'il indique, ou sur l'onglet principal (**Vue d'ensemble** sur la plupart des fiches), pour que tout le monde voie la même page.
 
 Si vous souhaitez le chemin le plus court vers la productivité, commencez par les guides de prise en main rapide avant de vous plonger dans les pages de référence complètes.
 
