@@ -2536,6 +2536,7 @@
         "tested": "Testé, pas encore activé",
         "testedOther": "Testé. Déconnectez Microsoft Entra ID pour l'activer",
         "on": "Activé : les personnes peuvent se connecter avec {{name}}",
+        "onFailed": "Activé, mais le dernier test a échoué",
         "closed": "Connexion fermée jusqu'à la réussite d'un test des paramètres modifiés",
         "failed": "Le dernier test a échoué"
       },

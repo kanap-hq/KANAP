@@ -2536,6 +2536,7 @@
         "tested": "Getestet, nicht eingeschaltet",
         "testedOther": "Getestet. Trennen Sie Microsoft Entra ID, um es einzuschalten",
         "on": "Eingeschaltet: Personen können sich mit {{name}} anmelden",
+        "onFailed": "Eingeschaltet, aber der letzte Test ist fehlgeschlagen",
         "closed": "Anmeldung geschlossen, bis die geänderten Einstellungen einen Test bestehen",
         "failed": "Der letzte Test ist fehlgeschlagen"
       },

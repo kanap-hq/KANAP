@@ -8464,7 +8464,8 @@
         "kind": "code",
         "values": [
           "entra",
-          "local"
+          "local",
+          "oidc"
         ]
       },
       "external_subject": {
@@ -9697,6 +9698,7 @@
     "technology_support_contacts",
     "technology_versions",
     "technology_vulnerabilities",
+    "tenant_oidc_settings",
     "tenants",
     "tenants_admin",
     "tenants_plan",
@@ -10005,6 +10007,7 @@
     "technology_support_contacts",
     "technology_versions",
     "technology_vulnerabilities",
+    "tenant_oidc_settings",
     "tenant_onboarding",
     "trial_discovery_calls",
     "trial_mails",

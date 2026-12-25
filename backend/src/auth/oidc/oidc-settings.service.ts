@@ -189,7 +189,7 @@ export class OidcSettingsService {
       recordId: tenantId,
       action: before ? 'update' : 'create',
       before: before ? this.shown(before) : null,
-      after: { ...this.shown(next as TenantOidcSettings), ...(secret ? { client_secret_replaced: true } : {}) },
+      after: { ...this.shown(next as TenantOidcSettings), ...(secret && before ? { client_secret_replaced: true } : {}) },
       userId: actorId,
     });
     if (toTest && active && workspace.sso_enabled) await this.openSignIn(manager, tenantId, actorId, false);

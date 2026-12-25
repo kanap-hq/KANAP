@@ -17,9 +17,9 @@ Un espace de travail a un seul fournisseur à la fois : OpenID Connect ou [Micro
 
 Il vous faut :
 
-- **Des droits dans Kadratis** : Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données. Le rôle Administrateur avec l'accès à toutes les données les a.
+- **Des droits dans Kadratis** : Organisation et Utilisateurs au niveau Administrateur, et l'accès à toutes les données. Le rôle Administrateur avec l'accès à toutes les données les a.
 - **Un mot de passe sur un compte administrateur**, pour entrer si le serveur ne répond plus.
-- **Un compte administrateur dans Keycloak**, sur le realm qui contient vos utilisateurs, et un compte ordinaire de ce realm pour le test.
+- **Un compte administrateur dans Keycloak**, sur le realm qui contient vos utilisateurs, et deux comptes de ce realm : le vôtre pour le test, et un compte ordinaire pour vérifier le résultat. L'[étape 3](#keycloak-accounts) les crée.
 - **HTTPS** sur Kadratis et sur votre serveur, avec des certificats valides.
 - **Un accès réseau** de Kadratis à votre serveur, et des navigateurs de vos utilisateurs à votre serveur, à la même adresse.
 - **Des horloges à l'heure** des deux côtés. Kadratis accepte un écart de 60 secondes.
@@ -104,7 +104,7 @@ Laissez les autres paramètres du client tels quels.
 1. Ouvrez **Users** et choisissez un compte.
 2. Vérifiez que **Email** est rempli et que **Email verified** est sur **On**. Cliquez sur **Save** après un changement.
 
-Pour créer un compte de test, ouvrez **Users**, ajoutez un utilisateur avec un **Username**, un **Email** et **Email verified** sur **On**, puis cliquez sur **Create**. Dans son onglet **Credentials**, cliquez sur **Set password**.
+Pour créer un compte de test, ouvrez **Users**, cliquez sur **Create new user**, mettez **Email verified** sur **On**, saisissez un **Username**, un **Email**, un **First name** et un **Last name**, puis cliquez sur **Create**. Dans son onglet **Credentials**, cliquez sur **Set password**, désactivez **Temporary**, puis enregistrez. Sans prénom, nom et mot de passe durable, Keycloak les demande à la personne à sa première connexion.
 
 Quand vos comptes viennent d'un annuaire LDAP ou d'Active Directory, Keycloak considère leurs adresses comme non vérifiées, sauf indication contraire. Ouvrez **User federation**, votre fournisseur, **Advanced settings**, et activez **Trust Email**. Vérifiez ensuite **Email verified** sur l'un des comptes.
 
@@ -127,7 +127,7 @@ Revenez dans **Administration → Authentification**, à la carte **OpenID Conne
 Le test est une vraie connexion avec votre propre compte sur le serveur. Il ne crée aucun compte, ne relie rien et laisse votre session Kadratis telle quelle.
 
 1. Cliquez sur **Enregistrer et tester**. Pour des paramètres déjà enregistrés, le bouton s'appelle **Tester**.
-2. Connectez-vous sur la page de votre serveur. Si vous y avez déjà une session, vous revenez aussitôt.
+2. Connectez-vous sur la page de votre serveur. Si vous y avez déjà une session, vous revenez aussitôt. Pour tester avec un autre compte, déconnectez-vous d'abord du serveur.
 3. Vous revenez à la carte, avec le résultat.
 
 Quand le test réussit, la carte affiche **Le test a réussi. Vous pouvez activer cette connexion.** En dessous, **Champs reçus** montre ce que votre serveur a envoyé à votre sujet. Vérifiez que l'adresse e-mail est la bonne.
@@ -142,7 +142,7 @@ Vous avez 10 minutes pour vous connecter, dans le navigateur qui a lancé le tes
 2. Si aucun administrateur n'a de mot de passe, Kadratis demande une confirmation. Annulez, et définissez d'abord un mot de passe pour un administrateur, avec **Mot de passe oublié** sur la page de connexion.
 3. La carte affiche **Activé : les personnes peuvent se connecter avec Keycloak**. Le bouton est maintenant sur la page de connexion.
 
-Vérifiez-le dans une fenêtre privée : ouvrez l'adresse de l'espace de travail, cliquez sur le bouton et connectez-vous avec un compte ordinaire.
+Vérifiez-le dans une fenêtre privée : ouvrez l'adresse de l'espace de travail, cliquez sur le bouton et connectez-vous avec un compte ordinaire. Une personne sans rôle dans Kadratis voit **Accès en attente** : la connexion fonctionne, et la personne attend un rôle. Voir [Ce que deviennent les comptes](#accounts).
 
 ## Ce que deviennent les comptes { #accounts }
 
@@ -174,7 +174,7 @@ Chaque changement figure dans l'historique de la page et dans le [Journal d'audi
 
 ## Déconnecter { #disconnect }
 
-**Déconnecter** retire le bouton de la page de connexion et supprime les paramètres avec leur secret. Chaque compte relié devient un compte local et garde le mot de passe qu'il a. Avant cela, une confirmation indique combien de comptes ont un mot de passe et combien n'en ont pas. Voir [Déconnexion](../authentication.md#deconnexion).
+**Déconnecter** retire le bouton de la page de connexion et supprime les paramètres avec leur secret. Chaque compte relié devient un compte local et garde le mot de passe qu'il a. Avant cela, une confirmation indique combien de comptes ont un mot de passe et combien n'en ont pas. Les personnes qui n'ont que le rôle **Contact** ne sont pas comptées : elles n'ont aucun accès. Voir [Déconnexion](../authentication.md#deconnexion).
 
 Si vous connectez de nouveau un serveur plus tard, saisissez les paramètres de nouveau. Les comptes sont alors reliés comme décrit dans [Ce que deviennent les comptes](#accounts).
 

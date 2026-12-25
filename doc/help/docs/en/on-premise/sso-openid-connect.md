@@ -17,9 +17,9 @@ A workspace has one provider at a time: OpenID Connect or [Microsoft Entra ID](.
 
 You need:
 
-- **Rights in Kadratis**: Organization at Admin level, `users:admin` and access to all data. The Administrator role with access to all data has them.
+- **Rights in Kadratis**: Organization and Users at Admin level, and access to all data. The Administrator role with access to all data has them.
 - **A password on one administrator account**, to get in if the server stops answering.
-- **An administrator account in Keycloak**, on the realm that holds your people, and an ordinary account in that realm for the test.
+- **An administrator account in Keycloak**, on the realm that holds your people, and two accounts in that realm: yours for the test, and an ordinary one to check the result. [Step 3](#keycloak-accounts) creates them.
 - **HTTPS** on Kadratis and on your server, with valid certificates.
 - **A network path** from Kadratis to your server, and from the browsers of your people to your server, at the same address.
 - **Clocks on time** on both sides. Kadratis accepts a difference of 60 seconds.
@@ -104,7 +104,7 @@ Kadratis recognizes a person by their email address at the first sign-in. Each a
 1. Open **Users** and choose an account.
 2. Check that **Email** is filled in and that **Email verified** is **On**. Click **Save** after a change.
 
-To create a test account, open **Users**, add a user with a **Username**, an **Email** and **Email verified** set to **On**, then click **Create**. On its **Credentials** tab, click **Set password**.
+To create a test account, open **Users**, click **Create new user**, set **Email verified** to **On**, enter a **Username**, an **Email**, a **First name** and a **Last name**, then click **Create**. On its **Credentials** tab, click **Set password**, turn **Temporary** off, then save. Without a first name, a last name and a lasting password, Keycloak asks the person for them at the first sign-in.
 
 When your accounts come from an LDAP directory or Active Directory, Keycloak treats their addresses as not verified unless you say otherwise. Open **User federation**, your provider, **Advanced settings**, and turn **Trust Email** on. Then check **Email verified** on one of the accounts.
 
@@ -127,7 +127,7 @@ Go back to **Administration → Authentication**, to the **OpenID Connect** card
 The test is a real sign-in with your own account on the server. It creates no account, links nothing and leaves your Kadratis session as it is.
 
 1. Click **Save and test**. On settings already saved, the button says **Test**.
-2. Sign in on the page of your server. If you already have a session there, you come back at once.
+2. Sign in on the page of your server. If you already have a session there, you come back at once. To test with another account, sign out of the server first.
 3. You return to the card, with the result.
 
 When the test passes, the card says **The test passed. You can turn this sign-in on.** Below, **Fields received** shows what your server sent about you. Check that the email address is the right one.
@@ -142,7 +142,7 @@ You have 10 minutes to sign in, in the browser that started the test.
 2. If no administrator has a password, Kadratis asks for a confirmation. Cancel, and set a password for one administrator first, with **Forgot password** on the sign-in page.
 3. The card says **On: people can sign in with Keycloak**. The button is now on the sign-in page.
 
-Check it in a private window: open the address of the workspace, click the button and sign in with an ordinary account.
+Check it in a private window: open the address of the workspace, click the button and sign in with an ordinary account. A person without a role in Kadratis sees **Access pending**: the sign-in works, and the person waits for a role. See [What happens to the accounts](#accounts).
 
 ## What happens to the accounts { #accounts }
 
@@ -174,7 +174,7 @@ Every change appears in the page's history and in the [Audit log](../audit-log.m
 
 ## Disconnect { #disconnect }
 
-**Disconnect** removes the button from the sign-in page and deletes the settings with their secret. Every linked account becomes a local account and keeps the password it has. Before that, a confirmation says how many accounts have a password and how many have none. See [Disconnecting](../authentication.md#disconnecting).
+**Disconnect** removes the button from the sign-in page and deletes the settings with their secret. Every linked account becomes a local account and keeps the password it has. Before that, a confirmation says how many accounts have a password and how many have none. People without a role other than **Contact** are not counted: they have no access. See [Disconnecting](../authentication.md#disconnecting).
 
 If you connect a server again later, enter the settings again. The accounts are then linked again as described in [What happens to the accounts](#accounts).
 

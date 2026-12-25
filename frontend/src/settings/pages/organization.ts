@@ -125,7 +125,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:auth.application.title',
       'admin:auth.application.clientId',
       'admin:auth.oidc.title',
-      'admin:auth.oidc.issuer',
+      'admin:auth.actions.testSignIn',
     ],
     installationSettingKeys: ['admin:auth.application.title', 'admin:auth.application.clientId'],
     open: organizationReader,

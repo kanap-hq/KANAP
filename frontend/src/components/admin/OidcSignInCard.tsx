@@ -326,7 +326,9 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
   const name = saved?.display_name ?? '';
   const status: ConnectionStatus | undefined = busy === 'test' || dirty ? undefined
     : !saved ? { tone: 'neutral', text: t('auth.oidc.status.notSetUp') }
-      : state.sign_in_open ? { tone: 'success', text: t('auth.oidc.status.on', { name }) }
+      : state.sign_in_open ? (failed
+        ? { tone: 'danger', text: t('auth.oidc.status.onFailed') }
+        : { tone: 'success', text: t('auth.oidc.status.on', { name }) })
         : state.active ? { tone: 'danger', text: t('auth.oidc.status.closed') }
           : state.tested ? { tone: 'neutral', text: t(microsoftConnected ? 'auth.oidc.status.testedOther' : 'auth.oidc.status.tested') }
             : failed ? { tone: 'danger', text: t('auth.oidc.status.failed') }

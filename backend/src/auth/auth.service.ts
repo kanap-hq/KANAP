@@ -384,6 +384,18 @@ export class AuthService {
     return token;
   }
 
+  /**
+   * Whether an account whose main role is Contact was given another role: a person created at a
+   * first single sign-on is a Contact, and the roles given afterwards come beside that one.
+   */
+  private async holdsAnotherRole(user: { id: string; tenant_id: string; role_id: string | null }, manager = this.passwordResetTokenRepo.manager): Promise<boolean> {
+    const rows = await manager.query(
+      `SELECT 1 FROM user_roles WHERE tenant_id = $1 AND user_id = $2 AND role_id <> $3 LIMIT 1`,
+      [user.tenant_id, user.id, user.role_id],
+    );
+    return rows.length > 0;
+  }
+
   /** Sets the password of the account a reset link names and closes its sessions; returns the account. */
   async resetPasswordWithToken(token: string, nextPassword: string, opts?: { manager?: import('typeorm').EntityManager }): Promise<{ id: string; email: string }> {
     const secret = getPasswordResetSecret();
@@ -423,7 +435,7 @@ export class AuthService {
       throw new BadRequestException('user cannot reset password');
     }
     const roleName = (user.role?.role_name ?? '').toLowerCase();
-    const isContactRole = roleName === 'contact';
+    const isContactRole = roleName === 'contact' && !(await this.holdsAnotherRole(user, opts?.manager));
     // Accounts managed by an external identity provider (Entra) never hold a local
     // password; letting them set one would create a second, unmanaged sign-in path.
     const isExternallyManaged = !!user.external_auth_provider;

@@ -2536,6 +2536,7 @@
         "tested": "Tested, not turned on",
         "testedOther": "Tested. Disconnect Microsoft Entra ID to turn it on",
         "on": "On: people can sign in with {{name}}",
+        "onFailed": "On, but the last test failed",
         "closed": "Sign-in closed until the changed settings pass a test",
         "failed": "The last test failed"
       },

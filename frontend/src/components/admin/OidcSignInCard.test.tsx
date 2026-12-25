@@ -158,6 +158,12 @@ describe('OidcSignInCard', () => {
     expect(onDisconnect).toHaveBeenCalled();
   });
 
+  it('does not say all is well while the last test failed', async () => {
+    show({ ...ON, last_test: { ok: false, code: 'oidc_redirect_refused', detail: null, at: '2026-12-24T11:00:00Z' } });
+    expect(await screen.findByText('auth.oidc.status.onFailed')).toBeTruthy();
+    expect(screen.queryByText('auth.oidc.status.on')).toBeNull();
+  });
+
   it('says the sign-in is closed after a change of its settings', async () => {
     show({ ...ON, tested: false, sign_in_open: false, last_test: null });
     expect(await screen.findByText('auth.oidc.status.closed')).toBeTruthy();

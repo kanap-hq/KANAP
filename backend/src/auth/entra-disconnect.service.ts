@@ -12,7 +12,7 @@ export const LOCAL_PASSWORD_MIN_LENGTH = 8;
 
 /**
  * What removing the workspace's sign-in connection does to its accounts, for the confirmation:
- * among the linked accounts that may sign in with a password (enabled or invited, main role other
+ * among the linked accounts that may sign in with a password (enabled or invited, a role other
  * than Contact), how many keep a password and how many have none and set one with "Forgot
  * password". The administrator who disconnects counts with those who keep one: without a password,
  * they set it in the same confirmation (`password_required`).
@@ -49,7 +49,10 @@ export class EntraDisconnectService {
          SELECT u.id = $2::uuid AS is_actor,
                 ${LINKED} AS linked,
                 COALESCE(u.password_hash, '') <> '' AS has_password,
-                u.status IN ('enabled', 'invited') AND lower(trim(COALESCE(r.role_name, ''))) <> 'contact' AS can_sign_in
+                u.status IN ('enabled', 'invited') AND (
+                  lower(trim(COALESCE(r.role_name, ''))) <> 'contact'
+                  OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND ur.role_id <> u.role_id)
+                ) AS can_sign_in
            FROM users u
            LEFT JOIN roles r ON r.tenant_id = u.tenant_id AND r.id = u.role_id
           WHERE u.tenant_id = $1 AND (${LINKED} OR u.id = $2::uuid)

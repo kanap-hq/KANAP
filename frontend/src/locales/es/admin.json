@@ -2536,6 +2536,7 @@
         "tested": "Probado, sin activar",
         "testedOther": "Probado. Desconecte Microsoft Entra ID para activarlo",
         "on": "Activado: las personas pueden iniciar sesión con {{name}}",
+        "onFailed": "Activado, pero la última prueba falló",
         "closed": "Inicio de sesión cerrado hasta que los parámetros modificados superen una prueba",
         "failed": "La última prueba falló"
       },

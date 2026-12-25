@@ -17,9 +17,9 @@ Ein Arbeitsbereich hat jeweils einen Anbieter: OpenID Connect oder [Microsoft En
 
 Sie brauchen:
 
-- **Rechte in Kadratis**: Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten. Die Administratorrolle mit Zugriff auf alle Daten hat sie.
+- **Rechte in Kadratis**: Organisation und Benutzer auf der Stufe Administrator sowie Zugriff auf alle Daten. Die Administratorrolle mit Zugriff auf alle Daten hat sie.
 - **Ein Passwort auf einem Administratorkonto**, um hineinzukommen, wenn der Server nicht mehr antwortet.
-- **Ein Administratorkonto in Keycloak** für den Realm mit Ihren Benutzern, und ein gewöhnliches Konto in diesem Realm für den Test.
+- **Ein Administratorkonto in Keycloak** für den Realm mit Ihren Benutzern, und zwei Konten in diesem Realm: Ihres für den Test und ein gewöhnliches, um das Ergebnis zu prüfen. [Schritt 3](#keycloak-accounts) legt sie an.
 - **HTTPS** bei Kadratis und bei Ihrem Server, mit gültigen Zertifikaten.
 - **Einen Netzwerkzugang** von Kadratis zu Ihrem Server und von den Browsern Ihrer Benutzer zu Ihrem Server, unter derselben Adresse.
 - **Richtig gehende Uhren** auf beiden Seiten. Kadratis akzeptiert eine Abweichung von 60 Sekunden.
@@ -104,7 +104,7 @@ Bei der ersten Anmeldung erkennt Kadratis eine Person an ihrer E-Mail-Adresse. J
 1. Öffnen Sie **Users** und wählen Sie ein Konto.
 2. Prüfen Sie, dass **Email** ausgefüllt ist und **Email verified** auf **On** steht. Klicken Sie nach einer Änderung auf **Save**.
 
-Um ein Testkonto anzulegen, öffnen Sie **Users**, fügen einen Benutzer mit **Username**, **Email** und **Email verified** auf **On** hinzu und klicken auf **Create**. Klicken Sie auf seinem Tab **Credentials** auf **Set password**.
+Um ein Testkonto anzulegen, öffnen Sie **Users**, klicken auf **Create new user**, stellen **Email verified** auf **On**, geben **Username**, **Email**, **First name** und **Last name** ein und klicken auf **Create**. Klicken Sie auf seinem Tab **Credentials** auf **Set password**, schalten Sie **Temporary** aus und speichern Sie. Ohne Vornamen, Nachnamen und dauerhaftes Passwort fragt Keycloak die Person bei der ersten Anmeldung danach.
 
 Kommen Ihre Konten aus einem LDAP-Verzeichnis oder Active Directory, behandelt Keycloak ihre Adressen als nicht bestätigt, solange Sie nichts anderes festlegen. Öffnen Sie **User federation**, Ihren Anbieter, **Advanced settings**, und schalten Sie **Trust Email** ein. Prüfen Sie danach **Email verified** an einem der Konten.
 
@@ -127,7 +127,7 @@ Gehen Sie zurück zu **Administration → Authentifizierung**, zur Karte **OpenI
 Der Test ist eine echte Anmeldung mit Ihrem eigenen Konto auf dem Server. Er legt kein Konto an, verknüpft nichts und lässt Ihre Kadratis-Sitzung unverändert.
 
 1. Klicken Sie auf **Speichern und testen**. Bei bereits gespeicherten Einstellungen heißt die Schaltfläche **Testen**.
-2. Melden Sie sich auf der Seite Ihres Servers an. Haben Sie dort schon eine Sitzung, kommen Sie sofort zurück.
+2. Melden Sie sich auf der Seite Ihres Servers an. Haben Sie dort schon eine Sitzung, kommen Sie sofort zurück. Um mit einem anderen Konto zu testen, melden Sie sich zuerst vom Server ab.
 3. Sie kehren mit dem Ergebnis zur Karte zurück.
 
 Ist der Test erfolgreich, zeigt die Karte **Der Test war erfolgreich. Sie können diese Anmeldung einschalten.** Darunter zeigt **Empfangene Felder**, was Ihr Server über Sie gesendet hat. Prüfen Sie, dass die E-Mail-Adresse die richtige ist.
@@ -142,7 +142,7 @@ Sie haben 10 Minuten Zeit für die Anmeldung, in dem Browser, der den Test gesta
 2. Hat kein Administrator ein Passwort, verlangt Kadratis eine Bestätigung. Brechen Sie ab und legen Sie zuerst ein Passwort für einen Administrator fest, mit **Passwort vergessen** auf der Anmeldeseite.
 3. Die Karte zeigt **Eingeschaltet: Personen können sich mit Keycloak anmelden**. Die Schaltfläche steht jetzt auf der Anmeldeseite.
 
-Prüfen Sie es in einem privaten Fenster: Öffnen Sie die Adresse des Arbeitsbereichs, klicken Sie auf die Schaltfläche und melden Sie sich mit einem gewöhnlichen Konto an.
+Prüfen Sie es in einem privaten Fenster: Öffnen Sie die Adresse des Arbeitsbereichs, klicken Sie auf die Schaltfläche und melden Sie sich mit einem gewöhnlichen Konto an. Eine Person ohne Rolle in Kadratis sieht **Zugriff ausstehend**: Die Anmeldung funktioniert, und die Person wartet auf eine Rolle. Siehe [Was mit den Konten geschieht](#accounts).
 
 ## Was mit den Konten geschieht { #accounts }
 
@@ -174,7 +174,7 @@ Jede Änderung erscheint im Verlauf der Seite und im [Audit-Protokoll](../audit-
 
 ## Trennen { #disconnect }
 
-**Trennen** entfernt die Schaltfläche von der Anmeldeseite und löscht die Einstellungen samt Geheimnis. Jedes verknüpfte Konto wird zu einem lokalen Konto und behält das Passwort, das es hat. Vorher nennt eine Bestätigung, wie viele Konten ein Passwort haben und wie viele keines. Siehe [Verbindung trennen](../authentication.md#verbindung-trennen).
+**Trennen** entfernt die Schaltfläche von der Anmeldeseite und löscht die Einstellungen samt Geheimnis. Jedes verknüpfte Konto wird zu einem lokalen Konto und behält das Passwort, das es hat. Vorher nennt eine Bestätigung, wie viele Konten ein Passwort haben und wie viele keines. Personen, die nur die Rolle **Kontakt** haben, werden nicht gezählt: Sie haben keinen Zugriff. Siehe [Verbindung trennen](../authentication.md#verbindung-trennen).
 
 Verbinden Sie später wieder einen Server, geben Sie die Einstellungen erneut ein. Die Konten werden dann wieder verknüpft, wie unter [Was mit den Konten geschieht](#accounts) beschrieben.
 

@@ -17,9 +17,9 @@ Un espacio de trabajo tiene un solo proveedor a la vez: OpenID Connect o [Micros
 
 Necesita:
 
-- **Derechos en Kadratis**: Organización en el nivel Administrador, `users:admin` y acceso a todos los datos. El rol Administrador con acceso a todos los datos los tiene.
+- **Derechos en Kadratis**: Organización y Usuarios en el nivel Administrador, y acceso a todos los datos. El rol Administrador con acceso a todos los datos los tiene.
 - **Una contraseña en una cuenta de administrador**, para entrar si el servidor deja de responder.
-- **Una cuenta de administrador en Keycloak**, en el realm que contiene a sus usuarios, y una cuenta corriente de ese realm para la prueba.
+- **Una cuenta de administrador en Keycloak**, en el realm que contiene a sus usuarios, y dos cuentas de ese realm: la suya para la prueba y una corriente para comprobar el resultado. El [paso 3](#keycloak-accounts) las crea.
 - **HTTPS** en Kadratis y en su servidor, con certificados válidos.
 - **Acceso de red** de Kadratis a su servidor, y de los navegadores de sus usuarios a su servidor, en la misma dirección.
 - **Relojes en hora** en ambos lados. Kadratis acepta una diferencia de 60 segundos.
@@ -104,7 +104,7 @@ En el primer inicio de sesión, Kadratis reconoce a una persona por su direcció
 1. Abra **Users** y elija una cuenta.
 2. Compruebe que **Email** está relleno y que **Email verified** está en **On**. Haga clic en **Save** después de un cambio.
 
-Para crear una cuenta de prueba, abra **Users**, añada un usuario con un **Username**, un **Email** y **Email verified** en **On**, y haga clic en **Create**. En su pestaña **Credentials**, haga clic en **Set password**.
+Para crear una cuenta de prueba, abra **Users**, haga clic en **Create new user**, ponga **Email verified** en **On**, introduzca un **Username**, un **Email**, un **First name** y un **Last name**, y haga clic en **Create**. En su pestaña **Credentials**, haga clic en **Set password**, desactive **Temporary** y guarde. Sin nombre, apellidos y contraseña duradera, Keycloak se los pide a la persona en el primer inicio de sesión.
 
 Cuando sus cuentas vienen de un directorio LDAP o de Active Directory, Keycloak trata sus direcciones como no verificadas, salvo que indique lo contrario. Abra **User federation**, su proveedor, **Advanced settings**, y active **Trust Email**. Compruebe después **Email verified** en una de las cuentas.
 
@@ -127,7 +127,7 @@ Vuelva a **Administración → Autenticación**, a la tarjeta **OpenID Connect**
 La prueba es un inicio de sesión real con su propia cuenta en el servidor. No crea ninguna cuenta, no vincula nada y deja su sesión de Kadratis como está.
 
 1. Haga clic en **Guardar y probar**. Con parámetros ya guardados, el botón se llama **Probar**.
-2. Inicie sesión en la página de su servidor. Si ya tiene una sesión allí, vuelve de inmediato.
+2. Inicie sesión en la página de su servidor. Si ya tiene una sesión allí, vuelve de inmediato. Para probar con otra cuenta, cierre antes la sesión en el servidor.
 3. Vuelve a la tarjeta, con el resultado.
 
 Cuando la prueba sale bien, la tarjeta muestra **La prueba se ha superado. Puede activar este inicio de sesión.** Debajo, **Campos recibidos** muestra lo que su servidor ha enviado sobre usted. Compruebe que la dirección de correo es la correcta.
@@ -142,7 +142,7 @@ Tiene 10 minutos para iniciar sesión, en el navegador que lanzó la prueba.
 2. Si ningún administrador tiene contraseña, Kadratis pide una confirmación. Cancele y defina primero una contraseña para un administrador, con **Contraseña olvidada** en la página de inicio de sesión.
 3. La tarjeta muestra **Activado: las personas pueden iniciar sesión con Keycloak**. El botón está ahora en la página de inicio de sesión.
 
-Compruébelo en una ventana privada: abra la dirección del espacio de trabajo, haga clic en el botón e inicie sesión con una cuenta corriente.
+Compruébelo en una ventana privada: abra la dirección del espacio de trabajo, haga clic en el botón e inicie sesión con una cuenta corriente. Una persona sin rol en Kadratis ve **Acceso pendiente**: el inicio de sesión funciona y la persona espera un rol. Consulte [Qué ocurre con las cuentas](#accounts).
 
 ## Qué ocurre con las cuentas { #accounts }
 
@@ -174,7 +174,7 @@ Cada cambio aparece en el historial de la página y en el [Registro de auditorí
 
 ## Desconectar { #disconnect }
 
-**Desconectar** quita el botón de la página de inicio de sesión y elimina los parámetros con su secreto. Cada cuenta vinculada pasa a ser una cuenta local y conserva la contraseña que tiene. Antes, una confirmación indica cuántas cuentas tienen contraseña y cuántas no. Consulte [Desconexión](../authentication.md#desconexion).
+**Desconectar** quita el botón de la página de inicio de sesión y elimina los parámetros con su secreto. Cada cuenta vinculada pasa a ser una cuenta local y conserva la contraseña que tiene. Antes, una confirmación indica cuántas cuentas tienen contraseña y cuántas no. Las personas que solo tienen el rol **Contacto** no se cuentan: no tienen acceso. Consulte [Desconexión](../authentication.md#desconexion).
 
 Si más adelante vuelve a conectar un servidor, introduzca los parámetros de nuevo. Las cuentas se vinculan entonces otra vez como se describe en [Qué ocurre con las cuentas](#accounts).
 

@@ -4373,15 +4373,15 @@
           }
         },
         {
-          "key": "admin:auth.oidc.issuer",
+          "key": "admin:auth.actions.testSignIn",
           "installation": false,
           "open": null,
           "change": null,
           "label": {
-            "en": "Server address",
-            "fr": "Adresse du serveur",
-            "de": "Serveradresse",
-            "es": "Dirección del servidor"
+            "en": "Test sign-in",
+            "fr": "Tester la connexion",
+            "de": "Anmeldung testen",
+            "es": "Probar inicio de sesión"
           }
         }
       ]

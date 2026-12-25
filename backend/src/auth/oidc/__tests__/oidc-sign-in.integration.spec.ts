@@ -465,11 +465,23 @@ test('one provider per workspace, and the disconnect', async () => {
   assert.equal((await call(w, 'POST', '/auth/entra/setup/start', { token: w.token })).body.code, 'SSO_OTHER_PROVIDER');
 
   const held = await signIn(w);
-  assert.deepEqual((await call(w, 'GET', '/admin/auth/settings', { token: w.token })).body.disconnect, { keep_password: 0, need_password: 0, password_required: false });
+  assert.deepEqual((await call(w, 'GET', '/admin/auth/settings', { token: w.token })).body.disconnect, { keep_password: 0, need_password: 0, password_required: false }, 'a Contact has no access to keep');
+  // The role given after a first sign-in comes beside Contact: this person sets a password then.
+  const alice = await account(w, 'alice@example.test');
+  await inTenant(w.id, (manager) => manager.query(
+    `INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary) SELECT $1, $2, id, false FROM roles WHERE tenant_id = $1 AND role_name = 'Settings reader'`, [w.id, alice.id]));
+  assert.equal((await call(w, 'GET', '/admin/auth/settings', { token: w.token })).body.disconnect.need_password, 1);
   const done = await call(w, 'POST', '/admin/auth/disconnect', { token: w.token, body: {} });
   assert.deepEqual(done.body, { ok: true, accounts_made_local: 1 });
   assert.equal((await state(w)).settings, null, 'the settings and their secret are erased');
   assert.equal((await account(w, 'alice@example.test')).provider, null);
+  const auth = app.get(AuthService, { strict: false });
+  await inTenant(w.id, async (manager) => {
+    const user = { id: alice.id, email: 'alice@example.test', tenant_id: w.id };
+    const token = await auth.createPasswordResetToken(user, manager);
+    await auth.resetPasswordWithToken(token, PASSWORD, { manager });
+  });
+  assert.ok((await account(w, 'alice@example.test')).password_hash);
   assert.equal((await session(w, held)).body.message, 'SSO_SIGN_IN_NOT_SET_UP');
 });
 
@@ -489,6 +501,18 @@ test('rights and isolation', async () => {
   assert.deepEqual(seen.map((row: any) => row.tenant_id), [w.id], 'the database shows a workspace its own settings only');
   await assert.rejects(inTenant(w.id, (manager) => manager.query(
     `INSERT INTO tenant_oidc_settings (tenant_id, display_name, issuer, client_id, client_secret_encrypted) VALUES ($1, 'x', 'x', 'x', 'x')`, [randomUUID()])), /row-level security/);
+});
+
+test('a workspace moved to another installation asks for its secret, then opens again', async () => {
+  const w = await connected();
+  // As scripts/tenant-import.sh leaves it.
+  await inTenant(w.id, (manager) => manager.query(`UPDATE tenant_oidc_settings SET client_secret_encrypted = '', tested_revision = NULL, last_test = NULL WHERE tenant_id = $1`, [w.id]));
+  await ds.query(`UPDATE tenants SET sso_enabled = false WHERE id = $1`, [w.id]);
+  assert.equal(refusal(await signIn(w)), 'SSO_SIGN_IN_NOT_SET_UP');
+  assert.equal((await call(w, 'POST', '/admin/auth/oidc/test', { token: w.token })).body.code, 'OIDC_SECRET_UNREADABLE');
+  await save(w);
+  assert.equal((await runTest(w)).ok, true);
+  assert.equal((await state(w)).sign_in_open, true);
 });
 
 test('the page knows when no e-mail can be sent', async () => {
