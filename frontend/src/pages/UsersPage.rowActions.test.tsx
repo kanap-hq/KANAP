@@ -65,7 +65,7 @@ function openRowMenu(row: Record<string, unknown>): string[] {
 // The users list offers only the changes the server accepts: a person with more rights than the
 // reader (`above_own_rights` on the row) is viewed, and is not selected for the bulk actions.
 describe('UsersPage row actions', () => {
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); vi.mocked(api.post).mockClear(); });
 
   it('offers every change on a person the reader may change', () => {
     const items = openRowMenu({ ...PERSON, above_own_rights: false });
@@ -78,6 +78,24 @@ describe('UsersPage row actions', () => {
       'users.actions.delete',
     ]);
     expect(grid.props!.isRowSelectable({ ...PERSON, above_own_rights: false })).toBe(true);
+  });
+
+  it.each([
+    ['enabled', ['users.actions.disable']],
+    ['disabled', ['users.actions.enable']],
+    ['invited', ['users.actions.enable', 'users.actions.disable']],
+    ['contact', ['users.actions.enable', 'users.actions.disable']],
+  ])('offers the status changes of a person who is %s', (status, expected) => {
+    const items = openRowMenu({ ...PERSON, status, above_own_rights: false });
+    expect(items.filter((item) => /\.(enable|disable)$/.test(item))).toEqual(expected);
+  });
+
+  it('disables an invited person, after a confirmation', async () => {
+    openRowMenu({ ...PERSON, status: 'invited', above_own_rights: false });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'users.actions.disable' }));
+    expect(await screen.findByText('users.messages.disableConfirm')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'users.actions.disable' }));
+    await waitFor(() => expect(vi.mocked(api.post)).toHaveBeenCalledWith('/users/u-2/disable'));
   });
 
   it('offers to unlink a person linked to Microsoft, after a confirmation', async () => {
