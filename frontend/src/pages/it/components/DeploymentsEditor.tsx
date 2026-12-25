@@ -143,7 +143,7 @@ type DeploymentsEditorProps = {
 };
 
 function assetHref(reference: string | null | undefined, id: string) {
-  return reference ? `/it/assets/${reference}/overview` : `/it/assets/${id}`;
+  return reference ? `/it/assets/${reference}` : `/it/assets/${id}`;
 }
 
 function formatDate(value: string | null | undefined, locale: string) {

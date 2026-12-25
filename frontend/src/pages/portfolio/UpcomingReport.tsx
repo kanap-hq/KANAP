@@ -27,6 +27,7 @@ import {
   getTaskStatusLabel,
 } from '../../utils/portfolioI18n';
 import { PROJECT_STATUS_COLORS, REQUEST_STATUS_COLORS, TASK_STATUS_COLORS, getDotColor } from '../../utils/statusColors';
+import { withoutDefaultTab } from '../../lib/recordTabs';
 import {
   createdBetween,
   dateInRange,
@@ -422,7 +423,7 @@ export default function UpcomingReport() {
 
   const NameCell = useCallback(
     (params: ICellRendererParams<RowCommon, string>) => (
-      <Box component="span" sx={{ cursor: 'pointer' }} onClick={() => params.data?.itemPath && navigate(params.data.itemPath)}>
+      <Box component="span" sx={{ cursor: 'pointer' }} onClick={() => params.data?.itemPath && navigate(withoutDefaultTab(params.data.itemPath))}>
         {params.value ?? ''}
       </Box>
     ),
@@ -437,7 +438,7 @@ export default function UpcomingReport() {
         <Box
           component="span"
           sx={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          onClick={() => navigate(project.itemPath)}
+          onClick={() => navigate(withoutDefaultTab(project.itemPath))}
         >
           <Box component="span" sx={MONO_CELL_STYLE}>
             {project.ref}

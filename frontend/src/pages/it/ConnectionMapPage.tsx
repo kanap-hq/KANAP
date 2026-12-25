@@ -667,7 +667,7 @@ export default function ConnectionMapPage() {
       )}
       {missingFocus && !focus.isFetching && (
         <Alert severity="info" sx={{ mb: 2 }} action={focus.data?.connection_reference ? (
-          <Button size="small" color="inherit" onClick={() => navigate(`/it/connections/${focus.data!.connection_reference}/overview`)}>
+          <Button size="small" color="inherit" onClick={() => navigate(`/it/connections/${focus.data!.connection_reference}`)}>
             {t('pages.connectionMap.openConnection')}
           </Button>
         ) : undefined}>
@@ -784,7 +784,7 @@ export default function ConnectionMapPage() {
                                               <Button
                                                 variant="text"
                                                 size="small"
-                                                onClick={() => navigate(`/it/applications/${app.reference || app.id}/overview`)}
+                                                onClick={() => navigate(`/it/applications/${app.reference || app.id}`)}
                                                 sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0 }}
                                               >
                                                 {app.name}
@@ -818,7 +818,7 @@ export default function ConnectionMapPage() {
                             size="small"
                             onClick={() => {
                               // The cluster sections stand at the top of the Operations tab.
-                              navigate(`/it/assets/${summary?.data?.asset_reference || selectedNode.id}/${selectedNode.kind === 'cluster' ? 'operations' : 'overview'}`);
+                              navigate(`/it/assets/${summary?.data?.asset_reference || selectedNode.id}${selectedNode.kind === 'cluster' ? '/operations' : ''}`);
                             }}
                           >
                             {selectedNode.kind === 'cluster' ? t('pages.connectionMap.viewCluster') : t('pages.connectionMap.openServer')}
@@ -858,7 +858,7 @@ export default function ConnectionMapPage() {
                       onClick={() => {
                         const connectionId = selectedLink.connectionDbId || data?.connections.find((c) => c.connection_reference === selectedLink.connectionReference)?.id;
                         const routeId = selectedLink.connectionReference || connectionId;
-                        if (routeId) navigate(`/it/connections/${routeId}/overview`);
+                        if (routeId) navigate(`/it/connections/${routeId}`);
                       }}
                     >
                       {t('pages.connectionMap.openConnection')}

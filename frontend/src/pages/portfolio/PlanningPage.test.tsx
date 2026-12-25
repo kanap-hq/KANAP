@@ -166,7 +166,7 @@ describe('Planning timeline dates', () => {
 
     // A read-only chart sends no show-editor: the container handles the double-click.
     fireEvent.doubleClick(screen.getByTestId('gantt-bar'));
-    expect(navigate).toHaveBeenCalledWith('/portfolio/projects/prj-1/summary');
+    expect(navigate).toHaveBeenCalledWith('/portfolio/projects/prj-1');
   });
 
   it('keeps dragging and opening for a contributor', async () => {
@@ -181,7 +181,7 @@ describe('Planning timeline dates', () => {
     });
 
     gantt.onShowEditor?.({ id: 'prj-1' });
-    expect(navigate).toHaveBeenCalledWith('/portfolio/projects/prj-1/summary');
+    expect(navigate).toHaveBeenCalledWith('/portfolio/projects/prj-1');
   });
 });
 

@@ -81,7 +81,7 @@ describe('ContractRenewalDecision', () => {
     const box = screen.getByTestId('contract-renewal-decision');
     expect(box).toHaveTextContent('contracts.renewal.dueBefore {"date":"30 Dec 26"}');
     expect(box).toHaveTextContent('contracts.deadlines.inDays {"count":78}');
-    expect(screen.getByRole('link', { name: 'T-142' })).toHaveAttribute('href', '/portfolio/tasks/T-142/overview');
+    expect(screen.getByRole('link', { name: 'T-142' })).toHaveAttribute('href', '/portfolio/tasks/T-142');
     expect(box).toHaveTextContent('contracts.renewal.taskFor {"name":"Thomas Berger"}');
     expect(box).toHaveTextContent('contracts.renewal.withoutDecision {"count":12,"date":"1 Jul 27"}');
     expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal');

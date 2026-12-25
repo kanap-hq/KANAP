@@ -1231,9 +1231,9 @@ export function buildWeeklyReviewEmail(params: {
   const preferencesUrl = params.appUrl + '/settings/notifications';
   // A record's page by its reference (`T-4`), by its uuid without a number, as the notification e-mails.
   const address = (prefix: string, record: WeeklyReviewRecord) => (record.itemNumber ? `${prefix}-${record.itemNumber}` : record.id);
-  const taskUrl = (task: WeeklyReviewRecord) => `${params.appUrl}/portfolio/tasks/${address('T', task)}`;
-  const projectUrl = (project: WeeklyReviewRecord) => `${params.appUrl}/portfolio/projects/${address('PRJ', project)}`;
-  const requestUrl = (request: WeeklyReviewRecord) => `${params.appUrl}/portfolio/requests/${address('REQ', request)}`;
+  const taskUrl = (task: WeeklyReviewRecord) => `${params.appUrl}/portfolio/tasks/${address('T', task)}/overview`;
+  const projectUrl = (project: WeeklyReviewRecord) => `${params.appUrl}/portfolio/projects/${address('PRJ', project)}/summary`;
+  const requestUrl = (request: WeeklyReviewRecord) => `${params.appUrl}/portfolio/requests/${address('REQ', request)}/summary`;
   const link = (url: string, label: string) =>
     `<a href="${escapeHtml(url)}" style="color:${pc};text-decoration:none;font-weight:600;">${escapeHtml(label)}</a>`;
   const projectStatus = (status: string) => statusLabel(strings, 'project', status);

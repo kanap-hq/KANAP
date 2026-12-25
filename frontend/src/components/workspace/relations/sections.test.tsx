@@ -182,8 +182,8 @@ describe('contracts by their reference (lot R4)', () => {
 
   it('opens a linked contract by CTR-n, by its uuid without a number, and shows the reference first', () => {
     const section = contractsSection({ t, rows: [row], lang: 'en' });
-    expect(section.href?.(row)).toBe('/ops/contracts/CTR-12/overview');
-    expect(section.href?.({ ...row, item_number: null })).toBe('/ops/contracts/k-1/overview');
+    expect(section.href?.(row)).toBe('/ops/contracts/CTR-12');
+    expect(section.href?.({ ...row, item_number: null })).toBe('/ops/contracts/k-1');
     const first = section.columns[0];
     expect(first.key).toBe('ref');
     render(<>{first.render(row)}</>);

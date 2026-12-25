@@ -81,7 +81,7 @@ export function companyRemovalOf(error: unknown): { removal: CompanyRemoval; cha
   return { removal: data.removal, changed: match[2] === 'CHANGED' };
 }
 
-const interfaceHref = (reference: string | null, id: string, tab = 'overview') => `/it/interfaces/${reference || id}/${tab}`;
+const interfaceHref = (reference: string | null, id: string, tab?: 'environments') => `/it/interfaces/${reference || id}${tab ? `/${tab}` : ''}`;
 
 /**
  * The kinds of item a removal may take along, in the order the window lists them. A kind joins by
@@ -215,7 +215,7 @@ export default function ApplicationCompanyRemovalDialog({
               {unlinkedConnections.map((connection) => (
                 <li key={connection.id}>
                   {connection.reference && <><RelationRef>{connection.reference}</RelationRef>{' '}</>}
-                  <Link component={RouterLink} to={`/it/connections/${connection.reference || connection.id}/overview`} underline="hover">{connection.name}</Link>
+                  <Link component={RouterLink} to={`/it/connections/${connection.reference || connection.id}`} underline="hover">{connection.name}</Link>
                 </li>
               ))}
             </Box>

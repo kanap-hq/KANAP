@@ -269,7 +269,7 @@ describe('ChatMessageList', () => {
     );
 
     const link = screen.getByRole('link', { name: 'T-115' });
-    expect(link.getAttribute('href')).toBe('/portfolio/tasks/task-115');
+    expect(link.getAttribute('href')).toBe('/portfolio/tasks/task-115/overview');
   });
 
   it('links the references cited in an assistant answer, outside code and existing links', () => {
@@ -297,22 +297,22 @@ describe('ChatMessageList', () => {
     );
 
     const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
-    expect(hrefOf('APP-36')).toBe('/it/applications/APP-36');
-    expect(hrefOf('AST-4')).toBe('/it/assets/AST-4');
-    expect(hrefOf('INT-7')).toBe('/it/interfaces/INT-7');
-    expect(hrefOf('BL-113')).toBe('/ops/budget/BL-113');
-    expect(hrefOf('INC-26')).toBe('/it/incidents/INC-26');
-    expect(hrefOf('LOC-2')).toBe('/it/locations/LOC-2');
-    expect(hrefOf('CONN-9')).toBe('/it/connections/CONN-9');
-    expect(hrefOf('T-8')).toBe('/portfolio/tasks/T-8');
-    expect(hrefOf('PRJ-5')).toBe('/portfolio/projects/PRJ-5');
-    expect(hrefOf('REQ-2')).toBe('/portfolio/requests/REQ-2');
+    expect(hrefOf('APP-36')).toBe('/it/applications/APP-36/overview');
+    expect(hrefOf('AST-4')).toBe('/it/assets/AST-4/overview');
+    expect(hrefOf('INT-7')).toBe('/it/interfaces/INT-7/overview');
+    expect(hrefOf('BL-113')).toBe('/ops/budget/BL-113/overview');
+    expect(hrefOf('INC-26')).toBe('/it/incidents/INC-26/overview');
+    expect(hrefOf('LOC-2')).toBe('/it/locations/LOC-2/overview');
+    expect(hrefOf('CONN-9')).toBe('/it/connections/CONN-9/overview');
+    expect(hrefOf('T-8')).toBe('/portfolio/tasks/T-8/overview');
+    expect(hrefOf('PRJ-5')).toBe('/portfolio/projects/PRJ-5/summary');
+    expect(hrefOf('REQ-2')).toBe('/portfolio/requests/REQ-2/summary');
     expect(hrefOf('DOC-12')).toBe('/knowledge/DOC-12');
-    expect(hrefOf('TEC-3')).toBe('/it/technologies/TEC-3');
-    expect(hrefOf('MEM-4')).toBe('/portfolio/contributors/MEM-4');
-    expect(hrefOf('T-115')).toBe('/portfolio/tasks/task-115');
+    expect(hrefOf('TEC-3')).toBe('/it/technologies/TEC-3/overview');
+    expect(hrefOf('MEM-4')).toBe('/portfolio/contributors/MEM-4/general');
+    expect(hrefOf('T-115')).toBe('/portfolio/tasks/task-115/overview');
     // CTR-n is a contract reference: it opens the contract's page (lot R4), never a contributor.
-    expect(hrefOf('CTR-5')).toBe('/ops/contracts/CTR-5');
+    expect(hrefOf('CTR-5')).toBe('/ops/contracts/CTR-5/overview');
     expect(screen.getAllByRole('link')).toHaveLength(15);
     expect(container.querySelector('code')?.textContent).toBe('APP-99');
     expect(container.querySelector('pre')?.textContent).toContain('INC-77');
@@ -330,7 +330,7 @@ describe('ChatMessageList', () => {
         onSend={() => undefined}
       />,
     );
-    expect(screen.getByRole('link', { name: 'APP-32' }).getAttribute('href')).toBe('/it/applications/APP-32');
+    expect(screen.getByRole('link', { name: 'APP-32' }).getAttribute('href')).toBe('/it/applications/APP-32/overview');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByText(/Figma and Billing/)).toBeInTheDocument();
   });
@@ -358,10 +358,10 @@ describe('ChatMessageList', () => {
     const contractLinks = screen.getAllByRole('link', { name: 'CTR-1' });
     expect(contractLinks).toHaveLength(2);
     for (const link of contractLinks) {
-      expect(link.getAttribute('href')).toBe('/ops/contracts/CTR-1');
+      expect(link.getAttribute('href')).toBe('/ops/contracts/CTR-1/overview');
     }
     expect(screen.getByRole('link', { name: 'the notes' }).getAttribute('href')).toBe('https://exemple.test/notes');
-    expect(screen.getByRole('link', { name: 'the contract' }).getAttribute('href')).toBe('/ops/contracts/CTR-9');
+    expect(screen.getByRole('link', { name: 'the contract' }).getAttribute('href')).toBe('/ops/contracts/CTR-9/overview');
   });
 
   it('links a company and a department by their reference, for a person who may read them', () => {
@@ -374,7 +374,7 @@ describe('ChatMessageList', () => {
           onSend={() => undefined}
         />,
       );
-      expect(screen.getByRole('link', { name: 'COMP-5' })).toHaveAttribute('href', '/master-data/companies/COMP-5');
+      expect(screen.getByRole('link', { name: 'COMP-5' })).toHaveAttribute('href', '/master-data/companies/COMP-5/overview');
       // No departments right: the reference stays text.
       expect(screen.queryByRole('link', { name: 'DEPT-5' })).toBeNull();
       expect(screen.getAllByRole('link')).toHaveLength(1);
@@ -388,7 +388,7 @@ describe('ChatMessageList', () => {
         onSend={() => undefined}
       />,
     );
-    expect(screen.getByRole('link', { name: 'DEPT-5' })).toHaveAttribute('href', '/master-data/departments/DEPT-5');
+    expect(screen.getByRole('link', { name: 'DEPT-5' })).toHaveAttribute('href', '/master-data/departments/DEPT-5/overview');
   });
 
   it('leaves a contract reference as text without the contracts right', () => {
@@ -418,7 +418,7 @@ describe('ChatMessageList', () => {
           onSend={() => undefined}
         />,
       );
-      expect(screen.getByRole('link', { name: 'SUP-3' })).toHaveAttribute('href', '/master-data/suppliers/SUP-3');
+      expect(screen.getByRole('link', { name: 'SUP-3' })).toHaveAttribute('href', '/master-data/suppliers/SUP-3/overview');
       // No contacts right: the reference stays text.
       expect(screen.queryByRole('link', { name: 'CTCT-2' })).toBeNull();
       expect(screen.getAllByRole('link')).toHaveLength(1);

@@ -143,7 +143,7 @@ describe('ApplicationRelationsTab', () => {
     fireEvent.click(await screen.findByText('Migration Talend Cloud'));
     expect(screen.getByTestId('location').textContent).toBe('/portfolio/projects/PRJ-7');
     fireEvent.click(screen.getByText('Maintenance Talend'));
-    expect(screen.getByTestId('location').textContent).toBe('/ops/contracts/CTR-3/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/ops/contracts/CTR-3');
   });
 
   it('names and opens a suggested contract by its reference', async () => {
@@ -152,7 +152,7 @@ describe('ApplicationRelationsTab', () => {
     }));
     expect(await screen.findByText('CTR-9')).toBeTruthy();
     fireEvent.click(screen.getByText('Support Talend'));
-    expect(screen.getByTestId('location').textContent).toBe('/ops/contracts/CTR-9/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/ops/contracts/CTR-9');
   });
 
   it('hides the sections the user cannot read and the suggestions when there are none', async () => {
@@ -368,7 +368,7 @@ describe('ApplicationRelationsTab', () => {
     expect(within(table).getByText('enums.incidentStatus.open')).toBeTruthy();
     expect(mocked.get).not.toHaveBeenCalledWith('/incidents', expect.objectContaining({ params: expect.objectContaining({ application_id: 'app-1' }) }));
     fireEvent.click(within(table).getByText('Flux bloqués'));
-    expect(screen.getByTestId('location').textContent).toBe('/it/incidents/INC-5/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/incidents/INC-5');
   });
 
   it('links an incident from a server search, without the linked and closed ones, and unlinks an open one', async () => {

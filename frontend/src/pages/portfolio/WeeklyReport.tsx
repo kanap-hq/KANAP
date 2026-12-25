@@ -37,6 +37,7 @@ import { useTaskTypeLabel } from '../../hooks/useLocalizedTaskTypes';
 import { formatShortDate } from '../../lib/dateFormat';
 import { localTodayYmd } from '../../lib/datetime';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { withoutDefaultTab } from '../../lib/recordTabs';
 import {
   PROJECT_STATUS_COLORS,
   REQUEST_STATUS_COLORS,
@@ -833,7 +834,7 @@ export default function WeeklyReport() {
         sx={{ cursor: 'pointer' }}
         onClick={() => {
           if (!params.data?.itemPath) return;
-          navigate(params.data.itemPath);
+          navigate(withoutDefaultTab(params.data.itemPath));
         }}
       >
         {params.value ?? ''}
@@ -1048,7 +1049,7 @@ export default function WeeklyReport() {
         <Box
           component="span"
           sx={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-          onClick={() => navigate(origin.itemPath)}
+          onClick={() => navigate(withoutDefaultTab(origin.itemPath))}
         >
           <Box component="span" sx={MONO_CELL_STYLE}>
             {origin.ref}

@@ -59,7 +59,7 @@ describe('usageHref', () => {
   const id = '3f2a0000-0000-4000-8000-000000000001';
 
   it('opens every type by its business reference, and by the id when the reference is missing', () => {
-    expect(usageHref('suppliers', usageItem(id, null))).toBe(`/master-data/suppliers/${id}/overview`);
+    expect(usageHref('suppliers', usageItem(id, null))).toBe(`/master-data/suppliers/${id}`);
     expect(usageHref('budget_lines', usageItem(id, 'BL-12'))).toBe('/ops/budget/BL-12');
     expect(usageHref('contracts', usageItem(id, null))).toBe(`/ops/contracts/${id}`);
     expect(usageHref('applications', usageItem(id, 'APP-12'))).toBe('/it/applications/APP-12');
@@ -105,7 +105,7 @@ describe('RecordUsagesSection', () => {
     const line = await screen.findByRole('link', { name: /Office 365/ });
     expect(line).toHaveAttribute('href', '/ops/budget/BL-12');
     expect(within(line).getByText('BL-12')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Microsoft/ })).toHaveAttribute('href', '/master-data/suppliers/s-1/overview');
+    expect(screen.getByRole('link', { name: /Microsoft/ })).toHaveAttribute('href', '/master-data/suppliers/s-1');
     expect(screen.getByRole('link', { name: /Outlook/ })).toHaveAttribute('href', '/it/applications/APP-9');
     expect(screen.getByRole('link', { name: /Migration/ })).toHaveAttribute('href', '/portfolio/projects/PRJ-3');
   });

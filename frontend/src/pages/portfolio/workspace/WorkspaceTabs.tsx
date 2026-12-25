@@ -6,7 +6,14 @@ export type WorkspaceTab = {
   /** A count shown at the top right of the label. */
   badge?: number;
   disabled?: boolean;
+  /** Each click on the tab, the active one included (`withTabClick`). */
+  onClick?: () => void;
 };
+
+/** The tabs, each click told to `onTabClick`: what a record page remembers (`useRecordTab`). */
+export function withTabClick(tabs: WorkspaceTab[], onTabClick?: (tab: string) => void): WorkspaceTab[] {
+  return onTabClick ? tabs.map((tab) => ({ ...tab, onClick: () => onTabClick(tab.key) })) : tabs;
+}
 
 /**
  * The tab row of a record page: sentence-case labels, the active one in teal, an optional count
@@ -72,6 +79,7 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
           )}
           value={tab.key}
           disabled={tab.disabled}
+          onClick={tab.onClick}
           sx={(theme) => ({
             position: 'relative',
             overflow: 'visible',

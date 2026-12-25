@@ -365,7 +365,7 @@ export default function ProjectPropertyPanel({
                     key={request.id}
                     component="button"
                     type="button"
-                    onClick={() => navigate(`${buildItemPath('request', itemAddress('request', request))}/summary`)}
+                    onClick={() => navigate(buildItemPath('request', itemAddress('request', request)))}
                     sx={(theme) => ({
                       border: 0,
                       background: 'transparent',

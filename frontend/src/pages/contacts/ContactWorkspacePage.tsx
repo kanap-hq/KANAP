@@ -437,7 +437,7 @@ function ContactEditor({ id }: { id: string }) {
           <TextTooltip asChild title={t('contacts.metadata.openSupplier')}>
             <Box
               component={RouterLink}
-              to={`${SUPPLIERS_PATH}/${itemAddress('supplier', matching(data.supplier_option, data.supplier_id) ?? { id: data.supplier_id })}/overview`}
+              to={`${SUPPLIERS_PATH}/${itemAddress('supplier', matching(data.supplier_option, data.supplier_id) ?? { id: data.supplier_id })}`}
               sx={(th) => ({
                 color: 'inherit',
                 textDecoration: 'none',

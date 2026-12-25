@@ -391,7 +391,7 @@ export default function TasksPage() {
         const sp = buildWorkspaceSearch();
         const ref = data?.item_number ? `T-${data.item_number}` : data?.id;
         if (!ref) return null;
-        return `/portfolio/tasks/${ref}/overview?${sp.toString()}`;
+        return `/portfolio/tasks/${ref}?${sp.toString()}`;
       }}
       onNavigate={(href) => navigate(href)}
     />

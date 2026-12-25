@@ -83,7 +83,7 @@ export default function ApplicationConvertButton({ applicationId, applicationNam
       });
       setOpen(false);
       const { technology } = res.data;
-      onConverted(buildItemPath('technology', technology.reference || technology.id));
+      onConverted(`${buildItemPath('technology', technology.reference || technology.id)}/overview`);
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('workspace.application.convert.failed')));
       void previewQuery.refetch();

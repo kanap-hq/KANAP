@@ -211,7 +211,7 @@ describe('toCompleteLines', () => {
   it('leads to the effort or team tab of a project, and to a contributor page only with the right', () => {
     expect(completionHref('effort', 'PRJ-7', false)).toBe('/portfolio/projects/PRJ-7/effort');
     expect(completionHref('team', 'PRJ-1', false)).toBe('/portfolio/projects/PRJ-1/team');
-    expect(completionHref('contributor', 'MEM-4', true)).toBe('/portfolio/contributors/MEM-4');
+    expect(completionHref('contributor', 'MEM-4', true)).toBe('/portfolio/contributors/MEM-4/general');
     expect(completionHref('contributor', 'MEM-4', false)).toBeNull();
     expect(completionHref('effort', null, true)).toBeNull();
     expect(completionHref(null, 'MEM-4', true)).toBeNull();

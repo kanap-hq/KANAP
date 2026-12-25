@@ -262,7 +262,7 @@ export default function ProjectsPage() {
         if (!data?.id) return null;
         const sp = buildWorkspaceSearch();
         const ref = data.item_number ? `PRJ-${data.item_number}` : data.id;
-        return `/portfolio/projects/${ref}/summary?${sp.toString()}`;
+        return `/portfolio/projects/${ref}?${sp.toString()}`;
       }}
       onNavigate={(href) => navigate(href)}
     />

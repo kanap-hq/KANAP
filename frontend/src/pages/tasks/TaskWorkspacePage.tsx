@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import api from '../../api';
 import { useTaskNav } from '../../hooks/useTaskNav';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useLocalizedTaskTypes } from '../../hooks/useLocalizedTaskTypes';
@@ -47,7 +48,6 @@ import { useTenant } from '../../tenant/TenantContext';
 import { useRecordTitle } from '../../tenant/workspaceTitle';
 import { unsavedConfirm, useKanapDialogs } from '../../components/design';
 import {
-  PROJECT_ORIGIN_TABS,
   buildOriginPath,
   buildTaskBreadcrumbs,
   originAddressIsUuid,
@@ -199,7 +199,7 @@ export default function TaskWorkspacePage() {
   const dialogs = useKanapDialogs();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('task');
   const [searchParams] = useSearchParams();
   const cleanedSearchParams = React.useMemo(() => {
     const next = new URLSearchParams(location.search);
@@ -232,14 +232,12 @@ export default function TaskWorkspacePage() {
   const createContractId = cleanedSearchParams.get('contractId');
   const createIncidentId = cleanedSearchParams.get('incidentId');
   const createPhaseId = cleanedSearchParams.get('phaseId');
-  // `projectAddress`: the project's address segment, its reference (`PRJ-3`) else its uuid.
-  const buildProjectWorkspacePath = React.useCallback((projectAddress: string, tab?: string) => {
-    const requestedTab = (tab || '').trim();
-    const fallbackTab = origin.kind === 'project' ? (origin.tab || 'tasks') : 'summary';
-    const effectiveTab = requestedTab && PROJECT_ORIGIN_TABS.has(requestedTab) ? requestedTab : fallbackTab;
+  // `projectAddress`: the project's address segment, its reference (`PRJ-3`) else its uuid. The
+  // project opens on the last tab used there.
+  const buildProjectWorkspacePath = React.useCallback((projectAddress: string) => {
     const qs = remapProjectListContext(cleanedSearchParams).toString();
-    return `${buildItemPath('project', projectAddress)}/${effectiveTab}${qs ? `?${qs}` : ''}`;
-  }, [cleanedSearchParams, origin]);
+    return `${buildItemPath('project', projectAddress)}${qs ? `?${qs}` : ''}`;
+  }, [cleanedSearchParams]);
   const validTaskStatuses = React.useMemo(
     () => new Set<TaskStatus>(TASK_STATUS_OPTIONS.map((option) => option.value)),
     [],
@@ -1570,7 +1568,7 @@ export default function TaskWorkspacePage() {
   const headerProjectAddress = headerRelatedType === 'project' && headerRelatedId ? relatedAddressOf('project', headerRelatedId) : null;
   const sidebarProjectWorkspaceLink = (
     headerProjectAddress
-      ? buildProjectWorkspacePath(headerProjectAddress, 'overview')
+      ? buildProjectWorkspacePath(headerProjectAddress)
       : null
   );
 
@@ -1698,7 +1696,7 @@ export default function TaskWorkspacePage() {
         projectName={isProjectTask ? (effectiveTask.related_object_name ?? null) : null}
         onNavigateToProject={(pid) => {
           void confirmUnsavedLeave().then((ok) => {
-            if (ok) navigate(buildProjectWorkspacePath(pid, 'activity'));
+            if (ok) navigate(buildProjectWorkspacePath(pid));
           });
         }}
         currentIndex={index}
@@ -1739,6 +1737,7 @@ export default function TaskWorkspacePage() {
         tabs={isCreate ? taskTabs.map((tab) => ({ ...tab, disabled: true })) : taskTabs}
         activeTab={activeTab}
         onTabChange={(next) => { void handleTabChange(next); }}
+        onTabClick={rememberTab}
         creationActions={creating ? (
           <CreationActions
             done={!isCreate}

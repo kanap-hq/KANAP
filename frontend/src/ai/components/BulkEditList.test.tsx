@@ -131,7 +131,7 @@ describe('the records of a change in bulk on its card', () => {
     expect(box('Garder APP-1 App 1')).toBeChecked();
     expect(box('Garder APP-2 App 2')).toBeChecked();
     expect(box('Garder APP-3 App 3')).not.toBeChecked();
-    expect(screen.getByRole('link', { name: 'APP-1' })).toHaveAttribute('href', '/it/applications/APP-1');
+    expect(screen.getByRole('link', { name: 'APP-1' })).toHaveAttribute('href', '/it/applications/APP-1/overview');
     expect(screen.getByText('Faible')).toHaveStyle({ textDecoration: 'line-through' });
     expect(screen.getByText('Vide')).toBeInTheDocument();
     expect(screen.getByText('Masqué')).not.toHaveStyle({ textDecoration: 'line-through' });

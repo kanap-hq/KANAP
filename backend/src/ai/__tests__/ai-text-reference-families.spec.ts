@@ -62,9 +62,9 @@ async function testPageUrls() {
     ],
   }, { readableResources: async (resources) => new Set(resources), origin: async () => 'https://acme.example.com' });
   assert.deepEqual(result.items.map((item: any) => item.page_url), [
-    'https://acme.example.com/it/connections/CONN-4',
-    'https://acme.example.com/it/locations/LOC-2',
-    `https://acme.example.com/it/connections/${ID}`,
+    'https://acme.example.com/it/connections/CONN-4/overview',
+    'https://acme.example.com/it/locations/LOC-2/overview',
+    `https://acme.example.com/it/connections/${ID}/overview`,
   ], 'MCP: a site and a connection by their reference, the id without one');
   console.log('  page_url (MCP): sites and connections by their reference: OK');
 }

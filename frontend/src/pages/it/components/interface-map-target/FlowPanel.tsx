@@ -43,7 +43,7 @@ export default function FlowPanel({ title, intf, names, group, criticality, onSe
         <InterfaceContents intf={intf} group={group} onOpenJob={onOpenJob} />
       </Stack>
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ pt: 1 }}>
-        <Button variant="contained" size="small" onClick={() => navigate(`/it/interfaces/${intf.interface_reference || intf.id}/overview`)}>
+        <Button variant="contained" size="small" onClick={() => navigate(`/it/interfaces/${intf.interface_reference || intf.id}`)}>
           {t('pages.interfaceMap.openInterface')}
         </Button>
         {intf.instance_count > 0 && (

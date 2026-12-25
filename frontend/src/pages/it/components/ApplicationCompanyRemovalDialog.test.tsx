@@ -85,7 +85,7 @@ describe('ApplicationCompanyRemovalDialog', () => {
     const dialog = renderDialog(REMOVAL);
     expect(within(dialog).getByText('workspace.application.removal.effects.unboundSteps:1')).toBeInTheDocument();
     expect(within(dialog).getByText('workspace.application.removal.effects.unlinkedConnections:1')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'ERP link' })).toHaveAttribute('href', '/it/connections/CONN-2/overview');
+    expect(within(dialog).getByRole('link', { name: 'ERP link' })).toHaveAttribute('href', '/it/connections/CONN-2');
   });
 
   it('says each blocker once and offers no confirmation', () => {

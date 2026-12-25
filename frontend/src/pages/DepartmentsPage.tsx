@@ -59,10 +59,11 @@ export default function DepartmentsPage() {
     return sp;
   }, [year]);
 
-  const getWorkspaceHref = useCallback((row: any, tab: 'overview' | 'details') => {
+  // Without a tab the record opens on the last one used; the figures' cells ask for theirs.
+  const getWorkspaceHref = useCallback((row: any, tab?: 'details') => {
     if (!row?.id) return null;
     const sp = buildWorkspaceSearch();
-    return `/master-data/departments/${itemAddress('department', row)}/${tab}?${sp.toString()}`;
+    return `/master-data/departments/${itemAddress('department', row)}${tab ? `/${tab}` : ''}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const columns: EnhancedColDef<any>[] = useMemo(() => [
@@ -79,7 +80,7 @@ export default function DepartmentsPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -93,7 +94,7 @@ export default function DepartmentsPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -108,7 +109,7 @@ export default function DepartmentsPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -145,7 +146,7 @@ export default function DepartmentsPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -161,7 +162,7 @@ export default function DepartmentsPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),

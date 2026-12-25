@@ -21,7 +21,7 @@ import { SaveStatus } from '../../../components/design/SaveStatus';
 import type { AutosaveStatus } from '../../../hooks/useAutosave';
 import PanelResizeHandle, { usePropertiesPanelWidth } from '../../../components/workspace/PanelResizeHandle';
 import { taskDetailTokens, taskDetailTypography } from '../../tasks/theme/taskDetailTokens';
-import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs';
+import WorkspaceTabs, { withTabClick, type WorkspaceTab } from './WorkspaceTabs';
 
 export type PortfolioDetailWorkspaceTab = WorkspaceTab;
 
@@ -82,6 +82,8 @@ type PortfolioDetailWorkspaceShellProps = {
   /** Ctrl+S (Cmd+S) on a saved record. A record being created takes it as Create (`CreationActions`). */
   onSaveShortcut?: () => void;
   onTabChange: (nextTab: string) => void;
+  /** Each click in the tab bar of a saved record (`useRecordTab`); a record being created remembers nothing. */
+  onTabClick?: (tab: string) => void;
   onTitleSave?: (nextTitle: string) => void;
   /** Fired on each keystroke in the title, so the page can drop a refusal the draft has answered. */
   onTitleDraftChange?: (draft: string) => void;
@@ -265,6 +267,7 @@ export default function PortfolioDetailWorkspaceShell({
   onCopyReference,
   onSaveShortcut,
   onTabChange,
+  onTabClick,
   onTitleSave,
   onTitleDraftChange,
   onTitleBlurDraft,
@@ -276,12 +279,13 @@ export default function PortfolioDetailWorkspaceShell({
   titleDraftSeed,
   titleRequiredMessage,
   properties,
-  tabs,
+  tabs: pageTabs,
   title,
   titleEditor,
   titleError,
   titleFallback,
 }: PortfolioDetailWorkspaceShellProps) {
+  const tabs = withTabClick(pageTabs, isCreate ? undefined : onTabClick);
   const theme = useTheme();
   const { t } = useTranslation(['portfolio', 'admin']);
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
