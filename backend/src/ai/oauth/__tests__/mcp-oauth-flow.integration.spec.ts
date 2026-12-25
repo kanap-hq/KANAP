@@ -878,6 +878,79 @@ async function testRevocationDuringAuthentication(a: Seed) {
   }
 }
 
+/** What another request commits between the read and the write of a revocation stays. */
+async function testRevocationWritesItsOwnColumnsOnce(a: Seed) {
+  const executor = new AiTenantExecutionService(dataSource);
+  const audits: any[] = [];
+  const apiKeys = new AiApiKeysService(
+    dataSource.getRepository(AiApiKey),
+    {} as any,
+    new McpApiKeyHashService(),
+    { find: async () => null } as any,
+    { log: async (params: any) => { audits.push(params); } } as any,
+  );
+  const other = await addUser(a, 'revoker');
+  const newKey = async () => (await executor.run(a.tenantId, (manager) => apiKeys.createKey(
+    { tenantId: a.tenantId, userId: a.userId, label: 'Two at once', createdByUserId: a.userId },
+    { manager },
+  ))).record.id;
+  /** Revokes `id`, and commits `meanwhile` once the row has been read. */
+  const revokeWith = (id: string, meanwhile: () => Promise<unknown>) => executor.run(a.tenantId, async (manager) => {
+    let pending: (() => Promise<unknown>) | null = meanwhile;
+    const repo = manager.getRepository(AiApiKey);
+    const slowed = {
+      query: (sql: string, params: unknown[]) => manager.query(sql, params),
+      getRepository: () => ({
+        save: (row: AiApiKey) => repo.save(row),
+        findOne: async (options: any) => {
+          const row = await repo.findOne(options);
+          const run = pending;
+          pending = null;
+          await run?.();
+          return row;
+        },
+      }),
+    } as any;
+    return apiKeys.revokeKey(id, { manager: slowed, tenantId: a.tenantId, userId: a.userId, revocationReason: 'second' });
+  });
+  const failures: string[] = [];
+  const check = async (label: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (error) {
+      failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  await check('two revocations at once', async () => {
+    const id = await newKey();
+    let first: any;
+    audits.length = 0;
+    const answer = await revokeWith(id, async () => {
+      await executor.run(a.tenantId, (manager) => apiKeys.revokeKey(id, { manager, tenantId: a.tenantId, userId: other, revocationReason: 'first' }));
+      first = await grantRow(a, 'id = $2', [id]);
+    });
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.deepEqual([row.revoked_by_user_id, row.revocation_reason], [other, 'first']);
+    assert.equal(row.revoked_at.getTime(), first.revoked_at.getTime());
+    assert.deepEqual([answer?.revoked_by_user_id, answer?.revocation_reason], [other, 'first'], 'the answer is the stored revocation');
+    assert.equal(audits.filter((entry) => entry.action === 'disable').length, 1, 'one history entry');
+  });
+
+  await check('a use dated meanwhile', async () => {
+    const id = await newKey();
+    const usedAt = new Date('2026-12-01T10:00:00.000Z');
+    const answer = await revokeWith(id, () => executor.run(a.tenantId, (manager) => manager.query(
+      `UPDATE ai_api_keys SET last_used_at = $3 WHERE tenant_id = $1 AND id = $2`, [a.tenantId, id, usedAt])));
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.ok(row.revoked_at);
+    assert.deepEqual([row.revoked_by_user_id, row.revocation_reason], [a.userId, 'second']);
+    assert.equal(row.last_used_at?.getTime(), usedAt.getTime(), 'the date of last use stays');
+    assert.equal(answer?.last_used_at, usedAt.toISOString());
+  });
+  assert.deepEqual(failures, []);
+}
+
 async function testIsolation(a: Seed, b: Seed) {
   const token = await connect(a);
   // A token that passes every claim check for tenant B, naming a grant of tenant A: the grant is
@@ -1007,6 +1080,7 @@ async function run() {
     await testCodeReplayRevokesTheGrant(a);
     await testRevocationIsImmediate(a);
     await testRevocationDuringAuthentication(a);
+    await testRevocationWritesItsOwnColumnsOnce(a);
     await testIsolation(a, b);
     await testRememberedConsent(a);
     await testDisabledDeploymentAnswersNothing(a);
