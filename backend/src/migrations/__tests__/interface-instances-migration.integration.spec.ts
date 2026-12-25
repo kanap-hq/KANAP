@@ -452,7 +452,7 @@ async function main() {
   try {
     // A previous spec may already have populated parallel paths or shared cells.
     await runner.query('DROP TABLE interface_message_links');
-    await runner.query('TRUNCATE interface_instance_exclusions, interface_mapping_fields, interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
+    await runner.query('TRUNCATE interface_job_messages, interface_binding_jobs, interface_jobs, interface_instance_exclusions, interface_mapping_fields, interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
     await restoreSharedDefinitions(runner);
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);

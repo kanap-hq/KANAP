@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type Query } from '@tanstack/rea
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
 import { useTenant } from '../../tenant/TenantContext';
-import { clearStoredBudgetListContext } from '../../pages/budget/listContextStorage';
+import { resetBudgetList } from '../../pages/budget/listContextStorage';
 import { onboardingApi, type OnboardingState } from './onboardingApi';
 
 export const ONBOARDING_QUERY_KEY = ['onboarding'] as const;
@@ -62,7 +62,7 @@ export function useOnboarding(options: { refetchOnMount?: 'always' } = {}) {
     previous.current = data;
     if (!sampleDataRunning(before) || sampleDataRunning(data)) return;
     // A filter typed on the records gone would hide the first new one.
-    clearStoredBudgetListContext();
+    resetBudgetList();
     void queryClient.resetQueries({ predicate: (other) => other.queryKey[0] !== ONBOARDING_QUERY_KEY[0] });
     void refreshMe();
   }, [data, queryClient, refreshMe]);

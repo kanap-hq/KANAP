@@ -58,9 +58,9 @@ async function editAndAdd() {
     const old = await readGroups(race, route.id);
     const patch = (body: object) => (manager: EntityManager) =>
       services(manager).bindings.update(extract.id, body, race.tenantId, null, { manager });
-    const [, edited] = await concurrent(race, patch({ env_notes: 'One' }), patch({ env_job_name: 'Two' }));
-    assert.equal(edited.env_notes, 'One');
-    assert.equal(edited.env_job_name, 'Two');
+    const [, edited] = await concurrent(race, patch({ status: 'active' }), patch({ source_instance_id: route.extract.source_instance_id }));
+    assert.equal(edited.status, 'active');
+    assert.equal(edited.source_instance_id, route.extract.source_instance_id);
     const remove = (id: string) => (manager: EntityManager) => services(manager).bindings.delete(id, null, { manager });
     const [load] = await concurrent(race, add(route.load), remove(extract.id));
     assert.deepEqual(await readGroups(race, route.id), old, 'the other leg keeps its parent');
@@ -95,7 +95,7 @@ async function reversedSelectionAndPatch() {
         SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2) FOR UPDATE`, [tenantId, a]);
       // Stop after the first row of the ordered set, before PATCH requests the second one.
       await manager.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, a]);
-      return services(manager).bindings.update(a, { env_notes: 'Edited' }, tenantId, null, { manager });
+      return services(manager).bindings.update(a, { status: 'deprecated' }, tenantId, null, { manager });
     });
     assert.equal(await progress(patch, { party: writer, gate: held }), 'gated');
     const link = (manager: EntityManager) =>
@@ -104,7 +104,7 @@ async function reversedSelectionAndPatch() {
     assert.equal(await progress(bulk, { party: waiter }), 'blocked');
     held.release();
     const [edited, added] = await Promise.all([patch, bulk]);
-    assert.equal(edited.env_notes, 'Edited');
+    assert.equal(edited.status, 'deprecated');
     assert.deepEqual(added, { linked: 2, skipped: 0 });
     await race.seedWith(async ({ manager }) => {
       assert.deepEqual(await link(manager), { linked: 0, skipped: 2 });
@@ -139,7 +139,7 @@ async function reversedDeleteAndPatch() {
     const patch = race.start(writer, async (manager) => {
       await manager.query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, binding.interface_id]);
       await manager.query('SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, ids[0]]);
-      return services(manager).bindings.update(binding.id, { env_notes: 'Edited' }, tenantId, null, { manager });
+      return services(manager).bindings.update(binding.id, { status: 'deprecated' }, tenantId, null, { manager });
     });
     assert.equal(await progress(patch, { party: writer, gate: held }), 'gated');
     const remove = race.start(waiter, (manager) => {
@@ -150,7 +150,7 @@ async function reversedDeleteAndPatch() {
     assert.equal(await progress(remove, { party: waiter }), 'blocked');
     held.release();
     const [edited, deleted] = await Promise.all([patch, remove]);
-    assert.equal(edited.env_notes, 'Edited');
+    assert.equal(edited.status, 'deprecated');
     assert.deepEqual(deleted, { deleted: ids, failed: [] });
     assert.deepEqual(await race.read(`SELECT record_id FROM audit_log WHERE tenant_id = $1
       AND table_name = 'connections' AND action = 'delete' ORDER BY record_id`, [tenantId]), ids.map((record_id: string) => ({ record_id })));

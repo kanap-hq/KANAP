@@ -350,21 +350,21 @@ The **Data confidentiality** list holds the data classes used by applications an
 
 ### Integration patterns
 
-Integration patterns used by interface legs (e.g., REST API, File batch, Queue, DB staging).
+Integration patterns used by interface jobs (e.g., REST API, File batch, Queue, DB staging).
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs → **Pattern** field
+- Interface jobs → **Pattern** field
 
 ### Interface authentication modes
 
-Authentication modes for the legs of interface instances (e.g., Service account, OAuth2, API key, Certificate).
+Authentication modes of interface jobs (e.g., Service account, OAuth2, API key, Certificate).
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface instances → **Authentication mode** field
+- Interface jobs → **Authentication mode** field
 
 ### Interface data categories
 
@@ -377,12 +377,12 @@ Business data categories for interfaces (e.g., Master Data, Transactional, Repor
 
 ### Interface data formats
 
-Data formats for interface legs (e.g., CSV, JSON, XML, IDoc, Binary).
+Data formats for interface jobs (e.g., CSV, JSON, XML, IDoc, Binary).
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs → **Format** field
+- Interface jobs → **Output format** field
 
 ### Interface protocols
 
@@ -395,12 +395,12 @@ This catalog stores protocol names such as HTTP/REST, gRPC and SFTP.
 
 ### Interface trigger types
 
-Trigger types for interface legs (e.g., Event-based, Scheduled, Real-time, Manual).
+Trigger types for interface jobs (e.g., Event-based, Scheduled, Real-time, Manual).
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs → **Trigger type** field
+- Interface jobs → **Trigger type** field
 
 ### Interface types { #interface-types }
 
@@ -466,12 +466,12 @@ This approach lets you evolve your taxonomy over time without breaking existing 
 | **Domains** | Assets (Network tab → Domain, FQDN), Administration zones page |
 | **Entities** | Connections (Source/Target Entity), Connection Map (graph tier placement) |
 | **Hosting types** | Locations (Overview), Technologies (Hosting type) |
-| **Integration patterns** | Interface legs (Pattern) |
-| **Interface authentication modes** | Interface instances (Authentication mode) |
+| **Integration patterns** | Interface jobs (Pattern) |
+| **Interface authentication modes** | Interface jobs (Authentication mode) |
 | **Interface data categories** | Interfaces (Data Category) |
-| **Interface data formats** | Interface legs (Format) |
+| **Interface data formats** | Interface jobs (Output format) |
 | **Interface protocols** | Settings only |
-| **Interface trigger types** | Interface legs (Trigger type) |
+| **Interface trigger types** | Interface jobs (Trigger type) |
 | **Interface types** | Interfaces (Interface type) |
 | **Incident categories** | Incidents (Category) |
 | **IP address types** | Assets (Network tab → IP Addresses → Type) |

@@ -1,4 +1,5 @@
 import type { CsvImportContext, CsvImportRow } from '../common/csv/csv-field.types';
+import { noteChange } from '../common/csv/csv-import-cells';
 import { sameStoredValues } from '../common/csv-sheet/unchanged';
 import { isRichTextContentRefusal } from '../common/markdown-limits';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
@@ -70,6 +71,7 @@ export async function sameAsStoredWithDocuments(
   );
   const sameRow = async (row: CsvImportRow): Promise<boolean> => {
     const next: Record<string, any> = { ...row.parsed };
+    let same = true;
     for (const [property, slot] of Object.entries(slots)) {
       const value = next[property];
       delete next[property];
@@ -77,14 +79,18 @@ export async function sameAsStoredWithDocuments(
       if (opts.blankKeepsDocument && (value === null || String(value).trim() === '')) continue;
       const stored = bodies.get(row.existingEntity.id)?.get(slot)
         ?? (opts.columnWithoutDocument ? String(row.existingEntity[property] ?? '') : undefined);
-      if (!await sameSlotBody(stored, value, property)) return false;
+      if (!await sameSlotBody(stored, value, property)) {
+        noteChange(row, property, stored ?? null);
+        same = false;
+      }
     }
     try {
       normalize(next, row.existingEntity);
     } catch {
       return false;
     }
-    return sameStoredValues(row.existingEntity, next);
+    row.compared = next;
+    return sameStoredValues(row.existingEntity, next) && same;
   };
   // One row after the other: a text is compared in the Markdown workers, which keep two calls of a
   // person waiting at most (`markdown-worker.ts`); past them a call is refused, which reads here as a

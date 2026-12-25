@@ -8,13 +8,15 @@ import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { groupBy } from '../interfaces/interface-deliveries';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { INTERFACE_FILE_TECHNICAL, type InterfaceFileRowResult } from './interface-file-classify';
+import { JOB_VALUES } from '../interfaces/interface-jobs';
+import { type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
+import { readJobUses } from './interface-file-import';
 import { readInterfaceTable } from './interface-file-export';
 import { EXTENDED_HEADERS } from './interface-file-version';
 
 type Cells = Record<string, string>;
 const rowKey = (c: Cells) => JSON.stringify([c.row_type, c.ref, c.interface, c.instance, c.leg, c.usage, c.upstream_leg]);
-const editableFields = new Set<string>([...INTERFACE_FILE_TECHNICAL, 'trigger_type', 'integration_pattern', 'result_name', 'produced_format']);
+const editable: Record<string, ReadonlySet<string>> = { usage: new Set(['status', 'jobs']), job: new Set(['name', 'roles', ...JOB_VALUES]) };
 const invalid = () => new BadRequestException({
   code: 'INTERFACE_FILE_STRUCTURE', message: 'Keep all rows and references of the export together.',
 });
@@ -36,11 +38,13 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
   });
   const ids = keys('interface', 'interface_key');
   const kept = new Set(keys('instance'));
-  const scope = [...ids].sort();
+  // A job changes for every interface that has it: they are locked with those of the file.
+  const jobIds = keys('job');
+  const scope = [...new Set([...ids, ...(await readJobUses(mg, tenantId, jobIds)).map(use => use.interface_id)])].sort();
   await lockInterfaceWriteScope(mg, tenantId, scope);
   await lockInterfaceInstances(mg, tenantId, scope, { occurrences: true });
   const network = await treatmentAccess(mg, actor, true);
-  if (!network && read.rows.some(r => r.cells.row_type === 'link' || r.cells.job_runner_asset_id)) {
+  if (!network && read.rows.some(r => r.cells.row_type === 'link' || /^AST-/i.test(r.cells.runs_on ?? ''))) {
     throw new BadRequestException({ code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED', message: 'Network links and the servers jobs run on need Infrastructure read access.' });
   }
   const table = await readInterfaceTable(mg, actor, { ids, kept, version: '2', network });
@@ -78,19 +82,20 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
         if (!input || input.instance !== held.instance || input.leg !== held.upstream_leg) throw invalid();
         values[column] = value;
       } else {
-        if (held.row_type !== 'usage' || !editableFields.has(column)) throw invalid();
+        if (!editable[held.row_type]?.has(column)) throw invalid();
         const next = readImportCell(value);
         if (next.kind === 'blank') continue;
-        if (next.kind === 'clear' && ['status', 'produced_format'].includes(column)) throw invalid();
+        if (next.kind === 'clear' && ['status', 'name'].includes(column)) throw invalid();
         values[column] = next.kind === 'clear' ? null : next.text;
+        if (column === 'jobs' && next.kind !== 'clear' && next.text.split('|').some(job => !jobIds.includes(job.trim()))) throw invalid();
       }
     }
     const fields = Object.keys(values);
     const usage = source ? usages.get(held.usage) : held;
     if (source && !usage) throw invalid();
     return {
-      row: line, type: fields.length ? 'usage' : null, outcome: fields.length ? 'update' : 'unchanged',
-      handle: usage?.ref ?? null, name: null, ref: usage?.interface || null, fields, values, matched: false,
+      row: line, type: fields.length ? (held.row_type === 'job' ? 'job' : 'usage') : null, outcome: fields.length ? 'update' : 'unchanged',
+      handle: usage?.ref ?? null, name: held.row_type === 'job' ? held.name : null, ref: usage?.interface || null, fields, values, matched: false,
       of: { interface: parents.get(usage?.interface ?? '') ?? null, instance: held.instance, source: source ? held.usage : null },
     };
   });
@@ -100,5 +105,6 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
     const changed = rows.find(r => r.result.fields.length);
     if (changed) changed.result.sources = rows.map(r => r.cells.upstream_usage);
   }
-  return { scope, table, results };
+  const jobUses: InterfaceFileState['jobUses'] = await readJobUses(mg, tenantId, jobIds);
+  return { scope, table, results, jobUses, ids };
 }

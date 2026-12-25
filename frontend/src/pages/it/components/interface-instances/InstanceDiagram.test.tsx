@@ -6,7 +6,7 @@ import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../../components/design';
 import InterfaceInstancesTab from './InterfaceInstancesTab';
-import { deployment, id, instance, LEGS, usage } from './pathTestData';
+import { deployment, id, instance, jobId, LEGS, usage, withJobs, type Run } from './pathTestData';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -39,26 +39,18 @@ const data = {
   legs: [extract, load],
   deployments: [source, relay, target],
   deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }],
-  treatments: [],
-  instances: [],
+  instances: [] as ReturnType<typeof instance>[],
   middleware: [],
   effective_companies: [],
 };
-const owner = {
-  leg_type: 'extract',
-  source_binding_id: id(25),
-  produced_format: 'csv',
-  env_job_name: 'Night job',
-  source_instance_id: source.id,
-  target_instance_id: relay.id,
-  source_endpoint: '/accounts',
-  connections: [{ name: 'Fibre West' }],
-  usages: [1],
-};
 const effect = { requires_confirmation: false, fingerprint: 'checked', removes: [], blockers: [] };
+/** What the server gives from now on: the jobs of the flows, none to recall. */
+type ReadInput = Parameters<typeof withJobs>[0] & Record<string, unknown>;
+const serve = (input: ReadInput) => get.mockImplementation((url: string) =>
+  Promise.resolve({ data: url.endsWith('/instance-editor') ? withJobs(input) : url.endsWith('/job-runners') ? { deployments: [], servers: [] } : { items: [] } }));
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
-async function open(input: object = data, canManage = true, add = true) {
-  get.mockResolvedValue({ data: input });
+async function open(input: ReadInput = data, canManage = true, add = true) {
+  serve(input);
   post.mockResolvedValue({ data: effect });
   const result = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -145,7 +137,7 @@ describe('Instance diagram', () => {
   });
 
   it('creates an instance through its middleware in one write, whatever the jobs already known', async () => {
-    await open({ ...data, treatments: [owner] });
+    await open({ ...data, instances: [instance(1, 'South', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { runs: [{ name: 'Night job' }] })])] });
     await pick('Status', /Proposed/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'North' } });
     fireEvent.click(await button('Add'));
@@ -218,10 +210,10 @@ describe('Instance diagram', () => {
 
   it('shows a job in each instance with a shortcut to the exact usage and respects network access', async () => {
     const rows = [1, 2, 3].map((n) =>
-      instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'])]),
+      instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'], { runs: [{ name: 'Night job' }] })]),
     );
     await open(
-      { ...data, instances: rows, treatments: [1, 2, 3].map((n) => ({ ...owner, source_binding_id: id(n + 20), connections: null })) },
+      { ...data, instances: rows, network_links: null } as never,
       false,
       false,
     );
@@ -238,26 +230,27 @@ describe('Instance diagram', () => {
       deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }],
       branches: [{ output_leg_id: load.id, output_binding_id: id(22), input_leg_id: extract.id, input_binding_id: id(21),
         step_binding_ids: [], continuity: 'continuous' }] });
-    const onRelay = { job_runner_instance_id: relay.id, effective_job_name: 'Pull accounts' };
-    const view = await open({ ...data, instances: [path(onRelay)] }, true, false);
+    const at = (name: string, place: { runner_instance_id?: string; runner_asset_id?: string; runner?: object }) => ({ runs: [{ name, ...place }] });
+    const pull = at('Pull accounts', { runner_instance_id: relay.id });
+    const view = await open({ ...data, instances: [path(pull)] }, true, false);
     fireEvent.click(await button('Pull accounts · Runs on EAI Prod'));
     const only = within(await screen.findByRole('dialog', { name: /^EAI Prod/ }));
-    // The job of the source, and nothing else to fill.
-    expect(only.getAllByRole('textbox')).toHaveLength(1);
-    expect(only.getByRole('textbox', { name: 'Job name · DPI' })).toHaveAttribute('placeholder', 'Pull accounts');
+    // The job of the source, and no other to fill.
+    expect(only.getAllByRole('combobox', { name: /Job name/ })).toHaveLength(1);
+    expect(only.getByRole('combobox', { name: 'Job name · DPI' })).toHaveValue('Pull accounts');
     view.unmount();
-    const both = await open({ ...data, instances: [path(onRelay, { job_runner_instance_id: relay.id })] }, true, false);
-    fireEvent.click(await button('Pull accounts · Runs on EAI Prod, Unnamed job · Runs on EAI Prod'));
+    const both = await open({ ...data, instances: [path(pull, at('Push', { runner_instance_id: relay.id }))] }, true, false);
+    fireEvent.click(await button('Pull accounts · Runs on EAI Prod, Push · Runs on EAI Prod'));
     const jobs = within(await screen.findByRole('dialog', { name: /^EAI Prod/ }));
-    expect(jobs.getByRole('textbox', { name: '1. Job name · DPI' })).toBeVisible();
-    expect(jobs.getByRole('textbox', { name: '2. Job name · Lab' })).toBeVisible();
-    fireEvent.click(jobs.getAllByRole('button', { name: /^Addresses, format and network/ })[0]);
-    expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
+    expect(jobs.getByRole('combobox', { name: '1. Job name · DPI' })).toBeVisible();
+    expect(jobs.getByRole('combobox', { name: '2. Job name · Lab' })).toBeVisible();
+    fireEvent.click(jobs.getByRole('button', { name: 'Open the job · Pull accounts' }));
+    expect(await screen.findByRole('dialog', { name: /^Pull accounts/ })).toBeInTheDocument();
     both.unmount();
-    await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_asset_id: id(500), effective_job_name: 'Push' })] }, true, false);
-    expect(await button('Unnamed job · Runs on DPI Prod')).toBeVisible();
+    await open({ ...data, instances: [path(at('Pull', { runner_instance_id: source.id }), at('Push', { runner_asset_id: id(500), runner: { kind: 'server', name: 'BATCH-01' } }))] }, true, false);
+    expect(await button('Pull · Runs on DPI Prod')).toBeVisible();
     // A job run on none of the cards is marked on the box.
-    expect(await button(/^Push · Runs on/)).toBeVisible();
+    expect(await button('Push · Runs on BATCH-01')).toBeVisible();
   });
 
   describe('the box of a middleware', () => {
@@ -266,8 +259,10 @@ describe('Instance diagram', () => {
     const NEXT = { ...STEP, id: id(18), order_index: 3 };
     const [IN, OUT, TWIN] = [21, 22, 23].map(id);
     const step = (n: number, name: string | null, leg = STEP) => ({
-      ...usage(n, 1, 1, ['prod', 'prod'], { env_job_name: name, effective_job_name: name }), interface_leg_id: leg.id,
+      ...usage(n, 1, 1, ['prod', 'prod'], { runs: name ? [{ name }] : [] }) as ReturnType<typeof usage> & { runs: Run[] }, interface_leg_id: leg.id,
     });
+    /** The same step, its job run there. */
+    const on = (job: ReturnType<typeof step>, place: { id: string }) => ({ ...job, runs: job.runs.map((run) => ({ ...run, runner_instance_id: place.id })) });
     /** One source, two destinations through one middleware, and the jobs on the way of each. */
     const world = (jobs: ReturnType<typeof step>[], onOut = jobs, onTwin = jobs, legs = [STEP]) => {
       const steps = legs.map((l) => l.id);
@@ -280,7 +275,7 @@ describe('Instance diagram', () => {
       return { ...data, legs: [extract, ...legs, load, training], deliveries, instances: [row] };
     };
     const box = () => button(/^Via EAI/);
-    const field = (name = 'Job name · 2 flows') => screen.findByRole('textbox', { name });
+    const field = (name = 'Job name · 2 flows') => screen.findByRole('combobox', { name });
     const type = async (value: string, name?: string) => {
       const input = await field(name);
       fireEvent.focus(input);
@@ -311,7 +306,7 @@ describe('Instance diagram', () => {
       const window = within(await screen.findByRole('dialog', { name: title }));
       const add = window.getByRole('button', { name: 'Add a job' });
       expect(add).toBeDisabled();
-      fireEvent.change(window.getByRole('textbox', { name: 'Job name' }), { target: { value: 'Local' } });
+      fireEvent.change(window.getByRole('combobox', { name: 'Job name' }), { target: { value: 'Local' } });
       expect(add).toBeEnabled();
       expect(window.queryByRole('button', { name: /^Remove · / })).toBeNull();
     });
@@ -319,17 +314,17 @@ describe('Instance diagram', () => {
     it('gives every destination the job named there, in the place the flow has for it', async () => {
       await open(world([]), true, false);
       fireEvent.click(await box());
-      get.mockResolvedValue({ data: world([step(31, 'Compute')]) });
+      serve(world([step(31, 'Compute')]));
       await type('Compute');
       await waitFor(() => expect(applied()).toHaveLength(1));
       expect(applied()[0]).toEqual({ operation: 'edit_instance', sources: both, change: {
         operation: 'create_binding', interface_instance_id: id(1), interface_leg_id: STEP.id, source_instance_id: relay.id, target_instance_id: relay.id,
-        status: 'active', env_job_name: 'Compute', job_runner_instance_id: null, job_runner_asset_id: null } });
+        status: 'active', jobs: [{ name: 'Compute' }] } });
       // The window stays, and now changes that job.
       await button('Add a job');
       await type('Compute badges');
       await waitFor(() => expect(applied()).toHaveLength(2));
-      expect(applied()[1].change).toEqual({ operation: 'update_binding', interface_binding_id: id(31), env_job_name: 'Compute badges' });
+      expect(applied()[1]).toEqual({ operation: 'edit_job', interface_id: id(99), job_id: jobId('Compute'), change: { action: 'rename', fields: { name: 'Compute badges' } } });
     });
 
     it('chains one more job, with a new place in the flow for the destinations of the middleware', async () => {
@@ -338,12 +333,12 @@ describe('Instance diagram', () => {
       fireEvent.click(await box());
       fireEvent.click(await button('Add a job'));
       post.mockImplementation((_: string, { command }: any) => Promise.resolve({ data: { ...effect, ...(command.operation === 'edit_flow' && { leg_id: NEXT.id }) } }));
-      get.mockResolvedValue({ data: world([first, step(32, 'Write', NEXT)], undefined, undefined, [STEP, NEXT]) });
+      serve(world([first, step(32, 'Write', NEXT)], undefined, undefined, [STEP, NEXT]));
       await type('Write', '2. Job name · 2 flows');
       await waitFor(() => expect(applied()).toHaveLength(2));
       expect(applied()[0]).toMatchObject({ operation: 'edit_flow', leg_id: null, leg_type: 'transform', output_ids: [load.id, training.id],
         from_relay_id: relay.application_id, to_relay_id: relay.application_id });
-      expect(applied()[1]).toMatchObject({ sources: both, change: { operation: 'create_binding', interface_leg_id: NEXT.id, env_job_name: 'Write' } });
+      expect(applied()[1]).toMatchObject({ sources: both, change: { operation: 'create_binding', interface_leg_id: NEXT.id, jobs: [{ name: 'Write' }] } });
       expect(await field('1. Job name · 2 flows')).toHaveValue('Read');
       fireEvent.click(await button('Close'));
       expect(await button('Read, Write')).toBeVisible();
@@ -356,32 +351,31 @@ describe('Instance diagram', () => {
       await pick('Destination', /Training/);
       await pick('Applies to', /This flow only/);
       const own = step(32, 'Compute training');
-      get.mockResolvedValue({ data: world([shared, own], [shared], [own]) });
+      serve(world([shared, own], [shared], [own]));
       await type('Compute training', 'Job name');
       await waitFor(() => expect(applied()).toHaveLength(1));
       expect(applied()[0]).toMatchObject({ sources: [{ output_binding_id: TWIN, upstream_binding_id: 'new:0' }],
-        change: { operation: 'create_binding', interface_leg_id: STEP.id, env_job_name: 'Compute training' } });
+        change: { operation: 'create_binding', interface_leg_id: STEP.id, jobs: [{ from: jobId('Compute'), name: 'Compute training' }] } });
       await button('Remove · Compute training');
       // Back with the others: its own job goes, and it runs theirs.
-      get.mockResolvedValue({ data: world([shared]) });
+      serve(world([shared]));
       await pick('Applies to', /The 2 flows/);
-      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove' })).getByRole('button', { name: 'Remove' }));
       await waitFor(() => expect(applied()).toHaveLength(2));
       expect(applied()[1]).toEqual({ operation: 'edit_instance', change: { operation: 'delete_binding', interface_binding_id: own.id },
         sources: [{ output_binding_id: TWIN, upstream_binding_id: shared.id }] });
       expect(await field()).toHaveValue('Compute');
     });
 
-    it('gives a destination the job of the others when it takes its name', async () => {
-      const [shared, own] = [step(31, 'Compute'), step(32, 'Send')];
+    it('draws a destination with the others once its job takes the name and the place of theirs', async () => {
+      const [shared, own] = [on(step(31, 'Compute'), relay), on(step(32, 'Send'), relay)];
       await open(world([shared, own], [shared], [own]), true, false);
-      fireEvent.click(await button('Send'));
-      get.mockResolvedValue({ data: world([shared]) });
+      fireEvent.click(await button('Send · Runs on EAI Prod'));
+      const same = on(step(32, 'Compute'), relay);
+      serve(world([shared, same], [shared], [same]));
       await type('Compute', 'Job name');
-      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove' })).getByRole('button', { name: 'Remove' }));
       await waitFor(() => expect(applied()).toHaveLength(1));
-      expect(applied()[0]).toEqual({ operation: 'edit_instance', change: { operation: 'delete_binding', interface_binding_id: own.id },
-        sources: [{ output_binding_id: TWIN, upstream_binding_id: shared.id }] });
+      // The server says which job it is.
+      expect(applied()[0]).toMatchObject({ operation: 'edit_job', job_id: jobId('Send', relay.id), change: { action: 'rename', fields: { name: 'Compute' } } });
       // The window now says whom the job serves.
       expect(await field()).toHaveValue('Compute');
     });
@@ -397,8 +391,7 @@ describe('Instance diagram', () => {
       fireEvent.click(await button('Compute'));
       await type('Compute all');
       await waitFor(() => expect(applied()).toHaveLength(1));
-      expect(applied()[0].change).toEqual({ operation: 'update_bindings', interface_instance_id: id(1),
-        bindings: [a, same].map((u) => ({ interface_binding_id: u.id, env_job_name: 'Compute all' })) });
+      expect(applied()[0]).toMatchObject({ operation: 'edit_job', job_id: jobId('Compute'), change: { action: 'rename', fields: { name: 'Compute all' } } });
     });
 
     it('offers every deployment it exchanges with to run a job, and marks the one that does', async () => {
@@ -410,90 +403,91 @@ describe('Instance diagram', () => {
       await open(world([job]), true, false);
       fireEvent.click(await box());
       expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
-      const onSource = { ...job, job_runner_instance_id: source.id };
-      get.mockResolvedValue({ data: world([onSource]) });
+      const onSource = on(job, source);
+      serve(world([onSource]));
       fireEvent.click(screen.getByRole('option', { name: 'DPI Prod' }));
       await waitFor(() => expect(applied()).toHaveLength(1));
-      expect(applied()[0].change).toEqual({ operation: 'update_binding', interface_binding_id: job.id, job_runner_instance_id: source.id, job_runner_asset_id: null });
+      expect(applied()[0]).toMatchObject({ operation: 'edit_job', job_id: jobId('Compute'), change: { action: 'rename', fields: { runner_instance_id: source.id, runner_asset_id: null } } });
       cleanup();
       // On the card of the source, once, as a direct job; the window of the source holds it.
       await open(world([onSource]), true, false);
       fireEvent.click(await button('Compute · Runs on DPI Prod'));
       const window = within(await screen.findByRole('dialog', { name: /^Extract/ }));
-      expect(window.getAllByRole('textbox', { name: /Job/ })).toHaveLength(1);
-      expect(window.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('Compute');
+      expect(window.getAllByRole('combobox', { name: /Job/ })).toHaveLength(1);
+      expect(window.getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue('Compute');
       expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
       fireEvent.click(screen.getByRole('option', { name: 'DPI Prod' }));
       // The source takes a job of its own beside it.
       fireEvent.click(await button('Add a job'));
-      expect(window.getByRole('textbox', { name: '1. Job name' })).toHaveValue('');
-      expect(window.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
+      expect(window.getByRole('combobox', { name: '1. Job name' })).toHaveValue('');
+      expect(window.getByRole('combobox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
       await type('Compute badges', '2. Job name · 2 flows');
       await waitFor(() => expect(applied()).toHaveLength(2));
-      expect(applied()[1].change ?? applied()[1]).toEqual({ operation: 'update_binding', interface_binding_id: job.id, env_job_name: 'Compute badges' });
+      expect(applied()[1]).toMatchObject({ job_id: jobId('Compute', source.id), change: { action: 'rename', fields: { name: 'Compute badges' } } });
       // The whole window of the job offers the same places.
-      fireEvent.click(await button('Addresses, format and network · Compute'));
-      await screen.findByRole('dialog', { name: /^Transform/ });
+      fireEvent.click(await button('Open the job · Compute'));
+      await screen.findByRole('dialog', { name: /^Compute/ });
       expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
       cleanup();
       // The source runs a job of its own too: one mark for both, and one window.
       const read = world([onSource]);
-      Object.assign(read.instances[0].usages[0], { job_runner_instance_id: source.id, effective_job_name: 'Extract badges' });
+      Object.assign(read.instances[0].usages[0], { runs: [{ name: 'Extract badges', runner_instance_id: source.id }] });
       await open(read, true, false);
       fireEvent.click(await button('Extract badges · Runs on DPI Prod, Compute · Runs on DPI Prod'));
       const twoJobs = within(await screen.findByRole('dialog', { name: /^Extract/ }));
-      expect(twoJobs.getByRole('textbox', { name: '1. Job name' })).toHaveAttribute('placeholder', 'Extract badges');
-      expect(twoJobs.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
+      expect(twoJobs.getByRole('combobox', { name: '1. Job name' })).toHaveValue('Extract badges');
+      expect(twoJobs.getByRole('combobox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
     });
 
-    it('adds one more job from the window of a destination that has its own, kept under the cursor once written', async () => {
-      const read = world([]);
-      const held = [read.instances[0].usages.find((u) => u.id === OUT)!, read.instances[0].usages.find((u) => u.id === IN)!];
-      for (const u of held) Object.assign(u, { env_job_name: 'Local', effective_job_name: 'Local' });
+    it('adds one more job to a destination or a source, in its own flow, kept under the cursor once written', async () => {
+      /** The jobs of the destination and of the source, no step in the middleware. */
+      const holding = (out: string[], into: string[], extra: object = {}) => {
+        const read = world([]);
+        const give = (key: string, names: string[]) => Object.assign(read.instances[0].usages.find((u) => u.id === key)!, { runs: names.map((name) => ({ name })) });
+        give(OUT, out);
+        give(IN, into);
+        Object.assign(read.instances[0], extra);
+        return read;
+      };
+      const read = holding(['Local'], ['Pick']);
       await open(read, true, false);
       fireEvent.click(await button(/^Lab Prod/));
       const window = within(await screen.findByRole('dialog', { name: /^Load/ }));
-      expect(window.getByRole('textbox', { name: 'Job name' })).toHaveValue('Local');
-      fireEvent.click(window.getByRole('button', { name: 'Add a job' }));
-      // It runs before the one that loads, on this destination.
-      expect(window.getByRole('textbox', { name: '2. Job name' })).toHaveValue('Local');
+      expect(window.getByRole('combobox', { name: 'Job name' })).toHaveValue('Local');
+      const add = window.getByRole('button', { name: 'Add a job' });
+      fireEvent.click(add);
+      expect(window.getByRole('combobox', { name: '1. Job name' })).toHaveValue('Local');
       // The button waits in its place, and the new row has the cursor.
-      expect(window.getByRole('button', { name: 'Add a job' })).toBeDisabled();
-      expect(window.getByRole('textbox', { name: '1. Job name' })).toHaveFocus();
-      expect(window.getAllByRole('combobox', { name: 'Runs on' }).map((box) => (box as HTMLInputElement).value)).toEqual(['Lab Prod', '']);
-      const input = window.getByRole('textbox', { name: '1. Job name' });
-      const job = { ...step(31, 'Check'), job_runner_instance_id: target.id };
-      const after = world([job], [job], []);
-      for (const u of after.instances[0].usages) if (u.id === OUT) Object.assign(u, { env_job_name: 'Local', effective_job_name: 'Local' });
-      Object.assign(after.instances[0], { auto_name: 'Check' });
+      expect(add).toBeDisabled();
+      const input = window.getByRole('combobox', { name: '2. Job name' });
+      expect(input).toHaveFocus();
       const heading = window.getByRole('heading', { level: 2 }).textContent;
-      get.mockResolvedValue({ data: after });
-      await type('Check', '1. Job name');
+      serve(holding(['Local', 'Check'], ['Pick'], { auto_name: 'Check' }));
+      fireEvent.change(input, { target: { value: 'Check' } });
+      expect(add).toBeEnabled();
+      // Its field left for the button: the job is written, then the next row comes.
+      fireEvent.blur(input);
+      fireEvent.click(add);
       await waitFor(() => expect(applied()).toHaveLength(1));
-      expect(applied()[0]).toMatchObject({ sources: [{ output_binding_id: OUT, upstream_binding_id: 'new:0' }],
-        change: { operation: 'create_binding', interface_leg_id: STEP.id, env_job_name: 'Check', source_instance_id: relay.id,
-          target_instance_id: relay.id, job_runner_instance_id: target.id, job_runner_asset_id: null } });
+      expect(applied()[0].change).toEqual({ operation: 'update_binding', interface_binding_id: OUT, jobs: [{ id: jobId('Local') }, { name: 'Check', key: 'new' }] });
       expect(await window.findByRole('button', { name: 'Remove · Check' })).toBeVisible();
-      expect(window.getByRole('textbox', { name: '1. Job name' })).toBe(input);
+      expect(window.getByRole('combobox', { name: '2. Job name' })).toBe(input);
+      expect(await window.findByRole('combobox', { name: '3. Job name' })).toHaveValue('');
       // The instance now named after its job, the window keeps its heading.
       expect(window.getByRole('heading', { level: 2 }).textContent).toBe(heading);
-      expect(window.getByRole('button', { name: 'Add a job' })).toBeEnabled();
-      expect(applied()).toHaveLength(1);
-      // The name of its own job cleared: the row waits for the next one while it is typed.
-      const own = window.getByRole('textbox', { name: '2. Job name' });
-      fireEvent.change(own, { target: { value: '' } });
-      expect(window.getByRole('textbox', { name: '2. Job name' })).toBe(own);
       cleanup();
-      // From a source, for all that it feeds.
+      // A job both flows have: its row says so, for a new name reaches both.
+      await open(holding(['Local'], ['Local']), true, false);
+      fireEvent.click(await button(/^Lab Prod/));
+      expect(within(await screen.findByRole('dialog', { name: /^Load/ })).getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue('Local');
+      cleanup();
       await open(read, true, false);
       fireEvent.click(await button(/^DPI Prod/));
       const from = within(await screen.findByRole('dialog', { name: /^Extract/ }));
       fireEvent.click(from.getByRole('button', { name: 'Add a job' }));
-      expect(from.getByRole('textbox', { name: '1. Job name' })).toHaveValue('Local');
-      expect(from.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('');
-      await type('Sort', '2. Job name · 2 flows');
+      await type('Sort', '2. Job name');
       await waitFor(() => expect(applied()).toHaveLength(2));
-      expect(applied()[1]).toMatchObject({ sources: both, change: { env_job_name: 'Sort', job_runner_instance_id: source.id } });
+      expect(applied()[1].change).toEqual({ operation: 'update_binding', interface_binding_id: IN, jobs: [{ id: jobId('Pick') }, { name: 'Sort', key: 'new' }] });
     });
 
     it('names the companies served, or the whole group when none is missing', async () => {
@@ -512,15 +506,14 @@ describe('Instance diagram', () => {
     });
 
     it('marks two jobs apart, one on the middleware and one on a destination', async () => {
-      const run = (job: ReturnType<typeof step>, place: { id: string }) => ({ ...job, job_runner_instance_id: place.id });
-      await open(world([run(step(31, 'Read'), relay), run(step(32, 'Write', NEXT), target)], undefined, undefined, [STEP, NEXT]), true, false);
+      await open(world([on(step(31, 'Read'), relay), on(step(32, 'Write', NEXT), target)], undefined, undefined, [STEP, NEXT]), true, false);
       expect(await button('Read · Runs on EAI Prod')).toBeVisible();
       // The deployment is drawn once for each of its two flows: the job shows wherever its window holds it.
       const marks = screen.getAllByRole('button', { name: 'Write · Runs on Lab Prod' });
       expect(marks).toHaveLength(2);
       fireEvent.click(marks[1]);
       const window = within(await screen.findByRole('dialog', { name: /^Load/ }));
-      expect(window.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('Write');
+      expect(window.getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue('Write');
       expect(window.queryByDisplayValue('Read')).toBeNull();
     });
 
@@ -528,26 +521,30 @@ describe('Instance diagram', () => {
       await open({ ...world([], [], [], [{ ...STEP, flow_label: 'Compute' }] as never), instances: [] });
       const form = within(await screen.findByRole('dialog', { name: 'Add an instance' }));
       fireEvent.click(form.getByText('Jobs'));
+      fireEvent.change(form.getAllByRole('combobox', { name: 'Job name' })[1], { target: { value: 'Compute' } });
       fireEvent.mouseDown(form.getAllByRole('combobox', { name: 'Runs on' })[1]);
       expect(await screen.findByRole('listbox')).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
     });
 
-    it('removes a job after a confirmation, and opens the whole window of one', async () => {
+    it('removes a job, after a confirmation when its settings go with it, and opens the whole window of one', async () => {
       await open(world([step(31, 'Compute')]), true, false);
       fireEvent.click(await box());
+      post.mockResolvedValueOnce({ data: { ...effect, lost_jobs: [{ id: jobId('Compute'), name: 'Compute' }] } });
       fireEvent.click(await button('Remove · Compute'));
-      get.mockResolvedValue({ data: world([]) });
-      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove' })).getByRole('button', { name: 'Remove' }));
+      serve(world([]));
+      const confirm = within(await screen.findByRole('dialog', { name: 'Remove' }));
+      expect(confirm.getByText('The job Compute and its settings will be deleted.')).toBeVisible();
+      fireEvent.click(confirm.getByRole('button', { name: 'Remove' }));
       await waitFor(() => expect(applied()).toHaveLength(1));
       expect(applied()[0]).toMatchObject({ sources: [], change: { operation: 'delete_binding', interface_binding_id: id(31) } });
-      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue(''));
+      await waitFor(() => expect(screen.getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue(''));
       cleanup();
       await open(world([step(31, 'Compute')]), false, false);
       fireEvent.click(await box());
       expect(await field()).toBeDisabled();
       expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
-      fireEvent.click(await button('Addresses, format and network · Compute'));
-      expect(await screen.findByRole('dialog', { name: /^Transform/ })).toBeInTheDocument();
+      fireEvent.click(await button('Open the job · Compute'));
+      expect(await screen.findByRole('dialog', { name: /^Compute/ })).toBeInTheDocument();
     });
   });
 
@@ -561,7 +558,7 @@ describe('Instance diagram', () => {
     fireEvent.click(await button(/^Lab/));
     const supplied = await screen.findByRole('combobox', { name: 'Supplied by' });
     expect(supplied.parentElement).toHaveTextContent('All deployments');
-    get.mockResolvedValue({ data: { ...data, instances: [reads(annex.id)] } });
+    serve({ ...data, instances: [reads(annex.id)] });
     fireEvent.mouseDown(supplied);
     fireEvent.click(await screen.findByRole('option', { name: /Annex/ }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
@@ -600,53 +597,9 @@ describe('Instance diagram', () => {
     expect(await button('Exclude from this instance')).toBeVisible();
   });
 
-  it('remembers explicit expansion and saves technical settings only on the current binding', async () => {
-    const storage = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k), setItem: (k: string, v: string) => storage.set(k, v) });
-    try {
-      const row = instance(1, null, 'prod', [usage(21, 1, 0, ['prod', 'prod'], { trigger_type: 'scheduled', integration_pattern: 'file', result_name: 'Active accounts' })]);
-      await open({ ...data, instances: [row] }, true, false);
-      fireEvent.click(await button(/^DPI/));
-      const details = () => screen.getByText('Addresses, format and network').closest('details')!;
-      expect(details().open).toBe(false);
-      fireEvent.click(details().querySelector('summary')!);
-      await waitFor(() => expect([...storage.values()]).toContain('open'));
-      fireEvent.click(await button('Close'));
-      fireEvent.click(await button(/^DPI/));
-      expect(details().open).toBe(true);
-      expect(screen.getByText('Active accounts')).toBeVisible();
-      expect(screen.queryByLabelText('Result')).toBeNull();
-      const change = { operation: 'update_binding', interface_binding_id: id(21) };
-      for (const [i, [label, option, value]] of ([
-        ['Trigger type', /^Event$/, { trigger_type: 'event_based' }],
-        ['Pattern', /API/, { integration_pattern: 'api' }],
-        ['Output format', /XML/, { produced_format: 'xml' }],
-      ] as const).entries()) {
-        await pick(label, option);
-        await waitFor(() => expect(post).toHaveBeenCalledTimes(2 * i + 2));
-        expect(post.mock.calls[2 * i + 1][1].command.change).toMatchObject({ ...change, ...value });
-        await screen.findByText('Saved');
-      }
-    } finally { vi.unstubAllGlobals(); }
-  });
-
-  it('says a value nobody chose is not set, and takes a choice back to it', async () => {
-    const legs = data.legs.map((leg) => ({ ...leg, trigger_type: null, integration_pattern: null, data_format: null }));
-    const row = instance(1, null, 'prod', [usage(21, 1, 0, ['prod', 'prod'], { trigger_type: null, integration_pattern: 'api', data_format: null })]);
-    await open({ ...data, legs, instances: [row] } as unknown as typeof data, true, false);
-    fireEvent.click(await button(/^DPI/));
-    fireEvent.click(screen.getByText('Addresses, format and network'));
-    expect(screen.getByRole('combobox', { name: 'Trigger type' })).toHaveTextContent('Not set');
-    expect(screen.getByRole('combobox', { name: 'Output format' })).toHaveTextContent('Not set');
-    expect(screen.getByRole('combobox', { name: 'Pattern' })).not.toHaveTextContent('Not set');
-    await pick('Pattern', /^Not set$/);
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
-    expect(post.mock.calls[1][1].command.change).toMatchObject({ operation: 'update_binding', interface_binding_id: id(21), integration_pattern: null });
-  });
-
   it('requires a new confirmation after a concurrent change and preserves the local status command', async () => {
     const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'])]);
-    await open({ ...data, instances: [row], treatments: [{ ...owner, source_binding_id: id(21) }] }, true, false);
+    await open({ ...data, instances: [row] }, true, false);
     fireEvent.click(await button(/^DPI/));
     const fresh = { ...effect, fingerprint: 'fresh', updates: [], removes: [{ table: 'interface_connection_links' }] };
     post.mockResolvedValueOnce({ data: effect }).mockRejectedValueOnce({ response: { status: 409, data: { preview: fresh } } });

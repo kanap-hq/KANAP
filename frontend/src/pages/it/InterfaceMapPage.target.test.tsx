@@ -15,6 +15,7 @@ const translation = vi.hoisted(() => ({
 }));
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined }, useTranslation: () => translation }));
 vi.mock('../../api', () => ({ default: { get } }));
+vi.mock('../../auth/AuthContext', async (original) => ({ ...await original<object>(), useAuth: () => ({ hasLevel: () => true }) }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: { interfaceType: [{ code: 'partner', label: 'Partner' }, { code: 'internal', label: 'Internal' }] }, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
@@ -83,7 +84,7 @@ function Where() {
 }
 
 function renderPage(entry: string, answer: (params: Record<string, unknown>) => Promise<unknown> | unknown,
-  other: (url: string) => Promise<unknown> | unknown = () => ({ items: [], withheld: null })) {
+  other: (url: string) => Promise<unknown> | unknown = () => ({ items: [], jobs: [], withheld: null })) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   get.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
     if (url === '/interfaces/map') return { data: await answer(config?.params ?? {}) };
@@ -208,17 +209,32 @@ describe('InterfaceMapPage, the view by flow', () => {
     expect(await screen.findByText('Records → Pharmacy')).toBeVisible();
   });
 
-  it('asks which flow when the interface of the address has several', async () => {
-    const many = described(1, 'Movements', [flow(1, RECORDS, LAB, [HUB_A]), flow(2, RECORDS, PHARMACY, [HUB_A])]);
-    renderPage('/it/interface-map?focusInterfaceId=INT-1&middleware=1', () => flowMap([many]));
-    fireEvent.click(await screen.findByRole('button', { name: /^Records → Pharmacy · / }));
-    expect(screen.queryByRole('button', { name: /^Records → Lab · / })).toBeNull();
-    expect(screen.getByText('Records → Pharmacy')).toBeVisible();
+  it('opens the whole interface of the address: its flows, its messages and its jobs, whose window opens over the map', async () => {
+    const many = described(1, 'Movements', [flow(1, RECORDS, LAB, [HUB_A], { messages: [{ id: id(801), name: 'Orders' }] }), flow(2, RECORDS, PHARMACY, [HUB_A]), flow(3, BILLING, LAB, [HUB_A])]);
+    const job = { id: id(900), name: 'Nightly', roles: [], message_ids: [], used_by: [{ id: id(101), interface_reference: 'INT-1', name: 'Movements', flows: 1 }],
+      runner: { kind: 'deployment', application_name: 'Hub A', environment: 'prod', name: null } };
+    const editor = { id: id(101), name: 'Movements', instances: [], legs: [], deployments: [], deliveries: [], middleware: [], jobs: [job],
+      messages: { items: [{ id: id(801), name: 'Orders' }, { id: id(802), name: 'Bills' }], links: [] } };
+    renderPage('/it/interface-map?focusInterfaceId=INT-1&middleware=1', () => ({ ...flowMap([many]), nodes: [...NODES, app(BILLING, 'Billing')] }),
+      (url) => (url.endsWith('/instance-editor') ? editor : { items: [], deployments: [], servers: [] }));
+    expect(await screen.findByText('Records → Lab, Pharmacy')).toBeVisible();
+    expect(screen.getByText('Billing → Lab')).toBeVisible();
+    // A message no flow sends yet is there too, each in a new tab.
+    expect(await screen.findByRole('link', { name: 'Bills' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('href', `/it/interfaces/INT-1/data-mapping?message=${id(801)}`);
+    await waitFor(() => expect(where()).toContain('focusPairId='));
+    const address = where();
+    fireEvent.click(screen.getByRole('button', { name: 'Nightly' }));
+    expect(await screen.findByRole('dialog', { name: /Nightly/ })).toBeVisible();
+    expect(where()).toBe(address);
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Records → Lab, Pharmacy')).toBeVisible();
   });
 
   it.each([['INT-9', 'pages.maps.filtered {"ref":"INT-9"}'], ['INT-5', 'pages.interfaceMap.noFlow {"ref":"INT-5"}']])('explains why %s is not drawn and leads to its flow', async (ref, text) => {
     const incomplete = described(5, 'Draft', [], [], { source_application_ids: [RECORDS] });
-    renderPage(`/it/interface-map?focusInterfaceId=${ref}`, () => flowMap([F_MOVEMENTS, incomplete]), () => ({ interface_reference: ref }));
+    renderPage(`/it/interface-map?focusInterfaceId=${ref}`, () => flowMap([F_MOVEMENTS, incomplete]), () => ({ interface_reference: ref, jobs: [] }));
     expect(await screen.findByText(text)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'workspace.interface.tabs.flow' }));
     expect(where()).toBe(`/it/interfaces/${ref}/flow`);

@@ -25,7 +25,7 @@ export async function readLegDeploymentChoices(
   const legs = await readEffectiveLegs(mg, intf.tenant_id, [intf.id]);
   const leg = legs.find((row) => row.id === context.interface_leg_id?.toLowerCase());
   // The context names this interface's own leg and instance: another interface's is a malformed query.
-  if (!leg) throw interfaceQueryInvalid('interface_leg_id', 'The leg is not a leg of this interface.');
+  if (!leg) throw interfaceQueryInvalid('interface_leg_id', 'The flow is not a flow of this interface.');
   const instanceId = context.interface_instance_id?.toLowerCase();
   if (instanceId != null && world.interfaceInstances.get(instanceId)?.interface_id !== intf.id) {
     throw interfaceQueryInvalid('interface_instance_id', 'The interface instance is not an instance of this interface.');
@@ -33,7 +33,7 @@ export async function readLegDeploymentChoices(
   const roles = interfaceLegRoles[leg.leg_type];
   if (!roles || roles[0] !== leg.from_role || roles[1] !== leg.to_role
       || intf.integration_route_type !== (leg.leg_type === 'direct' ? 'direct' : 'via_middleware')) {
-    throw new BadRequestException('Invalid interface leg roles');
+    throw new BadRequestException('Invalid interface flow roles');
   }
   const choices = bindingDeploymentChoices(world, ruled, middlewareIds, {
     ...context, from_role: leg.from_role, to_role: leg.to_role,

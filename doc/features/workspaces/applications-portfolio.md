@@ -41,7 +41,7 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - Legs are reused across environments as templates.
 - `interface_instances` stores the flows of each interface. Several flows can have the same environment. `interface_instance_companies` records optional restrictions.
 - `interface_bindings` has one cell per `(tenant_id, interface_instance_id, interface_leg_id)`. Its environment follows the flow. Each end refers to a deployment of an application matching the role of that leg. Their actual environments may differ.
-- Each leg holds its default values. Each cell holds its own settings and network links. See [Interface relationships](interfaces-specifications.md).
+- Each leg holds its default values. Each cell holds its status, its jobs and its network links. See [Interface relationships](interfaces-specifications.md).
 
 ### Servers & App Server Assignments
 - `servers`: `{ id, tenant_id, name, kind('vm'|'db'|'queue'|'topic'|'function'|'container'|'service'), provider('on_prem'|'aws'|'azure'|'gcp'|'other'), environment, region?, zone?, hostname?, ip?, is_cluster:boolean, status(text), operating_system?, network_segment?, location_id?, created_at, updated_at }`.

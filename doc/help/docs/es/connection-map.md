@@ -81,7 +81,7 @@ Alternar la visibilidad de las conexiones multi-servidor (conexiones que involuc
 
 ### Mostrar capas de conexión
 
-Cuando está activado (predeterminado), cada tramo de una conexión multi-tramo se renderiza como su propia arista, de modo que pueda ver cómo se enruta a través de puntos intermedios. Cuando está desactivado, las conexiones se renderizan como aristas simples de origen a destino.
+Cuando está activado (predeterminado), cada salto de una conexión con varios saltos se renderiza como su propia arista, de modo que pueda ver cómo se enruta a través de puntos intermedios. Cuando está desactivado, las conexiones se renderizan como aristas simples de origen a destino.
 
 ### Ubicación por rol
 
@@ -137,7 +137,7 @@ Haga clic en una conexión para resaltar todo su recorrido, de un extremo al otr
 - **Propósito**, **Protocolos**, **Puertos típicos**, **Criticidad**
 - **Topología**: Servidor a servidor o Multi-servidor
 - Botón **Abrir conexión** para abrir el espacio de trabajo de la conexión
-- La sección **Interfaces asociadas** muestra las interfaces de aplicación que utilizan esta conexión. Cada tarjeta indica la interfaz, el tramo y la instancia. Desde aquí puede
+- La sección **Interfaces asociadas** muestra las interfaces de aplicación que utilizan esta conexión. Cada tarjeta indica la interfaz, el flujo y la instancia. Desde aquí puede
   - Hacer clic en **Abrir interfaz** para ver la interfaz
   - Hacer clic en **Ver en el mapa de interfaces** para ir a la interfaz en su contexto, en el entorno de su instancia
 
@@ -193,7 +193,7 @@ Los cambios de nivel surten efecto la próxima vez que se carguen los datos del 
 - **Empiece desde las aplicaciones**: Elija una aplicación en **Aplicaciones** para ver sus conexiones sin conocer los nombres de sus servidores.
 - **Siga una conexión**: Seleccione una conexión para resaltar todo su recorrido y copie la dirección para compartirla.
 - **Exporte para docs de arquitectura**: SVG produce diagramas de red vectoriales adecuados para documentación; PNG produce una imagen rasterizada de alto DPI.
-- **Active las capas para diagnóstico**: Active **Mostrar capas de conexión** para ver exactamente cómo se enrutan las conexiones multi-tramo a través de su infraestructura.
+- **Active las capas para diagnóstico**: Active **Mostrar capas de conexión** para ver exactamente cómo se enrutan las conexiones con varios saltos a través de su infraestructura.
 - **Use niveles de rol para vistas de arquitectura**: Mantenga **Ubicación por rol** activado al presentar diagramas de arquitectura por capas.
 - **Cruce con el Mapa de interfaces**: Use **Ver en el mapa de interfaces** en el panel de interfaces asociadas para ver qué interfaces de negocio dependen de una conexión de infraestructura dada.
 - **Ajuste y congele antes de exportar**: Después de posicionar los nodos, congele el diseño y use **Ajustar a la cuadrícula** para producir el resultado más limpio.

@@ -8,6 +8,7 @@ import {
   clearsEndOfValidity,
   endOfValidityToCheck,
   lifecycleConflictError,
+  type CsvDataRow,
   CsvDateOrder,
   CsvImportMode,
   CsvLanguage,
@@ -25,6 +26,7 @@ import {
   textCellError,
   listedUpdates,
   readImportCell,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
@@ -149,6 +151,7 @@ export interface AnalyticsValueImportResult extends MasterDataImportResult {
 
 interface ParsedRow {
   line: number;
+  raw: CsvDataRow;
   existing: StoredAnalyticsCategory | null;
   axisName: string;
   values: AnalyticsCategoryValues;
@@ -395,7 +398,7 @@ export class AnalyticsCategoriesCsvService {
         const cell = linkCellOf(raw, column, mode);
         return cell ? [{ column, cell }] : [];
       });
-      parsedRows.push({ line, existing, axisName, values, disabledAxis, cells, links: [] });
+      parsedRows.push({ line, raw, existing, axisName, values, disabledAxis, cells, links: [] });
     });
     cleared += await this.checkLinks(ctx, parsedRows, stored, lineByKey, errors);
     if (errors.length > 0) return failed(namedDimensionColumns([...errors].sort((a, b) => a.row - b.row), axisByCode), rows.length);
@@ -412,7 +415,8 @@ export class AnalyticsCategoriesCsvService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: row.line, ref: null, name: row.existing.name });
+        updates.push({ row: row.line, ref: null, name: row.existing.name,
+          changes: rowChanges(row.raw, row.existing, row.values, language ?? 'en', { untold: ['applies_to', 'status'], also: row.links.length > 0 ? row.cells.map(({ column }) => column) : [] }) });
       }
       toWrite.push(row);
     }

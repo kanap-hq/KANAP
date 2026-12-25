@@ -746,7 +746,7 @@ export class AiDeleteMutationSupportService {
    * connections with the interface.
    */
   private interfaceBindingsRefusal(name: string, total: number): ConflictException {
-    const bindings = total === 1 ? '1 configured leg' : `${total} configured legs`;
+    const bindings = total === 1 ? '1 configured flow' : `${total} configured flows`;
     return new ConflictException({
       statusCode: 409,
       error: 'Conflict',

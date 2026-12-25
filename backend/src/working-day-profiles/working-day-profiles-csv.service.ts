@@ -24,6 +24,7 @@ import {
   rowProblemErrors,
   textCellError,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import {
@@ -347,7 +348,11 @@ export class WorkingDayProfilesCsvService {
         if (row.year && !storedDays) inserted += 1;
         else if ((row.year && !sameYear(storedDays!, row.days!)) || (row === group.first && fieldsChanged)) {
           updated += 1;
-          updates.push({ row: row.line, ref: null, name: row.year ? `${existing.name} (${row.year})` : existing.name });
+          const { days_by_year: _days, ...fields } = values;
+          updates.push({ row: row.line, ref: null, name: row.year ? `${existing.name} (${row.year})` : existing.name,
+            changes: rowChanges(row.raw, existing, row === group.first ? fields : {}, language ?? 'en', {
+              untold: ['status'], also: row.year && !sameYear(storedDays!, row.days!) ? CALENDAR_MONTH_HEADERS : [],
+            }) });
         }
         else unchanged += 1;
       }

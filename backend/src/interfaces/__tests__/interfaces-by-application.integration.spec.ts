@@ -11,7 +11,7 @@ import { interfaceInstanceOf } from './interface-seed-helpers';
 // The Interfaces tab of an application (recette C1b, decision D8): one row per interface and
 // environment it is bound in, plus one row without environment for an interface the application is
 // the source or target of that has no binding yet. The middleware of an unbound interface does not
-// list it; the middleware and the integration tool of a bound interface do, for the environments
+// list it; the middleware of a bound interface does, for the environments
 // they take part in. A Business Contributor gets nothing. Runs under a throwaway tenant in a
 // rolled-back transaction.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -38,7 +38,6 @@ async function run() {
     const erp = await app('ERP');
     const esb = await app('ESB');
     const broker = await app('Broker');
-    const ipaas = await app('iPaaS');
     const instance = (application: string, environment: string) => one(runner,
       `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id`, [t, application, environment]);
     const crmProd = await instance(crm, 'prod');
@@ -58,11 +57,11 @@ async function run() {
        VALUES ($1, $2, 'direct', 'source', 'target', 'event', 'api', 'json', 0) RETURNING id`, [t, bound]);
     await runner.query(
       `INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [t, bound, broker]);
-    for (const [environment, from, to, tool] of [['prod', crmProd, erpProd, ipaas], ['test', crmTest, erpTest, null]]) {
+    for (const [environment, from, to] of [['prod', crmProd, erpProd], ['test', crmTest, erpTest]]) {
       await runner.query(
         `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id,
-           integration_tool_application_id, interface_instance_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [t, bound, leg, environment, from, to, tool, await interfaceInstanceOf(runner, t, bound, environment!)]);
+           interface_instance_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`, [t, bound, leg, environment, from, to, await interfaceInstanceOf(runner, t, bound, environment!)]);
     }
 
     const svc = new InterfacesListService(null as any, null as any, null as any, null as any, null as any, null as any);
@@ -88,10 +87,6 @@ async function run() {
     assert.deepEqual(forBoundMiddleware.map((row) => `${row.name}:${row.environment}`).sort(), ['Orders:prod', 'Orders:test'],
       'the middleware of a bound interface lists it in every environment');
     assert.ok(forBoundMiddleware.every((row) => row.via_middleware && row.middleware_application_names.includes('Broker')));
-    const forTool = (await svc.listByApplication(ipaas, t, { manager: runner.manager })).items;
-    assert.deepEqual(forTool.map((row) => `${row.name}:${row.environment}`), ['Orders:prod'],
-      'the integration tool lists the interface in the environment it carries');
-    assert.ok(forTool[0].via_middleware);
     console.log('  ok listByApplication');
 
     // Ties: two middlewares of one name come by id; two usages of one environment written at one instant (one transaction)
@@ -123,7 +118,7 @@ async function run() {
     console.log('  ok ties');
     let rowsBefore = 0;
     let open = 0;
-    for (const application of [crm, erp, esb, broker, ipaas, bus, twin]) {
+    for (const application of [crm, erp, esb, broker, bus, twin]) {
       const found = await historicalAsBefore(runner.manager, t, application, (await svc.listByApplication(application, t, { manager: runner.manager })).items);
       [rowsBefore, open] = [rowsBefore + found.rows, open + found.ties];
     }

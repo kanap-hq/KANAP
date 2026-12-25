@@ -44,7 +44,8 @@ import { readDeploymentDesignations, type DeploymentDesignation } from '../../ap
 import {
   connectionLinkUsagesSql, databaseOrder, linkUsagesOf, type StoredConnectionLink,
 } from '../../interface-connection-links/connection-link-usages';
-import { effectiveBindingValue, effectiveLegValue } from '../../interfaces/interface-usage-read';
+import { flowAddresses, flowValues, readFlowJobs, type InterfaceJob } from '../../interfaces/interface-jobs';
+import { effectiveLegValue } from '../../interfaces/interface-usage-read';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -162,6 +163,12 @@ export type LinkRow = {
   target_instance_id: string | null;
 };
 
+/** The addresses of the flow's jobs, one per line, and its distinct patterns: one row per flow, whatever its number of jobs. */
+const flowDetails = (jobs: InterfaceJob[], leg?: Record<string, any> | null) => ({
+  source_endpoint: flowAddresses(jobs, 'source_addresses'), target_endpoint: flowAddresses(jobs, 'target_addresses'),
+  integration_pattern: leg ? flowValues('integration_pattern', jobs, leg).join(', ') || null : null,
+});
+
 /**
  * The physical links of the connection and their usages, in the tenant; the order of the historical rows, then ids.
  * The links, then each table by ids, put together here: joined to the usages of the workspace, a planner with stale
@@ -175,7 +182,7 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const byId = async (sql: string, values: unknown[]) => new Map<string, Record<string, any>>(
     (await mg.query(sql, [tenantId, ids(values)])).map((row: Record<string, any>) => [row.id, row]));
   const bindings = [...(await byId(`SELECT b.id, b.interface_id, b.interface_instance_id, b.environment,
-      b.interface_leg_id, b.status, b.source_endpoint, b.target_endpoint, b.integration_pattern,
+      b.interface_leg_id, b.status,
       b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
     FROM interface_bindings b WHERE b.tenant_id = $1 AND b.id = ANY($2::uuid[])`, links.map((x) => x.interface_binding_id))).values(),
   ] as Array<Record<string, any> & { id: string }>;
@@ -186,15 +193,15 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   bindings.map((b) => b.interface_id));
   const instances = await byId('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_instance_id));
+  const jobs = await readFlowJobs(mg, tenantId, bindings.map((b) => b.id), 'binding_id');
   const rows: LinkRow[] = linkUsagesOf(links, bindings).map(({ link, binding: b }) => {
     const l = legs.get(b.interface_leg_id);
     const i = intfs.get(b.interface_id);
     return {
       link_id: link.id, notes: link.notes, binding_id: b.id, interface_instance_id: b.interface_instance_id ?? null,
       interface_instance_name: (b.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b.environment ?? null,
-      binding_status: b.status ?? null, source_endpoint: b.source_endpoint, target_endpoint: b.target_endpoint,
+      binding_status: b.status ?? null, ...flowDetails(jobs.get(b.id) ?? [], l),
       leg_type: l?.leg_type ?? null,
-      integration_pattern: !l ? null : b.integration_pattern || l.integration_pattern || null,
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,
       interface_code: i?.interface_code ?? null, interface_name: i?.name ?? null, interface_lifecycle: i?.lifecycle ?? null,
       interface_criticality: i?.criticality ?? null, interface_data_class: i?.data_class ?? null, interface_contains_pii: i?.contains_pii ?? null,
@@ -765,14 +772,14 @@ export class ConnectionsListService extends ConnectionsBaseService {
         OR i.interface_id ILIKE $${params.length}
         OR COALESCE(b.environment, '') ILIKE $${params.length}
         OR COALESCE(l.leg_type, '') ILIKE $${params.length}
-        OR COALESCE(${effectiveBindingValue('source_endpoint')}, '') ILIKE $${params.length}
-        OR COALESCE(${effectiveBindingValue('target_endpoint')}, '') ILIKE $${params.length}
+        OR b.id IN (SELECT c.binding_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
+                     WHERE j.tenant_id = $2 AND (j.source_addresses ILIKE $${params.length} OR j.target_addresses ILIKE $${params.length}))
       )`;
     }
 
     params.push(limit);
 
-    const rows: OptionRow[] = await mg.query(
+    const found: Array<Omit<OptionRow, 'source_endpoint' | 'target_endpoint' | 'pattern'> & { leg_pattern: string | null }> = await mg.query(
       `SELECT
          b.id AS binding_id,
          i.id AS interface_id,
@@ -781,9 +788,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
          i.name AS interface_name,
          b.environment,
          l.leg_type,
-         ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
-         ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
-         NULLIF(COALESCE(b.integration_pattern, ${effectiveLegValue('integration_pattern')}), '') AS pattern,
+         ${effectiveLegValue('integration_pattern')} AS leg_pattern,
          b.status AS binding_status,
          b.source_instance_id::text AS source_instance_id,
          b.target_instance_id::text AS target_instance_id,
@@ -801,6 +806,11 @@ export class ConnectionsListService extends ConnectionsBaseService {
        LIMIT $${params.length}`,
       params,
     );
+    const jobs = await readFlowJobs(mg, tenant, found.map((r) => r.binding_id), 'binding_id');
+    const rows = found.map(({ leg_pattern, ...r }): OptionRow => {
+      const { integration_pattern: pattern, ...addresses } = flowDetails(jobs.get(r.binding_id) ?? [], { integration_pattern: leg_pattern });
+      return { ...r, ...addresses, pattern };
+    });
 
     const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     if (applications === null) return { items: rows.map((r) => linkOption(r, designations)) };

@@ -49,7 +49,7 @@ const QA = instance(3, null, 'qa', [usage(27, 3, 0, 'qa', ['prod', 'prod']), usa
   continuity: 'discontinuous', restriction: [id(92), id(93)], effective_companies: [{ id: id(91), name: 'Fromage Nord' }],
 });
 const READ = {
-  treatments: [], deployments: [], deliveries: [], middleware: [], id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
+  jobs: [], network_links: [], deployments: [], deliveries: [], middleware: [], id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
   effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }],
   instances: [NORD, SUD, QA],
 };
@@ -170,7 +170,7 @@ describe('InterfaceInstancesTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Remove' });
     expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     expect(dialog).toHaveTextContent('Prod · Nord');
-    expect(dialog).toHaveTextContent('4 configurations removed');
+    expect(dialog).toHaveTextContent('4 flows removed from the instances');
     expect(dialog).toHaveTextContent('2 links to network connections removed');
     expect(dialog).toHaveTextContent('This also deletes the instance.');
     expect(sent('/interfaces/changes/apply')).toEqual([]);

@@ -75,10 +75,12 @@ function Messages({ title, items, total, shown, more, titles, tone }: {
 
 /**
  * The rows of the file that update a record (Q1 of 26.11.9), under the counts: the line of the person's
- * file, the record's reference, linked to the address of its page the server gives (`page_url`), then its name.
+ * file, the record's reference, linked to the address of its page the server gives (`page_url`), then its name,
+ * and under it each value it changes, before and after.
  */
-function UpdateLines({ updates, total }: { updates: Array<CsvImportUpdate & { page_url?: string }>; total: number }) {
-  const { t } = useTranslation(['common', 'ops']);
+function UpdateLines({ updates, total, titles }: { updates: Array<CsvImportUpdate & { page_url?: string }>; total: number; titles: ReadonlyMap<string, string> }) {
+  const { t } = useTranslation(['ai', 'common', 'ops']);
+  const shownValue = (value: string | null) => value ?? t('ai:previewCard.importRun.emptyValue');
   const shown = updates.slice(0, SHOWN_UPDATES);
   return (
     <Stack spacing={0.25}>
@@ -95,6 +97,15 @@ function UpdateLines({ updates, total }: { updates: Array<CsvImportUpdate & { pa
                 </>
               )}
               {entry.name}
+              {entry.changes?.map(({ column, before, after }) => (
+                <Box key={column} sx={{ color: 'kanap.text.primary' }}>
+                  {t('ai:previewCard.importRun.changedField', { field: titles.get(column) ?? column })}{' '}
+                  {before !== undefined && <>{shownValue(before)}{' → '}</>}{shownValue(after)}
+                </Box>
+              ))}
+              {(entry.changesTotal ?? 0) > 0 && (
+                <Box>{t('ops:operations.budgetFile.andMore', { count: entry.changesTotal! - (entry.changes?.length ?? 0) })}</Box>
+              )}
             </Box>
           );
         })}
@@ -186,6 +197,7 @@ function ImportRunReport({ run, titles, onChoices, choicesDisabled }: ImportRunR
       {run.report.kind === 'rows' && (run.report.updates?.length ?? 0) > 0 && (
         <UpdateLines
           updates={run.report.updates!}
+          titles={titles}
           total={Math.max(run.report.updatesTotal ?? 0, run.report.updates!.length)}
         />
       )}

@@ -68,7 +68,7 @@ export default function InterfaceFlowTab(props: Props) {
   const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
   const fed = (id: string) => graph.deliveries.find(item => item.output_leg_id === id)!.input_leg_ids;
   const relays = relayBoxes(legs.filter(l => l.leg_type === 'load')
-    .map(l => ({ id: l.id, relay: relayName(t, graph, l), inputs: fed(l.id), job: '', runner: '' })));
+    .map(l => ({ id: l.id, relay: relayName(t, graph, l), inputs: fed(l.id), jobs: [] })));
   const outputs: DiagramOutput[] = relays.flatMap(ids => legsOf(ids).map(l => ({
     ...node([l], false), box: ids[0], inputs: fed(l.id), route: relayName(t, graph, l), boxActions: marks(ids),
     onRoute: () => open({ type: 'load', id: ids[0], relayBlock: true }),

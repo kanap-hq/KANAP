@@ -40,7 +40,7 @@ import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
-import { readJobRunnerChoices } from '../interface-bindings/job-runner-choices';
+import { readJobChoices, readJobRunnerChoices } from '../interface-bindings/job-runner-choices';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { detailReader, instanceSelection, usageView } from './interface-read-query';
@@ -138,6 +138,15 @@ export class InterfacesController {
   async jobRunners(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     await this.assertUnrestrictedApplicationReader(ctx);
     return readJobRunnerChoices(ctx.manager!, ctx, query);
+  }
+
+  // The jobs a flow may take, by name, with their place and their interfaces; before ':id' too.
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('jobs')
+  async jobs(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    await this.assertUnrestrictedApplicationReader(ctx);
+    return readJobChoices(ctx.manager!, ctx, query);
   }
 
   // The Companies column's values (the effective companies by name, null for none); before ':id' too.

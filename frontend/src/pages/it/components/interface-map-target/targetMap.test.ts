@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { applicationFlows, buildFlowGraph, flowId, flowsWithinDepth, linkFlows, type FlowMapResponse } from './flowMap';
+import { applicationFlows, buildFlowGraph, flowId, flowsWithinDepth, type FlowMapResponse } from './flowMap';
 import { buildTargetTechnicalGraph, deploymentFlows, mergeFlows, technicalWithinDepth, usagePaths, type TargetMapEdge, type TargetMapResponse } from './targetMap';
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key)) as unknown as TFunction;
@@ -21,7 +21,7 @@ function edge(from: string, to: string, instance: string, legType: string, extra
     cross_environment: false, outside_interface_instance_environment: false,
     usage: { id: usageId, interface_id: id(900), interface_instance_id: instance, interface_instance_name: null, interface_leg_id: id(800),
       leg_type: legType, environment: 'prod', source_environment: 'prod', target_environment: 'prod', cross_environment: false,
-      outside_interface_instance_environment: false, source_endpoint: null, target_endpoint: null, env_job_name: null, ...extra },
+      outside_interface_instance_environment: false, jobs: [], ...extra },
   };
 }
 const graph = (edges: TargetMapEdge[]) => ({
@@ -66,7 +66,8 @@ describe('the map by flow', () => {
     expect(built.nodes.filter((node) => node.isMiddleware).map((node) => node.name)).toEqual(['T']);
     const entry = built.links.find((link) => link.target === T)!;
     expect(entry.paths).toEqual(data.interfaces[0].flows.map((f) => flowId({ id: 'one' }, f)));
-    expect(linkFlows(data.interfaces[0], entry)).toHaveLength(2);
+    // Every link of an interface belongs to it, whatever the flow it draws.
+    expect(built.links.filter((link) => link.whole === 'one')).toHaveLength(3);
     expect(built.links.map((link) => link.labelDetail).filter(Boolean)).toEqual(['it:enums.routeType.viaMiddleware']);
   });
 

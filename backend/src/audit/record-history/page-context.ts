@@ -241,7 +241,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         addFamilyId({ ids }, 'task', payload.renewal_task.task_id);
       }
       if (entry.auditLabels.includes(label) && isPlainObject(payload) && Array.isArray(payload.middleware_application_ids)) {
-        // An older interface writer kept the middleware applications as an id list in the payload.
+        // A save that changed an interface's middleware applications names them in both id lists.
         for (const applicationId of payload.middleware_application_ids) addFamilyId({ ids }, 'application', applicationId);
       }
     }
@@ -282,6 +282,14 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     if (label === 'app_instance_companies' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
     // A deployment itself: its label beside its environment when the environment holds several.
     if (label === 'app_instances' && isUuid(row.record_id)) instances.add(String(row.record_id).toLowerCase());
+    // A job names the deployment it runs on: any one of the workspace, with its application.
+    if (label === 'interface_jobs') {
+      for (const payload of payloads(row)) {
+        if (!isPlainObject(payload) || !isUuid(payload.runner_instance_id)) continue;
+        instances.add(payload.runner_instance_id.toLowerCase());
+        runners.add(payload.runner_instance_id.toLowerCase());
+      }
+    }
     // An interface's binding links a source and a target deployment: named when their
     // environment holds several, or replaced.
     if (label === 'interface_bindings') {
@@ -290,7 +298,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         for (const key of ['source_instance_id', 'target_instance_id'] as const) {
           if (isUuid(payload[key])) instances.add(payload[key].toLowerCase());
         }
-        // Where its job runs: any deployment of the workspace, named with its application.
+        // Where its job ran, in the entries written while the binding said it.
         if (isUuid(payload.job_runner_instance_id)) {
           instances.add(payload.job_runner_instance_id.toLowerCase());
           runners.add(payload.job_runner_instance_id.toLowerCase());

@@ -37,8 +37,8 @@ Choisissez la vue au début de la barre située au-dessus de la carte.
 **Instances** :
 
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
-- Trace un lien pour chaque tronçon configuré dans une instance, entre ses deux déploiements
-- Indique sur chaque lien le libellé de l'interface et le tronçon. Quand plusieurs instances utilisent le même tronçon entre les mêmes déploiements, chaque lien indique aussi son instance
+- Trace un lien pour chaque flux configuré dans une instance, entre ses deux déploiements
+- Indique sur chaque lien le libellé de l'interface et le flux. Quand plusieurs instances utilisent le même flux entre les mêmes déploiements, chaque lien indique aussi son instance
 - Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
 - Idéale pour vérifier ce qui tourne dans chaque environnement et pour diagnostiquer un incident
 
@@ -61,7 +61,7 @@ Choisissez l’environnement des instances d’interface à afficher sur la cart
 Affinez les instances selon l’emplacement de leurs déploiements, comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste) :
 
 - **Au moins un dans un autre environnement** : les instances dont un déploiement est hors de leur environnement
-- **Tronçon entre deux environnements** : les instances dont un tronçon va d’un environnement à un autre
+- **Flux entre deux environnements** : les instances dont un flux va d’un environnement à un autre
 - **Au moins un en Prod**, et de même pour chaque environnement : les instances qui y utilisent un déploiement
 
 La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
@@ -129,7 +129,7 @@ Cliquez sur un nœud d'application pour mettre en évidence ses connexions et ou
 
 ### Sélectionner des arêtes
 
-Cliquez sur une arête d'interface pour voir les détails de l'interface dans le panneau latéral. Quand le lien passe par un middleware, la carte met en évidence tout le trajet, de la source aux cibles qu'elle alimente. Les arêtes ont une zone de clic invisible plus large, vous n'avez donc pas besoin de cliquer précisément sur la ligne.
+Cliquez sur une arête d'interface pour mettre en évidence tous les liens de l'interface et voir ses détails dans le panneau latéral. Le lien cliqué est tracé plus épais. Les arêtes ont une zone de clic invisible plus large, vous n'avez donc pas besoin de cliquer précisément sur la ligne.
 
 ### Faire glisser des nœuds
 
@@ -150,7 +150,7 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 | `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `dev`, `all` |
 | `used_environment` | Présélectionner **Au moins un en** pour un environnement, dans **Déploiements** | `prod` |
 | `outside_interface_instance_environment` | Présélectionner **Au moins un dans un autre environnement** | `true` |
-| `cross_environment` | Présélectionner **Tronçon entre deux environnements** | `true` |
+| `cross_environment` | Présélectionner **Flux entre deux environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |
 | `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
@@ -175,22 +175,23 @@ Lorsque vous sélectionnez un nœud ou une arête, un panneau latéral s'ouvre s
 - **Serveurs** : Serveurs hébergeant cette app, regroupés par déploiement, chaque groupe titré par le [libellé](applications.md#deployments) du déploiement. Un cluster vient en premier, avec une icône de cluster et ses membres sous lui. Cliquez sur un nom de serveur pour ouvrir son espace de travail.
 - **Responsables métier** et **Responsables IT** : Contacts responsables
 - **Informations de support** : Contacts de support avec leurs rôles. Cliquez sur un nom de contact pour naviguer vers l'onglet Technique de l'application.
-- **Messages** : ce que l’application reçoit, envoie et, pour un middleware, relaie. Cliquez sur un message pour ouvrir son mappage. Quand une société est choisie dans le filtre, le panneau nomme aussi les sociétés desservies
+- **Messages** : ce que l’application reçoit, envoie et, pour un middleware, relaie. Cliquez sur un message pour ouvrir son mappage dans un nouvel onglet. Quand une société est choisie dans le filtre, le panneau nomme aussi les sociétés desservies
 - **Ouvrir l'application** : Ouvre l'espace de travail de l'application
 
-Dans la vue Instances, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des tronçons qui partent et aboutissent au même déploiement et que la carte ne trace pas.
+Dans la vue Instances, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des flux qui partent et aboutissent au même déploiement et que la carte ne trace pas.
 
 ### Panneau Interface
 
-Dans la vue Flux, chaque lien représente un flux d'une interface. Son panneau présente les informations suivantes.
+Dans la vue Flux, le panneau décrit toute l'interface. Il présente les informations suivantes.
 
-- Les applications source et cible, la **Criticité**, la **Route** et le **Middleware** quand le flux le nomme
-- **Messages** : les messages qui transitent sur ce lien. Cliquez sur l’un d’eux pour ouvrir son mappage
+- Les applications source et cible, la **Criticité**, la **Route** et le **Middleware** quand les flux le nomment
+- **Messages** : les messages de l'interface. Cliquez sur l’un d’eux pour ouvrir son mappage dans un nouvel onglet
+- **Jobs** : les jobs de l'interface, chacun avec son lieu d'exécution. Cliquez sur l'un d'eux pour ouvrir sa fenêtre sur la carte
 - **Sociétés** : les sociétés desservies, quand une société est choisie dans le filtre
 - **Ouvrir l'interface** : ouvre l'espace de travail de l'interface
 - **Voir les instances** : ouvre la vue Instances sur cette interface, si elle en a. Si aucune ne tourne dans l'environnement choisi, la carte affiche tous les environnements
 
-Dans la vue Instances, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau indique l'interface, l'instance, l'environnement, le tronçon et le statut du lien, ainsi que les éventuels écarts entre environnements. Cliquez sur l'interface pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau. Chaque carte de connexion indique la source, la destination, les protocoles ainsi que l'instance et le tronçon desservis. **Ouvrir la connexion** ouvre l'espace de travail de la connexion. **Voir dans la carte des connexions** ouvre la topologie d'infrastructure, centrée sur la connexion.
+Dans la vue Instances, sélectionnez un lien pour voir ses déploiements et ses jobs, chacun avec ses adresses si elles sont renseignées. Cliquez sur un job pour ouvrir sa fenêtre sur la carte. Le panneau indique l'interface, l'instance, l'environnement, le flux et le statut du lien, ainsi que les éventuels écarts entre environnements. Cliquez sur l'interface pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau. Chaque carte de connexion indique la source, la destination, les protocoles ainsi que l'instance et le flux desservis. **Ouvrir la connexion** ouvre l'espace de travail de la connexion. **Voir dans la carte des connexions** ouvre la topologie d'infrastructure, centrée sur la connexion.
 
 Sans accès en lecture à l'infrastructure, les panneaux indiquent que les connexions réseau et les serveurs ne sont pas lisibles.
 

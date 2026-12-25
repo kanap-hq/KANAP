@@ -30,13 +30,13 @@ async function editAndVersion(first: 'edit' | 'copy') {
     });
     const startEdit = () => race.start(edit, async (manager) => {
       const { instances } = versionServices(manager);
-      const command = { operation: 'update_binding', interface_binding_id: cell, env_job_name: 'Nightly' };
+      const command = { operation: 'update_binding', interface_binding_id: cell, jobs: [{ name: 'Nightly' }] };
       const { fingerprint } = await instances.preview(command, actor, { manager });
       await instances.apply(command, actor, { manager, fingerprint });
     });
     const gate = first === 'copy'
       ? race.gate(copy, { label: 'cloned', when: 'after', match: sql.insertInto('interface_bindings') })
-      : race.gate(edit, { label: 'changed', when: 'after', match: (text) => /UPDATE interface_bindings b SET/.test(text) });
+      : race.gate(edit, { label: 'changed', when: 'after', match: sql.insertInto('interface_binding_jobs') });
     const a = first === 'copy' ? startCopy() : startEdit();
     assert.equal(await progress(a, { gate }), 'gated');
     const b = first === 'copy' ? startEdit() : startCopy();
@@ -45,7 +45,9 @@ async function editAndVersion(first: 'edit' | 'copy') {
     const [settledA, settledB] = await Promise.allSettled([a, b]);
     const [copied, edited] = first === 'copy' ? [settledA, settledB] : [settledB, settledA];
     assert.equal(edited.status, 'fulfilled');
-    const rows = () => race.read('SELECT id = $2 AS original, env_job_name AS job FROM interface_bindings WHERE tenant_id = $1 ORDER BY 1 DESC', [tenantId, cell]);
+    const rows = () => race.read(`SELECT b.id = $2 AS original, j.name AS job FROM interface_bindings b
+      LEFT JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id LEFT JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+      WHERE b.tenant_id = $1 ORDER BY 1 DESC`, [tenantId, cell]);
     if (first === 'edit') {
       // The wizard's selection was read before the edit committed: the version asks for a new review.
       assert.equal(copied.status, 'rejected');

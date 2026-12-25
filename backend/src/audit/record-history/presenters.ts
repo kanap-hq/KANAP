@@ -246,6 +246,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   cost_item: 'cost_item',
   cost_baseline: 'cost_baseline',
   interface_instance: 'interface_instance',
+  interface_job: 'interface_job',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -1475,6 +1476,14 @@ function interfaceInstanceChanges(row: AuditRow, ctx: PageContext): RecordHistor
   return changes;
 }
 
+/** A job of the interface: its values, or the message linked to it or no longer. Its creation and its removal are its title. */
+function interfaceJobChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  if (row.table_name === 'interface_jobs') return row.action === 'update' ? genericChanges(row, ctx, { label: row.table_name }) : [];
+  const name = (payload: unknown) => (isPlainObject(payload) && typeof payload.message_name === 'string' ? payload.message_name : null);
+  return row.action === 'delete' ? [{ field: 'job_message', event: 'removed', before: name(row.before_json) }]
+    : [{ field: 'job_message', event: 'added', after: name(row.after_json) }];
+}
+
 /** The other interfaces the row's operation changed, that the reader may read. */
 function operationScope(row: AuditRow, ctx: PageContext): RecordHistoryItem['scope'] | null {
   const touched = ctx.operations?.get(row.source_ref ?? '');
@@ -1493,6 +1502,7 @@ function interfaceSubject(row: AuditRow, kind: RecordHistoryChildKind | null, ct
   if (!payload) return null;
   const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
   const known = (value: unknown) => (isUuid(value) ? ctx.interfaceRows?.get(value.toLowerCase()) : undefined);
+  if (kind === 'interface_job') return { label: text(payload.job_name) ?? text(payload.name) ?? null };
   if (kind === 'interface_instance') return { label: text(payload.name) ?? null, environment: text(payload.environment) };
   if (kind === 'binding' && row.table_name === 'interface_bindings') {
     const instance = text(known(payload.interface_instance_id)?.name);
@@ -1550,7 +1560,7 @@ function interfaceLegRef(ctx: PageContext, entry: Record<string, unknown>): Reco
 }
 
 /** What the Flow tab writes on the interface itself: its only source and target, empty as soon as it has several. */
-const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application_id', 'integration_route_type', 'middleware_applications_changed']);
+const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application_id', 'integration_route_type', 'middleware_applications_changed', 'middleware_application_ids']);
 
 /** Emptied or filled again by the Flow tab, the single end follows the legs, which name what was added or removed. */
 function followsLegs(row: AuditRow, change: RecordHistoryChange): boolean {
@@ -1776,7 +1786,9 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
         if (deepEqual(previous[field], leg[field])) continue;
         const refs = (value: unknown, index: typeof beforeById) => Array.isArray(value)
           ? value.flatMap(key => index.has(key) ? [interfaceLegRef(ctx, index.get(key)!)] : []) : [];
-        changes.push({ field, before: refs(previous[field], beforeById), after: refs(leg[field], afterById) });
+        const [was, now] = [refs(previous[field], beforeById), refs(leg[field], afterById)];
+        // A direct flow has no list and a flow through a middleware may have an empty one: nothing to say.
+        if (was.length || now.length) changes.push({ field, before: was, after: now });
       }
       for (const field of ['flow_label', 'leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
         if (!deepEqual(previous[field], leg[field])) {
@@ -2005,7 +2017,7 @@ function processLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChang
   return [];
 }
 
-/** The interface's middleware applications, written as an id list by older writers. */
+/** The interface's middleware applications: a save that changes them writes both id lists. */
 function middlewareChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const idsOf = (value: unknown): string[] => (
     Array.isArray(value) ? value.filter(isUuid).map((id) => id.toLowerCase()) : []
@@ -2261,6 +2273,11 @@ function genericChanges(row: AuditRow, ctx: PageContext, options: GenericOptions
       changes.push(...dimensionChanges(b, a, ctx, creating));
       continue;
     }
+    if (field === 'jobs' && options.label === 'interface_bindings') {
+      const names = (value: unknown) => (Array.isArray(value) ? value.flatMap((job) => (isPlainObject(job) && typeof job.name === 'string' ? [job.name] : [])) : []);
+      changes.push({ field, ...(creating ? {} : { before: names(b) }), after: names(a) });
+      continue;
+    }
     if (isStructured(b) || isStructured(a)) continue;
     let beforeValue: unknown = b;
     let afterValue: unknown = a;
@@ -2271,7 +2288,7 @@ function genericChanges(row: AuditRow, ctx: PageContext, options: GenericOptions
     } else if (family) {
       beforeValue = referenceValue(ctx, family, b);
       afterValue = referenceValue(ctx, family, a);
-    } else if (field === 'job_runner_instance_id') {
+    } else if (field === 'job_runner_instance_id' || (field === 'runner_instance_id' && options.label === 'interface_jobs')) {
       beforeValue = placeValue(ctx, b);
       afterValue = placeValue(ctx, a);
     } else if (field.endsWith('_entity_code') && ctx.entry.table === 'connections') {
@@ -2560,6 +2577,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return bindingChanges(row, ctx);
     case 'instance':
       return instanceChanges(row, ctx);
+    case 'interface_job':
+      return interfaceJobChanges(row, ctx);
     case 'interface_instance':
       return interfaceInstanceChanges(row, ctx);
     case 'assignment':

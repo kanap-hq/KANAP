@@ -350,7 +350,7 @@ Das Budget wird eingefroren, wenn das Projekt zum ersten Mal zu **In Bearbeitung
 
 Ein Projekt ohne Budget friert es beim nächsten Wechsel zu **In Bearbeitung** ein, gleich aus welchem Status. Ein Projekt mit Budget behält es bei jedem späteren Statuswechsel. Wenn Sie die Kosten einsehen können, zeigt die Bestätigung, wann die aktuelle Schätzung zum Budget wird und ob geschätzte Tage mit null bewertet werden.
 
-Klappen Sie in der Detailansicht **Nicht bewertete Tage** auf. Dort sehen Sie die Gründe und gelangen je nach Berechtigung zum Profil oder zur Aufwandsverteilung. Gibt es in Ihrem Bereich keine aktive Budgetzeile, können Sie mit der entsprechenden Berechtigung eine in einem neuen Tab anlegen.
+Klappen Sie in der Detailansicht **Nicht bewertete Tage** auf. Dort sehen Sie die Gründe und gelangen je nach Berechtigung zum Profil oder zur Aufwandsverteilung. Gibt es in Ihrem Bereich keine aktive Budgetzeile, können Sie mit der entsprechenden Berechtigung eine in einem neuen Tab anlegen. Sie wird mit dem Projekt verknüpft.
 
 Solange das Budget nicht eingefroren ist, zeigt das Band die heutige Schätzung, gefolgt von **(nicht eingefroren)**, und keine Abweichung. Das Infosymbol daneben sagt, warum: Das Projekt ist noch nicht zu **In Bearbeitung** gewechselt, es lief schon, bevor das Budget eingefroren werden konnte (zum Beispiel ein als laufend importiertes Projekt), oder es wurde ohne Budget beendet. Mit der Stufe **Mitglied** bei Portfolio-Kosten friert **Budget einfrieren** die heutige Schätzung ein. Dabei geht nichts verloren, daher gibt es keine Rückfrage. Die Schaltfläche erscheint bei einem Projekt in Bearbeitung, im Test oder pausiert.
 

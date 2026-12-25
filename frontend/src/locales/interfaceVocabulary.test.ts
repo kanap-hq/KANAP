@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // The words of the interface model: an application runs as deployments, and an interface is made of
-// legs (leg, tronçon, Abschnitt, tramo). "Application instance" and "interface segment" must not come back.
+// flows (flow, flux, Fluss, flujo). "Application instance", "interface segment" and "leg" must not come back.
 const bundles = import.meta.glob<Record<string, unknown>>('./{en,fr,de,es}/*.json', { import: 'default', eager: true });
 const LANGUAGES = ['en', 'fr', 'de', 'es'] as const;
 type Language = (typeof LANGUAGES)[number];
@@ -26,7 +26,7 @@ const APPLICATION_INSTANCE: Record<Language, RegExp> = {
   es: /\binstancias? de (la |las |una |esta )?aplicaci[oó]n(es)?\b/i,
 };
 
-// Any segment: an interface has legs. German compounds included ("Schnittstellensegment").
+// Any segment: an interface has flows. German compounds included ("Schnittstellensegment").
 const SEGMENT: Record<Language, RegExp> = {
   en: /\bsegments?\b/i,
   fr: /\bsegments?\b/i,
@@ -40,15 +40,34 @@ const SEGMENT_EXCEPTIONS = [
   'it:pages.connectionMap.networkSegment',
 ];
 
+// The former word for a flow. Placeholders ({{leg}}) and column names (leg_type) are not texts.
+// German "Abschnitt" is also a section of a page: only its interface compounds and pairs are refused.
+const LEG: Record<Language, RegExp> = {
+  en: /(?<!\{)\blegs?\b(?!\})/i,
+  fr: /tron[cç]on/i,
+  de: /(schnittstellen|instanz|verbindungs)abschnitt|\{\{(count|index|environment)\}\} abschnitt|^abschnitte?$/i,
+  es: /\btramos?\b/i,
+};
+
+// The interface file's own row type, which the reader types as it is.
+const LEG_EXCEPTIONS = ['errors:INTERFACE_FILE_ROW_TYPE_INVALID'];
+
 describe('interface model vocabulary', () => {
   it.each(LANGUAGES)('%s: a deployment is never called an application instance', (language) => {
     const found = valuesOf(language).filter(([, text]) => APPLICATION_INSTANCE[language].test(text)).map(([key]) => key);
     expect(found).toEqual([]);
   });
 
-  it.each(LANGUAGES)('%s: an interface leg is never called a segment', (language) => {
+  it.each(LANGUAGES)('%s: an interface flow is never called a segment', (language) => {
     const found = valuesOf(language)
       .filter(([key, text]) => SEGMENT[language].test(text) && !SEGMENT_EXCEPTIONS.includes(key))
+      .map(([key]) => key);
+    expect(found).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s: a flow is never called a leg', (language) => {
+    const found = valuesOf(language)
+      .filter(([key, text]) => LEG[language].test(text) && !LEG_EXCEPTIONS.includes(key))
       .map(([key]) => key);
     expect(found).toEqual([]);
   });

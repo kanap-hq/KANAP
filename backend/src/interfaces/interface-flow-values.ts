@@ -1,20 +1,20 @@
 import type { EntityManager } from 'typeorm';
 import { groupBy } from './interface-deliveries';
+import { flowValues, readFlowJobs } from './interface-jobs';
 import { effectiveLegValue } from './interface-usage-read';
 
 export type FlowField = 'integration_pattern' | 'data_format';
 
-/** What a usage of the leg says itself: its own pattern, or the format its job produces. A blank one leaves the leg's. */
-const USAGE_VALUE: Record<FlowField, string> = { integration_pattern: 'b.integration_pattern', data_format: 'b.produced_format' };
-
 /**
- * Distinct codes of the interface `i`, in order of first use: what its instances run with, and for a leg set up in none, the
- * leg's own value. An interface is blank only if none of them says a value.
+ * Distinct codes of the interface `i`, in order of first use: those of the jobs of its flows, and for a flow without a job
+ * or a leg set up in no instance, the leg's own value. An interface is blank only if none of them says a value.
  */
 export function flowCodes(field: FlowField): string {
-  return `ARRAY(SELECT e.code FROM (SELECT COALESCE(NULLIF(btrim(${USAGE_VALUE[field]}), ''), ${effectiveLegValue(field)}) AS code, l.order_index
+  return `ARRAY(SELECT e.code FROM (SELECT CASE WHEN c.job_id IS NULL THEN ${effectiveLegValue(field)} ELSE j.${field} END AS code, l.order_index
       FROM interface_legs l
       LEFT JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.interface_leg_id = l.id AND b.interface_id = l.interface_id
+      LEFT JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id
+      LEFT JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
      WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) e
     WHERE btrim(e.code) <> '' GROUP BY e.code ORDER BY min(e.order_index), e.code)`;
 }
@@ -30,7 +30,7 @@ export function flowGroup(field: FlowField) {
 }
 
 /**
- * `flowCodes` of both fields for the interfaces `ids` (a page of the list), the legs and usages read once by ids and
+ * `flowCodes` of both fields for the interfaces `ids` (a page of the list), the legs, flows and jobs read once by ids and
  * the codes grouped and ordered by the database on their values: read for each row, a planner with stale statistics scans
  * the legs of the workspace each time.
  */
@@ -41,12 +41,13 @@ export async function readFlowCodes(mg: EntityManager, tenantId: string, ids: st
   const legs: Array<{ id: string; interface_id: string; order_index: number } & Values> = await mg.query(
     `SELECT l.id::text AS id, l.interface_id::text AS interface_id, l.order_index, l.integration_pattern, l.data_format
        FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])`, [tenantId, ids]);
-  const usages: Array<{ interface_leg_id: string } & Values> = legs.length ? await mg.query(
-    `SELECT DISTINCT b.interface_leg_id::text AS interface_leg_id, b.integration_pattern, b.produced_format AS data_format
+  const usages: Array<{ id: string; interface_leg_id: string }> = legs.length ? await mg.query(
+    `SELECT b.id, b.interface_leg_id::text AS interface_leg_id
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, [tenantId, ids]) : [];
+  const jobs = await readFlowJobs(mg, tenantId, usages.length ? ids : []);
   const used = groupBy(usages, (usage) => usage.interface_leg_id);
   for (const field of ['integration_pattern', 'data_format'] as const) {
-    const codes = legs.flatMap((leg) => (used.get(leg.id)?.map((usage) => usage[field]?.trim() || leg[field]) ?? [leg[field]])
+    const codes = legs.flatMap((leg) => (used.get(leg.id)?.flatMap((usage) => flowValues(field, jobs.get(usage.id) ?? [], leg)) ?? [leg[field]])
       .map((code) => ({ interface_id: leg.interface_id, order_index: leg.order_index, code })));
     const rows: Array<{ interface_id: string; codes: string[] }> = legs.length ? await mg.query(
       `SELECT x.interface_id, array_agg(x.code ORDER BY x.first, x.code) AS codes

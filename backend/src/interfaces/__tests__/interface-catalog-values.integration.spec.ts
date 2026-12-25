@@ -1,3 +1,4 @@
+import { giveJob } from './interface-jobs.fixtures';
 import { InterfacesService } from '../services/interfaces.service';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
@@ -6,8 +7,7 @@ import { flowCodes, readFlowCodes } from '../interface-flow-values';
 import { assert, inP7Tenant, refusedAsRetired, retiredCode, runP7Specs, type P7Harness } from '../../it-ops-settings/__tests__/catalog-p7.fixtures';
 
 // Lot K2c of 26.12.1: rule P7 (maintainer, 2026-11-23) on an interface's catalog values: type,
-// data category, lifecycle, a leg's trigger, pattern and format, a binding's authentication mode and
-// status. A retired value is refused on an interface (or binding) that does not hold it, kept on the
+// data category, lifecycle, a leg's trigger, pattern and format, a binding's status (those of a job: interface-job-editor). A retired value is refused on an interface (or binding) that does not hold it, kept on the
 // one that holds it. The interface is the record of its legs: a retired value one leg holds stays
 // offered to its other legs.
 // @database-spec: boots the app context through catalog-p7.fixtures, so run-ci-tests.js runs this file on a database lane.
@@ -42,9 +42,6 @@ async function testRetiredValues(harness: P7Harness) {
       await refusedAsRetired(() => interfaces.updateLegs(other.id, { items: [{ id: otherLeg.id, [field]: retiredCode(list) }] }, tenantId, null, opts), `leg ${field}`);
     }
     await refusedAsRetired(() => bindings.create(other.id, {
-      interface_leg_id: otherLeg.id, source_instance_id: sourceInstance, target_instance_id: targetInstance, authentication_mode: retiredCode('interfaceAuthModes'),
-    }, tenantId, null, { manager: runner.manager }), 'binding authentication mode');
-    await refusedAsRetired(() => bindings.create(other.id, {
       interface_leg_id: otherLeg.id, source_instance_id: sourceInstance, target_instance_id: targetInstance, status: retiredCode('lifecycleStates'),
     }, tenantId, null, { manager: runner.manager }), 'binding status');
 
@@ -62,11 +59,10 @@ async function testRetiredValues(harness: P7Harness) {
     const binding = await bindings.create(holder.id, {
       interface_leg_id: legs[0].id, source_instance_id: sourceInstance, target_instance_id: targetInstance,
     }, tenantId, null, { manager: runner.manager }) as any;
-    await runner.query(`UPDATE interface_bindings SET authentication_mode = $2, status = $3 WHERE id = $1`,
-      [binding.id, retiredCode('interfaceAuthModes'), retiredCode('lifecycleStates')]);
-    await bindings.update(binding.id, { authentication_mode: retiredCode('interfaceAuthModes'), status: retiredCode('lifecycleStates'), env_notes: 'Kept' }, tenantId, null, { manager: runner.manager });
-    const [row] = await runner.query(`SELECT authentication_mode, status, env_notes FROM interface_bindings WHERE id = $1`, [binding.id]);
-    assert.deepEqual([row.authentication_mode, row.status, row.env_notes], [retiredCode('interfaceAuthModes'), retiredCode('lifecycleStates'), 'Kept']);
+    await runner.query('UPDATE interface_bindings SET status = $2 WHERE id = $1', [binding.id, retiredCode('lifecycleStates')]);
+    await bindings.update(binding.id, { status: retiredCode('lifecycleStates') }, tenantId, null, { manager: runner.manager });
+    const [row] = await runner.query('SELECT status FROM interface_bindings WHERE id = $1', [binding.id]);
+    assert.equal(row.status, retiredCode('lifecycleStates'));
     const [stored] = await runner.query(`SELECT name, interface_type, data_category, lifecycle FROM interfaces WHERE id = $1`, [holder.id]);
     assert.deepEqual([stored.name, stored.interface_type, stored.data_category, stored.lifecycle], ['holder 2', retiredCode('interfaceTypes'), retiredCode('interfaceDataCategories'), retiredCode('lifecycleStates')]);
   });
@@ -141,19 +137,21 @@ async function testValuesNotSet(harness: P7Harness) {
     await set({ integration_pattern: 'etl_batch', data_format: 'csv' });
     assert.deepEqual(await codes(direct.id), [['etl_batch'], ['csv']]);
 
-    // What an instance runs with comes before the value of its leg.
+    // What the jobs of an instance run with comes before the value of its leg.
     const deployments = await Promise.all([source, target].map(async (application) => String((await runner.query(
       `INSERT INTO app_instances (tenant_id, application_id, environment, lifecycle, status) VALUES ($1, $2, 'prod', 'active', 'enabled') RETURNING id`,
       [tenantId, application]))[0].id)));
     const [instance] = await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
       VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, direct.id]);
-    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, source_instance_id, target_instance_id,
-        environment, status, integration_pattern, produced_format) VALUES ($1, $2, $3, $4, $5, $6, 'prod', 'active', 'scheduled_job', 'xml')`,
-    [tenantId, direct.id, instance.id, leg.id, ...deployments]);
-    assert.deepEqual(await codes(direct.id), [['scheduled_job'], ['xml']]);
+    const [flow] = await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, source_instance_id, target_instance_id,
+        environment, status) VALUES ($1, $2, $3, $4, $5, $6, 'prod', 'active') RETURNING id`, [tenantId, direct.id, instance.id, leg.id, ...deployments]);
+    assert.deepEqual(await codes(direct.id), [['etl_batch'], ['csv']], 'a flow without a job reads its leg');
+    await giveJob(runner, tenantId, flow.id, { name: 'First', integration_pattern: 'scheduled_job', data_format: 'xml' });
+    await giveJob(runner, tenantId, flow.id, { name: 'Second', integration_pattern: 'scheduled_job', data_format: 'json' });
+    assert.deepEqual((await codes(direct.id)).map((values: string[]) => [...values].sort()), [['scheduled_job'], ['json', 'xml']], 'each value once');
 
     // An empty value takes the choice back.
-    await runner.query('UPDATE interface_bindings SET integration_pattern = NULL, produced_format = NULL WHERE tenant_id = $1 AND interface_id = $2', [tenantId, direct.id]);
+    await runner.query('UPDATE interface_jobs SET integration_pattern = NULL, data_format = NULL WHERE tenant_id = $1', [tenantId]);
     await set({ integration_pattern: null, data_format: '' });
     assert.deepEqual(await codes(direct.id), [[], []]);
     await assert.rejects(() => set({ trigger_type: 'nonsense' }), /trigger type/);

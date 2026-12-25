@@ -26,15 +26,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Documentación de interfaces',
-      body: 'Documente las integraciones entre aplicaciones con definiciones de negocio y técnicas. Soporte para conexiones directas y patrones de middleware de 3 tramos (Extract / Transform / Load). Configure bindings por entorno con endpoints y autenticación.',
+      body: 'Documente las integraciones entre aplicaciones con definiciones de negocio y técnicas. Cada flujo de datos es directo o pasa por un middleware. Para cada entorno, registre los despliegues implicados y los trabajos que se ejecutan, con sus direcciones y su autenticación.',
       bullets: [
         'Propósito de negocio, categoría de datos, vínculo con procesos',
         'Tipos de ruta: directa o vía middleware',
-        'Soporte de 3 tramos: Extract, Transform, Load',
-        'Configuración de binding por entorno y por tramo',
+        'Varios orígenes y destinos en una misma interfaz',
+        'Instancias por entorno, con sus trabajos y conexiones de red',
         'Definición funcional: objetos de negocio, casos de uso, identificadores',
       ],
-      shotAlt: 'Detalle de interfaz con middleware de 3 tramos',
+      shotAlt: 'Detalle de interfaz con un middleware',
     },
     {
       title: 'Registro de infraestructura',

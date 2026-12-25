@@ -243,10 +243,12 @@
       "sub_teams_other": "{{count}} sub-teams",
       "contributors_one": "{{count}} contributor",
       "contributors_other": "{{count}} contributors",
-      "interface_bindings_one": "{{count}} interface leg",
-      "interface_bindings_other": "{{count}} interface legs",
+      "interface_bindings_one": "{{count}} interface flow",
+      "interface_bindings_other": "{{count}} interface flows",
       "interface_jobs_one": "{{count}} interface with a job running on it",
       "interface_jobs_other": "{{count}} interfaces with jobs running on it",
+      "jobs_one": "{{count}} job",
+      "jobs_other": "{{count}} jobs",
       "server_assignments_one": "{{count}} server",
       "server_assignments_other": "{{count}} servers",
       "business_processes_one": "{{count}} business process",
@@ -1256,8 +1258,8 @@
       "documents_other": "{{count}} documents",
       "app_instances_one": "{{count}} deployment",
       "app_instances_other": "{{count}} deployments",
-      "interface_bindings_one": "{{count}} interface leg",
-      "interface_bindings_other": "{{count}} interface legs",
+      "interface_bindings_one": "{{count}} interface flow",
+      "interface_bindings_other": "{{count}} interface flows",
       "locations_one": "{{count}} location",
       "locations_other": "{{count}} locations",
       "incidents_one": "{{count}} incident",
@@ -1843,7 +1845,7 @@
         },
         "own_technologies": {
           "title": "Your technologies",
-          "hint": "Click New technology, then open its Applications tab."
+          "hint": "Open a technology, or click New technology, then open its Applications tab."
         },
         "own_assets": {
           "title": "Your assets",
@@ -1867,7 +1869,7 @@
         },
         "own_project_budget": {
           "title": "The project's budget",
-          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. Add also creates a new line."
+          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. When there is no line yet, Add creates one."
         },
         "map_applications": {
           "title": "The application list",

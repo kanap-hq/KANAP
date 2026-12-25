@@ -1,4 +1,4 @@
-import { Checkbox, Radio, RadioGroup, Switch, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Button, Checkbox, Radio, RadioGroup, Switch, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -183,5 +183,26 @@ describe('keyboard focus ring on the choice controls', () => {
     for (const ring of rings) {
       expect(/input:focus-visible\s*~\s*svg$/.test(ring.selector)).toBe(true);
     }
+  });
+});
+
+describe('keyboard focus on a button', () => {
+  /** The backgrounds the focus rules of the sheets give to one button. */
+  const focusFills = (button: HTMLElement) => Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules) as CSSStyleRule[])
+    .filter((rule) => rule.type === 1 && /focus-?visible/i.test(rule.selectorText)
+      && Array.from(button.classList).some((name) => rule.selectorText.includes(`.${name}`)))
+    .map((rule) => rule.style.getPropertyValue('background-color'))
+    .filter(Boolean);
+
+  it.each(['contained', 'action-primary', 'action', 'action-danger'] as const)('keeps the fill of a %s button', (variant) => {
+    const { unmount } = render(<ThemeProvider theme={createAppTheme('light')}><Button variant={variant}>Save</Button></ThemeProvider>);
+    expect(focusFills(screen.getByRole('button'))).toEqual([]);
+    unmount();
+  });
+
+  it('clears the background of a button without a fill', () => {
+    render(<ThemeProvider theme={createAppTheme('light')}><Button variant="text">Close</Button></ThemeProvider>);
+    expect(new Set(focusFills(screen.getByRole('button')))).toEqual(new Set(['transparent']));
   });
 });

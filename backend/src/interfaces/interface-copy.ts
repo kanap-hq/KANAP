@@ -18,14 +18,17 @@ export const copyChanged = () => new ConflictException({ code: 'INTERFACE_CHANGE
 export async function copyVersions(mg: EntityManager, tenant: string, ids: string[]) {
   const versions = new Map(ids.map(id => [id, createHash('sha256').update(tenant).update(id)]));
   if (!ids.length) return new Map<string, string>();
-  const children = ['owners', 'links', 'key_identifiers', 'dependencies', 'data_residency', 'legs', 'middleware_applications', 'companies', 'instances', 'bindings', 'instance_exclusions',
+  const children = ['owners', 'links', 'key_identifiers', 'dependencies', 'data_residency', 'legs', 'middleware_applications', 'companies', 'instances', 'bindings', 'binding_jobs', 'job_messages', 'instance_exclusions',
     'binding_sources', 'leg_contributions', 'delivery_steps', 'message_links', 'mapping_sets', 'mapping_groups', 'mapping_rules', 'mapping_fields'];
   const rows = await mg.query<{ owner: string; state: string }[]>(`
     WITH b AS (SELECT * FROM interface_bindings WHERE tenant_id=$1 AND interface_id=ANY($2::uuid[])),
+      jobs AS (SELECT DISTINCT x.interface_id AS owner, j.* FROM interface_binding_jobs x
+        JOIN interface_jobs j ON j.tenant_id=x.tenant_id AND j.id=x.job_id WHERE x.tenant_id=$1 AND x.interface_id=ANY($2::uuid[])),
       deployments AS (
         SELECT b.interface_id AS owner, d.* FROM b
           JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.id IN
-            (b.source_instance_id,b.target_instance_id,b.job_runner_instance_id)
+            (b.source_instance_id,b.target_instance_id)
+        UNION SELECT j.owner, d.* FROM jobs j JOIN app_instances d ON d.tenant_id=j.tenant_id AND d.id=j.runner_instance_id
       ), apps AS (
         SELECT id AS owner, unnest(ARRAY[source_application_id,target_application_id]) AS app FROM interfaces
           WHERE tenant_id=$1 AND id=ANY($2::uuid[])
@@ -42,6 +45,7 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
         WHERE p.tenant_id=$1 AND p.interface_id=ANY($2::uuid[])
       UNION ALL SELECT b.interface_id, to_jsonb(x)::text FROM b JOIN interface_connection_links x
         ON x.tenant_id=b.tenant_id AND x.interface_binding_id=b.id
+      UNION ALL SELECT owner, to_jsonb(j)::text FROM jobs j
       UNION ALL SELECT owner, to_jsonb(d)::text FROM deployments d
       UNION ALL SELECT d.owner, to_jsonb(x)::text FROM deployments d JOIN app_instance_companies x
         ON x.tenant_id=d.tenant_id AND x.app_instance_id=d.id

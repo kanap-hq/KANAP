@@ -34,7 +34,6 @@ type ConversionOpts = {
 export type ConversionRefusalReason =
   | 'interfaces'
   | 'middleware'
-  | 'integration_tool'
   | 'suite_components'
   | 'interface_bindings'
   | 'name_taken'
@@ -101,11 +100,11 @@ type ApplicationRow = {
 
 type CountRow = Omit<ConversionMoves, 'contracts' | 'budget_lines' | 'projects' | 'incidents'> & ConversionLosses & ConversionUnlinked & {
   contracts: number; budget_lines: number; projects: number; incidents: number;
-  interfaces: number; middleware: number; integration_tool: number; suite_components: number;
+  interfaces: number; middleware: number; suite_components: number;
   interface_bindings: number; name_taken: number;
 };
 
-const COUNTED_REFUSALS: ConversionRefusalReason[] = ['interfaces', 'middleware', 'integration_tool', 'suite_components', 'interface_bindings', 'name_taken'];
+const COUNTED_REFUSALS: ConversionRefusalReason[] = ['interfaces', 'middleware', 'suite_components', 'interface_bindings', 'name_taken'];
 
 /** A server assignment that becomes an installation: its instance is enabled (as the deductions of `technology-reach.service.ts`). */
 const ACTIVE_INSTANCE = `i.status = 'enabled' AND (i.disabled_at IS NULL OR i.disabled_at > now())`;
@@ -139,7 +138,7 @@ const FULL_ACCESS: ConversionAccess = { contracts: true, budget_lines: true, pro
 /**
  * Turns an application registered by mistake (vSphere, SQL Server, Active Directory) into a
  * technology (lot C1). The preview counts what moves, what loses its link and what is lost, and
- * lists the refusals: interfaces, middleware or integration tool of a binding, a suite with
+ * lists the refusals: interfaces, middleware, a deployment that a flow uses or that runs one of its jobs, a suite with
  * components, bindings on its instances, a technology of the same name, values the technology
  * cannot take, files missing from storage. The conversion runs in the caller's transaction: the
  * technology is created with the support notes, the governance links and support contacts are copied to it, the servers of its
@@ -475,10 +474,11 @@ export class ApplicationConversionService {
        SELECT
          (SELECT count(*)::int FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)) AS interfaces,
          (SELECT count(DISTINCT m.interface_id)::int FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2) AS middleware,
-         (SELECT count(*)::int FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2) AS integration_tool,
          (SELECT count(*)::int FROM application_suites s WHERE s.tenant_id = $1 AND s.suite_id = $2) AS suite_components,
          (SELECT count(*)::int FROM interface_bindings b
-           WHERE b.tenant_id = $1 AND (b.source_instance_id IN (SELECT id FROM inst) OR b.target_instance_id IN (SELECT id FROM inst))) AS interface_bindings,
+           WHERE b.tenant_id = $1 AND (b.source_instance_id IN (SELECT id FROM inst) OR b.target_instance_id IN (SELECT id FROM inst)
+             OR b.id IN (SELECT c.binding_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
+                          WHERE j.tenant_id = $1 AND j.runner_instance_id IN (SELECT id FROM inst)))) AS interface_bindings,
          (SELECT count(*)::int FROM technologies t WHERE t.tenant_id = $1 AND lower(btrim(t.name)) = lower(btrim($3))) AS name_taken,
          (SELECT count(DISTINCT (o.user_id, o.owner_type))::int FROM application_owners o
            WHERE o.tenant_id = $1 AND o.application_id = $2 AND o.owner_type IN ('business', 'it')) AS owners,

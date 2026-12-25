@@ -166,14 +166,14 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'hosting_type') return 'hostingTypes';
   if (field === 'interface_type' && table === 'interfaces') return 'interfaceTypes';
   if (field === 'data_category' && table === 'interfaces') return 'interfaceDataCategories';
-  // An interface leg's trigger, format and pattern, a binding's authentication: as the interface
+  // The trigger, format and pattern of an interface leg or a job, their authentication: as the interface
   // screens name them. The two shared tables are gone; entries written until 26.12.3 still name them.
-  const leg = table === 'interface_legs' || table === 'interface_shared_legs';
+  const leg = table === 'interface_legs' || table === 'interface_shared_legs' || table === 'interface_jobs';
   if (field === 'trigger_type' && (leg || table === 'interface_bindings')) return 'interfaceTriggerTypes';
   if (field === 'data_format' && leg) return 'interfaceFormats';
   if (field === 'produced_format' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceFormats';
   if (field === 'integration_pattern' && (leg || table === 'interface_bindings')) return 'interfacePatterns';
-  if (field === 'authentication_mode' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceAuthModes';
+  if (field === 'authentication_mode' && (table === 'interface_bindings' || table === 'interface_jobs' || table === 'interface_shared_configs')) return 'interfaceAuthModes';
   // A server's and a technology's administration zone, a server's domain.
   if (field === 'admin_zone' && (table === 'assets' || table === 'technologies')) return 'adminZones';
   if (field === 'domain' && table === 'assets') return 'domains';
@@ -479,6 +479,8 @@ const OMITTED_PATHS = new Set([
   // Interface environments are named by the environment itself, as on the History tab.
   'interface_bindings.interface_instance_id', 'interface_bindings.shared_config_id', 'interface_bindings.shared_leg_id',
   'interface_bindings.is_private', 'interface_legs.shared_leg_id', 'interface_instances.cause',
+  // A message linked to a job is said by the two names beside the ids.
+  'interface_job_messages.job_id', 'interface_job_messages.mapping_set_id',
   // The entries written until 26.12.3, when configurations could be shared; a network link is named by the record whose history reads it.
   'interface_shared_configs.shared_leg_id', 'interface_connection_links.interface_binding_id',
   'interface_connection_links.shared_config_id', 'interface_connection_links.private_binding',
@@ -957,6 +959,10 @@ export function auditFieldLabel(key: string, t: Translate, table?: string): stri
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
 const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
+  // The fields of a job, as its window names them.
+  'interface_jobs.name': { key: 'auditLogs.fields.job_name', fallback: 'Job name' },
+  'interface_jobs.roles': { key: 'it:workspace.interface.instances.editor.roles', fallback: 'Role' },
+  'interface_jobs.data_format': { key: 'auditLogs.fields.produced_format', fallback: 'Output format' },
   // A project's schedule constraints and its mode, as its property panel names them (another table's `deadline` is a decision's).
   'portfolio_projects.deadline': { key: 'portfolio:workspace.project.fields.deadline', fallback: 'Deadline' },
   'portfolio_projects.not_before': { key: 'portfolio:workspace.project.fields.notBefore', fallback: 'Not before' },
@@ -1457,6 +1463,11 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'interface_legs.to_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
   'interface_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
   'interface_bindings.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_jobs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_jobs.data_format': 'it:catalogDefaults.interfaceFormats',
+  'interface_jobs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
+  'interface_jobs.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
+  'interface_jobs.roles': { extract: 'it:enums.legType.extract', transform: 'it:enums.legType.transform', load: 'it:enums.legType.load' },
   'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
   'interface_bindings.produced_format': 'it:catalogDefaults.interfaceFormats',
   'interface_shared_configs.produced_format': 'it:catalogDefaults.interfaceFormats',

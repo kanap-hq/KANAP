@@ -10,6 +10,8 @@ import type { InterfaceDetail } from '../interface-workspace/types';
 import { useEditorChanges } from './useEditorChanges';
 import { useLiveSave, type Outcome } from './useLiveSave';
 import MessagePanel from './MessagePanel';
+import type { LostJob } from '../../../../api/endpoints/interfaceChanges';
+import LostJobs from '../interface-instances/LostJobs';
 import { Choice } from '../interface-instances/TreatmentFields';
 import { applyChange, editor, exchangeName, legName, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
@@ -33,9 +35,9 @@ type Draft = Partial<{
   kind: FlowLeg['leg_type']; was: FlowLeg['leg_type']; source: string | null; target: string | null; label: string; relay: string;
   inputs: string[]; linked: string[]; many: string[]; chosen: string;
 }>;
-type Preview = { removed: string[]; links: number; rules: string[]; fingerprint: string };
+type Preview = { removed: string[]; links: number; rules: string[]; lost_jobs?: LostJob[]; fingerprint: string };
 type Removal = {
-  fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
+  fingerprint: string; removed: string[]; links: number; lost_jobs?: LostJob[]; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
   emptied: Array<{ id: string; environment: string; name: string | null }>;
 };
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
@@ -220,7 +222,9 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
-        {!!review.check.removed.length && <Box>{t(editor + 'reset', { count: review.check.removed.length })} {review.check.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
+        {!!review.check.removed.length && <Box>{t(editor + 'reset', { count: review.check.removed.length,
+          environments: [...new Set(review.check.removed)].map(e => environmentLabel(t, e)).join(', ') })}</Box>}
+        <LostJobs jobs={review.check.lost_jobs} fontSize="inherit" />
         {!!review.check.links && <Box>{t(editor + 'links', { count: review.check.links })}</Box>}
         {!!review.check.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={review.check.rules} /></Box>}
       </Stack> : <Stack spacing={1.5} {...live.fields}>
@@ -309,14 +313,15 @@ function RuleTitles({ titles }: { titles: string[] }) {
 
 function RemovalEffects({ removal, legs }: { removal: Removal; legs: FlowLeg[] }) {
   const { t } = useTranslation(['it', 'common']);
-  const { removed, links, emptied, unfed, unused, messages, rules } = removal;
+  const { removed, links, lost_jobs, emptied, unfed, unused, messages, rules } = removal;
   const names = (ids: string[]) => ids.map(id => exchangeName(t, legs.find(l => l.id === id))).join(', ');
   const environments = [...new Set(removed)].sort(compareEnvironments).map(environment => {
     const count = removed.filter(e => e === environment).length;
     return environmentLabel(t, environment) + (count > 1 ? ` (${count})` : '');
   });
   return <Stack spacing={1}>
-    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemoved', { count: removed.length })} {environments.join(', ')}</Box>}
+    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemovedIn', { count: removed.length, names: environments.join(', ') })}</Box>}
+    <LostJobs jobs={lost_jobs} fontSize="inherit" />
     {!!links && <Box>{t(editor + 'links', { count: links })}</Box>}
     {!!emptied.length && <Box>{t(editor + 'emptied', { count: emptied.length,
       names: emptied.map(i => [environmentLabel(t, i.environment), i.name].filter(Boolean).join(' · ')).join(', ') })}</Box>}

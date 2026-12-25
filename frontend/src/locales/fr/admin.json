@@ -869,7 +869,7 @@
       "middleware_application_ids": "Applications middleware",
       "business_application_id": "Application métier",
       "middleware_application_id": "Application middleware",
-      "leg_type": "Type de tronçon",
+      "leg_type": "Type de flux",
       "from_role": "Rôle source",
       "to_role": "Rôle cible",
       "trigger_type": "Type de déclenchement",
@@ -885,7 +885,7 @@
       "target_endpoint": "Point de terminaison cible",
       "trigger_details": "Détails du déclenchement",
       "env_job_name": "Nom du job",
-      "config_leg_type": "Type de tronçon de la configuration",
+      "config_leg_type": "Type de flux de la configuration",
       "produced_format": "Format produit",
       "result_name": "Nom du résultat",
       "job_runner_instance_id": "Exécuté sur",
@@ -978,7 +978,7 @@
       "app_instance_role": "Rôle du déploiement",
       "application_role": "Rôle de l'application",
       "applicationCategories": "Catégories d'application",
-      "applies_to_leg_id": "S'applique au tronçon",
+      "applies_to_leg_id": "S'applique au flux",
       "areas_of_expertise": "Domaines d'expertise",
       "audit_logging": "Journalisation d'audit",
       "authentication": "Authentification",
@@ -1081,7 +1081,7 @@
       "interfacePatterns": "Modèles d'interface",
       "interfaceProtocols": "Protocoles des interfaces",
       "interfaceTriggerTypes": "Types de déclenchement des interfaces",
-      "interface_leg_id": "Tronçon d'interface",
+      "interface_leg_id": "Flux d'interface",
       "ipAddressTypes": "Types d'adresse IP",
       "is_consolidation": "Plan de consolidation",
       "is_global_default": "Défaut pour toutes les sociétés",
@@ -1319,7 +1319,13 @@
       "flow_inputs": "Entrées contributrices",
       "flow_steps": "Étapes de transformation",
       "from_relay_id": "Middleware émetteur",
-      "to_relay_id": "Middleware destinataire"
+      "to_relay_id": "Middleware destinataire",
+      "runner_instance_id": "Exécuté sur",
+      "runner_asset_id": "Exécuté sur",
+      "source_addresses": "Adresses source",
+      "target_addresses": "Adresses cible",
+      "jobs": "Jobs",
+      "message_name": "Message"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1525,8 +1531,8 @@
           "removed": "Identifiant clé retiré : {{label}}"
         },
         "interface_leg": {
-          "added": "Tronçon ajouté : {{label}}",
-          "removed": "Tronçon retiré : {{label}}"
+          "added": "Flux ajouté : {{label}}",
+          "removed": "Flux retiré : {{label}}"
         },
         "mapping_set": {
           "added": "Message ajouté : {{label}}",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Couvre {{label}}",
           "removed": "Ne couvre plus {{label}}"
+        },
+        "job_message": {
+          "added": "Message lié : {{label}}",
+          "removed": "Message délié : {{label}}"
         }
       },
       "unnamed": {
@@ -1660,9 +1670,9 @@
         "owner": "un responsable",
         "vulnerability": "une vulnérabilité",
         "sub_item": "un sous-site",
-        "leg": "un tronçon",
+        "leg": "un flux",
         "set": "un ensemble",
-        "binding": "un tronçon",
+        "binding": "un flux",
         "person": "une personne",
         "instance": "un environnement",
         "assignment": "un serveur",
@@ -1728,9 +1738,9 @@
         "owner": "un responsable supprimé",
         "vulnerability": "une vulnérabilité supprimée",
         "sub_item": "un sous-site supprimé",
-        "leg": "un tronçon supprimé",
+        "leg": "un flux supprimé",
         "set": "un ensemble supprimé",
-        "binding": "un tronçon supprimé",
+        "binding": "un flux supprimé",
         "person": "une personne supprimée",
         "instance": "un environnement supprimé",
         "assignment": "un serveur supprimé",
@@ -1757,16 +1767,16 @@
       "hardwareDeleted": "Matériel supprimé",
       "supportCreated": "Support ajouté",
       "supportDeleted": "Support supprimé",
-      "segment": "Tronçon {{index}}",
+      "segment": "Flux {{index}}",
       "hop": "Saut {{index}}",
       "hopCreated": "Saut {{index}} ajouté",
       "hopDeleted": "Saut {{index}} retiré",
       "subItem": "Sous-site {{name}}",
-      "binding": "Tronçon {{environment}}",
-      "legCreated": "Tronçon {{index}} ajouté",
-      "legDeleted": "Tronçon {{index}} retiré",
-      "bindingCreated": "Tronçon {{environment}} ajouté",
-      "bindingDeleted": "Tronçon {{environment}} retiré",
+      "binding": "Flux {{environment}}",
+      "legCreated": "Flux {{index}} ajouté",
+      "legDeleted": "Flux {{index}} retiré",
+      "bindingCreated": "Flux {{environment}} ajouté",
+      "bindingDeleted": "Flux {{environment}} retiré",
       "interfaceInstance": "Instance {{name}}",
       "attachment": "Environnement",
       "scopeOthers_one": "Opération sur {{count}} autre interface",
@@ -1816,7 +1826,10 @@
         "manual": "Budget figé à la main",
         "redone": "Budget figé de nouveau"
       },
-      "deployment": "Déploiement {{deployment}}"
+      "deployment": "Déploiement {{deployment}}",
+      "interfaceJob": "Job {{name}}",
+      "interfaceJobCreated": "Job {{name}} ajouté",
+      "interfaceJobDeleted": "Job {{name}} supprimé"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -1948,7 +1961,7 @@
       "coa_templates": "Modèles CoA",
       "companies": "Sociétés",
       "company_metrics": "Indicateurs de société",
-      "connection_legs": "Tronçons de connexion",
+      "connection_legs": "Sauts de connexion",
       "connection_protocols": "Protocoles de connexion",
       "connection_servers": "Serveurs de connexion",
       "connections": "Connexions",
@@ -2007,8 +2020,8 @@
       "installation_feed_settings": "Flux externes de l'installation",
       "interface_attachments": "Pièces jointes d'interface",
       "interface_binding_sources": "Sources des livraisons d’interface",
-      "interface_instance_exclusions": "Tronçons exclus des instances",
-      "interface_bindings": "Tronçons des instances",
+      "interface_instance_exclusions": "Flux exclus des instances",
+      "interface_bindings": "Flux des instances",
       "interface_companies": "Sociétés d'interface",
       "interface_connection_links": "Connexions des interfaces",
       "interface_data_residency": "Résidence des données d'interface",
@@ -2018,7 +2031,7 @@
       "interface_instances": "Instances d'interface",
       "interface_key_identifiers": "Identifiants clés d'interface",
       "interface_leg_contributions": "Entrées déclarées des interfaces",
-      "interface_legs": "Tronçons d'interface",
+      "interface_legs": "Flux d'interface",
       "interface_links": "Liens d'interface",
       "interface_mapping_fields": "Champs de mappage d’interface",
       "interface_message_links": "Liens des messages d’interface",
@@ -2145,7 +2158,10 @@
       "portfolio_cost_items": "Coûts saisis",
       "portfolio_project_cost_baselines": "Budgets des projets",
       "portfolio_roadmap_versions": "Versions de la feuille de route",
-      "portfolio_roadmap_version_projects": "Projets d'une version de la feuille de route"
+      "portfolio_roadmap_version_projects": "Projets d'une version de la feuille de route",
+      "interface_jobs": "Jobs des interfaces",
+      "interface_job_messages": "Messages des jobs des interfaces",
+      "interface_binding_jobs": "Jobs des flux des interfaces"
     },
     "title": "Journal d'audit",
     "values": {

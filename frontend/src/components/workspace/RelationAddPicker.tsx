@@ -98,6 +98,13 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
   const failed = !!readError && !!error;
   const options = React.useMemo(() => failed ? [] : (data ?? []).filter((option) => !excludeIds.has(option.id)), [data, excludeIds, failed]);
   const loading = !data && isFetching;
+  // The one record there was to add was created from `emptyList`, and linked there: nothing is left to choose.
+  const wasEmpty = React.useRef(false);
+  const linkedMeanwhile = wasEmpty.current && !q && !!data?.length && options.length === 0;
+  React.useEffect(() => {
+    if (linkedMeanwhile) onClose();
+    else if (emptyList && !q && data?.length === 0) wasEmpty.current = true;
+  }, [linkedMeanwhile, onClose, emptyList, q, data]);
   const settled = !isFetching && q === text.trim();
   const actionLabel = action && settled && !failed ? action.label(q, options) : null;
 

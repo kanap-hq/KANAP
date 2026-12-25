@@ -24,6 +24,7 @@ export type RefusalKind =
   | 'contributors'
   | 'interface_bindings'
   | 'interface_jobs'
+  | 'jobs'
   | 'server_assignments'
   | 'business_processes'
   | 'sub_processes'
@@ -68,6 +69,7 @@ const ENGLISH: Record<RefusalKind, [string, string]> = {
   contributors: ['contributor', 'contributors'],
   interface_bindings: ['interface binding', 'interface bindings'],
   interface_jobs: ['interface with a job running on it', 'interfaces with jobs running on it'],
+  jobs: ['job', 'jobs'],
   server_assignments: ['server assignment', 'server assignments'],
   business_processes: ['business process', 'business processes'],
   sub_processes: ['sub-process', 'sub-processes'],

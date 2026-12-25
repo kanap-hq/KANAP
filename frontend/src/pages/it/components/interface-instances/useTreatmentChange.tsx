@@ -1,29 +1,31 @@
 import React from 'react';
 import { Box, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import type { LostJob } from '../../../../api/endpoints/interfaceChanges';
+import LostJobs from './LostJobs';
 import { KanapDialog } from '../../../../components/design';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import type { EnvironmentGap } from '../../../../api/endpoints/interfaceChanges';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
 import type { Outcome } from '../interface-flow/useLiveSave';
-import { deploymentText, gapKeys, instanceLabel, legText } from './labels';
+import { deploymentText, endsText, gapKeys, instanceLabel, legText } from './labels';
 import { form, ui } from './model';
-import { TreatmentDetails } from './TreatmentFields';
-import type { DiagramData, Edit, ScopeChange, SourceChoice, Treatment } from './types';
+import type { DiagramData, Edit, ScopeChange, SourceChoice } from './types';
 
 type Effect = {
   gaps?: { created: EnvironmentGap[]; changed: EnvironmentGap[]; removed: EnvironmentGap[] };
   fingerprint: string;
-  requires_confirmation: boolean;
+  requires_confirmation?: boolean;
   scope?: ScopeChange[];
-  blockers: Array<{ code: string; params?: Record<string, unknown> }>;
-  removed_treatments?: Treatment[];
-  removes: Array<{ table: string }>;
+  blockers?: Array<{ code: string; params?: Record<string, unknown> }>;
+  /** The jobs that go with their settings. */
+  lost_jobs?: LostJob[];
+  removes?: Array<{ table: string }>;
   mapping_rules?: { applicable: { title: string }[]; inapplicable: { title: string }[] };
 };
 type Pending = {
-  command: { operation: string; change: Edit; sources: SourceChoice[]; scope?: ScopeChange[] };
+  command: { change: Edit; sources?: SourceChoice[]; scope?: ScopeChange[] };
   effect: Effect;
   settle?: (outcome: Outcome) => void;
 };
@@ -65,10 +67,13 @@ export function useTreatmentChange(
     // A window that stays open shows its own state and locks nothing.
     setSaving(!settle || !!confirmed);
     setError('');
-    const command = { operation: 'edit_instance', change, sources, ...(scope && { scope }) };
+    // A job is changed for itself, whatever the flows that have it.
+    const asked = { change, sources, scope };
+    const command = change.operation === 'edit_job' ? { ...change, interface_id: data!.id }
+      : { operation: 'edit_instance', change, sources, ...(scope && { scope }) };
     try {
       const effect = confirmed ?? (await previewChange<Effect>(command));
-      const blocker = effect.blockers[0];
+      const blocker = effect.blockers?.[0];
       if (blocker) {
         setPending(undefined);
         const pair = blocker.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH' && duplicated(change, blocker.params);
@@ -79,8 +84,11 @@ export function useTreatmentChange(
         );
         return;
       }
-      if (!confirmed && (effect.requires_confirmation || change.operation.startsWith('delete_'))) {
-        setPending({ command, effect, settle });
+      // Taking a job away, with the step of the middleware that ran it, asks only when something goes for good.
+      const asks = settle && change.operation === 'delete_binding' ? !!effect.lost_jobs?.length || effect.removes?.some((item) => item.table !== 'interface_bindings')
+        : effect.requires_confirmation || !!effect.lost_jobs?.length || change.operation.startsWith('delete_');
+      if (!confirmed && asks) {
+        setPending({ command: asked, effect, settle });
         return;
       }
       const result = await applyChange(command, effect.fingerprint);
@@ -93,7 +101,7 @@ export function useTreatmentChange(
       const current = (failure as { response?: { status?: number; data?: { preview?: Effect } } }).response;
       const next = current?.data?.preview;
       if (current?.status === 409 && next?.fingerprint && !next.blockers?.length) {
-        setPending({ command, effect: next, settle });
+        setPending({ command: asked, effect: next, settle });
         setError(t(ui + 'changedMeanwhile'));
         return;
       }
@@ -118,7 +126,10 @@ export function useTreatmentChange(
   const instance = data.instances.find(
     (p) => p.id === command?.interface_instance_id || p.usages.some((u) => u.id === command?.interface_binding_id),
   );
-  const local = effect?.removes.filter((item) => item.table === 'interface_connection_links').length;
+  const local = effect?.removes?.filter((item) => item.table === 'interface_connection_links').length;
+  const removed = effect?.removes?.filter((item) => item.table === 'interface_bindings').length;
+  // The flow removed, by its two ends: a step of the middleware has one deployment, which the window behind names.
+  const gone = op === 'delete_binding' ? instance?.usages.find((u) => u.id === command?.interface_binding_id && u.leg_type !== 'transform') : undefined;
   const decisions = effect?.scope ?? [];
   const remove = op.startsWith('delete_');
   const rules = effect?.mapping_rules;
@@ -169,14 +180,11 @@ export function useTreatmentChange(
           );
         })}
         {error && <Box role="alert">{error}</Box>}
-        {!!effect?.removes.some((r) => r.table === 'interface_bindings') && (
-          <Box>{t(ui + 'bindingsRemoved', { count: effect.removes.filter((r) => r.table === 'interface_bindings').length })}</Box>
-        )}
-        {effect?.removed_treatments?.map((o, i) => (
-          <TreatmentDetails key={i} data={data} owner={o} />
-        ))}
+        {!pending?.settle && !!removed && <Box>{t(ui + 'bindingsRemoved', { count: removed })}</Box>}
+        {gone && <Box>{endsText(t, gone)}</Box>}
+        <LostJobs jobs={effect?.lost_jobs} />
         {!!local && <Box>{t(ui + 'linksRemoved', { count: local })}</Box>}
-        {!!effect?.removes.some((r) => r.table === 'interface_instances') && <Box>{t(form + 'removeInstance')}</Box>}
+        {!!effect?.removes?.some((r) => r.table === 'interface_instances') && <Box>{t(form + 'removeInstance')}</Box>}
         {(['created', 'changed', 'removed'] as const).map((key) => {
           const gaps = effect?.gaps?.[key];
           if (!gaps?.length) return null;

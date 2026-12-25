@@ -1135,6 +1135,7 @@ export class AiToolRegistry {
         // As the screen's routes (`VulnerabilityFeedGuard`): no state change while the feed is off.
         return Features.VULNERABILITY_FEED_ENABLED;
       case 'change_interface_instances':
+      case 'change_interface_jobs':
       case 'change_interface_route':
         // The commands refuse a Business Contributor limited to their applications.
         return !await resolveBusinessContributorScopeForUser(

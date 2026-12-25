@@ -4,8 +4,9 @@ import { writeAuditLogs } from '../audit/audit.service';
 import { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
 import { keepSources, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import { readExclusions } from '../interface-bindings/interface-instance-scope';
-import { ownerValues } from '../interface-bindings/interface-treatments';
-import { copyChanged, replaceApp, type Replacement } from './interface-copy';
+import { cellOf, findJobTwins, insertJobs, jobEntries, lockJobs, writeFlowJobs, type PlannedJob } from '../interface-bindings/interface-job-writes';
+import { jobPlace, type InterfaceJob } from './interface-jobs';
+import { copyChanged, type Replacement } from './interface-copy';
 import { insertCopiedFlows, readCopyFlows, type CopyForCompanyPlan } from './interface-copy-for-company';
 import type { LocalLeg } from './interface-deliveries';
 import { requiredId } from './interface-mapping-fields';
@@ -15,7 +16,8 @@ export type GraphCopy = {
   source: string; target: string; legs: Map<string, string>; change?: Replacement; plan?: CopyForCompanyPlan | null;
 };
 
-/** Each copied usage owns its values and its network links. Statuses are kept,
+/** Each copied flow has the jobs of its source and its own network links. A job that runs on a deployment the copy replaces
+ * becomes the job of that name at the new place, created with the same settings when there is none. Statuses are kept,
  * unless `status` gives the one every copied instance and binding starts with.
  * `outside`: the refusal when an instance serves a company its copy does not have. */
 export async function copyUsages(
@@ -34,6 +36,7 @@ export async function copyUsages(
   const exclusions: string[][] = [];
   const choices: (string | null)[][] = [];
   const instances: typeof flows = [];
+  const placed: Array<{ id: string; source: string; target: string; job: InterfaceJob; runner_instance_id: string | null }> = [];
   const repo = mg.getRepository(InterfaceBinding);
   for (const { source, target, legs: mapped, change, plan } of copies) {
     for (const [old, id] of mapped) {
@@ -60,19 +63,16 @@ export async function copyUsages(
         source_instance_id: entry?.source?.id ?? deployment(b.source_instance_id, b.source_application_id),
         target_instance_id: entry?.target?.id ?? deployment(b.target_instance_id, b.target_application_id),
       };
-      const values = ownerValues(b);
-      values.integration_tool_application_id = replaceApp(values.integration_tool_application_id, change);
-      const runner = b.job_runner_instance_id;
-      if (runner && runner === b.source_instance_id && runner === b.target_instance_id && ends.source_instance_id !== ends.target_instance_id) {
-        throw copyChanged();
-      }
-      if (runner) values.job_runner_instance_id = runner === b.source_instance_id ? ends.source_instance_id
-        : runner === b.target_instance_id ? ends.target_instance_id : change?.deployments.get(runner) ?? runner;
+      const place = (runner: string | null) => {
+        if (runner && runner === b.source_instance_id && runner === b.target_instance_id && ends.source_instance_id !== ends.target_instance_id) throw copyChanged();
+        return runner && (runner === b.source_instance_id ? ends.source_instance_id
+          : runner === b.target_instance_id ? ends.target_instance_id : change?.deployments.get(runner) ?? runner);
+      };
       const copy = repo.create({
         id: randomUUID(), tenant_id: tenant, interface_id: target, interface_leg_id: requiredId(mapped,b.interface_leg_id),
         interface_instance_id: requiredId(parents,b.interface_instance_id), environment: b.environment, status: status ?? b.status, ...ends,
-        trigger_type: b.trigger_type, integration_pattern: b.integration_pattern, ...values,
       });
+      for (const job of b.jobs) placed.push({ id: copy.id, source, target, job, runner_instance_id: place(job.runner_instance_id) });
       owners.push({ old: b.id, id: copy.id });
       local.set(b.id, copy);
       bindings.push(copy);
@@ -103,6 +103,7 @@ export async function copyUsages(
      WHERE a.tenant_id=$1 AND a.interface_id=ANY($8::uuid[])`,
   [tenant, ...[selections,outputs].flatMap(rows => [0,1,2].map(i => rows.map(row => row[i]))), ids]);
   for (let i=0; i<bindings.length; i+=500) await repo.insert(bindings.slice(i,i+500));
+  await copyJobs(mg, tenant, placed, userId, sourceRef);
   const columns = (rows: (string | null)[][]) => rows[0].map((_, i) => rows.map(row => row[i]));
   if (exclusions.length) await mg.query(`INSERT INTO interface_instance_exclusions(tenant_id,interface_id,interface_instance_id,interface_leg_id)
     SELECT $1,* FROM unnest($2::uuid[],$3::uuid[],$4::uuid[])`, [tenant,...columns(exclusions)]);
@@ -118,4 +119,48 @@ export async function copyUsages(
   const event = { action: 'create', before: null, userId, sourceRef };
   await writeAuditLogs(mg, links.map(l => ({ ...event, table: 'interface_connection_links', recordId: l.id, after: l,
     parent: { table: 'interfaces' as const, id: requiredId(parents, l.interface_binding_id) } })));
+}
+
+/** The jobs of the copied flows, in order, and their links to the messages of the copy (a set name is unique within its interface). */
+async function copyJobs(
+  mg: EntityManager, tenant: string, placed: Array<{ id: string; source: string; target: string; job: InterfaceJob; runner_instance_id: string | null }>,
+  userId: string, sourceRef: string,
+) {
+  if (!placed.length) return;
+  const at = placed.map((row) => ({ ...row, job: { ...row.job, runner_instance_id: row.runner_instance_id } as PlannedJob, moved: row.runner_instance_id !== row.job.runner_instance_id }));
+  const moved = at.filter((row) => row.moved);
+  const twins = await findJobTwins(mg, tenant, moved.map((row) => row.job));
+  const locked = await lockJobs(mg, tenant, [...placed.map((row) => row.job.id), ...twins.values()]);
+  if (placed.some((row) => !locked.has(row.job.id) || jobPlace(locked.get(row.job.id)!) !== jobPlace(row.job))) throw copyChanged();
+  const created = new Map<string, PlannedJob>();
+  const jobOf = new Map(moved.map(({ job }) => {
+    const key = cellOf(job);
+    const twin = locked.get(twins.get(key) ?? '');
+    if (twin && cellOf(twin) === key) return [`${job.id}|${job.runner_instance_id}`, twin.id] as const;
+    if (!created.has(key)) created.set(key, { ...job, id: `new:job:${created.size}` });
+    return [`${job.id}|${job.runner_instance_id}`, created.get(key)!.id] as const;
+  }));
+  const written = await insertJobs(mg, tenant, [...created.values()]);
+  const idOf = (row: (typeof at)[number]) => {
+    const id = row.moved ? jobOf.get(`${row.job.id}|${row.job.runner_instance_id}`)! : row.job.id;
+    return written.get(id)?.id ?? id;
+  };
+  const flows = new Map<string, { id: string; interface_id: string; jobs: string[] }>();
+  const links = new Map<string, { source: string; target: string; job: string; copy: string }>();
+  for (const row of at) {
+    const copy = idOf(row);
+    const flow = flows.get(row.id) ?? flows.set(row.id, { id: row.id, interface_id: row.target, jobs: [] }).get(row.id)!;
+    if (!flow.jobs.includes(copy)) flow.jobs.push(copy);
+    links.set([row.source, row.target, row.job.id, copy].join(), { source: row.source, target: row.target, job: row.job.id, copy });
+  }
+  await writeFlowJobs(mg, tenant, [...flows.values()]);
+  await mg.query(`INSERT INTO interface_job_messages(tenant_id, interface_id, job_id, mapping_set_id)
+    SELECT DISTINCT $1::uuid, x.target, x.copy, copy.id
+      FROM jsonb_to_recordset($2::jsonb) AS x(source uuid, target uuid, job uuid, copy uuid)
+      JOIN interface_job_messages m ON m.tenant_id = $1 AND m.interface_id = x.source AND m.job_id = x.job
+      JOIN interface_mapping_sets s ON s.tenant_id = $1 AND s.id = m.mapping_set_id
+      JOIN interface_mapping_sets copy ON copy.tenant_id = $1 AND copy.interface_id = x.target AND copy.name = s.name
+    ON CONFLICT DO NOTHING`, [tenant, JSON.stringify([...links.values()])]);
+  const targets = (id: string) => new Set([...links.values()].filter((link) => link.copy === id).map((link) => link.target));
+  await writeAuditLogs(mg, [...written.values()].flatMap((job) => jobEntries({ userId, sourceRef }, 'create', job.id, null, job, targets(job.id))));
 }

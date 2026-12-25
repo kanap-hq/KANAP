@@ -1,5 +1,5 @@
 import { instanceLifecycles } from './usage-lifecycle';
-import { treatmentFields } from './interface-treatment';
+import { readFlowJobs, type InterfaceJob } from './interface-jobs';
 import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg, type Delivery } from './interface-deliveries';
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
@@ -20,10 +20,9 @@ type EnvironmentFlags = {
   outside_interface_instance_environment: boolean | null;
 };
 
-type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'job_runner_asset_id'> & {
-  /** Left out, with `job_runner_withheld`, for a person who does not read the infrastructure (`withholdServer`). */
-  job_runner_asset_id?: string | null;
-  job_runner_withheld?: true;
+type BindingRow = Omit<InterfaceBinding, 'tenant_id'> & {
+  /** In the order of the flow. */
+  jobs: InterfaceJob[];
   interface_instance_name: string | null;
   interface_instance_lifecycle: string | null;
   interface_lifecycle: string | null;
@@ -37,7 +36,6 @@ type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'job_runner_asset_id'> & 
   target_application_name: string | null;
   source_environment: string | null;
   target_environment: string | null;
-  integration_tool_application_name: string | null;
 };
 
 export type EffectiveBinding = BindingRow & EnvironmentFlags & {
@@ -87,17 +85,6 @@ export async function readEffectiveLegs(
       ORDER BY l.interface_id, l.order_index, l.created_at, l.id`,
     [tenantId, interfaceIds],
   );
-}
-
-const technicalFields = [
-  ...treatmentFields,
-  'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
-  'authentication_mode', 'monitoring_url', 'env_notes', 'integration_tool_application_id',
-] as const;
-
-/** The value of a usage (`b`) as every read takes it. */
-export function effectiveBindingValue(field: typeof technicalFields[number]) {
-  return `b.${field}`;
 }
 
 export type CheckedRow = BindingRow & {
@@ -154,11 +141,12 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   // scans a whole table for each usage. Ordered by interface, attachment, leg order, then creation.
   const bindings: Array<Record<string, any>> = await mg.query(
     `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
-            b.created_at, b.updated_at, b.status, b.trigger_type, b.integration_pattern, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `${effectiveBindingValue(field)} AS ${field}`).join(', ')},
+            b.created_at, b.updated_at, b.status, b.source_instance_id, b.target_instance_id,
             dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank, row_number() OVER (ORDER BY b.created_at, b.id) AS position
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
     [tenantId, interfaceIds],
   );
+  const jobs = await readFlowJobs(mg, tenantId, interfaceIds);
   const byId = async (sql: string, ids: Array<string | null>) => {
     const wanted = [...new Set(ids.filter(Boolean))];
     return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted]) : []).map((row: any) => [row.id, row]));
@@ -173,7 +161,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   const deployments = await byId('SELECT s.id, s.application_id, s.environment FROM app_instances s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])',
     bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
   const applications = await byId('SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
-    [...[...deployments.values()].map((d) => d.application_id), ...bindings.map((b) => b.integration_tool_application_id)]);
+    [...deployments.values()].map((d) => d.application_id));
   const declared = new Set((await mg.query(`SELECT m.interface_id, m.application_id FROM interface_middleware_applications m
     WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[])`, [tenantId, interfaceIds]))
     .map((m: { interface_id: string; application_id: string }) => `${m.interface_id}:${m.application_id}`));
@@ -184,9 +172,8 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
     const found_leg = legs.get(b.interface_leg_id);
     const l = found_leg && found_leg.interface_id === b.interface_id ? found_leg : undefined;
     const [s, t] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
-    const tool = b.integration_tool_application_id;
     return { row: {
-      ...binding,
+      ...binding, jobs: jobs.get(b.id) ?? [],
       interface_instance_name: p?.name ?? null, interface_instance_lifecycle: lifecycles.get(p?.id) ?? null,
       interface_lifecycle: i?.lifecycle ?? null, route: i?.integration_route_type ?? null,
       expected_source: i?.source_application_id ?? null, expected_target: i?.target_application_id ?? null,
@@ -195,7 +182,6 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
       source_environment: s?.environment ?? null, target_environment: t?.environment ?? null,
       source_application_name: (s && applications.get(s.application_id)?.name) ?? null,
       target_application_name: (t && applications.get(t.application_id)?.name) ?? null,
-      integration_tool_application_name: (tool && applications.get(tool)?.name) ?? null,
       source_middleware: !!s && declared.has(`${b.interface_id}:${s.application_id}`),
       target_middleware: !!t && declared.has(`${b.interface_id}:${t.application_id}`),
     } as CheckedRow, keys: [Number(attachment_rank), l?.order_index ?? Number.MAX_SAFE_INTEGER, Number(position)] };

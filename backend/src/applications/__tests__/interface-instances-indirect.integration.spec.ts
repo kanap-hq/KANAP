@@ -22,6 +22,7 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../application.entity';
 import { ApplicationsDeleteService } from '../applications-delete.service';
 import { ApplicationsLifecycleService } from '../services/applications-lifecycle.service';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
 
 async function seed(runner: QueryRunner) {
@@ -37,7 +38,10 @@ async function seed(runner: QueryRunner) {
   const deployments = new AppInstancesService(null!, null!, null!, null!, audit, settings);
   const owners = new ApplicationsOwnersService(applications, audit, crud as any);
   const deletion = new ApplicationsDeleteService(applications, audit, null!, { deleteForEntity: async () => {} } as any);
-  const add = (ends: typeof route.load) => bindings.create(route.id, { ...ends, status: 'active', env_notes: 'Source notes' }, tenantId, null, opts);
+  const add = async (ends: typeof route.load) => {
+    const flow = await bindings.create(route.id, { ...ends, status: 'active' }, tenantId, null, opts);
+    return { ...flow, job: await giveJob(runner, tenantId, flow.id, { notes: 'Source notes' }) };
+  };
   const source = route.extract.source_instance_id;
   const hub = route.load.source_instance_id;
   const target = route.load.target_instance_id;
@@ -102,7 +106,7 @@ async function staleLastBinding() {
     const run = (removal_fingerprint: string | null) => deployments.update(source, { ...body, removal_fingerprint }, null, opts);
     const initial = await preview();
     assert.equal((await preview()).fingerprint, initial.fingerprint, 'a second reading is stable');
-    await bindings.update(extract.id, { env_notes: 'Changed privately' }, opts.tenantId, null, opts);
+    await query("UPDATE interface_jobs SET notes = 'Changed privately', updated_at = clock_timestamp() + interval '1 second' WHERE tenant_id = $1 AND id = $2", extract.job);
     await assert.rejects(run(initial.fingerprint), coded('DEPLOYMENT_COMPANY_REMOVAL_CHANGED'));
     const [{ id: connection_id }] = await query(
       "INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Orders', 'server_to_server') RETURNING id");
@@ -140,7 +144,8 @@ async function undeclaredMiddleware() {
     await company(apps.hub, hub, 'Armor');
     const extract = await add(route.extract);
     const [{ id: tool }] = await query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Tool') RETURNING id");
-    await query('UPDATE interface_bindings SET integration_tool_application_id = $3 WHERE tenant_id = $1 AND id = $2', extract.id, tool);
+    const [{ id: place }] = await query("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", tool);
+    await query('UPDATE interface_jobs SET runner_instance_id = $3 WHERE tenant_id = $1 AND id = $2', extract.job, place);
     await assert.rejects(deletion.delete(tool, opts), coded('APPLICATION_HAS_INTERFACES'));
     await add(route.load);
     await add(route.qaExtract);
@@ -192,8 +197,9 @@ async function applicationVersion() {
     // Each instance starts as proposed and its bindings keep their environment details.
     assert.deepEqual([prod, qa], original.map((group: any, i: number) => ({ ...group, id: [prod, qa][i].id, lifecycle: 'proposed' })));
     assert.deepEqual([prod.n, qa.n], [2, 1]);
-    const details = (id: string) => query('SELECT DISTINCT status, env_notes FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', id);
-    assert.deepEqual(await details(copied), [{ status: 'proposed', env_notes: 'Source notes' }]);
+    const details = (id: string) => query(`SELECT DISTINCT b.status, j.notes FROM interface_bindings b JOIN interface_binding_jobs c ON c.tenant_id = b.tenant_id AND c.binding_id = b.id
+      JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id WHERE b.tenant_id = $1 AND b.interface_id = $2`, id);
+    assert.deepEqual(await details(copied), [{ status: 'proposed', notes: 'Source notes' }]);
     assert.deepEqual(await groups(await copy('Hub 3', false)), []);
     assert.deepEqual(await groups(), original);
   });

@@ -40,6 +40,7 @@ import {
   rowProblemErrors,
   storedRecordValues,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { csvLifecycleConflict } from '../spend/item-write.util';
@@ -657,7 +658,11 @@ export class SuppliersService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: item.row.line, ref: supplierReference(existing.item_number), name: existing.name });
+        const also = ([['commercial_contact', item.commercial_email, SupplierContactRole.COMMERCIAL], ['technical_contact', item.technical_email, SupplierContactRole.TECHNICAL],
+          ['support_contact', item.support_email, SupplierContactRole.SUPPORT]] as const).flatMap(([column, email, role]) => (
+          item.clearedRoles.includes(role) || !linked(existing.id, email, role) ? [column] : []));
+        updates.push({ row: item.row.line, ref: supplierReference(existing.item_number), name: existing.name,
+          changes: rowChanges(item.row, existing, item.body, readLanguage, { untold: ['status'], also }) });
       }
       toWrite.push(item);
     }

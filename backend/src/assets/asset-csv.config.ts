@@ -1,7 +1,7 @@
 import type { CsvLanguage } from '../common/csv-sheet';
-import { assetEnvironmentCode } from './asset-environments';
+import { assetEnvironmentCode, assetEnvironmentLabel } from './asset-environments';
 import { codedErrorOf } from '../applications/application-rules';
-import { CatalogOptionLike, findCatalogOption, requireImportCatalogs, resolveCatalogCode, resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
+import { CatalogOptionLike, exportCatalogLabelsIn, findCatalogOption, requireImportCatalogs, resolveCatalogCode, resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import {
   ArrayStrategy,
@@ -10,6 +10,7 @@ import {
   CsvImportContext,
   CsvImportRow,
   importCell,
+  noteChange,
   noteCleared,
   removedEntries,
 } from '../common/csv';
@@ -1275,6 +1276,23 @@ export const assetCsvConfig: CsvEntityConfig = {
    * carries the text on the row, to that text), without case; a `-` that removes a link is counted
    * (`noteCleared`). The Cluster Membership cell is compared to the asset's real clusters (`sameClusters`).
    */
+  labelsIn: async (copy, context) => {
+    const settings = await requireImportCatalogs(context);
+    const language = context.language ?? 'en';
+    exportCatalogLabelsIn(copy, {
+      kind: { list: 'serverKinds', options: settings.serverKinds },
+      status: { list: 'lifecycleStates', options: settings.lifecycleStates },
+      domain: { list: 'domains', options: settings.domains },
+      admin_zone: { list: 'adminZones', options: settings.adminZones },
+    }, language);
+    if (copy.environment) copy.environment = assetEnvironmentLabel(copy.environment, language);
+    if (!Array.isArray(copy.ip_addresses)) return;
+    copy.ip_addresses = copy.ip_addresses.map((ip: { type: string }) => {
+      const type = { type: ip.type };
+      exportCatalogLabelsIn(type, { type: { list: 'ipAddressTypes', options: settings.ipAddressTypes } }, language);
+      return { ...ip, ...type };
+    });
+  },
   sameAsStored: async (rows, context) => {
     const settings = await requireImportCatalogs(context);
     const ids = rows.flatMap((row) => (row.existingEntity?.id ? [String(row.existingEntity.id)] : []));
@@ -1305,13 +1323,20 @@ export const assetCsvConfig: CsvEntityConfig = {
       } catch {
         return false;
       }
-      if (!sameStoredValues(stored, next)) return false;
-      if (!sameClusters(row, memberships.get(String(stored.id ?? '')) ?? [], context)) return false;
-      if (!hasOs) return true;
+      row.compared = next;
+      let same = sameStoredValues(stored, next);
+      const clusters = memberships.get(String(stored.id ?? '')) ?? [];
+      if (!sameClusters(row, clusters, context)) {
+        noteChange(row, 'cluster', clusters.map((cluster) => cluster.name).join('; '));
+        same = false;
+      }
+      if (!hasOs) return same;
       // What the label resolves to (`22.04` stored as `22.04 LTS` is the same), else the label.
       const resolved = operatingSystemChecks.get(context)?.get(row);
       const wanted = osRaw == null || String(osRaw).trim() === '' ? '' : resolved?.label ?? String(osRaw).trim();
-      return sameOperatingSystem(currentOs(stored), wanted);
+      if (sameOperatingSystem(currentOs(stored), wanted)) return same;
+      noteChange(row, 'operating_system', currentOs(stored), wanted);
+      return false;
     });
   },
   /**

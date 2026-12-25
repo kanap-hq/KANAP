@@ -6,23 +6,24 @@
  * catalog values are written by their code.
  */
 
-export const INTERFACE_FILE_ROW_TYPES = ['interface', 'leg', 'instance', 'usage', 'link'] as const;
+export const INTERFACE_FILE_ROW_TYPES = ['interface', 'leg', 'instance', 'job', 'usage', 'link'] as const;
 export type InterfaceFileRowType = (typeof INTERFACE_FILE_ROW_TYPES)[number];
 export type InterfaceFileColumnUse = 'required' | 'optional';
 
 const R = 'required';
 const O = 'optional';
 const ALL = Object.fromEntries(INTERFACE_FILE_ROW_TYPES.map((type) => [type, R])) as Record<InterfaceFileRowType, typeof R>;
-/** The technical values of a usage. */
-const TECHNICAL = { usage: O } as const;
+/** What a usage says itself, and what its jobs say. */
+const USAGE = { usage: O } as const;
+const JOB = { job: O } as const;
 
 export const INTERFACE_FILE_COLUMNS = {
   row_type: ALL,
-  /** `INT-n` of an interface; the id of an instance; a leg's id only when its interface has two legs of its type. */
-  ref: { interface: O, leg: O, instance: O },
+  /** `INT-n` of an interface; the id of an instance or of a job; a leg's id only when its interface has two legs of its type. */
+  ref: { interface: O, leg: O, instance: O, job: O },
   interface: { leg: R, instance: R, usage: O, link: O },
   business_code: { interface: O },
-  name: { interface: R, instance: O },
+  name: { interface: R, instance: O, job: R },
   business_purpose: { interface: R },
   /** The code of the interface type catalog. */
   interface_type: { interface: O },
@@ -35,9 +36,9 @@ export const INTERFACE_FILE_COLUMNS = {
   middleware_applications: { interface: O },
   lifecycle: { interface: O, instance: O },
   leg_type: { leg: R, usage: R, link: R },
-  trigger_type: { leg: O },
-  integration_pattern: { leg: O },
-  data_format: { leg: O },
+  trigger_type: { leg: O, job: O },
+  integration_pattern: { leg: O, job: O },
+  data_format: { leg: O, job: O },
   job_name: { leg: O },
   instance: { usage: O, link: R },
   /** The attachment of the instance, never the environment of a deployment. */
@@ -46,19 +47,22 @@ export const INTERFACE_FILE_COLUMNS = {
   source_deployment: { usage: R },
   target_deployment: { usage: R },
   /** The environments of the two deployments, always written. */
-  source_environment: TECHNICAL,
-  target_environment: TECHNICAL,
-  source_endpoint: TECHNICAL,
-  target_endpoint: TECHNICAL,
-  trigger_details: TECHNICAL,
-  env_job_name: TECHNICAL,
-  authentication_mode: TECHNICAL,
-  monitoring_url: TECHNICAL,
-  env_notes: TECHNICAL,
-  status: TECHNICAL,
-  integration_tool: TECHNICAL,
+  source_environment: USAGE,
+  target_environment: USAGE,
+  status: USAGE,
+  /** The jobs of a usage, in order: the `ref` of their rows. */
+  jobs: USAGE,
+  /** Where a job runs: a deployment, or a server by its reference (AST-n). */
+  runs_on: JOB,
+  roles: JOB,
+  trigger_details: JOB,
+  authentication_mode: JOB,
+  monitoring_url: JOB,
+  /** One address per line. */
+  source_addresses: JOB,
+  target_addresses: JOB,
   connection: { link: R },
-  notes: { link: O },
+  notes: { link: O, job: O },
 } as const satisfies Record<string, Partial<Record<InterfaceFileRowType, InterfaceFileColumnUse>>>;
 
 export type InterfaceFileColumn = keyof typeof INTERFACE_FILE_COLUMNS;

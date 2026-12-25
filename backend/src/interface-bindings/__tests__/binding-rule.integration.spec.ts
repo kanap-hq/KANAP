@@ -170,7 +170,7 @@ async function testChoicesAndFlag() {
     const listed = (await w.svc.list(intf.id, { manager: w.runner.manager })).items;
     assert.deepEqual(listed.map((row) => [row.out_of_rule, row.out_of_rule_sides]), [[true, ['source']]]);
     assert.deepEqual([listed[0].source_deployment?.companies.map((c) => c.id), listed[0].source_deployment?.alone], [[w.A], false], 'its deployment named');
-    await w.svc.update(legacy.id, { env_notes: 'kept' }, w.tenantId, null, { manager: w.runner.manager });
+    await w.svc.update(legacy.id, { status: 'active' }, w.tenantId, null, { manager: w.runner.manager });
   });
 }
 

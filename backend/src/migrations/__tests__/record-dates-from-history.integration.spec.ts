@@ -86,11 +86,12 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
  * Child labels read by parent only, with no earlier history. Deployments were shared before
  * 1856580000000 introduced their companies. Migration 1856600000000 backfills interface instances
  * from existing bindings without writing history entries for them. No writer recorded the network
- * links of a binding before the interface commands that hand the interface as their parent.
+ * links of a binding before the interface commands that hand the interface as their parent. The jobs
+ * and their message links were born with 1856770000000, which writes no history entry for them.
  */
 const NEW_PARENT_ONLY_LABELS: Record<string, string[]> = {
   applications: ['app_instance_companies'],
-  interfaces: ['interface_connection_links', 'interface_instances'],
+  interfaces: ['interface_connection_links', 'interface_instances', 'interface_job_messages', 'interface_jobs'],
 };
 
 /**

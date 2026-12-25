@@ -216,17 +216,17 @@ describe('record history locales', () => {
     expect(subFr[0].text).toBe('Sous-site ajouté\u00a0: Rack 5');
 
     const legFr = historyChildTitle(item({ subject: { kind: 'leg', label: '2' }, action: 'create' }), frCtx.t);
-    expect(legFr).toBe('Tronçon 2 ajouté');
+    expect(legFr).toBe('Flux 2 ajouté');
     const legEn = historyChildTitle(item({ subject: { kind: 'leg', label: '2' }, action: 'delete' }), enCtx.t);
-    expect(legEn).toBe('Leg 2 removed');
+    expect(legEn).toBe('Flow 2 removed');
     const hopFr = historyChildTitle(item({ subject: { kind: 'leg', label: '3' }, action: 'create' }), frCtx.t, 'connections');
     expect(hopFr).toBe('Saut 3 ajouté');
     const hopEn = historyChildTitle(item({ subject: { kind: 'leg', label: '3' }, action: 'delete' }), enCtx.t, 'connections');
     expect(hopEn).toBe('Hop 3 removed');
 
     const bindingFr = historyChildTitle(item({ subject: { kind: 'binding', label: 'PROD' }, action: 'create' }), frCtx.t);
-    expect(bindingFr).toBe('Tronçon Prod ajouté');
-    expect(historySubjectText({ kind: 'binding', label: 'PROD' }, enCtx.t)).toBe('Leg Prod');
+    expect(bindingFr).toBe('Flux Prod ajouté');
+    expect(historySubjectText({ kind: 'binding', label: 'PROD' }, enCtx.t)).toBe('Flow Prod');
 
     const ownerFr = historyLines(item({
       subject: { kind: 'set' },
@@ -244,13 +244,21 @@ describe('record history locales', () => {
       subject: { kind: 'set' },
       changes: [{ field: 'interface_leg', event: 'added', after: { kind: 'leg', id: ID, label: '2' } }],
     }), frCtx);
-    expect(legEventFr[0].text).toBe('Tronçon ajouté\u00a0: Tronçon 2');
+    expect(legEventFr[0].text).toBe('Flux ajouté\u00a0: Flux 2');
     const namedLegFr = historyLines(item({
       subject: { kind: 'set' },
       changes: [{ field: 'interface_leg', event: 'removed', before: { kind: 'leg', id: ID, label: '2',
         ends: [{ kind: 'application', id: ID, label: 'Hub', reference: 'APP-7' }, { hidden: true, kind: 'application', deleted: true }] } }],
     }), frCtx);
-    expect(namedLegFr[0].text).toBe('Tronçon retiré\u00a0: Hub (APP-7) → une application supprimée');
+    expect(namedLegFr[0].text).toBe('Flux retiré\u00a0: Hub (APP-7) → une application supprimée');
+
+    const app = (label: string) => ({ kind: 'application', id: ID, label, reference: null });
+    const flow = (from: string) => ({ kind: 'leg', id: ID, label: '1', ends: [app(from), app('Hub')] });
+    const inputsFr = historyLines(item({
+      subject: { kind: 'set' },
+      changes: [{ field: 'flow_inputs', before: [], after: [flow('Shop'), flow('CRM')] }],
+    }), frCtx);
+    expect(inputsFr[0]).toMatchObject({ label: 'Entrées contributrices', before: '—', after: 'Shop, CRM' });
 
     const personEn = historyLines(item({
       subject: { kind: 'person' },

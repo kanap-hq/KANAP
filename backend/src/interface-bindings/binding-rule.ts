@@ -422,12 +422,11 @@ export function bindingDeploymentChoices(
  */
 export async function lockBindingWrite(
   mg: EntityManager, tenantId: string, interfaceId: string, bindingId: string | null,
-  payload: { source_instance_id?: string; target_instance_id?: string; integration_tool_application_id?: string } = {},
+  payload: { source_instance_id?: string; target_instance_id?: string } = {},
 ) {
   const found = await lockInterfaceWriteScope(mg, tenantId, [interfaceId], {
     bindingId,
     deploymentIds: [payload.source_instance_id, payload.target_instance_id].filter((id): id is string => !!id),
-    applicationIds: [payload.integration_tool_application_id],
   });
   if (!found) throw new NotFoundException('Interface not found');
   return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true, occurrences: bindingId !== null });

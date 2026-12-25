@@ -319,6 +319,8 @@ export function ApplicationUsersCount({
   const [open, setOpen] = React.useState(false);
   const manual = mode === 'manual';
   const count = Number((manual ? override : derived) || 0);
+  // A record just created is on screen before its count is read: the line keeps its place, without a number.
+  const unread = !manual && derived === undefined;
 
   return (
     <>
@@ -332,6 +334,7 @@ export function ApplicationUsersCount({
           border: 0,
           p: 0,
           mt: '4px',
+          visibility: unread ? 'hidden' : 'visible',
           bgcolor: 'transparent',
           font: 'inherit',
           fontSize: 12,
@@ -343,7 +346,7 @@ export function ApplicationUsersCount({
       >
         {t('workspace.application.ownership.usersCount', { count, formattedCount: count.toLocaleString(locale) })}
       </Box>
-      {!manual && !derived && noDepartmentHeadcount && (
+      {!manual && !unread && !derived && noDepartmentHeadcount && (
         <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>
           {t('workspace.application.ownership.usersNoDepartmentHeadcount')}
         </Box>

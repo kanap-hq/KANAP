@@ -480,7 +480,8 @@ assignment intact. The foreign keys along the path include the tenant, including
 network connection and the mapping rule's local leg.
 
 Each leg owns its default values (`trigger_type`, `integration_pattern`, `data_format`
-and `job_name`). Each binding owns its endpoints, job, credentials, notes and status.
+and `job_name`). Each binding owns its status and its list of jobs; the technical values belong
+to the [jobs](#interface-jobs).
 Each row of `interface_connection_links` belongs to one binding through a composite
 key on the tenant, and goes with it. The same values on two bindings are two
 independent records: a change to one leaves the other as it is.
@@ -551,13 +552,6 @@ An active field assignment contributes evidence only on its recorded output
 when that output carries the message in the relevant scope. A field path
 alone creates no dependency. Copying an interface remaps the default links
 and, for copied instances, their local selections.
-
-Migration `1856700000000` adds nullable `trigger_type` and `integration_pattern`
-to `interface_bindings`. The two catalog choices were previously available
-only on the leg. Existing rows keep those defaults
-until edited. Each binding overrides them independently.
-Job and format already use `env_job_name` and `produced_format` on the binding. The extended interface
-file uses its existing trigger and pattern columns on usage rows.
 
 The Flow tab removes an input or an output with `removeLeg`. The bindings of the
 leg in every instance, their network links, its contributions, choices,
@@ -721,23 +715,42 @@ restrictions remain separate. The migration changes only read functions.
 
 ### Interface jobs
 
-A binding holds the job that runs its leg. In the code, this is a treatment.
-Migration `1856660000000` added its output format (`produced_format`) and its result
-(`result_name`). A binding without a format or job of its own reads the defaults of
-its leg. A job name is inherited only while the binding has no format of its own:
-a recorded format with an empty job means that there is no job.
+A job is a name and a place, and holds every technical value of the flows it runs: roles,
+trigger, pattern, format, authentication, monitoring URL, source and target addresses (one per
+line) and notes. Migration `1856770000000` created three tables, each with forced RLS:
 
-A runner is a deployment or an asset of the tenant (`job_runner_instance_id`,
-`job_runner_asset_id`, at most one; migration `1856730000000`). An asset a job runs on
-cannot be deleted, and its identity needs infrastructure read access. Neither a relay
-nor a scheduler implies execution. The result and the runner start unknown.
-The duplicate check uses the effective format and job, result, runner and
-both addresses alongside the existing path and connection checks.
+- `interface_jobs`: the jobs of the tenant. The place is a deployment (`runner_instance_id`) or an
+  asset (`runner_asset_id`), at most one. Two partial unique indexes keep one job per name (without
+  case) at a place. Jobs without a place may share a name.
+- `interface_binding_jobs`: the jobs of a binding, in order (`position`). A binding carries any
+  number of jobs, and a job any number of bindings, in any number of interfaces.
+- `interface_job_messages`: the messages of an interface linked to a job. A person makes each link:
+  nothing is ever deduced.
+
+A binding without a job reads the trigger, the pattern and the format of its leg. The status, the
+deployments and the network links stay on the binding.
+
+The trigger `interface_jobs_released` deletes a job when its last binding leaves it, and the message
+links of an interface when its last binding leaves the job. A writer that replaces a list therefore
+adds the new rows before it removes the old ones.
+
+The migration copied the values each binding showed, its leg's included where it had none of its own,
+compared every binding before and after in the same transaction, then dropped the old columns. From
+26.12.3 each binding with a value of its own received its own job: none is shared. `down()` refuses.
+
+An asset a job runs on cannot be deleted, and its identity needs infrastructure read access. A
+deployment a job runs on cannot be deleted either. Neither a relay nor a scheduler implies execution.
+
+A change of a job locks the interfaces that use it, then the job, in one order, and writes an audit
+entry in the history of each of them (`editJob`). Renaming or moving a job from the box of an
+instance concerns the open interface alone: it gets a job of its own when another interface uses the
+same one. A copy keeps the jobs of its source. A job that runs on a deployment the copy replaces
+becomes the job of that name at the new place, created with the same settings when there is none.
 
 The editor passes the internal `treatments` option to the instance service under
 `edit_instance`. Direct HTTP requests cannot set this option. `readTreatments` returns
-one job per usage, with its result, effective format and job, runner, endpoints,
-notes and network links. Network details are unavailable without Infrastructure access.
+the jobs of each usage in order, with their settings, place, interfaces and messages, and its
+network links. Network details are unavailable without Infrastructure access.
 
 The caller supplies the tenant transaction. The service locks applications,
 deployments, interfaces, instances, bindings, connections and links in that order.
@@ -792,7 +805,7 @@ interface deletion cascades directly to the assignments too.
 
 The Instances tab reads `GET /interfaces/:id/instance-editor`. It projects
 the complete exchange, local statuses and deployment choices in batches.
-The diagram draws each usage as its own job. Two jobs
+The diagram draws the jobs of each usage. Two usages
 on identical deployments stay separate. Filtering affects only the drawing.
 The assistant and MCP return the derived status as `computed_lifecycle`
 and `lifecycle`. In the editor, `edit_instance`
