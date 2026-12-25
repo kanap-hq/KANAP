@@ -70,7 +70,7 @@ Ein **E-Mail-Dienst** ist nicht erforderlich. Ohne ihn kann Kadratis kein besteh
 An die Rückkehradresse schickt Ihr Server die Personen nach der Anmeldung zurück.
 
 1. Öffnen Sie in Kadratis **Administration → Authentifizierung**.
-2. Suchen Sie auf der Karte **OpenID Connect** die **Rückkehradresse** und klicken Sie auf **Kopieren**.
+2. Klicken Sie auf der Karte **OpenID Connect** auf **Einrichten**, suchen Sie die **Rückkehradresse** und klicken Sie auf **Kopieren**.
 
 Es ist die Adresse Ihres Arbeitsbereichs, gefolgt von `/api/auth/oidc/callback`, zum Beispiel `https://kadratis.company.com/api/auth/oidc/callback`. Jeder Arbeitsbereich hat seine eigene.
 

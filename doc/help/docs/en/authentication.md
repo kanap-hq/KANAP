@@ -86,7 +86,7 @@ If you connect again later, existing accounts are linked again as described in [
 
 ## Daily directory sync
 
-This section appears below the Entra card once single sign-on is connected. Every night at 03:00 server time, Kadratis refreshes names, titles, phones, departments and companies from Microsoft Entra, refreshes the manager of the people who are contributors, and disables accounts that were removed or deactivated in the directory. The workspace's last active administrator stays active, even when the directory removed or deactivated them: their account becomes a local account, and they get access back with **Forgot password** on the sign-in page.
+This part of the **Microsoft Entra ID** card appears once single sign-on is connected. Every night at 03:00 server time, Kadratis refreshes names, titles, phones, departments and companies from Microsoft Entra, refreshes the manager of the people who are contributors, and disables accounts that were removed or deactivated in the directory. The workspace's last active administrator stays active, even when the directory removed or deactivated them: their account becomes a local account, and they get access back with **Forgot password** on the sign-in page.
 
 Departments and companies are matched by name against records that already exist in Kadratis. Nothing is created automatically. Empty values in the directory never clear what is already stored in Kadratis.
 
@@ -109,7 +109,7 @@ Setup steps for the Entra app registration are in [Microsoft Entra SSO](on-premi
 
 The **OpenID Connect** card connects your own server. The steps, from Keycloak to the first sign-in, are in [OpenID Connect single sign-on](on-premise/sso-openid-connect.md). **Set-up guide** on the card opens the same page.
 
-1. Copy the **Return address** and register it on your server.
+1. Click **Set up**, copy the **Return address** and register it on your server.
 2. Fill in **Name shown on the button**, **Server address**, **Client ID** and **Client secret**.
 3. Click **Save and test**, and sign in on your server with your own account. The test creates no account and leaves your session as it is.
 4. Click **Turn on**. The button **Sign in with** followed by the name appears on the sign-in page.
@@ -119,6 +119,7 @@ The card shows its state on the right:
 | State | What it means |
 |-------|---------------|
 | **Not set up** | No settings are saved. |
+| **Not set up: this workspace signs in with Microsoft** | The workspace signs in with Microsoft. You can prepare the settings and test them: **Turn on** waits until Microsoft Entra ID is disconnected. |
 | **Saved, not tested yet** | The settings are saved and wait for a test. |
 | **Tested, not turned on** | **Turn on** is available. |
 | **Tested. Disconnect Microsoft Entra ID to turn it on** | The settings are ready, and the workspace still signs in with Microsoft. |

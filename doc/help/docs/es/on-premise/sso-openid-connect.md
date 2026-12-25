@@ -70,7 +70,7 @@ Un **servicio de correo** no es obligatorio. Sin él, Kadratis no puede vincular
 La dirección de retorno es a la que su servidor devuelve a las personas después de iniciar sesión.
 
 1. En Kadratis, abra **Administración → Autenticación**.
-2. En la tarjeta **OpenID Connect**, busque **Dirección de retorno** y haga clic en **Copiar**.
+2. En la tarjeta **OpenID Connect**, haga clic en **Configurar**, busque **Dirección de retorno** y haga clic en **Copiar**.
 
 Es la dirección de su espacio de trabajo seguida de `/api/auth/oidc/callback`, por ejemplo `https://kadratis.company.com/api/auth/oidc/callback`. Cada espacio de trabajo tiene la suya.
 

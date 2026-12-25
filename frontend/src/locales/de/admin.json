@@ -2504,6 +2504,7 @@
       "title": "OpenID Connect",
       "hint": "Anmeldung mit Ihrem eigenen Server: Keycloak oder jeder andere Server, der OpenID Connect unterstützt.",
       "displayName": "Name auf der Schaltfläche",
+      "setUp": "Einrichten",
       "displayNamePlaceholder": "z. B. Keycloak",
       "clientIdPlaceholder": "z. B. kadratis",
       "issuerPlaceholder": "z. B. https://sso.example.com/realms/company",
@@ -2534,6 +2535,7 @@
       "testPassedOn": "Der Test war erfolgreich.",
       "status": {
         "notSetUp": "Nicht eingerichtet",
+        "notSetUpOther": "Nicht eingerichtet: Dieser Arbeitsbereich meldet sich mit Microsoft an",
         "tested": "Getestet, nicht eingeschaltet",
         "testedOther": "Getestet. Trennen Sie Microsoft Entra ID, um es einzuschalten",
         "on": "Eingeschaltet: Personen können sich mit {{name}} anmelden",

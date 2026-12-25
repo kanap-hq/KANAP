@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -215,6 +215,14 @@ describe('AdminAuthPage directory sync report', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'auth.sync.syncNow' }));
     expect(await screen.findByText('auth.sync.alreadyRunning')).toBeTruthy();
     expect(screen.queryByText(/auth\.sync\.error/)).toBeNull();
+  });
+
+  it('keeps the sync inside the Microsoft card', async () => {
+    api.get.mockResolvedValue({ data: settings({}) });
+    renderPage();
+    const card = await screen.findByRole('region', { name: 'auth.entra.title' });
+    expect(within(card).getByRole('region', { name: 'auth.sync.title' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'auth.sync.syncNow' })).toBeTruthy();
   });
 
   it('runs Sync now without a confirmation', async () => {

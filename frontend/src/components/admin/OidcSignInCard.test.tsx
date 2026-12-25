@@ -60,6 +60,7 @@ function show(state: OidcState, props: { canWrite?: boolean; microsoftConnected?
 const field = (name: string) => screen.findByLabelText(`auth.oidc.${name}`) as Promise<HTMLInputElement>;
 const type = async (name: string, value: string) => fireEvent.change(await field(name), { target: { value } });
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+const setUp = async () => fireEvent.click(await screen.findByRole('button', { name: 'auth.oidc.setUp' }));
 const has = (name: string) => screen.queryByRole('button', { name }) !== null;
 
 beforeAll(() => {
@@ -74,9 +75,33 @@ beforeEach(() => {
 });
 
 describe('OidcSignInCard', () => {
-  it('saves what is typed, then sends the administrator to the server', async () => {
+  it('shows its state and one button while nothing is saved; the form opens and closes', async () => {
     show(EMPTY);
     expect(await screen.findByText('auth.oidc.status.notSetUp')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getAllByRole('button').map((item) => item.textContent).filter(Boolean)).toEqual(['auth.oidc.setUp']);
+    await setUp();
+    expect(document.activeElement).toBe(await field('displayName'));
+    fireEvent.click(button('common:buttons.cancel'));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(has('auth.oidc.setUp')).toBe(true);
+  });
+
+  it('says the workspace signs in with Microsoft, and lets the settings be prepared', async () => {
+    show(EMPTY, { microsoftConnected: true });
+    expect(await screen.findByText('auth.oidc.status.notSetUpOther')).toBeTruthy();
+    expect(button('auth.oidc.setUp').disabled).toBe(false);
+  });
+
+  it('gives a reader the state alone while nothing is saved', async () => {
+    show(EMPTY, { canWrite: false });
+    expect(await screen.findByText('auth.oidc.status.notSetUp')).toBeTruthy();
+    expect(has('auth.oidc.setUp')).toBe(false);
+  });
+
+  it('saves what is typed, then sends the administrator to the server', async () => {
+    show(EMPTY);
+    await setUp();
     expect(button('common:connectionCard.test').disabled).toBe(true);
     expect((await field('returnAddress')).value).toBe(EMPTY.redirect_uri);
     await type('displayName', ' Keycloak ');
@@ -191,12 +216,14 @@ describe('OidcSignInCard', () => {
 
   it('names the missing encryption key before anything is typed', async () => {
     show({ ...EMPTY, encryption_available: false });
+    await setUp();
     expect(await screen.findByText(/errors:OIDC_ENCRYPTION_KEY_MISSING/)).toBeTruthy();
     expect(screen.queryByText(/auth\.oidc\.noEmail/)).toBeNull();
   });
 
   it('says what a missing e-mail service prevents', async () => {
     show({ ...EMPTY, email_available: false });
+    await setUp();
     expect(await screen.findByText(/auth\.oidc\.noEmail/)).toBeTruthy();
   });
 });

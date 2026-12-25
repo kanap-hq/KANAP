@@ -2504,6 +2504,7 @@
       "title": "OpenID Connect",
       "hint": "Inicio de sesión con su propio servidor: Keycloak o cualquier otro servidor compatible con OpenID Connect.",
       "displayName": "Nombre que muestra el botón",
+      "setUp": "Configurar",
       "displayNamePlaceholder": "p. ej., Keycloak",
       "clientIdPlaceholder": "p. ej., kadratis",
       "issuerPlaceholder": "p. ej., https://sso.example.com/realms/company",
@@ -2534,6 +2535,7 @@
       "testPassedOn": "La prueba se ha superado.",
       "status": {
         "notSetUp": "Sin configurar",
+        "notSetUpOther": "Sin configurar: este espacio de trabajo inicia sesión con Microsoft",
         "tested": "Probado, sin activar",
         "testedOther": "Probado. Desconecte Microsoft Entra ID para activarlo",
         "on": "Activado: las personas pueden iniciar sesión con {{name}}",

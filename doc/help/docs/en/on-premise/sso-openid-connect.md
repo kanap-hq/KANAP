@@ -70,7 +70,7 @@ An **email service** is not required. Without it, Kadratis cannot link an existi
 The return address is where your server sends people back after they sign in.
 
 1. In Kadratis, open **Administration → Authentication**.
-2. In the **OpenID Connect** card, find **Return address** and click **Copy**.
+2. In the **OpenID Connect** card, click **Set up**, find **Return address** and click **Copy**.
 
 It is the address of your workspace followed by `/api/auth/oidc/callback`, for example `https://kadratis.company.com/api/auth/oidc/callback`. Each workspace has its own.
 

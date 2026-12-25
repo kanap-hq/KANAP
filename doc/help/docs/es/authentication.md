@@ -86,7 +86,7 @@ Si vuelve a conectar el espacio de trabajo más adelante, las cuentas existentes
 
 ## Sincronización diaria del directorio
 
-Esta sección aparece debajo de la tarjeta de Entra una vez conectado el inicio de sesión único. Cada noche a las 03:00 hora del servidor, Kadratis actualiza nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, actualiza el responsable de las personas que son colaboradores, y desactiva las cuentas eliminadas o desactivadas en el directorio. El último administrador activo del espacio de trabajo sigue activo, aunque el directorio lo haya eliminado o desactivado: su cuenta pasa a ser una cuenta local y recupera el acceso con **Contraseña olvidada** en la página de inicio de sesión.
+Esta parte de la tarjeta **Microsoft Entra ID** aparece una vez conectado el inicio de sesión único. Cada noche a las 03:00 hora del servidor, Kadratis actualiza nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, actualiza el responsable de las personas que son colaboradores, y desactiva las cuentas eliminadas o desactivadas en el directorio. El último administrador activo del espacio de trabajo sigue activo, aunque el directorio lo haya eliminado o desactivado: su cuenta pasa a ser una cuenta local y recupera el acceso con **Contraseña olvidada** en la página de inicio de sesión.
 
 Los departamentos y las empresas se comparan por nombre con los registros que ya existen en Kadratis. No se crea nada automáticamente. Los valores vacíos del directorio nunca borran lo que ya está almacenado en Kadratis.
 
@@ -109,7 +109,7 @@ Los pasos de configuración del registro de aplicación de Entra están en [SSO 
 
 La tarjeta **OpenID Connect** conecta su propio servidor. Los pasos, desde Keycloak hasta el primer inicio de sesión, están en [SSO con OpenID Connect](on-premise/sso-openid-connect.md). **Guía de configuración** en la tarjeta abre la misma página.
 
-1. Copie la **Dirección de retorno** y regístrela en su servidor.
+1. Haga clic en **Configurar**, copie la **Dirección de retorno** y regístrela en su servidor.
 2. Rellene **Nombre que muestra el botón**, **Dirección del servidor**, **ID de cliente** y **Secreto de cliente**.
 3. Haga clic en **Guardar y probar**, e inicie sesión en su servidor con su propia cuenta. La prueba no crea ninguna cuenta y deja su sesión como está.
 4. Haga clic en **Activar**. El botón **Iniciar sesión con** seguido del nombre aparece en la página de inicio de sesión.
@@ -119,6 +119,7 @@ La tarjeta muestra su estado a la derecha:
 | Estado | Qué significa |
 |--------|---------------|
 | **Sin configurar** | No hay parámetros guardados. |
+| **Sin configurar: este espacio de trabajo inicia sesión con Microsoft** | El espacio de trabajo inicia sesión con Microsoft. Puede preparar los parámetros y probarlos: **Activar** espera a que se desconecte Microsoft Entra ID. |
 | **Guardado, aún sin probar** | Los parámetros están guardados y esperan una prueba. |
 | **Probado, sin activar** | **Activar** está disponible. |
 | **Probado. Desconecte Microsoft Entra ID para activarlo** | Los parámetros están listos, y el espacio de trabajo sigue iniciando sesión con Microsoft. |

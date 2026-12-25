@@ -2504,6 +2504,7 @@
       "title": "OpenID Connect",
       "hint": "Sign-in with your own server: Keycloak, or any other server that supports OpenID Connect.",
       "displayName": "Name shown on the button",
+      "setUp": "Set up",
       "displayNamePlaceholder": "e.g., Keycloak",
       "clientIdPlaceholder": "e.g., kadratis",
       "issuerPlaceholder": "e.g., https://sso.example.com/realms/company",
@@ -2534,6 +2535,7 @@
       "testPassedOn": "The test passed.",
       "status": {
         "notSetUp": "Not set up",
+        "notSetUpOther": "Not set up: this workspace signs in with Microsoft",
         "tested": "Tested, not turned on",
         "testedOther": "Tested. Disconnect Microsoft Entra ID to turn it on",
         "on": "On: people can sign in with {{name}}",

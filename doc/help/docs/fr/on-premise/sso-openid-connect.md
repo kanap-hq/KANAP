@@ -70,7 +70,7 @@ Un **service d'e-mail** n'est pas obligatoire. Sans lui, Kadratis ne peut pas re
 L'adresse de retour est celle où votre serveur renvoie les personnes une fois connectées.
 
 1. Dans Kadratis, ouvrez **Administration → Authentification**.
-2. Dans la carte **OpenID Connect**, repérez **Adresse de retour** et cliquez sur **Copier**.
+2. Dans la carte **OpenID Connect**, cliquez sur **Configurer**, repérez **Adresse de retour** et cliquez sur **Copier**.
 
 C'est l'adresse de votre espace de travail suivie de `/api/auth/oidc/callback`, par exemple `https://kadratis.company.com/api/auth/oidc/callback`. Chaque espace de travail a la sienne.
 

@@ -13,7 +13,6 @@ import {
   ConnectionNotice,
   SettingField,
   SettingsPage,
-  SettingsSection,
   type ConnectionStatus,
 } from '../../components/settings';
 import api from '../../api';
@@ -355,6 +354,50 @@ export default function AdminAuthPage() {
           ? <ConnectionNotice tone="error">{t('auth.sync.consentError')}</ConnectionNotice>
           : null;
 
+  // The sync is Microsoft's: it stays inside its card.
+  const syncPart = connected && appConfigured && sync ? {
+    title: t('auth.sync.title'),
+    hint: t('auth.sync.description'),
+    content: (
+      <Stack spacing={1}>
+        {/* The switch alone under the title: its name is read by assistive technology only. */}
+        <div>
+          <Switch
+            size="small"
+            checked={dailyOn}
+            disabled={!canWritePersons}
+            onChange={(event) => onDailySync(event.target.checked)}
+            inputProps={{
+              'aria-label': t('auth.sync.daily'),
+              ...(dailyError ? { 'aria-describedby': 'auth-daily-sync-error', 'aria-invalid': true } : {}),
+            }}
+          />
+          {dailyError && (
+            <Typography id="auth-daily-sync-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>{dailyError}</Typography>
+          )}
+        </div>
+        {syncState}
+        {syncNotice}
+        <Stack direction="row" spacing={1}>
+          {sync.status !== 'ok' && (
+            <Button
+              variant="action-primary"
+              href={canWritePersons && sync.consent_url ? sync.consent_url : undefined}
+              disabled={!canWritePersons || !sync.consent_url || syncing}
+            >
+              {t('auth.sync.grantAccess')}
+            </Button>
+          )}
+          {unscopedUsersAdmin && (
+            <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting} aria-busy={syncing || undefined}>
+              <WorkingLabel working={syncing}>{t('auth.sync.syncNow')}</WorkingLabel>
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    ),
+  } : undefined;
+
   return (
     <>
       <SettingsPage
@@ -376,6 +419,7 @@ export default function AdminAuthPage() {
                 : entraStatus(data, appConfigured, t, locale)}
               actions={cardActions}
               notice={cardNotice}
+              part={syncPart}
             >
               {connected && (
                 <SettingField label={t('auth.entra.tenantId')}>
@@ -392,46 +436,6 @@ export default function AdminAuthPage() {
               )}
             </ConnectionCard>
             {installationOperator && <EntraApplicationCard />}
-            {connected && appConfigured && sync && (
-              <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
-                <Stack spacing={1}>
-                  {/* The switch alone under the title: its name is read by assistive technology only. */}
-                  <div>
-                    <Switch
-                      size="small"
-                      checked={dailyOn}
-                      disabled={!canWritePersons}
-                      onChange={(event) => onDailySync(event.target.checked)}
-                      inputProps={{
-                        'aria-label': t('auth.sync.daily'),
-                        ...(dailyError ? { 'aria-describedby': 'auth-daily-sync-error', 'aria-invalid': true } : {}),
-                      }}
-                    />
-                    {dailyError && (
-                      <Typography id="auth-daily-sync-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>{dailyError}</Typography>
-                    )}
-                  </div>
-                  {syncState}
-                  {syncNotice}
-                  <Stack direction="row" spacing={1}>
-                    {sync.status !== 'ok' && (
-                      <Button
-                        variant="action-primary"
-                        href={canWritePersons && sync.consent_url ? sync.consent_url : undefined}
-                        disabled={!canWritePersons || !sync.consent_url || syncing}
-                      >
-                        {t('auth.sync.grantAccess')}
-                      </Button>
-                    )}
-                    {unscopedUsersAdmin && (
-                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting} aria-busy={syncing || undefined}>
-                        <WorkingLabel working={syncing}>{t('auth.sync.syncNow')}</WorkingLabel>
-                      </Button>
-                    )}
-                  </Stack>
-                </Stack>
-              </SettingsSection>
-            )}
             <OidcSignInCard canWrite={canWritePersons} microsoftConnected={connected} returnedTest={oidcTest} onDisconnect={openDisconnect} />
           </Stack>
         )}

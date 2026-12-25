@@ -86,7 +86,7 @@ Si vous connectez de nouveau l'espace plus tard, les comptes existants sont reli
 
 ## Synchronisation quotidienne de l'annuaire
 
-Cette section apparaît sous la carte Entra une fois le single sign-on connecté. Chaque nuit à 03h00 (heure du serveur), Kadratis actualise les noms, postes, téléphones, départements et sociétés depuis Microsoft Entra, actualise le responsable des personnes qui sont contributeurs, et désactive les comptes supprimés ou désactivés dans l'annuaire. Le dernier administrateur actif de l'espace de travail reste actif, même quand l'annuaire l'a supprimé ou désactivé : son compte devient un compte local, et il retrouve l'accès avec **Mot de passe oublié** sur la page de connexion.
+Cette partie de la carte **Microsoft Entra ID** apparaît une fois le single sign-on connecté. Chaque nuit à 03h00 (heure du serveur), Kadratis actualise les noms, postes, téléphones, départements et sociétés depuis Microsoft Entra, actualise le responsable des personnes qui sont contributeurs, et désactive les comptes supprimés ou désactivés dans l'annuaire. Le dernier administrateur actif de l'espace de travail reste actif, même quand l'annuaire l'a supprimé ou désactivé : son compte devient un compte local, et il retrouve l'accès avec **Mot de passe oublié** sur la page de connexion.
 
 Les départements et les sociétés sont rapprochés par leur nom des enregistrements qui existent déjà dans Kadratis. Rien n'est créé automatiquement. Les valeurs vides de l'annuaire n'effacent jamais ce qui est déjà stocké dans Kadratis.
 
@@ -109,7 +109,7 @@ Les étapes de configuration de l'enregistrement d'application Entra sont décri
 
 La carte **OpenID Connect** connecte votre propre serveur. Les étapes, de Keycloak à la première connexion, sont dans [SSO OpenID Connect](on-premise/sso-openid-connect.md). **Guide de configuration** sur la carte ouvre la même page.
 
-1. Copiez l'**Adresse de retour** et déclarez-la sur votre serveur.
+1. Cliquez sur **Configurer**, copiez l'**Adresse de retour** et déclarez-la sur votre serveur.
 2. Remplissez **Nom affiché sur le bouton**, **Adresse du serveur**, **ID client** et **Secret client**.
 3. Cliquez sur **Enregistrer et tester**, et connectez-vous sur votre serveur avec votre propre compte. Le test ne crée aucun compte et laisse votre session telle quelle.
 4. Cliquez sur **Activer**. Le bouton **Se connecter avec** suivi du nom apparaît sur la page de connexion.
@@ -119,6 +119,7 @@ La carte affiche son état à droite :
 | État | Ce qu'il signifie |
 |------|-------------------|
 | **Non configuré** | Aucun paramètre n'est enregistré. |
+| **Non configuré : cet espace de travail se connecte avec Microsoft** | L'espace de travail se connecte avec Microsoft. Vous pouvez préparer les paramètres et les tester : **Activer** attend que Microsoft Entra ID soit déconnecté. |
 | **Enregistré, pas encore testé** | Les paramètres sont enregistrés et attendent un test. |
 | **Testé, pas encore activé** | **Activer** est disponible. |
 | **Testé. Déconnectez Microsoft Entra ID pour l'activer** | Les paramètres sont prêts, et l'espace de travail se connecte encore avec Microsoft. |

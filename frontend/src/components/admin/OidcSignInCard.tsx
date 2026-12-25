@@ -172,6 +172,8 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
   const [outcome, setOutcome] = React.useState<OidcTestOutcome | null>(returnedTest);
   const [refusal, setRefusal] = React.useState<{ field: Field | null; message: string } | null>(null);
   const [copied, setCopied] = React.useState(false);
+  /** Nothing saved: the card is its state and "Set up", until the person opens the form. */
+  const [settingUp, setSettingUp] = React.useState(false);
 
   // Back from a test, the card is under the Microsoft one: it comes in view with its result.
   const cardRef = React.useRef<HTMLDivElement | null>(null);
@@ -197,6 +199,7 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
     setRefusal(null);
   };
   const cancel = () => {
+    setSettingUp(false);
     setDraft(null);
     setReplacing(false);
     setRefusal(null);
@@ -224,6 +227,7 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
         require_verified_email: form.requireVerifiedEmail,
       });
       apply(data);
+      setSettingUp(false);
       setDraft(null);
       setReplacing(false);
       setSecretKey((key) => key + 1);
@@ -325,7 +329,7 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
   const failed = outcome ? (outcome.ok ? null : outcome) : state.last_test && !state.last_test.ok ? state.last_test : null;
   const name = saved?.display_name ?? '';
   const status: ConnectionStatus | undefined = busy === 'test' || dirty ? undefined
-    : !saved ? { tone: 'neutral', text: t('auth.oidc.status.notSetUp') }
+    : !saved ? { tone: 'neutral', text: t(microsoftConnected ? 'auth.oidc.status.notSetUpOther' : 'auth.oidc.status.notSetUp') }
       : state.sign_in_open ? (failed
         ? { tone: 'danger', text: t('auth.oidc.status.onFailed') }
         : { tone: 'success', text: t('auth.oidc.status.on', { name }) })
@@ -333,6 +337,25 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
           : state.tested ? { tone: 'neutral', text: t(microsoftConnected ? 'auth.oidc.status.testedOther' : 'auth.oidc.status.tested') }
             : failed ? { tone: 'danger', text: t('auth.oidc.status.failed') }
               : undefined;
+
+  if (!saved && !settingUp) {
+    return (
+      <Box ref={cardRef} sx={{ scrollMarginTop: 16 }}>
+        <ConnectionCard
+          title={t('auth.oidc.title')}
+          hint={t('auth.oidc.hint')}
+          configured={false}
+          dirty={false}
+          status={status}
+          actions={canWrite ? (
+            <Button variant={microsoftConnected ? 'action' : 'action-primary'} onClick={() => setSettingUp(true)}>{t('auth.oidc.setUp')}</Button>
+          ) : undefined}
+        >
+          {null}
+        </ConnectionCard>
+      </Box>
+    );
+  }
 
   const text = (field: Exclude<Field, 'secret'>, options: { placeholder: string; readOnly?: boolean; hint?: string }) => {
     const label = t(`auth.oidc.${field}`);
@@ -346,6 +369,8 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
             onChange={(event) => edit(field, event.target.value)}
             error={error}
             fullWidth
+            // The person has just opened the form: "Set up" is gone from under the cursor.
+            autoFocus={settingUp && field === 'displayName'}
             InputProps={{ readOnly: readOnly || options.readOnly || !!busy }}
             inputProps={{ 'aria-label': label, maxLength: MAX_LENGTH[field], spellCheck: false, autoComplete: 'off', ...aria }}
             sx={{ maxWidth: 480 }}
@@ -401,10 +426,10 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
         {t(dirty ? 'auth.oidc.saveAndTest' : 'common:connectionCard.test')}
       </Button>
       {dirty && (
-        <>
-          <Button variant="action" onClick={() => void run('save', async () => { await save(); })} disabled={!!busy || incomplete}>{t('common:buttons.save')}</Button>
-          <Button variant="action" onClick={cancel} disabled={!!busy}>{t('common:buttons.cancel')}</Button>
-        </>
+        <Button variant="action" onClick={() => void run('save', async () => { await save(); })} disabled={!!busy || incomplete}>{t('common:buttons.save')}</Button>
+      )}
+      {(dirty || !saved) && (
+        <Button variant="action" onClick={cancel} disabled={!!busy}>{t('common:buttons.cancel')}</Button>
       )}
       {!dirty && state.active && (
         <Button variant="action-danger" onClick={onDisconnect} disabled={!!busy}>{t('auth.actions.disconnect')}</Button>

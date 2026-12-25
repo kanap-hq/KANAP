@@ -86,7 +86,7 @@ Verbinden Sie den Arbeitsbereich später erneut, werden bestehende Konten wieder
 
 ## Tägliche Verzeichnissynchronisierung
 
-Dieser Abschnitt erscheint unterhalb der Entra-Karte, sobald Single Sign-On verbunden ist. Jede Nacht um 03:00 Uhr Serverzeit aktualisiert Kadratis Namen, Titel, Telefonnummern, Abteilungen und Unternehmen aus Microsoft Entra, aktualisiert den Vorgesetzten der Personen, die Mitwirkende sind, und deaktiviert Konten, die im Verzeichnis entfernt oder deaktiviert wurden. Der letzte aktive Administrator des Arbeitsbereichs bleibt aktiv, auch wenn das Verzeichnis ihn entfernt oder deaktiviert hat: Sein Konto wird ein lokales Konto, und er erhält den Zugang über **Passwort vergessen** auf der Anmeldeseite zurück.
+Dieser Teil der Karte **Microsoft Entra ID** erscheint, sobald Single Sign-On verbunden ist. Jede Nacht um 03:00 Uhr Serverzeit aktualisiert Kadratis Namen, Titel, Telefonnummern, Abteilungen und Unternehmen aus Microsoft Entra, aktualisiert den Vorgesetzten der Personen, die Mitwirkende sind, und deaktiviert Konten, die im Verzeichnis entfernt oder deaktiviert wurden. Der letzte aktive Administrator des Arbeitsbereichs bleibt aktiv, auch wenn das Verzeichnis ihn entfernt oder deaktiviert hat: Sein Konto wird ein lokales Konto, und er erhält den Zugang über **Passwort vergessen** auf der Anmeldeseite zurück.
 
 Abteilungen und Unternehmen werden nach Namen mit bereits in Kadratis vorhandenen Datensätzen abgeglichen. Es wird nichts automatisch angelegt. Leere Werte im Verzeichnis löschen niemals das, was bereits in Kadratis gespeichert ist.
 
@@ -109,7 +109,7 @@ Die Einrichtungsschritte für die Entra-App-Registrierung finden Sie unter [Micr
 
 Die Karte **OpenID Connect** verbindet Ihren eigenen Server. Die Schritte, von Keycloak bis zur ersten Anmeldung, stehen unter [OpenID Connect-SSO](on-premise/sso-openid-connect.md). **Einrichtungsanleitung** auf der Karte öffnet dieselbe Seite.
 
-1. Kopieren Sie die **Rückkehradresse** und tragen Sie sie auf Ihrem Server ein.
+1. Klicken Sie auf **Einrichten**, kopieren Sie die **Rückkehradresse** und tragen Sie sie auf Ihrem Server ein.
 2. Füllen Sie **Name auf der Schaltfläche**, **Serveradresse**, **Client-ID** und **Client-Geheimnis** aus.
 3. Klicken Sie auf **Speichern und testen** und melden Sie sich mit Ihrem eigenen Konto auf Ihrem Server an. Der Test legt kein Konto an und lässt Ihre Sitzung unverändert.
 4. Klicken Sie auf **Einschalten**. Auf der Anmeldeseite erscheint die Schaltfläche mit dem Namen, zum Beispiel **Mit Keycloak anmelden**.
@@ -119,6 +119,7 @@ Die Karte zeigt rechts ihren Zustand:
 | Zustand | Bedeutung |
 |---------|-----------|
 | **Nicht eingerichtet** | Es sind keine Einstellungen gespeichert. |
+| **Nicht eingerichtet: Dieser Arbeitsbereich meldet sich mit Microsoft an** | Der Arbeitsbereich meldet sich mit Microsoft an. Sie können die Einstellungen vorbereiten und testen: **Einschalten** wartet, bis Microsoft Entra ID getrennt ist. |
 | **Gespeichert, noch nicht getestet** | Die Einstellungen sind gespeichert und warten auf einen Test. |
 | **Getestet, nicht eingeschaltet** | **Einschalten** ist verfügbar. |
 | **Getestet. Trennen Sie Microsoft Entra ID, um es einzuschalten** | Die Einstellungen sind bereit, und der Arbeitsbereich meldet sich noch mit Microsoft an. |
