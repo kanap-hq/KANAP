@@ -241,7 +241,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         addFamilyId({ ids }, 'task', payload.renewal_task.task_id);
       }
       if (entry.auditLabels.includes(label) && isPlainObject(payload) && Array.isArray(payload.middleware_application_ids)) {
-        // An older interface writer kept the middleware applications as an id list in the payload.
+        // A save that changed an interface's middleware applications names them in both id lists.
         for (const applicationId of payload.middleware_application_ids) addFamilyId({ ids }, 'application', applicationId);
       }
     }

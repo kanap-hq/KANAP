@@ -1844,7 +1844,7 @@
         },
         "own_technologies": {
           "title": "Ihre Technologien",
-          "hint": "Klicken Sie auf Neue Technologie und öffnen Sie dann den Reiter Anwendungen."
+          "hint": "Öffnen Sie eine Technologie oder klicken Sie auf Neue Technologie und öffnen Sie dann den Reiter Anwendungen."
         },
         "own_assets": {
           "title": "Ihre Assets",

@@ -2917,7 +2917,7 @@ async function ensureTechnologies() {
   const assets = await getAll('/assets?limit=1000');
   const assetId = (name) => assets.find((item) => item.name === name)?.id ?? '';
   for (const spec of TECHNOLOGIES) {
-    const adopted = await apiPost('/technologies/adopt', { catalog_key: spec.catalog });
+    const adopted = await apiPost('/technologies/adopt', { catalog_key: spec.catalog, language: options.language });
     const technologyId = adopted?.technology?.id;
     if (!technologyId) {
       warn(`Catalog entry '${spec.catalog}' could not be adopted`);
