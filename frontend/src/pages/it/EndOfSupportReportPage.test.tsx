@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
 import { downloadBlob } from '../../utils/downloadBlob';
-import EndOfSupportReportPage, { type DeadlineRow, type GapRow } from './EndOfSupportReportPage';
+import EndOfSupportReportPage, { type DeadlineRow, type GapRow, type ProjectRef } from './EndOfSupportReportPage';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn() } }));
 
@@ -24,7 +24,9 @@ vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
 
 const getMock = vi.mocked(api.get);
 
+const UNREAD = { projects: null, project_state: null };
 const SQL: DeadlineRow = {
+  ...UNREAD,
   key: 'technology:v16',
   type: 'technology',
   item_id: 'tech-1',
@@ -42,6 +44,7 @@ const SQL: DeadlineRow = {
   applications: [{ id: 'app-1', name: 'ERP', reference: 'APP-3' }],
 };
 const HARDWARE: DeadlineRow = {
+  ...UNREAD,
   key: 'hardware:end_of_life:asset-9',
   type: 'hardware',
   item_id: 'asset-9',
@@ -59,6 +62,7 @@ const HARDWARE: DeadlineRow = {
   applications: [{ id: 'app-2', name: 'CRM', reference: 'APP-5' }],
 };
 const APPLICATION: DeadlineRow = {
+  ...UNREAD,
   key: 'application:app-7',
   type: 'application',
   item_id: 'app-7',
@@ -76,6 +80,7 @@ const APPLICATION: DeadlineRow = {
   applications: [{ id: 'app-7', name: 'Legacy HR', reference: 'APP-7' }],
 };
 const OS: DeadlineRow = {
+  ...UNREAD,
   key: 'operating_system:win2012',
   type: 'operating_system',
   item_id: 'tech-os',
@@ -116,6 +121,31 @@ const GAP: GapRow = {
   related_name: null,
   version: null,
 };
+
+const project = (number: number, name: string, over: Partial<ProjectRef> = {}): ProjectRef => ({
+  id: `project-${number}`, name, reference: `PRJ-${number}`, status: 'in_progress', planned_end: '2027-06-30', server_count: null, ...over,
+});
+/** The rows as a reader of every project gets them: two projects, one too late, none, one in time. */
+const WITH_PROJECTS: DeadlineRow[] = [
+  {
+    ...SQL, server_count: 6, project_state: 'linked',
+    projects: [project(4, 'Database upgrade', { status: 'on_hold', planned_end: null }), project(5, 'Server renewal', { server_count: 4 })],
+  },
+  { ...HARDWARE, project_state: 'late', projects: [project(8, 'Host replacement')] },
+  { ...OS, project_state: 'none', projects: [] },
+  { ...APPLICATION, project_state: 'linked', projects: [project(9, 'HR rewrite', { planned_end: '2027-02-28' })] },
+];
+
+function respondWithProjects() {
+  respond();
+  const base = getMock.getMockImplementation()!;
+  getMock.mockImplementation(async (url: string, config?: any) => {
+    const answer: any = await base(url, config);
+    return url === '/technologies/reports/end-of-support'
+      ? { data: { ...answer.data, projects_visible: true, items: WITH_PROJECTS } } as any
+      : answer;
+  });
+}
 
 function respond({ applicationsVisible = true } = {}) {
   getMock.mockImplementation(async (url: string, config?: any) => {
@@ -361,6 +391,85 @@ describe('EndOfSupportReportPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
       params: { list: 'gaps', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  it('names the project of each deadline, and says when it ends too late', async () => {
+    respondWithProjects();
+    renderPage();
+    const row = async (name: RegExp) => (await screen.findByRole('link', { name })).closest('tr')!;
+    const cell = (tr: HTMLElement) => {
+      const headers = Array.from(tr.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent);
+      return tr.querySelectorAll('td')[headers.indexOf('Project')] as HTMLElement;
+    };
+    const hardware = cell(await row(/ESX-09/));
+    expect(within(hardware).getByRole('link', { name: /Host replacement/ }).getAttribute('href')).toBe('/portfolio/projects/PRJ-8');
+    const late = within(hardware).getByText('Ends too late');
+    expect(late.getAttribute('aria-description')).toBe('Planned end 30 Jun 27');
+    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects');
+    expect(cell(await row(/Windows Server/)).textContent).toBe('No project');
+    expect(within(cell(await row(/Legacy HR/))).queryByText('Ends too late')).toBeNull();
+  });
+
+  it('lists the projects of an open row, with the servers they come from', async () => {
+    respondWithProjects();
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    fireEvent.click(sql);
+    const lines = within(sql.nextElementSibling as HTMLElement).getAllByRole('listitem').map((line) => line.textContent);
+    expect(lines).toContain('PRJ-4 Database upgradeOn holdNo planned end');
+    expect(lines).toContain('PRJ-5 Server renewalIn progressPlanned end 30 Jun 274 of 6 servers');
+    // Neither a server nor another application, but a project: the row opens too.
+    const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
+    expect(application.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(application);
+    expect(within(application.nextElementSibling as HTMLElement).getByRole('link', { name: /HR rewrite/ })).toBeTruthy();
+  });
+
+  it('filters by project, in the address and in the export', async () => {
+    respondWithProjects();
+    renderPage('/it/technologies/end-of-support?project=late');
+    expect(await screen.findByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('SQL Server')).toBeNull();
+    const field = screen.getByRole('combobox', { name: 'Project' });
+    expect(field.textContent).toContain('Ends too late');
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'No project' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?project=none%2Clate'));
+    expect(screen.getByText('Windows Server')).toBeTruthy();
+    expect(screen.getByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('Legacy HR')).toBeNull();
+    // Both ticked is not every deadline: the field names them.
+    expect(field.textContent).not.toContain('All');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Ends too late' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?project=none'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export table', hidden: true }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, project: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  it('says that no deadline matches the project filter', async () => {
+    respondWithProjects();
+    renderPage('/it/technologies/end-of-support?type=application&project=none');
+    expect(await screen.findByText('No deadline matches this filter.')).toBeTruthy();
+  });
+
+  it('has no project column, filter or export parameter for a reader who does not read every project', async () => {
+    respond();
+    renderPage('/it/technologies/end-of-support?project=none');
+    expect(await screen.findByText('SQL Server')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
+    expect(screen.queryByText('No project')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, format: 'csv', language: 'en', tz: expect.any(String) },
       responseType: 'blob',
     }));
   });
