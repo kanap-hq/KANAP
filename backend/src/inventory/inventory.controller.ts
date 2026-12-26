@@ -22,7 +22,7 @@ import { applicationRights, type ApplicationRights } from './inventory-applicati
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
 import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
 import { INVENTORY_TABLES } from './inventory-statement';
-import type { InventoryOpts } from './inventory.types';
+import { INVENTORY_SOURCES, type InventoryOpts, type InventorySource } from './inventory.types';
 
 /** Who asks, in their request's transaction. */
 const optsOf = (ctx: TenantRequest): InventoryOpts => ({ manager: requireManager(ctx.manager), tenantId: ctx.tenantId, userId: ctx.userId || null });
@@ -42,7 +42,13 @@ function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
     if (!Array.isArray(value) || value.length === 0 || value.length > 5000 || !value.every((id) => UUID_RE.test(String(id)))) throw new BadRequestException(`${field} must be a list of identifiers.`);
     return Array.from(new Set(value.map(String)));
   };
-  return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids') };
+  return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids'), source: sourceOf(body?.source) };
+}
+
+function sourceOf(value: unknown): InventorySource | undefined {
+  if (value == null || value === '') return undefined;
+  if (!INVENTORY_SOURCES.includes(value as InventorySource)) throw new BadRequestException(`source must be one of: ${INVENTORY_SOURCES.join(', ')}.`);
+  return value as InventorySource;
 }
 
 /**
@@ -79,8 +85,8 @@ export class InventoryController {
   }
 
   @Get('summary')
-  summary(@Tenant() ctx: TenantRequest) {
-    return this.lists.summary(optsOf(ctx));
+  summary(@Tenant() ctx: TenantRequest, @Query('source') source?: string) {
+    return this.lists.summary(optsOf(ctx), source);
   }
 
   @Get('software')
@@ -126,7 +132,7 @@ export class InventoryController {
   @Get('differences')
   async differences(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     const rights = await rightsOf(ctx);
-    return showDifferences(await this.applying.differences(optsOf(ctx), rights), query ?? {}, rights);
+    return showDifferences(await this.applying.differences(optsOf(ctx), rights, sourceOf(query?.source)), { ...query, source: undefined }, rights);
   }
 
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)

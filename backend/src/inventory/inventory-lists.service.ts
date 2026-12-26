@@ -15,6 +15,7 @@ import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
+import { netboxReadSql } from './glpi/glpi-hold';
 import type { Difference } from './inventory-apply.service';
 import { LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
@@ -127,12 +128,14 @@ export class InventoryListsService {
 
   // ==================== LISTS ====================
 
-  async summary({ manager: mg, tenantId }: InventoryOpts) {
+  /** `source`: the counts of one inventory alone. */
+  async summary({ manager: mg, tenantId }: InventoryOpts, sourceRaw?: unknown) {
+    const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
     type Count = { state: string; reason: string; count: number };
     const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
-      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, null],
+      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source],
     );
-    const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, null]);
+    const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
     const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null }>>(mg,
       `SELECT h.source, count(*)::int AS servers,
               (SELECT count(*)::int FROM inventory_installations i JOIN asset_external_links o ON o.tenant_id = i.tenant_id AND o.id = i.host_id
@@ -548,13 +551,34 @@ export class InventoryListsService {
   private async showServers(rows: readonly ServerRow[], opts: InventoryOpts) {
     const candidates = await this.recordFacts(rows, opts);
     const installed = await this.installedOn(rows, opts);
+    const netbox = await this.knownToNetbox(rows, opts);
     return rows.map((row) => ({
       id: row.id, source: row.source, external_id: row.external_id, name: row.name, fqdn: row.observed.fqdn, serial: row.observed.serial, kind: row.observed.kind, os: row.observed.os,
       state: row.state, reason: row.reason, decided_by: row.proposal.by, decision_note: row.proposal.note ?? null, for_person: serverForPerson(row),
       asset: row.asset_id ? { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } : null,
       proposal: row.state === 'ready' ? { action: row.proposal.action, ...(row.proposal.asset ? { asset: row.proposal.asset } : {}) } : null,
       candidates: candidates.get(row.id)!, software: installed(row.id).software, pending: installed(row.id).pending, missing_since: row.proposal.missing_since ?? null,
+      netbox: netbox(row),
     }));
+  }
+
+  /**
+   * Whether Netbox has each machine too, by the record it has or may be, else by its name: null when
+   * Netbox is not connected. A machine it does not know, or no longer, is worth a look before it is added.
+   */
+  private async knownToNetbox(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<(row: ServerRow) => 'seen' | 'missing' | 'unknown' | null> {
+    const [{ connected }] = rows.length === 0 ? [{ connected: false }] : await mg.query(`SELECT ${netboxReadSql('$1')} AS connected`, [tenantId]);
+    if (!connected) return () => null;
+    const recordsOf = (row: ServerRow) => (row.asset_id ? [row.asset_id] : row.candidate_asset_ids);
+    const known: Array<{ asset_id: string | null; name: string | null; missing: boolean }> = await mg.query(
+      `SELECT asset_id, lower(external_name) AS name, state = 'missing' AS missing FROM asset_external_links
+        WHERE tenant_id = $1 AND source = 'netbox' AND (asset_id = ANY($2::uuid[]) OR (asset_id IS NULL AND lower(external_name) = ANY($3::text[])))`,
+      [tenantId, rows.flatMap(recordsOf), rows.map(({ name }) => name.toLowerCase())],
+    );
+    return (row) => {
+      const own = known.filter(({ asset_id, name }) => (asset_id ? recordsOf(row).includes(asset_id) : !row.asset_id && name === row.name.toLowerCase()));
+      return own.length === 0 ? 'unknown' : own.every(({ missing }) => missing) ? 'missing' : 'seen';
+    };
   }
 
   /** The records each machine may be, with what tells them apart, and whether another machine of its source has one or would. */
@@ -826,8 +850,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
+const countsOf = ({ servers, completed, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });

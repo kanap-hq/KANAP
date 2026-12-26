@@ -1,4 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
+import { ScheduledTasksModule } from '../admin/scheduled-tasks/scheduled-tasks.module';
 import { AppAssetAssignmentsModule } from '../app-asset-assignments/app-asset-assignments.module';
 import { AssetsModule } from '../assets/assets.module';
 import { AuditModule } from '../audit/audit.module';
@@ -8,6 +9,7 @@ import { TechnologiesModule } from '../technologies/technologies.module';
 import { UsersModule } from '../users/users.module';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
 import { GlpiInventoryService } from './glpi/glpi-inventory.service';
+import { GlpiScheduledReadService } from './glpi/glpi-scheduled-read.service';
 import { InventoryApplyService } from './inventory-apply.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryFileService } from './inventory-file.service';
@@ -21,9 +23,9 @@ import { InventoryReadingService } from './inventory-reading.service';
  * a source calls (a file, or GLPI in `glpi/`); the lists and the application serve every source.
  */
 @Module({
-  imports: [AppAssetAssignmentsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, TechnologiesModule, forwardRef(() => UsersModule)],
+  imports: [AppAssetAssignmentsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
-  providers: [InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService],
+  providers: [InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
   exports: [InventoryReadingService, InventoryListsService, InventoryApplyService],
 })
 export class InventoryModule {}

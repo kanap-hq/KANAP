@@ -451,6 +451,15 @@ export type SubLocationDiffContext = {
  * currently holds. An empty Netbox value produces no difference: it must never
  * blank a KANAP value. A name that differs only in case is not a rename.
  */
+/** Both values, when GLPI holds the operating system Netbox says otherwise, or stopped holding it. */
+function glpiSystemNotice(mapping: NetboxMapping, asset: ExistingAsset, catalogs: NetboxCatalogs): NetboxNotice | null {
+  const said = mapping.asset?.operating_system;
+  if (!said || !asset.os_from_glpi || sameText(asset.operating_system, said)) return null;
+  return netboxNotice(asset.os_held_by_glpi ? 'os_held_by_glpi' : 'os_taken_from_glpi', {
+    netbox_os: optionLabel(said, catalogs.operatingSystems) ?? said, glpi_os: optionLabel(asset.operating_system, catalogs.operatingSystems) ?? '',
+  });
+}
+
 export function diffNetboxMapping(
   mapping: NetboxMapping,
   asset: ExistingAsset,
@@ -511,7 +520,7 @@ export function diffNetboxMapping(
     add('domain', asset.domain !== mapped.domain,
       optionLabel(asset.domain, catalogs.domains), optionLabel(mapped.domain, catalogs.domains));
   }
-  if (mapped.operating_system) {
+  if (mapped.operating_system && !asset.os_held_by_glpi) {
     add('operating_system', !sameText(asset.operating_system, mapped.operating_system),
       optionLabel(asset.operating_system, catalogs.operatingSystems),
       optionLabel(mapped.operating_system, catalogs.operatingSystems));
@@ -798,6 +807,8 @@ export function planNetboxSync(input: {
         : null,
       locationChanged: Boolean(asset && asset.location_id !== write.asset.location_id),
     };
+    const systems = asset ? glpiSystemNotice(mapping, asset, catalogs) : null;
+    if (systems) warnings.push(systems);
     const diffs = asset ? diffNetboxMapping(mapping, asset, catalogs, subLocationContext) : [];
     // A machine whose only change is its cluster is an update, which the hourly
     // run applies like any other: it only ever adds a relation.

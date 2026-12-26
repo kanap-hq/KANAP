@@ -197,6 +197,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('org.ai-usage', READ_ONLY),
   { page: 'org.integrations', sources: [
     { label: 'ai_settings', keys: GLPI, card: 'admin:aiAdmin.glpi.title' },
+    { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['glpi'] }, card: 'admin:aiAdmin.glpi.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['prtg'] }, card: 'admin:aiAdmin.prtg.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['netbox'] }, card: 'admin:integrations.netbox.title' },
   ] },

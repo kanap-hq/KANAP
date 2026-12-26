@@ -492,9 +492,9 @@ function mapHostname(
   return { hostname, domain };
 }
 
-function mapPrimaryIp(
+export function mapPrimaryIp(
   primaryIp: string,
-  catalogs: NetboxCatalogs,
+  catalogs: Pick<NetboxCatalogs, 'ipAddressTypes' | 'subnets'>,
   warnings: NetboxNotice[],
 ): MappedIpAddress[] | null {
   const address = primaryIp.split('/')[0].trim();

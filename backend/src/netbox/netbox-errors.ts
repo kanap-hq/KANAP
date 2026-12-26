@@ -24,6 +24,7 @@ export const NETBOX_ERROR_CODES = [
   'netbox_token_unreadable',
   'netbox_sync_failed',
   'netbox_sync_interrupted',
+  'netbox_asset_seen_by_glpi',
 ] as const;
 
 export type NetboxErrorCode = (typeof NETBOX_ERROR_CODES)[number];
@@ -45,6 +46,7 @@ export const NETBOX_ERROR_MESSAGES: Record<NetboxErrorCode, string> = {
   netbox_token_unreadable: 'The saved Netbox token cannot be read on this server. Enter the token again and save.',
   netbox_sync_failed: 'The synchronisation could not finish. Check the Netbox connection, then try again.',
   netbox_sync_interrupted: 'The previous synchronisation stopped without finishing. Start a new one.',
+  netbox_asset_seen_by_glpi: 'GLPI still sees this server, so it cannot be retired from here.',
 };
 
 export type NetboxFailure = {

@@ -42,6 +42,8 @@ export type Proposal = {
   /** A person took a decision back: Kad does not answer in their place. */
   for_person?: true;
   missing_since?: string;
+  /** The fields of the record this machine filled, or tried to: never again. */
+  filled?: string[];
 };
 
 /** What the history of a machine keeps of it, before and after a decision. */

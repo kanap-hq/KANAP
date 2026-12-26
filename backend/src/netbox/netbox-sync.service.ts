@@ -15,6 +15,7 @@ import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../common/tenant-run-lock';
 import { withTenantExecution } from '../common/tenant-runner';
 import { toIsoOrNull } from '../common/to-iso-or-null';
+import { seenByGlpiSql, systemFromGlpiSql } from '../inventory/glpi/glpi-hold';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { AssetExternalLinkState } from './asset-external-link.entity';
 import { NetboxClient } from './netbox.client';
@@ -181,6 +182,8 @@ export type NetboxRecordRow = {
   /** The raw status the inventory reports; KANAP's lifecycle does not follow it. */
   external_status: string | null;
   message: NetboxNotice | null;
+  /** Netbox has it no more and GLPI still sees it: it cannot be retired from here. */
+  seen_by_glpi: boolean;
   last_seen_at: string | null;
   last_synced_at: string | null;
 };
@@ -292,7 +295,7 @@ const RECORD_COLUMNS = `l.id, l.external_type, l.external_id, l.external_name, l
               l.external_status, l.candidate_asset_ids, l.message_code, l.message_params,
               l.last_seen_at, l.last_synced_at,
               a.id AS asset_id, a.name AS asset_name, a.asset_reference, a.status AS asset_status,
-              a.kind AS asset_kind`;
+              a.kind AS asset_kind, l.state = 'missing' AND ${seenByGlpiSql('l.tenant_id', 'a.id')} AS seen_by_glpi`;
 
 /**
  * The needle of a record search, ready to bind. `%`, `_` and `\` typed by the
@@ -522,7 +525,8 @@ export class NetboxSyncService {
       candidates: (Array.isArray(row.candidate_asset_ids) ? row.candidate_asset_ids : [])
         .map((id: string) => candidateById.get(id))
         .filter((asset: unknown): asset is { id: string; name: string; asset_reference: string | null } => !!asset),
-      message: netboxNoticeFromStore(row.message_code, row.message_params),
+      message: row.seen_by_glpi ? netboxNotice('missing_seen_by_glpi') : netboxNoticeFromStore(row.message_code, row.message_params),
+      seen_by_glpi: row.seen_by_glpi === true,
       last_seen_at: toIsoOrNull(row.last_seen_at),
       last_synced_at: toIsoOrNull(row.last_synced_at),
     }));
@@ -802,7 +806,8 @@ export class NetboxSyncService {
     const assets: ExistingAsset[] = await manager.query(
       `SELECT a.id, a.name, a.asset_reference, a.status, a.kind, a.location_id, a.sub_location_id,
               a.hostname, a.domain, a.fqdn, ${operatingSystemLabelSql('a')} AS operating_system, a.ip_addresses,
-              h.serial_number, h.manufacturer, h.model, h.rack_location, h.rack_unit
+              h.serial_number, h.manufacturer, h.model, h.rack_location, h.rack_unit,
+              ${systemFromGlpiSql('$1', 'a.id')} AS os_from_glpi, ${systemFromGlpiSql('$1', 'a.id')} AND ${seenByGlpiSql('$1', 'a.id')} AS os_held_by_glpi
        FROM assets a
        LEFT JOIN asset_hardware_info h ON h.asset_id = a.id AND h.tenant_id = $1
        WHERE a.tenant_id = $1`,
@@ -2096,6 +2101,7 @@ export class NetboxSyncService {
     if (record.state !== 'missing' || !record.asset) {
       throw new BadRequestException('Only an asset whose Netbox object has disappeared can be retired from here.');
     }
+    if (record.seen_by_glpi) throw netboxBadRequest('netbox_asset_seen_by_glpi');
     // A person asked for this, so the audit entry keeps their name; the source
     // reference still says the decision came from the Netbox page.
     await this.assets.update(record.asset.id, { status: 'retired' }, tenantId, userId, {

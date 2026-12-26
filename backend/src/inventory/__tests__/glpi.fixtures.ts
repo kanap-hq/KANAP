@@ -51,7 +51,11 @@ export async function runGlpiSpec(label: string, tests: ReadonlyArray<(world: Gl
   for (const test of tests) {
     if (process.env.ONLY && process.env.ONLY !== test.name) continue;
     const world = await glpiWorld(h);
-    try { await test(world); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 30).join('\n')}`); } finally { await world.runner.release(); }
+    try { await test(world); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 30).join('\n')}`); } finally {
+      // The scheduled run goes through every tenant: the next test has its own alone.
+      await world.runner.query(`UPDATE ai_adapter_configs SET enabled = false WHERE tenant_id = $1`, [world.tenantId]);
+      await world.runner.release();
+    }
   }
   await h.close();
   if (failures.length > 0) { console.error(`${failures.length} failing\n${failures.join('\n\n')}`); process.exit(1); }
