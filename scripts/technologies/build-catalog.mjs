@@ -720,6 +720,12 @@ const PRODUCTS = [
  * have none: Red Hat records carry CPE identifiers. Terms: backend/src/technologies/catalog/LICENSE-cve.txt.
  */
 const CVE_NAMES = {
+  contour: [
+    { vendor: "projectcontour", product: "contour" },
+  ],
+  teleport: [
+    { vendor: "gravitational", product: "teleport" },
+  ],
   "windows-server": [
     { vendor: "Microsoft", product: "Windows Server 2025", version: "2025" },
     { vendor: "Microsoft", product: "Windows Server 2025 (Server Core installation)", version: "2025" },
@@ -772,6 +778,9 @@ const CVE_NAMES = {
     { vendor: "SUSE", product: "SUSE Linux Enterprise Server 11-SP4-LTSS", version: "11" },
   ],
   mssqlserver: [
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2025 (CU 6)", version: "2025" },
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2025 CU10", version: "2025" },
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2022 (CU 20)", version: "2022" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2025 for x64-based Systems (GDR)", version: "2025" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2025 (CU8)", version: "2025" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2022 (GDR)", version: "2022" },
@@ -798,6 +807,7 @@ const CVE_NAMES = {
     { vendor: "Microsoft", product: ".NET 7.0", version: "7" },
   ],
   powershell: [
+    { vendor: "Microsoft", product: "PowerShell 7.7", version: "7.7" },
     { vendor: "Microsoft", product: "PowerShell 7.6", version: "7.6" },
     { vendor: "Microsoft", product: "PowerShell 7.5", version: "7.5" },
     { vendor: "Microsoft", product: "PowerShell 7.4", version: "7.4" },
@@ -832,6 +842,7 @@ const CVE_NAMES = {
     { vendor: "containerd", product: "containerd" },
   ],
   podman: [
+    { vendor: "n/a", product: "podman" },
     { vendor: "podman-container-tools", product: "podman" },
   ],
   "apache-cassandra": [
@@ -858,6 +869,7 @@ const CVE_NAMES = {
     { vendor: "redis", product: "redis" },
   ],
   valkey: [
+    { vendor: "Valkey", product: "Valkey" },
     { vendor: "valkey-io", product: "valkey" },
   ],
   authentik: [
@@ -882,12 +894,14 @@ const CVE_NAMES = {
     { vendor: "Apache Software Foundation", product: "Apache Kafka" },
   ],
   dovecot: [
+    { vendor: "Open-Xchange GmbH", product: "OX Dovecot CE" },
     { vendor: "Open-Xchange GmbH", product: "OX Dovecot Pro" },
   ],
   rabbitmq: [
     { vendor: "rabbitmq", product: "rabbitmq-server" },
   ],
   checkmk: [
+    { vendor: "Tribe29", product: "Checkmk" },
     { vendor: "Checkmk GmbH", product: "Checkmk" },
   ],
   grafana: [
@@ -915,9 +929,13 @@ const CVE_NAMES = {
     { vendor: "Oracle Corporation", product: "Oracle Linux" },
   ],
   nodejs: [
+    { vendor: "The Node.js Project", product: "Node.js" },
+    { vendor: "Node.js", product: "Node.js" },
+    { vendor: "nodejs", product: "nodejs" },
     { vendor: "nodejs", product: "node" },
   ],
   php: [
+    { vendor: "php", product: "php" },
     { vendor: "PHP Group", product: "PHP" },
   ],
   python: [
@@ -954,6 +972,7 @@ const CVE_NAMES = {
     { vendor: "yandex", product: "clickhouse" },
   ],
   "docker-engine": [
+    { vendor: "Docker", product: "Docker Engine" },
     { vendor: "moby", product: "moby" },
   ],
   go: [
@@ -963,6 +982,7 @@ const CVE_NAMES = {
     { vendor: "Graylog2", product: "graylog2-server" },
   ],
   harbor: [
+    { vendor: "Harbor", product: "Harbor" },
     { vendor: "n/a", product: "Harbor" },
   ],
   "ibm-mq": [
@@ -972,12 +992,14 @@ const CVE_NAMES = {
     { vendor: "Icinga", product: "icinga2" },
   ],
   keycloak: [
+    { vendor: "Keycloak", product: "keycloak" },
     { vendor: "n/a", product: "keycloak" },
   ],
   kubernetes: [
     { vendor: "Kubernetes", product: "Kubernetes" },
   ],
   mariadb: [
+    { vendor: "MariaDB", product: "MariaDB" },
     { vendor: "MariaDB", product: "server" },
   ],
   "mulesoft-runtime": [
@@ -990,6 +1012,7 @@ const CVE_NAMES = {
     { vendor: "neo4j", product: "Enterprise Edition" },
   ],
   nginx: [
+    { vendor: "F5", product: "NGINX Open Source" },
     { vendor: "f5", product: "nginx" },
   ],
   opensearch: [
@@ -1021,6 +1044,7 @@ const CVE_NAMES = {
     { vendor: "jfrog", product: "artifactory", version: null },
   ],
   "aruba-aos-cx": [
+    { vendor: "Hewlett Packard Enterprise (HPE)", product: "HPE Aruba Networking AOS-CX" },
     { vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: null },
   ],
   "azure-devops-server": [
@@ -1145,6 +1169,8 @@ const CVE_NAMES = {
     { vendor: "NetApp", product: "ONTAP 9", version: "9" },
   ],
   "netscaler-adc": [
+    { vendor: "Citrix", product: "NetScaler ADC" },
+    { vendor: "Citrix", product: "NetScaler Gateway" },
     { vendor: "NetScaler", product: "ADC", version: null },
     { vendor: "NetScaler", product: "Gateway", version: null },
     { vendor: "Citrix NetScaler", product: "ADC", version: null },
@@ -1195,12 +1221,16 @@ const CVE_NAMES = {
     { vendor: "Spring", product: "Spring Boot", version: null },
   ],
   "spring-framework": [
+    { vendor: "VMware", product: "Spring Framework" },
+    { vendor: "n/a", product: "Spring Framework" },
     { vendor: "Spring", product: "Spring Framework", version: null },
   ],
   "synology-dsm": [
     { vendor: "Synology", product: "DiskStation Manager (DSM)", version: null },
   ],
   "wordpress": [
+    { vendor: "WordPress Foundation", product: "WordPress" },
+    { vendor: "Automattic", product: "WordPress" },
     { vendor: "WordPress", product: "WordPress", version: null },
   ],
   "zookeeper": [
@@ -1213,6 +1243,7 @@ const CVE_NAMES = {
     { vendor: "Puppet", product: "Puppet Agent" },
   ],
   salt: [
+    { vendor: "VMware", product: "SALT" },
     { vendor: "Salt Project", product: "Salt" },
     { vendor: "SaltStack", product: "Salt" },
   ],
@@ -1283,11 +1314,14 @@ const CVE_NAMES = {
     { vendor: "Proxmox Server Solutions GmbH", product: "Proxmox Virtual Environment (VE)" },
   ],
   "vmware-cloud-foundation": [
+    { vendor: "n/a", product: "VMware Cloud Foundation" },
     { vendor: "VMware", product: "Cloud Foundation" },
     { vendor: "VMware", product: "VMware Cloud Foundation" },
     { vendor: "broadcom", product: "vmware_cloud_foundation" },
   ],
   vsphere: [
+    { vendor: "n/a", product: "VMware ESXi" },
+    { vendor: "n/a", product: "VMware vCenter Server" },
     { vendor: "VMware", product: "ESXi" },
     { vendor: "VMware", product: "VMware ESXi" },
     { vendor: "VMware", product: "VMware vCenter Server" },
@@ -1647,6 +1681,7 @@ const CVE_NAMES = {
     { vendor: "The Moodle Project", product: "moodle" },
   ],
   discourse: [
+    { vendor: "n/a", product: "Discourse" },
     { vendor: "discourse", product: "discourse" },
   ],
   filemaker: [
@@ -1692,6 +1727,7 @@ const CVE_NAMES = {
     { vendor: "Ivanti", product: "vTM" },
   ],
   langflow: [
+    { vendor: "IBM", product: "Langflow OSS" },
     { vendor: "langflow-ai", product: "langflow" },
     { vendor: "Langflow", product: "Langflow" },
   ],
@@ -1903,6 +1939,7 @@ const CVE_NAMES = {
     { vendor: "OwnCloud", product: "OwnCloud" },
   ],
   cyberpanel: [
+    { vendor: "usmannasir", product: "cyberpanel" },
     { vendor: "CyberPanel", product: "CyberPanel" },
   ],
   cpanel: [

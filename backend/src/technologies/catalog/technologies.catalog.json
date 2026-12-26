@@ -980,6 +980,11 @@
           "vendor": "CyberPanel",
           "product": "CyberPanel",
           "version": null
+        },
+        {
+          "vendor": "usmannasir",
+          "product": "cyberpanel",
+          "version": null
         }
       ],
       "source_url": null,
@@ -2820,6 +2825,11 @@
           "vendor": "SaltStack",
           "product": "Salt",
           "version": null
+        },
+        {
+          "vendor": "VMware",
+          "product": "SALT",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/salt",
@@ -4646,6 +4656,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "IBM",
+          "product": "Langflow OSS",
+          "version": null
+        },
+        {
           "vendor": "Langflow",
           "product": "Langflow",
           "version": null
@@ -5631,7 +5646,17 @@
       ],
       "cve_names": [
         {
+          "vendor": "Automattic",
+          "product": "WordPress",
+          "version": null
+        },
+        {
           "vendor": "WordPress",
+          "product": "WordPress",
+          "version": null
+        },
+        {
+          "vendor": "WordPress Foundation",
           "product": "WordPress",
           "version": null
         }
@@ -7741,6 +7766,13 @@
       "cpe_products": [
         "a:projectcontour:contour"
       ],
+      "cve_names": [
+        {
+          "vendor": "projectcontour",
+          "product": "contour",
+          "version": null
+        }
+      ],
       "source_url": "https://endoflife.date/contour",
       "versions": [
         {
@@ -7937,6 +7969,11 @@
         "a:mobyproject:moby"
       ],
       "cve_names": [
+        {
+          "vendor": "Docker",
+          "product": "Docker Engine",
+          "version": null
+        },
         {
           "vendor": "moby",
           "product": "moby",
@@ -8206,6 +8243,11 @@
         "a:linuxfoundation:harbor"
       ],
       "cve_names": [
+        {
+          "vendor": "Harbor",
+          "product": "Harbor",
+          "version": null
+        },
         {
           "vendor": "n/a",
           "product": "Harbor",
@@ -9073,6 +9115,11 @@
         "a:podman_project:podman"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "podman",
+          "version": null
+        },
         {
           "vendor": "podman-container-tools",
           "product": "podman",
@@ -11481,6 +11528,11 @@
       "cve_names": [
         {
           "vendor": "MariaDB",
+          "product": "MariaDB",
+          "version": null
+        },
+        {
+          "vendor": "MariaDB",
           "product": "server",
           "version": null
         }
@@ -11642,6 +11694,11 @@
         },
         {
           "vendor": "Microsoft",
+          "product": "Microsoft SQL Server 2022 (CU 20)",
+          "version": "2022"
+        },
+        {
+          "vendor": "Microsoft",
           "product": "Microsoft SQL Server 2022 (CU 26)",
           "version": "2022"
         },
@@ -11652,7 +11709,17 @@
         },
         {
           "vendor": "Microsoft",
+          "product": "Microsoft SQL Server 2025 (CU 6)",
+          "version": "2025"
+        },
+        {
+          "vendor": "Microsoft",
           "product": "Microsoft SQL Server 2025 (CU8)",
+          "version": "2025"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft SQL Server 2025 CU10",
           "version": "2025"
         },
         {
@@ -12427,6 +12494,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "Valkey",
+          "product": "Valkey",
+          "version": null
+        },
+        {
           "vendor": "valkey-io",
           "product": "valkey",
           "version": null
@@ -12695,6 +12767,11 @@
         "a:redhat:keycloak"
       ],
       "cve_names": [
+        {
+          "vendor": "Keycloak",
+          "product": "keycloak",
+          "version": null
+        },
         {
           "vendor": "n/a",
           "product": "keycloak",
@@ -13618,6 +13695,11 @@
           "version": null
         },
         {
+          "vendor": "n/a",
+          "product": "VMware Cloud Foundation",
+          "version": null
+        },
+        {
           "vendor": "VMware",
           "product": "Cloud Foundation",
           "version": null
@@ -13715,6 +13797,16 @@
         "o:vmware:esxi"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "VMware ESXi",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "VMware vCenter Server",
+          "version": null
+        },
         {
           "vendor": "VMware",
           "product": "ESXi",
@@ -15544,6 +15636,11 @@
       "cve_names": [
         {
           "vendor": "Open-Xchange GmbH",
+          "product": "OX Dovecot CE",
+          "version": null
+        },
+        {
+          "vendor": "Open-Xchange GmbH",
           "product": "OX Dovecot Pro",
           "version": null
         }
@@ -16645,6 +16742,11 @@
       "cve_names": [
         {
           "vendor": "Checkmk GmbH",
+          "product": "Checkmk",
+          "version": null
+        },
+        {
+          "vendor": "Tribe29",
           "product": "Checkmk",
           "version": null
         }
@@ -18846,6 +18948,11 @@
           "vendor": "Hewlett Packard Enterprise (HPE)",
           "product": "AOS-CX",
           "version": null
+        },
+        {
+          "vendor": "Hewlett Packard Enterprise (HPE)",
+          "product": "HPE Aruba Networking AOS-CX",
+          "version": null
         }
       ],
       "source_url": null,
@@ -19394,6 +19501,16 @@
         "o:citrix:netscaler_gateway_firmware"
       ],
       "cve_names": [
+        {
+          "vendor": "Citrix",
+          "product": "NetScaler ADC",
+          "version": null
+        },
+        {
+          "vendor": "Citrix",
+          "product": "NetScaler Gateway",
+          "version": null
+        },
         {
           "vendor": "Citrix NetScaler",
           "product": "ADC",
@@ -22455,6 +22572,13 @@
       "mode": "installed",
       "cpe_products": [
         "a:goteleport:teleport"
+      ],
+      "cve_names": [
+        {
+          "vendor": "gravitational",
+          "product": "teleport",
+          "version": null
+        }
       ],
       "source_url": "https://endoflife.date/teleport",
       "versions": [
@@ -25804,6 +25928,11 @@
           "vendor": "discourse",
           "product": "discourse",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Discourse",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/discourse",
@@ -27587,8 +27716,23 @@
       ],
       "cve_names": [
         {
+          "vendor": "Node.js",
+          "product": "Node.js",
+          "version": null
+        },
+        {
           "vendor": "nodejs",
           "product": "node",
+          "version": null
+        },
+        {
+          "vendor": "nodejs",
+          "product": "nodejs",
+          "version": null
+        },
+        {
+          "vendor": "The Node.js Project",
+          "product": "Node.js",
           "version": null
         }
       ],
@@ -28252,6 +28396,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "php",
+          "product": "php",
+          "version": null
+        },
+        {
           "vendor": "PHP Group",
           "product": "PHP",
           "version": null
@@ -28349,6 +28498,11 @@
           "vendor": "Microsoft",
           "product": "PowerShell 7.6",
           "version": "7.6"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "PowerShell 7.7",
+          "version": "7.7"
         },
         {
           "vendor": "Microsoft",
@@ -29033,7 +29187,17 @@
       ],
       "cve_names": [
         {
+          "vendor": "n/a",
+          "product": "Spring Framework",
+          "version": null
+        },
+        {
           "vendor": "Spring",
+          "product": "Spring Framework",
+          "version": null
+        },
+        {
+          "vendor": "VMware",
           "product": "Spring Framework",
           "version": null
         }
@@ -31408,6 +31572,11 @@
         {
           "vendor": "f5",
           "product": "nginx",
+          "version": null
+        },
+        {
+          "vendor": "F5",
+          "product": "NGINX Open Source",
           "version": null
         }
       ],

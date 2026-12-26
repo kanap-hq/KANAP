@@ -1050,6 +1050,27 @@ async function testTurnedOffFromAnotherProcess() {
   }
 }
 
+/** A technology adopted before a release that adds CVE.org names to its entry receives them on its next pass (26.12.5). */
+async function testNamesOfAWidenedEntry() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'cat-sync-widened');
+    const { catalog, sync } = syncService();
+    const entry = catalog.shippedProduct('nginx')!;
+    const shippedNames = entry.cve_names!;
+    const before = shippedNames.filter((name) => name.product !== 'NGINX Open Source');
+    assert.equal(before.length, shippedNames.length - 1);
+    entry.cve_names = before;
+    const adopted = await catalog.adopt('nginx', { manager: runner.manager, tenantId });
+    entry.cve_names = shippedNames;
+    const names = async () => (await runner.query(`SELECT cve_names FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, adopted.technology.id]))[0]
+      .cve_names.map((name: { product: string }) => name.product);
+    assert.equal((await names()).includes('NGINX Open Source'), false);
+    const result = await sync.syncTenant(runner.manager, tenantId, new Map([['nginx', entry]]));
+    assert.equal(result.cve_names_added, 1);
+    assert.equal((await names()).includes('NGINX Open Source'), true);
+  });
+}
+
 /** C4 review, finding 1 (S1, S2) and 5: unusable values never reach the cache, nor block anything. */
 async function testUnusableAnswers() {
   const enabled = Features.TECHNOLOGY_CATALOG_SYNC_ENABLED;
@@ -1373,6 +1394,7 @@ async function main() {
       ['scheduled run: refresh then sync', testRunRefreshesThenSyncs],
       ['gate off: no request, shipped catalog synced', testGateOff],
       ['turned off from another process: read at the head and before each product', testTurnedOffFromAnotherProcess],
+      ['names of a widened entry', testNamesOfAWidenedEntry],
       ['unusable answers of endoflife.date', testUnusableAnswers],
       ['one product fails, the others are synced', testOneProductFails],
       ['stale cache', testStaleCache],

@@ -118,7 +118,7 @@ function testEscapedSlashIdentifier() {
 function testHandTypedProducts() {
   const expected: Record<string, { cpe: string[]; names: number }> = {
     'active-directory': { cpe: [], names: 0 },
-    'aruba-aos-cx': { cpe: ['o:hpe:arubaos-cx'], names: 1 },
+    'aruba-aos-cx': { cpe: ['o:hpe:arubaos-cx'], names: 2 },
     'pure-purity-fa': { cpe: ['a:purestorage:purity', 'a:purestorage:purity\\/\\/fa'], names: 1 },
     'hpe-alletra-nimble': { cpe: ['o:hpe:nimbleos'], names: 0 },
     'rubrik-cdm': { cpe: ['a:rubrik:cdm', 'a:rubrik:cloud_data_management'], names: 1 },
