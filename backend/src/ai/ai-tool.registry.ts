@@ -9,6 +9,9 @@ import { Features } from '../config/features';
 import { PRODUCT_NAME } from '../config/product';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
+import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
@@ -154,6 +157,14 @@ const ReadHelpSectionInputSchema = z.object({
   section: z.string().trim().min(1).max(300).optional()
     .describe('Optional section title as list_help_topics writes it (Relations, or Parent › Child when a title repeats). Without it, the whole page.'),
   language: z.enum(['en', 'fr', 'de', 'es']).optional().describe(HELP_LANGUAGE_DESCRIPTION),
+});
+
+/** The catalog entries `search_cve_names` lists at most. */
+const CVE_NAMES_CATALOG_LIMIT = 20;
+
+const SearchCveNamesInputSchema = z.object({
+  query: z.string().trim().min(2).max(200)
+    .describe('Words of the product or of its publisher, such as fortiweb or f5 big-ip. Every word has to be in the published publisher or product.'),
 });
 
 const FindSettingInputSchema = z.object({
@@ -441,6 +452,8 @@ export class AiToolRegistry {
     @Optional() private readonly recordHistory?: AiRecordHistoryService,
     @Optional() private readonly helpManual?: AiHelpManualService,
     @Optional() private readonly importMapping?: AiImportMappingService,
+    @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
+    @Optional() private readonly cveNames?: CveNamesService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
       [
@@ -831,6 +844,44 @@ export class AiToolRegistry {
         },
       ],
       [
+        'search_cve_names',
+        {
+          name: 'search_cve_names',
+          category: 'discovery',
+          description: `Finds the products published on CVE.org whose name or publisher holds every word of the query, with their number of CVE (\`items\`, at most 20, the most CVE first): the way to follow the vulnerabilities of a product the ${PRODUCT_NAME} technology catalog does not have. `
+            + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null. '
+            + 'A name that belongs to a catalog entry is left out of `items`. In `items`, `technology` is the technology of the workspace that already carries the name, or has it as its own name; the creation of a second one is refused. '
+            + 'create_business_record takes the `vendor` and `product` of one item as `cve_name`: the vulnerabilities of the technology it creates are followed at once, without support dates. '
+            + '`enabled` false: this installation does not receive the CVE.org list, so nothing was searched there, which does not mean that no name exists.',
+          inputSchema: SearchCveNamesInputSchema,
+          inputSummary: fieldDescriptions(SearchCveNamesInputSchema),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            await this.policy.assertEntityTypeReadAccess(context, 'technologies', context.manager);
+            const { manager, tenantId, userId } = context;
+            const catalog = await this.technologyCatalog!.notAdopted({ q: input.query }, { manager, tenantId, userId });
+            const catalogEntries = [
+              ...catalog.items.map((item) => ({ name: item.name, publisher: item.editor, technology: null as string | null })),
+              ...catalog.adopted.map((item) => ({ name: item.name, publisher: item.editor, technology: item.reference as string | null })),
+            ];
+            const enabled = cveListEnabled();
+            const offers = enabled
+              ? (await this.cveNames!.offers(manager, tenantId, input.query, () => this.technologyCatalog!.cveNames(manager))).items
+              : [];
+            return {
+              enabled,
+              items: offers.map(({ vendor, product, cve_count, technology }) => ({
+                vendor, product, cve_count, technology: technology && { reference: technology.reference, name: technology.name },
+              })),
+              catalog_entries: catalogEntries.slice(0, CVE_NAMES_CATALOG_LIMIT),
+              catalog_entries_total: catalogEntries.length,
+              ...(enabled ? {} : { note: 'The CVE.org list is not received on this installation: no published name was searched. This is not "none".' }),
+            };
+          },
+        },
+      ],
+      [
         'describe_import_template',
         {
           name: 'describe_import_template',
@@ -1081,6 +1132,8 @@ export class AiToolRegistry {
       case 'find_setting':
         // Every person who may use the assistant: the answer follows their rights.
         return true;
+      case 'search_cve_names':
+        return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':

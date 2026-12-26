@@ -1110,6 +1110,73 @@ async function testTechnologyFreeCreate(harness: Harness) {
   });
 }
 
+/** A product only CVE.org knows (26.12.5): Kad finds its published name, and creates the technology followed by it. */
+async function testTechnologyFromCveName(harness: Harness) {
+  const { Features } = require('../../config/features');
+  const { AiToolRegistry } = require('../ai-tool.registry');
+  const saved = { feed: Features.VULNERABILITY_FEED_ENABLED, list: Features.CVE_LIST_FEED_ENABLED };
+  Features.VULNERABILITY_FEED_ENABLED = true;
+  Features.CVE_LIST_FEED_ENABLED = true;
+  try {
+    await withSeededTransaction(harness, async (runner, seed) => {
+      await runner.query(
+        `INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary)
+         SELECT id, 'published', now(), now(), 'Spec' FROM unnest($1::text[]) AS id`,
+        [['CVE-2096-86001', 'CVE-2096-86002']],
+      );
+      await runner.query(
+        `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products)
+         VALUES ('CVE-2096-86001', 'cna', 'Kadspec', 'Kadspec Gate', 'kadspec', 'kadspec gate', 'affected', '[]', '{}'),
+                ('CVE-2096-86002', 'cna', 'F5', 'NGINX Open Source', 'f5', 'nginx open source', 'affected', '[]', '{}')`,
+      );
+      const ctx = context(seed, runner, 'technology-cve-name');
+      const registry = harness.app.get(AiToolRegistry);
+      const search = (query: string) => registry.execute(ctx, 'search_cve_names', { query });
+      const found = await search('kadspec');
+      assert.deepEqual([found.enabled, found.items, found.catalog_entries], [
+        true, [{ vendor: 'Kadspec', product: 'Kadspec Gate', cve_count: 1, technology: null }], [],
+      ]);
+      const catalogued = await search('nginx open source');
+      assert.deepEqual([catalogued.items, catalogued.catalog_entries.map((item: any) => item.name)], [[], ['NGINX']], 'the catalog entry is named, never "none"');
+
+      const create = (cveName: unknown, fields: Record<string, unknown> = {}) => harness.previews.createPreview(ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: cveName, ...fields },
+      });
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Made up' }), /No CVE\.org record carries/);
+      await expectRejects(() => create({ vendor: 'F5', product: 'NGINX Open Source' }), /belongs to "NGINX"/);
+      const wanted = { entity_type: 'technologies', fields: { cve_name: { vendor: 'kadspec', product: 'kadspec gate' } } };
+      const preview = await executeToolPreview(harness, ctx, 'create_business_record', wanted);
+      const late = await executeToolPreview(harness, ctx, 'create_business_record', { ...wanted, fields: { ...wanted.fields, name: 'Late gate' } });
+      assert.equal(preview.target.title, 'Kadspec Gate');
+      assert.equal(preview.changes.editor.to, 'Kadspec');
+      assert.equal(preview.changes.cve_name.to, 'Kadspec · Kadspec Gate');
+      const before = await runner.query(`SELECT 1 FROM technologies WHERE tenant_id = $1 AND name = 'Kadspec Gate'`, [seed.tenantId]);
+      assert.equal(before.length, 0, 'nothing is written before the approval');
+      const executed = await approvePreview(harness, ctx, preview);
+      const [row] = await runner.query(
+        `SELECT editor, cve_names, vulnerability_alerts FROM technologies WHERE tenant_id = $1 AND id = $2`,
+        [seed.tenantId, executed.target.entity_id],
+      );
+      assert.deepEqual(row, { editor: 'Kadspec', cve_names: [{ vendor: 'Kadspec', product: 'Kadspec Gate', version: null }], vulnerability_alerts: true });
+
+      const reference = executed.target.ref;
+      assert.equal((await search('kadspec')).items[0].technology.reference, reference);
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Kadspec Gate' }, { name: 'Second' }), new RegExp(`already in this workspace: ${reference}`));
+      const refused = await approveFailingPreview(harness, ctx, late);
+      assert.match(refused.error_message, new RegExp(`appeared after the preview was created: ${reference}`));
+
+      Features.CVE_LIST_FEED_ENABLED = false;
+      const off = await search('kadspec');
+      assert.deepEqual([off.enabled, off.items], [false, []]);
+      assert.match(off.note, /not "none"/);
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Kadspec Gate' }), /does not receive the CVE\.org list/);
+    });
+  } finally {
+    Features.VULNERABILITY_FEED_ENABLED = saved.feed;
+    Features.CVE_LIST_FEED_ENABLED = saved.list;
+  }
+}
+
 async function testTechnologyUnknownFamilyIsRefused(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'technology-unknown-family');
@@ -2768,6 +2835,7 @@ async function run() {
     await testUndoRequiresTheExactServerLinkItAdded(harness);
     await testApplicationsRightIsReverifiedAtExecutionAndUndo(harness);
     await testTechnologyFreeCreate(harness);
+    await testTechnologyFromCveName(harness);
     await testTechnologyUnknownFamilyIsRefused(harness);
     await testTechnologyAdoption(harness);
     await testTechnologyCatalogAmbiguousAndFreeOnRequest(harness);

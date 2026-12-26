@@ -7,6 +7,7 @@ import { languageOf } from '../../common/csv-sheet/request-options';
 import { allocateItemNumbers } from '../../common/item-number.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
+import { cveNameMatches } from '../../vulnerabilities/cve-record';
 import { defaultVulnerabilityAlerts } from '../../vulnerabilities/vulnerability-alerts';
 import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../hosting-type';
 import { readTechnology, technologyReference } from '../technology-rows';
@@ -204,12 +205,20 @@ export class TechnologyCatalogService {
     return Array.from(new Set(this.products.map((product) => product.editor)));
   }
 
+  /** Every CVE.org name the living catalog's entries carry, with the entry that carries it. */
+  async cveNames(manager: EntityManager): Promise<Array<{ vendor: string; product: string; entry: string }>> {
+    const living = await this.effectiveProducts(manager);
+    return Array.from(living.values()).flatMap((product) => (product.cve_names ?? [])
+      .map((name) => ({ vendor: name.vendor, product: name.product, entry: product.name })));
+  }
+
   /**
    * The entries the tenant has not adopted (`items`): no technology with its catalog key, nor a
    * technology of its name already tied to the catalog. A technology typed by hand under the entry's
    * name keeps the entry on offer: adopting it completes that technology (`adopt`). Each item carries
    * `completes`, the reference (`TEC-<item_number>`) of that hand-typed technology, compared without
-   * case, or null. Filtered by `q` (name, editor) and `family`, sorted by name. `family` is the family
+   * case, or null. Filtered by `q` (name, editor, or a CVE.org name of
+   * the entry) and `family`, sorted by name. `family` is the family
    * an adoption would write (`catalogFamilyForTenant`), so a catalog family the tenant does not list
    * is offered under the code the tenant would actually receive.
    *
@@ -254,6 +263,10 @@ export class TechnologyCatalogService {
       });
     }
     const needle = String(filters.q ?? '').trim().toLowerCase();
+    // A product found by the name its CVE records use leads to its entry, never to a second technology.
+    const matchesSearch = (product: CatalogProduct) => product.name.toLowerCase().includes(needle)
+      || product.editor.toLowerCase().includes(needle)
+      || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));
     const family = String(filters.family ?? '').trim();
     const { hostingTypes, technologyFamilies } = await this.itOps.getSettings(opts.tenantId, { manager: opts.manager });
     const living = await this.effectiveProducts(opts.manager);
@@ -261,7 +274,7 @@ export class TechnologyCatalogService {
       .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()))
       .map((product) => ({ product, family: catalogFamilyForTenant(product.family, technologyFamilies) }))
       .filter((row) => !family || row.family === family)
-      .filter((row) => !needle || row.product.name.toLowerCase().includes(needle) || row.product.editor.toLowerCase().includes(needle))
+      .filter((row) => !needle || matchesSearch(row.product))
       .sort((a, b) => a.product.name.localeCompare(b.product.name, 'en', { sensitivity: 'base' }))
       .map(({ product, family: resolved }) => {
         const completes = completesByName.get(product.name.trim().toLowerCase()) ?? null;
@@ -295,7 +308,7 @@ export class TechnologyCatalogService {
         if (!tech) return [];
         const resolved = catalogFamilyForTenant(product.family, technologyFamilies);
         if (family && resolved !== family) return [];
-        if (!product.name.toLowerCase().includes(needle) && !product.editor.toLowerCase().includes(needle)) return [];
+        if (!matchesSearch(product)) return [];
         return [{
           key: product.key,
           name: product.name,

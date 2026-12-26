@@ -197,6 +197,15 @@ export class TechnologiesController {
     return this.catalog.notAdopted({ q, family, language }, this.opts(ctx));
   }
 
+  /** The names published on CVE.org for `q` that no catalog entry carries, each with its number of CVE and the technology it leads to. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get('cve-names')
+  cveNameOffers(@Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    const { manager, tenantId } = this.opts(ctx);
+    return this.cveNames.offers(manager, tenantId, q, () => this.catalog.cveNames(manager));
+  }
+
   /** Adopt a catalog entry: the technology, its versions and its CPE identifiers. Idempotent. */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')

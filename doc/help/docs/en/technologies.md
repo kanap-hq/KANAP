@@ -31,11 +31,13 @@ One technology covers a product as a whole. "SQL Server" stands for every SQL Se
 
 Navigate to **IT Landscape > Technologies** and click **New technology**.
 
-The window opens on the **Catalog**: a list of common products with a short description, their publisher, family and hosting type. Search it by name, then click an entry. Kadratis creates the technology at once with its publisher, family, hosting type, CPE product identifiers, CVE.org names, its versions with their end of support dates, and the short description in your language, then opens it. An entry stays offered when a technology of the same name was typed by hand. Adding it completes that technology, and the entry says so (Completes TEC-10). A search that matches a catalog entry you already adopted lists it under **Already in your technologies**, with the reference of your technology, and a click opens that technology; while the search is empty, that section stays hidden.
+The window opens on the **Catalog**: a list of common products with a short description, their publisher, family and hosting type. Search it by name or publisher, then click an entry. Kadratis creates the technology at once with its publisher, family, hosting type, CPE product identifiers, CVE.org names, its versions with their end of support dates, and the short description in your language, then opens it. An entry stays offered when a technology of the same name was typed by hand. Adding it completes that technology, and the entry says so (Completes TEC-10). A search that matches a catalog entry you already adopted lists it under **Already in your technologies**, with the reference of your technology, and a click opens that technology; while the search is empty, that section stays hidden.
 
 A technology adopted from the catalog stays up to date: when the publisher releases a new version or changes a date, Kadratis adds the version and moves the date (see [Versions from the catalog](#versions-from-the-catalog)).
 
-For a product the catalog does not know, click **Enter a technology missing from the catalog**. Fill in:
+When Kadratis receives the CVE.org list, the search also shows **Other products published on CVE.org**: the products the catalog does not have, each with its publisher and its number of vulnerabilities. Click one to create the technology with its name, its publisher and its CVE.org name. Its vulnerabilities are followed at once, and it has no version or support date until you add them. A product that one of your technologies already follows shows its reference, and a click opens it. See [Vulnerability identifiers](#vulnerability-identifiers).
+
+For any other product, click **Enter a technology missing from the catalog**. Fill in:
 
 - **Name** (required): unique among your technologies.
 - **Family**: what kind of technology it is (database, hypervisor, directory and identity, and so on).
@@ -52,7 +54,7 @@ For a product the catalog does not know, click **Enter a technology missing from
 
 The operating system of a server is a technology of the **Operating system** family. Add it to the server like any other technology, with its version: when the server has none yet, it becomes the server's operating system. The server page shows it first in its **Technologies** section, marked "Operating system". See [Assets](assets.md#operating-system).
 
-The catalog offers Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, IBM AIX, IBM i and Oracle Solaris. It lists the versions whose support ended in 2010 or later, and for Windows Server the long-term releases only.
+The catalog offers Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, CentOS Stream, openSUSE Leap, SUSE Linux Micro, VMware Photon OS, FreeBSD, OpenBSD, IBM AIX, IBM i and Oracle Solaris. It lists the versions whose support ended in 2010 or later, and for Windows Server the long-term releases only.
 
 What the two support dates mean depends on the publisher:
 
@@ -177,7 +179,7 @@ The dates come from two sources. Most products take them from endoflife.date. Fo
 
 A version whose dates Kadratis read shows their source under its label: "Source:", the publisher, and the day the dates were verified. The publisher's name links to the page the dates come from. The line stays while both end dates match the catalog. It goes away once you change one of them. When the publisher plans no end of support, as for IBM WebSphere 8.5 and 9.0, both end of support columns say "No end planned by the vendor".
 
-Some products have no public dates: HPE Aruba Networking AOS-CX, Pure Storage Purity//FA, HPE Alletra 5000/6000 (NimbleOS), Rubrik CDM, Cohesity DataProtect and PRTG Network Monitor. The catalog brings them without versions. Add your versions and their dates yourself.
+For some products, the catalog has no support date, because the publisher gives none or because Kadratis has not verified them. The catalog brings these products without versions, so that you can follow their vulnerabilities. Add your versions and their dates yourself.
 
 A Linux distribution from the catalog shows a line under the table: "This distributor publishes vulnerabilities per package". The line links to the distributor's security tracker, for example the Debian security tracker or Red Hat security updates. There you can see which packages a vulnerability affects and which updates fix it. See [Operating systems](#operating-systems).
 
@@ -400,7 +402,7 @@ A record created as an application may really be a technology, for example a dat
 
 With the Member level on infrastructure, Kad also writes, and every change comes as a preview that you approve:
 
-- Adopt a catalog entry, complete a technology of the same name typed by hand, or create a technology the catalog does not know. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it.
+- Adopt a catalog entry, complete a technology of the same name typed by hand, or create a technology the catalog does not know. When only CVE.org knows the product, Kad finds its published name and creates the technology with it, so its vulnerabilities are followed at once. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it.
 - Change the fields of the technology.
 - Add versions and change their labels, dates and notes.
 - Add or remove IT owners, business owners and support contacts.

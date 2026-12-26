@@ -184,6 +184,9 @@ The core read tools are:
   may use the assistant)
 - `find_setting` (where a setting is set, from the settings page registry, for every
   person who may use the assistant)
+- `search_cve_names` (the products published on CVE.org, the catalog entries that match and
+  the technology each one leads to, with the technologies' read right; `enabled: false` when
+  the installation does not receive the list)
 - `web_search`, when the feature and tenant setting are enabled
 
 Structured query and aggregate tools are authoritative for counts, filters, and

@@ -98,6 +98,7 @@ Entity-to-resource mapping:
 | `get_entity_comments` | Paginated comments for projects and tasks. | Uses `offset` and `limit`; request comments are not exposed yet. |
 | `search_knowledge` | Searches readable knowledge documents. | Uses `offset` and `limit`; library permissions apply. |
 | `get_document` | Reads one knowledge document's markdown DTO. | Attachment binary content, versions, and workflow/activity are not exposed here. |
+| `search_cve_names` | Finds the products published on CVE.org, with the catalog entries that match and the technology each one leads to. | Technologies reader scope; at most 20 names; `enabled: false` when the CVE.org list is off. `create_business_record` creates a technology from one name (`cve_name`). |
 | `get_application_classification_catalog` | Reads the complete tenant application classification catalog. | Application reader scope; includes deprecated values for historical reads. It never edits settings. |
 
 ## Coverage Matrix
