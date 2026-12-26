@@ -2801,7 +2801,9 @@
         "search": "Choose a version",
         "placeholder": "e.g., 2022",
         "unknown": "Version unknown",
-        "create": "Add version \"{{label}}\""
+        "create": "Add version \"{{label}}\"",
+        "exact": "Exact version",
+        "exactPlaceholder": "e.g., 13.2.9"
       },
       "messages": {
         "saveFailed": "The technology could not be saved.",

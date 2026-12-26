@@ -112,3 +112,72 @@ describe('TechnologyVersionPicker typed label', () => {
     expect(screen.getByRole('option', { name: '11 SP1' })).toBeTruthy();
   });
 });
+
+describe('TechnologyVersionPicker exact number', () => {
+  const versions = [{ id: 'v-132', label: '13.2' }, { id: 'v-133', label: '13.3' }];
+
+  function open(installed?: string | null, editing = true) {
+    const onPick = vi.fn();
+    const onNumber = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <TechnologyVersionPicker
+          anchorEl={anchorAt({ left: 280, top: 80, width: 160, height: 32 })}
+          versions={versions}
+          {...(editing ? { current: 'v-132', installed, onNumber } : {})}
+          onPick={onPick}
+          onClose={onClose}
+        />
+      </ThemeProvider>,
+    );
+    const input = screen.getByLabelText('workspace.technology.versionPicker.exact') as HTMLInputElement;
+    const type = (value: string) => fireEvent.change(input, { target: { value } });
+    return { onPick, onNumber, onClose, input, type };
+  }
+
+  afterEach(() => {
+    anchors.splice(0).forEach((anchor) => anchor.remove());
+  });
+
+  it('sends the number typed with the version chosen', () => {
+    const { onPick, type } = open(undefined, false);
+    type(' 13.3.1 ');
+    fireEvent.click(screen.getByRole('option', { name: '13.3' }));
+    expect(onPick).toHaveBeenCalledWith({ technology_version_id: 'v-133', installed_version: '13.3.1' });
+  });
+
+  it('leaves the number to the server when another version is chosen and it was not touched', () => {
+    const { onPick, input } = open('13.2.9');
+    expect(input.value).toBe('13.2.9');
+    fireEvent.click(screen.getByRole('option', { name: '13.3' }));
+    expect(onPick).toHaveBeenCalledWith({ technology_version_id: 'v-133' });
+  });
+
+  it('saves the number alone with Enter, and clears it when emptied', () => {
+    const { onNumber, input, type } = open('13.2.7');
+    type('13.2.9');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNumber).toHaveBeenLastCalledWith({ installed_version: '13.2.9' });
+    type('');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNumber).toHaveBeenLastCalledWith({ installed_version: null });
+  });
+
+  it('saves on a click away, and leaves the link as it is with Escape', () => {
+    const { onNumber, onClose, input, type } = open(null);
+    type('13.2.9');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onNumber).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(document.querySelector('.MuiBackdrop-root') as HTMLElement);
+    expect(onNumber).toHaveBeenCalledWith({ installed_version: '13.2.9' });
+  });
+
+  it('closes without a write when nothing changed', () => {
+    const { onNumber, onClose, input } = open('13.2.9');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onNumber).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

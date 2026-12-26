@@ -239,6 +239,20 @@ describe('AssetTechnologiesSection', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/sql/assets/l-1', { technology_version_id: 't9' }));
   });
 
+  it('shows the exact number beside the version, and saves the one typed', async () => {
+    renderSection([{ ...ROWS[0], installed_version: '15.0.4430' }, ROWS[1]]);
+    const version = await screen.findByRole('button', { name: `${K}.changeVersion(name=SQL Server)` });
+    expect(version.textContent).toBe('2019 15.0.4430');
+    expect(version.getAttribute('aria-description')).toMatch(/^2019 · 15\.0\.4430 · /);
+    // Nothing more when nobody gave a number.
+    expect(screen.getByRole('button', { name: `${K}.changeVersion(name=ESXi)` }).textContent).toBe('8.0');
+    fireEvent.click(version);
+    const field = picker().getByLabelText('workspace.technology.versionPicker.exact');
+    fireEvent.change(field, { target: { value: '15.0.4445' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/sql/assets/l-1', { installed_version: '15.0.4445' }));
+  });
+
   it('keeps a long version label in the cell title and gives the column room for a common one', async () => {
     renderSection([
       {

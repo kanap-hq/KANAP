@@ -12,7 +12,7 @@ import RelationAddPicker, { type RelationOption } from '../../../components/work
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import ClusterMark from '../../../components/workspace/ClusterMark';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 
 /** One row of `GET /technologies/:id/assets` (doc/api-reference.md, "Servers"). */
 export type TechnologyServerRow = {
@@ -33,6 +33,8 @@ export type TechnologyServerRow = {
   via_assets?: Array<{ id: string; name: string | null; reference: string | null }>;
   technology_version_id: string | null;
   version_label: string | null;
+  /** The exact number installed (13.2.9) beside the version (13.2); null when nobody gave it. */
+  installed_version?: string | null;
   notes: string | null;
   /** Carried through a host that contains it (the VMs of a host it is installed on): folded under "Hosted assets". */
   through_host?: boolean;
@@ -109,7 +111,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   };
   const isGone = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status === 404;
 
-  const changeLink = (row: TechnologyServerRow, body: VersionChoice | { notes: string | null }) => {
+  const changeLink = (row: TechnologyServerRow, body: VersionChoice | NumberChange | { notes: string | null }) => {
     const linkId = row.link_id as string;
     return enqueue(linkId, async () => {
       if (removedLinks.current.has(linkId)) return;
@@ -166,9 +168,14 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   );
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const versionClip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
-  const versionText = (row: TechnologyServerRow) => (row.version_label
-    ? <TextTooltip asChild title={row.version_label}><Box component="span" sx={versionClip}>{row.version_label}</Box></TextTooltip>
-    : <TextTooltip asChild title={t('workspace.technology.versionPicker.unknown')}><Box component="span" sx={{ ...versionClip, color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>);
+  const versionText = (row: TechnologyServerRow) => (
+    <TextTooltip asChild title={[row.version_label, row.installed_version].filter(Boolean).join(' · ') || t('workspace.technology.versionPicker.unknown')}>
+      <Box component="span" sx={row.version_label ? versionClip : { ...versionClip, color: 'kanap.text.tertiary' }}>
+        {row.version_label ?? dash}
+        <InstalledNumber value={row.installed_version} />
+      </Box>
+    </TextTooltip>
+  );
 
   const columns: Array<RelationsColumn<TechnologyServerRow>> = [
     { key: 'ref', header: t('workspace.technology.servers.columns.ref'), width: 72, render: (row) => <RelationRef>{row.asset_reference ?? dash}</RelationRef> },
@@ -279,6 +286,8 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             align="right"
             versions={versions}
             current={editingVersion.row.technology_version_id}
+            installed={editingVersion.row.installed_version}
+            onNumber={(change) => { const { row } = editingVersion; setEditingVersion(null); void changeLink(row, change); }}
             onPick={(choice) => { const { row } = editingVersion; setEditingVersion(null); void changeLink(row, choice); }}
             onClose={() => setEditingVersion(null)}
           />

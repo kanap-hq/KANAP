@@ -210,6 +210,16 @@ describe('TechnologyServersTab', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/assets/l-2', { notes: 'Failover node' }));
   });
 
+  it('shows the exact number of each server and changes it in place', async () => {
+    renderTab(ROWS.map((row) => (row.link_id === 'l-1' ? { ...row, installed_version: '15.0.4430' } : row)));
+    const version = await screen.findByRole('button', { name: `${S}.changeVersion(name=PAR-DB-01)` });
+    expect(version.textContent).toBe('2019 15.0.4430');
+    fireEvent.click(version);
+    fireEvent.change(picker().getByLabelText('workspace.technology.versionPicker.exact'), { target: { value: '' } });
+    fireEvent.click(document.querySelector('.MuiBackdrop-root') as HTMLElement);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/assets/l-1', { installed_version: null }));
+  });
+
   it('saves a note and then a version of the same link one after the other', async () => {
     let answer: () => void = () => undefined;
     mocked.patch.mockReturnValueOnce(new Promise((resolve) => { answer = () => resolve({ data: { ok: true } }); }) as never);
