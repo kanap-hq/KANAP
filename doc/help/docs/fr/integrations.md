@@ -1,6 +1,6 @@
 # Intégrations
 
-Utilisez la page Intégrations pour connecter Kadratis à des outils tiers qui complètent les données que vous gérez déjà dans la plateforme. La connexion principale est votre centre de services **GLPI**. Cette connexion remplit deux fonctions à la fois : elle permet à **Kad** (le chat interactif) de trouver et d'importer des tickets dans Kadratis sous forme de tâches, et elle alimente les **Agents IA** qui surveillent votre centre de services et proposent ou réalisent le travail sur les tickets. La page héberge également la connexion **Inventaire Netbox**, qui n'a rien à voir avec l'IA. De nouvelles intégrations viendront s'ajouter ici au fil du temps.
+Utilisez la page Intégrations pour connecter Kadratis à des outils tiers qui complètent les données que vous gérez déjà dans la plateforme. La connexion principale est votre centre de services **GLPI**. Cette connexion remplit trois fonctions : elle permet à **Kad** (le chat interactif) de trouver et d'importer des tickets dans Kadratis sous forme de tâches, elle alimente les **Agents IA** qui surveillent votre centre de services et proposent ou réalisent le travail sur les tickets, et elle apporte dans vos fiches l'**inventaire des logiciels** de vos serveurs. La page héberge également la connexion **Inventaire Netbox**, qui n'a rien à voir avec l'IA. De nouvelles intégrations viendront s'ajouter ici au fil du temps.
 
 ## Où la trouver
 
@@ -10,7 +10,7 @@ Utilisez la page Intégrations pour connecter Kadratis à des outils tiers qui c
 - Autorisation : `ai_settings:admin` ou `infrastructure:admin`. Chaque carte a son exigence propre : les connexions GLPI et supervision demandent `ai_settings:admin`, la connexion Netbox demande `infrastructure:admin`. Vous ne voyez que les cartes que vous avez le droit de configurer.
 - Indicateur de fonctionnalité : les cartes GLPI et supervision partagent la même surface `ai_settings` que la page de paramètres Kad. Lorsque cette surface est désactivée, elles sont masquées. La carte Netbox n'a pas d'indicateur de fonctionnalité et reste disponible dans l'édition cloud comme dans l'édition on-premise.
 
-Les identifiants que vous saisissez ici sont ceux que Kad comme n'importe quel Agent IA utilisent pour atteindre GLPI : vous configurez la connexion une seule fois, à un seul endroit.
+Les identifiants que vous saisissez ici sont ceux que Kad, les Agents IA et l'inventaire utilisent pour atteindre GLPI : vous configurez la connexion une seule fois, à un seul endroit.
 
 ---
 
@@ -20,11 +20,13 @@ Les identifiants que vous saisissez ici sont ceux que Kad comme n'importe quel A
 
 ### Comment ça fonctionne
 
-La connexion alimente deux workflows que vous activez et pilotez séparément.
+La connexion alimente trois usages que vous activez séparément.
 
 **1. Import via le chat Kad (aperçu et approbation).** Un utilisateur final demande à Kad quelque chose comme « importe les tickets GLPI ouverts assignés à mon équipe ». Kad interroge GLPI à l'aide des identifiants que vous configurez ici, renvoie les tickets candidats sous forme d'aperçu dans le chat, et ne crée une tâche par ticket qu'après que l'utilisateur a examiné l'aperçu et cliqué sur **Approuver**. Rien n'est écrit dans Kadratis sans cette approbation explicite ; les administrateurs peuvent donc confier cette fonction aux utilisateurs finaux sans craindre une modification silencieuse des données.
 
 **2. Des Agents IA qui surveillent le centre de services.** Une fois GLPI connecté ici, un administrateur peut y raccorder un agent **Helpdesk** et le laisser surveiller les tickets nouveaux et mis à jour, puis proposer le travail : réponses au demandeur, notes internes et mises à jour de la classification, du statut, de l'affectation, des observateurs et de la clôture/résolution. L'ajout d'un observateur laisse le demandeur inchangé. Chaque modification de l'agent est toujours proposée à votre approbation avant d'être envoyée à GLPI, et des limites de sécurité strictes, des budgets et des contrôles de fraîcheur s'appliquent en permanence. Cette page ne configure aucun comportement d'agent ; elle fournit uniquement la connexion utilisée par les agents.
+
+**3. Inventaire des logiciels.** Kadratis lit les serveurs de GLPI et leurs logiciels, et vous décidez de ce qui devient une fiche. Rien n'est écrit dans GLPI. Cela fonctionne sans Kad et sans les Agents IA. Voir [Import de l'inventaire](inventory-import.md#glpi).
 
 ### Utilisé par les Agents IA
 
@@ -38,15 +40,20 @@ Après avoir enregistré ici une connexion fonctionnelle, un administrateur conf
 - Un **Jeton utilisateur** pour un compte utilisateur GLPI disposant d'un accès en lecture aux tickets que vous souhaitez exposer.
 - Un **Jeton d'application** facultatif si votre instance GLPI exige une authentification au niveau applicatif.
 - **Droits du profil pour les fonctions d'agent** : le profil GLPI de ce compte a besoin d'un accès en lecture aux catégories ITIL et aux entités, que les agents utilisent pour leurs filtres de ciblage et pour la classification, ainsi que d'un accès en lecture aux groupes et aux utilisateurs pour qu'un agent puisse acheminer un ticket vers un groupe de techniciens ou vers un technicien nommé. L'acheminement exige également le droit d'attribuer les tickets. Enfin, accordez les droits de mise à jour sur les tickets pour les actions que vous laissez l'agent effectuer : suivis, classification, statut et attribution.
+- **Droits du profil pour l'inventaire** : un accès en lecture aux ordinateurs et aux logiciels, sur toutes les entités.
 
 L'intégration se configure tenant par tenant ; les identifiants ci-dessous sont limités à votre tenant et n'en sortent jamais.
 
 ### Champs
 
-- **Activer l'import de tickets GLPI** : interrupteur principal de la connexion. Lorsqu'il est désactivé, Kadratis n'essaiera pas d'interroger GLPI même si des identifiants sont renseignés : ni les imports Kad ni les contrôles d'agent n'atteindront votre centre de services.
+- **Activer l'import de tickets GLPI** : l'interrupteur des tickets. Lorsqu'il est désactivé, ni les imports Kad ni les contrôles d'agent n'atteignent votre centre de services. L'inventaire a son propre interrupteur, ci-dessous, et il est lu même quand celui-ci est désactivé.
+- **Lire l'inventaire des logiciels** : liste les serveurs de GLPI et leurs logiciels dans [Import de l'inventaire](inventory-import.md#glpi). Renseignez d'abord l'URL GLPI.
+- **Mettre à jour automatiquement** : lit GLPI toutes les 6 heures et met à jour ce que vous avez déjà décidé. Démarre après la première lecture que vous lancez vous-même.
 - **URL GLPI** : l'adresse avec laquelle vous ouvrez GLPI, par exemple `https://glpi.example.com`. L'API de GLPI doit être active : dans GLPI, **Configuration > Générale > API**, **Activer l'API Rest**.
 - **Jeton utilisateur** : le jeton d'API personnel du compte GLPI que Kadratis utilisera. Dans GLPI, ouvrez vos préférences (votre nom en haut à droite), puis **Clefs d'accès distant**, et copiez le **Jeton d'API**. S'il est vide, cochez **Regénérer** et enregistrez.
 - **Jeton d'application** : facultatif. Dans GLPI, **Configuration > Générale > API**, ouvrez le **Client de l'API** par lequel Kadratis se connecte et copiez son jeton d'application. Laissez le champ vide si le client n'en a pas.
+
+La carte demande `ai_settings:admin`. Les deux options d'inventaire demandent aussi `infrastructure:admin` : sans ce droit, elles ne s'affichent pas.
 
 L'icône d'information à côté de chaque champ indique où trouver sa valeur. Un jeton enregistré n'est jamais réaffiché : le champ affiche des points, avec **Remplacer** à côté pour en saisir un nouveau. Une nouvelle URL vide les jetons enregistrés : le champ du jeton utilisateur le redemande, et le champ du jeton d'application indique que le jeton enregistré n'est pas envoyé à la nouvelle adresse. Saisissez de nouveau le jeton d'application pour le conserver.
 
@@ -95,7 +102,7 @@ Configurez la connexion ici, puis ouvrez l'onglet **Netbox** de **Cartographie >
 
 Les trois cartes retirent une connexion de la même façon : videz son adresse, enregistrez, puis confirmez. Kadratis supprime l'adresse et les secrets enregistrés, coupe la connexion et écrit une entrée au journal d'audit. La confirmation indique ce qui change pour chaque système :
 
-- **GLPI** : les tickets ne peuvent plus être importés. Les tickets déjà importés restent.
+- **GLPI** : les tickets ne peuvent plus être importés, et l'inventaire n'est plus lu. Les tickets déjà importés et les fiches déjà écrites restent.
 - **PRTG** : les agents de supervision ne peuvent plus lire PRTG et le signalent comme indisponible à leur exécution suivante.
 - **Netbox** : la synchronisation automatique s'arrête. Ce qui a déjà été synchronisé reste.
 
@@ -105,7 +112,7 @@ Le journal d'audit indique si un secret est défini, et signale un secret rempla
 
 ## Conseils
 
-- **Utilisez un compte GLPI dédié** : créez un compte de service dans GLPI avec juste assez d'autorisations pour lire les catégories de tickets que vous souhaitez exposer. Cela garde le journal d'audit propre et vous permet de révoquer l'accès sans affecter un utilisateur réel. Si les agents doivent envoyer des réponses et des changements de statut, accordez à ce même compte l'accès en écriture requis par ces actions.
+- **Utilisez un compte GLPI dédié** : créez un compte de service dans GLPI avec juste assez d'autorisations pour lire les catégories de tickets que vous souhaitez exposer, ainsi que les ordinateurs et les logiciels si vous lisez l'inventaire. Cela garde le journal d'audit propre et vous permet de révoquer l'accès sans affecter un utilisateur réel. Si les agents doivent envoyer des réponses et des changements de statut, accordez à ce même compte l'accès en écriture requis par ces actions.
 - **Testez avant d'annoncer** : lancez **Tester** après chaque modification de l'URL ou des jetons. Le message d'erreur est bien plus exploitable qu'un échec qui apparaît au sein de la conversation de chat d'un utilisateur ou dans un contrôle d'agent bloqué.
 - **Associez les bonnes autorisations** : seuls les utilisateurs disposant de `ai_chat:reader` peuvent demander à Kad d'importer des tickets. Raccorder un agent à cette connexion nécessite le rôle Agents IA (`ai_agents:reader` pour consulter un agent, `ai_agents:admin` pour en configurer un), avec les Agents IA activés sur l'instance. Combinez cela avec un accès basé sur les rôles aux tâches si vous souhaitez limiter qui crée réellement des enregistrements de tâches à partir des imports.
 - **Prévoyez la rotation des jetons** : les jetons personnels GLPI peuvent être régénérés. Lorsque vous le faites, enregistrez la nouvelle valeur ici et lancez le test de connexion avant que les utilisateurs (ou les agents) ne sollicitent à nouveau l'intégration.
