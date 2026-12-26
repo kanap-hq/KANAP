@@ -20,6 +20,7 @@ import { probesOf, productsOf, readCveNames, VulnerabilityMatchService, type Jud
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
+import { publishedCounts } from './vulnerability-published';
 import { severityOf, VULNERABILITY_STATES, type MatchBasis, type VulnerabilityState } from './vulnerability-rules';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 
@@ -1500,7 +1501,8 @@ export class VulnerabilitiesService {
    * in service), by severity: the matching rule asked about them at read time (`wantedRows`), no row
    * written, no state, no counter and no alert. Every declared version nothing uses gets a line,
    * in the versions order; a retired technology and one with no identifier get none. Kept apart from
-   * `summary`, which stays as fast as it is.
+   * `summary`, which stays as fast as it is; judged in slices and kept in memory
+   * (`vulnerability-published.ts`).
    */
   async publishedForUnused(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
@@ -1522,34 +1524,11 @@ export class VulnerabilitiesService {
       [tenantId, [tech.id], tech.id],
     );
     if (unused.length === 0) return { versions: [] };
-    const wanted = Array.from((await this.matcher.wantedRows(mg, [identifiers], new Map([[tech.id, unused]]))).values());
-    // A CVE only CVE.org knows may not be in the screen cache yet: both joins hang on the CVE id.
-    const counts: Array<Record<string, string | number>> = await mg.query(
-      `SELECT k.version_id,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
-              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
-              count(*)::int AS total
-         FROM unnest($1::uuid[], $2::text[]) AS k(version_id, cve_id)
-         LEFT JOIN vulnerability_cves c ON c.cve_id = k.cve_id
-         LEFT JOIN vulnerability_cve_records r ON r.cve_id = k.cve_id
-        GROUP BY k.version_id`,
-      [wanted.map((row) => row.version_id), wanted.map((row) => row.cve_id)],
-    );
-    const byVersion = new Map(counts.map((row) => [String(row.version_id), row]));
+    const counts = await publishedCounts(this.matcher, mg, identifiers, unused as Array<JudgedVersion & { id: string }>);
     return {
-      versions: unused.map((version) => {
-        const row = byVersion.get(version.id);
-        const count = (key: string) => Number(row?.[key] ?? 0);
-        return {
-          version_id: version.id,
-          label: version.label,
-          open: { critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low'), none: count('none'), unknown: count('unknown') },
-          total: count('total'),
-        };
+      versions: unused.map((version, index) => {
+        const { total, ...open } = counts[index];
+        return { version_id: version.id, label: version.label, open, total };
       }),
     };
   }
