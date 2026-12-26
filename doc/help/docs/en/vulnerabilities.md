@@ -167,7 +167,7 @@ Kadratis proposes only versions that the NVD or the publishers' records name as 
 
 - **In the version installed first**: the smallest number that closes every vulnerability this version has a fix for. For example, from 13.2.1 to 13.2.9.
 - **In a later version otherwise**: when the sources name no fix in the version installed, Kadratis looks at the later versions recorded on the technology whose support has not ended. It takes the one that closes the most, and the nearest one when several close as many.
-- **No fix named by the sources**: neither search found a version. A fix may still exist: check with the publisher.
+- **No fix named**: neither search found a version. A fix may still exist: check with the publisher.
 - **Version not recorded**: record the version on the servers and applications to get a proposal.
 
 When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more".

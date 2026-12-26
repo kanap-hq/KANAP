@@ -865,7 +865,7 @@
           "left": "Left open"
         },
         "reasons": {
-          "no_fix": "No fix named by the sources",
+          "no_fix": "No fix named",
           "version_unknown": "Version not recorded"
         },
         "otherVersion": "Another version: the sources name no fix in {{version}}",

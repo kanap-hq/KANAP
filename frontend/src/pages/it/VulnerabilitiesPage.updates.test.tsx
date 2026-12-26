@@ -121,7 +121,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const other = { ...UPDATE, installed_version: null, target: { ...UPDATE.target, version: '10.1', number: '10.1.57', same_version: false } };
     expect([cell('version', other), cell('target', other)]).toEqual(['9.0', '10.1 (10.1.57)']);
     const none = { ...UPDATE, target: null, reason: 'no_fix', next: null };
-    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named by the sources', '', '']);
+    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named', '', '']);
     expect(cell('target', { ...none, reason: 'version_unknown' })).toBe('Version not recorded');
     // The total row: its text alone.
     const total = { technology: 'Total: 49 updates' };
