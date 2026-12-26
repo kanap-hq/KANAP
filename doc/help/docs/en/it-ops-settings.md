@@ -444,17 +444,18 @@ Categories used to classify entries in the incident register.
 
 ## Vulnerabilities { #vulnerabilities }
 
-The **Vulnerabilities** tab holds three settings for the whole workspace. Each choice is saved as soon as you make it.
+The **Vulnerabilities** tab holds four settings for the whole workspace. Each choice is saved as soon as you make it.
 
 | Setting | What it does | Default |
 |---|---|---|
 | **Operating systems** | When the vulnerabilities of a server's operating system are counted and sent by email. **When the exact version is known**: for the servers whose exact version is recorded and comparable, such as Windows Server. **Always**: for every server, Linux included. **Never**: for no server | **When the exact version is known** |
 | **Severity** | The lowest severity sent by email: **Critical**, **High**, **Medium** or **Low** | **High** |
 | **Vulnerabilities to confirm** | Whether the emails include the vulnerabilities the known version or the sources cannot settle. Their **Match** column starts with "To confirm" | On |
+| **Kad checks each import** | Whether Kad settles what he can of the software and servers to decide after each [inventory import](inventory-import.md#kad). Off, he checks when you ask. It shows when your workspace has the assistant | On |
 
 **Operating systems** applies to the operating systems whose alerts nobody has set. When someone has included or excluded an operating system or one of its versions, that choice stays. See [Servers whose exact version is known](vulnerabilities.md#known-servers).
 
-The last two settings, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
+**Severity** and **Vulnerabilities to confirm**, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
 
 ---
 

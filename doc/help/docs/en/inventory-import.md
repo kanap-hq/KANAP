@@ -103,6 +103,22 @@ The up and down arrows move from row to row. Tick several rows to accept them, s
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
+### Kad's check { #kad }
+
+When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What he settles goes to **Ready** or **Set aside**, marked "Kad" with his reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of his decisions.
+
+Kad chooses among the proposals of a row, or sets aside a component such as a driver or a library. When he cannot settle a row, he leaves it to you and says what is missing. Some decisions are always yours:
+
+- creating a server;
+- a link that could merge two servers;
+- what a person has already decided or taken back.
+
+Under **Ready**, tick **Kad's decisions only** to review his choices.
+
+If Kad stops before the end, the page says why, and **Let Kad check** starts him again. To have him check only when you ask, turn off **Kad checks each import** in the [IT landscape settings](it-ops-settings.md#vulnerabilities).
+
+The AI model receives the publisher, name, versions and systems of a software, and its proposals. For a server, it receives the name and the system of the machine and of the records it may be. It never receives an address or a serial number.
+
 ### Servers
 
 Kadratis looks for each server among your assets by serial number, then full name, then name. When it finds one with no contradiction, the server is ready. When there is a doubt, such as another serial number or a retired record, it asks you.
