@@ -10,19 +10,20 @@ export type ServerQuestion = Questions['servers']['items'][number];
 export type Batch = { kind: 'software'; items: SoftwareQuestion[] } | { kind: 'servers'; items: ServerQuestion[] };
 
 /**
- * What a software may be set aside as. The answer names one: a name nobody knows is no component, and an
- * answer that does not say what it recognised is left to a person.
+ * What a software may be set aside as, and the words that say so in its name. A wrong set aside hides the
+ * vulnerabilities of a product: the model names the kind, and the name must say it too (en, fr, de, es).
  */
 export const ASIDE_KINDS = {
-  driver: 'a driver of a device',
-  update: 'a patch, a hotfix or a service pack of another product',
-  language_pack: 'a language pack, a help pack, fonts or dictionaries of another product',
-  plugin: 'a plug-in, an add-in, an extension or a connector that only runs inside another product',
-  library: 'a library, a redistributable runtime or a development kit that other programs load',
-  installer: 'an installer, a setup bootstrapper or an updater of another product',
-  bundled_part: 'a technical part that another product installs with itself and that has no use alone',
+  driver: { is: 'a driver of a device or of a database', says: /\b(mini)?drivers?\b|\b(pilotes?|treiber|controlador(es)?|odbc|jdbc)\b/i },
+  update: { is: 'a patch, a hotfix or a service pack of another product', says: /\b((updates?|patch(es)?)(?! (services?|manager|management|server|agent|tools?|utility|assistant)\b)|hotfix(es)?|service pack|kb\d{5,}|correctifs?|mise à jour|aktualisierung|actualizaci[oó]n)\b/i },
+  language_pack: { is: 'a language pack, a help pack, fonts or dictionaries of another product', says: /\b(language|help|lang) (pack|files?|module)s?\b|\b(fonts?|dictionar(y|ies)|polices?|module linguistique|sprachpaket|paquete de idioma)\b/i },
+  plugin: { is: 'a plug-in, an add-in or an extension that only runs inside another product', says: /\b(plug-?ins?|add-?(in|on)s?|extensions?|compl[eé]mento?s?|erweiterung)\b/i },
+  library: { is: 'a library or a redistributable package that other programs load', says: /\b(librar(y|ies)|libs?|redistributables?|biblioth[eè]ques?|bibliothek(en)?|bibliotecas?)\b/i },
+  installer: { is: 'an installer, a setup bootstrapper or an updater of another product', says: /\b(installers?|setup|bootstrap(per)?|updater)\b/i },
 } as const;
 type AsideKind = keyof typeof ASIDE_KINDS;
+/** What other programs run on is a product of its own, with its vulnerabilities: Java, the runtime of a licence protection. */
+const RUNTIME = /\b(j(re|dk)\w*|java\w*|openjdk\w*|run-?times?|ex[eé]cution|laufzeit\w*|ejecuci[oó]n)\b/i;
 const wordsOf = (name: string): string[] => name.toLowerCase().replace(/\((?:r|tm|c)\)|[®™©]/g, ' ').match(/[\p{L}\p{N}+#]+/gu) ?? [];
 /** Its whole name is in the one of a known product, whoever publishes it: it is that product or its namesake, never a component. */
 const namesAProduct = (name: string, candidate: string): boolean => {
@@ -33,12 +34,47 @@ const namesAProduct = (name: string, candidate: string): boolean => {
 const CERTAIN_KINDS: readonly AsideKind[] = ['driver', 'update', 'language_pack', 'library'];
 
 /** What makes another software of a name: an agent is never the server it reports to, whatever the model says. */
-const ROLE = /\b(agent|client|console|viewer|connector|plug-?in|add-?in|driver|forwarder|probe|desktop)s?\b/gi;
-const rolesOf = (name: string) => [...new Set([...name.matchAll(ROLE)].map(([, role]) => role.toLowerCase().replace('-', '')))].sort().join();
+const ROLE = 'agent|client|console|viewer|connector|plug-?in|add-?in|driver|forwarder|probe|desktop';
+const rolesOf = (name: string) => [...new Set([...name.matchAll(new RegExp(`\\b(${ROLE})s?\\b`, 'gi'))].map(([, role]) => role.toLowerCase().replace('-', '')))].sort().join();
+const ROLE_WORD = new RegExp(`^(${ROLE})s?$`);
+/** A product of another publisher: a maker bought or renamed keeps the name. Each word of it but its role is the candidate's, or the model invented the purchase. */
+const keepsTheName = (item: SoftwareQuestion, candidate: SoftwareQuestion['candidates'][number]): boolean => {
+  const known = wordsOf([candidate.name, 'editor' in candidate ? candidate.editor : '', 'product' in candidate ? candidate.product : ''].join(' '));
+  return wordsOf(item.name).every((word) => ROLE_WORD.test(word) || known.includes(word));
+};
 /** A product whose client has the name of its server (`client`, the shipped rules): their servers run on Linux, so on Windows it is the client. */
 const isAClient = (item: SoftwareQuestion) => item.reason === 'client' && (item.platforms.length === 0 || item.platforms.some((system) => /windows/i.test(system)));
-/** A domain that names an environment (`erp.dev.example.com`): the record of the same short name may be another machine. */
-const ENVIRONMENT = /^(dev|devel|development|test|tst|qa|qualif|recette|rec|uat|int|integration|preprod|ppd|pre|staging|stg|sandbox|sbx|lab|demo|old|bak|backup|dr|pra)\d*$/i;
+
+/** A label of the full name that says an environment (`erp.dev.example.com`, `erp.dev-paris.example.com`, `erp.dev`): the record of the same short name may be another machine. */
+const ENVIRONMENT = /^(dev|devel|develop(ment|pement)?|entwicklung|desarrollo|test|tests|tst|qa|qual|qualif(ication)?|recette|rct|rec|uat|homolog(ation)?|int|integration|pre|ppd|pprd|preprod(uction)?|staging|stage|stg|sandbox|sbx|lab|labo|poc|pilot|pilote|demo|formation|training|schulung|formacion|maquette|old|bak|backup|archives?|dr|pra|secours)\d*$/i;
+const namesAnEnvironment = (label: string): boolean => /(^|[-_])(hors|non|no|pre)[-_]?prod/i.test(label) || label.normalize('NFD').replace(/\p{M}/gu, '').split(/[-_]/).some((part) => ENVIRONMENT.test(part));
+const FAMILIES: ReadonlyArray<readonly [string, RegExp]> = [
+  ['windows', /windows/i], ['linux', /linux|ubuntu|debian|red ?hat|rhel|centos|rocky|alma|suse|sles|fedora|alpine/i],
+  ['esxi', /esxi?\b|vmware/i], ['unix', /\baix\b|solaris|hp-?ux|bsd/i], ['macos', /mac ?os|os x/i],
+];
+const familyOf = (system: string | null | undefined): string | null => FAMILIES.find(([, words]) => words.test(system ?? ''))?.[0] ?? null;
+/** The machine is this record, as far as its names and its system say: the same short name, no other record with it, no environment, no contrary system. */
+function isTheServer(item: ServerQuestion, record: ServerQuestion['candidates'][number]): boolean {
+  const [short, ...domain] = (item.fqdn ?? item.name).toLowerCase().split('.');
+  const alike = item.candidates.filter(({ choice, name }) => item.choices.includes(choice) && name.toLowerCase().split('.')[0] === short);
+  const [mine, its] = [familyOf(item.os?.name), familyOf(record.operating_system)];
+  return alike.length === 1 && alike[0].choice === record.choice && !domain.some(namesAnEnvironment) && (!mine || !its || mine === its);
+}
+
+/** The model says nothing usable of a row, twice: a person's, and it is said. */
+export const NO_ANSWER: Record<SeedLanguage, string> = {
+  en: 'The AI model gave no usable answer for this row.',
+  fr: 'Le modèle d’IA n’a pas donné de réponse exploitable pour cette ligne.',
+  de: 'Das KI-Modell hat für diese Zeile keine verwertbare Antwort gegeben.',
+  es: 'El modelo de IA no ha dado una respuesta utilizable para esta fila.',
+};
+
+export const SAME_RECORD: Record<SeedLanguage, string> = {
+  en: 'Another machine of the list could be this record too.',
+  fr: 'Une autre machine de la liste pourrait aussi être cette fiche.',
+  de: 'Eine andere Maschine der Liste könnte ebenfalls dieser Eintrag sein.',
+  es: 'Otra máquina de la lista también podría ser esta ficha.',
+};
 
 /** `person` and `aside` for the model; a candidate is `c1`, `c2`: never an identifier, which it could copy wrong. */
 const PERSON = 'person';
@@ -66,16 +102,17 @@ ${DATA_RULE}
 The answer is one of:
 - the \`id\` of a candidate ("c1", "c2"...) when the software IS that product: the same product by the same maker, whatever the edition, the version number, the language or the way the name is written;
 - "${ASIDE}" when you recognise a component that nobody follows for itself. Add \`kind\`, one of:
-${Object.entries(ASIDE_KINDS).map(([kind, meaning]) => `  - "${kind}": ${meaning};`).join('\n')}
+${Object.entries(ASIDE_KINDS).map(([kind, { is }]) => `  - "${kind}": ${is};`).join('\n')}
 - "${PERSON}" in every other case.
 
-A wrong product is much worse than a question left to a person. Answer "${PERSON}" when:
+A wrong product, or a real product set aside, is much worse than a question left to a person: nobody would see its vulnerabilities any more. Answer "${PERSON}" when:
 - the candidate is another product of the same maker, a product of another maker with a similar name, or a wider suite the software is only a part of;
 - the software is an agent, a client, a console, a viewer or a tool, and the candidate is the server or the platform it talks to. The candidate of an agent is right only when it is that agent; the candidate of a client is right only when it is that client;
 - the same name is used for a client and for a server, and nothing in the item (the system, the package, the version) tells which one is installed. On Windows it is the client;
 - two different products are equally possible. Several candidates that are the same product by the same maker are not a doubt: take the technology the company already follows, else the product of the catalog, else the published one;
 - the publisher contradicts the candidate and you do not know that the maker was bought or renamed;
 - you do not know the software. A name you do not know is a real product until proved otherwise: it is never "${ASIDE}";
+- the software is what other programs run on (Java, a language, the runtime of a licence protection), a service, or a part of another product that is none of the kinds above;
 - the software is a real product that people install and use for itself, and no candidate is that product. A small tool, a browser, a database, a hardware administration tool, an agent of security, of backup or of monitoring are real products: never "${ASIDE}". A product whose name also says its version, its edition, its architecture or the system it was built for is still that product, never a part of it.
 
 When an application of the company has the name of the software too: choose the technology or the product when one of them is the software itself (a database, a server, a tool, a monitoring or a development platform), since it carries the versions and the vulnerabilities; choose the application for a business software (accounting, payroll, sales, a tool made for the company) that no other candidate is.
@@ -89,7 +126,7 @@ export const serverPrompt = (language: SeedLanguage): string => `You review the 
 ${DATA_RULE}
 
 The answer is one of:
-- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, the rest of its full name names no environment (dev, test, qa; its last label, as in "example.test", does not count), one record only fits, upper and lower case are the same, and their systems do not contradict each other;
+- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, the rest of its full name names no environment (dev, test, qa, training), one record only fits, upper and lower case are the same, and their systems do not contradict each other;
 - "${PERSON}" in every other case.
 
 Giving a machine the record of another one merges two servers: it is much worse than a question left to a person. Answer "${PERSON}" when the names differ by a number, a letter, an environment (prod, test, old, new, bak) or a site; when two records fit; when the systems are of different families; when only a part of the name is alike.
@@ -158,18 +195,22 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   const said = answer.trim().toLowerCase();
   if (said === PERSON) return ASK_PERSON;
   if (said === ASIDE) {
-    if (!item.choices.includes(SET_ASIDE)) return ASK_PERSON;
+    if (!item.choices.includes(SET_ASIDE) || !('versions' in item) || RUNTIME.test(item.name)) return ASK_PERSON;
     if (item.candidates.some((candidate) => namesAProduct(item.name, candidate.name))) return ASK_PERSON;
-    const known = 'versions' in item ? item.candidates.filter(({ same_publisher }) => same_publisher === true) : [];
-    const as = (kind ?? '').trim() as AsideKind;
-    const certain = known.length > 0 ? CERTAIN_KINDS.includes(as) : Object.keys(ASIDE_KINDS).includes(as);
-    return certain ? SET_ASIDE : ASK_PERSON;
+    const as = Object.keys(ASIDE_KINDS).find((one) => one === (kind ?? '').trim()) as AsideKind | undefined;
+    if (!as || !ASIDE_KINDS[as].says.test(item.name)) return ASK_PERSON;
+    return CERTAIN_KINDS.includes(as) || !item.candidates.some(({ same_publisher }) => same_publisher === true) ? SET_ASIDE : ASK_PERSON;
   }
-  const candidate = item.candidates[Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1];
-  if (!candidate || !item.choices.includes(candidate.choice)) return null;
-  // A name without its publisher identifies nothing.
-  const doubt = 'versions' in item
-    ? !item.publisher || (isAClient(item) ? !/\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) !== rolesOf(candidate.name))
-    : (item.fqdn ?? item.name).split('.').slice(1, -1).some((label) => ENVIRONMENT.test(label));
-  return doubt ? ASK_PERSON : candidate.choice;
+  const at = Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1;
+  if ('versions' in item) {
+    const candidate = item.candidates[at];
+    if (!candidate || !item.choices.includes(candidate.choice)) return null;
+    // A name without its publisher identifies nothing.
+    const sure = !!item.publisher && (candidate.same_publisher === true || keepsTheName(item, candidate))
+      && (isAClient(item) ? /\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) === rolesOf(candidate.name));
+    return sure ? candidate.choice : ASK_PERSON;
+  }
+  const record = item.candidates[at];
+  if (!record || !item.choices.includes(record.choice)) return null;
+  return isTheServer(item, record) ? record.choice : ASK_PERSON;
 }

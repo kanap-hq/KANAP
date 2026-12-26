@@ -14,8 +14,8 @@ function softwareAnswer(name: string, candidates: Known[], answer: string, kind?
   return read({ kind: 'software', items: [item] }, answer, kind);
 }
 
-function serverAnswer(name: string, answer: string, fqdn: string | null = name): string | null {
-  const item = { id: 'one', name, fqdn, os: null, candidates: [{ choice: 'key-1', name: 'bdx-erp' }], choices: ['key-1', ASK_PERSON] } as unknown as ServerQuestion;
+function serverAnswer(name: string, answer: string, fqdn: string | null = name, os: string | null = null, recorded: string | null = null): string | null {
+  const item = { id: 'one', name, fqdn, os: os ? { name: os } : null, candidates: [{ choice: 'key-1', name: 'bdx-erp', operating_system: recorded }], choices: ['key-1', ASK_PERSON] } as unknown as ServerQuestion;
   return read({ kind: 'servers', items: [item] }, answer);
 }
 
@@ -45,28 +45,54 @@ function testAClientIsNoServer() {
 
 function testWhatIsSetAside() {
   const product = [{ name: 'Fabrikam Database' }];
-  for (const kind of ['driver', 'update', 'language_pack', 'library']) assert.equal(softwareAnswer('Fabrikam Database 2008R2Plus SSL', product, 'aside', kind), SET_ASIDE, kind);
+  const named = { driver: 'ODBC Driver', update: 'Hotfix 3', language_pack: 'Language Pack', library: 'Client Libraries' };
+  for (const [kind, words] of Object.entries(named)) assert.equal(softwareAnswer(`Fabrikam Database ${words}`, product, 'aside', kind), SET_ASIDE, kind);
   // It could be an edition of the product of the same publisher.
-  for (const kind of ['plugin', 'installer', 'bundled_part', 'other', undefined]) assert.equal(softwareAnswer('Fabrikam Database 2008R2Plus SSL', product, 'aside', kind), ASK_PERSON, kind);
+  for (const kind of ['plugin', 'installer', 'bundled_part', 'other', undefined]) assert.equal(softwareAnswer('Fabrikam Database Plug-in Installer', product, 'aside', kind), ASK_PERSON, kind);
+  assert.equal(softwareAnswer('Fabrikam Shim Plug-in', [{ name: 'Shim', same_publisher: false }], 'aside', 'plugin'), SET_ASIDE);
   assert.equal(softwareAnswer('Fabrikam Database', [{ name: 'Fabrikam Database', exact_name: true }], 'aside', 'library'), ASK_PERSON);
-  // The very name of a product, whoever publishes it: Java, bought since.
-  assert.equal(softwareAnswer('Java(TM)', [{ name: 'Fabrikam Java', same_publisher: false }], 'aside', 'library'), ASK_PERSON);
-  assert.equal(softwareAnswer('Fabrikam Shim', [{ name: 'Shim', same_publisher: false }], 'aside', 'bundled_part'), SET_ASIDE);
-  // No candidate is no reason: a component is named.
-  assert.equal(softwareAnswer('Fabrikam Shim', [], 'aside'), ASK_PERSON);
-  assert.equal(softwareAnswer('Fabrikam Shim', [], 'aside', 'constructor'), ASK_PERSON);
+  // The very name of a product, whoever publishes it.
+  assert.equal(softwareAnswer('Update(TM)', [{ name: 'Fabrikam Update', same_publisher: false }], 'aside', 'update'), ASK_PERSON);
+  // No candidate is no reason: a component is named, by the model and by its own name.
+  assert.equal(softwareAnswer('Fabrikam Library', [], 'aside', 'library'), SET_ASIDE);
+  assert.equal(softwareAnswer('Fabrikam Library', [], 'aside'), ASK_PERSON);
+  assert.equal(softwareAnswer('Fabrikam Library', [], 'aside', 'constructor'), ASK_PERSON);
+  for (const kind of Object.keys(named)) assert.equal(softwareAnswer('Fabrikam Shim', [], 'aside', kind), ASK_PERSON, kind);
+  assert.equal(softwareAnswer('Fabrikam Patch Manager', [], 'aside', 'update'), ASK_PERSON, 'a tool that patches');
+}
+
+function testWhatOthersRunOnIsAProduct() {
+  for (const name of ['Contoso JRE 17 Library', 'Contoso jdk8u402 Libraries', 'Java 8 Update 401', 'OpenJDK Library', 'Contoso Runtime Library', 'Contoso Run-time Driver', 'Bibliothèque d’exécution Contoso']) {
+    for (const kind of ['library', 'update', 'driver']) assert.equal(softwareAnswer(name, [], 'aside', kind), ASK_PERSON, name);
+  }
+}
+
+function testAnotherPublisher() {
+  const linked = (name: string, candidate: object) => softwareAnswer(name, [{ name: 'Orion Suite', same_publisher: false, ...candidate }], 'c1');
+  assert.equal(linked('Orion Suite', { editor: 'Northwind' }), 'key-1', 'bought, under its name');
+  assert.equal(linked('Northwind Orion', { editor: 'Northwind' }), 'key-1');
+  for (const name of ['Menhir Remote Suite', 'Menhir', 'Orion Suite Menhir']) assert.equal(linked(name, { editor: 'Northwind' }), ASK_PERSON, name);
+  assert.equal(linked('Menhir Suite', { editor: null, same_publisher: null }), ASK_PERSON, 'a publisher nobody knows');
+  assert.equal(softwareAnswer('Orion Suite Agent', [{ name: 'Orion Suite Agent', same_publisher: false }], 'c1'), 'key-1');
 }
 
 function testAServerOfAnotherEnvironment() {
   assert.equal(serverAnswer('bdx-erp.corp.example.com', 'c1'), 'key-1');
-  for (const fqdn of ['bdx-erp.dev.example.com', 'bdx-erp.QA2.example.com', 'bdx-erp.corp.preprod.example.com']) {
-    assert.equal(serverAnswer(fqdn, 'c1'), ASK_PERSON, fqdn);
-    assert.equal(serverAnswer(fqdn, 'c1', null), ASK_PERSON, `${fqdn}, given as its name`);
+  for (const domain of ['dev.example.com', 'QA2.example.com', 'corp.preprod.example.com', 'dev', 'lab', 'example.test', 'formation.example.com', 'hors-prod.example.com', 'horsprod.example.com', 'dev-paris.example.com', 'paris-dev2.example.com', 'preproduction.example.com', 'préproduction.example.com', 'non-prod.example.com']) {
+    assert.equal(serverAnswer(`bdx-erp.${domain}`, 'c1'), ASK_PERSON, domain);
+    assert.equal(serverAnswer(`bdx-erp.${domain}`, 'c1', null), ASK_PERSON, `${domain}, given as its name`);
   }
-  // The extension of the domain says nothing.
-  assert.equal(serverAnswer('bdx-erp.example.test', 'c1'), 'key-1');
+  for (const domain of ['production.example.com', 'devoteam.example.com', 'integral.example.com']) assert.equal(serverAnswer(`bdx-erp.${domain}`, 'c1'), 'key-1', domain);
   // A machine is never set aside by him.
   assert.equal(serverAnswer('bdx-erp.corp.example.com', 'aside'), ASK_PERSON);
+}
+
+function testAServerOfAnotherSystem() {
+  const on = (machine: string | null, record: string | null) => serverAnswer('bdx-erp.corp.example.com', 'c1', undefined, machine, record);
+  assert.equal(on('Microsoft Windows Server 2022 Standard', 'Ubuntu 22.04'), ASK_PERSON);
+  assert.equal(on('Red Hat Enterprise Linux 9', 'Windows Server'), ASK_PERSON);
+  assert.equal(on('Debian GNU/Linux 12', 'Ubuntu'), 'key-1');
+  for (const [machine, record] of [['Windows Server 2022', null], [null, 'Debian'], ['Some appliance', 'Debian']]) assert.equal(on(machine, record), 'key-1');
 }
 
 function testANameAloneIsNoProduct() {
@@ -77,7 +103,7 @@ function testWhatIsNoAnswer() {
   for (const answer of ['c2', 'c0', 'key-1', 'create', '']) assert.equal(softwareAnswer('Fabrikam Backup', [{ name: 'Fabrikam Backup' }], answer), null, answer);
 }
 
-for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testAServerOfAnotherEnvironment, testWhatIsNoAnswer]) {
+for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
   test();
   console.log(`ok ${test.name}`);
 }
