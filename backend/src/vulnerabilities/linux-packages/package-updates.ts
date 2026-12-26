@@ -4,7 +4,7 @@ import { applicationParticipantCondition } from '../../auth/business-contributor
 import { withHashJoins } from '../../inventory/inventory-statement';
 import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 import { exploitedSql, severeSql, type PackageCarriers } from '../vulnerability-reach-counts';
-import { packageCvesSql } from './package-counts';
+import { packageCvesSql, packagesInServiceSql } from './package-counts';
 import type { DoubtReason } from './package-judge';
 
 /**
@@ -78,7 +78,7 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
   const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
   return `kept AS MATERIALIZED (
        SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
-         FROM package_updates p WHERE p.tenant_id = $1${where.map((clause) => ` AND ${clause}`).join('')}
+         FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))${where.map((clause) => ` AND ${clause}`).join('')}
      ), flaws AS MATERIALIZED (
        SELECT c.cve_id, COALESCE(${severeSql()}, false) AS severe, ${exploitedSql()} AS exploited,
               ${like ? `(c.cve_id ILIKE ${like} OR COALESCE(NULLIF(c.summary, ''), r.summary) COLLATE "C" ILIKE ${like})` : 'true'} AS named
@@ -198,7 +198,7 @@ export async function carriersNotExamined(mg: EntityManager, tenantId: string, o
 export type PackageWithCve = {
   id: string; release: string; name: string; installed_version: string; target_version: string | null; reserved_version: string | null;
   /** What an update does of it there. */
-  outcome: 'closed' | 'to_confirm' | 'reserved';
+  outcome: 'closed' | 'restart' | 'to_confirm' | 'reserved';
   asset_ids: string[];
   sbom_ids: string[];
 };
@@ -206,7 +206,7 @@ export type PackageWithCve = {
 export async function packagesWithCve(mg: EntityManager, tenantId: string, cveId: string): Promise<PackageWithCve[]> {
   return mg.query(
     `SELECT p.id, p.release, p.source AS name, p.installed_version, p.target_version, p.reserved_version,
-            CASE WHEN $2 = ANY(p.cves) THEN 'closed' WHEN $2 = ANY(p.doubtful_cves) THEN 'to_confirm' ELSE 'reserved' END AS outcome, s.asset_ids, b.sbom_ids
+            CASE WHEN $2 = ANY(p.cves) AND 'restart' = ANY(p.reasons) THEN 'restart' WHEN $2 = ANY(p.cves) THEN 'closed' WHEN $2 = ANY(p.doubtful_cves) THEN 'to_confirm' ELSE 'reserved' END AS outcome, s.asset_ids, b.sbom_ids
        FROM package_updates p
        CROSS JOIN LATERAL (SELECT COALESCE(array_agg(a.id), '{}') AS asset_ids FROM assets a WHERE a.tenant_id = $1 AND a.id = ANY(p.asset_ids) AND ${assetInServiceSql('a')}) s
        CROSS JOIN LATERAL (SELECT COALESCE(array_agg(c.id), '{}') AS sbom_ids FROM application_sboms c JOIN applications ap ON ap.tenant_id = $1 AND ap.id = c.application_id AND ${inServiceSql('ap')}

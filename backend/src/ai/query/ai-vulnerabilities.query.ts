@@ -6,6 +6,7 @@ import { throwFeatureDisabled } from '../../common/feature-gates';
 import { gridTextClause } from '../../technologies/technologies.service';
 import { technologyReference } from '../../technologies/technology-rows';
 import { versionOrderSql } from '../../technologies/version-order';
+import { packagesInServiceSql } from '../../vulnerabilities/linux-packages/package-counts';
 import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import {
   EFFECTIVE_CVSS_VECTOR,
@@ -613,7 +614,7 @@ export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>)
 
 /** What the rows leave out when servers or containers have packages to update: their vulnerabilities are read by package. Nothing otherwise. */
 export async function readAiLinuxPackagesNote(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<{ linux_packages?: string }> {
-  const [row] = await mg.query(`SELECT count(*)::int AS n FROM package_updates WHERE tenant_id = $1`, [tenantId]);
+  const [row] = await mg.query(`SELECT count(*)::int AS n FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))`, [tenantId]);
   return row?.n > 0
     ? { linux_packages: `The vulnerabilities of the packages of Linux servers and containers (${row.n} packages to update in the workspace) are not in these rows and not in this total: get_vulnerability_updates gives them.` }
     : {};

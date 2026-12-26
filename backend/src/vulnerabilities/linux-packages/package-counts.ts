@@ -48,6 +48,18 @@ export async function readContainers(mg: Pick<EntityManager, 'query'>, tenantId:
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/**
+ * The lines a server or a container in service still has: one that has none left waits for the next
+ * judgement to go. Listed once for the workspace, as looking each line's servers up took 95 ms on 2,300 lines.
+ */
+export const packagesInServiceSql = (tenant: string): string => `
+              SELECT vr_pi.id FROM package_updates vr_pi CROSS JOIN LATERAL unnest(vr_pi.asset_ids) AS vr_pl(asset_id)
+                JOIN assets vr_pa ON vr_pa.tenant_id = ${tenant} AND vr_pa.id = vr_pl.asset_id AND ${assetInServiceSql('vr_pa')} WHERE vr_pi.tenant_id = ${tenant}
+              UNION
+              SELECT vr_pi.id FROM package_updates vr_pi CROSS JOIN LATERAL unnest(vr_pi.sbom_ids) AS vr_pl(sbom_id)
+                JOIN application_sboms vr_ps ON vr_ps.tenant_id = ${tenant} AND vr_ps.id = vr_pl.sbom_id
+                JOIN applications vr_pp ON vr_pp.tenant_id = ${tenant} AND vr_pp.id = vr_ps.application_id AND ${inServiceSql('vr_pp')} WHERE vr_pi.tenant_id = ${tenant}`;
+
 /** The flaws of a package to update: those it has, those to confirm, and those Ubuntu Pro alone fixes. */
 export const packageCvesSql = (line: string): string => `(${line}.cves || ${line}.doubtful_cves || ${line}.reserved_cves)`;
 
