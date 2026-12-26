@@ -120,6 +120,15 @@ describe('ContractRenewalDecision', () => {
     expect(screen.getByText(/contracts\.renewal\.noticeHint/)).toHaveTextContent('{"date":"30 Dec 26"}');
   });
 
+  it('closes the termination form on Escape, without terminating', async () => {
+    renderBox(PENDING);
+    fireEvent.click(await screen.findByRole('button', { name: 'contracts.renewal.terminate' }));
+    expect(screen.getByTestId('contract-renewal-consequences')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('contract-renewal-consequences')).toBeNull());
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+
   it('proposes the end the notice allows, takes another day with a warning before it, and its consequences', async () => {
     const early = { currency: 'EUR', commitments: [{ year: 2026, before: 350000, after: 300000 }], applications: [], assets: [] };
     mocked.post.mockResolvedValue({ data: { ...decided('terminate'), decision: { ...decided('terminate').decision!, end_date: '2026-11-15' } } });

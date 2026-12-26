@@ -309,7 +309,8 @@ export default function TaskDetailHeader({
           <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.actionPills.gap, flexShrink: 0, maxWidth: '100%', flexWrap: 'wrap', mt: isCompact ? 0 : '7px' }}>
             {creationActions ?? (
               <>
-                {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
+                {/* Its reserved width would push the first pill to the right of a phone's row: it goes last there. */}
+                {saveStatus !== undefined && !isCompact && <SaveStatus status={saveStatus} />}
                 <SendLinkButton
                   itemType="task"
                   itemId={taskId}
@@ -339,6 +340,7 @@ export default function TaskDetailHeader({
                 >
                   <CloseIcon sx={{ fontSize: 18 }} />
                 </IconButton>
+                {saveStatus !== undefined && isCompact && <SaveStatus status={saveStatus} />}
               </>
             )}
           </Box>

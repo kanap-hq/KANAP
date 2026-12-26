@@ -20,7 +20,7 @@ export default function PageHeader({
   return (
     <Stack spacing={1} sx={{ mb: 2 }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexWrap: 'wrap', gap: 1 }}>
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0, flex: 1 }}>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0, maxWidth: '100%', flex: '1 1 auto' }}>
           {titleContent ?? <Typography variant="h5">{title}</Typography>}
         </Stack>
         {actions}

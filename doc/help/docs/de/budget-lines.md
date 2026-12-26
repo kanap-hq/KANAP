@@ -405,7 +405,7 @@ Bei einer leeren Spalte wechselt ein Klick auf einen Tab sofort. Bei einer Spalt
 
 **Betrag**:
 
-- **Jahresbetrag**: die Summe der Spalte für das Jahr
+- **Jahresbetrag**: die Summe der Spalte für das Jahr. Geben Sie ihn so ein, wie Sie Zahlen in Ihrer Sprache schreiben, mit oder ohne Leerzeichen und Währung (`12.500`, `1 250 000`, `650.000 €`). Ein Text, der keine Zahl ist, etwa `12k`, wird mit einer Meldung abgelehnt und der bisherige Betrag bleibt stehen
 - **Wann**: **Ganzes Jahr**, **Ein Zeitraum** mit den Daten **Von** und **Bis**, oder **An einem Datum** mit einem einzigen **Datum**
 - **Verteilung**: **Gleichmäßig** oder **4-4-5**. An einem Datum gibt es keine Verteilung: Der Monat des Datums erhält den ganzen Betrag
 - Die Karte der Spalte sagt, was Sie erhalten, zum Beispiel „Gleichmäßig verteilt“ und „9 Monate, April bis Dezember“ oder „Am 10. Feb. 26“. Bei **Ein Zeitraum** bewegen Sie den Mauszeiger über das Info-Symbol neben den Daten, um die Regel des 15. zu lesen

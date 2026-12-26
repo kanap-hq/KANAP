@@ -914,7 +914,7 @@ export default function TaskWorkspacePage() {
       } catch (saveError) {
         pendingSidebarPatchCountRef.current = Math.max(0, pendingSidebarPatchCountRef.current - 1);
         setError(getApiErrorMessage(saveError, t, t('portfolio:workspace.task.messages.saveFailed')));
-        const stored = (await refetch()).data as TaskData | undefined;
+        const stored = (await refetch())?.data as TaskData | undefined;
         // The same answer as before renders nothing again: the refused value leaves the panel here.
         if (stored && stored.id === snapshot.id && pendingSidebarPatchCountRef.current === 0) setForm(buildTaskFormFromTask(stored));
         return false;

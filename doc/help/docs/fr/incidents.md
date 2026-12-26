@@ -122,7 +122,7 @@ Le panneau reste visible sur chaque onglet et enregistre au fur et à mesure.
 
 - **Début** : quand l'incident a réellement commencé
 - **Détecté** : quand il a été remarqué (obligatoire)
-- **Résolu** : renseigné automatiquement quand vous passez le statut à Résolu, et modifiable tant que l'incident est ouvert, pour le corriger à l'heure réelle du rétablissement
+- **Résolu** : renseigné automatiquement quand vous passez le statut à Résolu, et modifiable tant que l'incident est ouvert, pour le corriger à l'heure réelle du rétablissement. Il ne peut pas précéder la détection
 - **Clôturé** : en lecture seule, horodaté à la clôture de l'incident
 
 **Personnes** : **Déclarant** (qui l'a enregistré) et **Responsable** (qui le traite).

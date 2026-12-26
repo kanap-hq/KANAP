@@ -43,7 +43,7 @@ Pressing **Escape** in the title of a new task, clicking **Cancel** or leaving t
 **Strongly recommended**:
   - **Description**: Detailed description of the task
   - **Assignee**: Who is responsible
-  - **Due Date**: When it needs to be completed
+  - **Due Date**: When it needs to be completed. It cannot come before the start date
 
 ---
 
@@ -81,6 +81,7 @@ The Tasks grid shows all tasks across your organization.
 | **Context** | The entity type (Project, Budget, Contract, Incident, or "Standalone"). Budget covers OPEX and CAPEX lines |
 | **Status** | Current state with a colored dot |
 | **Score** | Calculated priority score |
+| **Due Date** | When the task is due |
 | **Assignee** | Assigned person |
 | **Classification** | Portfolio category |
 | **Stream** | Portfolio stream |
@@ -92,7 +93,6 @@ The Tasks grid shows all tasks across your organization.
 | **Related Entry** | The linked entity name (empty for standalone tasks). A contract shows its reference and its name, such as `CTR-3 · Acme support` |
 | **Phase** | Project phase (for project tasks) |
 | **Priority** | Priority level |
-| **Due Date** | When the task is due |
 | **Created** | When the task was created |
 | **Last changed** | When the task was last updated |
 | **Description** | Task description text |
@@ -555,7 +555,7 @@ Three export modes are available:
 |------------|-------------|-------|
 | `status` | Task status | Accepts the code or the name, in any of the four languages |
 | `start_date` | Start date | Date format: YYYY-MM-DD |
-| `due_date` | Due date | Date format: YYYY-MM-DD |
+| `due_date` | Due date | Date format: YYYY-MM-DD. A row whose due date comes before its start date is refused |
 
 **People fields**:
 

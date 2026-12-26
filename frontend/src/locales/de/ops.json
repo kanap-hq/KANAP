@@ -389,7 +389,7 @@
       "budgetLinked": "Budget {{year}}",
       "gap": "Abweichung",
       "budgetState": "Budgetdeckung",
-      "compliance": "Konformität"
+      "compliance": "Compliance"
     },
     "list": {
       "toDecide": "Innerhalb von {{days}} Tagen zu entscheiden ({{count}})",
@@ -428,7 +428,7 @@
     "tabs": {
       "overview": "Übersicht",
       "budget": "Budget",
-      "compliance": "Konformität",
+      "compliance": "Compliance",
       "relations": "Verknüpfungen",
       "history": "Verlauf"
     },

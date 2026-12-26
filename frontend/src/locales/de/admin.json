@@ -390,7 +390,7 @@
       "companies": "Unternehmen",
       "contacts": "Kontakte",
       "contracts": "Verträge",
-      "contractComplianceRegister": "Konformitätsregister der Verträge",
+      "contractComplianceRegister": "Compliance-Register der Verträge",
       "costCenters": "Kostenstellen",
       "dataAccess": "Datenzugriff",
       "departments": "Abteilungen",
@@ -2372,7 +2372,7 @@
       "investmentType": {
         "business_growth": "Geschäftswachstum",
         "capacity": "Kapazität",
-        "conformity": "Konformität",
+        "conformity": "Compliance",
         "other": "Sonstiges",
         "productivity": "Produktivität",
         "replacement": "Ersatz",

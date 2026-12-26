@@ -616,7 +616,7 @@ function BudgetListPageView() {
       field: 'product_name',
       headerName: t('opex.columns.productName'),
       flex: 1,
-      minWidth: 200,
+      minWidth: 190,
       cellRenderer: (params: any) => (
         <LinkCellRenderer
           {...params}

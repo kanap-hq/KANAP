@@ -43,7 +43,7 @@ Appuyer sur **Échap** dans le titre d'une nouvelle tâche, cliquer sur **Annule
 **Fortement recommandé** :
   - **Description** : Description détaillée de la tâche
   - **Assignée à** : Qui est responsable
-  - **Date d'échéance** : Quand cela doit être terminé
+  - **Date d'échéance** : Quand cela doit être terminé. Elle ne peut pas précéder la date de début
 
 ---
 
@@ -81,6 +81,7 @@ La grille Tâches affiche toutes les tâches de votre organisation.
 | **Contexte** | Le type d'entité (Projet, Budget, Contrat, Incident ou « Autonome »). Budget couvre les lignes OPEX et CAPEX |
 | **Statut** | État actuel avec un point coloré |
 | **Score** | Score de priorité calculé |
+| **Date d'échéance** | Quand la tâche est due |
 | **Assignée à** | Personne assignée |
 | **Classification** | Catégorie du portefeuille |
 | **Stream** | Stream du portefeuille |
@@ -92,7 +93,6 @@ La grille Tâches affiche toutes les tâches de votre organisation.
 | **Entrée liée** | Le nom de l'entité liée (vide pour les tâches autonomes). Un contrat affiche sa référence et son nom, comme `CTR-3 · Acme support` |
 | **Phase** | Phase du projet (pour les tâches de projet) |
 | **Priorité** | Niveau de priorité |
-| **Date d'échéance** | Quand la tâche est due |
 | **Créée** | Quand la tâche a été créée |
 | **Dernière modification** | Quand la tâche a été mise à jour pour la dernière fois |
 | **Description** | Texte de description de la tâche |
@@ -555,7 +555,7 @@ Trois modes d'export sont disponibles :
 |-------------|-------------|-------|
 | `status` | Statut de la tâche | Accepte le code ou le nom, dans chacune des quatre langues |
 | `start_date` | Date de début | Format de date : YYYY-MM-DD |
-| `due_date` | Date d'échéance | Format de date : YYYY-MM-DD |
+| `due_date` | Date d'échéance | Format de date : YYYY-MM-DD. Une ligne dont l'échéance précède la date de début est refusée |
 
 **Champs de personnes** :
 

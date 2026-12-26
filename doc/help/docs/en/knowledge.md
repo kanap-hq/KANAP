@@ -28,6 +28,7 @@ Typical patterns:
 - Use the **Managed Docs** library for documents that originate from another workspace and remain partly controlled there.
 
 Consequences of the library choice:
+- Knowledge opens on **All libraries**.
 - The library or folder chosen in the tree on the left sets which documents you see and where new documents are created.
 - In a normal library, documents behave like standard knowledge articles.
 - In **Templates**, published documents become reusable starting points for new articles and are grouped by document type in the template picker.

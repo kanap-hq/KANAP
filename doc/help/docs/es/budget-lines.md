@@ -405,7 +405,7 @@ En una columna vacía, un clic en una pestaña cambia de inmediato. En una colum
 
 **Importe**:
 
-- **Importe anual**: el total de la columna para el año
+- **Importe anual**: el total de la columna para el año. Escríbalo o péguelo como escribe los números en su idioma, con o sin espacios y divisa (`12.500`, `1 250 000`, `650.000 €`). Un texto que no es un número, como `12k`, se rechaza con un mensaje y se conserva el importe anterior
 - **Cuándo**: **Todo el año**, **Un periodo** con las fechas **Desde** y **Hasta**, o **En una fecha** con una sola **Fecha**
 - **Distribución**: **Uniforme** o **4-4-5**. En una fecha no hay distribución: el mes de la fecha recibe todo el importe
 - La tarjeta de la columna indica lo que obtiene, por ejemplo «Reparto uniforme» y «9 meses, abril a diciembre», o «El 10 feb 26». Con **Un periodo**, pase el cursor sobre el icono de información junto a las fechas para leer la regla del día 15
