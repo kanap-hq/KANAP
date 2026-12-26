@@ -369,8 +369,8 @@
         "horizon": "Zeitraum",
         "months_one": "{{count}} Monat",
         "months_other": "{{count}} Monate",
-        "project": "Projekt",
-        "allProjects": "Alle"
+        "handling": "Bearbeitet durch",
+        "allHandling": "Alle"
       },
       "types": {
         "technology": "Technologie",
@@ -389,13 +389,13 @@
         "extended_support": "Erweiterter Support",
         "upcoming": "Endet bald"
       },
-      "projectStates": {
-        "none": "Kein Projekt",
+      "actionStates": {
+        "none": "Nichts geplant",
+        "requested": "Anfrage offen",
         "late": "Endet zu spät",
-        "linked": "Projekt zugeordnet"
+        "planned": "Geplant",
+        "hidden": "Für Sie nicht sichtbar"
       },
-      "projectCount_one": "{{count}} Projekt",
-      "projectCount_other": "{{count}} Projekte",
       "extendedUntil": "bis {{date}}",
       "milestones": {
         "end_of_life": "Lebensende",
@@ -407,7 +407,7 @@
         "version": "Version",
         "date": "Enddatum",
         "state": "Status",
-        "project": "Projekt",
+        "handling": "Bearbeitet durch",
         "servers": "Server",
         "applications": "Anwendungen",
         "missing": "Fehlende Daten",
@@ -417,12 +417,19 @@
       "detail": {
         "servers": "Server",
         "applications": "Anwendungen",
-        "projects": "Zugeordnete Projekte",
-        "projectServers_one": "{{linked}} von {{count}} Server",
-        "projectServers_other": "{{linked}} von {{count}} Servern",
+        "actions": "Bearbeitet durch",
+        "linkedServers_one": "{{linked}} von {{count}} Server",
+        "linkedServers_other": "{{linked}} von {{count}} Servern",
         "plannedEnd": "Geplantes Ende {{date}}",
         "noPlannedEnd": "Kein geplantes Ende",
-        "otherProjects": "Weitere verknüpfte Projekte"
+        "otherActions": "Weitere verknüpfte Projekte und Anfragen",
+        "from": "Aus {{reference}}",
+        "fromRequest": "Aus einer Anfrage",
+        "fromTask": "Aus einer Aufgabe",
+        "due": "Fällig am {{date}}",
+        "noDue": "Kein Fälligkeitsdatum",
+        "target": "Gewünscht bis {{date}}",
+        "noTarget": "Kein Wunschtermin"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -437,20 +444,35 @@
       "empty": {
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
         "gaps": "Keine fehlenden Daten.",
-        "projects": "Keine Frist entspricht diesem Filter."
+        "filtered": "Keine Frist entspricht diesem Filter."
       },
-      "projectActions": {
-        "attach": "Projekt zuordnen",
+      "actions": {
+        "attach": "Projekt, Anfrage oder Aufgabe zuordnen",
         "attachThis": "Zuordnen",
         "attachNamed": "{{name}} dieser Frist zuordnen",
         "detach": "Zuordnung von {{name}} aufheben",
-        "create": "Projekt „{{name}}“ erstellen",
+        "createTitle": "„{{name}}“ erstellen",
+        "create": {
+          "task": "Neue Aufgabe",
+          "request": "Neue Anfrage",
+          "project": "Neues Projekt"
+        },
         "newName": "Supportende: {{name}}",
-        "search": "Projekte suchen",
-        "attachFailed": "Das Projekt konnte nicht zugeordnet werden.",
+        "search": "Nach Name oder Referenz suchen",
+        "attachFailed": "Die Zuordnung konnte nicht erstellt werden.",
         "detachFailed": "Die Zuordnung konnte nicht aufgehoben werden.",
-        "createdNotAttached": "Das Projekt {{name}} wurde erstellt, konnte aber nicht zugeordnet werden."
-      }
+        "createdNotAttached": "{{name}} wurde erstellt, konnte aber nicht zugeordnet werden."
+      },
+      "actionCount": {
+        "project_one": "{{count}} Projekt",
+        "project_other": "{{count}} Projekte",
+        "request_one": "{{count}} Anfrage",
+        "request_other": "{{count}} Anfragen",
+        "task_one": "{{count}} Aufgabe",
+        "task_other": "{{count}} Aufgaben"
+      },
+      "hiddenCount_one": "{{count}} Element, auf das Sie keinen Zugriff haben",
+      "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben"
     },
     "vulnerabilities": {
       "title": "Schwachstellen",

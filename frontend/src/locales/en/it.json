@@ -369,8 +369,8 @@
         "horizon": "Horizon",
         "months_one": "{{count}} month",
         "months_other": "{{count}} months",
-        "project": "Project",
-        "allProjects": "All"
+        "handling": "Handled by",
+        "allHandling": "All"
       },
       "types": {
         "technology": "Technology",
@@ -389,13 +389,13 @@
         "extended_support": "Extended support",
         "upcoming": "Ends soon"
       },
-      "projectStates": {
-        "none": "No project",
+      "actionStates": {
+        "none": "Nothing planned",
+        "requested": "Requested",
         "late": "Ends too late",
-        "linked": "Project attached"
+        "planned": "Planned",
+        "hidden": "Not visible to you"
       },
-      "projectCount_one": "{{count}} project",
-      "projectCount_other": "{{count}} projects",
       "extendedUntil": "until {{date}}",
       "milestones": {
         "end_of_life": "End of life",
@@ -407,7 +407,7 @@
         "version": "Version",
         "date": "End date",
         "state": "State",
-        "project": "Project",
+        "handling": "Handled by",
         "servers": "Servers",
         "applications": "Applications",
         "missing": "Missing data",
@@ -417,12 +417,19 @@
       "detail": {
         "servers": "Servers",
         "applications": "Applications",
-        "projects": "Projects attached",
-        "projectServers_one": "{{linked}} of {{count}} server",
-        "projectServers_other": "{{linked}} of {{count}} servers",
+        "actions": "Handled by",
+        "linkedServers_one": "{{linked}} of {{count}} server",
+        "linkedServers_other": "{{linked}} of {{count}} servers",
         "plannedEnd": "Planned end {{date}}",
         "noPlannedEnd": "No planned end",
-        "otherProjects": "Other linked projects"
+        "otherActions": "Other linked projects and requests",
+        "from": "From {{reference}}",
+        "fromRequest": "From a request",
+        "fromTask": "From a task",
+        "due": "Due {{date}}",
+        "noDue": "No due date",
+        "target": "Wanted by {{date}}",
+        "noTarget": "No target date"
       },
       "gaps": {
         "application_without_server": "Hosted application without a server",
@@ -437,20 +444,35 @@
       "empty": {
         "deadlines": "Nothing reaches its end of support within this horizon.",
         "gaps": "No missing data.",
-        "projects": "No deadline matches this filter."
+        "filtered": "No deadline matches this filter."
       },
-      "projectActions": {
-        "attach": "Attach a project",
+      "actions": {
+        "attach": "Attach a project, a request or a task",
         "attachThis": "Attach",
         "attachNamed": "Attach {{name}} to this deadline",
         "detach": "Detach {{name}}",
-        "create": "Create the project \"{{name}}\"",
+        "createTitle": "Create \"{{name}}\"",
+        "create": {
+          "task": "New task",
+          "request": "New request",
+          "project": "New project"
+        },
         "newName": "End of support: {{name}}",
-        "search": "Search projects",
-        "attachFailed": "The project could not be attached.",
-        "detachFailed": "The project could not be detached.",
-        "createdNotAttached": "The project {{name}} was created but could not be attached."
-      }
+        "search": "Search by name or reference",
+        "attachFailed": "The link could not be made.",
+        "detachFailed": "The link could not be removed.",
+        "createdNotAttached": "{{name}} was created but could not be attached."
+      },
+      "actionCount": {
+        "project_one": "{{count}} project",
+        "project_other": "{{count}} projects",
+        "request_one": "{{count}} request",
+        "request_other": "{{count}} requests",
+        "task_one": "{{count}} task",
+        "task_other": "{{count}} tasks"
+      },
+      "hiddenCount_one": "{{count}} item you do not have access to",
+      "hiddenCount_other": "{{count}} items you do not have access to"
     },
     "vulnerabilities": {
       "title": "Vulnerabilities",

@@ -418,13 +418,25 @@ families filter, group, sort and page them in memory; `support_deadlines` keeps
 stays in the item's `id`). There is no record detail: read the subject's own
 family by `subject`.
 
-`projects` names the open projects a person attached to the deadline;
-`project_state` and `project_count` read them alone. `other_projects` names the
-other open projects linked to the subject or its servers, which do not count.
-The four are null for a caller who does not read every project.
-`update_end_of_support_projects` attaches or detaches one project under approval,
-through `DeadlineProjectLinksService` (the page's write), with the rights of the
-page: member on the subject's module and the read of every project.
+`actions` lists the open projects, requests and tasks a person attached to the
+deadline (ten at most: `type`, `reference`, `name`, `status`, `end`). A task
+converted into a request and a request converted into projects are replaced by
+what they became, and `from_type` and `from_reference` name the one attached.
+`action_state` (none, requested, late, planned, hidden) and `action_count` read
+them alone; `other_actions` names the other open projects and requests linked to
+the subject or its servers, which do not count. `resolveAiActionReach` gives the
+families the caller reads whole (not one for a Business Contributor):
+`action_types_read` lists them, and `action_types_note` says what is missing. An
+action the caller may not read, a task of a confidential incident included, is
+counted in `hidden_action_count`, never named; without any of the three families
+the five fields are null.
+
+`update_end_of_support_actions` attaches or detaches one project, request or task
+under approval, through `DeadlineActionLinksService` (the page's write), with the
+rights of the page: member on the subject's module and the read of every record
+of the item's family. `item` takes a reference, a UUID or an exact name, with
+`item_type` when the name fits several. A closed item is refused, and a converted
+one with what it became.
 
 On applications (right `applications`), `version` (text), `go_live_date`,
 `end_of_support_date` and `retired_date` (dates, blank, ranges) filter and sort;

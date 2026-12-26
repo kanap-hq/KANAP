@@ -10,7 +10,7 @@ import { WEEKLY_ENTITIES } from '../../portfolio/services/portfolio-weekly-repor
 import type { SkillsMatrixOrientation } from '../../portfolio/shared/skillsMatrix';
 import type { MetricKey } from '../../spend/reports/shared/reportAggregates';
 import type { CostPerFteView } from '../../spend/reports/shared/reportTables';
-import { PROJECT_FILTER_STATES } from '../../technologies/reports/deadline-projects';
+import { ACTION_FILTER_STATES } from '../../technologies/reports/deadline-actions';
 import { DEADLINE_TYPES } from '../../technologies/reports/end-of-support.service';
 import { CONSOLIDATION_STATUSES } from '../../accounts/consolidation';
 import { SUMMARY_COLUMNS } from '../../spend/spend-summary.builder';
@@ -718,7 +718,7 @@ const CLOSED_LISTS: Declared = {
   // The IT reports.
   list: ['deadlines', 'gaps'],
   type: DEADLINE_TYPES,
-  project: PROJECT_FILTER_STATES,
+  handling: ACTION_FILTER_STATES,
   horizon_months: null,
   related_object_type: ['spend_item', 'capex_item', 'contract', 'project', 'incident'],
   // The list filters of a page's own query, read in the file of its export route: a line, a cost

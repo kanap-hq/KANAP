@@ -1,6 +1,6 @@
 import { DEFAULT_HORIZON, HORIZONS } from '../../../technologies/reports/end-of-support.service';
-import { PROJECT_STATES } from '../../../technologies/reports/deadline-projects';
-import { APPLICATIONS_UNREAD_NOTE, PROJECTS_UNREAD_NOTE } from '../ai-support.query';
+import { ACTION_STATES } from '../../../technologies/reports/deadline-actions';
+import { ACTIONS_UNREAD_NOTE, APPLICATIONS_UNREAD_NOTE } from '../ai-support.query';
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 
 /**
@@ -157,38 +157,46 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       groupable: false,
       blankable: true,
     },
-    project_state: {
-      ai: 'project_state',
-      grid: 'project_state',
+    action_state: {
+      ai: 'action_state',
+      grid: 'action_state',
       type: 'set',
-      description: 'The open projects (neither done nor cancelled) a person attached to this deadline: none (no open project attached), late (at least one attached open project has a planned end after the date; never on a date already passed), linked (any other). A project merely linked to the subject does not count: see `other_projects`. '
-        + PROJECTS_UNREAD_NOTE,
-      values: [...PROJECT_STATES],
+      description: 'What deals with this deadline, from the open projects, requests and tasks a person attached to it: none (nothing open), requested (a request, not converted into a project yet), late (one of them ends after the date; never on a date already passed), planned (a project or a task, in time as far as its dates say), hidden (only what you may not read). What is merely linked to the subject does not count: see `other_actions`. '
+        + ACTIONS_UNREAD_NOTE,
+      values: [...ACTION_STATES],
       discoverable: true,
       sortable: false,
       groupable: true,
     },
-    projects: {
-      ai: 'projects',
-      grid: 'projects',
+    actions: {
+      ai: 'actions',
+      grid: 'actions',
       type: 'text',
-      description: 'References and names of the open projects attached to the deadline, at most ten then "and N other projects". Filtering: a reference (PRJ-n) compares exactly, any other value matches the name. Read a project\'s status and planned end on the family projects. Null when there is none, or when `projects_visible` is false, which is not "none".',
+      description: 'The open projects, requests and tasks that deal with the deadline, at most ten, the first to end first: `type`, `reference`, `name`, `status`, `end` (planned end of a project, target delivery date of a request, due date of a task). A task converted into a request, or a request converted into projects, is replaced here by what it became, with nothing to attach again: `from_type` and `from_reference` then name the one attached (reference null: you may not read it). Filtering: a reference (PRJ-n, REQ-n, T-n) compares exactly, any other value matches the name. Null when there is none, when you may not read them (`hidden_action_count`), or with `action_count` null: the last two are not "none".',
       sortable: false,
       groupable: false,
     },
-    project_count: {
-      ai: 'project_count',
-      grid: 'project_count',
+    action_count: {
+      ai: 'action_count',
+      grid: 'action_count',
       type: 'number',
-      description: 'Number of open projects attached to the deadline. Null when the caller does not read every project, which is not "none".',
+      description: 'Number of `actions`. Null when you read no family of them whole, which is not "none".',
       sortable: false,
       groupable: false,
     },
-    other_projects: {
-      ai: 'other_projects',
-      grid: 'other_projects',
+    hidden_action_count: {
+      ai: 'hidden_action_count',
+      grid: 'hidden_action_count',
+      type: 'number',
+      description: 'Number of attached projects, requests and tasks you may not read: they are not in `actions` nor in `action_count`. Above 0, say that something you cannot read is attached, never "none". Null when you read no family of them whole.',
+      sortable: false,
+      groupable: false,
+    },
+    other_actions: {
+      ai: 'other_actions',
+      grid: 'other_actions',
       type: 'text',
-      description: 'References and names of the other open projects: linked to the subject, or for a technology or an operating system to the servers it reaches, and not attached to this deadline. They do not count in `project_state`, and nothing recorded says that they deal with the deadline: say so, never present one as its project. At most ten then "and N other projects". Filtering: a reference (PRJ-n) compares exactly, any other value matches the name. Null when there is none, or when `projects_visible` is false, which is not "none".',
+      description: 'References and names of the other open projects and requests: linked to the subject, or for a technology or an operating system to the servers it reaches, and not attached to this deadline. They do not count in `action_state`, and nothing recorded says that they deal with the deadline: say so, never present one as its project or its request. At most ten then "and N other actions". Filtering: a reference (PRJ-n, REQ-n) compares exactly, any other value matches the name. Null when there is none, or with `action_count` null, which is not "none".',
       sortable: false,
       groupable: false,
     },
@@ -212,7 +220,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       subject_type: { expression: 'subject_type' },
       state: { expression: 'state' },
       end_of_support_year: { expression: 'end_of_support_year' },
-      project_state: { expression: 'project_state' },
+      action_state: { expression: 'action_state' },
     },
     metricFields: {
       date: { expression: 'date', type: 'date' },

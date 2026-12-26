@@ -369,8 +369,8 @@
         "horizon": "Horizonte",
         "months_one": "{{count}} mes",
         "months_other": "{{count}} meses",
-        "project": "Proyecto",
-        "allProjects": "Todos"
+        "handling": "Gestionado por",
+        "allHandling": "Todos"
       },
       "types": {
         "technology": "Tecnología",
@@ -389,13 +389,13 @@
         "extended_support": "Soporte extendido",
         "upcoming": "Termina pronto"
       },
-      "projectStates": {
-        "none": "Sin proyecto",
+      "actionStates": {
+        "none": "Nada previsto",
+        "requested": "Solicitud en curso",
         "late": "Termina demasiado tarde",
-        "linked": "Proyecto asignado"
+        "planned": "Previsto",
+        "hidden": "No visible para usted"
       },
-      "projectCount_one": "{{count}} proyecto",
-      "projectCount_other": "{{count}} proyectos",
       "extendedUntil": "hasta el {{date}}",
       "milestones": {
         "end_of_life": "Fin de vida",
@@ -407,7 +407,7 @@
         "version": "Versión",
         "date": "Fecha de fin",
         "state": "Estado",
-        "project": "Proyecto",
+        "handling": "Gestionado por",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "missing": "Dato que falta",
@@ -417,12 +417,19 @@
       "detail": {
         "servers": "Servidores",
         "applications": "Aplicaciones",
-        "projects": "Proyectos asignados",
-        "projectServers_one": "{{linked}} de {{count}} servidor",
-        "projectServers_other": "{{linked}} de {{count}} servidores",
+        "actions": "Gestionado por",
+        "linkedServers_one": "{{linked}} de {{count}} servidor",
+        "linkedServers_other": "{{linked}} de {{count}} servidores",
         "plannedEnd": "Fin planificado {{date}}",
         "noPlannedEnd": "Sin fin planificado",
-        "otherProjects": "Otros proyectos vinculados"
+        "otherActions": "Otros proyectos y solicitudes vinculados",
+        "from": "Procede de {{reference}}",
+        "fromRequest": "Procede de una solicitud",
+        "fromTask": "Procede de una tarea",
+        "due": "Vence el {{date}}",
+        "noDue": "Sin fecha de vencimiento",
+        "target": "Deseado para el {{date}}",
+        "noTarget": "Sin fecha deseada"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -437,20 +444,35 @@
       "empty": {
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
         "gaps": "No faltan datos.",
-        "projects": "Ningún vencimiento coincide con este filtro."
+        "filtered": "Ningún vencimiento coincide con este filtro."
       },
-      "projectActions": {
-        "attach": "Asignar un proyecto",
+      "actions": {
+        "attach": "Asignar un proyecto, una solicitud o una tarea",
         "attachThis": "Asignar",
         "attachNamed": "Asignar {{name}} a este vencimiento",
         "detach": "Quitar {{name}}",
-        "create": "Crear el proyecto «{{name}}»",
+        "createTitle": "Crear «{{name}}»",
+        "create": {
+          "task": "Nueva tarea",
+          "request": "Nueva solicitud",
+          "project": "Nuevo proyecto"
+        },
         "newName": "Fin de soporte: {{name}}",
-        "search": "Buscar proyectos",
-        "attachFailed": "No se ha podido asignar el proyecto.",
-        "detachFailed": "No se ha podido quitar el proyecto.",
-        "createdNotAttached": "El proyecto {{name}} se ha creado, pero no se ha podido asignar."
-      }
+        "search": "Buscar por nombre o referencia",
+        "attachFailed": "No se ha podido asignar.",
+        "detachFailed": "No se ha podido quitar.",
+        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar."
+      },
+      "actionCount": {
+        "project_one": "{{count}} proyecto",
+        "project_other": "{{count}} proyectos",
+        "request_one": "{{count}} solicitud",
+        "request_other": "{{count}} solicitudes",
+        "task_one": "{{count}} tarea",
+        "task_other": "{{count}} tareas"
+      },
+      "hiddenCount_one": "{{count}} elemento al que no tiene acceso",
+      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso"
     },
     "vulnerabilities": {
       "title": "Vulnerabilidades",

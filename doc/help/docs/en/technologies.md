@@ -401,7 +401,7 @@ A large file takes some time to load, and holds the links of its technologies un
 - **Applications**: the **Technologies** section at the top of the Operations tab lists what an application depends on. See [Applications](applications.md#operations).
 - **Assets**: the **Technologies** section of an asset's Operations tab lists what the server carries, its operating system first. See [Assets](assets.md#operations).
 - **Contracts**, **budget lines** and **incidents**: a **Technologies** field in their Relations tab, for users who can read the infrastructure.
-- **End of support** report: the versions that reach their end of support, operating systems included, what they touch and the projects that deal with them. See [End of support](end-of-support.md).
+- **End of support** report: the versions that reach their end of support, operating systems included, what they touch, and the projects, requests and tasks that deal with them. See [End of support](end-of-support.md).
 - **Vulnerabilities**: the known vulnerabilities of the versions in use, and the servers and applications they reach. See [Vulnerabilities](vulnerabilities.md).
 - **Administration zones**: the directory services with their zone, and the servers that carry a directory technology outside the most sensitive zone. See [Administration zones](administration-view.md).
 - **Contacts**: the **Used by** section of a contact lists the technologies it supports. See [Contacts](contacts.md#where-contacts-are-used).

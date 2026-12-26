@@ -188,7 +188,7 @@ import { UpdateTechnologyVersionsAiMutationOperation } from './mutation/operatio
 import { UpdateTechnologyPeopleAiMutationOperation } from './mutation/operations/update-technology-people.ai-mutation-operation';
 import { UpdateTechnologyWebLinksAiMutationOperation } from './mutation/operations/update-technology-web-links.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
-import { UpdateEndOfSupportProjectsAiMutationOperation } from './mutation/operations/update-end-of-support-projects.ai-mutation-operation';
+import { UpdateEndOfSupportActionsAiMutationOperation } from './mutation/operations/update-end-of-support-actions.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from './mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from './mutation/operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceJobsAiMutationOperation } from './mutation/operations/change-interface-jobs.ai-mutation-operation';
@@ -369,7 +369,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     UpdateTechnologyPeopleAiMutationOperation,
     UpdateTechnologyWebLinksAiMutationOperation,
     SetTechnologyVulnerabilityAlertsAiMutationOperation,
-    UpdateEndOfSupportProjectsAiMutationOperation,
+    UpdateEndOfSupportActionsAiMutationOperation,
     ChangeVulnerabilityStateAiMutationOperation,
     ChangeInterfaceInstancesAiMutationOperation,
     ChangeInterfaceJobsAiMutationOperation,

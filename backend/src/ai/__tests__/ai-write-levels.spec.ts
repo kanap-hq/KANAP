@@ -147,7 +147,7 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   },
   // The routes of the report's page open at the report's read; the service then asks the right that
   // edits the subject, the one of the Relations tab, whose link it also writes.
-  update_end_of_support_projects: {
+  update_end_of_support_actions: {
     technologies: { resource: 'infrastructure', level: 'member', route: [TechnologiesController, 'linkRelation'] },
     applications: { resource: 'applications', level: 'member', route: [ApplicationsController, 'linkRelation'] },
     assets: { resource: 'infrastructure', level: 'member', route: [AssetsController, 'linkRelation'] },

@@ -8,9 +8,10 @@ import { versionInUseSql, versionSupportSql } from '../../technologies/reports/v
 import { countingRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { withoutIdentifierSql } from '../../vulnerabilities/vulnerability-search-state';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
+import type { ActionReach } from '../../technologies/reports/deadline-actions';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
-import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
+import { resolveAiIncidentViewer, resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
  * The technologies as the assistant and the MCP server read them (`query_entities`,
@@ -183,15 +184,21 @@ export async function resolveAiApplicationsReach(
 }
 
 /**
- * Whether the caller reads every project, as the End of support report asks: neither without the
- * read of projects, nor for a Business Contributor, whose missing projects would read as "none".
+ * The families of actions the caller reads whole, as the End of support report asks (`actionReach` of
+ * its controller): not one without its read, nor for a Business Contributor, whose missing records
+ * would read as "none". The viewer keeps the tasks of a confidential incident from who may not read it.
  */
-export async function readsEveryAiProject(
+export async function resolveAiActionReach(
   context: AiExecutionContextWithManager,
   policy?: { canReadEntityType(context: AiExecutionContextWithManager, entityType: AiSearchEntityType | AiContextEntityType, manager: EntityManager): Promise<boolean> },
-): Promise<boolean> {
-  if (!policy || !(await policy.canReadEntityType(context, 'projects', context.manager))) return false;
-  return !(await resolveAiParticipationAccessScope(context, 'projects'));
+): Promise<ActionReach> {
+  const reads = async (family: 'projects' | 'requests' | 'tasks') => !!policy
+    && (await policy.canReadEntityType(context, family, context.manager))
+    && !(await resolveAiParticipationAccessScope(context, family));
+  return {
+    reads: { project: await reads('projects'), request: await reads('requests'), task: await reads('tasks') },
+    viewer: await resolveAiIncidentViewer(context),
+  };
 }
 
 /** Set columns (registry `grid`), compared without case where `ci`. */

@@ -32,11 +32,11 @@ function testReportRoutes() {
   assert.deepEqual(
     report.map((r) => `${RequestMethod[r.method]} ${r.path}`).sort(),
     [
-      'DELETE /technologies/reports/end-of-support/:key/projects/:projectId',
+      'DELETE /technologies/reports/end-of-support/:key/actions/:type/:id',
       'GET /technologies/reports/end-of-support',
       'GET /technologies/reports/end-of-support/export',
       'GET /technologies/reports/end-of-support/gaps',
-      'POST /technologies/reports/end-of-support/:key/projects',
+      'POST /technologies/reports/end-of-support/:key/actions',
     ],
   );
   const technologyRoutes = routesOf(TechnologiesController);

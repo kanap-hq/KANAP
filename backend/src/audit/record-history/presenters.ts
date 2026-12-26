@@ -247,7 +247,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   cost_baseline: 'cost_baseline',
   interface_instance: 'interface_instance',
   interface_job: 'interface_job',
-  end_of_support_project: 'end_of_support_project',
+  end_of_support_action: 'end_of_support_action',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -2037,17 +2037,19 @@ function processLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChang
 }
 
 /**
- * A project attached to a deadline of the End of support report, or detached. On the item's page the
- * event names the project; on the project's page, the item. The entry's title says which version, or
- * which date of the hardware (its code, worded by the screen).
+ * A project, a request or a task attached to a deadline of the End of support report, or detached.
+ * On the item's page the event names that record; on the record's page, the item. The entry's title
+ * says which version, or which date of the hardware (its code, worded by the screen).
  */
-function deadlineProjectChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+function deadlineActionChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const added = isPlainObject(row.after_json);
   const payload = added ? row.after_json as Record<string, unknown> : isPlainObject(row.before_json) ? row.before_json : null;
   if (!payload) return [];
-  const [family, id] = ctx.entry.table !== 'portfolio_projects' ? ['project', payload.project_id] as const
-    : payload.technology_id ? ['technology', payload.technology_id] as const
-      : payload.application_id ? ['application', payload.application_id] as const : ['asset', payload.asset_id] as const;
+  const present = (families: readonly ('project' | 'request' | 'task' | 'technology' | 'application' | 'asset')[]) => families.find((family) => payload[`${family}_id`]);
+  const onAction = ['portfolio_projects', 'portfolio_requests', 'tasks'].includes(ctx.entry.table);
+  const family = present(onAction ? ['technology', 'application', 'asset'] : ['project', 'request', 'task']);
+  if (!family) return [];
+  const id = payload[`${family}_id`];
   const named = referenceValue(ctx, family, id) ?? { hidden: true as const, kind: family };
   return [added ? { field: family, event: 'added', after: named } : { field: family, event: 'removed', before: named }];
 }
@@ -2646,8 +2648,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return costItemChanges(row, ctx);
     case 'cost_baseline':
       return costBaselineChanges(row);
-    case 'end_of_support_project':
-      return deadlineProjectChanges(row, ctx);
+    case 'end_of_support_action':
+      return deadlineActionChanges(row, ctx);
     default:
       return [];
   }
@@ -2833,8 +2835,9 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
     }
     case 'cost_item':
       return labelOf(row, ['label']);
-    case 'end_of_support_project':
-      return labelOf(row, ['version', 'asset_milestone']);
+    case 'end_of_support_action':
+      // On the page of a project, a request or a task: a version says something of a technology the reader may not read.
+      return ctx.readable.technology ? labelOf(row, ['version', 'asset_milestone']) : labelOf(row, ['asset_milestone']);
     case 'phase':
     case 'milestone':
       // A creation or a removal names it in its event line; an update in its title.
