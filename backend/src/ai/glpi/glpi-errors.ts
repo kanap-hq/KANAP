@@ -25,6 +25,8 @@ export const GLPI_ERROR_CODES = [
   'glpi_inventory_off',
   'glpi_inventory_running',
   'glpi_inventory_interrupted',
+  'glpi_inventory_too_large',
+  'glpi_inventory_too_long',
   'glpi_inventory_failed',
 ] as const;
 

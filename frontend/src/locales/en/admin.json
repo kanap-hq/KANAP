@@ -28,7 +28,7 @@
       "retentionDuration": "Duration (days)"
     },
     "glpi": {
-      "description": "Configure GLPI credentials for this workspace so {{agent}} can import selected GLPI tickets as tasks after user confirmation.",
+      "description": "Connect GLPI so {{agent}} can import the tickets you confirm as tasks, and to read the software inventory of your servers.",
       "fields": {
         "appToken": "App token",
         "enabled": "Enable GLPI ticket import",
@@ -419,6 +419,7 @@
       "technologyServerLinks": "Servers and technologies",
       "users": "Users",
       "vulnerabilities": "Vulnerabilities",
+      "vulnerabilityUpdates": "Updates to make against vulnerabilities",
       "companyChargebackReport": "Company chargeback report",
       "globalChargebackReport": "Global chargeback report",
       "analyticsReport": "Analytics dimensions report",
@@ -1359,6 +1360,7 @@
       "message_name": "Message"
     },
     "history": {
+      "numberFilledBy": "{{name}}, filled by an import ({{source}})",
       "empty": "No history yet",
       "error": "The history could not be loaded",
       "loadMore": "Load more",
@@ -3739,7 +3741,7 @@
     "secretAddressChanged": "The address changed: enter it again.",
     "removeConnection": {
       "title": "Remove the {{name}} connection?",
-      "glpi": "Its address and saved tokens are deleted, and tickets can no longer be imported. Tickets already imported stay.",
+      "glpi": "Its address and saved tokens are deleted, tickets can no longer be imported and the inventory is no longer read. Imported tickets stay, and so do the records and versions already written.",
       "prtg": "Its address and saved key are deleted. Monitoring agents can no longer read PRTG.",
       "netbox": "Its address and saved token are deleted, and the automatic synchronisation stops. What was already synchronised stays."
     },

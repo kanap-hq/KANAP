@@ -281,6 +281,14 @@ describe('history lines', () => {
     expect(historyLines(item({ kind: 'vulnerability', label: 'CVE-2026-1234' }, [
       { field: 'vulnerability_state', before: 'to_review', after: 'handled' },
     ]), context)).toEqual([{ label: 'State', before: 'To review', after: 'Handled' }]);
+    // Put back to review by the matching: the versions that did it.
+    expect(historyLines(item({ kind: 'vulnerability', label: 'CVE-2026-1234' }, [
+      { field: 'vulnerability_state', before: 'handled', after: 'to_review' },
+      { field: 'newly_concerned_versions', after: ['13.2.3', '13.2.4'] },
+    ]), context)).toEqual([
+      { label: 'State', before: 'Handled', after: 'To review' },
+      { label: 'Newly concerned versions', after: '13.2.3, 13.2.4' },
+    ]);
     expect(historyLines(item({ kind: 'technology_version', label: '2.1' }, [
       { field: 'standard_support_end', before: '2027-06-30', after: '2028-06-30' },
     ]), context)).toEqual([{ label: 'Standard support end', before: '30 Jun 27', after: '30 Jun 28' }]);
@@ -290,6 +298,8 @@ describe('history lines', () => {
     const on = { kind: 'asset', id: ID, label: 'srv-db-01', reference: 'AST-12' };
     expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '13.2.7', after: '13.2.9', on }]), context))
       .toEqual([{ label: 'Exact version, srv-db-01 (AST-12)', before: '13.2.7', after: '13.2.9' }]);
+    expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: null, after: '13.2.9', on, filled_by: 'glpi' }]), context))
+      .toEqual([{ label: 'Exact version, srv-db-01 (AST-12), filled by an import (GLPI)', before: '—', after: '13.2.9' }]);
     expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '10.10', after: null, on: { hidden: true, kind: 'application' } }]), context))
       .toEqual([{ label: 'Exact version, an application', before: '10.10', after: '—' }]);
   });

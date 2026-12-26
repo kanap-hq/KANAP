@@ -43,7 +43,7 @@ Das Info-Symbol neben einem Feld sagt, wo Sie seinen Wert finden.
 
 **Testen** führt mit den Werten auf der Karte, gespeichert oder nicht, einen reinen Leseaufruf aus, sobald Adresse und Token eingetragen sind. Die Statuszeile oben rechts auf der Karte nennt das Ergebnis: „Letzter Test erfolgreich am …“ mit der gefundenen Netbox-Version oder den Grund des Fehlschlags. Führen Sie den Test nach jeder Änderung der Adresse oder des Tokens aus. Ein Test der gespeicherten Werte bleibt erhalten und erscheint wieder, wenn Sie zur Seite zurückkehren, mit der Version oder dem Grund; ein Test nicht gespeicherter Werte bleibt sichtbar, bis Sie die Seite verlassen. Ohne Test zeigt die Statuszeile **Gespeichert, noch nicht getestet** oder **Nie getestet**, und **Änderungen nicht gespeichert**, solange die Karte Änderungen enthält. **Speichern** ist verfügbar, sobald sich etwas geändert hat. Sind die Einstellungen gespeichert, bietet die Karte den Link **Synchronisierung einrichten** an, der Sie zum Tab **Netbox** unter **IT-Landschaft > Einstellungen** führt.
 
-**Die Verbindung entfernen.** Leeren Sie die Adresse, speichern Sie und bestätigen Sie. Kadratis löscht die Adresse und das Token, schaltet die Verbindung und die automatische Synchronisierung aus und schreibt einen Eintrag ins Audit-Protokoll. Importierte Assets bleiben mit ihrer Verknüpfung zu Netbox erhalten, ebenso Ihre Zuordnungen. Eine neue Verbindung beginnt wieder mit einer Synchronisierung, die Sie selbst anwenden, bevor der stündliche Lauf weitergeht.
+**Die Verbindung entfernen.** Leeren Sie die Adresse, speichern Sie und bestätigen Sie. Kadratis löscht die Adresse und das Token, schaltet die Verbindung und die automatische Synchronisierung aus und schreibt einen Eintrag ins Audit-Protokoll. Importierte Assets bleiben mit ihrer Verknüpfung zu Netbox erhalten, ebenso Ihre Zuordnungen, außer denen der Cluster. Bei einer neuen Verbindung ordnen Sie die Cluster erneut zu, und sie beginnt wieder mit einer Synchronisierung, die Sie selbst anwenden, bevor der stündliche Lauf weitergeht.
 
 ---
 
@@ -112,10 +112,9 @@ Die Objekte sind auf vier Listen verteilt.
 
 - **Anzulegen**: Objekte ohne Gegenstück in Ihrem Arbeitsbereich.
 - **Zu aktualisieren**: Objekte, die einem vorhandenen Asset zugeordnet sind und davon abweichen. Jedes listet die Felder auf, die sich ändern, als `vorher → nachher`.
-- **Von Ihnen geklärt**: Objekte, die Sie weglassen möchten. **Anwenden** hält diese Wahl fest.
 - **Nicht mehr in Netbox**: Assets, deren Objekt gerade verschwunden ist. **Anwenden** vermerkt es, danach entscheiden Sie, was mit dem Asset geschieht.
 
-**Aussortiert** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert. Klicken Sie auf einen Grund, um die ersten Namen zu sehen. **Verknüpft** listet die Objekte auf, die bereits mit einem Asset verbunden sind.
+**Aussortiert** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert. Klicken Sie auf einen Grund, um die ersten Namen zu sehen. Was Sie gerade aussortiert haben, steht unter **Von Ihnen ignoriert**, in **Beim nächsten Anwenden ausgelassen**, und **Anwenden** hält diese Wahl fest. **Verknüpft** listet die Objekte auf, die bereits mit einem Asset verbunden sind.
 
 ### Die Listen vor dem Anwenden korrigieren
 
@@ -123,12 +122,12 @@ Kadratis erkennt ein Asset an seiner Seriennummer, seinem Hostnamen oder seinem 
 
 - **Annehmen**: übernimmt das vorgeschlagene Asset, wenn es nur eines gibt.
 - **Etwas anderes wählen**: Suchen Sie das richtige Asset oder wählen Sie **Neues Asset**. Ein verknüpftes Objekt wandert zu **Zu aktualisieren** und zeigt, was Netbox an diesem Asset ändert.
-- **Aussortieren**: Das Objekt bleibt bei dieser und den nächsten Synchronisierungen außen vor. Kein Asset wird verändert. Nach dem **Anwenden** steht es unter **Aussortiert**, Grund **Von Ihnen ignoriert**.
+- **Aussortieren**: Das Objekt bleibt bei dieser und den nächsten Synchronisierungen außen vor. Kein Asset wird verändert. Es verlässt **Bereit** sofort und steht dann unter **Aussortiert**, Grund **Von Ihnen ignoriert**.
 - **Aufheben**: nimmt Ihre Entscheidung zurück.
 
 Wählen Sie mehrere Zeilen aus, um sie zusammen anzunehmen oder auszusortieren. Die Tasten und **Rückgängig** sind dieselben wie bei der Software: siehe [Entscheiden](inventory-import.md#entscheiden). Ein Objekt, das ein früherer Lauf bereits verknüpft hat, hat keine Schaltfläche: Es ist geklärt, und die Zeile zeigt nur, was sich ändert.
 
-Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Wenn Sie den Tab schließen, gehen sie verloren. Einmal angewendet, bleiben sie bestehen: Die automatische Synchronisierung folgt den Verknüpfungen, die Sie gesetzt haben.
+Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Der Browser warnt Sie, bevor Sie den Tab schließen oder neu laden, denn dabei gehen sie verloren. Einmal angewendet, bleiben sie bestehen: Die automatische Synchronisierung folgt den Verknüpfungen, die Sie gesetzt haben.
 
 ### Anwenden
 
@@ -181,6 +180,8 @@ Zwei weitere Regeln halten das Ergebnis sauber:
 | Unterstandort | |
 
 Bei einem Asset, das mit Netbox verknüpft ist, ist ein verwaltetes Feld mit **Wird von Netbox verwaltet** gekennzeichnet und kann nicht bearbeitet werden. Ändern Sie es in Netbox, und der nächste Lauf übernimmt es. Alles Übrige am Asset bleibt wie gewohnt bearbeitbar.
+
+**Wenn auch das Inventar von GLPI gelesen wird, kommt das Betriebssystem aus GLPI.** Netbox behält die anderen Felder und liefert das Betriebssystem wieder, wenn GLPI den Server nicht mehr sieht. Siehe [GLPI und Netbox zusammen](inventory-import.md#glpi-und-netbox-zusammen).
 
 **Gesperrt werden nur die Felder, die Netbox für dieses Objekt tatsächlich füllt.** Netbox kennt keine Domäne, ein Gerät hat oft keine Plattform und manchmal keine primäre Adresse. Diese Felder bleiben Ihnen zum Ausfüllen, und da eine Synchronisierung nie einen leeren Wert schreibt, wird das, was Sie dort eintragen, nie überschrieben. Die Asset-Seite sagt es in einer Zeile: „Netbox füllt die Felder, die es liefert. Die übrigen können Sie selbst ausfüllen.“
 
@@ -241,7 +242,7 @@ Eine Synchronisierung setzt ein Asset nie auf **Außer Betrieb**. Geräte außer
 
 ## Automatische Synchronisierung
 
-Aktivieren Sie **Automatische Synchronisierung** auf der Integrationskarte, und Kadratis führt denselben Lauf stündlich aus und wendet die Änderungen ohne Vorschau an. Der Schalter gilt pro Mandant, und nur Mandanten, die ihn aktiviert haben, werden angefahren. Der stündliche Lauf übernimmt nie den ersten Import: Er startet, sobald Sie selbst eine Synchronisierung angewendet haben und diese fehlerfrei beendet wurde. Bis dahin kann der Schalter eingeschaltet sein, ohne dass etwas läuft. Eine Adresse, die auf einen anderen Netbox-Server führt, gilt als neuer erster Import. Dasselbe gilt, solange eine Prüfung nicht abgeschlossen ist: Solange Objekte auf ihren Stapel warten, bleibt der stündliche Lauf ausgesetzt, denn er würde importieren, was niemand gelesen hat. Er läuft wieder, sobald eine von Ihnen angewendete Synchronisierung nichts mehr warten lässt.
+Aktivieren Sie **Automatische Synchronisierung** auf der Integrationskarte, und Kadratis führt denselben Lauf stündlich aus und wendet die Änderungen ohne Vorschau an. Der Schalter gilt pro Mandant, und nur Mandanten, die ihn aktiviert haben, werden angefahren. Der stündliche Lauf übernimmt nie den ersten Import: Er startet, sobald Sie selbst eine Synchronisierung angewendet haben und diese fehlerfrei beendet wurde. Bis dahin kann der Schalter eingeschaltet sein, ohne dass etwas läuft. Eine Adresse, die auf einen anderen Netbox-Server führt, gilt als neuer erster Import. Jedes Asset wird an seiner Seriennummer erkannt, oder an seinem Namen, wenn es keine hat. Die anderen durchlaufen die Prüfung erneut, und Sie ordnen die Cluster erneut zu. Der stündliche Lauf bleibt auch ausgesetzt, solange eine Prüfung nicht abgeschlossen ist und Objekte auf ihren Stapel warten, denn er würde importieren, was niemand gelesen hat. Er läuft wieder, sobald eine von Ihnen angewendete Synchronisierung nichts mehr warten lässt.
 
 Objekte, die eine Entscheidung brauchen, werden nie automatisch aufgelöst. Sie sammeln sich unter **Zu entscheiden** und warten auf Sie.
 

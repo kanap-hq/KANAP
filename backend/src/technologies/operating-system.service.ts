@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { clustersWithMembers, osClusterWithMembersRefusal } from '../assets/asset-rules';
 import { allocateItemNumbers } from '../common/item-number.service';
-import { linkProvenance, provenanceParams, type LinkSource } from '../common/link-provenance';
+import { linkProvenance, numberFromInventory, provenanceParams, type LinkSource } from '../common/link-provenance';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveHostingType } from './hosting-type';
 import { TechnologyCatalogService, type CatalogProduct, type CatalogVersion } from './catalog/technology-catalog.service';
@@ -235,6 +235,19 @@ export class OperatingSystemService {
     return (await this.find(mg, tenantId, label, opts))?.preview ?? null;
   }
 
+  /**
+   * Whether two labels name one system: the same text, or the same branch of the shipped catalog, whatever
+   * versions the technology has (`Ubuntu 22.04` typed by hand beside the catalog's `Ubuntu 22.04 LTS`).
+   */
+  sameBranch(one: string, other: string): boolean {
+    const [a, b] = [one, other].map((label) => label.trim().replace(/\s+/g, ' '));
+    if (a.toLowerCase() === b.toLowerCase()) return true;
+    const [first, second] = [this.prefixProduct(a), this.prefixProduct(b)];
+    if (!first?.remainder || !second?.remainder || first.product.key !== second.product.key) return false;
+    const [found, also] = [first, second].map(({ remainder }) => matchVersionLabel(first.product.versions, remainder!));
+    return found.kind !== 'none' && also.kind !== 'none' && found.row === also.row;
+  }
+
   /** The version the label finds, as an exact number is compared with it (`ofAnotherVersion`); null when it names none. */
   async versionFound(mg: EntityManager, tenantId: string, label: string, opts: { exactVersion?: boolean } = {}): Promise<VersionPrefixes | null> {
     return (await this.find(mg, tenantId, label, opts))?.version ?? null;
@@ -354,7 +367,8 @@ export class OperatingSystemService {
       && marked.technology_id === resolved.technology_id
       && marked.technology_version_id === versionId
       && marked.source === provenance.source
-      && marked.source_ref === provenance.source_ref
+      // An exact number an inventory filled stays its own as long as nobody writes another one.
+      && (marked.source_ref === provenance.source_ref || (!provenance.source_ref && numberFromInventory(marked)))
       && (given === undefined || given === marked.installed_version)
     ) {
       return { ok: true, link_id: marked.id, changed: false };

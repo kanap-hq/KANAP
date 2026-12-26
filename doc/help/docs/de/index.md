@@ -141,7 +141,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [KI-Modelle](ai-models.md): Die von Ihrer Organisation genutzten KI-Modelle mit ihren Preisen registrieren und den Standard festlegen
 - [Kad-Einstellungen](ai-settings.md): Das von Kad genutzte Modell wählen, dazu Chat-Funktionen, Aufbewahrung und MCP-Schlüssel
 - [Nutzung & Kosten](ai-usage.md): KI-Nutzung und reale Kosten über Chat und Agenten hinweg, pro Agent und pro Modell
-- [Integrationen](integrations.md): GLPI für Ticketimport und für Agenten verbinden
+- [Integrationen](integrations.md): GLPI für Ticketimport, für Agenten und für das Software-Inventar verbinden
 - [Geplante Aufgaben](scheduled-tasks.md): Wiederkehrende Hintergrundjobs prüfen und verwalten
 - [Alle Einstellungen](all-settings.md): Jede Einstellungsseite, die Sie öffnen können, auf einem Bildschirm
 - [Wo welche Einstellung liegt](settings-map.md): Jede Einstellungsseite nach Ebene, mit ihren Einstellungen und dem Recht, das zum Ändern nötig ist

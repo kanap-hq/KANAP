@@ -2,9 +2,9 @@
 
 L'import de l'inventaire apporte dans vos fiches les logiciels de vos serveurs, avec leurs versions exactes. Vos vulnérabilités sont alors comparées à ce qui tourne vraiment sur chaque serveur : une faille déjà corrigée sur un serveur n'y compte plus.
 
-Vous chargez ce qu'un inventaire a vu. Kadratis reconnaît seul la plupart des logiciels et vous interroge sur le reste. Chaque question vient une seule fois : votre réponse est gardée pour les prochains imports et les prochaines versions.
+L'inventaire vient d'un fichier, de GLPI ou de Netbox. Kadratis reconnaît seul la plupart des logiciels et vous interroge sur le reste. Chaque question vient une seule fois : votre réponse est gardée pour les prochains imports et les prochaines versions.
 
-Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Seule exception : **Retirer**, sur un objet Netbox.
+Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Il y a deux exceptions : **Retirer**, sur un objet Netbox, et la mise à jour automatique de GLPI ou de Netbox, une fois que vous l'avez activée.
 
 ## Où le trouver
 
@@ -29,7 +29,7 @@ Quand GLPI ou Netbox est connecté, un choix en haut de la page permet de passer
 3. Déposez votre fichier dans la fenêtre. **Vérification préalable** le lit et dit ce qu'elle trouve, sans rien charger.
 4. Chargez-le. Les listes de la page se remplissent.
 
-Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte une erreur, rien n'est chargé et la fenêtre indique la ligne.
+Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte une erreur, rien n'est chargé et la fenêtre indique la ligne. Découpez un fichier plus gros en plusieurs, et laissez **Le fichier donne tous les serveurs** décoché pour chacun.
 
 ### Colonnes
 
@@ -43,11 +43,21 @@ Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte un
 | **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
 | **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
 | **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. Pour Linux, le build est le noyau qui tourne, tel que `uname -r` le donne. |
-| **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. |
+| **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. Un texte comme `latest` ou `installed` n'est pas un numéro de version : voir [Versions sans numéro](#versions-sans-numero). |
 | **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. Avec lui, et si le fichier contient tous les paquets du serveur, les [paquets Linux](vulnerabilities.md#linux-packages) sont examinés un par un. |
 | **Composant** | `système`, `intégrée` ou `mise à jour` pour une partie du système d'exploitation. Laissez la cellule vide pour un programme. |
 
-Les titres sont acceptés en anglais, en français, en allemand et en espagnol. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
+Les titres sont acceptés en anglais, en français, en allemand et en espagnol, avec ou sans majuscules, accents et espaces. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
+
+Vous pouvez charger l'export d'un autre outil tel quel. Seule sa colonne des noms de serveurs doit s'intituler **Serveur**. Les colonnes que Kadratis ne connaît pas sont laissées de côté, et la vérification les nomme. Quand deux colonnes ont le même titre, la première est lue.
+
+### Versions sans numéro
+
+Un outil écrit parfois un mot comme `latest` ou `installed` à la place d'un numéro. Kadratis ne crée pas de version pour cela, et la ligne le dit avant **Appliquer** : « latest : pas un numéro de version, ignoré ». `n/a`, `unknown`, `none` et les mots de ce genre comptent comme une cellule vide, et la ligne n'indique aucune version.
+
+Dans les deux cas, la version et le numéro exact déjà présents sur la fiche restent. Un serveur qui n'avait pas ce logiciel le reçoit avec une version inconnue.
+
+Quand une version de votre technologie porte un nom sans chiffre, comme `XP`, elle est reconnue par ce nom. Un serveur dont la fiche a déjà un numéro de version garde ce numéro.
 
 ### Le fichier donne tous les serveurs
 
@@ -67,6 +77,10 @@ Cliquez sur le nom d'une ligne pour voir ses serveurs, ses versions et les déci
 
 **Prêt** contient ce que le prochain **Appliquer** écrira : ce que Kadratis a reconnu avec certitude, et ce que vous avez accepté. Vous pouvez encore tout modifier.
 
+### Serveurs à mettre à jour
+
+Sous **Prêt**, **Serveurs à mettre à jour** liste les serveurs qui ont déjà une fiche et dont le système d'exploitation est nouveau ou a changé, même si seul son numéro exact est différent. Chaque ligne dit ce que contient la fiche et ce que **Appliquer** écrira. Un système d'exploitation saisi par une personne reste tel quel : s'il diffère, il apparaît dans **Différences**.
+
 ### En attente d'un serveur
 
 Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a reconnus sur des serveurs encore à décider. **Appliquer** n'écrit rien pour eux et ne les compte pas. Un lien mène aux serveurs à décider.
@@ -79,15 +93,19 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 
 **Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien. Ouvrez le serveur ou la technologie depuis la ligne, et corrigez la fiche si l'inventaire a raison.
 
+Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros exacts](#numeros-exacts).
+
 | Différence | Ce que cela signifie |
 |------------|---------------|
-| **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version. |
-| **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation. |
-| **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel sur le serveur. La date dit depuis quand. |
+| **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version, ou un autre numéro exact. |
+| **Plusieurs numéros exacts lus** | Un lien a la bonne version sans son numéro exact, et l'inventaire en lit plusieurs pour lui sur le même serveur. La ligne les donne, et aucun n'est écrit : saisissez le bon sur le serveur. |
+| **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation, ou une personne a saisi un autre numéro exact pour lui. |
+| **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel, ou cette version du logiciel, sur le serveur. La date dit depuis quand le logiciel a disparu. |
+| **N'est plus mis à jour** | L'inventaire avait écrit ce lien, puis quelqu'un a repris le logiciel ou le serveur, l'a écarté ou a choisi autre chose. Le lien reste tel quel sur la fiche, et les imports ne le modifient plus. Retirez-le du serveur s'il est faux. |
 | **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
 | **Système supprimé par une personne** | De même, pour le système d'exploitation. |
-| **Serveur qui n'est plus lu** | GLPI, ou un fichier qui donne tous les serveurs, ne mentionne plus celui-ci. **Toujours dans Netbox** signifie que Netbox le mentionne : rien ne dit que le serveur a disparu. |
-| **Netbox donne un autre système d'exploitation** | GLPI et Netbox ne sont pas d'accord. Le système d'exploitation lu par GLPI est conservé. |
+| **Serveur qui n'est plus lu** | GLPI, ou un fichier qui donne tous les serveurs, ne mentionne plus celui-ci. **Toujours dans Netbox** veut dire que Netbox l'a encore. |
+| **Netbox donne un autre système d'exploitation** | GLPI et Netbox ne disent pas la même chose. Le système d'exploitation lu par GLPI est conservé. |
 | **Autre nom**, **Autre numéro de série**, **Autre adresse IP**, **Autre baie** | GLPI donne une autre valeur que la fiche. La page du serveur montre aussi les deux valeurs. |
 | **Aucun déploiement pour ce serveur** | Le logiciel est l'une de vos applications, et elle n'a pas de déploiement dans l'environnement du serveur. |
 | **Plusieurs déploiements possibles** | L'application a plusieurs déploiements dans cet environnement. Choisissez-en un sur l'application. |
@@ -103,6 +121,8 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 | **Reprendre** | | Annule une décision dans **Prêt** ou **Écarté**. La ligne revient à ce que Kadratis avait trouvé. Sur une ligne écartée par Kadratis, vous choisissez ce que c'est. |
 
 Les flèches haut et bas passent d'une ligne à l'autre. Cochez plusieurs lignes pour les accepter, les écarter ou les lier ensemble à une même technologie.
+
+Reprendre, écarter ou modifier une ligne déjà appliquée ne retire aucun lien de vos fiches. Les liens qu'elle avait écrits restent tels quels, le message dit combien, et ils apparaissent dans **Différences** sous **N'est plus mis à jour**. Choisissez de nouveau la même technologie, et le prochain **Appliquer** les met à jour comme avant. Seul un numéro exact qu'un import avait rempli sur un lien saisi par une personne est vidé.
 
 Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la page et revenir plus tard. **Annuler** fonctionne tant que vous n'avez pas appliqué, chargé un fichier ou quitté la page. Ensuite, utilisez **Reprendre**.
 
@@ -129,7 +149,7 @@ Ce qu'un inventaire apporte pour la première fois n'envoie aucun e-mail. Une vu
 
 ## Appliquer
 
-1. Cliquez sur **Appliquer**. La fenêtre **Ce qui va changer** liste les serveurs, les technologies, les versions et les liens à écrire, avec leurs noms. Rien n'est encore écrit.
+1. Cliquez sur **Appliquer**. La fenêtre **Ce qui va changer** liste les serveurs, les technologies, les versions, les liens et les systèmes d'exploitation à écrire, avec leurs noms. Chaque ligne montre les premiers noms, jusqu'à cent si vous le demandez, et le total. Rien n'est encore écrit.
 2. Cliquez sur **Appliquer** dans la fenêtre pour les écrire.
 3. Le **Bilan de l'import** dit ce qui a été écrit.
 
@@ -137,21 +157,34 @@ Si l'inventaire a changé pendant votre lecture, rien n'est écrit : la fenêtre
 
 Ce qui attend encore une décision est laissé pour la fois suivante. Vous pouvez appliquer aussi souvent que vous le voulez.
 
+### Numéros exacts
+
+Quand une personne a laissé un numéro exact vide, un import le remplit une fois que vous cliquez sur **Appliquer**, et le tient à jour aux imports suivants. Il n'écrase jamais un numéro saisi par une personne.
+
+Par exemple, vous avez saisi Grafana 13.2 sur un serveur, sans son numéro exact, et l'inventaire lit 13.2.9. La ligne est dans **Prêt** et indique « Numéro exact à remplir : 13.2.9 ». Pour un système d'exploitation, elle est dans **Serveurs à mettre à jour**. Vous pouvez l'écarter comme toute autre ligne.
+
+- **Appliquer** écrit le numéro et rien d'autre. La version, la note et l'auteur du lien restent, et l'historique du serveur dit quel import a rempli le numéro.
+- Les imports suivants tiennent le numéro à jour, en passant par **Prêt** et **Appliquer**. Ils ne retirent jamais le lien et ne changent jamais sa version.
+- Dès que vous modifiez ou videz le numéro, il est à vous. Un import ne l'écrit plus, et un autre numéro lu apparaît dans **Différences**.
+- Quand vous reprenez le logiciel ou le serveur, un numéro rempli par un import est vidé. Un numéro que vous avez saisi reste.
+- La mise à jour automatique de GLPI attend votre premier **Appliquer** sur un lien que vous avez saisi. Ensuite, elle tient le numéro à jour toute seule.
+
 ### Lignes refusées
 
 Une fiche peut refuser un changement, par exemple parce que son site a été supprimé ou que son nom est déjà pris. Le reste est écrit quand même. Le bilan nomme chaque ligne refusée avec la raison, et la ligne revient dans **À décider**. Un système d'exploitation refusé est essayé de nouveau au prochain **Appliquer**.
 
 ### Bilans
 
-**Bilans** garde l'historique des fichiers chargés et des changements appliqués, avec la date et la personne.
+**Bilans** garde l'historique des fichiers chargés, des lectures de GLPI et des changements appliqués, avec la date et la personne. Chaque ligne dit ce qui a changé, par exemple les liens créés ou mis à jour, ou que rien n'a changé.
 
 ## L'import suivant
 
-Chargez un nouveau fichier quand vous voulez des versions à jour. Seul ce qui est nouveau demande votre attention.
+Chargez un nouveau fichier, ou relisez GLPI, quand vous voulez des versions à jour. Seul ce qui est nouveau demande votre attention.
 
+- **Système d'exploitation mis à jour** : le serveur apparaît sous **Prêt**, dans **Serveurs à mettre à jour**, et **Appliquer** écrit la nouvelle version.
 - **Logiciels mis à jour** : ils passent dans **Prêt**, et **Appliquer** écrit la nouvelle version sur le serveur.
 - **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. Vous décidez de le retirer ou non.
-- **Liens saisis par une personne** : un import ne les modifie jamais. Si la version diffère, elle apparaît dans **Différences**.
+- **Liens saisis par une personne** : un import remplit seulement leur [numéro exact](#numeros-exacts) quand il est vide, une fois que vous l'appliquez. Si la version diffère, elle apparaît dans **Différences**.
 - **Technologies que vous avez retirées d'un serveur** : elles ne reviennent pas sur ce serveur.
 - **Ce que vous avez écarté** : cela reste écarté.
 
@@ -161,30 +194,38 @@ La vue **GLPI** lit l'inventaire que vos agents GLPI envoient déjà. Rien n'est
 
 ### L'activer
 
-1. Dans **Administration > Intégrations**, connectez GLPI : son adresse et un jeton utilisateur. C'est la même connexion que pour les tickets.
+1. Dans **Administration > Intégrations**, connectez GLPI : son adresse et un jeton utilisateur. C'est la même connexion que pour les tickets, et l'inventaire est lu même quand l'import de tickets est désactivé.
 2. Activez **Lire l'inventaire des logiciels**, puis enregistrez.
 3. Dans l'import de l'inventaire, ouvrez la vue **GLPI** et cliquez sur **Lire maintenant**. La ligne sous le titre donne la date de la lecture et ce qu'elle a trouvé.
 
-Le compte GLPI doit avoir le droit de lire les ordinateurs et les logiciels, sur toutes les entités. Quand il ne voit pas tout, la page le dit, et aucun serveur n'est considéré comme disparu.
+Dans Kadratis, la carte GLPI demande la permission `ai_settings:admin`, et ses deux options d'inventaire demandent `infrastructure:admin`.
+
+Dans GLPI, le compte doit avoir le droit de lire les ordinateurs et les logiciels, sur toutes les entités. Quand il ne voit pas tous les ordinateurs, la page le dit, et les serveurs qu'il ne voit pas ne sont pas signalés comme disparus.
 
 ### Mise à jour automatique
 
-Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs et les logiciels que vous avez déjà appliqués sont mis à jour : nouvelles versions, nouveaux systèmes d'exploitation. Les nouveaux serveurs et les nouveaux logiciels vous attendent dans les listes.
+Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs que vous avez déjà appliqués restent à jour : leur système d'exploitation, et les logiciels que vous avez déjà appliqués sur au moins un serveur. Les nouveaux serveurs et les nouveaux logiciels vous attendent dans les listes, tout comme un système d'exploitation qui n'est pas encore parmi vos technologies.
+
+### Quand GLPI change
+
+- **Un ordinateur ajouté de nouveau.** GLPI lui donne un nouveau numéro. Kadratis le reconnaît par son numéro de série, ou par son nom quand il n'en a pas, et garde sa fiche. Les détails du serveur montrent le changement sous **Décisions**.
+- **Une autre adresse GLPI.** Lisez-la une fois vous-même. Les serveurs sont reconnus de la même façon. Les autres sont lus comme de nouveaux serveurs, et ceux que la nouvelle adresse n'a pas apparaissent dans **Différences**. La mise à jour automatique attend que vous ayez vérifié les serveurs et cliqué sur **Appliquer**.
+- **Une lecture qui échoue.** Vos fiches restent telles quelles. Une lecture prend au plus 20 minutes, 200 Mo et 300 000 lignes par table de GLPI (les postes de travail et leurs logiciels comptent aussi).
 
 ### GLPI et Netbox ensemble
 
-Chacun fait foi pour ce qu'il connaît le mieux :
+Chacun donne ce qu'il connaît le mieux :
 
-| Information | Netbox et GLPI connaissent le serveur | GLPI seul le connaît |
+| Information | Netbox et GLPI connaissent tous deux le serveur | GLPI est seul à le connaître |
 |-------------|--------------------------------------|---------------------|
 | Nom, type, site, baie, numéro de série, adresse IP | Netbox | GLPI remplit ce qui est vide (nom d'hôte, numéro de série, adresse IP, baie) |
 | Système d'exploitation et sa version | GLPI | GLPI |
 | Logiciels | GLPI | GLPI |
-| Ce qu'une personne a saisi | Conservé | Conservé |
+| Ce qu'une personne a saisi | Conservé (GLPI remplit un numéro exact vide, avec **Appliquer**) | Conservé (GLPI remplit un numéro exact vide, avec **Appliquer**) |
 
-- Un serveur que Netbox n'a pas affiche **Netbox ne le connaît pas.**
-- Un serveur qui quitte l'un des deux reste : il est signalé, et son retrait n'est jamais proposé tant que l'autre le voit encore.
-- Quand GLPI est déconnecté ou que son inventaire est désactivé, Netbox donne de nouveau le système d'exploitation à sa prochaine synchronisation.
+- Un serveur absent de Netbox porte la mention **Netbox ne le connaît pas.**
+- Quand un serveur disparaît de l'un des deux, il est signalé. Vous pouvez le retirer une fois que l'autre ne le voit plus non plus.
+- Quand GLPI est déconnecté, que la lecture de son inventaire est désactivée ou qu'aucune lecture n'a réussi depuis sept jours, Netbox donne de nouveau le système d'exploitation à sa prochaine synchronisation.
 
 ## Netbox
 

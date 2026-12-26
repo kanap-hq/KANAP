@@ -1069,6 +1069,7 @@
       },
       "sections": {
         "servers": "Server ({{count, count}})",
+        "updates": "Zu aktualisierende Server ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
       "waiting": {
@@ -1166,7 +1167,12 @@
         "new": "Neue Technologie",
         "application": "Vorhandene Anwendung",
         "newServer": "Neuer Server",
-        "existingServer": "Vorhandener Server"
+        "existingServer": "Vorhandener Server",
+        "systemChange": "{{from}} wird zu {{to}}",
+        "systemNew": "Betriebssystem: {{to}}",
+        "completes": "Zu ergänzen: {{fields}}",
+        "number": "Genaue Nummer einzutragen: {{numbers}}",
+        "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1218,6 +1224,7 @@
       },
       "versions": {
         "unknown": "Version nicht angegeben",
+        "unreadable": "{{versions}}: keine Versionsnummer, ignoriert",
         "more_one": "{{count, count}} weitere Version",
         "more_other": "{{count, count}} weitere Versionen"
       },
@@ -1369,12 +1376,20 @@
         "serversAdded_one": "neuer Server",
         "serversAdded_other": "neue Server",
         "serversMissing_one": "Server nicht mehr gelesen",
-        "serversMissing_other": "Server nicht mehr gelesen"
+        "serversMissing_other": "Server nicht mehr gelesen",
+        "noChange": "keine Änderung"
       },
       "file": {
         "title": "Inventardatei laden",
         "complete": "Die Datei enthält alle Server",
-        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt"
+        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt",
+        "tooLarge": "Diese Datei ist größer als {{max}} MB. Teilen Sie sie in mehrere Dateien auf und lassen Sie „Die Datei enthält alle Server“ ohne Häkchen.",
+        "checked_one": "Vorabprüfung OK: {{count, count}} Zeile. Sie können jetzt laden.",
+        "checked_other": "Vorabprüfung OK: {{count, count}} Zeilen. Sie können jetzt laden.",
+        "loaded_one": "{{count, count}} Zeile geladen.",
+        "loaded_other": "{{count, count}} Zeilen geladen.",
+        "known_one": "{{count, count}} Installation bereits bekannt.",
+        "known_other": "{{count, count}} Installationen bereits bekannt."
       },
       "differences": {
         "kindLabel": "Abweichung",
@@ -1388,8 +1403,10 @@
         "empty": "Keine Abweichung dieser Art.",
         "kinds": {
           "version_differs": "Andere Version",
+          "numbers_differ": "Mehrere genaue Nummern gelesen",
           "operating_system_differs": "Anderes Betriebssystem",
           "software_missing": "Nicht mehr gelesen",
+          "link_left": "Wird nicht mehr aktualisiert",
           "link_removed": "Verknüpfung von einer Person gelöscht",
           "operating_system_removed": "Betriebssystem von einer Person gelöscht",
           "server_missing": "Server nicht mehr gelesen",
@@ -1421,6 +1438,7 @@
         "platforms": "Betriebssysteme",
         "publisher": "Hersteller",
         "change": "{{before}} → {{after}}",
+        "number": "Nummer {{number}} in der Quelle",
         "states": {
           "to_decide": "Zu entscheiden",
           "ready": "Bereit",
@@ -1433,17 +1451,19 @@
         "read": "Jetzt lesen",
         "readFailed": "Das Lesen konnte nicht gestartet werden. Versuchen Sie es erneut.",
         "running": "GLPI wird gelesen…",
-        "off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie es in den Integrationseinstellungen ein.",
-        "first": "Lesen Sie GLPI: Kadratis erkennt die Server und die Software und fragt einmal nach dem Rest.",
+        "off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
+        "offForAdmin": "Das Inventar von GLPI wird nicht gelesen. Ein Administrator der KI-Einstellungen kann das Lesen in den Einstellungen der Integration einschalten.",
+        "first": "Lesen Sie GLPI: Kadratis erkennt die Server und die Software und fragt nur einmal nach dem Rest.",
         "failed": "Das letzte Lesen am {{date}} ist fehlgeschlagen. {{cause}}",
         "applied_one": "{{count, count}} Änderung automatisch geschrieben, bei bereits Entschiedenem.",
         "applied_other": "{{count, count}} Änderungen automatisch geschrieben, bei bereits Entschiedenem.",
         "notices": {
-          "partial_account": "Das GLPI-Konto sieht nicht alle Computer: Server, die es nicht aufführt, gelten nicht als verschwunden.",
-          "hidden_software_one": "{{count, count}} Installation betrifft eine Software, die das GLPI-Konto nicht lesen kann.",
-          "hidden_software_other": "{{count, count}} Installationen betreffen Software, die das GLPI-Konto nicht lesen kann.",
-          "no_software": "GLPI führt keine Software mehr auf: Nichts gilt als entfernt.",
-          "no_computer": "GLPI führt für dieses Konto keinen Computer auf."
+          "partial_account": "Das GLPI-Konto sieht nicht alle Computer: Server, die es nicht nennt, gelten nicht als verschwunden.",
+          "hidden_software_one": "{{count, count}} Installation gehört zu einer Software, die das GLPI-Konto nicht lesen darf.",
+          "hidden_software_other": "{{count, count}} Installationen gehören zu Software, die das GLPI-Konto nicht lesen darf.",
+          "no_software": "GLPI nennt keine Software mehr: Nichts gilt als entfernt.",
+          "no_computer": "GLPI nennt für dieses Konto keinen Computer.",
+          "apply_first": "Die Adresse von GLPI hat sich geändert: Es wird nichts automatisch geschrieben, bis Sie die Server geprüft und einmal angewendet haben."
         }
       },
       "netbox": {
@@ -1462,7 +1482,7 @@
       },
       "asset": {
         "label": "Was die Inventare anders angeben",
-        "differs": "{{source}} nennt einen anderen Wert ({{field}}): {{read}} statt {{recorded}}."
+        "differs": "{{source}} nennt {{read}} statt {{recorded}} ({{field}})."
       }
     },
     "interfaces": {
@@ -2126,7 +2146,6 @@
           "ambiguous": "Zu entscheiden ({{n}})",
           "missing": "Fehlt in Netbox ({{n}})",
           "warnings": "Warnungen",
-          "decided": "Von Ihnen geklärt ({{n}})",
           "subLocations": "Unterstandorte ({{n}})"
         },
         "subLocations": {
@@ -2338,6 +2357,7 @@
         "errors": "Konnten nicht gespeichert werden ({{n}})",
         "retriedNext": "Neuer Versuch beim nächsten Anwenden.",
         "gone": "Nicht mehr in Netbox ({{n}})",
+        "leftNext": "Beim nächsten Anwenden ausgelassen ({{n}})",
         "goneNext": "Anwenden hält es fest. Danach legen Sie das Asset still oder sortieren es aus.",
         "retried_one": "Davon {{count}} Objekt, das beim letzten Mal nicht gespeichert werden konnte.",
         "retried_other": "Davon {{count}} Objekte, die beim letzten Mal nicht gespeichert werden konnten.",

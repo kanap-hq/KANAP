@@ -25,6 +25,8 @@ export const NETBOX_ERROR_CODES = [
   'netbox_sync_failed',
   'netbox_sync_interrupted',
   'netbox_asset_seen_by_glpi',
+  'netbox_reading_too_long',
+  'netbox_record_from_another_address',
 ] as const;
 
 export type NetboxErrorCode = (typeof NETBOX_ERROR_CODES)[number];
@@ -47,6 +49,8 @@ export const NETBOX_ERROR_MESSAGES: Record<NetboxErrorCode, string> = {
   netbox_sync_failed: 'The synchronisation could not finish. Check the Netbox connection, then try again.',
   netbox_sync_interrupted: 'The previous synchronisation stopped without finishing. Start a new one.',
   netbox_asset_seen_by_glpi: 'GLPI still sees this server, so it cannot be retired from here.',
+  netbox_reading_too_long: 'Netbox took more than 20 minutes to give its inventory, so nothing was synchronised.',
+  netbox_record_from_another_address: 'This object was read at another Netbox address. Run a synchronisation, then decide.',
 };
 
 export type NetboxFailure = {
@@ -66,6 +70,7 @@ const API_CODES: Record<NetboxApiErrorCode, NetboxErrorCode> = {
   invalid_response: 'netbox_invalid_response',
   tls_untrusted: 'netbox_tls',
   dns: 'netbox_dns',
+  reading_too_long: 'netbox_reading_too_long',
 };
 
 const CODE_SET = new Set<string>(NETBOX_ERROR_CODES);

@@ -49,6 +49,18 @@ function deviceRecord(id: number) {
   };
 }
 
+/** A reading has an end, whatever Netbox still has to give. */
+async function givesUpAtItsEnd(): Promise<void> {
+  const { client, connection, requests } = createClient((url) => {
+    connection.until = Date.now() - 1;
+    return { json: { count: 5000, next: `${url.origin}${url.pathname}?limit=1&offset=1`, results: [deviceRecord(1)] } };
+  });
+  connection.until = Date.now() + 60_000;
+  const error = await expectError(client.listDevices(connection));
+  assert.equal(error.errorCode, 'reading_too_long');
+  assert.equal(requests.length, 1, 'no page is asked for once the time is over');
+}
+
 async function expectError(promise: Promise<unknown>): Promise<NetboxApiError> {
   try {
     await promise;
@@ -523,7 +535,7 @@ assert.equal(netboxAuthorizationHeader('  padded  '), 'Token padded');
   }
 }
 
-main().then(() => console.log('netbox-client.spec.ts OK')).catch((error) => {
+givesUpAtItsEnd().then(main).then(() => console.log('netbox-client.spec.ts OK')).catch((error) => {
   console.error(error);
   process.exit(1);
 });

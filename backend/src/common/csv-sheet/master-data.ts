@@ -52,6 +52,8 @@ export interface MasterDataFileRequest {
    * Any other unknown header still does.
    */
   noticeUnknown?: (header: string) => boolean;
+  /** `CsvReadSchema.lenientHeaders`: every column left out stays in `ignoredColumns`, and only a missing one refuses the file. */
+  lenientHeaders?: boolean;
   language: CsvLanguage;
   dateOrder?: CsvDateOrder;
   decimalMark?: DecimalMark;
@@ -168,6 +170,7 @@ export async function readMasterDataFile(request: MasterDataFileRequest): Promis
     keepsGuardedDash: true,
     maxRows: request.maxRows,
     onRow: request.onRow,
+    lenientHeaders: request.lenientHeaders,
   });
   if (read.fileErrors.length > 0) {
     const code = read.fileErrorCode
@@ -236,7 +239,7 @@ function headerProblem(
   const missing = wanted
     .filter((field) => !present.has(field))
     .map((field) => request.fieldLabels?.[field]?.[request.language] ?? field);
-  const notice = request.noticeUnknown;
+  const notice = request.lenientHeaders ? () => true : request.noticeUnknown;
   const extras = notice ? read.ignoredColumns.filter((header) => !notice(header)) : read.ignoredColumns;
   return headerMismatchError(missing, extras);
 }

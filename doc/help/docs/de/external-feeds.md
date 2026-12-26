@@ -1,6 +1,6 @@
 # Externe Datenquellen
 
-Die Seite Externe Datenquellen schaltet die öffentlichen Quellen ein oder aus, die Kadratis liest: die veröffentlichten Schwachstellen, die CVE.org-Liste, die von Herstellern angekündigten Korrekturen und den Technologiekatalog. Sie zeigt, wann jede Quelle zuletzt abgerufen wurde, und enthält den NVD-Schlüssel.
+Die Seite Externe Datenquellen schaltet die öffentlichen Quellen ein oder aus, die Kadratis liest: die veröffentlichten Schwachstellen, die CVE.org-Liste und den Technologiekatalog. Sie zeigt, wann jede Quelle zuletzt abgerufen wurde, und enthält den NVD-Schlüssel.
 
 ## Wo Sie es finden
 
@@ -25,18 +25,6 @@ Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort d
 
 Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bestätigung, weil ihre Seiten, Spalten und Warnungen aus allen Arbeitsbereichen verschwinden. **Abbrechen** oder **Escape** lässt sie eingeschaltet. Die bereits abgerufenen Daten bleiben erhalten.
 
-### Von Herstellern angekündigte Korrekturen { #vendor-fixes }
-
-**Von Herstellern angekündigte Korrekturen (Kadratis)** wird alle 6 Stunden mit den Schwachstellen abgerufen, in der Cloud und On-Premise. Diese Quelle hat keinen eigenen Schalter: Solange die Schwachstellen eingeschaltet sind, steht sie unter der CVE.org-Liste.
-
-- **Was sie abruft**: eine einzige öffentliche Datei, von Kadratis veröffentlicht und signiert. Für ein Produkt und eine Schwachstelle sagt die Datei, in welchen Versionen der Hersteller sie behoben hat, mit der Seite und der Textstelle der Versionshinweise, die es ankündigen.
-- **Was sie abdeckt**: nur einige Produkte, deren Hersteller ihre Versionshinweise auf GitHub veröffentlichen. Ein fehlendes Produkt oder eine fehlende Schwachstelle sagt nichts aus: Ihre Version kann betroffen sein oder nicht.
-- **Was gesendet wird**: nichts über Ihre Technologien. Kadratis lädt die ganze Datei herunter und vergleicht sie dann auf dem eigenen Server mit Ihren Versionen.
-- **Woher sie kommt**: `raw.githubusercontent.com`. On-Premise nennt `KADRATIS_FEED_URL` einen Spiegel (siehe [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities)).
-- **Was abgelehnt wird**: eine Datei, die beschädigt, falsch signiert, älter als die zuletzt abgerufene oder mehr als einen Tag vorausdatiert ist. Die bereits abgerufenen Korrekturen bleiben erhalten, und eine Zeile nennt den Grund.
-
-Die Wirkung auf Ihre Schwachstellen steht unter [Wie Kadratis sie findet](vulnerabilities.md#wie-kanap-sie-findet).
-
 ### Linux-Pakete { #linux-packages }
 
 **Linux-Pakete** erscheint unter der CVE.org-Liste, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest. Es gibt dafür keinen eigenen Schalter: Der Abruf erfolgt mit den Schwachstellen.
@@ -53,9 +41,7 @@ Die Wirkung auf Ihre Schwachstellen steht unter [Linux-Pakete](vulnerabilities.m
 
 Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreichen Abrufs, oder **Noch nicht abgerufen**. Wenn ein späterer Abruf fehlgeschlagen ist, nennt eine zweite Zeile sein Datum und seine Ursache. Während ein Abruf läuft, steht in der Zeile **Abruf läuft…**. Die Zeilen werden alle 30 Sekunden aktualisiert.
 
-Die von Herstellern angekündigten Korrekturen haben eine Zeile mehr: Datum und Uhrzeit, zu denen ihre Datei erstellt wurde. Nach mehr als 24 Stunden wird die Zeile orange und sagt, dass neue Korrekturen nicht mehr ankommen: Die Veröffentlichung der Datei oder Ihr Spiegel steht still. Die bereits abgerufenen Korrekturen zählen weiterhin.
-
-Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste, die von Herstellern angekündigten Korrekturen und die Linux-Pakete haben keine eigene Aufgabe; sie werden von der Aufgabe `vulnerability-feed` abgerufen.
+Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste und die Linux-Pakete haben keine eigene Aufgabe; sie werden von der Aufgabe `vulnerability-feed` abgerufen.
 
 ## NVD-Schlüssel
 
@@ -80,7 +66,6 @@ Eine eingeschaltete Quelle braucht ausgehendes HTTPS, Port 443, von der API zu d
 |--------|----------|
 | Schwachstellen | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org-Liste | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
-| Von Herstellern angekündigte Korrekturen | `raw.githubusercontent.com` |
 | Linux-Pakete | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Technologiekatalog | `endoflife.date` |
 

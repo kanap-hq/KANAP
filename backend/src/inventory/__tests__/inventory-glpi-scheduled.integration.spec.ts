@@ -104,9 +104,10 @@ async function takesItsTurn(world: GlpiWorld) {
   assert.equal((await run(world)).tenantsProcessed, 0);
   await lock.release();
   assert.equal((await run(world)).tenantsProcessed, 1);
-  // A session that ends without a word leaves no lock behind.
-  const held = await takeTenantRunLock(world.h.dataSource, INVENTORY_RUN, world.tenantId);
+  // Another process that ends without a word leaves no lock behind.
+  const held = await takeTenantRunLock(Object.create(world.h.dataSource), INVENTORY_RUN, world.tenantId);
   assert.ok(held);
+  assert.equal((await run(world)).tenantsProcessed, 0);
   await world.mg.query(`SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 1 AND pid <> pg_backend_pid() AND objid::bigint = (hashtext($1)::bigint & 4294967295)`, [`${INVENTORY_RUN}:${world.tenantId}`]);
   await new Promise((resolve) => { setTimeout(resolve, 100); });
   assert.equal((await run(world)).tenantsProcessed, 1);

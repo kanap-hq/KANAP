@@ -19,7 +19,7 @@ import InfoHint from '../workspace/InfoHint';
 import KanapDialog from '../design/KanapDialog';
 import type { CsvImportResult } from './csv.types';
 
-type ImportReport = {
+export type ImportReport = {
   ok: boolean;
   dryRun: boolean;
   total: number;
@@ -94,6 +94,8 @@ export default function CsvImportDialog({
   hintList,
   example,
   options,
+  maxSize,
+  summary,
 }: {
   // i18n handled below
   open: boolean;
@@ -118,6 +120,10 @@ export default function CsvImportDialog({
   example?: ImportExampleKey;
   /** The import's own choices, above the file; each one goes in `params`. */
   options?: React.ReactNode;
+  /** The largest file the import takes, and what is said of a larger one: before it is sent, and when a server on the way refuses it. */
+  maxSize?: { bytes: number; message: string };
+  /** What a file that imports gives, at the check and after the load, when its rows are not records created or updated. */
+  summary?: (report: ImportReport) => string;
 }) {
   const { t, i18n } = useTranslation(['common', 'ops']);
   const language = screenLanguage(i18n.resolvedLanguage || i18n.language);
@@ -166,6 +172,7 @@ export default function CsvImportDialog({
   }, []);
 
   // A check answers for the choices it was made with: another choice asks for another check.
+  const tooLarge = !!file && !!maxSize && file.size > maxSize.bytes;
   const asked = JSON.stringify(params ?? {});
   React.useEffect(() => { setReport(null); }, [asked]);
 
@@ -198,7 +205,7 @@ export default function CsvImportDialog({
     dryRun: boolean,
     chosen: { dateOrder?: DateReading | null; decimalMark?: AmountReading | null; unmatched?: UndoneMatch[] } = {},
   ) => {
-    if (!file) return;
+    if (!file || tooLarge) return;
     setLoading(true);
     setReport(null);
     setRequestError(null);
@@ -226,7 +233,8 @@ export default function CsvImportDialog({
       }
     } catch (e) {
       console.error('Import failed', e);
-      setRequestError(getApiErrorMessage(e, t, t('csv.fileNotFormatted')));
+      const refusedForSize = (e as { response?: { status?: number } }).response?.status === 413;
+      setRequestError(refusedForSize && maxSize ? maxSize.message : getApiErrorMessage(e, t, t('csv.fileNotFormatted')));
     } finally {
       setLoading(false);
     }
@@ -303,11 +311,11 @@ export default function CsvImportDialog({
       onExited={reset}
       cancelLabel={t('buttons.close')}
       secondaryActions={preflight ? (
-        <Button variant="action" onClick={() => upload(true)} disabled={!file || loading}>{t('csv.preflightCheck')}</Button>
+        <Button variant="action" onClick={() => upload(true)} disabled={!file || tooLarge || loading}>{t('csv.preflightCheck')}</Button>
       ) : undefined}
       onSave={() => upload(false)}
       saveLabel={preflight ? t('csv.load') : t('buttons.upload')}
-      saveDisabled={!file || loading || (preflight && !canLoad)}
+      saveDisabled={!file || tooLarge || loading || (preflight && !canLoad)}
       sx={{ maxWidth: 600 }}
     >
         <Typography variant="body2" sx={{ mb: 2 }}>
@@ -357,6 +365,7 @@ export default function CsvImportDialog({
           <input type="file" ref={inputRef} onChange={onFileChange} hidden accept={accept} />
         </Box>
         {loading && <LinearProgress sx={{ mt: 2 }} />}
+        {tooLarge && <Alert severity="error" sx={{ mt: 2 }}>{maxSize!.message}</Alert>}
         {requestError && <Alert severity="error" sx={{ mt: 2 }}>{requestError}</Alert>}
         {report && !completed && (dateNotice || amountNotice || ignoredColumns.length > 0 || firstSheetOnly !== undefined) && (
           <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
@@ -388,7 +397,7 @@ export default function CsvImportDialog({
           <Box sx={{ mt: 2 }}>
             {(report as any).ok ? (
               <Alert severity="success">
-                {preflight ? (
+                {summary ? summary(report) : preflight ? (
                   (report as any).dryRun ? (
                     <>{t('csv.preflightOk', { count: (report as any).total ?? 0, inserted: (report as any).inserted, updated: (report as any).updated })}</>
                   ) : (
@@ -397,7 +406,7 @@ export default function CsvImportDialog({
                 ) : (
                   <>{t('csv.uploadCompleted')}</>
                 )}
-                {report.dryRun && typeof report.unchanged === 'number' && (
+                {!summary && report.dryRun && typeof report.unchanged === 'number' && (
                   <Box component="span" sx={{ display: 'block' }}>{t('csv.rowsUnchanged', { count: report.unchanged })}</Box>
                 )}
                 {report.dryRun && (report.cleared ?? 0) > 0 && (

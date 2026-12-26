@@ -43,7 +43,7 @@ El icono de información junto a un campo indica dónde encontrar su valor.
 
 **Probar** hace una llamada de solo lectura con los valores de la tarjeta, guardados o no, en cuanto la dirección y el token están introducidos. La línea de estado arriba a la derecha de la tarjeta indica el resultado: «Última prueba correcta el …» con la versión de Netbox encontrada, o el motivo del fallo. Ejecútela después de cada cambio de dirección o de token. La prueba de los valores guardados se conserva y vuelve a mostrarse cuando regresa a la página, con la versión o el motivo; la prueba de valores sin guardar se muestra hasta que sale de la página. Sin prueba, la línea de estado indica **Guardado, aún sin probar** o **Nunca probado**, y **Cambios sin guardar** mientras la tarjeta tenga cambios. **Guardar** está disponible en cuanto algo cambia. Una vez guardada la configuración, la tarjeta ofrece un enlace **Configurar la sincronización**, que lleva a la pestaña **Netbox** de **Panorama IT > Configuración**.
 
-**Quitar la conexión.** Vacíe la dirección, guarde y confirme. Kadratis elimina la dirección y el token, desactiva la conexión y la sincronización automática, y escribe una entrada en el registro de auditoría. Los activos importados se conservan, con su vínculo a Netbox, y también sus correspondencias. Una nueva conexión vuelve a empezar con una sincronización que usted aplica antes de que se reanude la ejecución horaria.
+**Quitar la conexión.** Vacíe la dirección, guarde y confirme. Kadratis elimina la dirección y el token, desactiva la conexión y la sincronización automática, y escribe una entrada en el registro de auditoría. Los activos importados se conservan, con su vínculo a Netbox, y también sus correspondencias, salvo las de los clústeres. Una nueva conexión le pide que rehaga las de los clústeres y vuelve a empezar con una sincronización que usted aplica antes de que se reanude la ejecución horaria.
 
 ---
 
@@ -112,10 +112,9 @@ Los objetos se reparten en cuatro listas.
 
 - **Por crear**: objetos sin equivalente en su espacio de trabajo.
 - **Por actualizar**: objetos asociados a un activo existente que difiere. Cada uno enumera los campos que cambian, como `antes → después`.
-- **Resueltos por usted**: objetos que ha decidido dejar fuera. **Aplicar** registra esa decisión.
 - **Ya no están en Netbox**: activos cuyo objeto acaba de desaparecer. **Aplicar** toma nota y después usted decide qué hacer con el activo.
 
-**Descartado** agrupa por motivo los objetos que se dejan fuera: rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted. Haga clic en un motivo para ver los primeros nombres. **Vinculado** enumera los objetos ya unidos a un activo.
+**Descartado** agrupa por motivo los objetos que se dejan fuera: rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted. Haga clic en un motivo para ver los primeros nombres. Lo que acaba de descartar está en **Ignorado por usted**, en **Se dejan fuera en el próximo Aplicar**, y **Aplicar** registra esa decisión. **Vinculado** enumera los objetos ya unidos a un activo.
 
 ### Corregir las listas antes de aplicar
 
@@ -123,12 +122,12 @@ Kadratis reconoce un activo por su número de serie, su nombre de host o su nomb
 
 - **Aceptar**: toma el activo propuesto, cuando solo hay uno.
 - **Elegir otra cosa**: busque el activo correcto o elija **Activo nuevo**. Un objeto vinculado pasa a **Por actualizar** y muestra lo que Netbox va a cambiar en ese activo.
-- **Descartar**: el objeto queda fuera de esta sincronización y de las siguientes. Ningún activo se modifica. Después de **Aplicar**, está en **Descartado**, motivo **Ignorado por usted**.
+- **Descartar**: el objeto queda fuera de esta sincronización y de las siguientes. Ningún activo se modifica. Sale de **Listo** de inmediato y pasa a **Descartado**, motivo **Ignorado por usted**.
 - **Retomar**: anula su decisión.
 
 Marque varias filas para aceptarlas o descartarlas juntas. Las teclas y **Deshacer** son las mismas que para el software: consulte [Decidir](inventory-import.md#decidir). Un objeto ya vinculado por una ejecución anterior no tiene botón: está resuelto, y la fila solo muestra lo que cambia.
 
-Sus decisiones se conservan en la pestaña abierta del navegador hasta que aplica. Si cierra la pestaña, se pierden. Una vez aplicadas, se mantienen: la sincronización automática sigue los vínculos que usted ha creado.
+Sus decisiones se conservan en la pestaña abierta del navegador hasta que aplica. El navegador le avisa antes de cerrar o recargar la pestaña, porque se perderían. Una vez aplicadas, se mantienen: la sincronización automática sigue los vínculos que usted ha creado.
 
 ### Aplicar
 
@@ -181,6 +180,8 @@ Otras dos reglas mantienen el resultado limpio:
 | Sub-ubicación | |
 
 En un activo vinculado a Netbox, un campo gestionado aparece como **Gestionado por Netbox** y no se puede editar. Cámbielo en Netbox y la siguiente ejecución lo trae. Todo lo demás del activo sigue siendo editable como siempre.
+
+**Cuando también se lee el inventario de GLPI, el sistema operativo viene de GLPI.** Netbox conserva los demás campos y vuelve a dar el sistema operativo cuando GLPI ya no ve el servidor. Vea [GLPI y Netbox juntos](inventory-import.md#glpi-y-netbox-juntos).
 
 **Solo se bloquean los campos que Netbox rellena de verdad para ese objeto.** Netbox no tiene noción de dominio, un equipo a menudo no tiene plataforma y a veces no tiene dirección principal. Esos campos quedan para que los complete usted y, como una sincronización nunca escribe un valor vacío, lo que escriba ahí nunca se sobrescribe. La página del activo lo dice en una línea: «Netbox rellena los campos que proporciona. Los demás puede completarlos usted.»
 
@@ -241,7 +242,7 @@ Una sincronización nunca pone un activo en **Retirado**. Retirar un equipo es u
 
 ## Sincronización automática
 
-Active **Sincronización automática** en la tarjeta de la integración y Kadratis ejecuta el mismo trabajo cada hora, aplicando los cambios sin vista previa. El conmutador es por espacio de trabajo, y solo se visitan los espacios de trabajo que lo han activado. El trabajo horario nunca hace la primera importación: empieza cuando usted ha aplicado una sincronización y esta ha terminado sin errores. Hasta entonces el conmutador puede estar activado sin que se ejecute nada. Una dirección que lleva a otro servidor Netbox cuenta como una nueva primera importación. Lo mismo ocurre mientras una revisión no ha terminado: mientras haya objetos esperando su lote, el trabajo horario queda en pausa, porque importaría lo que nadie ha leído. Se reanuda en cuanto una sincronización que usted aplique no deje nada en espera.
+Active **Sincronización automática** en la tarjeta de la integración y Kadratis ejecuta el mismo trabajo cada hora, aplicando los cambios sin vista previa. El conmutador es por espacio de trabajo, y solo se visitan los espacios de trabajo que lo han activado. El trabajo horario nunca hace la primera importación: empieza cuando usted ha aplicado una sincronización y esta ha terminado sin errores. Hasta entonces el conmutador puede estar activado sin que se ejecute nada. Una dirección que lleva a otro servidor Netbox cuenta como una nueva primera importación. Cada activo se reconoce por su número de serie, o por su nombre cuando no tiene. Los demás vuelven a pasar por la revisión, y usted rehace las correspondencias de los clústeres. El trabajo horario también queda en pausa mientras una revisión no ha terminado y haya objetos esperando su lote, porque importaría lo que nadie ha leído. Se reanuda en cuanto una sincronización que usted aplique no deje nada en espera.
 
 Los objetos que necesitan una decisión no se resuelven nunca de forma automática. Se acumulan en **Por decidir** y le esperan.
 

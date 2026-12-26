@@ -1069,6 +1069,7 @@
       },
       "sections": {
         "servers": "Serveurs ({{count, count}})",
+        "updates": "Serveurs à mettre à jour ({{count, count}})",
         "software": "Logiciels ({{count, count}})"
       },
       "waiting": {
@@ -1166,7 +1167,12 @@
         "new": "Nouvelle technologie",
         "application": "Application existante",
         "newServer": "Nouveau serveur",
-        "existingServer": "Serveur existant"
+        "existingServer": "Serveur existant",
+        "systemChange": "{{from}} devient {{to}}",
+        "systemNew": "Système d'exploitation : {{to}}",
+        "completes": "À compléter : {{fields}}",
+        "number": "Numéro exact à remplir : {{numbers}}",
+        "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1218,6 +1224,7 @@
       },
       "versions": {
         "unknown": "Version non donnée",
+        "unreadable": "{{versions}} : pas un numéro de version, ignoré",
         "more_one": "{{count, count}} autre version",
         "more_other": "{{count, count}} autres versions"
       },
@@ -1369,12 +1376,20 @@
         "serversAdded_one": "nouveau serveur",
         "serversAdded_other": "nouveaux serveurs",
         "serversMissing_one": "serveur qui n’est plus lu",
-        "serversMissing_other": "serveurs qui ne sont plus lus"
+        "serversMissing_other": "serveurs qui ne sont plus lus",
+        "noChange": "aucun changement"
       },
       "file": {
         "title": "Charger un fichier d’inventaire",
         "complete": "Le fichier donne tous les serveurs",
-        "completeHint": "Les serveurs qui n’y sont pas sont alors signalés comme absents"
+        "completeHint": "Les serveurs qui n’y sont pas sont alors signalés comme absents",
+        "tooLarge": "Ce fichier dépasse {{max}} Mo. Découpez-le en plusieurs fichiers, et laissez « Le fichier donne tous les serveurs » décoché.",
+        "checked_one": "Vérification OK : {{count, count}} ligne. Vous pouvez maintenant charger.",
+        "checked_other": "Vérification OK : {{count, count}} lignes. Vous pouvez maintenant charger.",
+        "loaded_one": "{{count, count}} ligne chargée.",
+        "loaded_other": "{{count, count}} lignes chargées.",
+        "known_one": "{{count, count}} installation déjà connue.",
+        "known_other": "{{count, count}} installations déjà connues."
       },
       "differences": {
         "kindLabel": "Différence",
@@ -1388,8 +1403,10 @@
         "empty": "Aucune différence de ce type.",
         "kinds": {
           "version_differs": "Autre version",
+          "numbers_differ": "Plusieurs numéros exacts lus",
           "operating_system_differs": "Autre système d’exploitation",
           "software_missing": "N’est plus lu",
+          "link_left": "N’est plus mis à jour",
           "link_removed": "Lien supprimé par une personne",
           "operating_system_removed": "Système supprimé par une personne",
           "server_missing": "Serveur qui n’est plus lu",
@@ -1421,6 +1438,7 @@
         "platforms": "Systèmes d’exploitation",
         "publisher": "Éditeur",
         "change": "{{before}} → {{after}}",
+        "number": "numéro {{number}} dans la source",
         "states": {
           "to_decide": "À décider",
           "ready": "Prêt",
@@ -1433,17 +1451,19 @@
         "read": "Lire maintenant",
         "readFailed": "La lecture n’a pas pu démarrer. Réessayez.",
         "running": "Lecture de GLPI en cours…",
-        "off": "L’inventaire de GLPI n’est pas lu. Activez-le dans les paramètres d’intégration.",
-        "first": "Lisez GLPI : Kadratis reconnaît les serveurs et les logiciels, et ne vous interroge qu’une fois sur le reste.",
+        "off": "L’inventaire de GLPI n’est pas lu. Activez sa lecture dans les paramètres de l’intégration.",
+        "offForAdmin": "L’inventaire de GLPI n’est pas lu. Un administrateur des paramètres d’IA peut activer sa lecture, dans les paramètres de l’intégration.",
+        "first": "Lisez GLPI : Kadratis reconnaît les serveurs et les logiciels, et demande le reste une seule fois.",
         "failed": "La dernière lecture, le {{date}}, a échoué. {{cause}}",
         "applied_one": "{{count, count}} changement écrit automatiquement, sur ce qui était déjà décidé.",
         "applied_other": "{{count, count}} changements écrits automatiquement, sur ce qui était déjà décidé.",
         "notices": {
-          "partial_account": "Le compte GLPI ne voit pas tous les ordinateurs : les serveurs qu’il ne liste pas ne sont pas considérés comme disparus.",
+          "partial_account": "Le compte GLPI ne voit pas tous les ordinateurs : les serveurs qu’il ne donne pas ne sont pas considérés comme disparus.",
           "hidden_software_one": "{{count, count}} installation concerne un logiciel que le compte GLPI ne peut pas lire.",
           "hidden_software_other": "{{count, count}} installations concernent des logiciels que le compte GLPI ne peut pas lire.",
-          "no_software": "GLPI ne liste plus aucun logiciel : rien n’est considéré comme supprimé.",
-          "no_computer": "GLPI ne liste aucun ordinateur pour ce compte."
+          "no_software": "GLPI ne donne plus aucun logiciel : rien n’est considéré comme désinstallé.",
+          "no_computer": "GLPI ne donne aucun ordinateur pour ce compte.",
+          "apply_first": "L’adresse de GLPI a changé : rien n’est écrit automatiquement tant que vous n’avez pas vérifié les serveurs et appliqué une fois."
         }
       },
       "netbox": {
@@ -1461,8 +1481,8 @@
         "operating_system": "système d’exploitation"
       },
       "asset": {
-        "label": "Ce que les inventaires indiquent d’autre",
-        "differs": "{{source}} donne une autre valeur ({{field}}) : {{read}} au lieu de {{recorded}}."
+        "label": "Ce que les inventaires disent d’autre",
+        "differs": "{{source}} donne {{read}} au lieu de {{recorded}} ({{field}})."
       }
     },
     "interfaces": {
@@ -2126,7 +2146,6 @@
           "ambiguous": "À décider ({{n}})",
           "missing": "Absents de Netbox ({{n}})",
           "warnings": "Avertissements",
-          "decided": "Réglés par vous ({{n}})",
           "subLocations": "Sous-sites ({{n}})"
         },
         "subLocations": {
@@ -2287,8 +2306,8 @@
         "cluster_not_mapped": "Le cluster Netbox « {{value}} » n'a pas de correspondance avec un cluster, ses machines virtuelles n'ont donc été rattachées à aucun.",
         "cluster_match_invalid": "Le cluster Netbox « {{value}} » correspond à un actif supprimé, retiré ou qui n'est plus un cluster, ses machines virtuelles n'y ont donc pas été rattachées.",
         "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation a été conservée : retirez-la à la main si elle n'est plus à jour.",
-        "os_held_by_glpi": "GLPI indique {{glpi_os}} et Netbox indique {{netbox_os}}. Le système d'exploitation lu par GLPI est conservé.",
-        "os_taken_from_glpi": "GLPI ne lit plus ce serveur : le système d'exploitation vient désormais de Netbox ({{netbox_os}} au lieu de {{glpi_os}}).",
+        "os_held_by_glpi": "GLPI donne {{glpi_os}} et Netbox donne {{netbox_os}}. Le système d'exploitation lu par GLPI est conservé.",
+        "os_taken_from_glpi": "GLPI ne lit plus ce serveur : le système d'exploitation vient maintenant de Netbox ({{netbox_os}} au lieu de {{glpi_os}}).",
         "missing_seen_by_glpi": "Cet objet n'est plus dans Netbox, mais GLPI voit toujours le serveur."
       },
       "previewNotices": {
@@ -2338,6 +2357,7 @@
         "errors": "N’ont pas pu être enregistrés ({{n}})",
         "retriedNext": "Nouvel essai à la prochaine application.",
         "gone": "Ne sont plus dans Netbox ({{n}})",
+        "leftNext": "Laissés de côté au prochain Appliquer ({{n}})",
         "goneNext": "Appliquer en prend note. Vous retirez ensuite l’actif, ou vous l’écartez.",
         "retried_one": "Dont {{count}} objet qui n’avait pas pu être enregistré la dernière fois.",
         "retried_other": "Dont {{count}} objets qui n’avaient pas pu être enregistrés la dernière fois.",

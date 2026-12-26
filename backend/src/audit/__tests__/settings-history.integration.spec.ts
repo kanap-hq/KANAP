@@ -268,7 +268,7 @@ async function testCards(tenantId: string, rows: Seeded[]) {
   const labelOf = (id: string) => rows.find((row) => row.id === id)!;
   const infrastructure = await seedPersonFor(tenantId, 'Infrastructure admin', { administrator: false, permissions: { infrastructure: 'admin' } });
   const viaInfra = await read(tenantId, infrastructure, 'org.integrations', 'organization');
-  assert.deepEqual(viaInfra.items.map((item) => labelOf(item.id).whereValue), ['netbox'], 'the Netbox card only, for an infrastructure administrator');
+  assert.deepEqual(viaInfra.items.map((item) => labelOf(item.id).label === 'ai_settings' ? 'glpi connection' : labelOf(item.id).whereValue).sort(), ['glpi', 'netbox'], 'Netbox and the switch of the GLPI inventory, not the connection of GLPI, for an infrastructure administrator');
   const ai = await seedPersonFor(tenantId, 'AI admin', { administrator: false, permissions: { ai_settings: 'admin' } });
   const viaAi = await read(tenantId, ai, 'org.integrations', 'organization');
   assert.deepEqual(viaAi.items.map((item) => labelOf(item.id).label === 'ai_settings' ? 'glpi' : labelOf(item.id).whereValue).sort(), ['glpi', 'glpi', 'prtg'], 'GLPI (its connection and its inventory) and PRTG, not Netbox, for an AI settings administrator');

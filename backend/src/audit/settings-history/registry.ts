@@ -17,7 +17,8 @@ import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-instal
  * - `where`: a value of the payload the row must hold (a freeze of the budget, a PRTG connection),
  *   when a label serves several pages with the same keys;
  * - `card`: a setting key of the page whose card rule (`cards` of the page registry) also limits who
- *   reads the source (the GLPI and PRTG cards of the integrations page);
+ *   reads the source (the GLPI and PRTG cards of the integrations page); with several, any of them
+ *   opens it (the switch of the GLPI inventory concerns whoever runs the servers too);
  * - `installation`: a setting of the installation held on this organisation page, read on site by
  *   the installation operator only (`installationSettingKeys` of the page registry);
  * - `managed`: the kind of the row's record (a library) whose settings the screen shows only to
@@ -47,7 +48,7 @@ export type SettingsHistorySource = {
   label: string;
   keys: readonly string[];
   where?: { key: string; values: readonly string[] };
-  card?: string;
+  card?: string | readonly string[];
   installation?: true;
   managed?: 'document_library';
   computed?: readonly string[];
@@ -198,7 +199,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('org.ai-usage', READ_ONLY),
   { page: 'org.integrations', sources: [
     { label: 'ai_settings', keys: GLPI, card: 'admin:aiAdmin.glpi.title' },
-    { label: 'ai_adapter_configs', keys: GLPI_INVENTORY, where: { key: 'provider_key', values: ['glpi'] }, card: 'admin:aiAdmin.glpi.title' },
+    { label: 'ai_adapter_configs', keys: GLPI_INVENTORY, where: { key: 'provider_key', values: ['glpi'] }, card: ['admin:aiAdmin.glpi.title', 'admin:integrations.netbox.title'] },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['prtg'] }, card: 'admin:aiAdmin.prtg.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['netbox'] }, card: 'admin:integrations.netbox.title' },
   ] },

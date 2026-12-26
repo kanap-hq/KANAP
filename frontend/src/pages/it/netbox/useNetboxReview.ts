@@ -107,7 +107,7 @@ export function useNetboxReview({ ready }: { ready: boolean }) {
   React.useEffect(() => {
     if (held.decisions.length === 0) return undefined;
     // The decisions live in this tab only.
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [held.decisions.length]);

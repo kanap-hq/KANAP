@@ -55,8 +55,10 @@ export type InventorySoftware = {
   /** The applications left out of `candidates`: the person cannot read them. */
   candidates_withheld: number;
   servers: number;
-  versions: Array<{ version: string | null; servers: number }>;
+  versions: Array<{ version: string | null; servers: number; /** A text that is no version (`latest`): Apply ignores it. */ unreadable?: true }>;
   versions_total: number;
+  /** The exact numbers Apply fills on links it did not write, the first ones. */
+  fills?: { items: Array<{ number: string; servers: number }>; total: number };
   platforms: string[];
   /** Its installations not written yet, and those that are. */
   pending: number;
@@ -107,6 +109,8 @@ export type InventoryServer = {
   missing_since: string | null;
   /** Whether Netbox has it too; null when Netbox is not there to know. */
   netbox?: 'seen' | 'missing' | 'unknown' | null;
+  /** What Apply changes on its record, beside its software. Asked for with `updates`. */
+  updates?: { operating_system?: { from: string | null; to: string; /** The exact number alone. */ number?: string }; fields?: Array<{ field: string; to: string }> } | null;
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
@@ -116,6 +120,8 @@ export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
+  /** Servers of `applied` whose record Apply changes, beside their software. */
+  servers_to_update?: number;
   /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
   waiting_for_server: number;
   decided_by_kad: { software: number; servers: number };
@@ -129,6 +135,8 @@ export type InventoryListParams = {
   state?: InventoryServerState;
   /** Those `waiting_for_server` counts. */
   waiting?: boolean;
+  /** Those `servers_to_update` counts. */
+  updates?: boolean;
   source?: string;
   decided_by?: InventoryDecidedBy;
   reason?: string;
@@ -171,8 +179,9 @@ export type InventoryApplication = {
   };
   technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
   versions: { created: number; items: Array<{ technology: string; label: string }> };
-  links: { created: number; updated: number; unchanged: number };
-  operating_systems: { written: number; unchanged: number };
+  /** `items`: the first hundred created, then the first hundred updated. Absent from the reports kept before, as those of the operating systems. */
+  links: { created: number; updated: number; unchanged: number; items?: Array<{ action: 'create' | 'update'; technology: string; version: string | null; server: string }> };
+  operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
   applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
   waiting: { software: number; servers: number; installations: number };
@@ -202,7 +211,7 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'numbers_differ', 'operating_system_differs', 'software_missing', 'link_left', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
   'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
 ] as const;
 export type InventoryDifference = {
@@ -217,7 +226,7 @@ export type InventoryDifference = {
   in_netbox?: boolean;
 };
 
-export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer'; count?: number };
+export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
 /** The reading of the inventory of GLPI: its connection is the one of the tickets. */
 export type InventoryGlpi = {
   connected: boolean;
@@ -250,7 +259,7 @@ export type InventorySoftwareDetail = InventorySoftware & {
   history: Array<InventoryHistoryEntry<{ target: InventoryTarget | { kind: 'product'; name: string } | null }>>;
 };
 export type InventoryServerDetail = InventoryServer & {
-  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
+  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
 export const inventoryApi = {

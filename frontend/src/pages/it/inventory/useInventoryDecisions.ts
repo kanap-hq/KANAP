@@ -24,7 +24,7 @@ export type DecisionStep = SoftwareStep | ServerStep;
 
 export const rowKeyOf = (kind: DecisionStep['kind'], id: string) => `${kind}:${id}`;
 
-type Done = { software: InventorySoftware[]; servers: InventoryServer[] };
+type Done = { software: InventorySoftware[]; servers: InventoryServer[]; /** It let go of links already written. */ leftLinks?: boolean; /** Takes its notice away. */ dismiss?: () => void };
 
 function send(step: DecisionStep, ids: string[]): Promise<InventoryDecisionAnswer<unknown>> {
   if (step.kind === 'software') {
@@ -120,19 +120,23 @@ export function useInventoryDecisions({ onRestored }: { onRestored: (key: string
     return { done, skipped, leftLinks, failure };
   }, [t]);
 
-  const undo = React.useCallback(() => {
+  /** Puts back one decision, the latest when none is named: its notice goes with it. */
+  const undo = React.useCallback((one?: Done) => {
     chain.current = chain.current.then(async () => {
-      const before = history.current.pop();
-      if (!before) return;
+      const before = one ?? history.current[history.current.length - 1];
+      const place = before ? history.current.indexOf(before) : -1;
+      if (place < 0) return;
+      history.current.splice(place, 1);
+      before.dismiss?.();
       setRefusal(null);
       const { failure } = await run(stepsBack(before));
       if (failure) {
         // Kept, to be tried again.
-        history.current.push(before);
+        history.current.splice(place, 0, before);
         setRefusal(failure);
       }
       [...before.software, ...before.servers].forEach(({ id }) => mine.delete(id));
-      await refresh();
+      await refresh(before.leftLinks);
       const first = before.servers[0] ? rowKeyOf('servers', before.servers[0].id) : before.software[0] ? rowKeyOf('software', before.software[0].id) : null;
       if (first && !failure) onRestored(first);
     });
@@ -154,9 +158,10 @@ export function useInventoryDecisions({ onRestored }: { onRestored: (key: string
       const { done, skipped, leftLinks, failure } = await run(kept);
       const changed = done.software.length + done.servers.length;
       if (changed > 0) {
+        done.leftLinks = leftLinks > 0;
         history.current.push(done);
         const left = leftLinks > 0 ? ` ${t(`${K}done.leftLinks`, { count: leftLinks })}` : '';
-        notify({ message: `${message(changed)}${left}`, undo });
+        done.dismiss = notify({ message: `${message(changed)}${left}`, undo: () => undo(done) });
       }
       const said = [failure, skippedText(t, [...skipped, ...notSent])].filter(Boolean).join(' ');
       if (said) setRefusal(said);
@@ -167,7 +172,12 @@ export function useInventoryDecisions({ onRestored }: { onRestored: (key: string
   }, [mine, notify, refresh, run, t, undo]);
 
   /** After Apply or a new file, nothing is left to put back and what was refused is out of date. */
-  const forget = React.useCallback(() => { history.current = []; setRefusal(null); }, []);
+  const forget = React.useCallback(() => {
+    history.current.forEach(({ dismiss }) => dismiss?.());
+    history.current = [];
+    setRefusal(null);
+  }, []);
 
-  return { leaving, mine, refusal, setRefusal, decide, undo, forget, refresh };
+  const undoLast = React.useCallback(() => undo(), [undo]);
+  return { leaving, mine, refusal, setRefusal, decide, undo: undoLast, forget, refresh };
 }

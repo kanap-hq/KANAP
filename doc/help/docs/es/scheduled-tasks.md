@@ -63,7 +63,7 @@ Aparece paginación bajo la lista cuando hay más de 20 ejecuciones. **Cerrar**,
 
 ## Tareas de las fuentes externas
 
-La tarea `vulnerability-feed` (la NVD, la lista CVE.org y las correcciones anunciadas por los editores) y la tarea `vulnerability-signals` (CISA, ENISA y EPSS) aparecen siempre en la lista, también en una instalación local. Mientras las vulnerabilidades están desactivadas en [Fuentes externas](external-feeds.md), una ejecución de cualquiera de las dos, programada o con **Ejecutar ahora**, termina al momento como correcta, con un detalle que indica que la fuente de vulnerabilidades está desactivada, y no lee nada.
+La tarea `vulnerability-feed` (la NVD y la lista CVE.org) y la tarea `vulnerability-signals` (CISA, ENISA y EPSS) aparecen siempre en la lista, también en una instalación local. Mientras las vulnerabilidades están desactivadas en [Fuentes externas](external-feeds.md), una ejecución de cualquiera de las dos, programada o con **Ejecutar ahora**, termina al momento como correcta, con un detalle que indica que la fuente de vulnerabilidades está desactivada, y no lee nada.
 
 ## Consejos
 

@@ -28,7 +28,7 @@
       "retentionDuration": "Duración (días)"
     },
     "glpi": {
-      "description": "Configure credenciales GLPI de este espacio de trabajo para que {{agent}} pueda importar tickets GLPI seleccionados como tareas después de la confirmación del usuario.",
+      "description": "Conecte GLPI para que {{agent}} importe como tareas los tickets que usted confirme y para leer el inventario de software de sus servidores.",
       "fields": {
         "appToken": "Token de aplicación",
         "enabled": "Habilitar importación de tickets GLPI",
@@ -419,6 +419,7 @@
       "technologyServerLinks": "Servidores y tecnologías",
       "users": "Usuarios",
       "vulnerabilities": "Vulnerabilidades",
+      "vulnerabilityUpdates": "Actualizaciones pendientes frente a las vulnerabilidades",
       "companyChargebackReport": "Informe de contracargo por empresa",
       "globalChargebackReport": "Informe de contracargo global",
       "analyticsReport": "Informe por dimensión analítica",
@@ -1359,6 +1360,7 @@
       "message_name": "Mensaje"
     },
     "history": {
+      "numberFilledBy": "{{name}}, valor completado por una importación ({{source}})",
       "empty": "Todavía no hay historial",
       "error": "No se pudo cargar el historial",
       "loadMore": "Cargar más",
@@ -3739,7 +3741,7 @@
     "secretAddressChanged": "La dirección ha cambiado: vuelva a introducir este valor.",
     "removeConnection": {
       "title": "¿Quitar la conexión {{name}}?",
-      "glpi": "Se eliminan su dirección y los tokens guardados, y ya no se pueden importar tickets. Los tickets ya importados se conservan.",
+      "glpi": "Se eliminan su dirección y los tokens guardados, ya no se pueden importar tickets y el inventario deja de leerse. Los tickets importados se conservan, igual que las fichas y las versiones ya escritas.",
       "prtg": "Se eliminan su dirección y la clave guardada. Los agentes de monitorización ya no pueden leer PRTG.",
       "netbox": "Se eliminan su dirección y el token guardado, y la sincronización automática se detiene. Lo ya sincronizado se conserva."
     },
