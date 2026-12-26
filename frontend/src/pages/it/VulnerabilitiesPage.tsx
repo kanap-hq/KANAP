@@ -1,7 +1,7 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box, Button, Checkbox, Drawer, FormControlLabel, IconButton, Link as MLink, MenuItem, Stack, Switch, TextField, Tooltip, Typography,
+  Box, Button, Checkbox, Drawer, FormControlLabel, IconButton, Link as MLink, MenuItem, Stack, Switch, Tab, Tabs, TextField, Tooltip, Typography,
   useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -9,7 +9,7 @@ import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
 import type { ICellRendererParams } from 'ag-grid-community';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import CheckboxSetFilter, { type CheckboxSetFilterOption } from '../../components/CheckboxSetFilter';
@@ -27,7 +27,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate } from '../../lib/dateFormat';
 import { getWithListContext, parseListFilters } from '../../lib/listContext';
 import { oneLine } from '../../lib/oneLineText';
-import { drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../theme/formSx';
+import { drawerMenuItemSx, drawerSelectSx, inlineControlSx, viewTabsSx } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { getDotColor } from '../../utils/statusColors';
 import { downloadBlob, extractFilenameFromDisposition } from '../../utils/downloadBlob';
@@ -62,6 +62,10 @@ import {
   type VulnerabilityState,
   type VulnerabilityVersion,
 } from './vulnerabilities/vulnerabilityTypes';
+import {
+  DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
+} from './vulnerabilities/detailParts';
+import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
 
 const ENDPOINT = '/vulnerabilities';
@@ -70,6 +74,9 @@ const ENDPOINT = '/vulnerabilities';
 const OPENING_FILTER_MODEL: Record<string, unknown> = {
   state: { filterType: 'set', values: ['to_review'] },
 };
+
+/** Exploited first, in both views. Stable: the grid reads it again when it changes. */
+const OPENING_SORT = { field: 'exploited', direction: 'DESC' } as const;
 
 /** A list row: one technology, version and CVE (`GET /vulnerabilities`). */
 export type VulnerabilityRow = VulnerabilityGridRow;
@@ -169,6 +176,11 @@ export function estateFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('estate') === '1';
 }
 
+/** `view=updates` on the address: the updates to make, in place of the vulnerabilities one by one. */
+export function updatesFromSearch(search: string): boolean {
+  return new URLSearchParams(search).get('view') === 'updates';
+}
+
 const mentionRemoveSx = { fontSize: 13, verticalAlign: 'baseline' } as const;
 
 /** "In use in the estate · remove", its meaning in a tooltip. */
@@ -187,12 +199,27 @@ function EstateMention({ onRemove }: { onRemove: () => void }) {
   );
 }
 
-/** The estate filter of the address, which has no control in the toolbar, on one quiet line. */
-function AddressFilterLine({ estate, onRemoveEstate }: { estate: boolean; onRemoveEstate: () => void }) {
-  if (!estate) return null;
+/** The filters without a control on screen, on one quiet line: the estate filter of the address, and in the updates those of the other view's columns. */
+function AddressFilterLine({ estate, onRemoveEstate, columns = [], onRemoveColumns }: {
+  estate: boolean;
+  onRemoveEstate: () => void;
+  columns?: string[];
+  onRemoveColumns?: () => void;
+}) {
+  const { t } = useTranslation('it');
+  if (!estate && columns.length === 0) return null;
   return (
     <Typography component="div" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
-      <EstateMention onRemove={onRemoveEstate} />
+      {estate && <EstateMention onRemove={onRemoveEstate} />}
+      {columns.length > 0 && (
+        <Box component="span" data-testid="vulnerabilities-other-filters" sx={estate ? { ml: 2 } : undefined}>
+          {t('pages.vulnerabilities.updates.otherFilters', { columns: columns.join(', ') })}
+          {' · '}
+          <MLink component="button" type="button" underline="hover" onClick={onRemoveColumns} sx={mentionRemoveSx}>
+            {t('pages.vulnerabilities.subjectFilter.remove')}
+          </MLink>
+        </Box>
+      )}
     </Typography>
   );
 }
@@ -272,84 +299,6 @@ function excludedProbeOf(request: ListRequest): Record<string, unknown> {
   return { ...rest, alerts: 'excluded', page: 1, limit: 1 };
 }
 
-/** A neutral link (a server, an application, a technology): underline and teal on hover only. */
-function RecordLink({ to, children, quiet = false }: { to: string; children: React.ReactNode; quiet?: boolean }) {
-  return (
-    <MLink
-      component={RouterLink}
-      to={to}
-      underline="hover"
-      onClick={(event: React.MouseEvent) => event.stopPropagation()}
-      sx={{ color: quiet ? 'kanap.text.tertiary' : 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } }}
-    >
-      {children}
-    </MLink>
-  );
-}
-
-/** One section of the detail drawer. Later sections take a soft rule and the same gap. */
-function DetailBlock({ title, children, divided = false }: { title?: string; children: React.ReactNode; divided?: boolean }) {
-  return (
-    <Box sx={{
-      minWidth: 0,
-      ...(divided ? { mt: 3, pt: 3, borderTop: '1px solid', borderColor: 'kanap.border.soft' } : {}),
-    }}
-    >
-      {title ? (
-        <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.secondary', mb: 1 }}>{title}</Typography>
-      ) : null}
-      {children}
-    </Box>
-  );
-}
-
-/** Same placement as the interface-mapping rule drawer: under the 48px application bar. */
-const detailDrawerPaperSx = {
-  top: 48,
-  height: 'calc(100dvh - 48px)',
-  width: { xs: '100vw', sm: 600 },
-  maxWidth: '100vw',
-  bgcolor: 'kanap.bg.drawer',
-  borderLeft: '1px solid',
-  borderColor: 'kanap.border.default',
-  boxShadow: 'none',
-  overflow: 'hidden',
-} as const;
-
-const detailDrawerShellSx = {
-  height: '100%',
-  minHeight: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  bgcolor: 'kanap.bg.drawer',
-  color: 'kanap.text.primary',
-} as const;
-
-const detailDrawerHeaderSx = {
-  px: 2,
-  py: 1.25,
-  gap: 1,
-  borderBottom: '1px solid',
-  borderColor: 'kanap.border.soft',
-  bgcolor: 'kanap.bg.drawer',
-  flex: '0 0 auto',
-} as const;
-
-const detailDrawerBodySx = {
-  flex: '1 1 auto',
-  minHeight: 0,
-  overflowY: 'auto',
-  px: 2,
-  py: 2,
-} as const;
-
-const detailCloseButtonSx = {
-  width: 28,
-  height: 28,
-  color: 'kanap.text.secondary',
-  flexShrink: 0,
-} as const;
-
 /** Long-form description, off the drawer surface in light and dark. */
 const detailDescriptionSx = {
   bgcolor: 'kanap.bg.composer',
@@ -374,9 +323,6 @@ const versionCellSx = {
   alignItems: 'center',
   minWidth: 0,
 } as const;
-
-const listSx = { listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: '2px', fontSize: 13, lineHeight: 1.4 } as const;
-const quietSx = { fontSize: 13, color: 'kanap.text.tertiary' } as const;
 
 function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -1187,7 +1133,7 @@ function BulkStateDialog({ open, onClose, selection, request, onDone }: {
 /** The column of the row boxes: its header ticks every row of the filter. */
 const SELECTION_COLUMN = 'select';
 /** Stable: a new function would have AG Grid draw its rows again. */
-const rowId = (row: VulnerabilityRow) => row.id;
+const rowId = (row: { id: string }) => row.id;
 
 /**
  * IT › Vulnerabilities (lots T6b, T6c): one row per technology, version and published CVE (NVD) of
@@ -1195,14 +1141,17 @@ const rowId = (row: VulnerabilityRow) => row.id;
  * chosen and kept, sort, total, export). It opens on the rows to review, exploited first and then
  * most severe. Ticked rows, or every row of the filter (the header box), change state at once; a
  * row opens its CVE in a side panel. Shown only while the vulnerability feed is on
- * (`features.vulnerabilityFeed`).
+ * (`features.vulnerabilityFeed`). Its other view, "To update", groups the same rows by the update that
+ * closes them (`vulnerabilities/VulnerabilityUpdates.tsx`), under the same filters.
  */
 export default function VulnerabilitiesPage() {
   const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
   const location = useLocation();
   const navigate = useNavigate();
-  const alerts = alertsFromSearch(location.search);
+  const updates = updatesFromSearch(location.search);
+  // The updates count the rows in the alerts only: the address keeps the choice for the other view.
+  const alerts = updates ? 'included' : alertsFromSearch(location.search);
   const published = publishedFromSearch(location.search);
   const exploitedOnly = exploitedOnlyFromSearch(location.search);
   const estate = estateFromSearch(location.search);
@@ -1241,17 +1190,28 @@ export default function VulnerabilitiesPage() {
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [refreshKey, setRefreshKey] = useState(0);
   const [openCve, setOpenCve] = useState<string | null>(null);
+  const [openUpdate, setOpenUpdate] = useState<VulnerabilityUpdate | null>(null);
+  // How many technologies still wait to be looked up, when no update is listed.
+  const [notSearched, setNotSearched] = useState(0);
+  const gridApiRef = useRef<any>(null);
+  // The column filters taken from one view to the other: each has its own grid.
+  const viewFiltersRef = useRef<Record<string, unknown> | null>(null);
+  // A vulnerability opened from an update closes on that update.
+  const closeDrawer = useCallback(() => {
+    if (openCve) setOpenCve(null);
+    else setOpenUpdate(null);
+  }, [openCve]);
   // Escape closes the drawer even when a note field has the focus. An open menu takes the first one.
   useEffect(() => {
-    if (!openCve) return undefined;
+    if (!openCve && !openUpdate) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (document.querySelector('.MuiMenu-root, .MuiPopover-root')) return;
-      setOpenCve(null);
+      closeDrawer();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [openCve]);
+  }, [closeDrawer, openCve, openUpdate]);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [exportError, setExportError] = useState(false);
   const requestRef = useRef<ListRequest | null>(null);
@@ -1277,6 +1237,10 @@ export default function VulnerabilitiesPage() {
   // The grid's total in rows, and in CVE as the counters of the technologies list and record.
   const rowCountText = useCallback(
     (answer: { total: number } & Record<string, unknown>) => t('pages.vulnerabilities.total', { count: answer.total, cves: Number(answer.cves ?? 0) }),
+    [t],
+  );
+  const updateCountText = useCallback(
+    (answer: { total: number } & Record<string, unknown>) => t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), cves: Number(answer.cves ?? 0) }),
     [t],
   );
   const severityValues = useCallback(async () => SEVERITIES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.severities.${s}`) })), [t]);
@@ -1319,6 +1283,7 @@ export default function VulnerabilitiesPage() {
     const state = context?.getQueryState?.() ?? {};
     const filters = { ...(state.filters || {}) };
     delete filters.version;
+    if (updates) Object.assign(filters, OPENING_FILTER_MODEL);
     const params: Record<string, unknown> = { fields: 'version' };
     if (state.q) params.q = state.q;
     if (Object.keys(filters).length > 0) params.filters = JSON.stringify(filters);
@@ -1329,7 +1294,7 @@ export default function VulnerabilitiesPage() {
     if (estate) params.estate = '1';
     const res = await getWithListContext<{ version?: Array<string | null> }>(`${ENDPOINT}/filter-values`, params);
     return (res.data?.version || []).map((value) => ({ value, label: value ?? t('pages.vulnerabilities.versionNone') }));
-  }, [alerts, estate, exploitedOnly, publishedDays, t]);
+  }, [alerts, estate, exploitedOnly, publishedDays, t, updates]);
 
   const assetValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('asset', context), []);
   const applicationValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('application', context), []);
@@ -1525,6 +1490,26 @@ export default function VulnerabilitiesPage() {
     },
   ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, kadratisShown, locale, matchValues, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
 
+  const onGridApiReady = useCallback((gridApi: unknown) => { gridApiRef.current = gridApi; }, []);
+  const updateCols = useMemo(() => updateColumns(columns, t, locale), [columns, locale, t]);
+  const otherFilters = updates ? hiddenFilters(request?.params?.filters, columns) : [];
+  const removeOtherFilters = () => {
+    const model = { ...(gridApiRef.current?.getFilterModel?.() ?? {}) };
+    for (const { id } of otherFilters) delete model[id];
+    gridApiRef.current?.setFilterModel?.(model);
+  };
+  const openView = (next: 'list' | 'updates') => {
+    const params = new URLSearchParams(location.search);
+    if (next === 'updates') params.set('view', next);
+    else params.delete('view');
+    viewFiltersRef.current = gridApiRef.current?.getFilterModel?.() ?? null;
+    setSelection(NO_SELECTION);
+    setRequest(null);
+    requestRef.current = null;
+    setOpenUpdate(null);
+    navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
+  };
+
   // One write, so resetting the alerts, the publication window and the shortcut cannot overwrite each other.
   // `subject: null` drops the address's asset and application, read once into their column filters.
   const writeSearch = (next: {
@@ -1564,9 +1549,9 @@ export default function VulnerabilitiesPage() {
   // The rows in the alerts are none. The same query, for the rows kept out, says whether the empty
   // line can offer them. The offer keeps every other filter.
   const excludedProbe = useMemo(() => {
-    if (alerts !== 'included' || !request || request.total !== 0) return null;
+    if (updates || alerts !== 'included' || !request || request.total !== 0) return null;
     return excludedProbeOf(request);
-  }, [alerts, request]);
+  }, [alerts, request, updates]);
   const excludedRows = useQuery({
     queryKey: ['vulnerabilities', 'excluded-rows', excludedProbe],
     queryFn: async () => Number((await api.get<{ total: number }>(ENDPOINT, { params: excludedProbe ?? {} })).data?.total ?? 0),
@@ -1618,10 +1603,10 @@ export default function VulnerabilitiesPage() {
     setExportError(false);
     try {
       // Long filters go as a saved list context, as the other list exports.
-      const res = await getWithListContext<Blob>(`${ENDPOINT}/export`, { ...scopeParams(requestRef.current), format }, { responseType: 'blob' });
+      const res = await getWithListContext<Blob>(`${updates ? UPDATES_ENDPOINT : ENDPOINT}/export`, { ...scopeParams(requestRef.current), format }, { responseType: 'blob' });
       const headers = (res.headers ?? {}) as Record<string, unknown>;
       const disposition = (headers['content-disposition'] ?? headers['Content-Disposition']) as string | undefined;
-      downloadBlob(res.data instanceof Blob ? res.data : new Blob([res.data]), extractFilenameFromDisposition(disposition) || `vulnerabilities.${format}`);
+      downloadBlob(res.data instanceof Blob ? res.data : new Blob([res.data]), extractFilenameFromDisposition(disposition) || `${updates ? 'vulnerability-updates' : 'vulnerabilities'}.${format}`);
     } catch {
       setExportError(true);
     }
@@ -1639,7 +1624,7 @@ export default function VulnerabilitiesPage() {
           <Button variant="action" onClick={() => setSelection(NO_SELECTION)}>{t('pages.vulnerabilities.selection.clear')}</Button>
         </>
       )}
-      {canEdit && (
+      {canEdit && !updates && (
         <Button variant="action" onClick={() => setBulkOpen(true)} disabled={selectedCount === 0}>
           {selectedCount > 0
             ? t('pages.vulnerabilities.actions.changeStateSelected', { count: selectedCount })
@@ -1650,16 +1635,45 @@ export default function VulnerabilitiesPage() {
     </Stack>
   );
 
+  const toolbar = (
+    <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ columnGap: 2, rowGap: 1 }}>
+      {!updates && alertsFilter}
+      {publishedFilter}
+      <FormControlLabel
+        sx={{ mr: 0 }}
+        control={(
+          <Switch
+            size="small"
+            checked={exploitedOnly}
+            onChange={(_event, checked) => writeSearch({ exploitedOnly: checked })}
+            inputProps={{ 'aria-label': t('pages.vulnerabilities.shortcut.exploitedOnly') }}
+          />
+        )}
+        label={<Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.vulnerabilities.shortcut.exploitedOnly')}</Typography>}
+      />
+    </Stack>
+  );
+  const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false });
+  // The rows change: a selection made on the rows before would not be the one on screen.
+  const onRowsChanged = () => { setSelection(NO_SELECTION); setRefreshKey((k) => k + 1); };
+  const { sort: _sort, ...updateParams } = scopeParams(request);
+
   return (
     <SelectionContext.Provider value={selectionApi}>
       <PageHeader title={t('pages.vulnerabilities.title')} actions={actions} />
       {exportError && (
         <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>{t('pages.vulnerabilities.exportFailed')}</Typography>
       )}
+      <Tabs value={updates ? 'updates' : 'list'} onChange={(_event, next) => openView(next)} aria-label={t('pages.vulnerabilities.updates.view')} sx={{ ...viewTabsSx, width: 'fit-content', mb: 1.5 }}>
+        <Tab value="list" label={t('pages.vulnerabilities.updates.listTab')} />
+        <Tab value="updates" label={t('pages.vulnerabilities.updates.tab')} />
+      </Tabs>
       <FeedAgeLine items={feedAgeItems(feedSources.data)} />
       <AddressFilterLine
         estate={estate}
         onRemoveEstate={() => writeSearch({ estate: false })}
+        columns={otherFilters.map(({ name }) => name)}
+        onRemoveColumns={removeOtherFilters}
       />
       {/* The header of the box column: the box alone, centred, without the cell's padding. */}
       <Box sx={{
@@ -1668,44 +1682,65 @@ export default function VulnerabilitiesPage() {
         '& .vulnerability-row-muted .ag-cell': { color: 'kanap.text.tertiary' },
       }}
       >
+      {updates ? (
+      <ServerDataGrid<VulnerabilityUpdate>
+        key="updates"
+        columns={updateCols}
+        endpoint={UPDATES_ENDPOINT}
+        queryKey="vulnerability-updates"
+        extraParams={extraParams}
+        extraNarrows={published !== 'all' || exploitedOnly || estate}
+        onResetFilters={resetFilters}
+        defaultFilterModel={OPENING_FILTER_MODEL}
+        toolbarExtras={toolbar}
+        getRowId={rowId}
+        showRowCount
+        rowCountText={updateCountText}
+        defaultSort={OPENING_SORT}
+        initialState={{ filter: { filterModel: viewFiltersRef.current ?? initialModel } }}
+        requiredColumns={['technology', 'target']}
+        enableColumnChooser
+        columnPreferencesKey="it-vulnerability-updates"
+        refreshKey={refreshKey}
+        enableSearch
+        onGridApiReady={onGridApiReady}
+        onCellClicked={(event: any) => { if (event?.data?.id) setOpenUpdate(event.data); }}
+        onListRequestChange={(next) => { requestRef.current = next; setRequest(next); }}
+        onListAnswer={(answer) => setNotSearched(Number(answer.not_searched ?? 0))}
+        emptyState={(
+          <Typography sx={quietSx} data-testid="vulnerabilities-empty">
+            {notSearched > 0
+              ? t('pages.vulnerabilities.updates.empty.notSearched', { count: notSearched })
+              : published !== 'all' || exploitedOnly || estate
+                ? t('pages.vulnerabilities.updates.empty.filtered')
+                : t('pages.vulnerabilities.updates.empty.none')}
+          </Typography>
+        )}
+      />
+      ) : (
       <ServerDataGrid<VulnerabilityRow>
+        key="list"
         columns={columns}
         endpoint={ENDPOINT}
         queryKey="vulnerabilities"
         extraParams={extraParams}
         extraNarrows={alerts !== 'included' || published !== 'all' || exploitedOnly || estate}
-        onResetFilters={() => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false })}
+        onResetFilters={resetFilters}
         defaultFilterModel={OPENING_FILTER_MODEL}
         resetSortOnReset
-        toolbarExtras={(
-          <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ columnGap: 2, rowGap: 1 }}>
-            {alertsFilter}
-            {publishedFilter}
-            <FormControlLabel
-              sx={{ mr: 0 }}
-              control={(
-                <Switch
-                  size="small"
-                  checked={exploitedOnly}
-                  onChange={(_event, checked) => writeSearch({ exploitedOnly: checked })}
-                  inputProps={{ 'aria-label': t('pages.vulnerabilities.shortcut.exploitedOnly') }}
-                />
-              )}
-              label={<Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.vulnerabilities.shortcut.exploitedOnly')}</Typography>}
-            />
-          </Stack>
-        )}
+        toolbarExtras={toolbar}
         getRowClass={getRowClass}
         getRowId={rowId}
         showRowCount
         rowCountText={rowCountText}
-        defaultSort={{ field: 'exploited', direction: 'DESC' }}
-        initialState={{ filter: { filterModel: initialModel } }}
+        defaultSort={OPENING_SORT}
+        initialState={{ filter: { filterModel: viewFiltersRef.current ?? initialModel } }}
         requiredColumns={['cve_id']}
         enableColumnChooser
         columnPreferencesKey="it-vulnerabilities"
         refreshKey={refreshKey}
         enableSearch
+        onGridApiReady={onGridApiReady}
         onCellClicked={(event: any) => {
           if (!event?.data?.id) return;
           if (event.column?.getColId?.() !== SELECTION_COLUMN) {
@@ -1739,11 +1774,13 @@ export default function VulnerabilitiesPage() {
           )
         )}
       />
+      )}
       </Box>
       <Drawer
         anchor="right"
-        open={!!openCve}
-        onClose={() => setOpenCve(null)}
+        open={!!openCve || !!openUpdate}
+        // Escape is read above: one press closes one step.
+        onClose={(_event, reason) => { if (reason === 'backdropClick') { setOpenCve(null); setOpenUpdate(null); } }}
         PaperProps={{ sx: detailDrawerPaperSx }}
       >
         {openCve && (
@@ -1751,10 +1788,14 @@ export default function VulnerabilitiesPage() {
             <VulnerabilityDetailPanel
               cveId={openCve}
               canEdit={canEdit}
-              onClose={() => setOpenCve(null)}
-              // The rows change: a selection made on the rows before would not be the one on screen.
-              onChanged={() => { setSelection(NO_SELECTION); setRefreshKey((k) => k + 1); }}
+              onClose={closeDrawer}
+              onChanged={onRowsChanged}
             />
+          </Box>
+        )}
+        {!openCve && openUpdate && (
+          <Box sx={detailDrawerShellSx} role="region" aria-label={openUpdate.technology.name}>
+            <UpdateDetailPanel update={openUpdate} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>
         )}
       </Drawer>

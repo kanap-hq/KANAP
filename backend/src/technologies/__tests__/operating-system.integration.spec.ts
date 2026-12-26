@@ -114,7 +114,7 @@ async function testChangingTheOperatingSystem() {
     const mg = runner.manager;
     const server = await asset(runner, tenantId, 'srv');
 
-    // Another version of the same technology: the old version leaves the server.
+    // Another version of the same technology: the link takes it, and the old version leaves the server.
     const w2016 = await os.resolve(mg, tenantId, 'Windows Server 2016', { create: true });
     const first = await os.setOperatingSystem(mg, tenantId, server, w2016, 'manual');
     const w2019 = await os.resolve(mg, tenantId, 'Windows Server 2019', { create: true });
@@ -122,7 +122,7 @@ async function testChangingTheOperatingSystem() {
     await os.setOperatingSystem(mg, tenantId, server, w2019, 'netbox');
     let rows = await marks(runner, tenantId, server);
     assert.deepEqual(rows.map((row: any) => [row.version, row.os]), [['2019', true]], 'Windows Server 2016 is removed');
-    assert.notEqual(rows[0].id, first.link_id);
+    assert.equal(rows[0].id, first.link_id);
 
     // Another technology: the old link is removed too.
     const meraki = await os.resolve(mg, tenantId, 'Cisco Meraki', { create: true });

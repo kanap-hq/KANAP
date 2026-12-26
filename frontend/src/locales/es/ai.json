@@ -454,6 +454,7 @@
       "describe_entity_filters": "Describir filtros",
       "find_setting": "Buscar un parámetro",
       "search_cve_names": "Buscar nombres de CVE.org",
+      "get_vulnerability_updates": "Listar las actualizaciones pendientes",
       "get_document": "Obtener documento",
       "get_entity_comments": "Obtener comentarios",
       "get_entity_context": "Obtener contexto de entidad",

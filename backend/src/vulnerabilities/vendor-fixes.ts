@@ -31,7 +31,7 @@ const NOT_REJECTED = `NOT EXISTS (SELECT 1 FROM vulnerability_cves c WHERE c.cve
 export async function vendorFixesOf(
   mg: Pick<EntityManager, 'query'>,
   products: readonly string[],
-  cveId?: string,
+  cves?: readonly string[],
 ): Promise<{ generatedAt: string; byProduct: Map<string, Map<string, VendorFix>> }> {
   const byProduct = new Map<string, Map<string, VendorFix>>();
   if (products.length === 0) return { generatedAt: '', byProduct };
@@ -40,9 +40,9 @@ export async function vendorFixesOf(
     `SELECT f.cve_id, f.product, f.fixed, f.uncertain_from, f.status, f.method, f.added_at, f.source_url, f.quote,
             (SELECT s.cursor->>'generated_at' FROM vulnerability_feed_sources s WHERE s.source = '${KADRATIS_SOURCE}') AS generated_at
        FROM vulnerability_vendor_fixes f
-      WHERE f.product = ANY($1::text[]) ${cveId ? 'AND f.cve_id = $2' : ''}
+      WHERE f.product = ANY($1::text[]) ${cves ? 'AND f.cve_id = ANY($2::text[])' : ''}
         AND ${NOT_REJECTED}`,
-    cveId ? [products, cveId] : [products],
+    cves ? [products, cves] : [products],
   );
   for (const row of rows) {
     const fixes = byProduct.get(row.product) ?? new Map<string, VendorFix>();
@@ -106,7 +106,7 @@ export async function vendorFixesByRow(mg: Pick<EntityManager, 'query'>, tenantI
       WHERE tv.tenant_id = $1 AND tv.cve_id = $2 AND t.catalog_key IS NOT NULL`,
     [tenantId, cveId],
   );
-  const { byProduct } = await vendorFixesOf(mg, Array.from(new Set(rows.map((row) => row.product))), cveId);
+  const { byProduct } = await vendorFixesOf(mg, Array.from(new Set(rows.map((row) => row.product))), [cveId]);
   const out = new Map<string, PresentedVendorFix>();
   if (byProduct.size === 0) return out;
   const catalog = await effectiveCatalogProducts(mg, Array.from(byProduct.keys()));

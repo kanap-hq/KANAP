@@ -635,7 +635,7 @@
         "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
         "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
-          "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHint": "{{severity}}: CVE aún por revisar.",
           "openHintPublished": "{{severity}}: CVE publicadas, a título informativo.",
           "openHintBoth": "{{severity}}: CVE aún por revisar en una versión en uso, todas las CVE publicadas en una versión sin uso.",
           "total": "Total"
@@ -866,7 +866,59 @@
         "versionUnknown": "Potencialmente afectada según {{source}}, desde el {{date}}: ninguna versión registrada",
         "ruledOut": "Descartada por {{source}} el {{date}}",
         "ruledOutFixed": "Descartada por {{source}} el {{date}}: corregida en {{version}}",
+        "ruledOutByUpdate": "Descartada el {{date}}. Microsoft la corrigió en su actualización de {{month}}; la compilación instalada es más reciente.",
         "noLongerMatches": "Ya no coincide desde el {{date}}"
+      },
+      "updates": {
+        "view": "Vista",
+        "listTab": "Vulnerabilidades",
+        "tab": "Por actualizar",
+        "total_one": "Total: {{count, count}} actualización ({{closed, count}} de {{cves, count}} CVE corregidas)",
+        "total_other": "Total: {{count, count}} actualizaciones ({{closed, count}} de {{cves, count}} CVE corregidas)",
+        "columns": {
+          "installed": "Instalada",
+          "target": "Actualizar a",
+          "supportEnd": "Fin de soporte",
+          "closed": "Corrige",
+          "severe": "Crítica o alta",
+          "toConfirm": "Por confirmar",
+          "left": "Sigue abierta"
+        },
+        "reasons": {
+          "no_fix": "Sin corrección indicada",
+          "version_unknown": "Versión sin registrar"
+        },
+        "otherVersion": "Otra versión: las fuentes no indican ninguna corrección en {{version}}",
+        "targetHint": "Las vulnerabilidades conocidas solo en la nueva versión no se cuentan.",
+        "packageHint": "Instalada desde un paquete: es posible que la distribución Linux ya incluya la corrección con su propio número.",
+        "exploitedHint": "Vulnerabilidades explotadas que corrige esta actualización",
+        "severeHint": "Vulnerabilidades críticas o altas que corrige esta actualización",
+        "toConfirmHint": "Las fuentes no dicen claramente si estas vulnerabilidades están corregidas: discrepan o no dan ninguna versión. No se cuentan como corregidas.",
+        "applicationsHidden_one": "{{count, count}} aplicación más que usted no puede consultar",
+        "applicationsHidden_other": "{{count, count}} aplicaciones más que usted no puede consultar",
+        "otherFilters": "Filtrado también por: {{columns}}",
+        "empty": {
+          "none": "Nada que actualizar: no hay ninguna vulnerabilidad por revisar en las alertas.",
+          "filtered": "Nada que actualizar con estos filtros.",
+          "notSearched_one": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} tecnología.",
+          "notSearched_other": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} tecnologías."
+        },
+        "detail": {
+          "moveTo": "Actualizar a {{version}}",
+          "closes_one": "Corrige {{count, count}} vulnerabilidad: {{exploited, count}} explotada, {{severe, count}} crítica o alta",
+          "closes_other": "Corrige {{count, count}} vulnerabilidades: {{exploited, count}} explotadas, {{severe, count}} críticas o altas",
+          "open_one": "{{count, count}} vulnerabilidad abierta: {{exploited, count}} explotada, {{severe, count}} crítica o alta",
+          "open_other": "{{count, count}} vulnerabilidades abiertas: {{exploited, count}} explotadas, {{severe, count}} críticas o altas",
+          "next_one": "{{version}} corregiría {{count, count}} más",
+          "next_other": "{{version}} corregiría {{count, count}} más",
+          "supportEnd": "Fin de soporte de {{version}}: {{date}}",
+          "technology": "Abrir la tecnología",
+          "closed": "Corregidas ({{count, count}})",
+          "toConfirm": "Por confirmar ({{count, count}})",
+          "left": "Siguen abiertas ({{count, count}})",
+          "firstOnly": "Las {{shown, count}} primeras de {{count, count}}, primero las explotadas y luego las más graves.",
+          "failed": "No se pudo cargar la actualización. Inténtelo de nuevo."
+        }
       }
     },
     "interfaces": {

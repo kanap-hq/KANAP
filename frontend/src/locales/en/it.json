@@ -635,7 +635,7 @@
         "publishedLoading": "Reading published vulnerabilities…",
         "publishedFailed": "Published vulnerabilities could not be loaded.",
         "columns": {
-          "openHint": "{{severity}}: CVE still to review. Total counts every state.",
+          "openHint": "{{severity}}: CVE still to review.",
           "openHintPublished": "{{severity}}: published CVE, for information.",
           "openHintBoth": "{{severity}}: CVE still to review on a version in use, every published CVE on a version nothing uses.",
           "total": "Total"
@@ -866,7 +866,59 @@
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
         "ruledOut": "Ruled out by {{source}} on {{date}}",
         "ruledOutFixed": "Ruled out by {{source}} on {{date}}: fixed in {{version}}",
+        "ruledOutByUpdate": "Ruled out on {{date}}. Microsoft fixed it in its update of {{month}}; the installed build is more recent.",
         "noLongerMatches": "No longer matches since {{date}}"
+      },
+      "updates": {
+        "view": "View",
+        "listTab": "Vulnerabilities",
+        "tab": "To update",
+        "total_one": "Total: {{count, count}} update ({{closed, count}} of {{cves, count}} CVE closed)",
+        "total_other": "Total: {{count, count}} updates ({{closed, count}} of {{cves, count}} CVE closed)",
+        "columns": {
+          "installed": "Installed",
+          "target": "Update to",
+          "supportEnd": "End of support",
+          "closed": "Closed",
+          "severe": "Critical or high",
+          "toConfirm": "To confirm",
+          "left": "Left open"
+        },
+        "reasons": {
+          "no_fix": "No fix named",
+          "version_unknown": "Version not recorded"
+        },
+        "otherVersion": "Another version: the sources name no fix in {{version}}",
+        "targetHint": "Vulnerabilities known only in the new version are not counted.",
+        "packageHint": "Installed from a package: the Linux distribution may already ship the fix under its own number.",
+        "exploitedHint": "Exploited vulnerabilities this update closes",
+        "severeHint": "Critical or high vulnerabilities this update closes",
+        "toConfirmHint": "The sources do not say clearly whether these vulnerabilities are fixed: they disagree, or give no version. They are not counted as closed.",
+        "applicationsHidden_one": "{{count, count}} more application you cannot view",
+        "applicationsHidden_other": "{{count, count}} more applications you cannot view",
+        "otherFilters": "Also filtered by: {{columns}}",
+        "empty": {
+          "none": "Nothing to update: no vulnerability is to review in the alerts.",
+          "filtered": "Nothing to update with these filters.",
+          "notSearched_one": "No update to show yet: the vulnerabilities of {{count, count}} technology have not all been looked up.",
+          "notSearched_other": "No update to show yet: the vulnerabilities of {{count, count}} technologies have not all been looked up."
+        },
+        "detail": {
+          "moveTo": "Update to {{version}}",
+          "closes_one": "Closes {{count, count}} vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "closes_other": "Closes {{count, count}} vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "open_one": "{{count, count}} open vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "open_other": "{{count, count}} open vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "next_one": "{{version}} would close {{count, count}} more",
+          "next_other": "{{version}} would close {{count, count}} more",
+          "supportEnd": "End of support of {{version}}: {{date}}",
+          "technology": "Open the technology",
+          "closed": "Closed ({{count, count}})",
+          "toConfirm": "To confirm ({{count, count}})",
+          "left": "Left open ({{count, count}})",
+          "firstOnly": "The first {{shown, count}} of {{count, count}}, exploited then most severe first.",
+          "failed": "The update could not be loaded. Try again."
+        }
       }
     },
     "interfaces": {

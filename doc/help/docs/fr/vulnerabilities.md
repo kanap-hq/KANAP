@@ -36,6 +36,7 @@ La NVD et CVE.org se contredisent parfois sur une version. Kadratis compare alor
 - **Une source montre que votre version a le correctif** : cette source décide, et la version est écartée. Par exemple, la NVD liste toutes les versions d'un produit, et CVE.org dit que la branche 13.2 est corrigée à partir de 13.2.9. Votre 13.2.9 est écartée. Une liste de versions isolées, ou un correctif publié pour une autre branche, ne suffit pas à écarter une version.
 - **L'autre source donne aussi des limites pour cette branche, et y inclut toujours votre version** : la ligne reste, et sa colonne **Correspondance** indique **Sources en désaccord**. Elle compte comme les autres lignes. Comparez les deux lectures dans le [panneau latéral](#traiter-une-vulnerabilite), puis choisissez l'état.
 - **Aucune source ne montre de correctif pour votre version** : une seule source qui la rapproche suffit à garder la ligne.
+- **Anciennes vulnérabilités de Windows Server** : jusqu'au début de 2021, Microsoft ne publiait pas le build qui corrige chaque vulnérabilité. Ses mises à jour sont cumulatives : Kadratis écarte la vulnérabilité quand le build installé atteint celui d'une mise à jour publiée au moins 12 mois plus tard, sauf pour les quelques-unes qui demandent une autre étape.
 
 Les correctifs annoncés par les éditeurs ajoutent des lignes ou les précisent. À eux seuls, ils ne retirent pas une ligne que la NVD ou CVE.org garde : quand l'éditeur dit que votre version a le correctif et qu'une autre source l'inclut toujours, la ligne reste, et sa colonne **Correspondance** indique « À confirmer : les sources divergent ».
 
@@ -103,6 +104,8 @@ La portée par un autre actif reste visible, sans être comptée : dans le panne
 
 ## La liste
 
+Deux boutons en haut de la page font passer des **Vulnérabilités**, une par une, aux mises à jour à faire, **À mettre à jour** (voir [Que mettre à jour en premier](#to-update)).
+
 La liste utilise la grille standard : une ligne par technologie, version et vulnérabilité. Les vulnérabilités exploitées activement viennent en premier, puis les plus sévères. Une vulnérabilité qui concerne trois versions de SQL Server donne trois lignes, chacune avec son propre état. Elle s'ouvre sur les lignes **À traiter** qui sont dans les alertes : videz le filtre de la colonne **État** pour voir les autres états.
 
 Une ligne au-dessus de la grille indique quand Kadratis a lu chaque source pour la dernière fois : **Données lues**, puis la NVD, les éditeurs (CVE.org), les correctifs annoncés par les éditeurs (Kadratis) et les catalogues d'exploitation (CISA KEV, EU KEV, EPSS et EUVD). La NVD, les éditeurs, Kadratis, CISA KEV, EU KEV et EUVD indiquent le jour et l'heure de la dernière lecture. EPSS indique le jour de ses scores. Une source désactivée n'y figure pas. Un avertissement suit sur la même ligne quand la dernière lecture d'une source a échoué, ou quand une source n'a pas été lue depuis plus de 3 jours. Les données de cette source peuvent alors être en retard.
@@ -141,6 +144,63 @@ Une ligne au-dessus de la grille indique quand Kadratis a lu chaque source pour 
 **Touchant le parc** : `?estate=1` garde les vulnérabilités des technologies installées sur un actif en service ou déclarées par une application en service. Les liens vers des CVE de la tuile **Vulnérabilités du parc** du tableau de bord ouvrent la page avec ce filtre. Une ligne au-dessus de la grille affiche **Touchant le parc · retirer**. **retirer** l'enlève.
 
 **Réinitialiser les filtres** enlève aussi ces deux filtres. L'export et le changement d'état en masse les suivent.
+
+## Que mettre à jour en premier { #to-update }
+
+Une seule mise à jour corrige souvent des centaines de vulnérabilités. **À mettre à jour**, en haut de la page, transforme la liste en plan de travail : chaque ligne donne une version en place, la version vers laquelle aller, et ce que ce passage corrige. Commencez par la première ligne. Les mises à jour qui corrigent le plus de vulnérabilités exploitées viennent en premier, puis celles qui en corrigent le plus de critiques ou élevées, puis celles qui concernent le plus de serveurs. Les lignes sans version vers laquelle aller viennent en dernier.
+
+Il y a une ligne par technologie, version et numéro exact installé. Deux serveurs en 13.2.1 et 13.2.4 donnent deux lignes. La vue compte les vulnérabilités **À traiter** qui sont dans les alertes, comme la liste à son ouverture.
+
+| Colonne | Ce qu'elle montre |
+|---|---|
+| **Technologie** | La technologie à mettre à jour |
+| **Installée** | La version en place, avec son [numéro exact](#exact-version) quand il est renseigné, par exemple `13.2.1` ou `10.0.20348.2000 (2022)`. **Non renseignée** quand aucune version n'est indiquée |
+| **Mettre à jour vers** | La version vers laquelle aller. `13.2.9` seul reste dans la version installée. `8.2 (8.2.37)` nomme une autre version, puis son numéro |
+| **Corrige** | Combien de vulnérabilités la mise à jour corrige |
+| **Exploitée** | Combien d'entre elles sont exploitées activement |
+| **Critique ou élevée** | Combien d'entre elles sont critiques ou élevées |
+| **Serveurs** | Les serveurs à mettre à jour |
+| **Applications** | Les applications concernées. `3 (+1)` signifie qu'une application de plus est concernée et que vous ne pouvez pas la consulter |
+| **À confirmer** | Les vulnérabilités que les sources ne tranchent pas pour la nouvelle version |
+| **Reste ouverte** | Les vulnérabilités encore ouvertes dans la nouvelle version |
+| **Fin de support** | La fin de support de la version en place |
+
+La ligne du bas donne le nombre de mises à jour, et combien de vulnérabilités distinctes elles corrigent ensemble. Une vulnérabilité présente sur plusieurs lignes y compte une fois.
+
+### Comment la version est choisie
+
+Kadratis ne propose que des versions que la NVD, les fiches des éditeurs ou les annonces des éditeurs indiquent comme corrigées :
+
+- **D'abord dans la version installée** : le plus petit numéro qui corrige toutes les vulnérabilités pour lesquelles cette version a un correctif. Par exemple, de 13.2.1 à 13.2.9.
+- **Sinon dans une version suivante** : quand les sources n'indiquent aucun correctif dans la version installée, Kadratis regarde les versions suivantes enregistrées sur la technologie et dont le support n'est pas terminé. Il prend celle qui corrige le plus de vulnérabilités, et la plus proche quand plusieurs en corrigent autant.
+- **Aucun correctif indiqué** : aucune des deux recherches n'a trouvé de version. Un correctif peut quand même exister : vérifiez auprès de l'éditeur.
+- **Version non renseignée** : renseignez la version sur les serveurs et les applications pour obtenir une proposition.
+
+Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ».
+
+### Corrigées, à confirmer, restent ouvertes
+
+- **Corrigées** : les sources montrent que la nouvelle version contient le correctif.
+- **À confirmer** : les sources ne le disent pas clairement. Elles divergent, elles ne disent rien de la nouvelle version, ou elles ne donnent aucune limite : une fiche qui déclare concernées toutes les versions d'un produit, sans la version qui corrige, reste ici. Ces vulnérabilités ne sont pas comptées comme corrigées. Consultez l'avis de l'éditeur. Quand seule l'annonce de l'éditeur nomme le correctif et qu'une autre source cite encore la nouvelle version, Kadratis propose cette version et laisse la vulnérabilité ici.
+- **Restent ouvertes** : une source donne des limites, et la nouvelle version est encore dedans.
+
+Sans version vers laquelle aller, **À confirmer** et **Reste ouverte** décrivent la version en place, et les colonnes de ce qui est corrigé restent vides.
+
+### Le panneau latéral et les filtres
+
+Cliquez sur une ligne pour ouvrir son panneau latéral. Il liste les serveurs, les applications, puis les vulnérabilités sous **Corrigées**, **À confirmer** et **Restent ouvertes** : les 200 premières de chaque groupe, les exploitées puis les plus sévères d'abord. Cliquez sur une CVE pour ouvrir son propre panneau.
+
+Les filtres vous suivent d'une vue à l'autre, avec le champ de recherche, **Publiée** et **Exploitées seulement**. Par exemple, filtrez **Serveurs** sur un serveur pour voir les mises à jour dont il a besoin, ou **Sévérité** sur **Critique** pour ne compter que les vulnérabilités critiques corrigées. Une ligne au-dessus de la grille, **Filtré aussi par**, nomme les filtres qui n'ont pas de colonne dans cette vue, et **retirer** les enlève. Les filtres **État** et **Alertes** ne s'appliquent pas ici. Vous changez un état dans la liste ou dans le panneau d'une CVE.
+
+**Exporter** télécharge les lignes qui répondent aux filtres dans un fichier CSV ou Excel, dans le même ordre. Le fichier ajoute les vulnérabilités ouvertes de chaque ligne et la version suivante qui en corrigerait davantage. `?view=updates` dans l'adresse ouvre la page sur cette vue.
+
+Une fois un serveur mis à jour, renseignez sa nouvelle version exacte. Les vulnérabilités corrigées ne comptent plus pour ce serveur.
+
+### Ce qu'il faut garder en tête
+
+- **Vulnérabilités de la nouvelle version** : celles qui ne sont connues que dans la nouvelle version ne sont pas comptées. Une fois la mise à jour renseignée, la page les liste comme pour toute version.
+- **Paquets Linux** : un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Le panneau latéral le signale quand le numéro installé y ressemble. Consultez le suivi de sécurité de la distribution avant de mettre à jour.
+- **Technologies en cours de recherche** : quand rien ne s'affiche et que des technologies n'ont pas encore été entièrement recherchées, la vue vide dit combien.
 
 ## Changer l'état de plusieurs lignes
 
@@ -229,6 +289,8 @@ Les destinataires sont les responsables IT de la technologie dont le compte est 
 ## Demander à l'assistant
 
 [Kad](ai-assistant.md) lit les vulnérabilités avec les mêmes droits que cette page. Il compte les lignes et les CVE distinctes, comme la page, garde les technologies en usage dans le parc quand vous le demandez, et dit quand Kadratis a lu chaque source pour la dernière fois. Pour une technologie, il ne dit qu'il n'y a aucune vulnérabilité connue qu'après une recherche réussie, et donne sinon la raison. Demandez par exemple : « Combien de vulnérabilités critiques sont à traiter sur PostgreSQL, par version ? » ou « Quelles CVE exploitées touchent APP-4 ? »
+
+Kad répond aussi à partir de la vue **À mettre à jour**, avec les mêmes lignes dans le même ordre. Demandez par exemple : « Que faut-il mettre à jour en premier ? » ou « De quelles mises à jour AST-12 a-t-il besoin ? » Il donne la version vers laquelle aller, ce qu'elle corrige, ce qui reste à confirmer ou ouvert, et les serveurs et applications concernés.
 
 Avec `infrastructure:member`, Kad change aussi l'état des lignes, et chaque changement arrive sous forme d'aperçu que vous approuvez :
 

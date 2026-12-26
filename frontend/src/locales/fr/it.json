@@ -635,7 +635,7 @@
         "publishedLoading": "Lecture des vulnérabilités publiées…",
         "publishedFailed": "Les vulnérabilités publiées n'ont pas pu être chargées.",
         "columns": {
-          "openHint": "{{severity}} : CVE encore à traiter. Le total compte tous les états.",
+          "openHint": "{{severity}} : CVE encore à traiter.",
           "openHintPublished": "{{severity}} : CVE publiées, pour information.",
           "openHintBoth": "{{severity}} : CVE encore à traiter pour une version utilisée, toutes les CVE publiées pour une version non utilisée.",
           "total": "Total"
@@ -866,7 +866,59 @@
         "versionUnknown": "Potentiellement concernée selon {{source}}, depuis le {{date}} : aucune version renseignée",
         "ruledOut": "Écartée par {{source}} le {{date}}",
         "ruledOutFixed": "Écartée par {{source}} le {{date}} : corrigée dans {{version}}",
+        "ruledOutByUpdate": "Écartée le {{date}}. Microsoft l'a corrigée dans sa mise à jour mensuelle ({{month}}) ; le build installé est plus récent.",
         "noLongerMatches": "Ne correspond plus depuis le {{date}}"
+      },
+      "updates": {
+        "view": "Vue",
+        "listTab": "Vulnérabilités",
+        "tab": "À mettre à jour",
+        "total_one": "Total : {{count, count}} mise à jour ({{closed, count}} CVE corrigées sur {{cves, count}})",
+        "total_other": "Total : {{count, count}} mises à jour ({{closed, count}} CVE corrigées sur {{cves, count}})",
+        "columns": {
+          "installed": "Installée",
+          "target": "Mettre à jour vers",
+          "supportEnd": "Fin de support",
+          "closed": "Corrige",
+          "severe": "Critique ou élevée",
+          "toConfirm": "À confirmer",
+          "left": "Reste ouverte"
+        },
+        "reasons": {
+          "no_fix": "Aucun correctif indiqué",
+          "version_unknown": "Version non renseignée"
+        },
+        "otherVersion": "Autre version : les sources n'indiquent aucun correctif dans la version {{version}}",
+        "targetHint": "Les vulnérabilités connues seulement dans la nouvelle version ne sont pas comptées.",
+        "packageHint": "Installée depuis un paquet : la distribution Linux fournit peut-être déjà le correctif sous son propre numéro.",
+        "exploitedHint": "Vulnérabilités exploitées que cette mise à jour corrige",
+        "severeHint": "Vulnérabilités critiques ou élevées que cette mise à jour corrige",
+        "toConfirmHint": "Les sources ne disent pas clairement si ces vulnérabilités sont corrigées : elles divergent ou ne donnent aucune version. Elles ne sont pas comptées comme corrigées.",
+        "applicationsHidden_one": "{{count, count}} autre application que vous ne pouvez pas consulter",
+        "applicationsHidden_other": "{{count, count}} autres applications que vous ne pouvez pas consulter",
+        "otherFilters": "Filtré aussi par : {{columns}}",
+        "empty": {
+          "none": "Rien à mettre à jour : aucune vulnérabilité n'est à traiter dans les alertes.",
+          "filtered": "Rien à mettre à jour avec ces filtres.",
+          "notSearched_one": "Aucune mise à jour à afficher pour l'instant : les vulnérabilités de {{count, count}} technologie n'ont pas toutes été recherchées.",
+          "notSearched_other": "Aucune mise à jour à afficher pour l'instant : les vulnérabilités de {{count, count}} technologies n'ont pas toutes été recherchées."
+        },
+        "detail": {
+          "moveTo": "Mettre à jour vers {{version}}",
+          "closes_one": "Corrige {{count, count}} vulnérabilité : {{exploited, count}} exploitée, {{severe, count}} critique ou élevée",
+          "closes_other": "Corrige {{count, count}} vulnérabilités : {{exploited, count}} exploitées, {{severe, count}} critiques ou élevées",
+          "open_one": "{{count, count}} vulnérabilité ouverte : {{exploited, count}} exploitée, {{severe, count}} critique ou élevée",
+          "open_other": "{{count, count}} vulnérabilités ouvertes : {{exploited, count}} exploitées, {{severe, count}} critiques ou élevées",
+          "next_one": "{{version}} en corrigerait {{count, count}} de plus",
+          "next_other": "{{version}} en corrigerait {{count, count}} de plus",
+          "supportEnd": "Fin de support de {{version}} : {{date}}",
+          "technology": "Ouvrir la technologie",
+          "closed": "Corrigées ({{count, count}})",
+          "toConfirm": "À confirmer ({{count, count}})",
+          "left": "Restent ouvertes ({{count, count}})",
+          "firstOnly": "Les {{shown, count}} premières sur {{count, count}}, les exploitées puis les plus sévères d'abord.",
+          "failed": "La mise à jour n'a pas pu être chargée. Réessayez."
+        }
       }
     },
     "interfaces": {

@@ -154,6 +154,24 @@ async function testStateOfTheSource() {
   });
 }
 
+/** Two CVE published alike share one verdict on a version with several numbers: not when the feed names one of them. */
+async function testAlikeButForAFix() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, KNOWN);
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'feed-alike', '13.2');
+    const second = await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV second'), s.tech, s.v);
+    await runner.query(`UPDATE asset_technologies SET installed_version = CASE WHEN id = $2 THEN '13.2.2' ELSE '13.2.1' END WHERE tenant_id = $1`, [s.tenantId, second]);
+    await feedOn(runner).collect(runtime(file([entry(KNOWN)])));
+    await setTenant(runner, s.tenantId);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    assert.deepEqual(new Map((await rowsOf(runner, s.tenantId)).map(([id, ...row]: unknown[]) => [id, row])), new Map([
+      [KNOWN, ['version_in_range', ['nvd', 'kadratis'], 'kadratis', '13.2.9']],
+      [GONE, ['version_in_range', ['nvd'], 'nvd', null]],
+    ]));
+  });
+}
+
 /** A version nothing uses counts what its row would say once used, and each fix once, whatever the slices. */
 async function testPublishedUnused() {
   await inRolledBackTransaction(async (runner) => {
@@ -820,5 +838,6 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['handled before the update', testHandledBeforeTheUpdate],
   ['two readers at once', testTwoReaders],
   ['the versions nothing uses', testPublishedUnused],
+  ['two CVE alike but for a fix', testAlikeButForAFix],
 ];
 void runSpecs('kadratis feed', specs);

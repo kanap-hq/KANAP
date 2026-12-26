@@ -47,6 +47,7 @@ const MCP_CORE_READ_CAPABILITIES = [
   'read_help_section',
   'find_setting',
   'search_cve_names',
+  'get_vulnerability_updates',
   'web_search',
 ] as const;
 

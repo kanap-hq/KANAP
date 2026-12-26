@@ -60,7 +60,6 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
   const { t } = useTranslation('it');
   const [text, setText] = React.useState('');
   const [number, setNumber] = React.useState(installed ?? '');
-  const [pointed, setPointed] = React.useState<VersionOption | null>(null);
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const typed = text.trim();
   const needle = typed.toLowerCase();
@@ -71,8 +70,9 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
   const label = t('workspace.technology.versionPicker.search');
 
   const nextNumber = number.trim() || null;
-  // The version the number would go with: the one pointed at in the list, the one typed, the link's.
-  const version = pointed ?? taken ?? versions?.find((option) => option.id === current);
+  // The version the number would go with: the one typed, else the link's. Never the one under the
+  // mouse: the line below would come and go, move the panel, and the click would take the next version.
+  const version = taken ?? versions?.find((option) => option.id === current);
   const isOther = !!nextNumber && !!version && ofAnotherVersion(nextNumber, version);
   const numberChanged = nextNumber !== (installed ?? null);
   // A number left as it was is not sent: the server clears it when it is not one of the new version.
@@ -139,10 +139,6 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
               aria-selected={current === version.id}
               selected={current === version.id}
               onClick={() => pick({ technology_version_id: version.id })}
-              onMouseEnter={() => setPointed(version)}
-              onMouseLeave={() => setPointed(null)}
-              onFocus={() => setPointed(version)}
-              onBlur={() => setPointed(null)}
               sx={itemSx}
             >
               {version.label}

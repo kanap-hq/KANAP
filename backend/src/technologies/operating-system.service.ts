@@ -8,7 +8,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { resolveHostingType } from './hosting-type';
 import { TechnologyCatalogService, type CatalogProduct, type CatalogVersion } from './catalog/technology-catalog.service';
 import { TechnologyCpeEvents } from './technology-cpe-events';
-import { installedVersionFollows, installedVersionKept, installedVersionNeedsSystem, installedVersionOf, type VersionPrefixes } from './installed-version';
+import { installedVersionFollows, installedVersionKept, installedVersionNeedsSystem, installedVersionOf, versionChangeLabels, type VersionPrefixes } from './installed-version';
 import {
   operatingSystemLabel,
   shippedOperatingSystemCode,
@@ -305,13 +305,13 @@ export class OperatingSystemService {
    *
    * The target link: a link of the same technology whose version is the one asked (null
    * included). Otherwise, when a version is asked, a link of that technology with no version,
-   * which takes the version. Otherwise a new link. A link that already names another version is
-   * left as it is.
+   * which takes the version. Otherwise the marked link when it is of that technology: it takes the
+   * version too (Windows Server 2016 then 2019 leaves 2019 only), and the history says both.
+   * Otherwise a new link. Another link that already names another version is left as it is.
    *
-   * The previous mark: the link that loses it is deleted, whatever its technology (Windows
-   * Server 2016 then 2019 leaves 2019 only), unless it is the target link itself. Netbox, the
-   * CSV, the assistant and the screen all write through here, so an upgrade never piles up
-   * old versions on the server.
+   * The previous mark: the link that loses it is deleted, whatever its technology, unless it is
+   * the target link itself. Netbox, the CSV, the assistant and the screen all write through here,
+   * so an upgrade never piles up old versions on the server.
    *
    * The exact number: the one given (null clears it), else the one the server had, while it is a
    * number of the version written.
@@ -377,7 +377,7 @@ export class OperatingSystemService {
         [tenantId, id, resolved.technology_id],
       );
     }
-    const target = same ?? blank;
+    const target = same ?? blank ?? (marked?.technology_id === resolved.technology_id ? marked : undefined);
     const previous = blank?.installed_version ?? (marked?.technology_id === resolved.technology_id ? marked.installed_version : null);
     const installedVersion = given !== undefined
       ? given
@@ -867,14 +867,15 @@ export class OperatingSystemService {
         WHERE tenant_id = $1 AND id = $2`,
       [tenantId, row.id, versionId, ...provenanceParams(provenance), installedVersion],
     );
+    const [labelBefore, labelAfter] = await versionChangeLabels(mg, tenantId, row.technology_version_id, versionId);
     await this.audit.log({
       table: 'asset_technologies', recordId: row.technology_id, action: 'update',
       before: {
-        id: row.id, asset_id: row.asset_id, technology_version_id: row.technology_version_id, installed_version: row.installed_version,
+        id: row.id, asset_id: row.asset_id, technology_version_id: row.technology_version_id, ...labelBefore, installed_version: row.installed_version,
         source: row.source, is_operating_system: row.is_operating_system,
       },
       after: {
-        id: row.id, asset_id: row.asset_id, technology_version_id: versionId, installed_version: installedVersion,
+        id: row.id, asset_id: row.asset_id, technology_version_id: versionId, ...labelAfter, installed_version: installedVersion,
         source: provenance.source, is_operating_system: true,
       },
       userId: userId ?? null,

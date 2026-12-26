@@ -22,6 +22,7 @@ import { VulnerabilitiesService } from './vulnerabilities.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { VulnerabilityReachService } from './vulnerability-reach.service';
 import { VulnerabilityNotificationsService } from './vulnerability-notifications.service';
+import { VulnerabilityUpdatesService } from './vulnerability-updates.service';
 import { VulnerabilitySettingsController } from './vulnerability-settings.controller';
 import { VulnerabilitySettingsService } from './vulnerability-settings.service';
 
@@ -34,7 +35,7 @@ import { VulnerabilitySettingsService } from './vulnerability-settings.service';
 @Module({
   imports: [TypeOrmModule.forFeature([Tenant]), AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
   controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, VulnerabilitySettingsController],
-  providers: [VulnerabilitySignalsService, CveListFeedService, KadratisFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
-  exports: [VulnerabilitiesService, VulnerabilityMatchService],
+  providers: [VulnerabilitySignalsService, CveListFeedService, KadratisFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
+  exports: [VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityUpdatesService],
 })
 export class VulnerabilitiesModule {}

@@ -2210,6 +2210,8 @@ function buildToolIsolationCases(
     case 'read_help_section':
     case 'find_setting':
     case 'search_cve_names':
+    // Its own specs: `vulnerability-updates.integration.spec.ts` (two workspaces, rights, order).
+    case 'get_vulnerability_updates':
       return [];
 
     case 'import_glpi_ticket':

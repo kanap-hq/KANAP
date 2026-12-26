@@ -37,6 +37,7 @@ import {
   type AlertMode,
   type LinkTest,
 } from '../../vulnerabilities/vulnerability-reach-counts';
+import { cumulativeMonthSql } from '../../vulnerabilities/windows-cumulative-updates';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
 import type { AiApplicationsReach } from './ai-technologies.query';
@@ -364,6 +365,8 @@ export type AiVulnerabilityRow = {
   verdict_source: string | null;
   verdict_at: string | null;
   fixed_version: string | null;
+  /** Set aside by the cumulative updates of Windows: the month of Microsoft's update, `2020-08`. */
+  fixed_by_update_of: string | null;
   published_at: string | null;
   detected_at: string | null;
   /** The first detection, to the second: the item's created_at. */
@@ -478,7 +481,7 @@ export async function listAiVulnerabilities(
               tv.match_sources, ${rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })} AS alerts,
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
-              tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version,
+              tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version, ${cumulativeMonthSql('tv')} AS verdict_update_month,
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,
               -- As text too: the driver would read a date at local midnight.
               to_char(c.published_at::date, 'YYYY-MM-DD') AS published_day, to_char(tv.detected_at::date, 'YYYY-MM-DD') AS detected_day,
@@ -525,6 +528,7 @@ export async function listAiVulnerabilities(
       verdict_source: row.verdict_source ?? null,
       verdict_at: row.verdict_at ?? null,
       fixed_version: row.verdict_fixed_version ?? null,
+      fixed_by_update_of: row.verdict_update_month ?? null,
       published_at: row.published_day ?? null,
       detected_at: row.detected_day ?? null,
       created_at: row.created_at ?? null,
