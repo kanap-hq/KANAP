@@ -9,7 +9,7 @@ export default function PackageCheckLines({ check, of = 'server' }: { check: Pac
   const K = 'pages.vulnerabilities.packages.check';
   const lineSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.5 } as const;
   if (check.state !== 'examined') {
-    return <Typography component="div" role="status" data-testid="reach-package-check" sx={{ ...lineSx, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}.${!check.release ? 'no_system' : check.state === 'partial' && of === 'container' ? 'partial_container' : check.state}`, { release: check.release })}</Typography>;
+    return <Typography component="div" role="status" data-testid="reach-package-check" sx={{ ...lineSx, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}.${!check.release ? 'no_system' : check.state === 'partial' && of === 'container' ? 'partial_container' : check.reason ?? check.state}`, { release: check.release })}</Typography>;
   }
   const more = check.unrecognised - check.unrecognised_names.length;
   const names = [check.unrecognised_names.join(', '), more > 0 ? t(`${K}.moreNames`, { count: more }) : null].filter(Boolean).join(' ');

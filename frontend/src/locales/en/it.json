@@ -1055,6 +1055,7 @@
           "failed": "Packages not examined: the examination of this container failed. Add a new file of its image.",
           "no_system": "Packages not examined: the file does not name a Linux distribution.",
           "not_examined": "Packages not examined: the advisories of {{release}} are not read in this version.",
+          "incomplete_advisories": "Packages not examined: the public advisories Kadratis reads (OSV) do not have every update published for {{release}}.",
           "not_read": "Packages not examined yet: the advisories of {{release}} are to be read.",
           "kernelMissing": {
             "foreign": "Kernel not examined: it is not one of the distribution's.",
