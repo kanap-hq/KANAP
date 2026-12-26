@@ -33,7 +33,7 @@ En el servicio alojado, desactivar las vulnerabilidades pide primero una confirm
 - **Qué cubre**: solo algunos productos, cuyos editores publican sus notas de versión en GitHub. Un producto o una vulnerabilidad ausentes no dicen nada: su versión puede estar afectada o no.
 - **Qué se envía**: nada sobre sus tecnologías. Kadratis descarga el archivo entero y después lo compara con sus versiones en su propio servidor.
 - **De dónde viene**: `raw.githubusercontent.com`. En una instalación local, `KADRATIS_FEED_URL` indica una réplica (consulte [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities)).
-- **Qué se rechaza**: un archivo dañado, mal firmado o más antiguo que el último leído. Las correcciones ya leídas se conservan, y una línea da el motivo.
+- **Qué se rechaza**: un archivo dañado, mal firmado, más antiguo que el último leído o fechado más de un día en el futuro. Las correcciones ya leídas se conservan, y una línea da el motivo.
 
 Consulte [Cómo las encuentra Kadratis](vulnerabilities.md#como-las-encuentra-kanap) para el efecto en sus vulnerabilidades.
 

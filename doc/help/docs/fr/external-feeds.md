@@ -33,7 +33,7 @@ Sur le service hébergé, désactiver les vulnérabilités demande d'abord une c
 - **Ce qu'elle couvre** : certains produits seulement, dont les éditeurs publient leurs notes de version sur GitHub. Un produit ou une vulnérabilité absents ne disent rien : votre version peut être concernée ou non.
 - **Ce qui est envoyé** : rien sur vos technologies. Kadratis télécharge le fichier entier, puis le compare à vos versions sur son propre serveur.
 - **D'où elle vient** : `raw.githubusercontent.com`. Sur site, `KADRATIS_FEED_URL` désigne un miroir (voir [Configuration on-premise](on-premise/configuration.md#optional-vulnerabilities)).
-- **Ce qui est refusé** : un fichier abîmé, mal signé ou plus ancien que le dernier lu. Les correctifs déjà lus sont conservés, et une ligne donne la raison.
+- **Ce qui est refusé** : un fichier abîmé, mal signé, plus ancien que le dernier lu ou daté de plus d'un jour dans le futur. Les correctifs déjà lus sont conservés, et une ligne donne la raison.
 
 Voir [Comment Kadratis les trouve](vulnerabilities.md#comment-kanap-les-trouve) pour l'effet sur vos vulnérabilités.
 

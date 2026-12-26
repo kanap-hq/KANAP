@@ -33,7 +33,7 @@ Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bes
 - **Was sie abdeckt**: nur einige Produkte, deren Hersteller ihre Versionshinweise auf GitHub veröffentlichen. Ein fehlendes Produkt oder eine fehlende Schwachstelle sagt nichts aus: Ihre Version kann betroffen sein oder nicht.
 - **Was gesendet wird**: nichts über Ihre Technologien. Kadratis lädt die ganze Datei herunter und vergleicht sie dann auf dem eigenen Server mit Ihren Versionen.
 - **Woher sie kommt**: `raw.githubusercontent.com`. On-Premise nennt `KADRATIS_FEED_URL` einen Spiegel (siehe [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities)).
-- **Was abgelehnt wird**: eine Datei, die beschädigt, falsch signiert oder älter als die zuletzt abgerufene ist. Die bereits abgerufenen Korrekturen bleiben erhalten, und eine Zeile nennt den Grund.
+- **Was abgelehnt wird**: eine Datei, die beschädigt, falsch signiert, älter als die zuletzt abgerufene oder mehr als einen Tag vorausdatiert ist. Die bereits abgerufenen Korrekturen bleiben erhalten, und eine Zeile nennt den Grund.
 
 Die Wirkung auf Ihre Schwachstellen steht unter [Wie Kadratis sie findet](vulnerabilities.md#wie-kanap-sie-findet).
 
