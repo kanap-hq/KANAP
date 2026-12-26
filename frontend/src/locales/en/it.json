@@ -818,6 +818,10 @@
           "failingAlmaLinux": "The last read of the AlmaLinux advisories failed",
           "staleAlmaLinux_one": "The AlmaLinux advisories have not been read for {{count}} day",
           "staleAlmaLinux_other": "The AlmaLinux advisories have not been read for {{count}} days",
+          "suse": "SUSE",
+          "failingSuse": "The last read of the SUSE advisories failed",
+          "staleSuse_one": "The SUSE advisories have not been read for {{count}} day",
+          "staleSuse_other": "The SUSE advisories have not been read for {{count}} days",
           "alpine": "Alpine",
           "failingAlpine": "The last read of the Alpine advisories failed",
           "staleAlpine_one": "The Alpine advisories have not been read for {{count}} day",
@@ -908,7 +912,8 @@
         "reasons": {
           "no_fix": "No fix named",
           "version_unknown": "Version not recorded",
-          "reserved": "Fixed by Ubuntu Pro only"
+          "reserved": "Fixed by Ubuntu Pro only",
+          "reservedLtss": "Fixed by SUSE LTSS only"
         },
         "otherVersion": "Another version: the sources name no fix in {{version}}",
         "targetHint": "Vulnerabilities known only in the new version are not counted.",
@@ -964,7 +969,8 @@
           "closed": "update to {{version}}",
           "restart": "restart, {{version}} or a later one is installed",
           "to_confirm": "to confirm, update to {{version}}",
-          "reserved": "fixed by Ubuntu Pro only, in {{version}}"
+          "reserved": "fixed by Ubuntu Pro only, in {{version}}",
+          "reservedLtss": "fixed by SUSE LTSS only, in {{version}}"
         },
         "restart": "Restart",
         "restartHint": "Kernel {{version}}, or a later one, is installed: restart to run it.",
@@ -973,6 +979,11 @@
         "reservedIn_one": "{{count, count}} vulnerability fixed for Ubuntu Pro subscribers only, in {{version}}",
         "reservedIn_other": "{{count, count}} vulnerabilities fixed for Ubuntu Pro subscribers only, in {{version}}",
         "reservedList": "Fixed by Ubuntu Pro only ({{count, count}})",
+        "reservedLtss_one": "{{count, count}} vulnerability fixed for SUSE LTSS subscribers only",
+        "reservedLtss_other": "{{count, count}} vulnerabilities fixed for SUSE LTSS subscribers only",
+        "reservedLtssIn_one": "{{count, count}} vulnerability fixed for SUSE LTSS subscribers only, in {{version}}",
+        "reservedLtssIn_other": "{{count, count}} vulnerabilities fixed for SUSE LTSS subscribers only, in {{version}}",
+        "reservedLtssList": "Fixed by SUSE LTSS only ({{count, count}})",
         "inUpdates_one": "{{count, count}} more vulnerability on Linux packages, listed by package to update",
         "inUpdates_other": "{{count, count}} more vulnerabilities on Linux packages, listed by package to update",
         "seeUpdates": "See the updates",
@@ -1006,6 +1017,7 @@
           "debian": "Source: Debian security tracker, through OSV.dev (CC BY 4.0)",
           "redhat": "Source: Red Hat security advisories, through OSV.dev (CC BY 4.0)",
           "almalinux": "Source: AlmaLinux errata (MIT)",
+          "suse": "Source: SUSE security updates, through OSV.dev (CC BY 4.0)",
           "alpine": "Source: Alpine security tracker, through OSV.dev (CC BY-SA 4.0)"
         },
         "doubt": {

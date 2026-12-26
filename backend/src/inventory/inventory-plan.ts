@@ -222,7 +222,7 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
     return { label: `Windows Server${release ? ` ${release.toUpperCase()}` : ''}`, installed_version: build ? `10.0.${build}` : null };
   }
   // The service pack is a part of the version: `15 SP5`, which its number writes `15.5`.
-  if (/^(?:suse linux enterprise server|sles)\b/i.test(name)) {
+  if (/^(?:suse linux enterprise server|sles(?:_sap)?)\b/i.test(name)) {
     const [, named, namedPack] = /\b(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(name) ?? [];
     const [, major = named, pack] = /^(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(version) ?? [];
     const service = namedPack ?? (!named || named === major ? pack : undefined);

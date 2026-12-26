@@ -13,7 +13,7 @@ import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, publis
 import { debKernelKey, linuxReleaseOf, type LinuxRelease } from './linux-releases';
 import { WRITE_PACKAGE_COUNTS } from '../vulnerability-reach-counts';
 import type { IndexedSource } from './package-index';
-import { ReleaseJudge, type InstalledPackage, type PackageVerdict } from './package-judge';
+import { ReleaseJudge, tellsKernel, type InstalledPackage, type PackageVerdict } from './package-judge';
 import type { PackageFamily } from './package-version-order';
 
 /**
@@ -61,7 +61,6 @@ export type LinuxJudgement = {
 
 /** A list without the package every system of the family has, or shorter than the smallest of them, is not the list of a system. */
 const SYSTEM_PACKAGE: Record<PackageFamily, string> = { deb: 'libc6', rpm: 'glibc', apk: 'musl' };
-const KERNEL_IMAGE: Record<PackageFamily, RegExp> = { deb: /^linux-image-(?:unsigned-)?\d/, rpm: /^kernel(?:-rt|-64k)?-core$/, apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)$/ };
 /** The kernel of an image of Ubuntu, by series and flavour (`6.8.0-generic`). */
 const imageKey = (name: string) => debKernelKey(name.replace(/^linux-image-(?:unsigned-)?/, ''));
 const NAMES_SHOWN = 50;
@@ -167,7 +166,7 @@ export class LinuxPackagesService {
     for (const row of rows.sort(connectionsFirst)) {
       if (row.packages === 0 || chosen.has(row.asset_id)) continue;
       const label = operatingSystemOf(row.os ?? { name: null, version: null, build: null })?.label ?? '';
-      chosen.set(row.asset_id, { ...row, label, release: linuxReleaseOf(label) });
+      chosen.set(row.asset_id, { ...row, label, release: linuxReleaseOf(label, row.os?.name) });
     }
     return Array.from(chosen.values());
   }
@@ -281,7 +280,7 @@ export class LinuxPackagesService {
     let waiting = false;
     for (const row of installed) {
       await share.rest();
-      if (KERNEL_IMAGE[release.family].test(row.name)) for (const at of row.on) images[at]?.push(row);
+      if (tellsKernel(release, row.name)) for (const at of row.on) images[at]?.push(row);
       const found = judge.judge(row);
       if (found.kind === 'judged') {
         recognised.add(`${row.name}|${row.version}`);

@@ -61,6 +61,7 @@ const PUBLISHED: Array<{ release: string; source: Distribution; url: string }> =
   { release: 'Debian', source: 'debian', url: 'https://security-tracker.debian.org/tracker/' },
   { release: 'Red Hat Enterprise Linux', source: 'redhat', url: 'https://access.redhat.com/security/security-updates/' },
   { release: 'AlmaLinux', source: 'almalinux', url: 'https://errata.almalinux.org/' },
+  { release: 'SUSE Linux Enterprise Server', source: 'suse', url: 'https://www.suse.com/support/update/' },
   { release: 'Alpine Linux', source: 'alpine', url: 'https://security.alpinelinux.org/' },
 ];
 
@@ -78,6 +79,9 @@ export const doubtTexts = (reasons: string[], t: Translate): string[] => reasons
 /** The kernel that corrects it is installed, and the servers did not restart on it: there is nothing to install. */
 export const needsRestart = (pkg: Pick<LinuxPackage, 'reasons'> | null | undefined): boolean => !!pkg?.reasons.includes('restart');
 
-/** What a subscription to Ubuntu Pro would fix beyond the target. */
-export const reservedText = ({ reserved }: LinuxPackage, t: Translate): string | null => (
-  reserved ? t(`${K}.reserved${reserved.version ? 'In' : ''}`, { count: reserved.total, version: reserved.version }) : null);
+/** The subscription that has the fixes the others do not get: Ubuntu Pro, or the long term support of SUSE (LTSS). */
+export const reservedKey = (release: string): 'reserved' | 'reservedLtss' => (release.startsWith('SUSE ') ? 'reservedLtss' : 'reserved');
+
+/** What that subscription would fix beyond the target. */
+export const reservedText = ({ release, reserved }: LinuxPackage, t: Translate): string | null => (
+  reserved ? t(`${K}.${reservedKey(release)}${reserved.version ? 'In' : ''}`, { count: reserved.total, version: reserved.version }) : null);

@@ -1,16 +1,16 @@
 import { compareDebVersions, type PackageFamily } from './package-version-order';
 
 /** Who publishes the advisories of a release: one file each, read once for all its releases. */
-export type AdvisorySource = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'alpine';
+export type AdvisorySource = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine';
 
 export type LinuxRelease = {
   /** As the inventory names the system of a server (`operatingSystemOf`), and as the screens show it. */
   label: string;
   family: PackageFamily;
   source: AdvisorySource;
-  /** The name of the release in the advisories. */
+  /** The name of the release in the advisories. SUSE: the end of the name of each of its modules. */
   ecosystem: string;
-  /** Fixes that come with a subscription only: Ubuntu Pro. */
+  /** Fixes that come with a subscription only: Ubuntu Pro, the long term support of SUSE (LTSS). */
   reserved: string | null;
   /** The lists of the packages the distribution publishes (`Packages.xz`, `APKINDEX.tar.gz`): which source built which package. */
   indexes: string[];
@@ -25,6 +25,8 @@ const UBUNTU: Record<string, [name: string, kernel: string]> = {
 };
 const DEBIAN: Record<string, string> = { 11: 'bullseye', 12: 'bookworm', 13: 'trixie' };
 const ALPINE = ['3.18', '3.19', '3.20', '3.21', '3.22', '3.23', '3.24', '3.25'];
+
+const SLES = 'SUSE Linux Enterprise Server';
 
 const RELEASES = new Map<string, LinuxRelease>();
 const add = (release: LinuxRelease) => RELEASES.set(release.label, release);
@@ -47,6 +49,13 @@ for (const major of ['8', '9', '10']) {
   add({ label: `Red Hat Enterprise Linux ${major}`, family: 'rpm', source: 'redhat', ecosystem: major, reserved: null, indexes: [], fixedOnly: true });
   add({ label: `AlmaLinux ${major}`, family: 'rpm', source: 'almalinux', ecosystem: `AlmaLinux:${major}`, reserved: null, indexes: [], fixedOnly: true });
 }
+for (const [number, version] of [['15 SP6', '15 SP6'], ['15 SP7', '15 SP7'], ['16', '16.0'], ['16 SP1', '16.1']]) {
+  // The general support of 15 SP6 ended in December 2025. Its fixes since are for LTSS subscribers, and SLES for SAP has them.
+  const ended = version === '15 SP6';
+  const suse = { family: 'rpm', source: 'suse', ecosystem: version, indexes: [], fixedOnly: true } as const;
+  add({ ...suse, label: `${SLES} ${number}`, reserved: ended ? `${version}-LTSS` : null, indexes: [] });
+  if (ended) add({ ...suse, label: `${SLES} for SAP Applications ${number}`, reserved: null, indexes: [] });
+}
 for (const number of ALPINE) {
   add({
     label: `Alpine Linux ${number}`, family: 'apk', source: 'alpine', ecosystem: `Alpine:v${number}`, reserved: null, fixedOnly: true,
@@ -54,8 +63,16 @@ for (const number of ALPINE) {
   });
 }
 
-/** The release a system label names, or null: its packages are not examined, and the screens say so. */
-export const linuxReleaseOf = (label: string | null | undefined): LinuxRelease | null => RELEASES.get(String(label ?? '').trim()) ?? null;
+/**
+ * The release a system label names, or null: its packages are not examined, and the screens say so. `system` is the
+ * name the inventory gives it, which tells SLES for SAP, and the edition for NVIDIA, whose packages are others.
+ */
+export function linuxReleaseOf(label: string | null | undefined, system?: string | null): LinuxRelease | null {
+  const release = RELEASES.get(String(label ?? '').trim()) ?? null;
+  if (release?.source !== 'suse') return release;
+  if (/nvidia/i.test(system ?? '')) return null;
+  return (/[\s_]sap\b/i.test(system ?? '') && RELEASES.get(release.label.replace(SLES, `${SLES} for SAP Applications`))) || release;
+}
 
 export const LINUX_RELEASES: readonly LinuxRelease[] = [...RELEASES.values()];
 
@@ -65,6 +82,14 @@ export function rpmMajorOf(version: string): string | null {
   const release = version.slice(version.lastIndexOf('-') + 1);
   return RPM_MARK.exec(release)?.[1] ?? null;
 }
+
+/**
+ * The end of the versions SUSE builds: numbers alone, two at least (`3.14`, `150700.5.56.1`). Package Hub, which the
+ * community maintains, writes `bp157.2.3.1`; a vendor writes one number, or a word.
+ */
+export const hasSuseForm = (version: string): boolean => /-\d+(?:\.\d+)+$/.test(version);
+/** The same, with the mark of the service pack it was built for: nobody else's. */
+export const hasSuseMark = (version: string): boolean => /-1[56]0\d00\.\d+(?:\.\d+)*$/.test(version);
 
 /** A package of a module: several versions of the same software live side by side in one release. */
 export const isModular = (version: string): boolean => /module[+_]el/.test(version);

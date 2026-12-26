@@ -67,6 +67,7 @@ import {
 } from './vulnerabilities/detailParts';
 import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
+import { reservedKey } from './vulnerabilities/linuxPackages';
 
 const ENDPOINT = '/vulnerabilities';
 
@@ -773,7 +774,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                 <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
                   {[
                     line.release,
-                    t(`pages.vulnerabilities.packages.outcome.${line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
+                    t(`pages.vulnerabilities.packages.outcome.${line.outcome === 'reserved' ? reservedKey(line.release) : line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
                     line.servers > 0 || !line.containers ? t('pages.vulnerabilities.packages.servers', { count: line.servers }) : null,
                     line.containers ? t('pages.vulnerabilities.packages.containers', { count: line.containers }) : null,
                   ].filter(Boolean).map((text) => ` · ${text}`).join('')}

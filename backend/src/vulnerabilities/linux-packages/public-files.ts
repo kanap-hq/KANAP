@@ -256,7 +256,7 @@ export async function readTar(
 
 /** The JSON files of a zip one by one, those `wanted` names. */
 export async function readZip(
-  file: string, wanted: (name: string) => boolean, onFile: (name: string, content: Buffer) => void, limits: FileLimits = DEFAULT_FILE_LIMITS,
+  file: string, wanted: (name: string) => boolean, onFile: (name: string, content: Buffer) => void, limits: FileLimits = DEFAULT_FILE_LIMITS, maxEntry = MAX_ZIP_ENTRY,
 ): Promise<number> {
   const share = new EventLoopShare();
   const deadline = Date.now() + limits.totalMs;
@@ -266,7 +266,7 @@ export async function readZip(
   try {
     for await (const entry of zip.eachEntry()) {
       if (entry.fileName.endsWith('/') || !wanted(entry.fileName)) continue;
-      if (entry.uncompressedSize > MAX_ZIP_ENTRY) throw new Error(`${entry.fileName} is ${Math.round(entry.uncompressedSize / MIB)} MB: refused`);
+      if (entry.uncompressedSize > maxEntry) throw new Error(`${entry.fileName} is ${Math.round(entry.uncompressedSize / MIB)} MB: refused`);
       bytes += entry.uncompressedSize;
       if (bytes > limits.maxUnpacked) throw new Error(`The file unpacks to more than ${Math.round(limits.maxUnpacked / MIB)} MB: refused`);
       if (Date.now() > deadline) throw new Error(`The reading took more than ${Math.round(limits.totalMs / 60_000)} minutes`);

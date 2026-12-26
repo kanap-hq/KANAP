@@ -4,7 +4,7 @@ import { linuxReleaseOf, type LinuxRelease } from '../linux-releases';
 
 /** Records written as the distributions write theirs, for the specs of the reading and of the judgement. */
 
-export const release = (label: string): LinuxRelease => linuxReleaseOf(label)!;
+export const release = (label: string): LinuxRelease => linuxReleaseOf(label.replace(' for SAP Applications', ''), label)!;
 
 export type Affected = { name: string; ecosystem: string; fixed?: string | string[]; from?: string; versions?: string[]; binaries?: string[]; urgency?: string };
 const osv = (affected: Affected[]) => affected.map(({ name, ecosystem, fixed, from, versions, binaries, urgency }) => ({
@@ -36,6 +36,19 @@ export async function ubuntu(labels: string[], kernels: string[], records: Buffe
 export async function rpm(labels: string[], records: Buffer[]) {
   const collector = new RpmAdvisoryCollector(labels.map(release));
   for (const one of records) collector.read(one);
+  return collected(collector.results());
+}
+/** SUSE names every package of an update, with its version, under each of its sources. */
+export const suseRecord = (id: string, cves: string[], ecosystems: string[], packages: Array<Record<string, string>>, more = {}) => Buffer.from(JSON.stringify({
+  id, summary: 'Security update', upstream: cves, related: cves, ...more,
+  affected: ecosystems.map((ecosystem) => ({
+    package: { ecosystem, name: 'source', purl: 'pkg:rpm/suse/source' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: Object.values(packages[0] ?? {})[0] }] }],
+    ecosystem_specific: { binaries: packages },
+  })),
+}));
+export async function suse(labels: string[], records: Buffer[]) {
+  const collector = new RpmAdvisoryCollector(labels.map(release));
+  for (const one of records) collector.readSuse(one);
   return collected(collector.results());
 }
 export async function apk(labels: string[], records: Buffer[]) {
