@@ -55,7 +55,7 @@ export async function softwareInventoryAnswer({ lists, applying }: SoftwareInven
   const opts = { manager, tenantId, userId };
   const query = { limit: 25, ...list, state };
   switch (section) {
-    case 'summary': return lists.summary(opts);
+    case 'summary': return lists.summary(opts, rights);
     case 'software': return id ? lists.softwareDetail(id, query, opts, rights) : lists.listSoftware(query, opts, rights);
     case 'servers': return id ? lists.serverDetail(id, opts, rights) : lists.listServers(query, opts);
     case 'differences': return showDifferences(await applying.differences(opts, rights), query, rights);

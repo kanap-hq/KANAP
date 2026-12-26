@@ -16,6 +16,7 @@ import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import type { Difference } from './inventory-apply.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
@@ -72,8 +73,9 @@ export type ShownTarget =
   | { kind: 'application'; withheld: true };
 /** What a software may be, with what the server knows of it; `choice` is what Kad answers by. */
 export type ShownCandidate = Exclude<ShownTarget, { withheld: true }> & CandidateFacts & { choice: string; known_cves: number | null; known_exploited: number | null };
-/** The answer to a question that is no candidate. */
+/** The answers to a question that are no candidate: a component, set aside, and a doubt, left to a person with what is missing. */
 export const SET_ASIDE = 'set_aside';
+export const ASK_PERSON = 'ask_person';
 export type KadAnswer = { id: string; choice: string; why: string };
 
 export type SoftwareDecision = { action: 'link'; target: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
@@ -89,6 +91,7 @@ type ServerRow = {
   id: string; source: string; external_id: string; name: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[]; state: string; reason: string;
   asset_id: string | null; asset_reference: string | null; asset_name: string | null;
 };
+type Doubt = { id: string; note: string };
 type ServerChange = { row: ServerRow; proposal: Proposal; candidates?: string[] };
 export type Page<T> = { items: T[]; total: number; page: number; limit: number };
 
@@ -118,11 +121,13 @@ export class InventoryListsService {
     private readonly cveNames: CveNamesService,
     private readonly itOps: ItOpsSettingsService,
     private readonly operatingSystems: OperatingSystemService,
+    private readonly kad: InventoryKadService,
   ) {}
 
   // ==================== LISTS ====================
 
-  async summary({ manager: mg, tenantId }: InventoryOpts) {
+  async summary(opts: InventoryOpts, rights: ApplicationRights) {
+    const { manager: mg, tenantId } = opts;
     type Count = { state: string; reason: string; count: number };
     const software = await withoutNestedLoops<Count[]>(mg,
       `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, null],
@@ -143,7 +148,7 @@ export class InventoryListsService {
     const counts = <T extends string>(rows: readonly Count[], states: readonly T[]) =>
       Object.fromEntries(states.map((state) => [state, rows.reduce((sum, row) => sum + (row.state === state ? row.count : 0), 0)])) as Record<T, number>;
     const asideFor = (rows: readonly Count[]): Record<string, number> => Object.fromEntries(rows.filter((row) => row.state === 'set_aside').map(({ reason, count }) => [reason, count]));
-    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad };
+    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad, kad: await this.kad.state(opts, () => this.remainingForKad(opts, rights)) };
   }
 
   async listSoftware(query: Record<string, unknown>, opts: InventoryOpts, rights: ApplicationRights): Promise<Page<Awaited<ReturnType<InventoryListsService['showSoftware']>>[number]>> {
@@ -374,7 +379,8 @@ export class InventoryListsService {
 
   /**
    * The questions Kad may answer after a reading, for the person whose reading it is, each with its closed
-   * list: the `choice` of its candidates, and `set_aside`. The others are a person's (`for_person`).
+   * list: the `choice` of its candidates, `set_aside` for a software, and `ask_person`. The others are a
+   * person's (`for_person`), and one he left to them is not asked again until its facts change.
    */
   async questions(query: Record<string, unknown>, opts: InventoryOpts, rights: ApplicationRights) {
     const { page, limit } = pageOf(query);
@@ -383,7 +389,7 @@ export class InventoryListsService {
     asked.sort(({ row: a }, { row: b }) => b.servers - a.servers || (a.id < b.id ? -1 : 1));
     const software = slice(asked);
     const shown = await this.showSoftware(software.map(({ row }) => row), opts, rights);
-    const machines = await this.machinesOfKad(await opts.manager.query(`${this.serversSql()} AND ${SERVER_STATE} = 'to_decide' ORDER BY h.id`, [opts.tenantId, null]), opts);
+    const machines = await this.machinesOfKad(await this.openServers(opts), opts);
     const servers = slice(machines);
     const shownServers = await this.showServers(servers.map(({ row }) => row), opts);
     return {
@@ -392,9 +398,20 @@ export class InventoryListsService {
     };
   }
 
+  /** How many questions wait for Kad: those he has not looked at yet. */
+  async remainingForKad(opts: InventoryOpts, rights: ApplicationRights): Promise<number> {
+    const software = await this.askedOfKad(await this.software(opts, { state: 'to_decide' }), opts, rights);
+    return software.length + (await this.machinesOfKad(await this.openServers(opts), opts)).length;
+  }
+
+  private openServers({ manager: mg, tenantId }: InventoryOpts): Promise<ServerRow[]> {
+    return mg.query(`${this.serversSql()} AND ${SERVER_STATE} = 'to_decide' ORDER BY h.id`, [tenantId, null]);
+  }
+
   /**
    * Kad's answers. Each one is checked here, whatever he was shown: a question still open and his to
-   * answer, a choice of its list. The others are left to the person, with the reason. Nothing is
+   * answer, a choice of its list. The others are left to the person, with the reason. A doubt
+   * (`ask_person`) decides nothing: the question stays, with what he says is missing. Nothing is
    * written on a record before a person applies.
    */
   async answerAsKad(answers: { software?: readonly KadAnswer[]; servers?: readonly KadAnswer[] }, opts: InventoryOpts, rights: ApplicationRights) {
@@ -406,12 +423,14 @@ export class InventoryListsService {
     const open = new Map((await this.askedOfKad(rows, opts, rights)).map((item) => [item.row.id, item]));
     const skipped: Array<{ id: string; reason: string }> = [];
     const changes: Array<Parameters<typeof writeSoftware>[2][number]> = [];
+    const doubts: { software: Doubt[]; servers: Doubt[] } = { software: [], servers: [] };
     for (const [id, { choice, why }] of software) {
       const row = rows.find((item) => item.id === id);
       const question = open.get(id);
       if (!row) skipped.push({ id, reason: 'not_found' });
-      else if (!question) skipped.push({ id, reason: row.state === 'to_decide' && !row.for_person ? 'withheld' : 'not_asked' });
+      else if (!question) skipped.push({ id, reason: row.state === 'to_decide' && !row.for_person && !row.decision_note ? 'withheld' : 'not_asked' });
       else if (!question.choices.includes(choice)) skipped.push({ id, reason: 'not_a_choice' });
+      else if (choice === ASK_PERSON) doubts.software.push({ id, note: why });
       else changes.push({ id, state: choice === SET_ASIDE ? 'set_aside' : 'ready', reason: 'kad', note: why, ...targetColumns(row.candidates.find((target) => targetKey(target) === choice) ?? null) });
     }
     if (changes.length > 0) {
@@ -426,40 +445,60 @@ export class InventoryListsService {
     const moves: ServerChange[] = [];
     for (const [id, { choice, why }] of servers) {
       const question = machines.get(id);
-      const twice = choice !== SET_ASIDE && Array.from(servers).some(([other, answer]) => other !== id && answer.choice === choice);
+      const twice = choice !== ASK_PERSON && Array.from(servers).some(([other, answer]) => other !== id && answer.choice === choice);
       if (!hosts.some((row) => row.id === id)) left.push({ id, reason: 'not_found' });
       else if (!question) left.push({ id, reason: 'not_asked' });
       else if (!question.choices.includes(choice)) left.push({ id, reason: 'not_a_choice' });
+      else if (choice === ASK_PERSON) doubts.servers.push({ id, note: why });
       else if (twice) left.push({ id, reason: 'record_taken' });
-      else {
-        const chosen = choice === SET_ASIDE ? { action: 'set_aside' as const } : { action: 'link' as const, asset_id: choice.slice('asset:'.length) };
-        moves.push({ row: question.row, proposal: { by: 'kad', reason: 'kad', at, note: why, ...chosen } });
-      }
+      else moves.push({ row: question.row, proposal: { by: 'kad', reason: 'kad', at, note: why, action: 'link', asset_id: choice.slice('asset:'.length) } });
     }
+    await this.leaveToPerson(doubts, opts);
     return {
-      software: await this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights),
-      servers: await this.serversChanged(moves, left, { ...opts, userId }),
+      software: { ...await this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights), left: doubts.software.length },
+      servers: { ...await this.serversChanged(moves, left, { ...opts, userId }), left: doubts.servers.length },
     };
   }
 
-  /** The software Kad may answer for, and with what. One an application the person may not write could be stays with a person who may. */
+  /** What Kad could not settle, and what is missing: a note on the question, which nobody has decided. */
+  private async leaveToPerson(doubts: { software: readonly Doubt[]; servers: readonly Doubt[] }, { manager: mg, tenantId }: InventoryOpts): Promise<void> {
+    if (doubts.software.length > 0) {
+      await mg.query(
+        `UPDATE inventory_software s SET decision_note = d.note FROM jsonb_to_recordset($2::jsonb) AS d(id uuid, note text) WHERE s.tenant_id = $1 AND s.id = d.id AND s.decided_at IS NULL`,
+        [tenantId, JSON.stringify(doubts.software)],
+      );
+    }
+    if (doubts.servers.length > 0) {
+      await mg.query(
+        `UPDATE asset_external_links h SET proposal = h.proposal || jsonb_build_object('note', d.note), updated_at = now() FROM jsonb_to_recordset($2::jsonb) AS d(id uuid, note text) WHERE h.tenant_id = $1 AND h.id = d.id`,
+        [tenantId, JSON.stringify(doubts.servers)],
+      );
+    }
+  }
+
+  /** The software Kad may answer for, and with what; one he left to a person has his note. One an application the person may not write could be stays with a person who may. */
   private async askedOfKad(rows: readonly SoftwareRow[], { manager: mg, tenantId }: InventoryOpts, rights: ApplicationRights): Promise<Array<{ row: SoftwareRow; choices: string[] }>> {
-    const asked = rows.filter((row) => row.state === 'to_decide' && !row.for_person);
+    const asked = rows.filter((row) => row.state === 'to_decide' && !row.for_person && !row.decision_note);
     const show = await this.presenter(asked.flatMap((row) => row.candidates), mg, tenantId, rights);
     return asked.flatMap((row) => {
       const candidates = row.candidates.filter((target) => show(target));
       if (candidates.some((target) => target.kind === 'application' && (!rights.write || 'withheld' in show(target)!))) return [];
-      return [{ row, choices: [...candidates.map(targetKey), SET_ASIDE] }];
+      return [{ row, choices: [...candidates.map(targetKey), SET_ASIDE, ASK_PERSON] }];
     });
   }
 
-  /** The machines Kad may answer for: he never creates a record, and never gives one that another machine has or that says another one. */
+  /**
+   * The machines Kad may answer for: those with a record nothing contradicts. He never creates one, never
+   * gives one that another machine has or that says another one, and sets no machine aside: only a person
+   * knows that a server does not count.
+   */
   private async machinesOfKad(rows: readonly ServerRow[], opts: InventoryOpts): Promise<Array<{ row: ServerRow; choices: string[] }>> {
-    const asked = rows.filter((row) => row.state === 'to_decide' && !serverForPerson(row));
+    const asked = rows.filter((row) => row.state === 'to_decide' && !serverForPerson(row) && !row.proposal.note);
     const records = await this.recordFacts(asked, opts);
-    return asked.map((row) => ({
-      row, choices: [...records.get(row.id)!.filter((record) => !record.taken && !record.retired && record.same_serial !== false && record.same_fqdn !== false).map(({ choice }) => choice), SET_ASIDE],
-    }));
+    return asked.flatMap((row) => {
+      const free = records.get(row.id)!.filter((record) => !record.taken && !record.retired && record.same_serial !== false && record.same_fqdn !== false);
+      return free.length > 0 ? [{ row, choices: [...free.map(({ choice }) => choice), ASK_PERSON] }] : [];
+    });
   }
 
   // ==================== INSIDE ====================

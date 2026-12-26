@@ -18,6 +18,7 @@ import { requireManager, UUID_RE } from '../technologies/technology-rows';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
 import { INVENTORY_TABLES } from './inventory-statement';
 import type { InventoryOpts } from './inventory.types';
@@ -55,11 +56,20 @@ export class InventoryController {
     private readonly lists: InventoryListsService,
     private readonly applying: InventoryApplyService,
     private readonly files: InventoryFileService,
+    private readonly kad: InventoryKadService,
   ) {}
 
   @Get('summary')
-  summary(@Tenant() ctx: TenantRequest) {
-    return this.lists.summary(optsOf(ctx));
+  async summary(@Tenant() ctx: TenantRequest) {
+    return this.lists.summary(optsOf(ctx), await rightsOf(ctx));
+  }
+
+  /** "Let Kad check": the questions he has not looked at yet, once this request has committed. */
+  @Post('kad/run')
+  async runKad(@Tenant() ctx: TenantRequest) {
+    const opts = optsOf(ctx);
+    const rights = await rightsOf(ctx);
+    return { started: await this.kad.run(opts, () => this.lists.remainingForKad(opts, rights)) };
   }
 
   @Get('software')

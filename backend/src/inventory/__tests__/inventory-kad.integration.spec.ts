@@ -40,10 +40,10 @@ async function testQuestions(world: World) {
   const { editor } = await company(world);
   const { software: list, servers } = await questions(world);
   assert.deepEqual([list.items.map(({ name }) => name).sort(), servers.total], [['Alpha Tool', 'Orion Editor', 'Orion Suite'], 0]);
-  assert.deepEqual((await asked(world, 'Alpha Tool')).choices, ['set_aside']);
+  assert.deepEqual((await asked(world, 'Alpha Tool')).choices, ['set_aside', 'ask_person']);
 
   const other = await asked(world, 'Orion Editor');
-  assert.deepEqual(other.choices, [`technology:${editor.id}`, 'set_aside']);
+  assert.deepEqual(other.choices, [`technology:${editor.id}`, 'set_aside', 'ask_person']);
   const [candidate] = other.candidates;
   assert.deepEqual([candidate.choice, candidate.same_publisher, candidate.exact_name, candidate.known_cves, candidate.known_exploited], [other.choices[0], false, true, null, null]);
   assert.deepEqual([other.platforms, other.to_confirm, other.for_person], [['Ubuntu 24.04.4 LTS'], false, false]);
@@ -143,11 +143,47 @@ async function testTargetDeleted(world: World) {
   const second = await technology(world, 'Beta Tool', 'Contoso');
   await read(world, [host('quimper-app', [software('Northwind', 'Beta Tool', '1.0')])]);
   const beta = await asked(world, 'Beta Tool');
-  assert.deepEqual(beta.choices, [`technology:${second.id}`, 'set_aside']);
+  assert.deepEqual(beta.choices, [`technology:${second.id}`, 'set_aside', 'ask_person']);
   await world.mg.query(`DELETE FROM technologies WHERE id = $1`, [second.id]);
   assert.equal((await answer(world, { software: [{ id: beta.id, choice: beta.choices[0], why }] })).software.skipped[0].reason, 'not_a_choice');
   assert.equal((await world.h.controller.decideSoftware({ ids: [beta.id], decision: { action: 'accept' } }, world.ctx)).skipped[0].reason, 'no_candidate');
   assert.deepEqual((await softwareNamed(world, 'Beta Tool')).candidates, []);
+}
+
+/** A doubt decides nothing: the question stays with what is missing, and is asked again only once its facts have changed. */
+async function testDoubts(world: World) {
+  const { controller } = world.h;
+  const srv = await asset(world, 'dinan-app');
+  const machine = (name: string, os = 'Ubuntu 24.04.4 LTS') => host(name, [software('Northwind', 'Gamma Tool', '1.0'), software('Northwind', 'Delta Tool', '1.0')], { external_id: 'm1' }, { name: os });
+  const again = (name = 'dinan-app.example.test', os?: string) => read(world, [machine(name, os)]);
+  await again();
+  const before = await rowsOf(world);
+  const [gamma, delta, server] = [await asked(world, 'Gamma Tool'), await asked(world, 'Delta Tool'), await asked(world, 'dinan-app.example.test')];
+  const missing = 'Nothing says who publishes it.';
+  const given = await answer(world, { software: [gamma, delta].map(({ id }) => ({ id, choice: 'ask_person', why: missing })), servers: [{ id: server.id, choice: 'ask_person', why: missing }] });
+  assert.deepEqual([given.software.updated, given.software.left, given.servers.updated, given.servers.left], [0, 2, 0, 1]);
+  const after = await rowsOf(world);
+  for (const table of RECORDS) assert.equal(after[table], before[table], table);
+  for (const row of [await softwareNamed(world, 'Gamma Tool'), await serverNamed(world, 'dinan-app.example.test')]) {
+    assert.deepEqual([row.state, row.decided_by, row.decision_note, row.for_person], ['to_decide', 'rule', missing, false]);
+  }
+  const open = async () => { const { software: list, servers } = await questions(world); return [...list.items, ...servers.items].map(({ name }) => name).sort(); };
+  assert.deepEqual(await open(), []);
+  assert.equal((await answer(world, { software: [{ id: gamma.id, choice: 'set_aside', why }] })).software.skipped[0].reason, 'not_asked');
+
+  // The same reading again: nothing new to look at.
+  await again();
+  assert.deepEqual(await open(), []);
+  assert.equal((await serverNamed(world, 'dinan-app.example.test')).decision_note, missing);
+  // A technology of that name since, and another system on the machine: other facts, asked again.
+  const known = await technology(world, 'Gamma Tool', 'Contoso');
+  await again('dinan-app.example.test', 'Debian 13');
+  assert.deepEqual(await open(), ['Gamma Tool', 'dinan-app.example.test']);
+  assert.deepEqual([(await softwareNamed(world, 'Gamma Tool')).decision_note, (await serverNamed(world, 'dinan-app.example.test')).decision_note], [null, null]);
+  assert.equal((await answer(world, { software: [{ id: gamma.id, choice: `technology:${known.id}`, why }], servers: [{ id: server.id, choice: `asset:${srv}`, why }] })).software.updated, 1);
+  // A person decides where he left it.
+  assert.equal((await controller.decideSoftware({ ids: [delta.id], decision: { action: 'set_aside' } }, world.ctx)).updated, 1);
+  assert.equal((await softwareNamed(world, 'Delta Tool')).decision_note, null);
 }
 
 /** An application the person cannot write stays with a person who may, and is not named. */
@@ -189,7 +225,7 @@ async function testIsolation(world: World) {
   assert.deepEqual(await rowsOf(world), mine);
 }
 
-/** Servers: a record of the list that nothing contradicts, or aside. Never a new record, never two machines in one. */
+/** Servers: a record of the list that nothing contradicts. Never a new record, never two machines in one, and none set aside: an unknown machine is no question for him. */
 async function testServers(world: World) {
   const { controller } = world.h;
   const short = await asset(world, 'dinan-app');
@@ -204,7 +240,7 @@ async function testServers(world: World) {
   await read(world, hosts());
   const before = await rowsOf(world);
   const list = (await questions(world)).servers;
-  assert.deepEqual(list.items.map(({ name, choices }) => [name, choices]).sort(), [['dinan-app.example.test', [`asset:${short}`, 'set_aside']], ['dinan-new', ['set_aside']]]);
+  assert.deepEqual(list.items.map(({ name, choices }) => [name, choices]).sort(), [['dinan-app.example.test', [`asset:${short}`, 'ask_person']]]);
   const [candidate] = (await asked(world, 'dinan-app.example.test')).candidates;
   assert.deepEqual([candidate.choice, candidate.same_serial, candidate.same_fqdn, candidate.same_name, candidate.taken, candidate.retired], [`asset:${short}`, null, null, false, false, false]);
   const refusals: Array<[string, string]> = [['dinan-serial', differs], ['dinan-old', other], ['dinan-taken', taken], ['DINAN-TAKEN', taken]];
@@ -215,24 +251,24 @@ async function testServers(world: World) {
   }
   const vm = await serverNamed(world, 'dinan-new');
   const app = await serverNamed(world, 'dinan-app.example.test');
-  for (const [id, choice] of [[vm.id, 'create'], [vm.id, `asset:${other}`], [app.id, `asset:${other}`]]) {
-    assert.deepEqual((await answer(world, { servers: [{ id, choice, why }] })).servers.skipped, [{ id, reason: 'not_a_choice' }], choice);
+  for (const [id, choice, reason] of [[vm.id, 'create', 'not_asked'], [vm.id, `asset:${other}`, 'not_asked'], [vm.id, 'set_aside', 'not_asked'], [app.id, `asset:${other}`, 'not_a_choice'], [app.id, 'create', 'not_a_choice'], [app.id, 'set_aside', 'not_a_choice']]) {
+    assert.deepEqual((await answer(world, { servers: [{ id, choice, why }] })).servers.skipped, [{ id, reason }], choice);
   }
   assert.deepEqual(await rowsOf(world), before);
 
-  const given = await answer(world, { servers: [{ id: app.id, choice: `asset:${short}`, why }, { id: vm.id, choice: 'set_aside', why }] });
-  assert.equal(given.servers.updated, 2);
+  const given = await answer(world, { servers: [{ id: app.id, choice: `asset:${short}`, why }] });
+  assert.equal(given.servers.updated, 1);
   const linked = await serverNamed(world, 'dinan-app.example.test');
   assert.deepEqual([linked.state, linked.reason, linked.decided_by, linked.decision_note, linked.asset.id], ['ready', 'kad', 'kad', why, short]);
-  assert.deepEqual((await controller.summary(world.ctx)).decided_by_kad, { software: 0, servers: 2 });
-  assert.equal((await controller.servers({ state: 'set_aside', decided_by: 'kad', reason: 'kad' }, world.ctx)).total, 1);
+  assert.deepEqual((await controller.summary(world.ctx)).decided_by_kad, { software: 0, servers: 1 });
+  assert.equal((await controller.servers({ state: 'ready', decided_by: 'kad', reason: 'kad' }, world.ctx)).total, 1);
   assert.equal((await rowsOf(world)).assets, before.assets);
   const settled = await rowsOf(world);
   await read(world, hosts());
   assert.deepEqual(await rowsOf(world), settled, 'kept from one reading to the next');
 
   // Taken back by a person: it is theirs, after another reading too.
-  assert.deepEqual((await controller.undoServers({ ids: [app.id, vm.id] }, world.ctx)).items.map(({ state, for_person }) => [state, for_person]), [['to_decide', true], ['to_decide', true]]);
+  assert.deepEqual((await controller.undoServers({ ids: [app.id] }, world.ctx)).items.map(({ state, for_person }) => [state, for_person]), [['to_decide', true]]);
   await read(world, hosts());
   assert.equal((await questions(world)).servers.total, 0);
 }
@@ -250,7 +286,7 @@ async function testOneRecord(world: World) {
   // One after the other: the second one is refused.
   assert.equal((await answer(world, { servers: [{ id: first.id, choice, why }] })).servers.updated, 1);
   assert.equal((await serverNamed(world, 'redon-app.other.test')).candidates[0].taken, true);
-  assert.equal((await answer(world, { servers: [{ id: second.id, choice, why }] })).servers.skipped[0].reason, 'not_a_choice');
+  assert.equal((await answer(world, { servers: [{ id: second.id, choice, why }] })).servers.skipped[0].reason, 'not_asked');
   // A person gives the record to the other one: his answer goes back to being a question.
   assert.equal((await controller.decideServers({ ids: [second.id], decision: { action: 'link', asset_id: srv } }, world.ctx)).updated, 1);
   const back = await serverNamed(world, 'redon-app.example.test');
@@ -284,7 +320,7 @@ async function testTypedLink(world: World) {
 async function main() {
   const h = await createHarness();
   const failures: string[] = [];
-  for (const test of [testQuestions, testAnswers, testPersonWins, testTargetDeleted, testApplications, testServers, testOneRecord, testTypedLink, testIsolation]) {
+  for (const test of [testQuestions, testAnswers, testPersonWins, testTargetDeleted, testDoubts, testApplications, testServers, testOneRecord, testTypedLink, testIsolation]) {
     if (process.env.ONLY && process.env.ONLY !== test.name) continue;
     try { await rolledBack(h, test); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 14).join('\n')}`); }
   }

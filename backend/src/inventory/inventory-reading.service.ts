@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLog } from '../audit/audit.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
@@ -76,7 +77,7 @@ const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
  */
 @Injectable()
 export class InventoryReadingService {
-  constructor(private readonly names: InventoryNamesService) {}
+  constructor(private readonly names: InventoryNamesService, private readonly kad: InventoryKadService) {}
 
   /** The whole reading of a source at once. */
   async read(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, reading: { complete: boolean; filename?: string | null }): Promise<ReadingCounts> {
@@ -200,7 +201,8 @@ export class InventoryReadingService {
 
   /**
    * Ends a reading: the machines a complete one no longer lists are missing, the software nobody
-   * decided on is recognised with what the workspace holds now, and the report is written.
+   * decided on is recognised with what the workspace holds now, the report is written, and Kad is
+   * asked to look at what is left once the reading has committed.
    */
   async finish(
     source: InventorySource,
@@ -223,6 +225,7 @@ export class InventoryReadingService {
       table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
       after: { source, filename: reading.filename ?? null, complete: reading.complete, counts }, userId: opts.userId ?? null, ...opts.audit,
     });
+    await this.kad.afterReading(opts);
     return counts;
   }
 
@@ -283,7 +286,7 @@ export class InventoryReadingService {
         const found = recognizeServer(observed, index, assets, (assetId) => holders.has(assetId) && holders.get(assetId) !== externalId);
         // The record it had, or that was chosen for it, was deleted: whatever the rules find now, a person says.
         const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted' || (!!row && row.proposal.by !== 'rule');
-        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row) }, candidates: found.candidates, asset_id: null };
+        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row), ...stillInDoubt(row, observed, found) }, candidates: found.candidates, asset_id: null };
         if (lost) Object.assign(reading, { state: 'ambiguous', proposal: { by: 'rule', reason: 'asset_deleted', ...leftToPerson(row) } });
         // The record refused what was asked for it: the question and its reason stay, unless the rules now find the record.
         else if (row?.proposal.reason === 'refused' && found.state !== 'ready') Object.assign(reading, { state: 'ambiguous', proposal: withoutMissing(row.proposal) });
@@ -398,13 +401,21 @@ export class InventoryReadingService {
       const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
-      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) }];
+      // Other facts: what Kad said he missed no longer holds, and he is asked again. A refusal keeps its reason.
+      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked, ...targetColumns(next.target) }];
     });
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
   }
 }
 
 const leftToPerson = (row?: StoredHost): Pick<Proposal, 'for_person'> => (row?.proposal.for_person ? { for_person: true } : {});
+
+/** What Kad said he misses, as long as the machine and the records it may be are the same. */
+function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found: ServerRecognition): Pick<Proposal, 'note'> {
+  if (row?.proposal.by !== 'rule' || !row.proposal.note || row.proposal.reason !== found.reason) return {};
+  const facts = (host: ObservedHost, candidates: readonly string[]) => stable([host.name, host.fqdn, host.serial, host.kind, host.os.name, candidates]);
+  return facts(row.observed, row.candidate_asset_ids) === facts(observed, found.candidates) ? { note: row.proposal.note } : {};
+}
 
 /** The record the rules or Kad give a machine, or gave it before another one asked for the same. */
 const claimOf = ({ asset_id, proposal, candidate_asset_ids }: StoredHost): string | null =>
@@ -426,7 +437,7 @@ export function targetColumns(target: SoftwareTarget | null) {
   };
 }
 
-type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null } & ReturnType<typeof targetColumns>;
+type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null; forget_note?: boolean } & ReturnType<typeof targetColumns>;
 
 /** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is. */
 export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | null): Promise<void> {
@@ -437,9 +448,9 @@ export async function writeSoftware(mg: EntityManager, tenantId: string, changes
             decided_as = CASE $3 WHEN 'keep' THEN s.decided_as WHEN 'back' THEN NULL ELSE $3 END,
             decided_by = CASE $3 WHEN 'keep' THEN s.decided_by ELSE $4::uuid END,
             decided_at = CASE $3 WHEN 'keep' THEN s.decided_at WHEN 'back' THEN NULL ELSE now() END,
-            decision_note = CASE $3 WHEN 'keep' THEN s.decision_note ELSE c.note END,
+            decision_note = CASE WHEN $3 <> 'keep' THEN c.note WHEN c.forget_note AND s.decided_at IS NULL THEN NULL ELSE s.decision_note END,
             for_person = s.for_person OR $3 = 'back'
-       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text)
+       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text, forget_note boolean)
       WHERE s.tenant_id = $1 AND s.id = c.id`,
     [tenantId, JSON.stringify(changes), decided === undefined ? 'keep' : decided?.as ?? 'back', decided?.userId ?? null],
   );

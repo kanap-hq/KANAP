@@ -9,6 +9,7 @@ import { UsersModule } from '../users/users.module';
 import { InventoryApplyService } from './inventory-apply.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryFileService } from './inventory-file.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { InventoryListsService } from './inventory-lists.service';
 import { InventoryNamesService } from './inventory-names.service';
 import { InventoryReadingService } from './inventory-reading.service';
@@ -21,7 +22,7 @@ import { InventoryReadingService } from './inventory-reading.service';
 @Module({
   imports: [AppAssetAssignmentsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
-  providers: [InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService],
-  exports: [InventoryReadingService, InventoryListsService, InventoryApplyService],
+  providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService],
+  exports: [InventoryKadService, InventoryReadingService, InventoryListsService, InventoryApplyService],
 })
 export class InventoryModule {}
