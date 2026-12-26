@@ -95,11 +95,25 @@ export type TokenResponse = {
   scope: string;
 };
 
-const FIRST = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
-const str = (value: unknown): string | null => {
-  const first = FIRST(value);
-  return typeof first === 'string' && first !== '' ? first : null;
-};
+const str = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+
+/**
+ * A request gives each parameter once (RFC 6749 §3.1, §3.2). `resource` alone may be repeated
+ * (RFC 8707 §2): `resourcesOf` reads every value.
+ */
+function hasRepeatedParameter(params: Record<string, unknown>): boolean {
+  return Object.keys(params).some((name) => name !== 'resource' && Array.isArray(params[name]));
+}
+
+/** Every `resource` the request names; the caller accepts them only when each one is this server's. */
+function resourcesOf(params: Record<string, unknown>): unknown[] {
+  const values = Array.isArray(params.resource) ? params.resource : [params.resource];
+  return values.filter((value) => value !== undefined && value !== null && value !== '');
+}
+
+function assertTokenParametersOnce(body: Record<string, unknown>): void {
+  if (hasRepeatedParameter(body)) throw new TokenEndpointError('invalid_request', 'A parameter is given more than once.');
+}
 
 const REFRESH_TTL_MS = REFRESH_TOKEN_TTL_DAYS * 86_400_000;
 const LAST_USED_RESOLUTION_MS = 60_000;
@@ -111,10 +125,12 @@ const REFRESH_AUDIT_INTERVAL_MS = 60 * 60_000;
 const MAX_LIVE_GRANTS_PER_CLIENT = 5;
 
 /**
- * The two parameters every authorization request needs before anything else is looked at:
- * present, strings, at most MAX_OAUTH_URL_LENGTH characters (the code carries both).
+ * What every authorization request is checked on before anything else is looked at: no parameter
+ * given twice, and client_id and redirect_uri present, strings, at most MAX_OAUTH_URL_LENGTH
+ * characters (the code carries both).
  */
 export function checkRequestShape(params: AuthorizationParams): { clientId: string; redirectUri: string } {
+  if (hasRepeatedParameter(params)) throw new AuthorizationError('invalid_request', 'A parameter is given more than once.');
   const clientId = str(params.client_id);
   if (!clientId) throw new AuthorizationError('invalid_request', 'client_id is required.');
   const redirectUri = str(params.redirect_uri);
@@ -167,12 +183,12 @@ export class McpOAuthService {
       throw fail('invalid_request', 'code_challenge_method must be "S256".');
     }
     if (!isValidS256Challenge(codeChallenge)) throw fail('invalid_request', 'code_challenge is malformed.');
-    const resource = str(params.resource);
-    if (!resource) throw fail('invalid_target', 'resource is required.');
-    if (!isThisMcpResource(resource, host.origin)) {
+    const resources = resourcesOf(params);
+    if (resources.length === 0) throw fail('invalid_target', 'resource is required.');
+    if (!resources.every((resource) => isThisMcpResource(resource, host.origin))) {
       throw fail('invalid_target', 'resource must be this server\'s MCP endpoint.');
     }
-    const scope = normalizeScope(FIRST(params.scope));
+    const scope = normalizeScope(params.scope);
     if (!scope) throw fail('invalid_scope', `Only the "${MCP_OAUTH_SCOPE}" scope is supported.`);
 
     return {
@@ -315,6 +331,7 @@ export class McpOAuthService {
    * this server would neither check it nor bind anything to it.
    */
   async token(body: Record<string, unknown>, host: McpOAuthHost): Promise<TokenResponse> {
+    assertTokenParametersOnce(body);
     if (body.client_assertion !== undefined || body.client_assertion_type !== undefined) {
       throw new TokenEndpointError('invalid_client', 'This server accepts public clients only (token_endpoint_auth_method "none").', 401);
     }
@@ -338,8 +355,7 @@ export class McpOAuthService {
       throw new TokenEndpointError('invalid_grant', 'redirect_uri does not match the authorization request.');
     }
     // RFC 8707: optional here, the code carries the resource of the authorization request.
-    const resource = str(body.resource) ?? claims.resource;
-    if (!isThisMcpResource(resource, host.origin) || !isThisMcpResource(claims.resource, host.origin)) {
+    if (![claims.resource, ...resourcesOf(body)].every((resource) => isThisMcpResource(resource, host.origin))) {
       throw new TokenEndpointError('invalid_target', 'resource must be this server\'s MCP endpoint.');
     }
     if (!pkceVerifierMatches(str(body.code_verifier), claims.code_challenge)) {
@@ -509,8 +525,7 @@ export class McpOAuthService {
     const parsed = parseRefreshToken(presented, host.tenantId);
     const invalid = () => new TokenEndpointError('invalid_grant', 'The refresh token is invalid, expired or revoked.');
     if (!presented || !parsed) throw invalid();
-    const resource = str(body.resource);
-    if (resource && !isThisMcpResource(resource, host.origin)) {
+    if (!resourcesOf(body).every((resource) => isThisMcpResource(resource, host.origin))) {
       throw new TokenEndpointError('invalid_target', 'resource must be this server\'s MCP endpoint.');
     }
     const clientId = str(body.client_id);
@@ -591,6 +606,7 @@ export class McpOAuthService {
 
   /** Revokes the grant behind a refresh or access token. Unknown tokens are not an error. */
   async revoke(body: Record<string, unknown>, host: McpOAuthHost): Promise<void> {
+    assertTokenParametersOnce(body);
     const token = str(body.token);
     if (!token) throw new TokenEndpointError('invalid_request', 'token is required.');
     const clientId = str(body.client_id);
@@ -635,15 +651,13 @@ export class McpOAuthService {
     const claims = verifyAccessToken(token, { issuer: host.origin, resource: mcpResourceUrl(host.origin) });
     if (!claims || claims.tenant_id !== host.tenantId) return null;
     return this.tenantExecutor.run(host.tenantId, async (manager) => {
-      const repo = manager.getRepository(AiApiKey);
-      const grant = await repo.findOne({ where: { id: claims.grant, tenant_id: host.tenantId } });
+      const grant = await manager.getRepository(AiApiKey).findOne({ where: { id: claims.grant, tenant_id: host.tenantId } });
       if (!grant || grant.credential_kind !== 'oauth' || grant.user_id !== claims.sub) return null;
       // A known connection refused throws, as a known API key does: the MCP guard writes the
       // refusal to the MCP journal and to the general audit log, each in its own transaction.
       const refusal = { tenantId: host.tenantId, keyId: grant.id, userId: grant.user_id };
-      if (grant.revoked_at) {
-        throw new McpKeyRefusedException('MCP connection has been revoked.', { ...refusal, reason: 'key_revoked' });
-      }
+      const revoked = () => new McpKeyRefusedException('MCP connection has been revoked.', { ...refusal, reason: 'key_revoked' });
+      if (grant.revoked_at) throw revoked();
       if (grant.expires_at && grant.expires_at.getTime() <= Date.now()) {
         throw new McpKeyRefusedException('MCP connection has expired.', { ...refusal, reason: 'key_expired' });
       }
@@ -656,8 +670,8 @@ export class McpOAuthService {
       }
       const now = Date.now();
       if (!grant.last_used_at || now - grant.last_used_at.getTime() >= LAST_USED_RESOLUTION_MS) {
-        grant.last_used_at = new Date(now);
-        await repo.update({ id: grant.id, tenant_id: host.tenantId }, { last_used_at: grant.last_used_at });
+        // Revoked since it was read: refused.
+        if (!(await this.apiKeys.recordUse(grant, new Date(now), { manager }))) throw revoked();
       }
       return { grant, user, claims };
     });
