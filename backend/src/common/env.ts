@@ -27,6 +27,9 @@ export function requireAppBaseUrl(env: NodeJS.ProcessEnv = process.env): string 
   return value;
 }
 
+/** `https://user:password@mirror.example/`: no request can be made to such an address. */
+export const holdsPassword = (address: string): boolean => /^https?:\/\/[^/?#]*@/i.test(address);
+
 export function parseBoolean(raw: string | undefined): boolean {
   const value = (raw || '').trim().toLowerCase();
   return value === 'true' || value === '1' || value === 'yes' || value === 'y' || value === 'on';
@@ -270,6 +273,10 @@ export function validateStartupEnv(
         `[CORS] CORS_ORIGINS entry ${formatCorsPattern(pattern)} is a pattern: it allows every address that matches it. Replace it with the exact address users open ${PRODUCT_NAME} at (for example https://kanap.example.com).`,
       );
     }
+  }
+
+  if (holdsPassword(String(env.LINUX_PACKAGES_FEED_URL ?? '').trim())) {
+    warnings.push('[CONFIG] LINUX_PACKAGES_FEED_URL holds a user name or a password: this mirror is not read. Give an address that asks for none, or the path of a folder.');
   }
 
   for (const warning of [

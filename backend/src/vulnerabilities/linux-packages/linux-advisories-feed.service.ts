@@ -64,7 +64,8 @@ export function defaultLinuxFeedRuntime(): LinuxFeedRuntime {
 /** What the servers of all the workspaces run, without saying whose: the releases, and the kernels of Ubuntu by image (`6.8.0-generic`). */
 export type LinuxEstate = { releases: Set<string>; kernels: Set<string> };
 
-type FileState = FileMark & { read_at?: string };
+/** `dated`: on a mirror, the date of the copy. It is as old as what was read, whenever it was read. */
+type FileState = FileMark & { read_at?: string; dated?: string };
 /** `vulnerability_feed_sources.cursor`: each file read, by its published address wherever it was read, and the kernels the advisories were read for. */
 export type LinuxCursor = { files?: Record<string, FileState>; kernels?: string[] };
 
@@ -112,7 +113,7 @@ export async function publishedReadings(mg: Pick<EntityManager, 'query'>): Promi
  *
  * Each address is read once a day at most, and downloaded only when it changed. A mirror
  * (`LINUX_PACKAGES_FEED_URL`) gives the same files; in a folder they are read where they are, as soon as
- * they change. A file is read as a stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
+ * they change. A reading then has the date of the copy of the advisories: a mirror nobody fills any more is seen. A file is read as a stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
  * that fails, or is cut, leaves the data held, and its cause on `vulnerability_feed_sources`. So does a release the
  * file no longer names, or hardly: an empty list never says that everything was corrected. A list of packages
  * that fails concerns its release alone, and the others are read.
@@ -202,7 +203,8 @@ export class LinuxAdvisoriesFeedService {
     const error = failures.length > 0 ? failures.join('. ').slice(0, ERROR_LIMIT) : undefined;
     if (error) this.logger.warn(`[linux-advisories] ${source}: ${error}`);
     await this.dataSource.query(
-      `UPDATE vulnerability_feed_sources SET last_success_at = CASE WHEN $2::text IS NULL THEN now() ELSE last_success_at END, last_error = $2 WHERE source = $1`, [source, error ?? null],
+      `UPDATE vulnerability_feed_sources SET last_success_at = CASE WHEN $2::text IS NULL THEN LEAST(now(), (cursor->'files'->$3->>'dated')::timestamptz) ELSE last_success_at END, last_error = $2 WHERE source = $1`,
+      [source, error ?? null, ADVISORY_FILES[source]],
     );
     return { source, status: packages > 0 ? 'updated' : error ? 'failed' : 'not_modified', packages, ...(error ? { error } : {}) };
   }
@@ -222,9 +224,10 @@ export class LinuxAdvisoriesFeedService {
     const file = 'path' in at ? at.path : path.join(p.directory, 'file');
     const found = 'path' in at ? await checkFile({ name, path: file }, state, runtime.limits)
       : await downloadFile(runtime.fetch, { name, url: at.url }, file, state, runtime.userAgent, runtime.limits);
-    const readAt = new Date(runtime.now()).toISOString();
+    const dated = runtime.mirror ? found.dated ?? (found.status === 'same' ? state?.dated : undefined) : undefined;
+    const read_at = new Date(runtime.now()).toISOString();
     if (found.status === 'same') {
-      await this.remember(this.dataSource, source, address, { ...state, read_at: readAt });
+      await this.remember(this.dataSource, source, address, { ...state, read_at, dated });
       return 0;
     }
     try {
@@ -263,7 +266,7 @@ export class LinuxAdvisoriesFeedService {
         }
         await write();
         if (count === 0) throw new Error(missing.join('. ') || `${name} says nothing: refused`);
-        await this.remember(mg, source, address, { ...(missing.length > 0 ? {} : found.mark), read_at: readAt }, p.kernels);
+        await this.remember(mg, source, address, { ...(missing.length > 0 ? {} : found.mark), read_at, dated }, p.kernels);
         return count;
       });
       p.failures.push(...missing);

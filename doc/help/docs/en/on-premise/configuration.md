@@ -480,10 +480,10 @@ Notes:
 - The API needs outbound HTTPS, port 443, to `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` and `euvdservices.enisa.europa.eu`, or to your mirrors (see [Firewall rules](#firewall-rules)).
 - For Linux servers whose inventory lists their packages, and for the containers of the applications, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) and `dl-cdn.alpinelinux.org` (Alpine). Without them or a [mirror](#linux-packages-mirror), the packages are not examined and the record of each server or application says so.
 - Reading the advisories of Ubuntu takes memory for less than a minute a day: about 150 MB more in the API, and 65 MB for the `unxz` program it runs in the same container.
-- An address that redirects the advisories or the package lists to another host is refused: `LINUX_PACKAGES_FEED_URL` names the final address of a mirror.
+- An address that redirects the advisories or the package lists to another host is refused: `LINUX_PACKAGES_FEED_URL` names the final address of a mirror. An address with a user name and a password (`https://user:password@…`) is refused too, and the API says so when it starts.
 - Without a mirror, the CVE.org list comes from the GitHub releases: the full export at the first reading (about 640 MB, read in about a minute), then the daily changes, from 0.5 to 13 MB a day. The API needs outbound HTTPS, port 443, to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`.
 - The CVE.org list takes about 700 MB more in the database. During the first reading, the `api` container needs about 1.4 GB of temporary disk space.
-- A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped.
+- A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped, and Kadratis shows the date of that file as the date of the reading.
 - An empty mirror address keeps the default one. A source the server cannot reach leaves its columns as they are and is named in the summary of the task. The other sources continue.
 - The email notifications also need email to be configured (Resend or SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` and `NVD_API_KEY` can also be set on the [External feeds](../external-feeds.md) page, which applies them at once. A value set in this file wins and is shown locked there.
@@ -513,6 +513,8 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 ```
 
 A web address is asked once a day. The files of a folder are read at the next run of the `vulnerability-feed` task after they change, and the data are as fresh as the last files copied. A missing file is named on the [External feeds](../external-feeds.md) page.
+
+Kadratis shows the date of the copied advisories (`Last-Modified` on a web server, the modification time in a folder) as the date of the reading, and warns when it is more than three days old. `wget -N` keeps the publisher's date: when a distribution publishes nothing for a few days, as AlmaLinux and Alpine can, the warning also shows on a copy that is up to date.
 
 ## Optional: technology catalog { #optional-technology-catalog }
 

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import { openPromise } from 'yauzl';
 import { EventLoopShare } from '../../common/event-loop-share';
+import { holdsPassword } from '../../common/env';
 import { isRedirectStatus, sameOriginRedirectFetch } from '../../common/outbound-redirects';
 
 /**
@@ -35,11 +36,12 @@ export const DEFAULT_FILE_LIMITS: FileLimits = { maxDownload: 400 * MIB, maxUnpa
 /** What a server says of a file, sent back to it the next time: the same file is not downloaded twice. */
 export type FileMark = { etag?: string; modified?: string };
 
-export type Downloaded = { status: 'same' } | { status: 'new'; mark: FileMark; bytes: number };
+/** `dated`: when the file was written, as its folder or its server says. */
+export type Downloaded = ({ status: 'same' } | { status: 'new'; mark: FileMark; bytes: number }) & { dated?: string };
 
 /** Where a public file is read. */
 export type FilePlace = {
-  /** Its published address without the scheme: how the messages name it, a mirror's own address may hold a secret. */
+  /** Its published address without the scheme: how the messages name it. The address of a mirror is the installation's: it is not repeated. */
   name: string;
   at: { url: string } | { path: string };
 };
@@ -53,6 +55,7 @@ export function placeOf(address: string, mirror: string | null, variable: string
   const published = address.replace(/^https?:\/\//, '');
   if (!mirror) return { name: published, at: { url: address } };
   const name = `${published} (${variable})`;
+  if (holdsPassword(mirror)) throw new Error(`${variable} must not hold a user name or a password: give an address that asks for none, or a folder`);
   if (/^https?:\/\//i.test(mirror)) return { name, at: { url: `${mirror.replace(/\/+$/, '')}/${published}` } };
   const folder = mirror.startsWith('file://') ? fileURLToPath(mirror) : mirror;
   if (!path.isAbsolute(folder)) throw new Error(`${variable} must be an http(s) address or an absolute path`);
@@ -65,8 +68,14 @@ export async function checkFile(place: { name: string; path: string }, mark: Fil
   if (!found?.isFile()) throw new Error(`${place.name} is not in the folder`);
   if (found.size > limits.maxDownload) throw new Error(`${place.name} is larger than ${Math.round(limits.maxDownload / MIB)} MB: refused`);
   const etag = `file:${found.size}:${Math.round(found.mtimeMs)}`;
-  return mark?.etag === etag ? { status: 'same' } : { status: 'new', mark: { etag }, bytes: found.size };
+  const dated = found.mtime.toISOString();
+  return mark?.etag === etag ? { status: 'same', dated } : { status: 'new', mark: { etag }, bytes: found.size, dated };
 }
+
+const datedOf = (response: Response): { dated?: string } => {
+  const at = Date.parse(response.headers.get('last-modified') ?? '');
+  return Number.isFinite(at) ? { dated: new Date(at).toISOString() } : {};
+};
 
 export async function downloadFile(
   fetchFile: typeof fetch, { name, url }: { name: string; url: string }, target: string, mark: FileMark | undefined, userAgent: string, limits: FileLimits = DEFAULT_FILE_LIMITS,
@@ -89,7 +98,7 @@ export async function downloadFile(
     });
     if (response.status === 304) {
       await response.body?.cancel().catch(() => undefined);
-      return { status: 'same' };
+      return { status: 'same', ...datedOf(response) };
     }
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
@@ -116,7 +125,7 @@ export async function downloadFile(
     );
     const etag = response.headers.get('etag') ?? undefined;
     const modified = response.headers.get('last-modified') ?? undefined;
-    return { status: 'new', mark: { ...(etag ? { etag } : {}), ...(modified ? { modified } : {}) }, bytes };
+    return { status: 'new', mark: { ...(etag ? { etag } : {}), ...(modified ? { modified } : {}) }, bytes, ...datedOf(response) };
   } catch (error) {
     await rm(target, { force: true }).catch(() => undefined);
     throw controller.signal.aborted ? controller.signal.reason : error;
