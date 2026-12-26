@@ -302,6 +302,8 @@
   },
   "auditLogs": {
     "actions": {
+      "apply": "Anwendung eines Inventars",
+      "read": "Lesen eines Inventars",
       "create": "Erstellen",
       "delete": "Löschen",
       "disable": "Deaktivieren",
@@ -400,6 +402,7 @@
       "incidentReport": "Vorfallbericht",
       "incidents": "Vorfälle",
       "interfaceFiles": "Schnittstellendatei",
+      "softwareInventory": "Softwareinventar",
       "knowledgeDocument": "Dokument der Wissensdatenbank",
       "masterDataCopyPreview": "Vorschau der Kopie der Jahreskennzahlen",
       "opexBudgetFile": "OPEX-Budgetdatei",
@@ -525,6 +528,8 @@
       "admin_group": "Administratorgruppe",
       "api_key_replaced": "API-Schlüssel ersetzt",
       "contracts": "Verträge",
+      "decision_maker": "Entschieden von",
+      "decision_note": "Grund der Entscheidung",
       "decision_window_days": "Entscheidungsfenster (Tage)",
       "operating_systems": "Betriebssysteme",
       "mail_min_severity": "E-Mails ab diesem Schweregrad",
@@ -1312,6 +1317,7 @@
       "classification_reviewer_name": "Prüfer der Einstufung",
       "data_access_updated_at": "Datenzugriff geändert am",
       "data_access_updated_by": "Datenzugriff geändert von",
+      "publisher": "Hersteller",
       "product": "Produkt",
       "copied_links": "Auf die neue Zeile kopiert",
       "from_lines": "Mit seinen bepreisten Zeilen kopiert",
@@ -2058,6 +2064,9 @@
       "interface_shared_configs": "Gemeinsame Schnittstellenkonfigurationen",
       "interface_shared_legs": "Halbschnittstellen",
       "interfaces": "Schnittstellen",
+      "inventory_installations": "Installationen der Inventare",
+      "inventory_servers": "Server der Inventare",
+      "inventory_software": "Software der Inventare",
       "item_sequences": "Referenzzähler",
       "list_contexts": "Gespeicherte Listenansichten",
       "location_contacts": "Standortkontakte",
@@ -2120,6 +2129,7 @@
       "scheduled_tasks": "Geplante Aufgaben",
       "search_index": "Suchindex",
       "share": "Linkversand",
+      "software_inventory": "Softwareinventar",
       "spend_allocations": "Zuordnungen von OPEX-Zeilen",
       "spend_amounts": "Beträge von OPEX-Zeilen",
       "spend_attachments": "Anhänge von OPEX-Zeilen",
@@ -2289,6 +2299,17 @@
         "colocation": "Colocation",
         "public_cloud": "Public Cloud",
         "private_cloud": "Private Cloud"
+      },
+      "inventoryDecider": {
+        "rule": "Die Erkennungsregeln",
+        "kad": "{{agent}}",
+        "person": "Eine Person"
+      },
+      "inventoryState": {
+        "to_decide": "Zu entscheiden",
+        "ready": "Bereit",
+        "set_aside": "Aussortiert",
+        "missing": "Nicht mehr gesehen"
       },
       "vulnerabilityState": {
         "to_review": "Zu prüfen",
