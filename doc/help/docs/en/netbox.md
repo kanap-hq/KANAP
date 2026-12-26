@@ -182,6 +182,8 @@ Two further rules keep the result clean:
 
 On an asset that is linked to Netbox, a managed field is shown as **Managed by Netbox** and cannot be edited. Change it in Netbox and the next run brings it over. Everything else on the asset stays editable as usual.
 
+**When the inventory of GLPI is read too, the operating system comes from GLPI.** Netbox keeps the other fields, and gives the operating system again when GLPI no longer sees the server. See [GLPI and Netbox together](inventory-import.md#glpi-and-netbox-together).
+
 **Only the fields Netbox actually fills for that object are locked.** Netbox has no notion of a domain, a device often has no platform, and it sometimes has no primary address. Those fields stay yours to complete, and since a synchronisation never writes an empty value, what you type there is never overwritten. The asset page says it in one line: "Netbox fills in the fields it provides. The others are yours to complete."
 
 Every run refreshes that list, including on an object where nothing changed. Add a platform in Netbox and the operating system is taken over at the next run, and locked from then on. An asset imported before this behaviour existed keeps all its fields locked until its next synchronisation.

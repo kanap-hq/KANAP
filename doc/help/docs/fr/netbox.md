@@ -182,6 +182,8 @@ Deux règles complètent le dispositif :
 
 Sur un actif lié à Netbox, un champ géré porte la mention **Géré par Netbox** et n'est pas modifiable. Modifiez-le dans Netbox : l'exécution suivante le reprend. Tout le reste de la fiche reste modifiable comme d'habitude.
 
+**Quand l'inventaire de GLPI est lu lui aussi, le système d'exploitation vient de GLPI.** Netbox garde les autres champs, et donne de nouveau le système d'exploitation quand GLPI ne voit plus le serveur. Voir [GLPI et Netbox ensemble](inventory-import.md#glpi-et-netbox-ensemble).
+
 **Seuls les champs que Netbox renseigne réellement pour cet objet sont verrouillés.** Netbox n'a pas la notion de domaine, un équipement n'a souvent pas de plateforme, et il n'a parfois pas d'adresse principale. Ces champs restent à vous de compléter, et comme une synchronisation n'écrit jamais une valeur vide, ce que vous y saisissez n'est jamais écrasé. La fiche de l'actif le dit en une ligne : « Netbox renseigne les champs qu'il fournit. Les autres sont à vous de compléter. »
 
 Chaque exécution met cette liste à jour, y compris sur un objet où rien n'a changé. Ajoutez une plateforme dans Netbox : le système d'exploitation est repris à l'exécution suivante, et verrouillé à partir de là. Un actif importé avant ce fonctionnement garde tous ses champs verrouillés jusqu'à sa prochaine synchronisation.

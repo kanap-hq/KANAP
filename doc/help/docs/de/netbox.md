@@ -182,6 +182,8 @@ Zwei weitere Regeln halten das Ergebnis sauber:
 
 Bei einem Asset, das mit Netbox verknüpft ist, ist ein verwaltetes Feld mit **Wird von Netbox verwaltet** gekennzeichnet und kann nicht bearbeitet werden. Ändern Sie es in Netbox, und der nächste Lauf übernimmt es. Alles Übrige am Asset bleibt wie gewohnt bearbeitbar.
 
+**Wenn auch das Inventar von GLPI gelesen wird, kommt das Betriebssystem aus GLPI.** Netbox behält die anderen Felder und liefert das Betriebssystem wieder, wenn GLPI den Server nicht mehr sieht. Siehe [GLPI und Netbox zusammen](inventory-import.md#glpi-und-netbox-zusammen).
+
 **Gesperrt werden nur die Felder, die Netbox für dieses Objekt tatsächlich füllt.** Netbox kennt keine Domäne, ein Gerät hat oft keine Plattform und manchmal keine primäre Adresse. Diese Felder bleiben Ihnen zum Ausfüllen, und da eine Synchronisierung nie einen leeren Wert schreibt, wird das, was Sie dort eintragen, nie überschrieben. Die Asset-Seite sagt es in einer Zeile: „Netbox füllt die Felder, die es liefert. Die übrigen können Sie selbst ausfüllen.“
 
 Jeder Lauf aktualisiert diese Liste, auch bei einem Objekt, an dem sich nichts geändert hat. Legen Sie in Netbox eine Plattform an, wird das Betriebssystem beim nächsten Lauf übernommen und ist von da an gesperrt. Ein Asset, das vor diesem Verhalten importiert wurde, behält alle Felder gesperrt, bis es das nächste Mal synchronisiert wird.

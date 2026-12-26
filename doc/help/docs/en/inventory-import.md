@@ -2,9 +2,9 @@
 
 The inventory import brings the software of your servers, with their exact versions, into your records. Your vulnerabilities are then compared with what really runs on each server: a flaw already fixed on a server no longer counts there.
 
-You load what an inventory saw. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
+The inventory comes from a file, from GLPI or from Netbox. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
 
-Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. The one exception is **Retire now**, on a Netbox object.
+Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are two exceptions: **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
 
 ## Where to find it
 
@@ -86,7 +86,7 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
-| **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox does: nothing says that the server is gone. |
+| **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
 | **Netbox gives another operating system** | GLPI and Netbox disagree. The operating system read by GLPI is kept. |
 | **Another name**, **Another serial number**, **Another IP address**, **Another rack** | GLPI gives another value than the record. The page of the server shows both values too. |
 | **No deployment for this server** | The software is one of your applications, and it has no deployment in the environment of the server. |
@@ -143,11 +143,11 @@ A record can refuse a change, for example because its location was deleted or it
 
 ### Reports
 
-**Reports** keeps the history of the files loaded and the changes applied, with the date and the person.
+**Reports** keeps the history of the files loaded, the readings of GLPI and the changes applied, with the date and the person.
 
 ## The next import
 
-Load a new file whenever you want fresh versions. Only what is new asks for your attention.
+Load a new file, or read GLPI again, whenever you want fresh versions. Only what is new asks for your attention.
 
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
 - **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
@@ -161,19 +161,21 @@ The **GLPI** view reads the inventory your GLPI agents already send. Nothing is 
 
 ### Turn it on
 
-1. In **Administration > Integrations**, connect GLPI: its address and a user token. It is the same connection as the one used for tickets.
+1. In **Administration > Integrations**, connect GLPI: its address and a user token. It is the same connection as the one used for tickets, and the inventory is read even when the ticket import is off.
 2. Turn on **Read the software inventory**, then save.
 3. In the inventory import, open the **GLPI** view and click **Read now**. The line under the title gives the date of the reading and what it found.
 
-The GLPI account needs the right to read computers and software, on every entity. When it does not see everything, the page says so, and no server is taken for gone.
+In Kadratis, the GLPI card needs the permission `ai_settings:admin`, and its two inventory switches need `infrastructure:admin`.
+
+In GLPI, the account needs the right to read computers and software, on every entity. When it does not see every computer, the page says so, and the servers it cannot see are not reported as gone.
 
 ### Automatic update
 
-Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It updates the servers and the software you have already applied: new versions, new operating systems. New servers and new software wait for you in the lists.
+Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers you have already applied up to date: their operating system, and the software you have already applied on at least one server. New servers and new software wait for you in the lists.
 
 ### GLPI and Netbox together
 
-Each one speaks for what it knows best:
+Each one gives what it knows best:
 
 | Information | Netbox and GLPI both know the server | GLPI alone knows it |
 |-------------|--------------------------------------|---------------------|
@@ -183,7 +185,7 @@ Each one speaks for what it knows best:
 | What a person entered | Kept | Kept |
 
 - A server Netbox does not have shows **Netbox does not know it.**
-- A server that leaves one of the two stays: it is reported, and never offered to be retired while the other still sees it.
+- When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.
 - When GLPI is disconnected or its inventory is turned off, Netbox gives the operating system again at its next synchronisation.
 
 ## Netbox

@@ -888,6 +888,7 @@ La API ejecuta los trabajos programados siguientes. Las horas siguientes son los
 | `ai-mutation-preview-expiration` | Cada 5 minutos | Caduca las vistas previas de cambios de IA que nadie aprobó a tiempo. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Cada 5 minutos | Lee los nuevos tickets de GLPI para el agente del centro de servicios. |
 | `ai-sre-monitoring-alert-ingestion` | Cada 5 minutos | Lee las nuevas alertas de la herramienta de monitorización conectada para el agente SRE. |
+| `glpi-inventory-read` | Cada 6 horas | Lee el inventario de software del GLPI conectado y actualiza los servidores ya decididos. |
 | `netbox-inventory-sync` | Cada hora | Mantiene los activos alineados con el inventario Netbox conectado. |
 
 Los trabajos de las funciones Entra, Netbox, GLPI, monitorización e IA no tienen nada que hacer hasta que esa función está configurada.

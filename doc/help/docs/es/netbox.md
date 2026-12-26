@@ -182,6 +182,8 @@ Otras dos reglas mantienen el resultado limpio:
 
 En un activo vinculado a Netbox, un campo gestionado aparece como **Gestionado por Netbox** y no se puede editar. Cámbielo en Netbox y la siguiente ejecución lo trae. Todo lo demás del activo sigue siendo editable como siempre.
 
+**Cuando también se lee el inventario de GLPI, el sistema operativo viene de GLPI.** Netbox conserva los demás campos y vuelve a dar el sistema operativo cuando GLPI ya no ve el servidor. Vea [GLPI y Netbox juntos](inventory-import.md#glpi-y-netbox-juntos).
+
 **Solo se bloquean los campos que Netbox rellena de verdad para ese objeto.** Netbox no tiene noción de dominio, un equipo a menudo no tiene plataforma y a veces no tiene dirección principal. Esos campos quedan para que los complete usted y, como una sincronización nunca escribe un valor vacío, lo que escriba ahí nunca se sobrescribe. La página del activo lo dice en una línea: «Netbox rellena los campos que proporciona. Los demás puede completarlos usted.»
 
 Cada ejecución actualiza esa lista, incluso en un objeto en el que no cambió nada. Añada una plataforma en Netbox y el sistema operativo se retoma en la siguiente ejecución, y queda bloqueado a partir de ahí. Un activo importado antes de este comportamiento mantiene todos sus campos bloqueados hasta su próxima sincronización.
