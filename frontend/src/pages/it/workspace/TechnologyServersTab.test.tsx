@@ -210,6 +210,16 @@ describe('TechnologyServersTab', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/assets/l-2', { notes: 'Failover node' }));
   });
 
+  it('shows a note of two lines readably and writes nothing on a click that types nothing', async () => {
+    renderTab([row({ link_id: 'l-1', asset_id: 'db1', asset_name: 'PAR-DB-01', notes: 'Kept on 22.04 LTS\nTyped on 22.04' })]);
+    await screen.findByRole('table', { name: `${S}.title` });
+    const notes = screen.getByLabelText(`${S}.notesOf(name=PAR-DB-01)`) as HTMLInputElement;
+    expect(notes.value).toBe('Kept on 22.04 LTS · Typed on 22.04');
+    fireEvent.focus(notes);
+    fireEvent.blur(notes);
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
   it('saves a note and then a version of the same link one after the other', async () => {
     let answer: () => void = () => undefined;
     mocked.patch.mockReturnValueOnce(new Promise((resolve) => { answer = () => resolve({ data: { ok: true } }); }) as never);

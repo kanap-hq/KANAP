@@ -161,9 +161,9 @@ async function testMergedNotes() {
     await service.moveToVersion(ubuntu, move, opts, {});
     const after = await linksOf(runner, 'asset_technologies', tenantId, ubuntu);
     const notesOf = (id: string) => after.filter((row: any) => row.subject === id).map((row: any) => row.notes);
-    assert.deepEqual(notesOf(two), ['owned by ops\npatched monthly']);
+    assert.deepEqual(notesOf(two), ['owned by ops · patched monthly']);
     assert.deepEqual(notesOf(same), ['kernel pinned']);
-    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)}\nshort`]);
+    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)} · short`]);
     assert.equal(audit.filter((entry) => entry.action === 'delete').length, 0);
   });
 }

@@ -1,3 +1,4 @@
+import { oneLine } from '../../../lib/oneLineText';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, Stack, TextField } from '@mui/material';
@@ -220,13 +221,15 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
         <Box onClick={stop} onKeyDown={stop}>
           <TextField
             key={`${row.link_id}:${row.notes ?? ''}`}
-            defaultValue={row.notes ?? ''}
+            defaultValue={oneLine(row.notes ?? '')}
             variant="standard"
             size="small"
             fullWidth
             placeholder={t('workspace.technology.servers.notesPlaceholder')}
             inputProps={{ 'aria-label': t('workspace.technology.servers.notesOf', { name: row.asset_name ?? '' }), maxLength: 2000 }}
             onBlur={(event) => {
+              // Leaving without typing writes nothing: the field shows the note on one line.
+              if (event.target.value === oneLine(row.notes ?? '')) return;
               const next = event.target.value.trim();
               if (next !== (row.notes ?? '')) void changeLink(row, { notes: next || null });
             }}
@@ -234,7 +237,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             sx={tableCellTextFieldSx}
           />
         </Box>
-      ) : muted(row, <TextTooltip title={row.notes ?? undefined}>{row.notes ?? ''}</TextTooltip>)),
+      ) : muted(row, <TextTooltip title={row.notes ?? undefined}>{oneLine(row.notes ?? '')}</TextTooltip>)),
     },
   ];
 

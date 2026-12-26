@@ -26,6 +26,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate } from '../../lib/dateFormat';
 import { getWithListContext, parseListFilters } from '../../lib/listContext';
+import { oneLine } from '../../lib/oneLineText';
 import { drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { getDotColor } from '../../utils/statusColors';
@@ -401,9 +402,9 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   onSaved: () => void;
 }) {
   const { t } = useTranslation('it');
-  const [note, setNote] = useState(version.note ?? '');
+  const [note, setNote] = useState(() => oneLine(version.note ?? ''));
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setNote(version.note ?? ''); }, [version.note]);
+  useEffect(() => { setNote(oneLine(version.note ?? '')); }, [version.note]);
   const label = versionText(version, t);
   // A version out of the alerts reads quieter, as its servers and applications below.
   const quiet = version.alerts === false;
@@ -452,6 +453,8 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
           inputProps={{ 'aria-label': t('pages.vulnerabilities.detail.noteOf', { version: label }), maxLength: 4000 }}
           onChange={(event) => setNote(event.target.value)}
           onBlur={() => {
+            // Leaving without typing writes nothing: the field shows the note on one line.
+            if (note === oneLine(version.note ?? '')) return;
             const next = note.trim() || null;
             if (next !== (version.note ?? null)) void save({ note: next });
           }}
@@ -459,7 +462,7 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
         />
       ) : (
         <Box sx={{ ...versionCellSx, color: quiet ? 'kanap.text.tertiary' : 'kanap.text.primary' }}>
-          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{version.note ?? ''}</Box>
+          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{oneLine(version.note ?? '')}</Box>
         </Box>
       )}
       {failed && (
@@ -1441,7 +1444,7 @@ export default function VulnerabilitiesPage() {
       filterParams: { getValues: stateValues, searchable: false },
       cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <VulnerabilityStateCell state={p.data.state} /> : null),
     },
-    { headerName: t('pages.vulnerabilities.columns.note'), field: 'note', width: 200, defaultHidden: true, sortable: false, filter: false, tooltipField: 'note' },
+    { headerName: t('pages.vulnerabilities.columns.note'), field: 'note', width: 200, defaultHidden: true, sortable: false, filter: false, tooltipField: 'note', valueFormatter: (p: { value?: string | null }) => oneLine(p.value ?? '') },
     {
       headerName: t('pages.vulnerabilities.columns.published'),
       field: 'published_at',
