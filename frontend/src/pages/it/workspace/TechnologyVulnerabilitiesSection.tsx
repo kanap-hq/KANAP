@@ -8,7 +8,7 @@ import api from '../../../api';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
-import { SEVERITIES, versionText } from '../vulnerabilities/vulnerabilityTypes';
+import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { TECHNOLOGY_IDENTIFIERS_ANCHOR, TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
@@ -133,6 +133,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const versions = data?.versions ?? [];
   const search = data?.search;
   const cves = data?.cves ?? 0;
+  const toReview = data?.to_review ?? 0;
   // Only the versions in use get a line; the others are named once, under the table.
   const installed = versions.filter((row) => row.installed);
   // The versions nothing uses: their published CVE are computed by the server at each read.
@@ -257,7 +258,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     <RelationsSection
       title={t('pages.vulnerabilities.section.title')}
       // No "0" next to the title when nothing was looked up.
-      count={data && (search === 'searched' || cves > 0) ? data.to_review ?? 0 : undefined}
+      count={data && (search === 'searched' || toReview > 0) ? toReview : undefined}
       actions={canEdit ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           {result && <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{result}</Typography>}
