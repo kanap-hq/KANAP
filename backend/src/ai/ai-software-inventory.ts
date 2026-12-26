@@ -6,7 +6,7 @@ import { hasLevel } from '../common/relations/relations-access';
 import type { InventoryApplyService } from '../inventory/inventory-apply.service';
 import { applicationRights } from '../inventory/inventory-applications';
 import { type InventoryListsService, nameApplications, showDifferences } from '../inventory/inventory-lists.service';
-import { INVENTORY_SOURCES, INVENTORY_STATES } from '../inventory/inventory.types';
+import { INVENTORY_DECIDERS, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS } from '../inventory/inventory.types';
 import type { AiPolicyService } from './ai-policy.service';
 import type { AiExecutionContextWithManager } from './ai.types';
 
@@ -19,6 +19,8 @@ export const SoftwareInventoryInput = z.object({
   section: z.enum(SECTIONS).describe('summary: how many software and servers are in each state, per source. software and servers: one list, by state. differences: what the inventories and the records say differently. preview: what Apply would write now. reports: the past readings and applications.'),
   state: z.enum([...INVENTORY_STATES, 'missing']).optional().describe('For software and servers: to_decide (default), ready, applied, set_aside; missing (servers alone) for the servers their source no longer gives.'),
   q: z.string().trim().min(1).max(100).optional().describe('For software and servers, words of the name (or of the publisher).'),
+  reason: z.enum(Array.from(new Set([...SOFTWARE_REASONS, ...SERVER_REASONS])) as [string, ...string[]]).optional().describe('For software and servers, one reason, as their items give it.'),
+  decided_by: z.enum(INVENTORY_DECIDERS).optional().describe('For software and servers, who decided: rule (the shipped rules), kad (the assistant, after a reading) or person.'),
   source: z.enum(INVENTORY_SOURCES).optional().describe('One source of the inventory: file (an imported file) or glpi.'),
   id: z.string().uuid().optional().describe('For software, servers and reports: the id one of their items gave, for its detail (where a software is installed, its past decisions, a whole report).'),
   page: z.number().int().positive().max(10_000).optional().describe('The page of the list, 1 by default.'),
@@ -28,7 +30,7 @@ export const SoftwareInventoryInput = z.object({
 export type SoftwareInventoryQuestion = z.output<typeof SoftwareInventoryInput>;
 
 export const SOFTWARE_INVENTORY_DESCRIPTION = 'Reads the software inventory: the software an imported file or GLPI found on the servers, what each one was recognised as, and what waits for a person. '
-  + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (recognised or decided, not written yet), `applied` (written on the server records) or `set_aside` (system components, libraries and packages, with the reason). '
+  + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (recognised or decided, not written yet), `applied` (written on the server records) or `set_aside` (system components, libraries and packages, with the reason). `decided_by` says who decided: the shipped rules, Kad after a reading, or a person, with `decision_note` for why. '
   + 'What is not applied is on no server record: query_entities and get_entity_context do not have it. '
   + 'It only reads: decisions and Apply are made on the inventory screen. '
   + 'An application with `withheld: true` exists but the person may not read it, and `candidates_withheld` counts the hidden ones: an empty list beside it does not mean that none exists. '
