@@ -1,12 +1,13 @@
 import type { EntityManager } from 'typeorm';
 import type { MappedIpAddress } from '../netbox/netbox-mapper';
+import { netboxReadSql } from './glpi/glpi-hold';
 import { hostnameOf, usableSerial, type ObservedHost } from './server-recognition';
 
 /** The fields of a record an inventory knows something of, besides its operating system and its software. */
 export type ServerRecord = {
   id: string; name: string; hostname: string | null; fqdn: string | null; ip_addresses: MappedIpAddress[] | null;
   serial_number: string | null; rack_location: string | null; rack_unit: string | null;
-  /** Netbox has this server too: its name and its place are Netbox's to say. */
+  /** Netbox has this server too, and is read: its name and its place are Netbox's to say. */
   in_netbox: boolean;
 };
 export type ServerField = 'name' | 'serial_number' | 'address' | 'rack';
@@ -18,7 +19,7 @@ export async function serverRecords(mg: Pick<EntityManager, 'query'>, tenantId: 
   if (assets.length === 0) return new Map();
   const rows: ServerRecord[] = await mg.query(
     `SELECT a.id, a.name, a.hostname, a.fqdn, a.ip_addresses, h.serial_number, h.rack_location, h.rack_unit,
-            EXISTS (SELECT 1 FROM asset_external_links l WHERE l.tenant_id = a.tenant_id AND l.asset_id = a.id AND l.source = 'netbox' AND l.state = 'linked') AS in_netbox
+            EXISTS (SELECT 1 FROM asset_external_links l WHERE l.tenant_id = a.tenant_id AND l.asset_id = a.id AND l.source = 'netbox' AND l.state = 'linked') AND ${netboxReadSql('$1')} AS in_netbox
        FROM assets a LEFT JOIN asset_hardware_info h ON h.tenant_id = a.tenant_id AND h.asset_id = a.id
       WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])`,
     [tenantId, assets],

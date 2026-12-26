@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { writeAuditLog } from '../audit/audit.service';
+import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
@@ -72,8 +72,8 @@ const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
  * `asset_external_links`, the software and its installations to the two inventory tables. Nothing is
  * written on a server, a technology or an application: that is `InventoryApplyService`.
  *
- * A source reads by batches of machines, in one transaction or several: `readHosts` for each, then
- * `finish` once, which recognises what is new and signs the reading. Only the differences are
+ * A source reads by batches of machines, in one transaction or several: `follow` once with all of them,
+ * `readHosts` for each batch, then `finish` once, which recognises what is new and signs the reading. Only the differences are
  * written: a reading that changes nothing leaves its report and nothing else.
  */
 @Injectable()
@@ -83,11 +83,75 @@ export class InventoryReadingService {
   /** The whole reading of a source at once. */
   async read(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, reading: { complete: boolean; filename?: string | null }): Promise<ReadingCounts> {
     const total = noReading();
+    const read = hosts.flatMap(({ host }) => boundedText(host.external_id, INVENTORY_LIMITS.externalId) ?? []);
+    total.servers_missing = await this.follow(source, hosts, opts, { complete: reading.complete, read });
     for (let start = 0; start < hosts.length; start += HOSTS_PER_BATCH) {
       const counts = await this.readHosts(source, hosts.slice(start, start + HOSTS_PER_BATCH), opts);
       for (const key of Object.keys(total) as Array<keyof ReadingCounts>) total[key] += counts[key];
     }
-    return this.finish(source, opts, { ...reading, counts: total, read: hosts.flatMap(({ host }) => boundedText(host.external_id, INVENTORY_LIMITS.externalId) ?? []) });
+    return this.finish(source, opts, { ...reading, counts: total, read });
+  }
+
+  /**
+   * Before the batches: a row follows its machine when the source gives it another number, with its record
+   * and all that was written for it. The same machine: the same serial number, or, when neither has one,
+   * the same name, and one machine alone. A row whose number the source still lists stays where it is.
+   *
+   * `moved`: the source is at another address, where every number names another machine until the same
+   * rule finds it. A row nobody matches is missing, or leaves when nothing was decided on it: whatever
+   * now has its number is a machine nobody knows. Returns how many are.
+   */
+  async follow(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, { complete, read, moved = false }: { complete: boolean; read: readonly string[]; moved?: boolean }): Promise<number> {
+    const { manager: mg, tenantId, userId = null, audit } = opts;
+    if (read.length === 0) return 0;
+    await lockInventory(mg, tenantId);
+    const stored = await this.hosts(mg, tenantId, source);
+    const listed = new Set(read);
+    const lost = stored.filter((row) => moved || row.state === 'missing' || (complete && !listed.has(row.external_id)));
+    if (lost.length === 0) return 0;
+    const kept = await this.kept(mg, tenantId, stored);
+    const numbers = new Map<string, string[]>();
+    for (const { host } of hosts) {
+      const [id, name] = [boundedText(host.external_id, INVENTORY_LIMITS.externalId), boundedText(host.name, INVENTORY_LIMITS.host)];
+      if (!id || !name) continue;
+      const key = machineKey(name, boundedText(host.serial, INVENTORY_LIMITS.host));
+      numbers.set(key, [...(numbers.get(key) ?? []), id]);
+    }
+    const rivals = new Map<string, number>();
+    const candidates = lost.filter((row) => moved || kept.has(row.id)).map((row) => ({ row, key: machineKey(row.observed.name, row.observed.serial) }));
+    for (const { key } of candidates) rivals.set(key, (rivals.get(key) ?? 0) + 1);
+    const byNumber = new Map(stored.map((row) => [row.external_id, row]));
+    const followed: Array<{ row: StoredHost; to: string }> = [];
+    const replaced: StoredHost[] = [];
+    const left: StoredHost[] = [];
+    for (const { row, key } of candidates) {
+      const found = numbers.get(key) ?? [];
+      if (found.includes(row.external_id)) continue;
+      const to = found.length === 1 && rivals.get(key) === 1 ? found[0] : null;
+      const holder = to && !moved ? byNumber.get(to) : undefined;
+      if (to && !(holder && kept.has(holder.id))) {
+        followed.push({ row, to });
+        // The machine was read under both numbers for a while: a question nobody answered.
+        if (holder) replaced.push(holder);
+      } else if (moved) left.push(row);
+    }
+    const missing = await this.leave(mg, tenantId, left, kept);
+    if (replaced.length > 0) await mg.query(`DELETE FROM asset_external_links WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, replaced.map(({ id }) => id)]);
+    // Out of the way first: two machines may have exchanged their numbers.
+    const renumbered = [...left, ...followed.map(({ row }) => row)].map(({ id }) => id);
+    if (renumbered.length > 0) await mg.query(`UPDATE asset_external_links SET external_id = 'gone:' || id, updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, renumbered]);
+    if (followed.length > 0) {
+      await mg.query(
+        `UPDATE asset_external_links h SET external_id = w.number FROM unnest($2::uuid[], $3::text[]) AS w(id, number) WHERE h.tenant_id = $1 AND h.id = w.id`,
+        [tenantId, followed.map(({ row }) => row.id), followed.map(({ to }) => to)],
+      );
+      const said = (row: StoredHost, state: string, number?: string) => ({ ...auditedServer({ name: row.observed.name, state, asset_id: row.asset_id, proposal: row.proposal }), state, ...(number ? { external_number: number } : {}) });
+      await writeAuditLogs(mg, followed.filter(({ row }) => kept.has(row.id)).map(({ row, to }) => ({
+        table: 'inventory_servers', recordId: row.id, action: 'update' as const, userId, ...audit,
+        before: said(row, row.state === 'missing' ? 'missing' : stateOf(row), row.external_id.startsWith('gone:') ? undefined : row.external_id), after: said(row, stateOf(row), to),
+      })));
+    }
+    return missing;
   }
 
   /** One batch of machines with all their software: what a machine no longer lists is gone from it, unless the source could not read it whole. */
@@ -217,7 +281,7 @@ export class InventoryReadingService {
       [tenantId, source, INVENTORY_HOST_TYPE, reading.read],
     );
     const counts = { ...reading.counts, software };
-    if (reading.complete && reading.read.length > 0) counts.servers_missing = await this.missingHosts(mg, tenantId, source, reading.read);
+    if (reading.complete && reading.read.length > 0) counts.servers_missing += await this.missingHosts(mg, tenantId, source, reading.read);
     await this.recognizeAgain(mg, tenantId);
     await writeAuditLog(mg, {
       table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
@@ -271,9 +335,13 @@ export class InventoryReadingService {
   private async storeHosts(
     mg: EntityManager, tenantId: string, source: InventorySource, wanted: ReadonlyMap<string, { observed: ObservedHost }>, counts: ReadingCounts,
   ): Promise<Map<string, string>> {
-    // Another machine under the number of one read before: nothing said of the first is true of it.
-    const stored = (await this.hosts(mg, tenantId, source)).map((row): StoredHost => {
+    const all = await this.hosts(mg, tenantId, source);
+    // The records of missing machines that a person has given to others since.
+    const given = new Set(all.flatMap((row) => (!row.asset_id && row.proposal.by === 'person' && row.proposal.asset_id ? [row.proposal.asset_id] : [])));
+    const stored = all.map((row): StoredHost => {
       const now = wanted.get(row.external_id)?.observed;
+      if (now && row.state === 'missing' && given.has(row.asset_id!)) return { ...row, state: 'ambiguous', asset_id: null, proposal: { by: 'rule', reason: 'record_taken' } };
+      // Another machine under the number of one read before: nothing said of the first is true of it.
       return now && replaced(row.observed, now) ? { ...row, state: 'ambiguous', asset_id: null, proposal: { by: 'rule', reason: 'unknown_server' }, candidate_asset_ids: [] } : row;
     });
     const byExternalId = new Map(stored.map((row) => [row.external_id, row]));
@@ -370,17 +438,24 @@ export class InventoryReadingService {
 
   /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it, or something was written for it once. */
   private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
-    const kept = new Set(read);
-    const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !kept.has(row.external_id));
-    const written: Array<{ id: string }> = absent.length === 0 ? [] : await mg.query(
+    const listed = new Set(read);
+    const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !listed.has(row.external_id));
+    return this.leave(mg, tenantId, absent, await this.kept(mg, tenantId, absent));
+  }
+
+  /** Those of the machines that have a record, a person's decision, or something once written for them. */
+  private async kept(mg: EntityManager, tenantId: string, rows: readonly StoredHost[]): Promise<Set<string>> {
+    const written: Array<{ id: string }> = rows.length === 0 ? [] : await withoutNestedLoops(mg,
       `SELECT id FROM asset_external_links h WHERE tenant_id = $1 AND id = ANY($2::uuid[])
-          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.host_id = h.id AND i.applied_to IS NOT NULL))`,
-      [tenantId, absent.map(({ id }) => id)],
+          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to IS NOT NULL))`,
+      [tenantId, rows.map(({ id }) => id)],
     );
-    const known = new Set(written.map(({ id }) => id));
-    const stays = (row: StoredHost) => !!row.asset_id || row.proposal.by === 'person' || known.has(row.id);
-    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && stays(row)).map((row) => row.id);
-    const left = absent.filter((row) => !stays(row)).map((row) => row.id);
+    return new Set([...written.map(({ id }) => id), ...rows.filter((row) => row.asset_id || row.proposal.by === 'person').map(({ id }) => id)]);
+  }
+
+  private async leave(mg: EntityManager, tenantId: string, rows: readonly StoredHost[], kept: ReadonlySet<string>): Promise<number> {
+    const signalled = rows.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && kept.has(row.id)).map((row) => row.id);
+    const left = rows.filter((row) => !kept.has(row.id)).map((row) => row.id);
     if (signalled.length > 0) {
       await mg.query(
         `UPDATE asset_external_links SET state = 'missing', proposal = proposal || jsonb_build_object('missing_since', now()), updated_at = now()
@@ -438,6 +513,15 @@ const replaced = (before: ObservedHost, now: ObservedHost): boolean => {
   const [was, is] = [usableSerial(before.serial), usableSerial(now.serial)];
   return !!was && !!is && was.toLowerCase() !== is.toLowerCase() && before.name.toLowerCase() !== now.name.toLowerCase();
 };
+
+/** What makes two readings the same machine, whatever its number: its serial number, or its name when it has none. */
+const machineKey = (name: string, serial: string | null): string => {
+  const known = usableSerial(serial);
+  return known ? `serial:${known.toLowerCase()}` : `name:${name.toLowerCase()}`;
+};
+
+/** Where a machine stands, as the lists say it, whether or not it is missing. */
+const stateOf = ({ asset_id, proposal }: StoredHost): string => (asset_id ? 'applied' : proposal.action === 'set_aside' ? 'set_aside' : proposal.action ? 'ready' : 'to_decide');
 
 const leftToPerson = (row?: StoredHost): Pick<Proposal, 'for_person'> => (row?.proposal.for_person ? { for_person: true } : {});
 

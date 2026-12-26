@@ -41,8 +41,8 @@ async function readsWholeTables(world: GlpiWorld) {
   // Only reads, whole tables, none asked for one computer.
   assert.deepEqual(Array.from(glpi.methods), ['GET']);
   assert.ok(!glpi.requests.some((request) => /\/\d+|items_id/.test(request)), glpi.requests.join('\n'));
-  // One table each, the software twice (its trash), the opening and the closing of the session.
-  assert.equal(glpi.requests.length, 20, glpi.requests.join('\n'));
+  // One table each, the software twice (its trash), the session: opened, asked what it sees, closed.
+  assert.equal(glpi.requests.length, 19, glpi.requests.join('\n'));
   assert.equal(glpi.requests.at(-1), 'killSession');
 }
 

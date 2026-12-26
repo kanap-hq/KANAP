@@ -1,5 +1,5 @@
 import { decodeNumericHtmlEntities } from '../../common/html-entities';
-import type { InventoryHost, InventorySoftware, SoftwareComponent } from '../inventory.types';
+import { boundedText, INVENTORY_LIMITS, type InventoryHost, type InventorySoftware, type SoftwareComponent } from '../inventory.types';
 
 type Row = Record<string, unknown>;
 /** The tables of GLPI, each read whole (`GlpiService.readTable`). `optional`: nothing when the account may not read it, or this GLPI has it not. */
@@ -19,8 +19,10 @@ export type GlpiInventory = {
 
 const number = (value: unknown): number => { const found = Number(value); return Number.isInteger(found) && found > 0 ? found : 0; };
 const flag = (value: unknown): boolean => value === true || Number(value) === 1;
-/** GLPI 10 and before keep some characters as references (`&#38;`). */
-const text = (value: unknown): string | null => (value == null ? null : decodeNumericHtmlEntities(String(value)).trim() || null);
+/** A character may take that many as a reference (`&#x1F600;`): GLPI 10 and before keep some so. */
+const REFERENCE = 10;
+/** Cut to the length of its column as soon as it is read: what GLPI sends is not kept longer than that. */
+const text = (value: unknown, max: number): string | null => (value == null ? null : boundedText(decodeNumericHtmlEntities(String(value).slice(0, max * REFERENCE)), max));
 
 /** What the agent marks itself, by the category it gives. The other categories say nothing. */
 const COMPONENTS: Record<string, SoftwareComponent> = { system: 'system', system_component: 'system', store: 'built_in', update: 'update', security_update: 'update' };
@@ -36,24 +38,24 @@ const isServed = (ip: string): boolean => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip) &
  * GLPI gives no format of package: the names, the publishers and the versions tell it (`software-name.ts`).
  */
 export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (hosts: readonly InventoryHost[]) => Promise<ReadonlySet<string>>): Promise<GlpiInventory> {
-  const names = async (itemType: string): Promise<Map<number, string>> => {
+  const names = async (itemType: string, max: number = INVENTORY_LIMITS.version): Promise<Map<number, string>> => {
     const found = new Map<number, string>();
-    await tables.read(itemType, (row) => { const name = text(row.name); if (name) found.set(number(row.id), name); });
+    await tables.read(itemType, (row) => { const name = text(row.name, max); if (name) found.set(number(row.id), name); });
     return found;
   };
 
-  const types = await names('ComputerType');
+  const types = await names('ComputerType', INVENTORY_LIMITS.kind);
   const read: string[] = [];
   const computers = new Map<number, InventoryHost>();
   await tables.read('Computer', (row) => {
     if (flag(row.is_template) || flag(row.is_deleted)) return;
     const id = number(row.id);
     read.push(String(id));
-    const name = text(row.name);
-    if (name) computers.set(id, { host: { external_id: String(id), name, fqdn: name.includes('.') ? name : null, serial: text(row.serial), kind: types.get(number(row.computertypes_id)) ?? null }, os: null, software: [] });
+    const name = text(row.name, INVENTORY_LIMITS.host);
+    if (name) computers.set(id, { host: { external_id: String(id), name, fqdn: name.includes('.') ? name : null, serial: text(row.serial, INVENTORY_LIMITS.host), kind: types.get(number(row.computertypes_id)) ?? null }, os: null, software: [] });
   });
 
-  const [systems, versions, packs, kernels] = [await names('OperatingSystem'), await names('OperatingSystemVersion'), await names('OperatingSystemServicePack'), await names('OperatingSystemKernelVersion')];
+  const [systems, versions, packs, kernels] = [await names('OperatingSystem', INVENTORY_LIMITS.name), await names('OperatingSystemVersion'), await names('OperatingSystemServicePack'), await names('OperatingSystemKernelVersion')];
   const ofComputer = (row: Row, type: unknown, id: unknown) => (type === 'Computer' && !flag(row.is_deleted) ? computers.get(number(id)) : undefined);
   await tables.read('Item_OperatingSystem', (row) => {
     const computer = ofComputer(row, row.itemtype, row.items_id);
@@ -64,10 +66,10 @@ export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (ho
   await places(tables, computers, ofComputer);
 
   const aside = await withoutSoftware(Array.from(computers.values()));
-  const [publishers, categories] = [await names('Manufacturer'), await names('SoftwareCategory')];
+  const [publishers, categories] = [await names('Manufacturer', INVENTORY_LIMITS.publisher), await names('SoftwareCategory')];
   const products = new Map<number, Omit<InventorySoftware, 'version'> | null>();
   await tables.read('Software', (row) => {
-    const name = flag(row.is_template) || flag(row.is_deleted) ? null : text(row.name);
+    const name = flag(row.is_template) || flag(row.is_deleted) ? null : text(row.name, INVENTORY_LIMITS.name);
     products.set(number(row.id), name ? { name, publisher: publishers.get(number(row.manufacturers_id)) ?? null, component: COMPONENTS[categories.get(number(row.softwarecategories_id))?.toLowerCase() ?? ''] ?? null } : null);
   });
   // In the trash of GLPI: gone, and not hidden from the account.
@@ -76,7 +78,7 @@ export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (ho
   const software = new Map<number, InventorySoftware | null>();
   await tables.read('SoftwareVersion', (row) => {
     const product = products.get(number(row.softwares_id));
-    if (product !== undefined) software.set(number(row.id), product && { ...product, version: text(row.name) });
+    if (product !== undefined) software.set(number(row.id), product && { ...product, version: text(row.name, INVENTORY_LIMITS.version) });
   });
 
   let installations = 0;
@@ -95,12 +97,12 @@ async function places(tables: GlpiTables, computers: ReadonlyMap<number, Invento
   const addresses = new Map<InventoryHost, Set<string>>();
   await tables.optional('IPAddress', (row) => {
     const computer = ofComputer(row, row.mainitemtype, row.mainitems_id);
-    const ip = text(row.name);
+    const ip = text(row.name, INVENTORY_LIMITS.host);
     if (computer && ip && isServed(ip)) addresses.set(computer, (addresses.get(computer) ?? new Set()).add(ip));
   });
   for (const [computer, found] of addresses) if (found.size === 1) [computer.host.address] = found;
   const racks = new Map<number, string>();
-  await tables.optional('Rack', (row) => { const name = text(row.name); if (name) racks.set(number(row.id), name); });
+  await tables.optional('Rack', (row) => { const name = text(row.name, INVENTORY_LIMITS.host); if (name) racks.set(number(row.id), name); });
   if (racks.size === 0 || computers.size === 0) return;
   await tables.optional('Item_Rack', (row) => {
     const computer = ofComputer(row, row.itemtype, row.items_id);

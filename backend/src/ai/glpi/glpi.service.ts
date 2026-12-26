@@ -62,11 +62,18 @@ const GLPI_RIGHT_READ = 1;
 
 type GlpiReferenceCatalogKind = 'category' | 'entity' | 'group' | 'technician';
 
-type ResolvedGlpiSettings = {
+/** Where a session is opened, and with what. */
+export type GlpiConnection = {
   baseUrl: string;
   userToken: string;
   appToken: string | null;
 };
+
+/** What one reading of the inventory takes of a GLPI, whatever it answers: beyond, the reading fails and nothing is written. */
+export const GLPI_READING_LIMITS = { rowsPerTable: 300_000, bytes: 200 * 1024 * 1024, minutes: 20 };
+
+/** A session kept for a whole reading of the inventory. GLPI closes one it thinks idle: it is opened again, once. */
+export type GlpiReadingSession = GlpiSession & { connection: GlpiConnection; received: number; until: number; reopened: boolean };
 
 function decodeGlpiPlainTextField(value: string | null): string | null {
   return value == null ? null : decodeNumericHtmlEntities(value);
@@ -355,7 +362,11 @@ export class GlpiService {
     manager: EntityManager,
     overrides?: GlpiConnectionOverrides,
   ): Promise<GlpiSession> {
-    const settings = await this.resolveSettings(tenantId, manager, overrides);
+    const baseSession = await this.openSession(await this.connection(tenantId, manager, overrides));
+    return { ...baseSession, agentUserId: await this.resolveSessionUserId(baseSession) };
+  }
+
+  private async openSession(settings: GlpiConnection): Promise<GlpiSession> {
     const payload = await this.requestJson(
       this.buildUrl(settings.baseUrl, 'apirest.php/initSession'),
       {
@@ -367,13 +378,18 @@ export class GlpiService {
       throw glpiBadRequest('glpi_invalid_response', 'GLPI did not return a session token.');
     }
 
-    const baseSession: GlpiSession = {
+    return {
       baseUrl: settings.baseUrl,
       sessionToken,
       appToken: settings.appToken,
       agentUserId: null,
     };
-    return { ...baseSession, agentUserId: await this.resolveSessionUserId(baseSession) };
+  }
+
+  /** Opens the session of a reading of the inventory. `connection` is read before: nothing here holds the database. */
+  async openReading(connection: GlpiConnection): Promise<GlpiReadingSession> {
+    const until = Date.now() + GLPI_READING_LIMITS.minutes * 60_000;
+    return { ...await this.openSession(connection), connection, received: 0, until, reopened: false };
   }
 
   // The GLPI users_id behind the user token, used so the agent can add ITSELF (and only
@@ -1191,8 +1207,10 @@ export class GlpiService {
    * Whether the account sees every computer of GLPI: all the entities, and the right to read them all,
    * not only those assigned to it. What cannot be told is no: what is not seen is never taken for gone.
    */
-  async seesAllComputers(session: GlpiSession): Promise<boolean> {
-    const payload = await this.requestJson(this.buildUrl(session.baseUrl, 'apirest.php/getFullSession'), { headers: this.buildSessionHeaders(session) });
+  async seesAllComputers(session: GlpiReadingSession): Promise<boolean> {
+    const { response, payload } = await this.requestReading(session, this.buildUrl(session.baseUrl, 'apirest.php/getFullSession'));
+    const refused = this.extractGlpiErrorKey(payload);
+    if (refused || !response.ok) throw this.tableError('getFullSession', refused, this.extractGlpiError(payload), response.status);
     const found = (payload as { session?: { glpishowallentities?: unknown; glpiactiveprofile?: { computer?: unknown } } } | null)?.session;
     return parseNumericGlpiValue(found?.glpishowallentities) === 1
       && ((parseNumericGlpiValue(found?.glpiactiveprofile?.computer) ?? 0) & GLPI_RIGHT_READ) === GLPI_RIGHT_READ;
@@ -1202,34 +1220,56 @@ export class GlpiService {
    * Reads every row of a table, `take` getting each one once, by ascending id. GLPI pages by position: a
    * row deleted meanwhile moves the next ones up, and a page would miss as many. So each page begins with
    * the last row of the one before; when it does not, the reading steps back. A table that cannot be read
-   * to its end is an error, never a shorter table.
+   * to its end is an error, never a shorter table: GLPI says how many rows there are with every page.
    */
-  async readTable(session: GlpiSession, itemType: string, take: (row: Record<string, unknown>) => void, opts: { trash?: boolean; pageSize?: number } = {}): Promise<void> {
+  async readTable(session: GlpiReadingSession, itemType: string, take: (row: Record<string, unknown>) => void, opts: { trash?: boolean; pageSize?: number } = {}): Promise<void> {
     const size = opts.pageSize ?? GLPI_TABLE_PAGE_SIZE;
     let start = 0;
     let last = 0;
+    let rows = 0;
     for (let pages = 0; pages < GLPI_TABLE_MAX_PAGES; pages += 1) {
       const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/${itemType}`));
       const params = { range: `${start}-${start + size - 1}`, sort: 'id', order: 'ASC', get_hateoas: 'false', expand_dropdowns: 'false', ...(opts.trash ? { is_deleted: '1' } : {}) };
       for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-      const { response, raw } = await this.requestText(url.toString(), { headers: this.buildSessionHeaders(session) });
-      const payload = this.safeParseJson(raw, { requestUrl: url.toString(), responseUrl: response.url || url.toString(), contentType: response.headers.get('content-type'), status: response.status });
+      const { response, payload } = await this.requestReading(session, url.toString());
       const refused = this.extractGlpiErrorKey(payload);
       if (refused === 'ERROR_RANGE_EXCEED_TOTAL' && start > 0) { start = Math.max(0, start - size); continue; }
       if (refused || !response.ok) throw this.tableError(itemType, refused, this.extractGlpiError(payload), response.status);
       if (!Array.isArray(payload)) throw glpiBadRequest('glpi_invalid_response', `GLPI did not answer the list of ${itemType}.`);
+      const total = parseContentRangeTotal(response.headers.get('content-range'));
+      if (total == null && (payload.length > 0 || response.status === 206)) throw glpiBadRequest('glpi_invalid_response', `GLPI did not say how long the list of ${itemType} is.`);
+      if ((total ?? 0) > GLPI_READING_LIMITS.rowsPerTable) throw this.tooLarge(`${itemType} has ${total} rows.`);
 
       const ids = payload.map((row) => parsePositiveInteger((row as Record<string, unknown> | null)?.id) ?? 0);
       if (ids.some((id, index) => id <= (index > 0 ? ids[index - 1] : 0))) throw glpiBadRequest('glpi_invalid_response', `GLPI did not sort the list of ${itemType}.`);
       if (start > 0 && !(ids[0] <= last)) { start = Math.max(0, start - size); continue; }
-      payload.forEach((row, index) => { if (ids[index] > last) take(row as Record<string, unknown>); });
+      payload.forEach((row, index) => { if (ids[index] > last) { rows += 1; take(row as Record<string, unknown>); } });
+      if (rows > GLPI_READING_LIMITS.rowsPerTable) throw this.tooLarge(`${itemType} has more than ${GLPI_READING_LIMITS.rowsPerTable} rows.`);
       last = Math.max(last, ids[ids.length - 1] ?? 0);
-      const total = parseContentRangeTotal(response.headers.get('content-range'));
-      if (total == null ? payload.length < size : start + payload.length >= total) return;
+      if (total == null || start + payload.length >= total) return;
       if (payload.length < 2) break;
       start += payload.length - 1;
     }
     throw glpiBadRequest('glpi_invalid_response', `The list of ${itemType} could not be read to its end.`);
+  }
+
+  /** One answer of a reading, within what it may take (`GLPI_READING_LIMITS`). */
+  private async requestReading(session: GlpiReadingSession, url: string): Promise<{ response: Response; payload: unknown }> {
+    for (;;) {
+      if (Date.now() >= session.until) throw glpiBadRequest('glpi_inventory_too_long', `The reading of GLPI took more than ${GLPI_READING_LIMITS.minutes} minutes.`);
+      const { response, raw } = await this.requestText(url, { headers: this.buildSessionHeaders(session) });
+      session.received += Buffer.byteLength(raw);
+      if (session.received > GLPI_READING_LIMITS.bytes) throw this.tooLarge('It sent more than 200 MB.');
+      const payload = this.safeParseJson(raw, { requestUrl: url, responseUrl: response.url || url, contentType: response.headers.get('content-type'), status: response.status });
+      if (this.extractGlpiErrorKey(payload) !== 'ERROR_SESSION_TOKEN_INVALID') return { response, payload };
+      if (session.reopened) throw glpiBadRequest('glpi_inventory_interrupted', 'GLPI closed the session twice during the reading.');
+      session.reopened = true;
+      session.sessionToken = (await this.openSession(session.connection)).sessionToken;
+    }
+  }
+
+  private tooLarge(detail: string): Error {
+    return glpiBadRequest('glpi_inventory_too_large', `The inventory of GLPI is larger than one reading takes. ${detail}`);
   }
 
   private tableError(itemType: string, key: string | null, message: string | null, status: number): Error {
@@ -1651,11 +1691,12 @@ export class GlpiService {
     return typed === saved ? settings : null;
   }
 
-  private async resolveSettings(
+  /** Where GLPI is and the tokens it takes, from the settings of the tenant. */
+  async connection(
     tenantId: string,
     manager: EntityManager,
     overrides?: GlpiConnectionOverrides,
-  ): Promise<ResolvedGlpiSettings> {
+  ): Promise<GlpiConnection> {
     const settings = await this.settingsService.find(tenantId, { manager });
     const baseUrl = normalizeBaseUrl(overrides?.glpi_url ?? settings?.glpi_url ?? null);
     // The stored tokens are only sent to the stored address: another address needs

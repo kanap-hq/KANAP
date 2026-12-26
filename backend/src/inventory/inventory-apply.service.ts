@@ -19,7 +19,7 @@ import { auditedServer, auditedSoftware, lockInventory, targetColumns, writeSoft
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type InventorySource, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp } from '../netbox/netbox-mapper';
-import { netboxReadSql, systemsHeldByGlpi } from './glpi/glpi-hold';
+import { glpiReadSql, netboxReadSql, personAppliedGlpi, systemsHeldByGlpi } from './glpi/glpi-hold';
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField } from './server-fields';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
 import { targetKey } from './software-recognition';
@@ -29,7 +29,7 @@ export type ApplyScope = {
   software_ids?: string[]; server_ids?: string[];
   /** One inventory alone. */
   source?: InventorySource;
-  /** Only what a person has applied once already: the servers that have their record, the software written somewhere. The rest waits for them. */
+  /** Only what a person has applied once already: the servers that have their record, the software written somewhere as what it is today, on technologies that exist. The rest waits for them. */
   decided?: true;
 };
 
@@ -43,7 +43,7 @@ type HostRow = {
 type Doubt = { host: HostRow; reason: string; candidates: string[]; installations: number };
 type InstallationRow = PlanInstallation & { assignment_id: string | null; software_id: string; target: SoftwareTarget; /** What the software is still stored as. */ stored: SoftwareTarget };
 type Group = { host: HostRow; target: SoftwareTarget; installations: InstallationRow[]; links: PlanLink[]; plan: GroupPlan };
-type System = { host: HostRow; label: string; shown: string; installed_version: string | null; current: { label: string; installed_version: string | null; source: string; source_ref: string | null } | null; state: 'write' | 'unchanged' | 'differs' | 'removed' };
+type System = { host: HostRow; label: string; shown: string; installed_version: string | null; current: { label: string; installed_version: string | null; source: string; source_ref: string | null } | null; state: 'write' | 'unchanged' | 'differs' | 'removed' | /** Its technology is to create, and nobody is there to say so. */ 'waits' };
 type Assignment = { host: HostRow; application_id: string; rows: InstallationRow[]; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string; /** Nothing new to keep of a removal. */ settled?: boolean; /** The one another source writes for the same record. */ same_as?: Assignment };
 /** What GLPI fills on a record it knows alone, and where the two do not say the same. */
 type Fields = { host: HostRow; asset_id: string; fills: Partial<Record<Fill, string>>; differs: FieldDifference[] };
@@ -67,7 +67,7 @@ export type Difference = {
 };
 
 /** What Apply would change on the record of a machine: what it has, and what it gets. */
-export type ServerUpdate = { operating_system?: { from: string | null; to: string } };
+export type ServerUpdate = { operating_system?: { from: string | null; to: string }; /** What was empty on it. */ fields?: Array<{ field: Fill; to: string }> };
 
 const ITEMS = 100;
 const numbered = (label: string, number: string | null): string => (number ? `${label} (${number})` : label);
@@ -88,7 +88,7 @@ const writtenFor = (host: HostRow, target: SoftwareTarget) => `${host.asset_id}|
  * `differences` shows what it reads otherwise. What a person deletes from a server is not written
  * there again, by any inventory (`applied_to`, `system_asset_id`).
  *
- * With Netbox, GLPI says the operating system, and takes over the one Netbox wrote; Netbox says the
+ * With Netbox, GLPI says the operating system, and takes over the one Netbox wrote while it is read; Netbox says the
  * name, the place and the address. On a record GLPI knows alone, it fills what is empty, once
  * (`Proposal.filled`): what a person takes off stays off.
  */
@@ -111,6 +111,11 @@ export class InventoryApplyService {
     return { ...await this.describe(state, scope, opts), refused: refusals([]) };
   }
 
+  /** Whether an application would write anything. */
+  async hasWork(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights): Promise<boolean> {
+    return pending(await this.state(scope, opts, rights));
+  }
+
   async apply(scope: ApplyScope & { digest?: string }, opts: InventoryOpts, rights: ApplicationRights) {
     const { manager: mg, tenantId, userId = null } = opts;
     await lockInventory(mg, tenantId);
@@ -119,6 +124,7 @@ export class InventoryApplyService {
     if (scope.digest && scope.digest !== announced.digest) {
       throw new ConflictException({ statusCode: 409, code: 'inventory_changed', message: 'What Apply would do changed since you read it.', preview: { ...announced, refused: refusals([]) } });
     }
+    if (!scope.decided && !scope.software_ids && !scope.server_ids && scope.source !== 'file') await personAppliedGlpi(mg, tenantId);
     if (!pending(state)) return { id: null, ...announced, refused: refusals([]) };
     const refused: Refusal[] = [];
     const unmarked = new Set<string>();
@@ -216,10 +222,13 @@ export class InventoryApplyService {
   async updates({ manager: mg, tenantId }: InventoryOpts, { source }: { source?: InventorySource | null } = {}): Promise<Map<string, ServerUpdate>> {
     const hosts = (await this.hosts(mg, tenantId, { source: source ?? undefined })).filter(({ asset_id }) => asset_id).sort(connectionsFirst);
     if (hosts.length === 0) return new Map();
-    const systems = await this.systems(mg, tenantId, hosts);
-    return new Map(systems.filter(({ host, state }) => state === 'write' && !fresh(host)).map(({ host, shown, installed_version, current }) => [host.id, {
-      operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(shown, installed_version) },
-    }]));
+    const linked = hosts.filter((host) => !fresh(host));
+    const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, linked)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
+    for (const { host, state, shown, installed_version, current } of await this.systems(mg, tenantId, hosts)) {
+      if (state !== 'write' || fresh(host)) continue;
+      found.set(host.id, { ...found.get(host.id), operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(shown, installed_version) } });
+    }
+    return found;
   }
 
   /** Everything an application reads, in a fixed number of queries, with what it would do. */
@@ -233,7 +242,8 @@ export class InventoryApplyService {
          JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id AND s.state = 'ready'
               AND (s.target_kind NOT IN ('technology', 'application') OR s.technology_id IS NOT NULL OR s.application_id IS NOT NULL)
         WHERE i.tenant_id = $1 AND i.missing_since IS NULL AND i.host_id = ANY($2::uuid[])
-          AND (NOT $3 OR EXISTS (SELECT 1 FROM inventory_installations w WHERE w.tenant_id = i.tenant_id AND w.software_id = i.software_id AND w.applied_to IS NOT NULL))
+          AND (NOT $3 OR EXISTS (SELECT 1 FROM inventory_installations w WHERE w.tenant_id = i.tenant_id AND w.software_id = i.software_id
+                AND split_part(w.applied_to, '|', 2) = s.target_kind || ':' || COALESCE(s.technology_id, s.application_id)))
         ORDER BY i.host_id, s.software_key, i.version`,
       [tenantId, hosts.map(({ id }) => id), !!scope.decided],
     );
@@ -296,7 +306,7 @@ export class InventoryApplyService {
       return { ...group, links: own, plan };
     });
     const fields = wanted ? [] : await this.fields(mg, tenantId, acting);
-    const systems = await this.systems(mg, tenantId, wanted ? [] : acting.filter(({ id }) => !unmarked.has(id)).sort(connectionsFirst));
+    const systems = await this.systems(mg, tenantId, wanted ? [] : acting.filter(({ id }) => !unmarked.has(id)).sort(connectionsFirst), scope.decided);
     const assignments = await this.planAssignments(mg, tenantId, kept.filter(({ target }) => target.kind === 'application'), rights, removed);
     return { hosts: acting, fields, doubts, groups, systems, assignments, names, completed };
   }
@@ -407,13 +417,18 @@ export class InventoryApplyService {
   }
 
   /** The operating system each machine says, against the one its record has. */
-  private async systems(mg: EntityManager, tenantId: string, hosts: readonly HostRow[]): Promise<System[]> {
+  private async systems(mg: EntityManager, tenantId: string, hosts: readonly HostRow[], decided = false): Promise<System[]> {
     const read = hosts.filter((host) => !host.is_cluster).flatMap((host) => {
       const system = operatingSystemOf(host.observed.os);
       return system ? [{ host, ...system }] : [];
     });
     const shown = new Map<string, string>();
-    for (const label of new Set(read.map((item) => item.label))) shown.set(label, (await this.operatingSystems.preview(mg, tenantId, label))?.label ?? label);
+    const unknown = new Set<string>();
+    for (const label of new Set(read.map((item) => item.label))) {
+      const found = await this.operatingSystems.preview(mg, tenantId, label);
+      shown.set(label, found?.label ?? label);
+      if (found?.technology !== 'tenant') unknown.add(label);
+    }
     // The operating system of the record, or one a person linked without saying that it is.
     const marks: Array<{ asset_id: string; name: string; version: string | null; installed_version: string | null; source: string; source_ref: string | null }> = await mg.query(
       `SELECT DISTINCT ON (at.asset_id) at.asset_id, t.name, v.label AS version, at.installed_version, at.source, at.source_ref
@@ -427,14 +442,17 @@ export class InventoryApplyService {
     const byAsset = new Map(marks.map(({ name, version, ...row }) => [row.asset_id, { ...row, label: operatingSystemLabel(name, version) }]));
     const once: Array<{ id: string }> = await mg.query(`SELECT DISTINCT system_asset_id AS id FROM asset_external_links WHERE tenant_id = $1 AND system_asset_id IS NOT NULL`, [tenantId]);
     const written = new Set(once.map(({ id }) => id));
+    const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
+    const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
     return read.map(({ host, label, installed_version }) => {
       const key = hostKey(host);
       const current = byAsset.get(key) ?? null;
       const same = current?.label.toLowerCase() === shown.get(label)!.toLowerCase();
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
-      const state = !current ? (written.has(key) ? 'removed' : 'write')
-        : !speaksFor(host.source, current) && !(host.source === 'glpi' && current.source === 'netbox') ? (same ? 'unchanged' : 'differs')
+      const said = !current ? (written.has(key) ? 'removed' : 'write')
+        : !speaks(host, current) ? (same ? 'unchanged' : 'differs')
           : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
+      const state = said === 'write' && decided && unknown.has(label) ? 'waits' : said;
       if (state === 'write') byAsset.set(key, { asset_id: key, label: shown.get(label)!, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
       return { host, label, shown: shown.get(label)!, installed_version, current, state };
     });
@@ -614,6 +632,18 @@ export class InventoryApplyService {
         WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) AND (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_version IS NOT NULL)`,
       [tenantId, hosts.map(({ id }) => id)],
     );
+    // The record leaves the machine that had it and that its source lists no more. What a person took off the record stays off.
+    const taken = JSON.stringify(hosts.map(({ id, source, asset_id }) => ({ id, source, asset_id })));
+    const before = `jsonb_to_recordset($2::jsonb) AS w(id uuid, source text, asset_id uuid)
+         JOIN asset_external_links gone ON gone.tenant_id = $1 AND gone.source = w.source AND gone.asset_id = w.asset_id AND gone.state = 'missing' AND gone.observed IS NOT NULL AND gone.id <> w.id`;
+    await mg.query(`UPDATE asset_external_links h SET system_asset_id = w.asset_id FROM ${before} WHERE h.tenant_id = $1 AND h.id = w.id AND gone.system_asset_id = w.asset_id`, [tenantId, taken]);
+    await withoutNestedLoops(mg,
+      `UPDATE inventory_installations i SET applied_to = m.applied_to
+         FROM ${before} JOIN inventory_installations m ON m.tenant_id = $1 AND m.host_id = gone.id AND m.applied_to IS NOT NULL AND m.link_id IS NULL AND m.assignment_id IS NULL
+        WHERE i.tenant_id = $1 AND i.host_id = w.id AND i.software_id = m.software_id`,
+      [tenantId, taken],
+    );
+    await mg.query(`DELETE FROM asset_external_links WHERE tenant_id = $1 AND id IN (SELECT gone.id FROM ${before})`, [tenantId, taken]);
   }
 
   /** Machines that are questions again, a person's: their new record may be one that came since, or was refused. Nothing is written for them. */

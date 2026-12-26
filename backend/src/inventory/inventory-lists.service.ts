@@ -736,7 +736,7 @@ export class InventoryListsService {
   private async recordRefusal(assetId: string, row: ServerRow, { manager: mg, tenantId }: InventoryOpts): Promise<string | null> {
     const [asset]: Array<{ is_cluster: boolean; taken: boolean }> = await mg.query(
       `SELECT a.is_cluster, EXISTS (SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.source = $3 AND h.observed IS NOT NULL AND h.id <> $4
-                AND ((h.state IN ('linked', 'missing') AND h.asset_id = a.id) OR (h.state = 'ambiguous' AND h.proposal->>'by' = 'person' AND h.proposal->>'asset_id' = a.id::text))) AS taken
+                AND ((h.state = 'linked' AND h.asset_id = a.id) OR (h.state = 'ambiguous' AND h.proposal->>'by' = 'person' AND h.proposal->>'asset_id' = a.id::text))) AS taken
          FROM assets a WHERE a.tenant_id = $1 AND a.id = $2`,
       [tenantId, assetId, row.source, row.id],
     );
@@ -818,7 +818,7 @@ export class InventoryListsService {
     const said = (value: Record<string, any> | null) => {
       if (!value) return null;
       if (table === 'inventory_servers') {
-        return { state: value.state, asset: value.asset_id ? assets.get(value.asset_id) ?? null : null, kind: value.kind, environment: value.environment, location_id: value.location_id, decided_by: value.decision_maker, note: value.decision_note };
+        return { state: value.state, number: value.external_number ?? null, asset: value.asset_id ? assets.get(value.asset_id) ?? null : null, kind: value.kind, environment: value.environment, location_id: value.location_id, decided_by: value.decision_maker, note: value.decision_note };
       }
       const [target] = targets(value);
       return { state: value.state, target: target ? show(target) : value.product ? { kind: 'product' as const, name: value.product as string } : null, decided_by: value.decision_maker, note: hidden ? null : value.decision_note };

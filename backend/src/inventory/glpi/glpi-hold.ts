@@ -8,10 +8,14 @@ import { INVENTORY_LINK_SOURCE } from '../inventory.types';
  * expressions of the caller's query.
  */
 
-/** The inventory of GLPI is read: connected, and turned on. */
-const glpiReadSql = (tenant: string): string => `EXISTS (
+/** Beyond, what GLPI said is too old to hold anything against Netbox. */
+const HOLDS_DAYS = 7;
+
+/** The inventory of GLPI is read: connected, turned on, and read to its end these last days. */
+export const glpiReadSql = (tenant: string): string => `EXISTS (
   SELECT 1 FROM ai_adapter_configs c JOIN ai_settings s ON s.tenant_id = c.tenant_id AND NULLIF(btrim(s.glpi_url), '') IS NOT NULL AND s.glpi_user_token_encrypted IS NOT NULL
-   WHERE c.tenant_id = ${tenant} AND c.provider_kind = 'inventory' AND c.provider_key = 'glpi' AND c.enabled)`;
+   WHERE c.tenant_id = ${tenant} AND c.provider_kind = 'inventory' AND c.provider_key = 'glpi' AND c.enabled
+     AND (c.metadata_json->>'last_success_at')::timestamptz > now() - interval '${HOLDS_DAYS} days')`;
 
 /** GLPI sees the server today. A server it lists no more, or a GLPI unplugged, says nothing any longer. */
 export const seenByGlpiSql = (tenant: string, asset: string): string => `(EXISTS (
@@ -21,6 +25,7 @@ export const seenByGlpiSql = (tenant: string, asset: string): string => `(EXISTS
 export const systemFromGlpiSql = (tenant: string, asset: string): string => `EXISTS (
   SELECT 1 FROM asset_technologies m WHERE m.tenant_id = ${tenant} AND m.asset_id = ${asset} AND m.is_operating_system AND m.source = '${INVENTORY_LINK_SOURCE}' AND m.source_ref = 'glpi')`;
 
+/** Netbox is read: connected, and turned on. Unplugged, it says nothing of the servers it had. */
 export const netboxReadSql = (tenant: string): string => `EXISTS (
   SELECT 1 FROM ai_adapter_configs n WHERE n.tenant_id = ${tenant} AND n.provider_kind = 'inventory' AND n.provider_key = 'netbox' AND n.enabled AND n.base_url IS NOT NULL)`;
 
@@ -36,5 +41,12 @@ export async function systemsHeldByGlpi(mg: Pick<EntityManager, 'query'>, tenant
           AND ${systemFromGlpiSql('$1', 'a.id')} AND ${seenByGlpiSql('$1', 'a.id')}) held
       WHERE lower(netbox) <> lower(recorded) ORDER BY lower(asset_name), asset_id`,
     [tenantId, assetId ?? null],
+  );
+}
+
+/** A person applied what GLPI says from its new address: the scheduled run may again (`apply_first`). */
+export async function personAppliedGlpi(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<void> {
+  await mg.query(
+    `UPDATE ai_adapter_configs SET metadata_json = metadata_json - 'apply_first' WHERE tenant_id = $1 AND provider_kind = 'inventory' AND provider_key = 'glpi' AND metadata_json ? 'apply_first'`, [tenantId],
   );
 }

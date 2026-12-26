@@ -7,8 +7,8 @@ import { INVENTORY_RUN, isTenantRunning } from '../../common/tenant-run-lock';
 import { sameSecretDestination } from '../../common/secret-destination';
 import type { ReadingCounts } from '../inventory-reading.service';
 
-/** What a reading says besides its counts. `partial_account`: nothing is taken for gone. */
-export type GlpiReadingNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer'; count?: number };
+/** What a reading says besides its counts. `partial_account`: nothing is taken for gone. `apply_first`: GLPI is at a new address, and a person applies before the scheduled run does. */
+export type GlpiReadingNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
 export type GlpiReading = {
   status: 'never' | 'running' | 'success' | 'failure';
   trigger: 'manual' | 'scheduled' | null;
@@ -33,7 +33,15 @@ export type GlpiInventoryView = {
 
 const NEVER: GlpiReading = { status: 'never', trigger: null, started_at: null, finished_at: null, counts: null, applied: null, notices: [], error_code: null };
 const KEYS = { provider_kind: 'inventory', provider_key: 'glpi' } as const;
-type Metadata = { auto_sync?: boolean; sync_state?: GlpiReading; read_from?: string };
+type Metadata = {
+  auto_sync?: boolean; sync_state?: GlpiReading;
+  /** When a reading last came to its end (`glpi-hold.ts`). */
+  last_success_at?: string;
+  /** The address the rows of this inventory come from. Absent: none, or more than one. */
+  read_from?: string;
+  /** That address is new, and nobody has applied what it says. */
+  apply_first?: boolean;
+};
 
 /**
  * Whether the inventory of GLPI is read. The connection is the one of the tickets (`ai_settings`): its
@@ -76,13 +84,37 @@ export class GlpiInventoryConfigService {
     return this.view(mg, tenantId);
   }
 
-  /** Keeps the state of a reading. `readFrom`: the GLPI a person has just read, which the scheduled run may read from now on. */
-  async writeReading(mg: EntityManager, tenantId: string, reading: GlpiReading, readFrom?: string): Promise<void> {
+  /** Keeps the state of a reading. */
+  async writeReading(mg: EntityManager, tenantId: string, reading: GlpiReading): Promise<void> {
+    await this.keep(mg, tenantId, () => ({ sync_state: reading }));
+  }
+
+  /** A reading came to its end. `readFrom`: the GLPI a person has just read, which the scheduled run may read from now on. */
+  async readToItsEnd(mg: EntityManager, tenantId: string, readFrom: string | null): Promise<void> {
+    await this.keep(mg, tenantId, () => ({ last_success_at: new Date().toISOString(), ...(readFrom ? { read_from: readFrom } : {}) }));
+  }
+
+  /** Whether the rows of this inventory come from another address: a number then names another machine. */
+  async moved(mg: EntityManager, tenantId: string, address: string): Promise<boolean> {
+    return !sameSecretDestination(metadataOf(await this.row(mg, tenantId)).read_from ?? null, address);
+  }
+
+  /** The rows are about to come from another address: until a person has read it whole they come from none, and a person applies first. */
+  async leaveAddress(mg: EntityManager, tenantId: string): Promise<void> {
+    await this.keep(mg, tenantId, ({ read_from, apply_first }) => ({ read_from: undefined, apply_first: apply_first || !!read_from || undefined }));
+  }
+
+  /** Whether the scheduled run may apply now: still asked for, on the address a person read. `first`: once a person has applied. */
+  async mayApply(mg: EntityManager, tenantId: string): Promise<{ allowed: boolean; first: boolean }> {
+    const { enabled, auto_sync, read_once } = await this.view(mg, tenantId);
+    return { allowed: enabled && auto_sync && read_once, first: metadataOf(await this.row(mg, tenantId)).apply_first === true };
+  }
+
+  private async keep(mg: EntityManager, tenantId: string, change: (metadata: Metadata) => Metadata): Promise<void> {
     const row = await this.row(mg, tenantId, true);
     if (!row) return;
-    await mg.getRepository(AiAdapterConfig).update({ id: row.id, tenant_id: tenantId }, {
-      metadata_json: { ...metadataOf(row), sync_state: reading, ...(readFrom ? { read_from: readFrom } : {}) } as any, updated_at: new Date(),
-    });
+    const metadata = metadataOf(row);
+    await mg.getRepository(AiAdapterConfig).update({ id: row.id, tenant_id: tenantId }, { metadata_json: { ...metadata, ...change(metadata) } as any, updated_at: new Date() });
   }
 
   private row(mg: EntityManager, tenantId: string, forUpdate = false): Promise<AiAdapterConfig | null> {

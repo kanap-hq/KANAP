@@ -2,7 +2,7 @@ import { ConflictException, HttpException, Injectable, Logger } from '@nestjs/co
 import { ModuleRef } from '@nestjs/core';
 import { DataSource, type EntityManager } from 'typeorm';
 import { GLPI_ERROR_CODES, glpiBadRequest, type GlpiErrorCode } from '../../ai/glpi/glpi-errors';
-import { GlpiService } from '../../ai/glpi/glpi.service';
+import { GlpiService, type GlpiConnection } from '../../ai/glpi/glpi.service';
 import { trackBackgroundWork } from '../../common/background-work';
 import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../../common/tenant-run-lock';
 import { withTenantExecution } from '../../common/tenant-runner';
@@ -14,12 +14,15 @@ import { GlpiInventoryConfigService, type GlpiInventoryView, type GlpiReading, t
 import { readGlpiInventory, type GlpiTables } from './glpi-inventory.reader';
 
 type Trigger = 'manual' | 'scheduled';
-type Outcome = { counts: ReadingCounts; notices: GlpiReadingNotice[]; readFrom: string };
+type Outcome = { counts: ReadingCounts; notices: GlpiReadingNotice[] };
+/** What follows a reading, under the same lock: how many changes it wrote, or why it wrote none. */
+export type AfterReading = () => Promise<{ applied: number; notice?: GlpiReadingNotice }>;
 
 /**
  * Reads the inventory of GLPI into the lists every source fills. Everything is read from GLPI first,
  * without a database connection, then written by batches of machines, one short transaction each: a
- * reading that GLPI cuts writes nothing. Nothing is ever written in GLPI.
+ * reading that GLPI cuts, or that goes over what one may take (`GLPI_READING_LIMITS`), writes nothing.
+ * Nothing is ever written in GLPI.
  */
 @Injectable()
 export class GlpiInventoryService {
@@ -44,7 +47,7 @@ export class GlpiInventoryService {
   }
 
   /** One reading from start to end; null when another run of the tenant holds the lock. `then` runs after the reading, under the same lock. */
-  async run(tenantId: string, trigger: Trigger, then?: () => Promise<number>): Promise<GlpiReading | null> {
+  async run(tenantId: string, trigger: Trigger, then?: AfterReading): Promise<GlpiReading | null> {
     const lock = await takeTenantRunLock(this.dataSource, INVENTORY_RUN, tenantId);
     if (!lock) return null;
     return this.finish(tenantId, null, await this.begin(tenantId, trigger, lock), lock, then);
@@ -61,31 +64,37 @@ export class GlpiInventoryService {
     }
   }
 
-  private async finish(tenantId: string, userId: string | null, started: GlpiReading, lock: TenantRunLock, then?: () => Promise<number>): Promise<GlpiReading> {
+  private async finish(tenantId: string, userId: string | null, started: GlpiReading, lock: TenantRunLock, then?: AfterReading): Promise<GlpiReading> {
     try {
       let ended: GlpiReading;
-      let readFrom: string | undefined;
       try {
-        const outcome = await this.read(tenantId, { userId, ...(userId ? {} : { audit: { source: 'system', sourceRef: 'glpi-inventory' } }) });
-        const applied = then ? await then() : null;
-        ended = { ...started, status: 'success', counts: outcome.counts, notices: outcome.notices, applied, finished_at: new Date().toISOString() };
-        if (started.trigger === 'manual') readFrom = outcome.readFrom;
+        const outcome = await this.read(tenantId, started.trigger, { userId, ...(userId ? {} : { audit: { source: 'system', sourceRef: 'glpi-inventory' } }) });
+        const after = then && await then();
+        ended = {
+          ...started, status: 'success', counts: outcome.counts, notices: [...outcome.notices, ...(after?.notice ? [after.notice] : [])], applied: after?.applied ?? null, finished_at: new Date().toISOString(),
+        };
       } catch (error) {
         ended = { ...started, status: 'failure', error_code: codeOf(error), finished_at: new Date().toISOString() };
         this.logger.warn(`The inventory of GLPI could not be read for tenant ${tenantId}: ${(error as Error)?.message ?? error}`);
       }
-      await this.inTenant(tenantId, (mg) => this.config.writeReading(mg, tenantId, ended, readFrom));
+      await this.inTenant(tenantId, (mg) => this.config.writeReading(mg, tenantId, ended));
       return ended;
     } finally {
       await lock.release();
     }
   }
 
-  private async read(tenantId: string, who: Pick<InventoryOpts, 'userId' | 'audit'>): Promise<Outcome> {
+  private async read(tenantId: string, trigger: GlpiReading['trigger'], who: Pick<InventoryOpts, 'userId' | 'audit'>): Promise<Outcome> {
     // The connection belongs to the AI module, which itself reads the inventory: asked for when it is used.
     const glpi = this.moduleRef.get(GlpiService, { strict: false });
     const inTenant = <T>(work: (opts: InventoryOpts) => Promise<T>) => this.inTenant(tenantId, (manager) => work({ manager, tenantId, ...who }));
-    const session = await withTenantExecution(this.dataSource, tenantId, (mg) => glpi.initSession(tenantId, mg), { transaction: false });
+    // The settings alone are read with the database: GLPI is only asked once its connection is given back.
+    const { connection, moved } = await withTenantExecution(this.dataSource, tenantId, async (mg): Promise<{ connection: GlpiConnection; moved: boolean }> => {
+      const found = await glpi.connection(tenantId, mg);
+      return { connection: found, moved: await this.config.moved(mg, tenantId, found.baseUrl) };
+    }, { transaction: false });
+    if (moved && trigger === 'scheduled') throw glpiBadRequest('glpi_inventory_interrupted', 'The address of GLPI changed: a person reads it first.');
+    const session = await glpi.openReading(connection);
     let complete: boolean;
     let found: Awaited<ReturnType<typeof readGlpiInventory>>;
     try {
@@ -112,13 +121,21 @@ export class GlpiInventoryService {
     }
 
     const counts = noReading();
+    // An answer without a computer says nothing of the ones that were read, at this address or another.
+    if (found.read.length > 0) counts.servers_missing = await inTenant(async (opts) => {
+      if (moved) await this.config.leaveAddress(opts.manager, tenantId);
+      return this.reading.follow('glpi', found.hosts, opts, { complete, read: found.read, moved });
+    });
     for (let start = 0; start < found.hosts.length; start += HOSTS_PER_BATCH) {
       const batch = await inTenant((opts) => this.reading.readHosts('glpi', found.hosts.slice(start, start + HOSTS_PER_BATCH), opts));
       for (const key of Object.keys(counts) as Array<keyof ReadingCounts>) counts[key] += batch[key];
     }
-    const total = await inTenant((opts) => this.reading.finish('glpi', opts, { complete, read: found.read, counts }));
+    const total = await inTenant(async (opts) => {
+      await this.config.readToItsEnd(opts.manager, tenantId, trigger === 'manual' && found.read.length > 0 ? connection.baseUrl : null);
+      return this.reading.finish('glpi', opts, { complete, read: found.read, counts });
+    });
     if (total.added + total.updated + total.missing >= ANALYZE_AFTER_IMPORT_ROWS) await analyzeTables(this.dataSource, INVENTORY_TABLES);
-    return { counts: total, notices, readFrom: session.baseUrl };
+    return { counts: total, notices };
   }
 
   private async hasSoftware({ manager, tenantId }: InventoryOpts): Promise<boolean> {
