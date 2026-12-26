@@ -7,6 +7,7 @@ import TechnologyCreateDialog from './TechnologyCreateDialog';
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
+const features = vi.hoisted(() => ({ cveNames: false }));
 
 const stableT = (key: string, options?: { reference?: string }) => (
   options?.reference ? `${key}:${options.reference}` : key
@@ -15,6 +16,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
+vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
 vi.mock('../../../api', () => ({ default: { get, post } }));
 vi.mock('../../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({
@@ -31,12 +33,12 @@ vi.mock('../../../hooks/useItOpsEnumOptions', () => ({
   }),
 }));
 
-function renderDialog(onCreated = vi.fn()) {
+function renderDialog(onCreated = vi.fn(), onClose: () => void = () => undefined) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <TechnologyCreateDialog open onClose={() => undefined} onCreated={onCreated} />
+        <TechnologyCreateDialog open onClose={onClose} onCreated={onCreated} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -47,6 +49,7 @@ describe('TechnologyCreateDialog', () => {
   beforeEach(() => {
     get.mockReset();
     post.mockReset();
+    features.cveNames = false;
     get.mockImplementation(async (url: string) => {
       if (url === '/technologies/catalog') {
         return { data: { items: [{ key: 'mssqlserver', name: 'Microsoft SQL Server', editor: 'Microsoft', family: 'database', hosting_type: 'on_prem', versions: 9, latest_version: '2022', description: 'Microsoft relational database.' }] } };
@@ -247,6 +250,102 @@ describe('TechnologyCreateDialog', () => {
     expect(screen.queryByText('pages.technologies.create.noMatch')).toBeNull();
     expect(screen.getByText('TEC-3')).toBeTruthy();
     expect(screen.getByText('pages.technologies.create.manualLink')).toBeTruthy();
+  });
+
+  const cveOffers = [
+    { vendor: 'Acme', product: 'Edge Gate', name: 'Edge Gate', editor: 'Acme', cve_count: 12, technology: null },
+    { vendor: 'n/a', product: 'edge-lib', name: 'edge-lib', editor: null, cve_count: 3, technology: null },
+    { vendor: 'Acme', product: 'Edge Manager', name: 'Edge Manager', editor: 'Acme', cve_count: 2, technology: { id: 'm', reference: 'TEC-7', name: 'Our manager' } },
+  ];
+  const offerCveNames = () => {
+    features.cveNames = true;
+    get.mockImplementation(async (url: string) => (
+      { data: url === '/technologies/cve-names' ? { items: cveOffers } : { items: [], adopted: [] } }
+    ));
+  };
+  const searchFor = (value: string) => fireEvent.change(screen.getByLabelText('pages.technologies.create.searchLabel'), { target: { value } });
+
+  it('creates a technology from a name published on CVE.org in one click, followed by that name', async () => {
+    offerCveNames();
+    post.mockResolvedValueOnce({ data: { id: 'n', reference: 'TEC-9' } });
+    const onCreated = renderDialog();
+    expect(screen.queryByText('pages.technologies.create.cveHeading')).toBeNull();
+    searchFor('edge');
+    const list = await screen.findByRole('list', { name: 'pages.technologies.create.cveHeading' });
+    expect(get).toHaveBeenCalledWith('/technologies/cve-names', { params: { q: 'edge' } });
+    const row = within(list).getByText('Edge Gate').closest('button')!;
+    expect(within(row).getByText('workspace.technology.cveNames.optionCount')).toBeTruthy();
+    expect(within(row).getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('n/a')).toBeNull();
+    fireEvent.click(row);
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-9'));
+    expect(post).toHaveBeenCalledWith('/technologies', { name: 'Edge Gate', editor: 'Acme', cve_names: [{ vendor: 'Acme', product: 'Edge Gate' }] });
+  });
+
+  it('names the technology as its line says, and follows the published name', async () => {
+    features.cveNames = true;
+    get.mockImplementation(async (url: string) => (
+      { data: url === '/technologies/cve-names'
+        ? { items: [{ vendor: 'TeamViewer', product: 'Remote', name: 'TeamViewer Remote', editor: 'TeamViewer', cve_count: 1530, technology: null }] }
+        : { items: [], adopted: [] } }
+    ));
+    post.mockResolvedValueOnce({ data: { reference: 'TEC-9' } });
+    renderDialog();
+    fireEvent.change(screen.getByLabelText('pages.technologies.create.searchLabel'), { target: { value: 'remote' } });
+    const name = await screen.findByText('TeamViewer Remote');
+    const row = name.closest('button')!;
+    // The count keeps its width: the name is the part that shortens, with its tooltip.
+    expect(getComputedStyle(within(row).getByText('workspace.technology.cveNames.optionCount')).flex).toBe('0 0 auto');
+    Object.defineProperty(name, 'scrollWidth', { configurable: true, value: 500 });
+    Object.defineProperty(name, 'clientWidth', { configurable: true, value: 200 });
+    fireEvent.mouseEnter(row);
+    fireEvent.mouseOver(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(await screen.findByRole('tooltip', {}, { timeout: 2000 })).toHaveTextContent('TeamViewer Remote');
+    fireEvent.click(row);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/technologies', {
+      name: 'TeamViewer Remote', editor: 'TeamViewer', cve_names: [{ vendor: 'TeamViewer', product: 'Remote' }],
+    }));
+  });
+
+  it('stays open on Enter in the search field', () => {
+    const onClose = vi.fn();
+    renderDialog(vi.fn(), onClose);
+    fireEvent.keyDown(screen.getByLabelText('pages.technologies.create.searchLabel'), { key: 'Enter' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens the technology that already carries the CVE.org name', async () => {
+    offerCveNames();
+    const onCreated = renderDialog();
+    searchFor('edge');
+    fireEvent.click(await screen.findByText('TEC-7'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-7'));
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('asks for no CVE.org name when the instance does not receive the list, nor under two characters', async () => {
+    const asked = () => get.mock.calls.filter(([url]) => url === '/technologies/cve-names').length;
+    renderDialog();
+    searchFor('edge');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/technologies/catalog', { params: { q: 'edge', language: 'en' } }));
+    expect(asked()).toBe(0);
+    expect(screen.queryByText('pages.technologies.create.cveHeading')).toBeNull();
+    features.cveNames = true;
+    searchFor('e');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/technologies/catalog', { params: { q: 'e', language: 'en' } }));
+    expect(asked()).toBe(0);
+  });
+
+  it('says that the CVE.org names could not be searched', async () => {
+    features.cveNames = true;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/technologies/cve-names') throw new Error('down');
+      return { data: { items: [], adopted: [] } };
+    });
+    renderDialog();
+    searchFor('edge');
+    expect(await screen.findByText('workspace.technology.cveNames.searchFailed')).toBeTruthy();
   });
 
   it('says under the name that the tenant already has it, and goes back to the catalog', async () => {

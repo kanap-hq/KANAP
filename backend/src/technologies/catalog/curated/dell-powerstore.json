@@ -20,7 +20,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The PowerStoreOS Matrix lists two 5.0.0.2 builds (7 Aug 2026 and 8 Oct 2026); the file has one row, release date of the first build. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -76,7 +76,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 4.3.1.0, 4.3.1.1 and 4.3.1.2 LTS2026, which share the same end date. Release date of 4.3.1.0. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -93,7 +93,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Release date from the PowerStoreOS Matrix (2 Dec 2025). The end-of-service file gives RTS 2026-12-02 and EOSS 2028-12-31 for this build, which contradicts the matrix and its successor 4.3.1 (EOSS 2028-02-28): end date left empty until Dell clarifies. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -110,7 +110,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -127,7 +127,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file has two 4.2.0.0 rows with the same RTS and EOSS 2027-09-30 and 2027-09-03 (the matrix lists a factory build and a release build); the earlier date is kept. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -151,7 +151,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 4.1.0.1 to 4.1.0.6 LTS2025, which share the same end date. Release date of 4.1.0.1. Build 4.1.0.0 has its own row. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -168,7 +168,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -189,7 +189,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 4.0.1.0, 4.0.1.2 and 4.0.1.3, which share the same end date. Release date of 4.0.1.0. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -210,7 +210,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 4.0.0.0, 4.0.0.1 and 4.0.0.2, which share the same end date. Release date of 4.0.0.0. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -234,7 +234,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 3.6.1.0 to 3.6.1.5, which share the same end date. Release date of 3.6.1.0. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -251,7 +251,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -268,7 +268,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file lists only build 3.5.0.1; the PowerStoreOS Matrix also lists 3.5.0.0 (20 Jun 2023) and 3.5.0.2 (29 Nov 2023), which the file does not date. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -293,7 +293,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Covers builds 3.2.1.0 to 3.2.1.6, which share the same end date. Release date of 3.2.1.0. Builds 3.2.1.2 to 3.2.1.6 are PowerStore X releases per the PowerStoreOS Matrix. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -310,7 +310,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": "EOSL Date"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives EOSS Date 2024-11-30 and EOSL Date 2025-11-30 for this build, although it states that End of Service Life occurs at the End of Standard Support date: both dates kept as published (EOSL as extended support end), to confirm with Dell."
     },
     {
@@ -327,7 +327,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor label in the file: 3.0. The PowerStoreOS Matrix names this release 3.0.0.0 (6 Jul 2022) and also lists 3.0.0.1 (1 Aug 2022), which the file does not date. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -344,7 +344,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -361,7 +361,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file labels this row '2.1.1.- 1649887'; the PowerStoreOS Matrix names build 1649887 as 2.1.1.0 (19 Apr 2022). The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -378,7 +378,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file labels this row '2.0.1.3-1538564' with RTS 2022-01-14; the PowerStoreOS Matrix gives 23 Dec 2021 for build 1538564. File date kept. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -395,7 +395,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file has two rows, '2.0.1.1' (RTS 2021-10-04) and '2.0.1.1-1471924' (RTS 2021-11-18), with the same end date; the PowerStoreOS Matrix gives 4 Oct 2021 for build 1471924. Earlier date kept. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -412,7 +412,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -429,7 +429,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The PowerStoreOS Matrix gives 10 Dec 2020 (and 7 Dec 2020 in its PowerStore X table) for this build; file date kept. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -446,7 +446,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -463,7 +463,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The PowerStoreOS Matrix gives 11 Aug 2020 for this build; file date kept. The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     },
     {
@@ -480,7 +480,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "The file gives an EOSL Date equal to the EOSS Date and states that End of Service Life occurs at the End of Standard Support date."
     }
   ]

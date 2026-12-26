@@ -477,6 +477,7 @@ The CVE.org list (cvelistV5) fills the platform cache of published records. `CVE
 | `vulnerabilities/cve-list-feed.service.ts` | `collect` inside the 6-hour vulnerability pass | Returns a disabled summary and fetches nothing when `cveListEnabled()` is false |
 | `vulnerabilities/cve-names.service.ts` | `cveListEnabled` | Directory and suggestions answer 403 `FEATURE_DISABLED` (`cveNames`) when `cveListEnabled()` is false |
 | `vulnerabilities/vulnerabilities.controller.ts` | `@Get('cve-names')` | `@RequireLevel('infrastructure', 'reader')`. The feed guard answers first when the vulnerability feed is off |
+| `technologies/technologies.controller.ts` | `@Get('cve-names')` | `@RequireLevel('infrastructure', 'reader')`: the names a new technology is created from. The creation window asks for them only with `features.cveNames`; `search_cve_names` (assistant, MCP) answers `enabled: false` |
 | `technologies/technologies.controller.ts` | `@Get(':id/cve-names/suggestions')` | `@RequireLevel('infrastructure', 'reader')`, the same right as reading the technology |
 | `config/config.controller.ts` | `cveNames` | `cveListEnabled()` in `@Get('public')`, beside `vulnerabilityFeed` |
 | `frontend/src/config/FeaturesContext.tsx` | `cveNames` | False until `GET /config/public` says otherwise. Technologies › Overview, section CVE.org names, arrives in the following run |

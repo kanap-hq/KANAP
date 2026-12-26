@@ -71,6 +71,19 @@ Refresh the KANAP-maintained catalog before preparing a version. Its files are
 `backend/src/technologies/catalog/curated/*.json`. The `technology-catalog-curation` skill reads
 each vendor source again and regenerates the shipped catalog. `prepare` then warns when a
 product's oldest `checked_on` is more than 120 days old. The warning does not stop the command.
+
+Measure the catalog against the exploited vulnerabilities at the same time:
+
+```bash
+node scripts/technologies/kev-coverage.mjs --since 2024
+```
+
+It prints the share of the CISA KEV catalog whose product is in the shipped catalog, then the missing
+products, most exploited first. Add the server, network and security products at the top of that list
+(`PRODUCTS` in `scripts/technologies/build-catalog.mjs`). It reads the KEV file, the NVD and CVE.org,
+and needs no database. `NVD_API_KEY` is optional. A figure lower than at the previous version means
+the catalog has fallen behind.
+
 `prepare` also warns once per Dockerfile pin whose digest differs from the digest its tag resolves
 to now, and prints nothing when Docker or the network is unavailable.
 

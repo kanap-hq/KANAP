@@ -98,6 +98,8 @@ export type TechnologyDetail = {
   catalog_key?: string | null;
   /** Page where the distributor tracks vulnerabilities per package. Null when the product has none. */
   catalog_security_tracker?: string | null;
+  /** The catalog entry gives no version: they are added by hand. */
+  catalog_without_versions?: boolean;
   replaced_by_id: string | null;
   replaced_by: { id: string; name: string; reference: string } | null;
   versions: TechnologyVersion[];
@@ -835,10 +837,16 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
     </Box>
   ) : null;
 
+  const noCatalogVersion = !!technology.catalog_without_versions && !technology.versions.some((version) => version.catalog_key);
+  // An empty table says it itself.
+  const versionsHint = !technology.catalog_key || (noCatalogVersion && technology.versions.length === 0)
+    ? undefined
+    : t(noCatalogVersion ? 'workspace.technology.versions.noCatalogVersion' : 'workspace.technology.versions.catalogNote');
+
   return (
     <Box id={TECHNOLOGY_VERSIONS_ANCHOR}>
       <SectionLabel
-        hint={technology.catalog_key ? t('workspace.technology.versions.catalogNote') : undefined}
+        hint={versionsHint}
         action={(technologySwitch || (canManage && editing !== 'new')) ? (
           <Stack direction="row" spacing={1} alignItems="center">
             {technologySwitch}
@@ -875,7 +883,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
           {technology.versions.length === 0 && editing !== 'new' && (
             <TableRow>
               <TableCell colSpan={(canManage ? 6 : 5) - (showAlerts ? 0 : 1)} sx={(th) => ({ color: `${th.palette.kanap.text.tertiary} !important` })}>
-                {t('workspace.technology.versions.empty')}
+                {t(noCatalogVersion ? 'workspace.technology.versions.noCatalogVersion' : 'workspace.technology.versions.empty')}
               </TableCell>
             </TableRow>
           )}
