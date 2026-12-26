@@ -112,10 +112,9 @@ Les objets sont répartis en quatre listes.
 
 - **À créer** : les objets sans équivalent dans votre espace de travail.
 - **À mettre à jour** : les objets rapprochés d'un actif existant qui diffère. Chacun liste les champs qui changent, sous la forme `avant → après`.
-- **Réglés par vous** : les objets que vous avez choisi de laisser de côté. **Appliquer** enregistre ce choix.
 - **Ne sont plus dans Netbox** : les actifs dont l'objet vient de disparaître. **Appliquer** en prend note, puis vous décidez de ce que devient l'actif.
 
-**Écarté** regroupe par raison les objets laissés de côté : rôle sans correspondance, site sans correspondance, sans nom dans Netbox, ignoré par vous. Cliquez sur une raison pour voir les premiers noms. **Lié** donne les objets déjà rattachés à un actif.
+**Écarté** regroupe par raison les objets laissés de côté : rôle sans correspondance, site sans correspondance, sans nom dans Netbox, ignoré par vous. Cliquez sur une raison pour voir les premiers noms. Ce que vous venez d'écarter est dans **Ignoré par vous**, sous **Laissés de côté au prochain Appliquer**, et **Appliquer** enregistre ce choix. **Lié** donne les objets déjà rattachés à un actif.
 
 ### Corriger les listes avant d'appliquer
 
@@ -123,12 +122,12 @@ Kadratis reconnaît un actif à son numéro de série, à son nom d'hôte ou à 
 
 - **Accepter** : prend l'actif proposé, quand il n'y en a qu'un.
 - **Choisir autre chose** : cherchez le bon actif, ou choisissez **Nouvel actif**. Un objet lié passe dans **À mettre à jour** et montre ce que Netbox va changer sur cet actif.
-- **Écarter** : l'objet est laissé de côté pour cette synchronisation et les suivantes. Aucun actif ne change. Après **Appliquer**, il se trouve dans **Écarté**, raison **Ignoré par vous**.
+- **Écarter** : l'objet est laissé de côté pour cette synchronisation et les suivantes. Aucun actif ne change. Il quitte **Prêt** aussitôt et passe dans **Écarté**, raison **Ignoré par vous**.
 - **Reprendre** : annule votre décision.
 
 Cochez plusieurs lignes pour les accepter ou les écarter ensemble. Les touches et **Annuler** sont les mêmes que pour les logiciels : voir [Décider](inventory-import.md#decider). Un objet déjà lié par une exécution précédente n'a pas de bouton : il est réglé, et la ligne montre seulement ce qui change.
 
-Vos décisions sont gardées dans l'onglet ouvert du navigateur jusqu'à ce que vous appliquiez. Fermer l'onglet les perd. Une fois appliquées, elles tiennent : la synchronisation automatique suit les liens que vous avez faits.
+Vos décisions sont gardées dans l'onglet ouvert du navigateur jusqu'à ce que vous appliquiez. Le navigateur vous avertit avant de fermer ou de recharger l'onglet, ce qui les perdrait. Une fois appliquées, elles tiennent : la synchronisation automatique suit les liens que vous avez faits.
 
 ### Appliquer
 

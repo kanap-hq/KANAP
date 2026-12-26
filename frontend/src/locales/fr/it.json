@@ -1078,6 +1078,7 @@
       },
       "versions": {
         "unknown": "Version non donnée",
+        "unreadable": "{{versions}} : pas un numéro de version, ignoré",
         "more_one": "{{count, count}} autre version",
         "more_other": "{{count, count}} autres versions"
       },
@@ -1229,12 +1230,20 @@
         "serversAdded_one": "nouveau serveur",
         "serversAdded_other": "nouveaux serveurs",
         "serversMissing_one": "serveur qui n’est plus lu",
-        "serversMissing_other": "serveurs qui ne sont plus lus"
+        "serversMissing_other": "serveurs qui ne sont plus lus",
+        "noChange": "aucun changement"
       },
       "file": {
         "title": "Charger un fichier d’inventaire",
         "complete": "Le fichier donne tous les serveurs",
-        "completeHint": "Les serveurs qui n’y sont pas sont alors signalés comme absents"
+        "completeHint": "Les serveurs qui n’y sont pas sont alors signalés comme absents",
+        "tooLarge": "Ce fichier dépasse {{max}} Mo. Découpez-le en plusieurs fichiers, et laissez « Le fichier donne tous les serveurs » décoché.",
+        "checked_one": "Vérification OK : {{count, count}} ligne. Vous pouvez maintenant charger.",
+        "checked_other": "Vérification OK : {{count, count}} lignes. Vous pouvez maintenant charger.",
+        "loaded_one": "{{count, count}} ligne chargée.",
+        "loaded_other": "{{count, count}} lignes chargées.",
+        "known_one": "{{count, count}} installation déjà connue.",
+        "known_other": "{{count, count}} installations déjà connues."
       },
       "differences": {
         "kindLabel": "Différence",
@@ -1248,6 +1257,7 @@
         "empty": "Aucune différence de ce type.",
         "kinds": {
           "version_differs": "Autre version",
+          "number_missing": "Version exacte absente de Kadratis",
           "operating_system_differs": "Autre système d’exploitation",
           "software_missing": "N’est plus lu",
           "link_removed": "Lien supprimé par une personne",
@@ -2200,6 +2210,7 @@
         "errors": "N’ont pas pu être enregistrés ({{n}})",
         "retriedNext": "Nouvel essai à la prochaine application.",
         "gone": "Ne sont plus dans Netbox ({{n}})",
+        "leftNext": "Laissés de côté au prochain Appliquer ({{n}})",
         "goneNext": "Appliquer en prend note. Vous retirez ensuite l’actif, ou vous l’écartez.",
         "retried_one": "Dont {{count}} objet qui n’avait pas pu être enregistré la dernière fois.",
         "retried_other": "Dont {{count}} objets qui n’avaient pas pu être enregistrés la dernière fois.",

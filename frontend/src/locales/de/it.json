@@ -1078,6 +1078,7 @@
       },
       "versions": {
         "unknown": "Version nicht angegeben",
+        "unreadable": "{{versions}}: keine Versionsnummer, ignoriert",
         "more_one": "{{count, count}} weitere Version",
         "more_other": "{{count, count}} weitere Versionen"
       },
@@ -1229,12 +1230,20 @@
         "serversAdded_one": "neuer Server",
         "serversAdded_other": "neue Server",
         "serversMissing_one": "Server nicht mehr gelesen",
-        "serversMissing_other": "Server nicht mehr gelesen"
+        "serversMissing_other": "Server nicht mehr gelesen",
+        "noChange": "keine Änderung"
       },
       "file": {
         "title": "Inventardatei laden",
         "complete": "Die Datei enthält alle Server",
-        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt"
+        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt",
+        "tooLarge": "Diese Datei ist größer als {{max}} MB. Teilen Sie sie in mehrere Dateien auf und lassen Sie „Die Datei enthält alle Server“ ohne Häkchen.",
+        "checked_one": "Vorabprüfung OK: {{count, count}} Zeile. Sie können jetzt laden.",
+        "checked_other": "Vorabprüfung OK: {{count, count}} Zeilen. Sie können jetzt laden.",
+        "loaded_one": "{{count, count}} Zeile geladen.",
+        "loaded_other": "{{count, count}} Zeilen geladen.",
+        "known_one": "{{count, count}} Installation bereits bekannt.",
+        "known_other": "{{count, count}} Installationen bereits bekannt."
       },
       "differences": {
         "kindLabel": "Abweichung",
@@ -1248,6 +1257,7 @@
         "empty": "Keine Abweichung dieser Art.",
         "kinds": {
           "version_differs": "Andere Version",
+          "number_missing": "Genaue Version fehlt in Kadratis",
           "operating_system_differs": "Anderes Betriebssystem",
           "software_missing": "Nicht mehr gelesen",
           "link_removed": "Verknüpfung von einer Person gelöscht",
@@ -2200,6 +2210,7 @@
         "errors": "Konnten nicht gespeichert werden ({{n}})",
         "retriedNext": "Neuer Versuch beim nächsten Anwenden.",
         "gone": "Nicht mehr in Netbox ({{n}})",
+        "leftNext": "Beim nächsten Anwenden ausgelassen ({{n}})",
         "goneNext": "Anwenden hält es fest. Danach legen Sie das Asset still oder sortieren es aus.",
         "retried_one": "Davon {{count}} Objekt, das beim letzten Mal nicht gespeichert werden konnte.",
         "retried_other": "Davon {{count}} Objekte, die beim letzten Mal nicht gespeichert werden konnten.",
