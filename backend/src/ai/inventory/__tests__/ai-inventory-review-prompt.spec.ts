@@ -62,11 +62,15 @@ function testAServerOfAnotherEnvironment() {
   assert.equal(serverAnswer('bdx-erp.corp.example.com', 'aside'), ASK_PERSON);
 }
 
+function testANameAloneIsNoProduct() {
+  assert.equal(softwareAnswer('Orion', [{ name: 'Orion', exact_name: true, same_publisher: null }], 'c1', undefined, { publisher: null }), ASK_PERSON);
+}
+
 function testWhatIsNoAnswer() {
   for (const answer of ['c2', 'c0', 'key-1', 'create', '']) assert.equal(softwareAnswer('Fabrikam Backup', [{ name: 'Fabrikam Backup' }], answer), null, answer);
 }
 
-for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testWhatIsSetAside, testAServerOfAnotherEnvironment, testWhatIsNoAnswer]) {
+for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testAServerOfAnotherEnvironment, testWhatIsNoAnswer]) {
   test();
   console.log(`ok ${test.name}`);
 }

@@ -9,7 +9,7 @@ import { runOutsideRequest } from '../../common/tenancy/request-tenant-context';
 import { workspaceLanguage } from '../../common/workspace-language';
 import { applicationRights, type ApplicationRights } from '../../inventory/inventory-applications';
 import { InventoryKadService, KAD_INVENTORY_CHANNEL, type InventoryKadWorker, type KadProblem } from '../../inventory/inventory-kad.service';
-import { InventoryListsService } from '../../inventory/inventory-lists.service';
+import { ASK_PERSON, InventoryListsService, SET_ASIDE } from '../../inventory/inventory-lists.service';
 import type { InventoryOpts } from '../../inventory/inventory.types';
 import type { AiExecutionContext, AiExecutionContextWithManager } from '../ai.types';
 import { AiPolicyService } from '../ai-policy.service';
@@ -54,6 +54,8 @@ class LostRun extends Error {}
  *   leaves it to another; what was answered is no longer asked.
  * - The rights are those of the person whose reading or request it is, checked again at each batch. A
  *   scheduled reading has nobody: no application is read, so a software that may be one stays with a person.
+ * - A link is read twice, the second time in another batch with its candidates in the reverse order: two
+ *   answers that differ are a doubt, a person's.
  * - No transaction is open while the model answers.
  * - Spending: the daily limits an agent has by default, per workspace; one included message per call on
  *   the included model.
@@ -194,6 +196,7 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
   /** Null when the process stops: the pass goes back to the queue. */
   private async review(run: Run, counts: Counts): Promise<End | null> {
     const tries = new Map<string, number>();
+    const links = new Map<string, string>();
     let waiting: Batch[] = [];
     let failures = 0;
     for (;;) {
@@ -201,7 +204,7 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
       let turn: { batch: Batch; runtime: AgentLlmRuntime | null; language: SeedLanguage } | End;
       try {
         turn = await this.step(run, async ({ opts, context, rights }) => {
-          if (waiting.length === 0) waiting = await this.next(opts, rights, tries);
+          if (waiting.length === 0) waiting = await this.next(opts, rights, tries, links);
           const batch = waiting.shift();
           if (!batch) return { status: 'completed', ...(counts.unanswered > 0 ? { problem: 'model' as const } : {}) };
           if (await this.overBudget(opts.manager, run.tenantId)) return { status: 'failed', problem: 'budget' };
@@ -225,10 +228,20 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
       for (const { id } of batch.items) tries.set(id, (tries.get(id) ?? 0) + 1);
       counts.calls += 1;
       const raw = await this.ask(run, batch, runtime, language);
-      const { answers, missing } = raw ? readAnswers(batch, raw) : { answers: [], missing: batch.items.map(({ id }) => id) };
+      const { answers: read, missing } = raw ? readAnswers(batch, raw) : { answers: [], missing: batch.items.map(({ id }) => id) };
       counts.asked += batch.items.filter(({ id }) => tries.get(id) === 1).length;
-      counts.unanswered += missing.filter((id) => (tries.get(id) ?? 0) >= 2).length;
-      failures = answers.length > 0 ? 0 : failures + 1;
+      counts.unanswered += missing.filter((id) => (tries.get(id) ?? 0) >= (links.has(id) ? 3 : 2)).length;
+      failures = read.length > 0 ? 0 : failures + 1;
+      const answers = read.flatMap((answer) => {
+        const first = links.get(answer.id);
+        if (first) {
+          links.delete(answer.id);
+          return [answer.choice === first ? answer : { ...answer, choice: ASK_PERSON }];
+        }
+        if (answer.choice === SET_ASIDE || answer.choice === ASK_PERSON) return [answer];
+        links.set(answer.id, answer.choice);
+        return [];
+      });
       if (answers.length > 0) {
         try {
           const given = await this.step(run, ({ opts, rights }) => this.lists.answerAsKad({ [batch.kind]: answers }, opts, rights));
@@ -241,12 +254,14 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
     }
   }
 
-  /** The questions not asked yet, in batches; one without a usable answer comes back once. */
-  private async next(opts: InventoryOpts, rights: ApplicationRights, tries: ReadonlyMap<string, number>): Promise<Batch[]> {
+  /** The questions not asked yet, in batches, then those that come back: once without a usable answer, and each link for its second reading. */
+  private async next(opts: InventoryOpts, rights: ApplicationRights, tries: ReadonlyMap<string, number>, links: ReadonlyMap<string, string>): Promise<Batch[]> {
     for (let page = 1; ; page += 1) {
       const { software, servers } = await this.lists.questions({ page, limit: PAGE_SIZE }, opts, rights);
-      for (const again of [0, 1]) {
-        const due = <T extends { id: string }>(items: readonly T[]) => batchesOf(items.filter(({ id }) => (tries.get(id) ?? 0) === again));
+      for (const again of [0, 1, 2]) {
+        const due = <T extends { id: string; candidates: unknown[] }>(items: readonly T[]) => batchesOf(items
+          .filter(({ id }) => (tries.get(id) ?? 0) === again && (again < 2 || links.has(id)))
+          .map((item) => (links.has(item.id) ? { ...item, candidates: [...item.candidates].reverse() } : item)));
         const batches: Batch[] = [
           ...due(servers.items).map((items: ServerQuestion[]): Batch => ({ kind: 'servers', items })),
           ...due(software.items).map((items: SoftwareQuestion[]): Batch => ({ kind: 'software', items })),

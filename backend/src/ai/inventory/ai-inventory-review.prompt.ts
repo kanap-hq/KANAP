@@ -160,8 +160,9 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   }
   const candidate = item.candidates[Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1];
   if (!candidate || !item.choices.includes(candidate.choice)) return null;
+  // A name without its publisher identifies nothing.
   const doubt = 'versions' in item
-    ? (isAClient(item) ? !/\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) !== rolesOf(candidate.name))
+    ? !item.publisher || (isAClient(item) ? !/\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) !== rolesOf(candidate.name))
     : (item.fqdn ?? '').split('.').slice(1).some((label) => ENVIRONMENT.test(label));
   return doubt ? ASK_PERSON : candidate.choice;
 }

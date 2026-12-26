@@ -64,8 +64,8 @@ const settings = (world: World, value: Record<string, unknown>) =>
 
 const person: Model = () => ({ answer: 'person', why: 'Nothing says which one it is.' });
 
-/** Orion Suite, whose publisher nobody gives; Contoso Shim, a component; Alpha Tool, unknown. */
-const hosts = (more: ReturnType<typeof software>[] = []) => [host('quimper-app', [software(null, 'Orion Suite', '6.0'), software('Contoso', 'Contoso Shim', '1.0'), software('Contoso', 'Alpha Tool', '1.0'), ...more], {}, { name: 'Ubuntu 24.04.4 LTS' })];
+/** Orion Suite, whose publisher was bought; Contoso Shim, a component; Alpha Tool, unknown. */
+const hosts = (more: ReturnType<typeof software>[] = []) => [host('quimper-app', [software('Contoso', 'Orion Suite', '6.0'), software('Contoso', 'Contoso Shim', '1.0'), software('Contoso', 'Alpha Tool', '1.0'), ...more], {}, { name: 'Ubuntu 24.04.4 LTS' })];
 const sensible: Model = ({ name }) => (name === 'Orion Suite' ? { answer: 'c1' } : name === 'Contoso Shim' ? { answer: 'aside', kind: 'library' } : { answer: 'person', why: 'Nobody knows this name.' });
 async function company(world: World) {
   await asset(world, 'quimper-app');
@@ -92,19 +92,20 @@ async function testPass(world: World) {
   const [audited] = await world.mg.query(`SELECT source, source_ref, user_id FROM audit_log WHERE tenant_id = $1 AND table_name = 'inventory_software' AND record_id = $2`, [world.tenantId, suite.id]);
   const [run] = await runsOf(world);
   assert.deepEqual(audited, { source: 'ai_chat', source_ref: run.id, user_id: world.userId });
-  assert.deepEqual([run.status, run.output_summary], ['completed', { asked: 3, decided: 2, left: 1, unanswered: 0, calls: 1 }]);
-  assert.deepEqual([Number(run.usage_json.total_tokens), Number(run.cost_json.estimated_cost_eur), run.cost_json.inventory.model], [1100, 0.0011, 'custom:played']);
+  assert.deepEqual([run.status, run.output_summary], ['completed', { asked: 3, decided: 2, left: 1, unanswered: 0, calls: 2 }]);
+  assert.deepEqual([Number(run.usage_json.total_tokens), Number(run.cost_json.estimated_cost_eur), run.cost_json.inventory.model], [2200, 0.0022, 'custom:played']);
   // Counted with the assistant's own cost.
   const overview = await world.h.get('ai/ai-admin-overview.service', 'AiAdminOverviewService').getOverview(world.tenantId, world.mg);
-  assert.equal(overview.costs.current_month.chat_eur, 0.0011);
+  assert.equal(overview.costs.current_month.chat_eur, 0.0022);
 
   // What the model reads: the software alone, in the language of the workspace; never the server.
   assert.ok(prompts[0].system.includes('in French'));
   assert.equal(/quimper|asset:|[0-9a-f]{8}-[0-9a-f]{4}/.test(JSON.stringify(prompts[0])), false);
   assert.deepEqual(prompts[0].payload.software.find((item: Item) => item.name === 'Orion Suite'), {
-    n: prompts[0].payload.software.find((item: Item) => item.name === 'Orion Suite').n, publisher: null, name: 'Orion Suite', versions: ['6.0'], systems: ['Ubuntu 24.04.4 LTS'], question: 'the inventory gives no publisher',
-    candidates: [{ id: 'c1', type: 'product published in the CVE list', name: 'Orion Suite', publisher: 'Orion', same_publisher: null, same_name: true }],
+    n: prompts[0].payload.software.find((item: Item) => item.name === 'Orion Suite').n, publisher: 'Contoso', name: 'Orion Suite', versions: ['6.0'], systems: ['Ubuntu 24.04.4 LTS'], question: 'the publisher is not the one of the product with this name',
+    candidates: [{ id: 'c1', type: 'product published in the CVE list', name: 'Orion Suite', publisher: 'Orion', same_publisher: false, same_name: true }],
   });
+  assert.deepEqual(prompts[1].payload.software.map((item: Item) => item.name), ['Orion Suite'], 'a link is read twice');
 
   // The same reading again: he left Alpha Tool to a person, and has nothing to look at.
   await read(world, hosts());
@@ -116,6 +117,29 @@ async function testPass(world: World) {
   prompts.length = 0;
   await work();
   assert.deepEqual(prompts.flatMap(({ payload }) => payload.software.map((item: Item) => item.name)), ['Alpha Tool']);
+}
+
+/** A link needs two readings that agree, whatever the order of its candidates; else it is a person's. */
+async function testTwoReadings(world: World) {
+  await company(world);
+  await published(world.mg, 'Northwind', 'Orion Suite', 2);
+  await settings(world, { kad_checks_imports: false });
+  await read(world, hosts());
+  const suite = () => softwareNamed(world, 'Orion Suite');
+  // Always the first of the list: the second reading has another first one.
+  const first = play(world, ({ name }) => (name === 'Orion Suite' ? { answer: 'c1' } : { answer: 'person' }));
+  await world.h.controller.runKad(world.ctx);
+  await first.work();
+  const [one, two] = first.prompts.map(({ payload }) => payload.software.find((item: Item) => item.name === 'Orion Suite').candidates.map(({ publisher }: any) => publisher));
+  assert.deepEqual([one.length, two], [2, [...one].reverse()]);
+  assert.deepEqual([first.prompts.length, (await suite()).state, (await suite()).decision_note], [2, 'to_decide', 'It is what it says.']);
+
+  // Sure of a product: the same one twice.
+  await world.mg.query(`UPDATE inventory_software SET decision_note = NULL WHERE tenant_id = $1 AND name = 'Orion Suite'`, [world.tenantId]);
+  const sure = play(world, ({ candidates }: any) => ({ answer: candidates.find(({ publisher }: any) => publisher === 'Northwind').id }));
+  await world.h.controller.runKad(world.ctx);
+  await sure.work();
+  assert.deepEqual([sure.prompts.length, (await suite()).state, (await suite()).decided_by], [2, 'ready', 'kad']);
 }
 
 /** A model that disobeys: whatever it answers, nothing it may not decide is decided. */
@@ -321,7 +345,7 @@ async function testRights(world: World) {
   assert.deepEqual(await world.h.controller.runKad(ctx), { started: true });
   const third = play(world, () => ({ answer: 'c1' }));
   await third.work();
-  assert.deepEqual([third.asked(), (await softwareNamed(world, 'Orion ERP')).target.id], [['Orion ERP'], erp]);
+  assert.deepEqual([third.asked(), (await softwareNamed(world, 'Orion ERP')).target.id], [['Orion ERP', 'Orion ERP'], erp]);
 }
 
 /** The model out, the included messages or the day's limit used up: the questions stay, and it is said. */
@@ -445,5 +469,5 @@ async function testStartsAfterCommit(world: World) {
 }
 
 void runInventorySpec('software inventory, Kad at work', [
-  testPass, testDisobedient, testNamedLikeAnOrder, testSetting, testUnavailable, testRights, testOutage, testResume, testIsolation, testStartsAfterCommit,
+  testPass, testTwoReadings, testDisobedient, testNamedLikeAnOrder, testSetting, testUnavailable, testRights, testOutage, testResume, testIsolation, testStartsAfterCommit,
 ]);
