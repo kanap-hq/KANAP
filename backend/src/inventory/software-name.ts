@@ -66,7 +66,7 @@ export function softwareIdentity(seen: InventorySoftware): SoftwareIdentity | nu
   const name = boundedText(seen.name, INVENTORY_LIMITS.name);
   if (!name) return null;
   let publisher = boundedText(seen.publisher, INVENTORY_LIMITS.publisher);
-  const version = boundedText(seen.version, INVENTORY_LIMITS.version);
+  const version = softwareVersion(seen);
   const component = SOFTWARE_COMPONENTS.find((value) => value === seen.component) ?? null;
   const brand = readProductName({ vendor: publisher, product: 'x' }).brand.join(' ');
   const given = boundedText(seen.package_format, 20)?.toLowerCase() ?? null;
@@ -83,7 +83,11 @@ export function softwareIdentity(seen: InventorySoftware): SoftwareIdentity | nu
   return { key: `${brand}|${short.toLowerCase()}`, publisher, name: short, package_format: null, component };
 }
 
+/** What a source writes for a version it does not know. */
+const NO_VERSION = /^(?:n\/?a|n\.a\.|none|null|nil|unknown|undefined|not (?:available|applicable|specified)|inconnue?|unbekannt|desconocid[ao]|[-?.\s]+)$/i;
+
 /** The version as a link keeps it; null when the source gives none. */
 export function softwareVersion(seen: InventorySoftware): string | null {
-  return boundedText(seen.version, INVENTORY_LIMITS.version);
+  const version = boundedText(seen.version, INVENTORY_LIMITS.version);
+  return version && NO_VERSION.test(version) ? null : version;
 }

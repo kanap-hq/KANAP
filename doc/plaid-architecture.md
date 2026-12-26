@@ -421,6 +421,26 @@ families filter, group, sort and page them in memory; `support_deadlines` keeps
 stays in the item's `id`). There is no record detail: read the subject's own
 family by `subject`.
 
+`actions` lists the open projects, requests and tasks a person attached to the
+deadline (ten at most: `type`, `reference`, `name`, `status`, `end`). A task
+converted into a request and a request converted into projects are replaced by
+what they became, and `from_type` and `from_reference` name the one attached.
+`action_state` (none, requested, late, planned, hidden) and `action_count` read
+them alone; `other_actions` names the other open projects and requests linked to
+the subject or its servers, which do not count. `resolveAiActionReach` gives the
+families the caller reads whole (not one for a Business Contributor):
+`action_types_read` lists them, and `action_types_note` says what is missing. An
+action the caller may not read, a task of a confidential incident included, is
+counted in `hidden_action_count`, never named; without any of the three families
+the five fields are null.
+
+`update_end_of_support_actions` attaches or detaches one project, request or task
+under approval, through `DeadlineActionLinksService` (the page's write), with the
+rights of the page: member on the subject's module and the read of every record
+of the item's family. `item` takes a reference, a UUID or an exact name, with
+`item_type` when the name fits several. A closed item is refused, and a converted
+one with what it became.
+
 On applications (right `applications`), `version` (text), `go_live_date`,
 `end_of_support_date` and `retired_date` (dates, blank, ranges) filter and sort;
 `version` and `end_of_support_year` group; the three dates are `MIN`/`MAX`
@@ -520,6 +540,11 @@ creation refuses (409, nothing written) when a technology of the same name
 appeared between the preview and the approval, in words rather than the
 service's duplicate-name error.
 
+`catalog_entry` attaches a technology typed by hand to the entry proposed on
+its page (`catalog-suggestion.ts`), whatever its name: `name` is its current
+name, which stays. Only today's proposal is accepted. The preview is a
+completion of that record, and the execution calls `adopt` with `into`.
+
 An update changes the same fields, checks the name and the replacement at the
 preparation, compares every changed field with the live record before writing
 (409, nothing written), and is undoable through the generic reverse path: the
@@ -559,6 +584,13 @@ names a technology the tenant does not have, the model prepares one
 `target_ref` from the created `TEC-n`, so the second step resolves it; a version
 the catalog holds is adopted with its dates and found by the link, otherwise
 the link creates it as in lot 3.
+
+`move_to_catalog_version` (`from`, optional `to`), on its own, is the technology
+page's **Move to**: `TechnologyLinksService.versionMoves` and `moveToVersion`,
+with the same rights and reach on applications, for every family, operating
+systems included. The card names both versions, counts what moves and says when
+applications stay because the person cannot read them. Approval refuses a move
+that no longer exists or whose links changed. It has no undo.
 
 ### Technology people, web links and vulnerability alerts (write)
 

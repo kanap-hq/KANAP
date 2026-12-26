@@ -1,5 +1,6 @@
 import { DEFAULT_HORIZON, HORIZONS } from '../../../technologies/reports/end-of-support.service';
-import { APPLICATIONS_UNREAD_NOTE } from '../ai-support.query';
+import { ACTION_STATES } from '../../../technologies/reports/deadline-actions';
+import { ACTIONS_UNREAD_NOTE, APPLICATIONS_UNREAD_NOTE } from '../ai-support.query';
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 
 /**
@@ -156,6 +157,49 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       groupable: false,
       blankable: true,
     },
+    action_state: {
+      ai: 'action_state',
+      grid: 'action_state',
+      type: 'set',
+      description: 'What deals with this deadline, from the open projects, requests and tasks a person attached to it: none (nothing open), requested (a request, not converted into a project yet), late (one of them ends after the date; never on a date already passed), planned (a project or a task, in time as far as its dates say), hidden (only what you may not read). What is merely linked to the subject does not count: see `other_actions`. '
+        + ACTIONS_UNREAD_NOTE,
+      values: [...ACTION_STATES],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
+    actions: {
+      ai: 'actions',
+      grid: 'actions',
+      type: 'text',
+      description: 'The open projects, requests and tasks that deal with the deadline, at most ten, the first to end first: `type`, `reference`, `name`, `status`, `end` (planned end of a project, target delivery date of a request, due date of a task). A task converted into a request, or a request converted into projects, is replaced here by what it became, with nothing to attach again: `from_type` and `from_reference` then name the one attached (reference null: you may not read it). Filtering: a reference (PRJ-n, REQ-n, T-n) compares exactly, any other value matches the name. Null when there is none, when you may not read them (`hidden_action_count`), or with `action_count` null: the last two are not "none".',
+      sortable: false,
+      groupable: false,
+    },
+    action_count: {
+      ai: 'action_count',
+      grid: 'action_count',
+      type: 'number',
+      description: 'Number of `actions`. Null when you read no family of them whole, which is not "none".',
+      sortable: false,
+      groupable: false,
+    },
+    hidden_action_count: {
+      ai: 'hidden_action_count',
+      grid: 'hidden_action_count',
+      type: 'number',
+      description: 'Number of attached projects, requests and tasks you may not read: they are not in `actions` nor in `action_count`. Above 0, say that something you cannot read is attached, never "none". Null when you read no family of them whole.',
+      sortable: false,
+      groupable: false,
+    },
+    other_actions: {
+      ai: 'other_actions',
+      grid: 'other_actions',
+      type: 'text',
+      description: 'References and names of the other open projects and requests: linked to the subject, or for a technology or an operating system to the servers it reaches, and not attached to this deadline. They do not count in `action_state`, and nothing recorded says that they deal with the deadline: say so, never present one as its project or its request. At most ten then "and N other actions". Filtering: a reference (PRJ-n, REQ-n) compares exactly, any other value matches the name. Null when there is none, or with `action_count` null, which is not "none".',
+      sortable: false,
+      groupable: false,
+    },
   },
   sortFields: {
     subject_type: 'subject_type',
@@ -176,6 +220,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       subject_type: { expression: 'subject_type' },
       state: { expression: 'state' },
       end_of_support_year: { expression: 'end_of_support_year' },
+      action_state: { expression: 'action_state' },
     },
     metricFields: {
       date: { expression: 'date', type: 'date' },

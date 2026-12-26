@@ -393,6 +393,25 @@ describe('Layout budget sidebar', () => {
     expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.administration' })).not.toBeInTheDocument();
   });
 
+  it('keeps the menu closed on a phone until its button opens it, and closes it once a page is chosen', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: /max-width/.test(query), media: query, onchange: null,
+      addListener: () => undefined, removeListener: () => undefined,
+      addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderSidebar('/ops/opex');
+      expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.budgetLines' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'nav:topBar.expandNav' }));
+      fireEvent.click(await screen.findByRole('link', { name: 'nav:sidebar.ops.budgetLines' }));
+      expect(await screen.findByText('budget')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.budgetLines' })).toBeNull());
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('has no home entry in Budget nor in Master data: the home page holds the budget tiles', () => {
     renderSidebar('/ops/budget');
     expect(screen.queryByRole('link', { name: 'nav:sidebar.ops.overview' })).not.toBeInTheDocument();

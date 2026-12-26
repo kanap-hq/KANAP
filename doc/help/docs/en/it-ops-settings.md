@@ -9,7 +9,7 @@ For map readability, **Entities** and **Server roles** also include a **Graph ti
 - Module: **IT Landscape**
 - Path: **IT Landscape → Settings**, the last entry of the menu
 - Permissions:
-  - You need at least `settings:reader` to view the **Lists** tab.
+  - You need at least `settings:reader` to view the **Lists** and **Vulnerabilities** tabs.
   - You need `settings:admin` to change values.
   - You need `infrastructure:admin` to see the **Netbox** tab.
 
@@ -17,9 +17,10 @@ You only see the tabs your permissions allow. If you don't see the **Settings** 
 
 ## How the page is organized
 
-The page has two tabs, each with its own address, so a link or a bookmark opens the right one:
+The page has three tabs, each with its own address, so a link or a bookmark opens the right one:
 
 - **Lists** (`/it/settings/lists`) holds the dropdown values described on this page.
+- **Vulnerabilities** (`/it/settings/vulnerabilities`) says which operating systems count and which emails go out. It shows when vulnerabilities are followed. See [Vulnerabilities](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) holds the synchronisation with your Netbox inventory. See [Netbox synchronisation](netbox.md).
 
 `/it/settings` opens the first tab you may see. The former addresses `/it/settings?tab=netbox` and `/it/netbox` open the **Netbox** tab.
@@ -438,6 +439,22 @@ Categories used to classify entries in the incident register.
 
 **Where used**:
 - Incidents → **Category** selector
+
+---
+
+## Vulnerabilities { #vulnerabilities }
+
+The **Vulnerabilities** tab holds three settings for the whole workspace. Each choice is saved as soon as you make it.
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Operating systems** | When the vulnerabilities of a server's operating system are counted and sent by email. **When the exact version is known**: for the servers whose exact version is recorded and comparable, such as Windows Server. **Always**: for every server, Linux included. **Never**: for no server | **When the exact version is known** |
+| **Severity** | The lowest severity sent by email: **Critical**, **High**, **Medium** or **Low** | **High** |
+| **Vulnerabilities to confirm** | Whether the emails include the vulnerabilities the known version or the sources cannot settle. Their **Match** column starts with "To confirm" | On |
+
+**Operating systems** applies to the operating systems whose alerts nobody has set. When someone has included or excluded an operating system or one of its versions, that choice stays. See [Servers whose exact version is known](vulnerabilities.md#known-servers).
+
+The last two settings, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
 
 ---
 

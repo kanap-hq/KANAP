@@ -1,3 +1,4 @@
+import { knowledgeDocumentTypeName } from '../../../utils/knowledgeNames';
 import React from 'react';
 import { Autocomplete, Box, Button, Divider, IconButton, Link as MLink, MenuItem, Stack, TextField } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -213,7 +214,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
               ))}
             </TextField>
           ) : (
-            <PropertyValue>{doc?.document_type_name || t('shared.document')}</PropertyValue>
+            <PropertyValue>{knowledgeDocumentTypeName(t, doc?.document_type_name) || t('shared.document')}</PropertyValue>
           )}
         </PropertyRow>
         <PropertyRow label={t('sidebar.fields.folder')} hint={managedHint('managedFolder')}>

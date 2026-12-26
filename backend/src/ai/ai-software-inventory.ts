@@ -30,7 +30,7 @@ export const SoftwareInventoryInput = z.object({
 export type SoftwareInventoryQuestion = z.output<typeof SoftwareInventoryInput>;
 
 export const SOFTWARE_INVENTORY_DESCRIPTION = 'Reads the software inventory: the software an imported file or GLPI found on the servers, what each one was recognised as, and what waits for a person. '
-  + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (recognised or decided, not written yet), `applied` (written on the server records) or `set_aside` (system components, libraries and packages, with the reason). `decided_by` says who decided: the shipped rules, Kad after a reading, or a person, with `decision_note` for why. '
+  + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (Apply would write something for it now), `applied` (recognised, and nothing Apply could write now: `written` installations are on the server records, `pending` ones wait for the decision on their server) or `set_aside` (system components, libraries and packages, with the reason). `decided_by` says who decided: the shipped rules, Kad after a reading, or a person, with `decision_note` for why. '
   + 'What is not applied is on no server record: query_entities and get_entity_context do not have it. '
   + 'It only reads: decisions and Apply are made on the inventory screen. '
   + 'An application with `withheld: true` exists but the person may not read it, and `candidates_withheld` counts the hidden ones: an empty list beside it does not mean that none exists. '

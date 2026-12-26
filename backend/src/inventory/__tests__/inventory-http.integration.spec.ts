@@ -10,8 +10,10 @@ import { DataSource } from 'typeorm';
 import { cleanupTenants } from '../../admin/tenants/__tests__/tenant-reset-test-helpers';
 import { ACCESS_TOKEN_PURPOSE } from '../../auth/access-token.util';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
+import { withTenantExecution } from '../../common/tenant-runner';
 import dataSource from '../../data-source';
 import { applyHttpMiddleware, applyTenancyAndPipeline } from '../../http-app';
+import { INVENTORY_TABLES } from '../inventory-statement';
 import { asset, id, seed, type Harness, type World } from './inventory.fixtures';
 
 // The software inventory over HTTP, as the screen calls it: the whole application with the wiring of
@@ -105,7 +107,17 @@ async function main() {
     const checked = await done('POST', '/inventory/file/import?dryRun=true&language=en', undefined, file);
     assert.deepEqual([checked.ok, checked.dryRun, checked.reading.software], [true, true, 20_002], JSON.stringify(checked.errors));
     assert.deepEqual((await done('GET', '/inventory/summary')).sources, [], 'a check commits nothing');
+    const [{ since }] = await ds.query(`SELECT clock_timestamp() AS since`);
     assert.equal((await done('POST', '/inventory/file/import?dryRun=false&complete=true&language=en', undefined, file)).inserted, 20_002);
+    // A large file: the statistics its lists are planned on are read again, and it is one import in the audit log.
+    let analysed: string[] = [];
+    for (let left = 30; left > 0 && analysed.length < INVENTORY_TABLES.length; left -= 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      analysed = (await ds.query(`SELECT relname FROM pg_stat_user_tables WHERE relname = ANY($1) AND last_analyze >= $2 ORDER BY 1`, [INVENTORY_TABLES, since])).map((row: { relname: string }) => row.relname);
+    }
+    assert.deepEqual(analysed, [...INVENTORY_TABLES].sort());
+    const audited = await withTenantExecution(ds, world.tenantId, (manager) => manager.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND action = 'import'`, [world.tenantId]));
+    assert.equal(audited[0].n, 1);
     assert.equal((await call(admin, 'POST', '/inventory/file/import', undefined, Buffer.alloc(21 * 1024 * 1024, 'a'))).status, 413);
     const summary = await done('GET', '/inventory/summary');
     assert.deepEqual([summary.software.to_decide, summary.software.ready, summary.set_aside_reasons.software], [1, 1, { library: 20_000 }]);

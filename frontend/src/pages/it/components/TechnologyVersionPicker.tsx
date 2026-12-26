@@ -2,9 +2,10 @@ import React from 'react';
 import { Box, CircularProgress, MenuItem, MenuList, Popover, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { fieldResetSx } from '../../../theme/formSx';
+import { ofAnotherVersion, type VersionPrefixes } from './installedVersionFit';
 import { matchVersionLabel } from './versionLabelMatch';
 
-export type VersionOption = { id: string; label: string };
+export type VersionOption = VersionPrefixes & { id: string };
 
 /**
  * What a link names as its version, in the body of the link routes: an existing version, a label
@@ -52,12 +53,14 @@ const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.prima
  * is offered, never the creation the server would not make. Enter takes it, else the first version
  * that contains the text; it creates the label typed only when no version matches.
  * Under the list, the exact number installed: saved with the version chosen, or alone (Enter, or a
- * click away) on a link that exists. Escape leaves the link as it is.
+ * click away) on a link that exists. Escape leaves the link as it is. A number that reads as one of
+ * another version (`ofAnotherVersion`) is said in one line, and saved all the same.
  */
 export default function TechnologyVersionPicker({ anchorEl, align = 'left', versions, current, installed, onPick, onNumber, onClose }: Props) {
   const { t } = useTranslation('it');
   const [text, setText] = React.useState('');
   const [number, setNumber] = React.useState(installed ?? '');
+  const [pointed, setPointed] = React.useState<VersionOption | null>(null);
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const typed = text.trim();
   const needle = typed.toLowerCase();
@@ -68,6 +71,9 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
   const label = t('workspace.technology.versionPicker.search');
 
   const nextNumber = number.trim() || null;
+  // The version the number would go with: the one pointed at in the list, the one typed, the link's.
+  const version = pointed ?? taken ?? versions?.find((option) => option.id === current);
+  const isOther = !!nextNumber && !!version && ofAnotherVersion(nextNumber, version);
   const numberChanged = nextNumber !== (installed ?? null);
   // A number left as it was is not sent: the server clears it when it is not one of the new version.
   const pick = (choice: VersionChoice) => onPick(numberChanged ? { ...choice, installed_version: nextNumber } : choice);
@@ -133,6 +139,10 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
               aria-selected={current === version.id}
               selected={current === version.id}
               onClick={() => pick({ technology_version_id: version.id })}
+              onMouseEnter={() => setPointed(version)}
+              onMouseLeave={() => setPointed(null)}
+              onFocus={() => setPointed(version)}
+              onBlur={() => setPointed(null)}
               sx={itemSx}
             >
               {version.label}
@@ -169,6 +179,11 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           sx={[fieldResetSx, { '& input': { fontSize: 13, py: 0.25 } }]}
         />
       </Box>
+      {isOther && (
+        <Box role="status" sx={{ mt: 0.25, px: 0.75, fontSize: 12, color: 'kanap.text.tertiary' }}>
+          {t('workspace.technology.versionPicker.exactOther', { version: version.label })}
+        </Box>
+      )}
     </Popover>
   );
 }

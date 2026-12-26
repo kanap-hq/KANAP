@@ -188,12 +188,17 @@ type OsRelease = { name: string; label: string | null; isLts: boolean };
  * the cycle name. Solaris stores the first Solaris 11 release as `11.0`. FreeBSD keeps the numbered
  * releases (`releng/15.2` → `15.2`) and leaves the `stable/15` branches out.
  */
-const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string }> = {
+const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string; builds?: Record<string, string> }> = {
   'windows-server': {
     keep: (release) => !/-(sac|ac)$/i.test(release.name),
     label: (release) => {
       const cleaned = cleanLabel(release.label, release.name);
       return cleaned.replace(/^Windows Server\s+/i, '').replace(/\s+SP\d+$/i, '') || cleaned;
+    },
+    // Twin of WINDOWS_SERVER_BUILDS: the start of every number of a release.
+    builds: {
+      2025: '10.0.26100', 2022: '10.0.20348', 2019: '10.0.17763', 2016: '10.0.14393', '2012 R2': '6.3', 2012: '6.2',
+      '2008 R2': '6.1', 2008: '6.0', 2003: '5.2', 2000: '5.0',
     },
   },
   ubuntu: {
@@ -384,11 +389,12 @@ export function versionsOfReleases(
     // AIX: the key is the folded label (`7.3`), and nothing matches on a technology level.
     // Windows Server folds service packs the same way; its keys shipped, so they stay the cycle name.
     const folded = catalogKey === 'ibm-aix';
+    const build = osRules?.builds?.[label];
     out.push({
       key: folded ? label : name,
       label,
       cpe_version: cpeVersionOf(label, catalogKey),
-      build_prefixes: folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
+      build_prefixes: build ? [build] : folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
       release_date: releaseDate,
       standard_support_end: standard,
       extended_support_end: extended === standard ? null : extended,
@@ -536,6 +542,44 @@ export function valuesOf(version: CatalogVersion): CatalogVersionValues {
     extended_support_end: version.extended_support_end ?? null,
     cpe_version: version.cpe_version ?? null,
   };
+}
+
+const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
+const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
+
+/**
+ * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
+ * two dates would contradict each other (extended before standard); returns the fields put back.
+ */
+export function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
+  if (consistent(target)) return [];
+  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
+  for (const field of moved) {
+    if (consistent({ ...target, [field]: current[field] })) {
+      target[field] = current[field];
+      return [field];
+    }
+  }
+  for (const field of moved) target[field] = current[field];
+  return moved;
+}
+
+/**
+ * A version typed by hand that the catalog holds under the same label: it receives the catalog's
+ * values where it has none, and keeps those a person gave. `memo`: what `catalog_state` records
+ * for it, so that a later sync leaves the person's values; `kept`: the fields a catalog date was
+ * not applied to, because it would contradict the other one.
+ */
+export function completeTypedVersion(current: CatalogVersionValues, next: CatalogVersionValues) {
+  const target: CatalogVersionValues = {
+    standard_support_end: current.standard_support_end ?? next.standard_support_end,
+    extended_support_end: current.extended_support_end ?? next.extended_support_end,
+    cpe_version: current.cpe_version ?? next.cpe_version,
+  };
+  const kept = keepConsistent(target, current);
+  const memo: CatalogVersionValues = { ...next };
+  for (const field of kept) memo[field] = current[field];
+  return { target, memo, kept };
 }
 
 /** The state of a technology that has just received everything `product` offers. */

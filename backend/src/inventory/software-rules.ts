@@ -83,6 +83,7 @@ export const PACKAGE_RULES: readonly SoftwareRule[] = [
   product('kubernetes', /^kubelet$/, 'kubelet'),
   product('proxmox-ve', /^pve-manager$/, 'pve-manager'),
   product('ceph', /^ceph-osd$/, 'ceph-osd'),
+  { name: /^(?:apache-)?netbeans$/, outcome: { cve: { vendor: 'Apache Software Foundation', product: 'Apache NetBeans' } }, examples: ['netbeans'] },
   { name: /^glpi-agent$/, outcome: { ask: 'agent', cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['glpi-agent'] },
 ];
 
@@ -92,7 +93,7 @@ const MICROSOFT = /^microsoft\b/;
 export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   // The system itself: a server says it in its own field.
   {
-    name: /^(?:microsoft )?windows (?:\d+|server|vista|xp)\b|^(?:ubuntu|debian(?: gnu\/linux)?|red hat enterprise linux|rocky linux|almalinux|centos(?: linux| stream)?|suse linux enterprise server|oracle linux server|fedora linux)(?: \d.*| lts)?$/,
+    name: /^(?:microsoft )?windows (?:\d+|server(?! (?:update|backup|migration|essentials connector))|vista|xp)\b|^(?:ubuntu|debian(?: gnu\/linux)?|red hat enterprise linux|rocky linux|almalinux|centos(?: linux| stream)?|suse linux enterprise server|oracle linux server|fedora linux)(?: \d.*| lts)?$/,
     outcome: { set_aside: 'operating_system' },
     examples: ['Microsoft Windows 11 Pro', 'Windows Server 2022 Standard', 'Ubuntu 24.04.4 LTS', 'Debian GNU/Linux'],
   },
@@ -133,7 +134,7 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   // CVE.org keeps the bare name for the Edge that ended in 2021.
   { name: /^microsoft edge$/, publisher: MICROSOFT, outcome: { cve: { vendor: 'Microsoft', product: 'Microsoft Edge (Chromium-based)' } }, examples: ['Microsoft Corporation|Microsoft Edge'] },
   // The program of a workstation has the name of the server it talks to: two products, only one with the server's flaws.
-  { name: /^(?:nextcloud|owncloud|seafile|mattermost|rocket\.chat|zulip|bitwarden|zimbra)$/, outcome: { ask: 'client' }, examples: ['Nextcloud GmbH|Nextcloud', 'Bitwarden Inc.|Bitwarden'] },
+  { name: /^(?:nextcloud|owncloud|seafile|mattermost|rocket\.chat|zulip|bitwarden|zimbra|jitsi(?: meet)?)$/, outcome: { ask: 'client' }, examples: ['Nextcloud GmbH|Nextcloud', 'Bitwarden Inc.|Bitwarden', '8x8 Inc.|Jitsi Meet'] },
   // The agents of the inventory and of the monitoring: a person says whether to follow them.
   { name: /^glpi[- ]agent$/, outcome: { ask: 'agent', cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['GLPI Agent 1.7'] },
 ];

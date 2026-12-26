@@ -12,7 +12,7 @@ import type { InventoryController } from '../inventory.controller';
 import type { ApplicationRights } from '../inventory-applications';
 import type { InventoryListsService } from '../inventory-lists.service';
 import type { InventoryReadingService } from '../inventory-reading.service';
-import type { InventoryHost, InventorySoftware } from '../inventory.types';
+import type { InventoryHost, InventorySoftware, InventorySource } from '../inventory.types';
 
 // The inventory with the application's own services: what it writes goes through the technologies, the
 // catalog, the operating systems, the assets and the assignments as they are. Every machine is invented.
@@ -34,7 +34,7 @@ export async function withoutCveList(run: () => Promise<void>): Promise<void> {
   try { await run(); } finally { Features.CVE_LIST_FEED_ENABLED = true; }
 }
 
-export type Harness = { close: () => Promise<void>; dataSource: DataSource; controller: InventoryController; reading: InventoryReadingService; lists: InventoryListsService; rights: (ctx: TenantRequest) => Promise<ApplicationRights>; tools: AiToolRegistry };
+export type Harness = { close: () => Promise<void>; dataSource: DataSource; controller: InventoryController; reading: InventoryReadingService; lists: InventoryListsService; rights: (ctx: TenantRequest) => Promise<ApplicationRights>; tools: AiToolRegistry; /** Another service of the application. */ get: <T = any>(file: string, name: string) => T };
 
 export async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
@@ -42,6 +42,7 @@ export async function createHarness(): Promise<Harness> {
   // The surface (the assistant on, its model set up) is the AI specs' business.
   app.get(require('../../ai/ai-policy.service').AiPolicyService).assertSurfaceAccess = async () => undefined;
   return {
+    get: (file, name) => app.get(require(`../../${file}`)[name]),
     tools: app.get(require('../../ai/ai-tool.registry').AiToolRegistry),
     close: () => app.close(), dataSource: app.get(DataSource),
     controller: app.get(require('../inventory.controller').InventoryController), reading: app.get(require('../inventory-reading.service').InventoryReadingService),
@@ -150,8 +151,32 @@ export const host = (name: string, list: InventorySoftware[], more: Partial<Inve
   host: { external_id: name.toLowerCase(), name, ...more }, os, software: list,
 });
 
-export const read = (world: World, hosts: InventoryHost[], complete = true) =>
-  world.h.reading.read('file', hosts, { manager: world.mg, tenantId: world.tenantId, userId: world.userId }, { complete });
+export const read = (world: World, hosts: InventoryHost[], complete = true, source: InventorySource = 'file') =>
+  world.h.reading.read(source, hosts, { manager: world.mg, tenantId: world.tenantId, userId: world.userId }, { complete });
+
+export const PROD = { kind: 'virtual_machine', environment: 'prod' };
+export const createHere = (world: World) => ({ action: 'create', asset: { ...PROD, location_id: world.locationId } });
+/** Applies, and checks what the screen counts on: once everything was applied, nothing is ready any more. */
+export async function apply(world: World, body: Record<string, unknown> = {}) {
+  const report = await world.h.controller.apply(body, world.ctx);
+  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers }) => [software.ready, servers.ready])(await world.h.controller.summary(world.ctx)), [0, 0], 'ready after an application');
+  return report;
+}
+export async function decideServer(world: World, name: string, decision: Record<string, unknown>) {
+  return world.h.controller.decideServers({ ids: [(await serverNamed(world, name)).id], decision }, world.ctx);
+}
+export async function decide(world: World, name: string, decision: Record<string, unknown>) {
+  return world.h.controller.decideSoftware({ ids: [(await softwareNamed(world, name)).id], decision }, world.ctx);
+}
+export const difference = async (world: World) =>
+  (await world.h.controller.differences({}, world.ctx)).items.map((row) => [row.kind, row.server.name, row.technology?.name ?? null] as const);
+
+/** What a person deletes from the page of a server: the link of a technology, whoever wrote it. */
+export async function removeLink(world: World, assetId: string, name: string): Promise<void> {
+  const [link] = await world.mg.query(`SELECT at.id FROM asset_technologies at JOIN technologies t ON t.id = at.technology_id WHERE at.tenant_id = $1 AND at.asset_id = $2 AND t.name = $3`, [world.tenantId, assetId, name]);
+  assert.ok(link, `no link to ${name}`);
+  assert.equal((await world.h.get('assets/asset-technologies.controller', 'AssetTechnologiesController').remove(assetId, link.id, world.ctx)).changed, true);
+}
 
 /** The software of a state, by name. */
 export async function names(world: World, state: string): Promise<string[]> {
@@ -183,4 +208,18 @@ export async function linksOf(world: World, assetId: string): Promise<Array<{ te
       WHERE at.tenant_id = $1 AND at.asset_id = $2 ORDER BY t.name, v.label`,
     [world.tenantId, assetId],
   );
+}
+
+/** Runs each test in its own tenant, rolled back; `ONLY=<name>` for one of them. */
+export async function runInventorySpec(label: string, tests: ReadonlyArray<(world: World) => Promise<void>>): Promise<void> {
+  const h = await createHarness();
+  const failures: string[] = [];
+  for (const test of tests) {
+    if (process.env.ONLY && process.env.ONLY !== test.name) continue;
+    try { await rolledBack(h, test); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 14).join('\n')}`); }
+  }
+  await h.close();
+  if (failures.length > 0) { console.error(`${failures.length} failing\n${failures.join('\n\n')}`); process.exit(1); }
+  console.log(`${label}: ok`);
+  process.exit(0);
 }

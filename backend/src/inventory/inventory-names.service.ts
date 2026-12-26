@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import { nameWords } from '../common/name-matching';
+import { suggestCatalogEntry } from '../technologies/catalog/catalog-suggestion';
+import { TechnologyCatalogService, type CatalogProduct } from '../technologies/catalog/technology-catalog.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { cveNameKey } from '../vulnerabilities/cve-record';
@@ -10,7 +12,7 @@ import type { SoftwareTarget } from './inventory.types';
 import type { KnownAsset } from './server-recognition';
 import type { SoftwareIdentity } from './software-name';
 import { RULED_CVE_PRODUCTS } from './software-rules';
-import { cveProductKeys, NameIndex, type Named, type RecognitionNames } from './software-recognition';
+import { cveProductKeys, factsOf, NameIndex, type Named, type RecognitionNames } from './software-recognition';
 
 export type PublishedName = { vendor: string; product: string; cves: number };
 type TechnologyRow = { id: string; name: string; editor: string | null; catalog_key: string | null; cve_names: unknown };
@@ -48,6 +50,8 @@ export class InventoryNamesService {
       return { target: { kind: 'catalog', key, name: product.name, editor: product.editor }, sure: true };
     };
 
+    const suggest = catalogSuggester(products);
+
     // Rules answer for the packages: only the other names are looked for on CVE.org.
     const keys = software.filter((item) => !item.package_format && !item.component)
       .flatMap((item) => cveProductKeys(readProductName({ vendor: item.publisher, product: item.name })));
@@ -60,6 +64,13 @@ export class InventoryNamesService {
         const target: SoftwareTarget = { kind: 'catalog', key: product.key, name: product.name, editor: product.editor };
         return [{ vendor: product.editor, product: product.name }, ...pairs(product.cve_names)].map((name) => ({ target, read: readProductName(name), weight: 0 }));
       })),
+      suggested: (item) => {
+        const product = suggest({ name: item.name, editor: item.publisher });
+        const entry = product && ofCatalog(product.key);
+        if (!product || !entry) return null;
+        const { same_publisher } = factsOf(item, namesOf(product));
+        return { target: entry.target, sure: entry.sure && same_publisher === true };
+      },
       cve: new NameIndex(cve),
       applications: new NameIndex(applications.map(({ id, name }) => ({ target: { kind: 'application', id }, read: readProductName({ vendor: null, product: name }), weight: 0 }))),
       ofCatalog,
@@ -127,6 +138,33 @@ export class InventoryNamesService {
     );
     return { index: buildMatcherIndex(rows), assets: new Map(rows.map((row) => [row.id, row])) };
   }
+}
+
+/** The names of an entry, each with who publishes it: its own, the NVD's and CVE.org's. */
+const namesOf = (product: Pick<CatalogProduct, 'name' | 'editor' | 'cpe_products' | 'cve_names'>) => [
+  { vendor: product.editor, product: product.name },
+  ...product.cpe_products.map((cpe) => { const [, vendor = '', name = ''] = cpe.replace(/_/g, ' ').split(':'); return { vendor, product: name }; }),
+  ...pairs(product.cve_names),
+];
+
+const NOTHING_TAKEN = { keys: new Set<string>(), names: new Set<string>() };
+
+/**
+ * `suggestCatalogEntry` for the thousands of names of a reading. It compares what is left of two names
+ * without their publisher's words in front: only the entries that share the end of one of theirs can
+ * answer, and the others are not read. A technology of the workspace that has the entry takes nothing
+ * away from it: the software is that technology (`ofCatalog`).
+ */
+export function catalogSuggester(products: readonly CatalogProduct[]): (technology: { name: string; editor: string | null }) => CatalogProduct | null {
+  const endsOf = (name: string) => { const words = nameWords(name); return words.map((_, index) => words.slice(index).join('')); };
+  const byEnd = new Map<string, CatalogProduct[]>();
+  for (const product of products) {
+    for (const end of new Set(namesOf(product).flatMap((name) => endsOf(name.product)))) byEnd.set(end, [...(byEnd.get(end) ?? []), product]);
+  }
+  return (technology) => {
+    const near = new Set(endsOf(technology.name).flatMap((end) => byEnd.get(end) ?? []));
+    return near.size > 0 ? suggestCatalogEntry(technology, Array.from(near), NOTHING_TAKEN) : null;
+  };
 }
 
 function cveTarget({ vendor, product }: PublishedName): SoftwareTarget {

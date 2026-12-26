@@ -1,3 +1,4 @@
+import { assertDateOrder, TASK_DATES } from '../common/date-order';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { linkedModuleNotReadable, linkedParticipationScope, linksOutsideScope, loadLinkedReads } from '../common/relations/linked-reads';
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
@@ -822,6 +823,7 @@ export class TasksUnifiedService {
       ? membership[key]
       : (payload[key] !== undefined ? payload[key] : defaults[key]));
 
+    assertDateOrder(TASK_DATES, payload);
     // Build entity with new fields
     const entity = repo.create({
       related_object_type: target.type,

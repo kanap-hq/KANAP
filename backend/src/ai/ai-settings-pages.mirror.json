@@ -2426,6 +2426,18 @@
             "de": "Schweregrad",
             "es": "Gravedad"
           }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.mailToConfirm",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Vulnerabilities to confirm",
+            "fr": "Vulnérabilités à confirmer",
+            "de": "Zu bestätigende Schwachstellen",
+            "es": "Vulnerabilidades por confirmar"
+          }
         }
       ]
     },

@@ -45,12 +45,17 @@ const MIGRATED = {
 
 const ALERTS = { on: { vulnerability_alerts: true, catalog_key: null }, off: { vulnerability_alerts: false, catalog_key: null } };
 /** What the history of a technology says, and whether a person chose its alerts. */
-const HISTORIES: Array<[name: string, action: string, before: object | null, after: object | null, chosen: boolean]> = [
-  ['switched off by a person', 'update', ALERTS.on, ALERTS.off, true],
-  ['only renamed', 'update', { ...ALERTS.off, name: 'A' }, { ...ALERTS.off, name: 'B' }, false],
-  ['created', 'create', null, ALERTS.off, false],
-  ['switched off by its catalog entry', 'update', ALERTS.on, { vulnerability_alerts: false, catalog_key: 'debian' }, false],
-  ['an entry from before the setting', 'update', { name: 'A' }, ALERTS.off, false],
+type Entry = [action: string, before: object | null, after: object | null];
+const ADOPTED: Entry = ['update', ALERTS.on, { vulnerability_alerts: false, catalog_key: 'debian' }];
+const HISTORIES: Array<[name: string, entries: Entry[], chosen: boolean]> = [
+  ['switched off by a person', [['update', ALERTS.on, ALERTS.off]], true],
+  ['only renamed', [['update', { ...ALERTS.off, name: 'A' }, { ...ALERTS.off, name: 'B' }]], false],
+  ['created', [['create', null, ALERTS.off]], false],
+  ['switched off by its catalog entry', [ADOPTED], false],
+  ['an entry from before the setting', [['update', { name: 'A' }, ALERTS.off]], false],
+  // The last change decides: the "no" there is now is the catalog's, or a person's.
+  ['switched on by a person, then off by its catalog entry', [['update', ALERTS.off, ALERTS.on], ADOPTED], false],
+  ['switched off by its catalog entry, then on and off by a person', [ADOPTED, ['update', ALERTS.off, ALERTS.on], ['update', ALERTS.on, ALERTS.off], ['update', { ...ALERTS.off, name: 'A' }, { ...ALERTS.off, name: 'B' }]], true],
 ];
 
 async function run() {
@@ -68,15 +73,18 @@ async function run() {
     const histories: Array<{ tenant: string; id: string; name: string; chosen: boolean }> = [];
     for (const [tenant, base] of [[tenantId, 990010], [other, 990020]] as const) {
       await setCurrentTenant(runner, tenant);
-      for (const [index, [name, action, before, after, chosen]] of HISTORIES.entries()) {
+      for (const [index, [name, entries, chosen]] of HISTORIES.entries()) {
         const [row] = await runner.query(
           `INSERT INTO technologies (tenant_id, name, family, item_number, vulnerability_alerts, updated_at) VALUES ($1, $2, 'operating_system', $3, false, '2026-01-01') RETURNING id`,
           [tenant, name, base + index]);
         histories.push({ tenant, id: row.id, name, chosen: tenant === tenantId && chosen });
         if (tenant !== tenantId) continue;
-        await runner.query(
-          `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, source) VALUES ($1, 'technologies', $2, $3, $4, $5, 'user')`,
-          [tenant, row.id, action, before && JSON.stringify(before), after && JSON.stringify(after)]);
+        for (const [day, [action, before, after]] of entries.entries()) {
+          await runner.query(
+            `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, source, created_at)
+             VALUES ($1, 'technologies', $2, $3, $4, $5, 'user', '2026-11-01'::date + $6::int)`,
+            [tenant, row.id, action, before && JSON.stringify(before), after && JSON.stringify(after), day]);
+        }
       }
     }
     const choices = async () => {

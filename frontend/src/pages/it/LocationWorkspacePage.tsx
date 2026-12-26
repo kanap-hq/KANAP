@@ -1,3 +1,6 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
 import React from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -628,6 +631,13 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
       )}
       {!isCreate && !creation.beingCreated && canDelete && (
         <DeleteIconButton onClick={() => { void handleDelete(); }} disabled={deleting} />
+      )}
+      {!isCreate && !creation.beingCreated && (
+        <TextTooltip asChild title={t('common:buttons.close')}>
+          <IconButton onClick={() => { handleClose(); }} aria-label={t('common:buttons.close')} size="small">
+            <CloseIcon />
+          </IconButton>
+        </TextTooltip>
       )}
     </>
   );

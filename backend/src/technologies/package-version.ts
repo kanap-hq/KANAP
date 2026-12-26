@@ -1,3 +1,5 @@
+import { withoutEpoch } from '../vulnerabilities/vulnerability-rules';
+
 /**
  * The version of a package a distribution built (`2.4.58-1ubuntu8.21`, `1:10.11.14-0ubuntu0.24.04.1`,
  * `2.4.37-65.el8_10`): the distribution brings the fixes back to it without changing the publisher's
@@ -11,7 +13,6 @@
 export const PACKAGE_FORMATS = ['deb', 'rpm', 'apk'] as const;
 export type PackageFormat = (typeof PACKAGE_FORMATS)[number];
 
-const EPOCH = /^\d+:(?=\d)/;
 const FORMAT = /\s*\((deb|rpm|apk)\)$/;
 const DEB = /ubuntu|[~+.-]deb\d|~bpo|-\d[\w.~+]*(?:build\d+|\+b\d+)$/i;
 const RPM = /-\S*[.+_](?:el|fc|amzn|ol|oe|mga)\d|-1[256]\d{4}\.\d/i;
@@ -25,13 +26,13 @@ export function packageFormatOf(version: string | null | undefined): PackageForm
   if (DEB.test(text)) return 'deb';
   if (RPM.test(text)) return 'rpm';
   if (APK.test(text)) return 'apk';
-  return EPOCH.test(text) ? 'deb' : null;
+  return withoutEpoch(text) !== text ? 'deb' : null;
 }
 
 /** The publisher's number inside a package's version (`2.4.58`, `10.11.14`, `9.6p1`); null for a version no distribution built. */
 export function packagedNumber(version: string | null | undefined): string | null {
   if (!packageFormatOf(version)) return null;
-  const text = String(version).trim().replace(FORMAT, '').replace(EPOCH, '');
+  const text = withoutEpoch(String(version).trim().replace(FORMAT, ''));
   const release = text.lastIndexOf('-');
   const upstream = (release > 0 ? text.slice(0, release) : text).replace(/[+~](?:dfsg|ds|repack|really|git|deb|bpo|ubuntu|maria|nmu|\d+(?:ubuntu|build)).*$/i, '').replace(/~.*$/, '');
   return /^\d/.test(upstream) ? upstream : null;

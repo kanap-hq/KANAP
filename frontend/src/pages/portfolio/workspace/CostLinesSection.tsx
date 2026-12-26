@@ -302,7 +302,7 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
 
   const type = (year: number, field: 'pct' | 'amount', text: string) => {
     const lineAmount = line.years.find((entry) => entry.year === year)?.line_amount ?? null;
-    const value = parseAmount(text);
+    const value = parseAmount(text, locale);
     const other = value == null || !lineAmount
       ? ''
       : shown(field === 'pct' ? round2((lineAmount * value) / 100) : round2((value / lineAmount) * 100));
@@ -315,7 +315,7 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
     for (const [key, draft] of Object.entries(drafts)) {
       if (!draft.last) continue;
       const text = draft[draft.last].trim();
-      const value = text ? parseAmount(text) : null;
+      const value = text ? parseAmount(text, locale) : null;
       if (text && value == null) {
         setError(t('errors:COST_SHARE_INVALID'));
         return;

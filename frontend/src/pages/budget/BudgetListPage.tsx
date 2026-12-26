@@ -595,7 +595,7 @@ function BudgetListPageView() {
       field: 'nature',
       headerName: t('budget.type'),
       valueFormatter: (params) => params.value ? t(`budget.${params.value}`) : '',
-      width: 110,
+      width: 100,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
@@ -616,7 +616,7 @@ function BudgetListPageView() {
       field: 'product_name',
       headerName: t('opex.columns.productName'),
       flex: 1,
-      minWidth: 220,
+      minWidth: 190,
       cellRenderer: (params: any) => (
         <LinkCellRenderer
           {...params}
@@ -630,7 +630,7 @@ function BudgetListPageView() {
       colId: 'supplier_name',
       headerName: t('opex.columns.supplier'),
       valueGetter: (p) => p.data?.supplier_name ?? '',
-      width: 180,
+      width: 140,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
@@ -649,7 +649,7 @@ function BudgetListPageView() {
     {
       field: 'paying_company_name',
       headerName: t('opex.columns.payingCompany'),
-      width: 200,
+      width: 140,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
@@ -693,7 +693,7 @@ function BudgetListPageView() {
       // "6110 - Software", or the number alone for an account without a name (the server's text,
       // the one the filter values and the sort use).
       valueGetter: (p) => p.data?.account_display ?? '',
-      width: 220,
+      width: 150,
       cellRenderer: (params: any) => (
         <LinkCellRenderer
           {...params}

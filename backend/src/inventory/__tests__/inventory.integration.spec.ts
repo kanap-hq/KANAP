@@ -1,18 +1,16 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, asset, contextOf, createHarness, host, id, linksOf, names, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology, withoutCveList,
+  application, apply, asset, contextOf, createHarness, createHere, decide, decideServer, difference, host, id, linksOf, names, PROD, published, read, refused, rolledBack, rowsOf, seed, serverNamed,
+  software, softwareNamed, technology, withoutCveList,
   type Harness, type World,
 } from './inventory.fixtures';
 
 // The software inventory from its reading to its links (lot V6a of 26.12.5): nothing reaches the
 // records before Apply, a person is asked in doubt, and what a person typed is never changed.
 
-const PROD = { kind: 'virtual_machine', environment: 'prod' };
 /** Products CVE.org publishes and the catalog does not hold. */
 const browsers = async ({ mg }: Pick<World, 'mg'>) => { await published(mg, 'Mozilla', 'Thunderbird', 2); await published(mg, 'Microsoft', 'Microsoft Edge'); };
-const difference = async (world: World) => (await world.h.controller.differences({}, world.ctx)).items.map((row) => [row.kind, row.server.name, row.technology?.name ?? null] as const);
-const apply = (world: World, body: Record<string, unknown> = {}) => world.h.controller.apply(body, world.ctx);
 const audits = async ({ mg, tenantId }: World, table: string) => (await mg.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = $2`, [tenantId, table]))[0].n as number;
 
 /** Three machines, as a small company has them. */
@@ -28,14 +26,6 @@ const machines = () => [
   ], { kind: 'Desktop' }, { name: 'Microsoft Windows 11 Pro', version: '25H2', build: '26200.9711' }),
 ];
 
-async function decideServer(world: World, name: string, decision: Record<string, unknown>) {
-  return world.h.controller.decideServers({ ids: [(await serverNamed(world, name)).id], decision }, world.ctx);
-}
-async function decide(world: World, name: string, decision: Record<string, unknown>) {
-  return world.h.controller.decideSoftware({ ids: [(await softwareNamed(world, name)).id], decision }, world.ctx);
-}
-const createHere = (world: World) => ({ action: 'create', asset: { ...PROD, location_id: world.locationId } });
-
 /** The whole path, on a small company: what is ready, asked and set aside, then two applications. */
 async function testWholePath(world: World) {
   const { controller } = world.h;
@@ -50,7 +40,11 @@ async function testWholePath(world: World) {
   const after = await rowsOf(world);
   for (const table of ['asset_technologies', 'technologies', 'technology_versions', 'assets', 'app_asset_assignments']) assert.equal(after[table], before[table], table);
 
-  assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'Mozilla Thunderbird', 'php8.3']);
+  // Ready: Apply would write it now. What only waits for its servers is not, and says how many wait.
+  assert.deepEqual(await names(world, 'ready'), ['Mozilla Thunderbird']);
+  assert.deepEqual(await names(world, 'applied'), ['apache2', 'mariadb-server', 'php8.3']);
+  const waits = await softwareNamed(world, 'apache2');
+  assert.deepEqual([waits.pending, waits.written, waits.servers, waits.reason], [2, 0, 2, 'rule']);
   assert.deepEqual(await names(world, 'to_decide'), ['7-Zip', 'Contoso Billing', 'semaphore']);
   assert.deepEqual(await names(world, 'set_aside'), ['adduser', 'libssl3t64', 'Photos', 'Security Update for Windows (KB5000001)']);
   const zip = await softwareNamed(world, '7-Zip');
@@ -60,7 +54,7 @@ async function testWholePath(world: World) {
   assert.deepEqual([(await serverNamed(world, 'nantes-web')).state, (await serverNamed(world, 'nantes-web')).reason], ['to_decide', 'unknown_server']);
   const known = await serverNamed(world, 'NANTES-DESK');
   assert.deepEqual([known.state, known.reason, known.asset.id], ['ready', 'name', desk]);
-  assert.deepEqual((await controller.summary(world.ctx)).software, { to_decide: 3, ready: 4, set_aside: 4, applied: 0 });
+  assert.deepEqual((await controller.summary(world.ctx)).software, { to_decide: 3, ready: 1, set_aside: 4, applied: 3 });
 
   // First application: the only server that has a record. The others wait, and are counted.
   const first = await controller.preview({}, world.ctx);
@@ -74,9 +68,12 @@ async function testWholePath(world: World) {
     { technology: 'Windows', version: '11', number: '10.0.26200.9711', source: 'agent:file', os: true },
   ]);
 
+  assert.deepEqual(await names(world, 'ready'), [], 'nothing left to write is nothing ready');
+
   // The questions answered, the next application takes what waited.
   await decideServer(world, 'nantes-web', createHere(world));
   await decideServer(world, 'nantes-files', createHere(world));
+  assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'php8.3'], 'their servers are known now');
   await decide(world, '7-Zip', { action: 'accept' });
   await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: 'Semaphore' } });
   await decide(world, 'Contoso Billing', { action: 'set_aside' });
@@ -149,6 +146,60 @@ async function testNextPasses(world: World) {
   await read(world, [db], false);
   assert.equal((await controller.summary(world.ctx)).servers.missing, 0);
   assert.equal((await serverNamed(world, 'brest-app')).state, 'applied');
+}
+
+/**
+ * After a first import the planner knows nothing of the rows, and expected one where there were 150,000:
+ * the lists took over 30 seconds. No statement that joins the installations is left to its nested loops.
+ */
+async function testStatements(world: World) {
+  const { manager } = world.ctx as any;
+  const query = manager.query.bind(manager);
+  const loops: string[] = [];
+  const setting = async () => (await query(`SELECT current_setting('enable_nestloop') AS found`))[0].found;
+  const before = await setting();
+  manager.query = async (sql: string, params?: unknown[]) => {
+    if (/(FROM|UPDATE) inventory_installations \w+[\s\S]*\b(JOIN|FROM)\b|JOIN inventory_installations/i.test(sql) && await setting() !== 'off') loops.push(sql.replace(/\s+/g, ' ').slice(0, 160));
+    return query(sql, params);
+  };
+  try {
+    const { controller } = world.h;
+    await asset(world, 'nantes-desk');
+    await browsers(world);
+    await read(world, machines());
+    const { items } = await controller.software({ limit: 200 }, world.ctx);
+    await controller.softwareDetail(items[0].id, {}, world.ctx);
+    for (const sort of ['name', 'software']) await controller.servers({ sort }, world.ctx);
+    await controller.serverDetail((await serverNamed(world, 'NANTES-DESK')).id, world.ctx);
+    await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: null } });
+    await controller.undoSoftware({ ids: [(await softwareNamed(world, 'semaphore')).id] }, world.ctx);
+    await apply(world);
+    await difference(world);
+    await read(world, machines());
+  } finally {
+    manager.query = query;
+  }
+  assert.deepEqual(loops, []);
+  assert.equal(await setting(), before, 'the setting is given back');
+}
+
+/** A version with a zero in front is one version of its technology, whichever reading brings it. */
+async function testVersionLabels(world: World) {
+  await published(world.mg, '7-Zip', '7-Zip');
+  const list = (...found: Array<[string, string]>) => found.map(([name, number]) => host(name, [software('7-Zip', '7-Zip', number)]));
+  for (const name of ['plouay-1', 'plouay-2', 'plouay-3']) await asset(world, name);
+  await read(world, list(['plouay-1', '23.01'], ['plouay-2', '24.08']));
+  await apply(world);
+  await read(world, list(['plouay-1', '23.01'], ['plouay-2', '24.09'], ['plouay-3', '23.01']));
+  await apply(world);
+  const labels = async () => (await world.mg.query(`SELECT v.label FROM technology_versions v JOIN technologies t ON t.id = v.technology_id WHERE v.tenant_id = $1 AND t.name = '7-Zip' ORDER BY 1`, [world.tenantId])).map((row: { label: string }) => row.label);
+  assert.deepEqual(await labels(), ['23.01', '24.08', '24.09']);
+  // Written `23.1` by hand, it is the same one.
+  await world.mg.query(`UPDATE technology_versions SET label = '23.1' WHERE tenant_id = $1 AND label = '23.01'`, [world.tenantId]);
+  await asset(world, 'plouay-4');
+  await read(world, list(['plouay-4', '23.01']), false);
+  await apply(world);
+  assert.deepEqual(await labels(), ['23.1', '24.08', '24.09']);
 }
 
 /** The links and the operating system of a person or of another source are never changed: the disagreement is shown. */
@@ -324,6 +375,112 @@ async function testTwoInventories(world: World) {
   assert.deepEqual((await difference(world)).map(([kind]) => kind).sort(), ['operating_system_differs', 'version_differs']);
 }
 
+/** A server two sources know, that nobody had recorded: one record, whatever the order, together or one after the other. */
+async function testOneRecordForTwoSources(world: World) {
+  const { controller, reading } = world.h;
+  const opts = { manager: world.mg, tenantId: world.tenantId, userId: world.userId };
+  const glpi = (hosts: Parameters<typeof reading.read>[1]) => reading.read('glpi', hosts, opts, { complete: false });
+  const idOf = async (source: string, externalId: string) => (await world.mg.query(`SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_id = $3`, [world.tenantId, source, externalId.toLowerCase()]))[0].id as string;
+  const records = async () => (await world.mg.query(`SELECT count(*)::int AS n FROM assets WHERE tenant_id = $1`, [world.tenantId]))[0].n as number;
+  /** The record both machines have. */
+  const shared = async (ids: string[]) => {
+    const found: string[] = (await world.mg.query(`SELECT DISTINCT asset_id FROM asset_external_links WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND state = 'linked'`, [world.tenantId, ids])).map((row: any) => row.asset_id);
+    assert.equal(found.length, 1, 'one record for the two');
+    return found[0];
+  };
+  const create = async (...ids: string[]) => assert.equal((await controller.decideServers({ ids, decision: createHere(world) }, world.ctx)).updated, ids.length);
+  const both = async (name: string, more: Record<string, string>, other: string = name, otherMore = more) => {
+    await read(world, [host(name, [software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')], more, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' })], false);
+    await glpi([host(other, [software('Ubuntu', 'apache2', '2.2.1-1ubuntu1'), software('Ubuntu', 'openssl', '3.0.13-0ubuntu3.18')], otherMore, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' })]);
+    return [await idOf('file', name), await idOf('glpi', other)];
+  };
+
+  // Together, by serial number, full name or name: what is announced is what is done.
+  await application(world, 'Billing');
+  const cases: Array<[string, Record<string, string>, string, Record<string, string>]> = [
+    ['vannes-db', { serial: 'SN-77A1' }, 'other-name', { serial: 'sn-77a1' }],
+    ['arradon', { fqdn: 'arradon.example.test' }, 'Arradon.example.test', { fqdn: 'arradon.example.test' }],
+    ['elven', {}, 'ELVEN', {}],
+  ];
+  for (const [name, more, other, otherMore] of cases) {
+    const ids = await both(name, more, other, otherMore);
+    await create(...ids);
+    const preview = await controller.preview({ server_ids: ids }, world.ctx);
+    const before = await records();
+    assert.deepEqual([preview.servers.created, preview.servers.linked, preview.servers.asked], [1, 1, 0], name);
+    const joined = preview.servers.items.find(({ action }: any) => action === 'link')!;
+    assert.deepEqual([joined.asset, ids.includes(joined.same_as!.id)], [null, true]);
+    const report = await controller.apply({ server_ids: ids, digest: preview.digest }, world.ctx);
+    assert.ok(report.id);
+    assert.equal(await records(), before + 1, name);
+    const links = await linksOf(world, await shared(ids));
+    assert.equal(links.length, preview.links.created + preview.operating_systems.written, 'the links announced');
+    assert.equal(links.filter(({ technology: of }) => /Apache/.test(of)).length, 1, 'one source speaks for a software');
+    assert.equal(links.filter(({ os }) => os).length, 1);
+    assert.equal((await controller.apply({}, world.ctx)).id, null, 'nothing is left to write');
+  }
+
+  // One after the other, in both orders; and beside a record that came since the decision, by hand or from another tool.
+  for (const [name, first] of [['theix', 0], ['sarzeau', 1]] as const) {
+    const ids = await both(name, { serial: `SN-${name}-7` }, `${name}-2`);
+    await create(...ids);
+    await controller.apply({ server_ids: [ids[first]] }, world.ctx);
+    const preview = await controller.preview({ server_ids: [ids[1 - first]] }, world.ctx);
+    assert.deepEqual([preview.servers.created, preview.servers.linked, preview.servers.items[0].asset?.name], [0, 1, first === 0 ? name : `${name}-2`]);
+    const before = await records();
+    await controller.apply({ server_ids: [ids[1 - first]], digest: preview.digest }, world.ctx);
+    assert.equal(await records(), before);
+    await shared(ids);
+  }
+  const [late] = await both('baden', { serial: 'SN-BADEN-7' });
+  await create(late);
+  const byHand = await asset(world, 'baden-1', { serial: 'SN-BADEN-7' });
+  await controller.apply({ server_ids: [late] }, world.ctx);
+  assert.equal(await shared([late]), byHand);
+  const seen = await controller.serverDetail(late, world.ctx);
+  assert.deepEqual([seen.state, seen.reason, seen.decided_by], ['applied', 'serial', 'rule'], 'the rules gave it the record, not the person');
+
+  // An application both sources see there is assigned once.
+  const app = await application(world, 'Payroll');
+  const twice = [host('muzillac', [software('Contoso', 'Payroll', '4.1')], {})];
+  await read(world, twice, false);
+  await glpi(twice);
+  await controller.decideSoftware({ ids: [(await softwareNamed(world, 'Payroll')).id], decision: { action: 'link', target: { kind: 'application', id: app } } }, world.ctx);
+  const muzillac = [await idOf('file', 'muzillac'), await idOf('glpi', 'muzillac')];
+  await create(...muzillac);
+  const assigned = await controller.preview({ server_ids: muzillac }, world.ctx);
+  assert.equal(assigned.applications.assigned, 1);
+  await controller.apply({ server_ids: muzillac, digest: assigned.digest }, world.ctx);
+  assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM app_asset_assignments WHERE tenant_id = $1`, [world.tenantId]))[0].n, 1);
+
+  // In doubt nothing is created: the machine is a question again, for a person, with the record it may be.
+  const asked = async (which: string) => { const row = await controller.serverDetail(which, world.ctx); return [row.state, row.reason, row.for_person, row.candidates.length]; };
+  const [long, short] = await both('surzur.example.test', { fqdn: 'surzur.example.test' }, 'surzur', {});
+  await create(long, short);
+  const doubt = await controller.preview({ server_ids: [long, short] }, world.ctx);
+  assert.deepEqual([doubt.servers.created, doubt.servers.linked, doubt.servers.asked], [1, 0, 1]);
+  const waiting = doubt.waiting;
+  let before = await records();
+  await controller.apply({ server_ids: [long, short], digest: doubt.digest }, world.ctx);
+  assert.equal(await records(), before += 1);
+  const back = (await controller.serverDetail(long, world.ctx)).state === 'applied' ? short : long;
+  assert.deepEqual(await asked(back), ['to_decide', 'short_name', true, 1]);
+  assert.deepEqual((await controller.preview({}, world.ctx)).waiting, waiting, 'said before as after');
+  // A person who has seen that record and still wants another one gets it.
+  await create(back);
+  await controller.apply({ server_ids: [back] }, world.ctx);
+  assert.equal(await records(), before += 1);
+
+  // Two machines of one source for a record that came since: neither is sure.
+  await read(world, [host('damgan-a', [], { serial: 'SN-DAMGAN-7' }), host('damgan-b', [], { serial: 'SN-DAMGAN-7' })], false);
+  const twins = [await idOf('file', 'damgan-a'), await idOf('file', 'damgan-b')];
+  await create(...twins);
+  await asset(world, 'damgan', { serial: 'SN-DAMGAN-7' });
+  await controller.apply({ server_ids: twins }, world.ctx);
+  for (const twin of twins) assert.deepEqual(await asked(twin), ['to_decide', 'record_taken', true, 1]);
+  assert.equal(await records(), before + 1, 'the one written by hand');
+}
+
 /** An application: assigned to its only deployment, never named to a person who does not read it, never written by one who may not. */
 async function testApplications(world: World) {
   const { controller } = world.h;
@@ -348,7 +505,7 @@ async function testApplications(world: World) {
   const decided = async (ctx: typeof outsider) => (await controller.softwareDetail(row.id, {}, ctx)).history[0].after as any;
   assert.deepEqual([(await decided(world.ctx)).target.name, (await decided(outsider)).target], ['Orion ERP', { kind: 'application', withheld: true }]);
   const mute = await controller.apply({}, outsider);
-  assert.equal(mute.applications.assigned, 0);
+  assert.deepEqual([mute.applications.assigned, mute.applications.withheld], [0, 2], 'said, for somebody who may to apply them');
   const report = await apply(world);
   assert.equal(report.applications.assigned, 1);
   const assigned = await world.mg.query(`SELECT aa.asset_id, aa.role FROM app_asset_assignments aa WHERE aa.tenant_id = $1`, [world.tenantId]);
@@ -472,19 +629,22 @@ async function testTwoAtOnce(h: Harness) {
   assert.deepEqual(counts, { assets: 2, links: 3, technologies: 2 });
 }
 
-/** A refusal at the last server leaves nothing of the ones before it. */
+/** A failure at the last server, which no record refused, leaves nothing of the ones before it. */
 async function testNothingByHalves(h: Harness) {
   const who = await committed(h, async (world) => {
     await asset(world, 'guer-1');
     await read(world, [host('guer-1', [software('Ubuntu', 'mariadb-server', '1:10.11.14-0ubuntu0.24.04.1')]), host('guer-2', [software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')], { kind: 'QEMU' })]);
     await decideServer(world, 'guer-2', createHere(world));
-    // The location the person chose is deleted before the application.
-    await world.mg.query(`UPDATE assets SET location_id = NULL WHERE tenant_id = $1`, [world.tenantId]);
-    await world.mg.query(`DELETE FROM locations WHERE id = $1`, [world.locationId]);
   });
   const marks = () => inTenant(h, who, (ctx) => rowsOf({ mg: ctx.manager!, tenantId: who.tenantId } as World));
   const before = await marks();
-  await assert.rejects(inTenant(h, who, (ctx) => h.controller.apply({}, ctx)), (error: any) => error.getStatus() < 500 && error.getResponse().server === 'guer-2');
+  const assets = h.get('assets/services', 'AssetsService');
+  assets.create = async () => { throw new Error('The connection was lost.'); };
+  try {
+    await assert.rejects(inTenant(h, who, (ctx) => h.controller.apply({}, ctx)), /connection was lost/);
+  } finally {
+    delete assets.create;
+  }
   assert.deepEqual(await marks(), before);
 }
 
@@ -492,7 +652,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

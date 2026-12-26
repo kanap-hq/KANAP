@@ -1334,6 +1334,7 @@ export default function WeeklyReport() {
   return (
     <ReportLayout
       title={byPersonView ? t('reports.cards.byPerson.title') : t('reports.weekly.title')}
+      hint={t('reports.flow.scopeHint')}
       filters={(
         <>
           <DateEUField

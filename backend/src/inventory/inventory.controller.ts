@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { recordImport } from '../audit/import-events.interceptor';
 import { ImportRoute } from '../audit/security-events';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -12,11 +13,13 @@ import { languageOf } from '../common/csv-sheet';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { hasLevel } from '../common/relations/relations-access';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
+import { analyzeAfterLargeImport } from '../spend/budget-import-statistics';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
 import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
+import { INVENTORY_TABLES } from './inventory-statement';
 import type { InventoryOpts } from './inventory.types';
 
 /** Who asks, in their request's transaction. */
@@ -148,8 +151,13 @@ export class InventoryController {
     @Query('complete') complete: string | undefined,
     @Query('language') languageRaw: string | undefined,
     @Tenant() ctx: TenantRequest,
+    @Req() req?: Request,
   ) {
     const language = await languageOf(requireManager(ctx.manager), ctx.tenantId, ctx.userId || null, languageRaw);
-    return this.files.import({ file, dryRun: String(dryRun ?? 'true').toLowerCase() !== 'false', complete: String(complete ?? 'false').toLowerCase() === 'true', language }, optsOf(ctx));
+    const result = await this.files.import({ file, dryRun: String(dryRun ?? 'true').toLowerCase() !== 'false', complete: String(complete ?? 'false').toLowerCase() === 'true', language }, optsOf(ctx));
+    // Its import row first: after a large file, the statistics of the lists are read again, which commits the request.
+    await recordImport(req, result);
+    await analyzeAfterLargeImport(req, INVENTORY_TABLES, result);
+    return result;
   }
 }

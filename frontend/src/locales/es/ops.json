@@ -1431,7 +1431,7 @@
       "metrics": "Métricas",
       "startYear": "Año de inicio",
       "endYear": "Año de fin",
-      "topCount": "Cantidad top",
+      "topCount": "Líneas mostradas",
       "chartType": "Tipo de gráfico",
       "pieChart": "Gráfico circular",
       "horizontalBarChart": "Gráfico de barras horizontal",
@@ -1465,7 +1465,7 @@
       "fteItemsAll": "Todas las líneas",
       "fteItemsWith": "Líneas con ETC",
       "dimension": "Dimensión",
-      "analyticsAll": "Todos",
+      "analyticsAll": "Todos los valores",
       "analyticsNone": "Sin valor",
       "analyticsMissing": "No se pudo aplicar el filtro analítico. Quítelo o vuelva a intentarlo.",
       "clearAnalytics": "Quitar el filtro"

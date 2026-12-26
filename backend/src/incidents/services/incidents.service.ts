@@ -12,6 +12,7 @@ import {
   incidentDaySql,
 } from '../incident-sql';
 import { AuditService } from '../../audit/audit.service';
+import { assertDateOrder, INCIDENT_DATES } from '../../common/date-order';
 import { ItemNumberService } from '../../common/item-number.service';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
 import { bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
@@ -847,6 +848,7 @@ export class IncidentsService extends IncidentsBaseService {
       updated_at: now,
     });
     this.applyStatusTimestamps(incident, now);
+    assertDateOrder(INCIDENT_DATES, incident);
     const saved = await repo.save(incident);
 
     // Same transaction as the insert: the review document exists before anything can
@@ -904,6 +906,7 @@ export class IncidentsService extends IncidentsBaseService {
     const now = new Date();
     incident.updated_by = userId;
     this.applyStatusTimestamps(incident, now);
+    assertDateOrder(INCIDENT_DATES, incident, before);
 
     // The review document is titled `INC-N - <title> - Incident review`: a rename
     // has to follow. Done before the status is persisted, so that closing and

@@ -28,6 +28,7 @@ Schémas typiques :
 - Utilisez la bibliothèque **Documents managés** pour les documents qui proviennent d'un autre espace de travail et restent en partie contrôlés depuis là.
 
 Conséquences du choix de bibliothèque :
+- Connaissances s'ouvre sur **Toutes les bibliothèques**.
 - La bibliothèque ou le dossier choisi dans l'arbre de gauche détermine quels documents vous voyez et où les nouveaux documents sont créés.
 - Dans une bibliothèque normale, les documents se comportent comme des articles de connaissances standard.
 - Dans **Modèles**, les documents publiés deviennent des points de départ réutilisables pour de nouveaux articles et sont regroupés par type de document dans le sélecteur de modèles.

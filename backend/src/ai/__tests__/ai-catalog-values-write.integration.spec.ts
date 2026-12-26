@@ -275,6 +275,12 @@ async function testOperatingSystemNumber(harness: Harness) {
     await approve(harness, ctx, alone);
     assert.equal((await snapshot()).operating_system_installed_version, '12.9');
 
+    // A number of another version is said on the card, and written when the person approves.
+    const other = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system_installed_version: '11.4' } });
+    assert.match(String(other.changes.exact_version_warning?.to), /11\.4 .*12 \(Bookworm\)/);
+    const together = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system: 'Debian 11', operating_system_installed_version: '11.4' } });
+    assert.ok(!together.changes.exact_version_warning);
+
     // The same system again keeps the number; another version clears it, and the card says so.
     const same = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system: 'debian 12', name: 'srv-os-renamed' } });
     assert.deepEqual(Object.keys(same.changes), ['name']);

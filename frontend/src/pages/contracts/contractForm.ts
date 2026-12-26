@@ -1,3 +1,4 @@
+import { marksOf, readTypedNumber } from '../../i18n/typedNumber';
 import type { StatusValue } from '../../constants/status';
 import type { CompanyOption } from '../../components/fields/CompanySelect';
 import type { SupplierOption } from '../../components/fields/SupplierSelect';
@@ -78,24 +79,13 @@ export function parseMonths(text: string): number | null {
 }
 
 /**
- * An amount typed in a field, with at most two decimals: spaces and thousands separators are
- * dropped, the last `.` or `,` is the decimal mark. Null when it is not an amount.
+ * An amount of 0 or more typed in a field, with at most two decimals, read with the marks of the
+ * language (`readTypedNumber`). Null when it is not an amount.
  */
-export function parseAmount(text: string): number | null {
-  const compact = text.replace(/[\s  ']/g, '');
-  if (!compact) return null;
-  const lastMark = Math.max(compact.lastIndexOf('.'), compact.lastIndexOf(','));
-  let normalized = compact;
-  if (lastMark >= 0) {
-    const decimals = compact.slice(lastMark + 1);
-    const whole = compact.slice(0, lastMark).replace(/[.,]/g, '');
-    // `1,000` or `1.000` with three digits after the only mark is a thousands separator.
-    const onlyMark = compact.indexOf('.') === compact.lastIndexOf('.') && compact.indexOf(',') === compact.lastIndexOf(',')
-      && (compact.indexOf('.') < 0 || compact.indexOf(',') < 0);
-    normalized = onlyMark && decimals.length === 3 ? `${whole}${decimals}` : `${whole}.${decimals}`;
-  }
-  if (!/^\d+(\.\d{0,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100) / 100;
+export function parseAmount(text: string, locale: string): number | null {
+  const typed = readTypedNumber(text, marksOf(locale), 2);
+  if (typed.kind !== 'number' || !/^\d+(\.\d{0,2})?$/.test(typed.value)) return null;
+  return Math.round(Number(typed.value) * 100) / 100;
 }
 
 export function formatAmount(value: number | string | null | undefined, locale: string): string {

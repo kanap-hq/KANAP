@@ -52,7 +52,7 @@ The project list is designed to answer two questions quickly: "what should I car
 | **Stream** | Portfolio stream |
 | **Company** | Company classification |
 | **Start** | Planned start date |
-| **End** | Planned end date |
+| **End** | Planned end date. It cannot come before the start, for the project as for each of its phases |
 | **Created** | Creation date |
 
 **Additional columns** (hidden by default):

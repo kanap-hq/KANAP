@@ -4,8 +4,9 @@ import type { EntityManager } from 'typeorm';
 import { writeAuditLog } from '../audit/audit.service';
 import { InventoryNamesService } from './inventory-names.service';
 import {
-  boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
+  boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
+import { withoutNestedLoops } from './inventory-statement';
 import { recognizeServer, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
@@ -42,6 +43,17 @@ export type Proposal = {
   for_person?: true;
   missing_since?: string;
 };
+
+/** What the history of a machine keeps of it, before and after a decision. */
+export const auditedServer = ({ name, state, asset_id, proposal: { asset, by, note } }: { name: string; state: string; asset_id: string | null; proposal: Proposal }) => ({
+  name, state: state === 'applied' ? 'ready' : state, decision_maker: by, decision_note: note ?? null, asset_id, kind: asset?.kind ?? null, environment: asset?.environment ?? null, location_id: asset?.location_id ?? null,
+});
+
+/** A software in the audit log: the record it becomes by its id, a product nobody has a record of yet by its name. */
+export const auditedSoftware = ({ name, publisher, state, target, decided_as, decision_note }: { name: string; publisher: string | null; state: string; target: SoftwareTarget | null; decided_as: string | null; decision_note: string | null }) => ({
+  name, publisher, state: state === 'applied' ? 'ready' : state, decision_maker: decided_as ?? 'rule', decision_note,
+  technology_id: target?.kind === 'technology' ? target.id : null, application_id: target?.kind === 'application' ? target.id : null, product: target && 'name' in target ? target.name : null,
+});
 
 const HOSTS_PER_BATCH = 100;
 
@@ -115,7 +127,7 @@ export class InventoryReadingService {
     const hostIds = await this.storeHosts(mg, tenantId, source, wanted, counts);
 
     const stored: StoredInstallation[] = await mg.query(
-      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
+      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_to IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
          FROM inventory_installations WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
       [tenantId, Array.from(hostIds.values())],
     );
@@ -168,12 +180,13 @@ export class InventoryReadingService {
       );
     }
     if (changed.length > 0) {
-      // An application carries no version of its own on a server: nothing to write again for it.
-      await mg.query(
+      // Nothing to write again when the link is another's, nor for an application, which has no version of its own on a server.
+      await withoutNestedLoops(mg,
         `UPDATE inventory_installations i SET version = c.version, missing_since = NULL,
-                applied_version = CASE WHEN i.assignment_id IS NOT NULL THEN c.version ELSE i.applied_version END
+                applied_version = CASE WHEN i.assignment_id IS NOT NULL OR (i.link_id IS NOT NULL AND NOT EXISTS (
+                  SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref = $4)) THEN c.version ELSE i.applied_version END
            FROM unnest($2::uuid[], $3::text[]) AS c(id, version) WHERE i.tenant_id = $1 AND i.id = c.id`,
-        [tenantId, changed.map((row) => row.id), changed.map((row) => row.version)],
+        [tenantId, changed.map((row) => row.id), changed.map((row) => row.version), source],
       );
     }
     if (back.length > 0) await mg.query(`UPDATE inventory_installations SET missing_since = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, back]);
@@ -197,7 +210,7 @@ export class InventoryReadingService {
     const { manager: mg, tenantId } = opts;
     await lockInventory(mg, tenantId);
     // The batches count the software each one lists: here, all of the reading's, once.
-    const [{ software }]: Array<{ software: number }> = await mg.query(
+    const [{ software }] = await withoutNestedLoops<Array<{ software: number }>>(mg,
       `SELECT count(DISTINCT i.software_id)::int AS software FROM inventory_installations i
          JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.source = $2 AND h.external_type = $3 AND h.external_id = ANY($4::text[])
         WHERE i.tenant_id = $1 AND i.missing_since IS NULL`,
@@ -228,7 +241,10 @@ export class InventoryReadingService {
            FROM jsonb_to_recordset($2::jsonb) AS i(key text, publisher text, name text, package_format text, component text)`,
         [tenantId, JSON.stringify(added)],
       );
-      rows = [...rows, ...(await read()).filter((row) => !known.has(row.software_key))];
+      const news = (await read()).filter((row) => !known.has(row.software_key));
+      rows = [...rows, ...news];
+      // Recognised at once: a reading that stops half way leaves no question the rules answer.
+      await this.recognizeAgain(mg, tenantId, news.map(({ id }) => id));
     }
     // A program for a machine at least: the mark never comes back, or two machines would write it in turn.
     const programs = new Set(identities.filter((item) => !item.component).map((item) => item.key));
@@ -269,6 +285,8 @@ export class InventoryReadingService {
         const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted' || (!!row && row.proposal.by !== 'rule');
         const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row) }, candidates: found.candidates, asset_id: null };
         if (lost) Object.assign(reading, { state: 'ambiguous', proposal: { by: 'rule', reason: 'asset_deleted', ...leftToPerson(row) } });
+        // The record refused what was asked for it: the question and its reason stay, unless the rules now find the record.
+        else if (row?.proposal.reason === 'refused' && found.state !== 'ready') Object.assign(reading, { state: 'ambiguous', proposal: withoutMissing(row.proposal) });
         readings.set(externalId, reading);
         claim(found.assetId, externalId);
       }
@@ -332,12 +350,19 @@ export class InventoryReadingService {
     );
   }
 
-  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it. */
+  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it, or something was written for it once. */
   private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
     const kept = new Set(read);
     const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !kept.has(row.external_id));
-    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && (row.asset_id || row.proposal.by === 'person')).map((row) => row.id);
-    const left = absent.filter((row) => !row.asset_id && row.proposal.by !== 'person').map((row) => row.id);
+    const written: Array<{ id: string }> = absent.length === 0 ? [] : await mg.query(
+      `SELECT id FROM asset_external_links h WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.host_id = h.id AND i.applied_to IS NOT NULL))`,
+      [tenantId, absent.map(({ id }) => id)],
+    );
+    const known = new Set(written.map(({ id }) => id));
+    const stays = (row: StoredHost) => !!row.asset_id || row.proposal.by === 'person' || known.has(row.id);
+    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && stays(row)).map((row) => row.id);
+    const left = absent.filter((row) => !stays(row)).map((row) => row.id);
     if (signalled.length > 0) {
       await mg.query(
         `UPDATE asset_external_links SET state = 'missing', proposal = proposal || jsonb_build_object('missing_since', now()), updated_at = now()
@@ -355,9 +380,9 @@ export class InventoryReadingService {
    * target deleted since is a question again, until a person answers it.
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
-    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; lost: boolean }> = await mg.query(
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
       `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target,
-              ((target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted') IS TRUE AS lost
+              CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
           AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
@@ -369,7 +394,8 @@ export class InventoryReadingService {
     const names = await this.names.load(mg, tenantId, rows);
     const changed = rows.flatMap((row) => {
       const found = recognize(row, names);
-      const next = row.lost ? { ...found, state: 'to_decide' as const, reason: 'target_deleted' as const, target: null } : found;
+      // What was deleted, or refused by its record, is a person's to say, whatever the rules find.
+      const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
       return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) }];

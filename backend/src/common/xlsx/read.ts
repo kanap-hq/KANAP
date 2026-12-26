@@ -27,6 +27,9 @@ export type XlsxReadCell =
   | { kind: 'date'; iso: string; time?: string }
   | { kind: 'empty' };
 
+/** Takes a row that holds a value, and its number in the sheet. */
+export type XlsxRowTaker = (cells: readonly XlsxReadCell[], rowNumber: number) => void;
+
 export interface XlsxGrid {
   /** Name of the sheet read: the first worksheet in workbook order. */
   sheetName: string;
@@ -191,14 +194,17 @@ export function readXlsxGrid(buffer: Buffer, limits: Partial<XlsxReadLimits> = {
  * limits and the same refusals, without holding the 200 MB part in memory. The small parts (workbook,
  * relationships, styles, shared strings) are still read whole. The imports use it; the synchronous
  * reader stays for callers that already hold the file and for the specs that compare both.
+ *
+ * With `onRow`, each row that holds a value is handed over as it is read, with its number, and the grid
+ * comes back without rows: nothing holds them all. It must not throw: that would read as a damaged file.
  */
-export async function readXlsxGridAsync(buffer: Buffer, limits: Partial<XlsxReadLimits> = {}): Promise<XlsxGrid> {
+export async function readXlsxGridAsync(buffer: Buffer, limits: Partial<XlsxReadLimits> = {}, onRow?: XlsxRowTaker): Promise<XlsxGrid> {
   const effective: XlsxReadLimits = { ...XLSX_READ_LIMITS, ...limits };
   if (hasOldExcelSignature(buffer)) throw new XlsxReadError('XLSX_OLD_FORMAT', XLSX_OLD_FORMAT_MESSAGE);
   if (!hasZipSignature(buffer)) throw new XlsxReadError('XLSX_NOT_WORKBOOK', NOT_WORKBOOK_MESSAGE);
   if (buffer.length > effective.maxArchiveBytes) throw tooLarge('maxArchiveBytes', effective);
   try {
-    return await readWorkbookAsync(buffer, effective);
+    return await readWorkbookAsync(buffer, effective, onRow);
   } catch (error) {
     if (error instanceof XlsxReadError) throw error;
     // adm-zip on a damaged archive, a bad checksum, an encrypted entry, an inflater error: the file
@@ -746,7 +752,7 @@ interface SheetContext extends CellStyles {
 }
 
 /** The handlers that build the grid of a worksheet, and the grid once the part has been parsed. */
-function sheetHandlers(context: SheetContext): { handlers: TagHandlers; rows: () => XlsxReadCell[][] } {
+function sheetHandlers(context: SheetContext, onRow?: XlsxRowTaker): { handlers: TagHandlers; rows: () => XlsxReadCell[][] } {
   const { sharedStrings, dateStyles, quotePrefixed, date1904, limits } = context;
   const rows: XlsxReadCell[][] = [];
   const valueText = new TextBuffer(limits);
@@ -778,9 +784,11 @@ function sheetHandlers(context: SheetContext): { handlers: TagHandlers; rows: ()
     if (!target) {
       valueRows += 1;
       if (valueRows > limits.maxValueRows) throw tooLarge('maxValueRows', limits);
-      while (rows.length < rowNumber - 1) rows.push([]);
       target = [];
-      rows.push(target);
+      if (!onRow) {
+        while (rows.length < rowNumber - 1) rows.push([]);
+        rows.push(target);
+      }
       row = target;
     }
     gridCells += cellColumn - target.length;
@@ -904,6 +912,11 @@ function sheetHandlers(context: SheetContext): { handlers: TagHandlers; rows: ()
         return;
       }
       if (!inSheetData) return;
+      if (name === 'row' && onRow && row) {
+        onRow(row, rowNumber);
+        row = null;
+        return;
+      }
       if (name === 'c' && inCell) {
         inCell = false;
         inValue = false;
@@ -1003,7 +1016,7 @@ function readWorkbook(buffer: Buffer, limits: XlsxReadLimits): XlsxGrid {
  * A process has two places at most, because the stream returns before the caller has used its grid:
  * without them, N parallel imports would hold N grids (about 200 MB each at the import row cap).
  */
-async function readWorkbookAsync(buffer: Buffer, limits: XlsxReadLimits): Promise<XlsxGrid> {
+async function readWorkbookAsync(buffer: Buffer, limits: XlsxReadLimits, onRow?: XlsxRowTaker): Promise<XlsxGrid> {
   await workbookReadSlots.acquire();
   XLSX_READ_ACTIVITY.active += 1;
   XLSX_READ_ACTIVITY.peak = Math.max(XLSX_READ_ACTIVITY.peak, XLSX_READ_ACTIVITY.active);
@@ -1017,7 +1030,7 @@ async function readWorkbookAsync(buffer: Buffer, limits: XlsxReadLimits): Promis
       ...styles,
       date1904: parts.workbook.date1904,
       limits,
-    });
+    }, onRow);
     await streamPart(archive, parts.sheetEntry, sheet.handlers, limits);
     return { sheetName: parts.sheetName, sheetCount: parts.workbook.sheets.length, rows: sheet.rows() };
   } finally {

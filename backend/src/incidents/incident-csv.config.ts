@@ -1,3 +1,4 @@
+import { INCIDENT_DATES, refuseWrongDateOrder } from '../common/date-order';
 import {
   CsvEntityConfig,
   CsvExportContext,
@@ -746,6 +747,7 @@ export const incidentCsvConfig: CsvEntityConfig = {
     // The comparison swallows an unknown category, and the commit throw does not run on the check.
     // The row error is what the person reads, on the check and on the load.
     await refuseUnknownCategories(rows, context);
+    refuseWrongDateOrder(INCIDENT_DATES, rows, context.params.operation);
     const viewer = importViewer(context);
     for (const row of rows) {
       // A matched row an insert-only import skips is not checked.

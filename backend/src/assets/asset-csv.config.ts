@@ -21,7 +21,7 @@ import { AuditService } from '../audit/audit.service';
 import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService, type OperatingSystemPreview } from '../technologies/operating-system.service';
-import { INSTALLED_VERSION_MAX, installedVersionOf, operatingSystemNumbersOf } from '../technologies/installed-version';
+import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, operatingSystemNumbersOf, type VersionPrefixes } from '../technologies/installed-version';
 import { hasLevel } from '../common/relations/relations-access';
 import { accentFreeKey, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
@@ -509,14 +509,22 @@ function installedVersionCell(row: ImportRow): string | null {
 
 /**
  * The exact number of the operating system, at the check as at the load. Row errors: a number too
- * long, or on a server that has no operating system, neither stored nor in the row.
+ * long, or on a server that has no operating system, neither stored nor in the row. Said, and written:
+ * a new number that reads as one of another version than the system's.
  */
 async function checkInstalledVersions(rows: ImportRow[], context: CsvImportContext): Promise<void> {
   const naming = rows.filter((row) => isWritten(row, context) && installedVersionCell(row) !== null);
   if (naming.length === 0) return;
-  const stored = await operatingSystemWriter(context).labelsOf(
-    context.manager, context.tenantId, naming.flatMap((row) => (row.existingEntity?.id ? [String(row.existingEntity.id)] : [])),
-  );
+  const os = operatingSystemWriter(context);
+  const ids = naming.flatMap((row) => (row.existingEntity?.id ? [String(row.existingEntity.id)] : []));
+  const stored = await os.labelsOf(context.manager, context.tenantId, ids);
+  const numbers = await operatingSystemNumbersOf(context.manager, context.tenantId, ids);
+  const versions = new Map<string, VersionPrefixes | null>();
+  const versionOf = async (label: string, exactVersion: boolean) => {
+    const key = `${exactVersion}|${label.toLowerCase()}`;
+    if (!versions.has(key)) versions.set(key, await os.versionFound(context.manager, context.tenantId, label, { exactVersion }));
+    return versions.get(key) ?? null;
+  };
   for (const row of naming) {
     const column = 'operating_system_installed_version';
     if (installedVersionCell(row)!.length > INSTALLED_VERSION_MAX) {
@@ -527,8 +535,21 @@ async function checkInstalledVersions(rows: ImportRow[], context: CsvImportConte
       continue;
     }
     const system = importCell(row.raw, 'operating_system');
-    const kept = system.kind === 'blank' && stored.has(String(row.existingEntity?.id ?? ''));
-    if (system.kind === 'value' || kept) continue;
+    const id = String(row.existingEntity?.id ?? '');
+    const kept = system.kind === 'blank' ? stored.get(id) : undefined;
+    if (system.kind === 'value' || kept) {
+      const number = installedVersionOf(installedVersionCell(row))!;
+      if (number === numbers.get(id)) continue;
+      const label = kept ?? String(row.parsed.operating_system ?? '').trim().replace(/\s+/g, ' ');
+      const version = await versionOf(label, !!kept || !!undoneMatch(context.params.unmatched, 'operating_system', label));
+      if (version && ofAnotherVersion(number, version)) {
+        row.warnings.push({
+          row: row.rowNumber, column, code: 'CSV_EXACT_VERSION_OF_ANOTHER',
+          message: `"${number}" does not look like a number of version ${version.label}. It is saved as written.`, params: { value: number, version: version.label },
+        });
+      }
+      continue;
+    }
     row.errors.push({
       row: row.rowNumber, column, code: 'CSV_EXACT_VERSION_WITHOUT_SYSTEM',
       message: 'The exact version of the operating system needs an operating system.',

@@ -19,8 +19,8 @@ const DATED_TABLES = ['technologies', 'technology_vulnerabilities'] as const;
  * `technologies.vulnerability_alerts_chosen`: a person set the alerts of this technology. An operating
  * system starts out of the alerts, and that default gives way once the exact version of a server is
  * known; a "no" that a person chose never does, and the same `false` says both. The value of the
- * technologies already there is read from their history: an `update` of `audit_log` whose alert setting
- * differs before and after, unless the same write attached the technology to the catalog (its default).
+ * technologies already there is read from their history: the last `update` of `audit_log` whose alert
+ * setting differs before and after, unless that write attached the technology to the catalog (its default).
  * The audit log is read tenant by tenant, under its own row level security, and nothing is dated: the
  * date trigger compares the column afterwards only.
  *
@@ -61,7 +61,7 @@ export class InstalledVersions1856840000000 implements MigrationInterface {
     }
   }
 
-  /** The technologies whose alert setting a person changed, tenant by tenant. */
+  /** The technologies whose alert setting a person changed last, tenant by tenant. */
   private async readChoices(runner: QueryRunner): Promise<void> {
     const [{ found }]: Array<{ found: string | null }> = await runner.query(`SELECT current_setting('app.current_tenant', true) AS found`);
     const tenants: Array<{ id: string }> = await runner.query('SELECT id FROM tenants ORDER BY created_at, id');
@@ -72,12 +72,12 @@ export class InstalledVersions1856840000000 implements MigrationInterface {
         `WITH changed AS (
            UPDATE technologies t SET vulnerability_alerts_chosen = true
             WHERE t.tenant_id = $1 AND NOT t.vulnerability_alerts_chosen
-              AND EXISTS (
-                SELECT 1 FROM audit_log a
+              AND (
+                SELECT a.before_json->>'catalog_key' IS NOT DISTINCT FROM a.after_json->>'catalog_key' FROM audit_log a
                  WHERE a.tenant_id = $1 AND a.record_id = t.id AND a.table_name = 'technologies' AND a.action = 'update'
                    AND a.before_json ? 'vulnerability_alerts' AND a.after_json ? 'vulnerability_alerts'
                    AND a.before_json->>'vulnerability_alerts' IS DISTINCT FROM a.after_json->>'vulnerability_alerts'
-                   AND a.before_json->>'catalog_key' IS NOT DISTINCT FROM a.after_json->>'catalog_key')
+                 ORDER BY a.created_at DESC, a.id DESC LIMIT 1)
            RETURNING 1)
          SELECT count(*)::int AS count FROM changed`,
         [tenant.id],

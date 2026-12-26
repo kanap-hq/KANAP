@@ -21276,6 +21276,11 @@
           "vendor": "Fortinet",
           "product": "FortiOS",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Fortinet FortiOS",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/fortios",
@@ -26157,7 +26162,9 @@
           "key": "2025",
           "label": "2025",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "10.0.26100"
+          ],
           "release_date": "2024-11-01",
           "standard_support_end": "2029-11-13",
           "extended_support_end": "2034-11-14"
@@ -26166,7 +26173,9 @@
           "key": "2022",
           "label": "2022",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "10.0.20348"
+          ],
           "release_date": "2021-08-18",
           "standard_support_end": "2026-10-13",
           "extended_support_end": "2031-10-14"
@@ -26175,7 +26184,9 @@
           "key": "2019",
           "label": "2019",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "10.0.17763"
+          ],
           "release_date": "2018-11-13",
           "standard_support_end": "2024-01-09",
           "extended_support_end": "2029-01-09"
@@ -26184,7 +26195,9 @@
           "key": "2016",
           "label": "2016",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "10.0.14393"
+          ],
           "release_date": "2016-10-15",
           "standard_support_end": "2022-01-11",
           "extended_support_end": "2027-01-12"
@@ -26193,7 +26206,9 @@
           "key": "2012-r2",
           "label": "2012 R2",
           "cpe_version": "2012",
-          "build_prefixes": [],
+          "build_prefixes": [
+            "6.3"
+          ],
           "release_date": "2013-11-25",
           "standard_support_end": "2018-10-09",
           "extended_support_end": "2023-10-10"
@@ -26202,7 +26217,9 @@
           "key": "2012",
           "label": "2012",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "6.2"
+          ],
           "release_date": "2012-10-30",
           "standard_support_end": "2018-10-09",
           "extended_support_end": "2023-10-10"
@@ -26211,7 +26228,9 @@
           "key": "2008-r2-sp1",
           "label": "2008 R2",
           "cpe_version": "2008",
-          "build_prefixes": [],
+          "build_prefixes": [
+            "6.1"
+          ],
           "release_date": "2011-02-22",
           "standard_support_end": "2015-01-13",
           "extended_support_end": "2020-01-14"
@@ -26220,7 +26239,9 @@
           "key": "2008-sp2",
           "label": "2008",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "6.0"
+          ],
           "release_date": "2009-04-29",
           "standard_support_end": "2015-01-13",
           "extended_support_end": "2020-01-14"
@@ -26229,7 +26250,9 @@
           "key": "2003-sp2",
           "label": "2003",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "5.2"
+          ],
           "release_date": "2007-03-13",
           "standard_support_end": "2010-07-13",
           "extended_support_end": "2015-07-14"
@@ -26238,7 +26261,9 @@
           "key": "2000",
           "label": "2000",
           "cpe_version": null,
-          "build_prefixes": [],
+          "build_prefixes": [
+            "5.0"
+          ],
           "release_date": "2000-02-17",
           "standard_support_end": "2005-06-30",
           "extended_support_end": "2010-07-13"

@@ -293,6 +293,7 @@
       "technology_support_contacts": "Contacts de support",
       "technology_web_links": "Liens web",
       "technology_vulnerability_alerts": "Alertes de vulnérabilité",
+      "end_of_support_actions": "Traitement d'une fin de support",
       "turnover": "Chiffre d'affaires",
       "typical_data": "Données typiques",
       "users_year": "Année des utilisateurs",
@@ -490,6 +491,8 @@
     "remaining_other": "{{count}} messages restants ce mois-ci"
   },
   "workspace": {
+    "showConversations": "Afficher les conversations",
+    "hideConversations": "Masquer les conversations",
     "empty": {
       "subtitle": "Posez n'importe quelle question sur vos tâches, projets, actifs ou documents.",
       "suggestionsTitle": "Pour démarrer",
