@@ -188,7 +188,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };

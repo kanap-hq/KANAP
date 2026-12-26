@@ -69,7 +69,7 @@ export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: Inve
     ...last.notices.map(({ code, count }) => t(`${K}glpi.notices.${code}`, { count: count ?? 0 })),
   ];
   return (
-    <Box role="status" sx={{ mt: -1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+    <Box role="status" sx={{ mt: -1.5, mb: read ? 0 : 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
       {lines.filter(Boolean).map((line) => <div key={String(line)}>{line}</div>)}
     </Box>
   );

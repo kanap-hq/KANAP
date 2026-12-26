@@ -1238,6 +1238,8 @@
       "implementation": "Connector",
       "provider_key": "Connected system",
       "auto_sync": "Automatic synchronisation",
+      "glpi_inventory_auto_sync": "GLPI inventory updated automatically",
+      "glpi_inventory_enabled": "GLPI inventory read",
       "default_environment": "Environment for new assets",
       "insecure_tls": "Ignore certificate errors",
       "request_timeout_seconds": "Request timeout (seconds)",
