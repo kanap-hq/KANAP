@@ -10,7 +10,7 @@ import { assetInServiceSql, inServiceSql } from '../../technologies/technology-r
 import { VulnerabilityMatchService, type RaisedCve } from '../vulnerability-match.service';
 import type { PackageAdvisories, PackageFix } from './advisory-collector';
 import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, publishedReadings, type LinuxEstate, type LinuxFeedRuntime, type LinuxFeedSummary } from './linux-advisories-feed.service';
-import { debKernelKey, linuxReleaseOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, lacksAdvisories, linuxReleaseOf, type LinuxRelease } from './linux-releases';
 import { WRITE_PACKAGE_COUNTS } from '../vulnerability-reach-counts';
 import type { IndexedSource } from './package-index';
 import { ReleaseJudge, tellsKernel, type InstalledPackage, type PackageVerdict } from './package-judge';
@@ -29,6 +29,8 @@ import type { PackageFamily } from './package-version-order';
  */
 export type PackageCheck = {
   state: 'examined' | 'partial' | 'not_examined' | 'not_read' | 'failed';
+  /** Not examined, although advisories exist: the ones Kadratis can read lack updates the distribution published. */
+  reason?: 'incomplete_advisories';
   /** Null: the list of components of a container does not name its system. */
   release: string | null;
   packages: number;
@@ -238,7 +240,7 @@ export class LinuxPackagesService {
     const hosts = pass.servers ? await this.hosts(mg, tenantId) : [];
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
     const said = (one: Host | Container, state: PackageCheck['state']) => checks.set(one.id, {
-      links: [], check: { state, release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
+      links: [], check: { state, ...(state === 'not_examined' && lacksAdvisories(one.label) ? { reason: 'incomplete_advisories' as const } : {}), release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
     });
     const byRelease = new Map<LinuxRelease, Carriers>();
     let waiting = false;

@@ -461,6 +461,12 @@ async function testWhatIsNotExamined(world: World) {
   const rocky = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
   assert.deepEqual([rocky.release, rocky.unfixed], ['Rocky Linux 9', null]);
   assert.deepEqual(await s.updates.packageCheck(s.servers[1], s.opts), rocky);
+
+  // SUSE 16: its advisories exist, and lack updates. The record and the assistant say it is why.
+  await read(world, [host('SRV-1', LIST, {}, NOBLE), host('SRV-2', LIST, {}, { name: 'SUSE Linux Enterprise Server 16.0', version: '16.0', build: null })]);
+  await s.packages.judge(world.mg, world.tenantId);
+  const sixteen = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
+  assert.deepEqual([rocky.reason, sixteen.state, sixteen.reason, sixteen.release], [undefined, 'not_examined', 'incomplete_advisories', 'SUSE Linux Enterprise Server 16']);
 }
 
 async function testTwoWorkspaces(world: World) {
