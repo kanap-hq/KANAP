@@ -72,7 +72,7 @@ Eine Version außerhalb der Warnungen wird weiter mit den Schwachstellen abgegli
 
 Standardmäßig zählen die Schwachstellen eines Betriebssystems für die Server, deren genaue Version bekannt ist, und nur für diese. Für sie gehen auch E-Mails hinaus:
 
-- **Welche Nummern**: Die genaue Version braucht mindestens drei Zahlen, etwa `10.0.17763.5329`, und muss sich mit den Angaben der Quellen vergleichen lassen. Das ist bei Windows Server der Fall. Linux-Distributionen, IBM AIX, IBM i und Oracle Solaris bleiben außerhalb der Warnungen.
+- **Welche Nummern**: Die genaue Version muss vollständig genug sein, um die installierten Korrekturen zu erkennen, und sich mit den Angaben der Quellen vergleichen lassen. Das ist bei Windows Server mit vier Zahlen der Fall: `10.0.17763.5329` nennt das installierte Update, während `10.0.17763` auf jedem Windows Server 2019 gleich ist. Andere Systeme brauchen drei Zahlen. Linux-Distributionen, IBM AIX, IBM i und Oracle Solaris bleiben außerhalb der Warnungen.
 - **Keine E-Mail für die Vergangenheit**: Kommt ein Server in die Warnungen, erscheinen die bereits auf ihm gefundenen Schwachstellen auf dieser Seite und werden nicht gemeldet.
 - **Ihre Wahl geht vor**: Ein Betriebssystem oder eine Version, die jemand ausgeschlossen hat, bleibt außerhalb der Warnungen, mit oder ohne genaue Version. Was jemand aufgenommen hat, zählt für alle seine Server.
 

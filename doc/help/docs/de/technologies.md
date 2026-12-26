@@ -248,7 +248,7 @@ Eine Anwendung erscheint auf zwei Wegen:
 - **Gehostet**: Eine ihrer Bereitstellungen läuft auf einem Server, der die Technologie trägt. Kadratis leitet die Zeile aus den Servern ab; ändern Sie den Server oder die Bereitstellung, um sie zu ändern.
 - **Deklariert**: Die Anwendung hängt von der Technologie ab, ohne neben ihr zu laufen, zum Beispiel eine Anwendung, deren Benutzer sich über Entra ID anmelden. Ändern Sie die Version direkt oder entfernen Sie die Deklaration. Das Entfernen zieht alle deklarierten Versionen dieser Anwendung zurück.
 
-**Hinzufügen** (`infrastructure:member`) öffnet eine Suche, in der Sie mehrere Anwendungen ankreuzen können, und fragt dann nach ihrer Version: Wählen Sie eine aus, geben Sie eine neue ein oder wählen Sie **Version unbekannt**. Alle werden mit dieser Version deklariert, und mit derselben genauen Version, wenn Sie eine eingeben. Klicken Sie auf die Version einer deklarierten Zeile, um sie zu ändern. Deaktivierte Anwendungen und Bereitstellungen zählen nicht.
+**Hinzufügen** (`infrastructure:member`) öffnet eine Suche, in der Sie mehrere Anwendungen ankreuzen können, und fragt dann nach ihrer Version: Wählen Sie eine aus, geben Sie eine neue ein oder wählen Sie **Version unbekannt**. Alle werden mit dieser Version deklariert, und mit derselben genauen Version, wenn Sie eine eingeben. Eine Anwendung, die bereits mit dieser Version deklariert ist, übernimmt die eingegebene genaue Version. Klicken Sie auf die Version einer deklarierten Zeile, um sie zu ändern. Deaktivierte Anwendungen und Bereitstellungen zählen nicht.
 
 **Exportieren** lädt die Zeilen als CSV- oder Excel-Datei herunter, in der Sprache Ihres Bildschirms.
 
@@ -334,7 +334,9 @@ Eine Version wie 13.2 benennt einen Zweig, und Korrekturen erscheinen unter eine
 - **Per Datei**: Verwenden Sie die Spalte `installed_version` der [Verknüpfungsdateien](#verknupfungen-importieren-und-exportieren). Für das Betriebssystem eines Servers hat die [Asset-Datei](assets.md#csv-importexport) die Spalte `operating_system_installed_version`. Eine leere Zelle behält die gespeicherte Nummer, und `-` löscht sie.
 - **Mit Kad**: Bitten Sie zum Beispiel: „Setze die genaue Version von PostgreSQL auf AST-12 auf 16.4“. Die Änderung kommt als Vorschau, die Sie genehmigen.
 
-Wenn Sie die Version einer Verknüpfung ändern, bleibt ihre genaue Version, sofern sie zur neuen Version gehört. Andernfalls löscht Kadratis sie: 13.2.9 verschwindet, wenn die Verknüpfung zur Version 14.1 wechselt. Auch mit **Version unbekannt** verschwindet sie. Eine Nummer, die Sie zusammen mit der neuen Version eingeben, bleibt erhalten.
+Wenn Sie die Version einer Verknüpfung ändern, bleibt ihre genaue Version, sofern sie zur neuen Version gehört. Andernfalls löscht Kadratis sie: 13.2.9 verschwindet, wenn die Verknüpfung zur Version 14.1 wechselt. Auch mit **Version unbekannt** verschwindet sie. Eine Nummer, die Sie zusammen mit der neuen Version eingeben, bleibt erhalten. Das gilt auch für eine Nummer, die erfasst wurde, bevor Sie die Version kannten, außer sie gehört zu einer anderen Version.
+
+Wenn eine Nummer nicht zur Version zu gehören scheint, etwa 17.2 bei Version 16, sagt es eine Zeile unter dem Feld. Kadratis speichert sie trotzdem. Der Dateiimport und die Vorschau von Kad sagen es ebenfalls.
 
 ---
 
@@ -361,7 +363,7 @@ Klicken Sie in der Symbolleiste auf **Verknüpfungen importieren** oder **Verkn�
 | `application_reference`, `application_name` | Die Anwendung (Anwendungsdatei), zuerst über ihre Referenz (`APP-4`), dann über ihren Namen |
 | `technology_reference`, `technology_name` | Die Technologie, zuerst über ihre Referenz (`TEC-3`), dann über ihren Namen |
 | `version` | Die Bezeichnung der Version. Eine leere Zelle bedeutet, dass die Version unbekannt ist |
-| `installed_version` | Die installierte [genaue Version](#exact-version), etwa `13.2.9`, höchstens 100 Zeichen. Eine leere Zelle behält die gespeicherte, und `-` löscht sie |
+| `installed_version` | Die installierte [genaue Version](#exact-version), etwa `13.2.9`, höchstens 100 Zeichen. Eine leere Zelle behält die gespeicherte, und `-` löscht sie. Der Bericht warnt Sie, wenn die Nummer zu einer anderen Version zu gehören scheint |
 | `operating_system` | Nur Serverdatei. Ob die Technologie das Betriebssystem des Servers ist: siehe unten |
 | `notes` | Freitext zur Verknüpfung |
 | `source` | Woher die Verknüpfung stammt: manuelle Eingabe, Import, Assistent, Agent oder Netbox. Der Export schreibt sie; der Import ignoriert sie |

@@ -72,7 +72,7 @@ Une version hors des alertes reste rapprochée des vulnérabilités. Elle reste 
 
 Par défaut, les vulnérabilités d'un système d'exploitation comptent et partent par e-mail pour les serveurs dont la version exacte est connue, et pour eux seuls :
 
-- **Quels numéros** : la version exacte doit compter au moins trois nombres, comme `10.0.17763.5329`, et pouvoir se comparer à ce que publient les sources. C'est le cas de Windows Server. Les distributions Linux, IBM AIX, IBM i et Oracle Solaris restent hors des alertes.
+- **Quels numéros** : la version exacte doit être assez complète pour dire quels correctifs sont installés, et pouvoir se comparer à ce que publient les sources. C'est le cas de Windows Server, avec quatre nombres : `10.0.17763.5329` donne la mise à jour installée, alors que `10.0.17763` est le même sur tous les Windows Server 2019. Les autres systèmes en demandent trois. Les distributions Linux, IBM AIX, IBM i et Oracle Solaris restent hors des alertes.
 - **Aucun e-mail pour le passé** : quand un serveur entre dans les alertes, les vulnérabilités déjà trouvées sur lui apparaissent sur cette page et ne sont pas annoncées.
 - **Votre choix passe d'abord** : un système d'exploitation ou une version que quelqu'un a exclu reste hors des alertes, avec ou sans version exacte. Celui que quelqu'un a inclus compte pour tous ses serveurs.
 

@@ -248,7 +248,7 @@ Une application apparaît de deux façons :
 - **Hébergée** : un de ses déploiements tourne sur un serveur qui porte la technologie. Kadratis déduit la ligne des serveurs ; changez le serveur ou le déploiement pour la modifier.
 - **Déclarée** : l'application dépend de la technologie sans tourner à côté d'elle, par exemple une application qui connecte ses utilisateurs par Entra ID. Changez la version sur place, ou retirez la déclaration. La retirer enlève toutes les versions déclarées de cette application.
 
-**Ajouter** (`infrastructure:member`) ouvre une recherche où vous pouvez cocher plusieurs applications, puis demande leur version : choisissez-en une, tapez-en une nouvelle, ou choisissez **Version inconnue**. Elles sont toutes déclarées avec cette version, et avec la même version exacte si vous en tapez une. Cliquez sur la version d'une ligne déclarée pour la changer. Les applications et déploiements désactivés ne comptent pas.
+**Ajouter** (`infrastructure:member`) ouvre une recherche où vous pouvez cocher plusieurs applications, puis demande leur version : choisissez-en une, tapez-en une nouvelle, ou choisissez **Version inconnue**. Elles sont toutes déclarées avec cette version, et avec la même version exacte si vous en tapez une. Une application déjà déclarée avec cette version prend la version exacte que vous avez tapée. Cliquez sur la version d'une ligne déclarée pour la changer. Les applications et déploiements désactivés ne comptent pas.
 
 **Exporter** télécharge les lignes dans un fichier CSV ou Excel, dans la langue de votre écran.
 
@@ -334,7 +334,9 @@ Une version comme 13.2 désigne une branche, et les correctifs sortent sous un n
 - **Par fichier** : utilisez la colonne `installed_version` des [fichiers de liens](#importer-et-exporter-les-liens). Pour le système d'exploitation d'un serveur, le [fichier des actifs](assets.md#importexport-csv) a la colonne `operating_system_installed_version`. Une cellule vide garde le numéro enregistré, et `-` l'efface.
 - **Avec Kad** : demandez par exemple « Mets la version exacte de PostgreSQL sur AST-12 à 16.4 ». La modification arrive sous forme d'aperçu que vous approuvez.
 
-Quand vous changez la version d'un lien, sa version exacte reste si elle appartient à la nouvelle version. Sinon, Kadratis l'efface : 13.2.9 disparaît quand le lien passe à la version 14.1. Elle disparaît aussi avec **Version inconnue**. Un numéro que vous tapez en même temps que la nouvelle version est gardé.
+Quand vous changez la version d'un lien, sa version exacte reste si elle appartient à la nouvelle version. Sinon, Kadratis l'efface : 13.2.9 disparaît quand le lien passe à la version 14.1. Elle disparaît aussi avec **Version inconnue**. Un numéro que vous tapez en même temps que la nouvelle version est gardé. Un numéro enregistré avant que vous connaissiez la version l'est aussi, sauf s'il appartient à une autre version.
+
+Quand un numéro ne semble pas être un numéro de la version, comme 17.2 sur la version 16, une ligne le dit sous le champ. Kadratis l'enregistre quand même. L'import de fichier et l'aperçu de Kad le disent aussi.
 
 ---
 
@@ -361,7 +363,7 @@ Cliquez sur **Importer les liens** ou **Exporter les liens** dans la barre d'out
 | `application_reference`, `application_name` | L'application (fichier des applications), par sa référence (`APP-4`) d'abord, puis par son nom |
 | `technology_reference`, `technology_name` | La technologie, par sa référence (`TEC-3`) d'abord, puis par son nom |
 | `version` | Le libellé de la version. Une cellule vide signifie que la version est inconnue |
-| `installed_version` | La [version exacte](#exact-version) installée, comme `13.2.9`, 100 caractères au plus. Une cellule vide garde celle qui est enregistrée, et `-` l'efface |
+| `installed_version` | La [version exacte](#exact-version) installée, comme `13.2.9`, 100 caractères au plus. Une cellule vide garde celle qui est enregistrée, et `-` l'efface. Le rapport vous avertit quand le numéro semble appartenir à une autre version |
 | `operating_system` | Fichier des serveurs uniquement. Indique si la technologie est le système d'exploitation du serveur : voir ci-dessous |
 | `notes` | Texte libre sur le lien |
 | `source` | L'origine du lien : saisie manuelle, import, assistant, agent ou Netbox. L'export l'écrit ; l'import l'ignore |

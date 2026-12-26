@@ -248,7 +248,7 @@ Una aplicación aparece de dos maneras:
 - **Alojada**: uno de sus despliegues se ejecuta en un servidor que lleva la tecnología. Kadratis deduce la fila de los servidores; cambie el servidor o el despliegue para modificarla.
 - **Declarada**: la aplicación depende de la tecnología sin ejecutarse a su lado, por ejemplo una aplicación cuyos usuarios inician sesión con Entra ID. Cambie la versión en el sitio, o quite la declaración. Quitarla retira todas las versiones declaradas de esa aplicación.
 
-**Añadir** (`infrastructure:member`) abre una búsqueda en la que puede marcar varias aplicaciones y luego pide su versión: elija una, escriba una nueva o elija **Versión desconocida**. Todas se declaran con esa versión, y con la misma versión exacta si escribe una. Haga clic en la versión de una fila declarada para cambiarla. Las aplicaciones y los despliegues desactivados no cuentan.
+**Añadir** (`infrastructure:member`) abre una búsqueda en la que puede marcar varias aplicaciones y luego pide su versión: elija una, escriba una nueva o elija **Versión desconocida**. Todas se declaran con esa versión, y con la misma versión exacta si escribe una. Una aplicación ya declarada con esa versión toma la versión exacta que escribió. Haga clic en la versión de una fila declarada para cambiarla. Las aplicaciones y los despliegues desactivados no cuentan.
 
 **Exportar** descarga las filas como archivo CSV o Excel, en el idioma de su pantalla.
 
@@ -334,7 +334,9 @@ Una versión como 13.2 designa una rama, y las correcciones salen con un número
 - **Por archivo**: use la columna `installed_version` de los [archivos de vínculos](#importar-y-exportar-vinculos). Para el sistema operativo de un servidor, el [archivo de activos](assets.md#importacionexportacion-csv) tiene la columna `operating_system_installed_version`. Una celda vacía conserva el número guardado, y `-` lo borra.
 - **Con Kad**: pida, por ejemplo, «Pon la versión exacta de PostgreSQL en AST-12 a 16.4». El cambio llega como una vista previa que usted aprueba.
 
-Cuando cambia la versión de un vínculo, su versión exacta se queda si pertenece a la nueva versión. Si no, Kadratis la borra: 13.2.9 desaparece cuando el vínculo pasa a la versión 14.1. También desaparece con **Versión desconocida**. Un número que escribe junto con la nueva versión se conserva.
+Cuando cambia la versión de un vínculo, su versión exacta se queda si pertenece a la nueva versión. Si no, Kadratis la borra: 13.2.9 desaparece cuando el vínculo pasa a la versión 14.1. También desaparece con **Versión desconocida**. Un número que escribe junto con la nueva versión se conserva. También se conserva uno registrado antes de conocer la versión, salvo si pertenece a otra versión.
+
+Cuando un número no parece ser de la versión, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
 
 ---
 
@@ -361,7 +363,7 @@ Haga clic en **Importar vínculos** o **Exportar vínculos** en la barra de herr
 | `application_reference`, `application_name` | La aplicación (archivo de aplicaciones), primero por su referencia (`APP-4`), luego por su nombre |
 | `technology_reference`, `technology_name` | La tecnología, primero por su referencia (`TEC-3`), luego por su nombre |
 | `version` | La etiqueta de la versión. Una celda vacía significa que la versión es desconocida |
-| `installed_version` | La [versión exacta](#exact-version) instalada, como `13.2.9`, 100 caracteres como máximo. Una celda vacía conserva la guardada, y `-` la borra |
+| `installed_version` | La [versión exacta](#exact-version) instalada, como `13.2.9`, 100 caracteres como máximo. Una celda vacía conserva la guardada, y `-` la borra. El informe le avisa cuando el número parece ser de otra versión |
 | `operating_system` | Solo en el archivo de servidores. Indica si la tecnología es el sistema operativo del servidor: vea más abajo |
 | `notes` | Texto libre sobre el vínculo |
 | `source` | De dónde viene el vínculo: entrada manual, importación, asistente, agente o Netbox. La exportación la escribe; la importación la ignora |

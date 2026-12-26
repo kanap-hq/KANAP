@@ -248,7 +248,7 @@ An application appears in two ways:
 - **Hosted**: one of its deployments runs on a server that carries the technology. Kadratis deduces the row from the servers; change the server or the deployment to change it.
 - **Declared**: the application depends on the technology without running next to it, for example an application that signs users in through Entra ID. Change the version in place, or remove the declaration. Removing it withdraws every declared version of that application.
 
-**Add** (`infrastructure:member`) opens a search where you can tick several applications, then asks for their version: pick one, type a new one, or choose **Version unknown**. They are all declared at that version, with the same exact version if you type one. Click the version of a declared row to change it. Disabled applications and deployments do not count.
+**Add** (`infrastructure:member`) opens a search where you can tick several applications, then asks for their version: pick one, type a new one, or choose **Version unknown**. They are all declared at that version, with the same exact version if you type one. An application already declared at that version takes the exact version you typed. Click the version of a declared row to change it. Disabled applications and deployments do not count.
 
 **Export** downloads the rows as a CSV or Excel file, in the language of your screen.
 
@@ -334,7 +334,9 @@ A version such as 13.2 names a branch, and fixes come out under a longer number,
 - **By file**: use the `installed_version` column of the [links files](#import-and-export-links). For the operating system of a server, the [assets file](assets.md#csv-importexport) has the `operating_system_installed_version` column. An empty cell keeps the stored number, and `-` clears it.
 - **Through Kad**: ask, for example, "Set the exact version of PostgreSQL on AST-12 to 16.4". The change comes as a preview that you approve.
 
-When you change the version of a link, its exact version stays if it belongs to the new version. Otherwise Kadratis clears it: 13.2.9 goes away when the link moves to version 14.1. It also goes away with **Version unknown**. A number you type along with the new version is kept.
+When you change the version of a link, its exact version stays if it belongs to the new version. Otherwise Kadratis clears it: 13.2.9 goes away when the link moves to version 14.1. It also goes away with **Version unknown**. A number you type along with the new version is kept, and so is one recorded before you knew the version, unless it belongs to another version.
+
+When a number does not look like one of the version, such as 17.2 on version 16, one line says so under the field. Kadratis saves it all the same. The file import and Kad's preview say it too.
 
 ---
 
@@ -361,7 +363,7 @@ Click **Import links** or **Export links** in the toolbar, then pick the file. T
 | `application_reference`, `application_name` | The application (applications file), by its reference (`APP-4`) first, then by its name |
 | `technology_reference`, `technology_name` | The technology, by its reference (`TEC-3`) first, then by its name |
 | `version` | The version label. An empty cell means the version is unknown |
-| `installed_version` | The [exact version](#exact-version) installed, such as `13.2.9`, 100 characters at most. An empty cell keeps the stored one, and `-` clears it |
+| `installed_version` | The [exact version](#exact-version) installed, such as `13.2.9`, 100 characters at most. An empty cell keeps the stored one, and `-` clears it. The report warns you when the number looks like one of another version |
 | `operating_system` | Servers file only. Whether the technology is the server's operating system: see below |
 | `notes` | Free text about the link |
 | `source` | Where the link comes from: manual entry, import, assistant, agent or Netbox. The export writes it; the import ignores it |

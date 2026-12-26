@@ -72,7 +72,7 @@ A version out of the alerts is still matched with the vulnerabilities. It stays 
 
 By default, the vulnerabilities of an operating system count and go out by email for the servers whose exact version is known, and for these servers only:
 
-- **Which numbers**: the exact version needs at least three numbers, such as `10.0.17763.5329`, and must be comparable with what the sources publish. Windows Server is in this case. Linux distributions, IBM AIX, IBM i and Oracle Solaris stay out of the alerts.
+- **Which numbers**: the exact version must be complete enough to tell which fixes are installed, and comparable with what the sources publish. Windows Server is in this case, with four numbers: `10.0.17763.5329` tells the installed update, while `10.0.17763` is the same on every Windows Server 2019. Other systems need three. Linux distributions, IBM AIX, IBM i and Oracle Solaris stay out of the alerts.
 - **No email for the past**: when a server enters the alerts, the vulnerabilities already found on it show on this page and are not announced.
 - **Your choice comes first**: an operating system or a version that someone excluded stays out, with or without an exact version. One that someone included counts for all its servers.
 

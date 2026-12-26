@@ -72,7 +72,7 @@ Una versión fuera de las alertas se sigue cotejando con las vulnerabilidades. S
 
 Por defecto, las vulnerabilidades de un sistema operativo cuentan y se envían por correo para los servidores cuya versión exacta se conoce, y solo para ellos:
 
-- **Qué números**: la versión exacta necesita al menos tres números, como `10.0.17763.5329`, y debe poder compararse con lo que publican las fuentes. Es el caso de Windows Server. Las distribuciones Linux, IBM AIX, IBM i y Oracle Solaris siguen fuera de las alertas.
+- **Qué números**: la versión exacta debe ser lo bastante completa para saber qué correcciones están instaladas, y poder compararse con lo que publican las fuentes. Es el caso de Windows Server, con cuatro números: `10.0.17763.5329` indica la actualización instalada, mientras que `10.0.17763` es igual en todos los Windows Server 2019. Los demás sistemas necesitan tres. Las distribuciones Linux, IBM AIX, IBM i y Oracle Solaris siguen fuera de las alertas.
 - **Ningún correo por el pasado**: cuando un servidor entra en las alertas, las vulnerabilidades ya encontradas en él aparecen en esta página y no se anuncian.
 - **Su elección va primero**: un sistema operativo o una versión que alguien excluyó sigue fuera, con o sin versión exacta. Lo que alguien incluyó cuenta para todos sus servidores.
 
