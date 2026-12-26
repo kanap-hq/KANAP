@@ -25,7 +25,7 @@ import type { CatalogProduct, TechnologyCatalogService } from './technology-cata
 /** Words that name no product on their own. */
 const COMMON_WORDS = new Set([
   'access', 'application', 'backup', 'client', 'cloud', 'controller', 'data', 'database', 'delivery', 'desktop', 'edition',
-  'engine', 'enterprise', 'environment', 'firewall', 'firmware', 'foundation', 'gateway', 'infra', 'linux', 'management',
+  'engine', 'enterprise', 'environment', 'firewall', 'firmware', 'foundation', 'gateway', 'infra', 'java', 'linux', 'management',
   'manager', 'monitoring', 'network', 'office', 'os', 'platform', 'relational', 'runtime', 'security', 'server', 'service',
   'services', 'software', 'studio', 'virtual', 'web',
 ]);

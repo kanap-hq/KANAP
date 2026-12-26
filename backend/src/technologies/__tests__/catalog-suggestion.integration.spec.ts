@@ -45,6 +45,14 @@ function testClearOrNothing() {
   assert.equal(among('vCenter Server', [vsphere]), 'vsphere');
   assert.equal(among('VMware ESXi', [{ ...vsphere, cpe_products: [], cve_names: [{ vendor: 'VMware', product: 'ESXi' }] }]), 'vsphere', 'by its CVE.org name');
   assert.equal(among('VMware ESXi', [vsphere, { ...vsphere, key: 'other', name: 'Other suite' }]), null, 'two entries: none');
+  // "Java" alone names a language and many runtimes: the CVE.org name of one publisher's is not it.
+  const jdk: CatalogProduct = {
+    key: 'oracle-jdk', name: 'Oracle JDK', editor: 'Oracle', family: 'runtime', mode: 'installed',
+    cpe_products: ['a:oracle:jdk'], cve_names: [{ vendor: 'Oracle Corporation', product: 'Java' }], source_url: null, versions: [],
+  };
+  assert.equal(among('Java', [jdk]), null, 'a generic word');
+  assert.equal(among('Oracle JDK', [jdk]), 'oracle-jdk');
+  assert.equal(among('JDK', [jdk]), 'oracle-jdk');
   // A product named for one release does not name the entry.
   // Generic product names of the NVD and CVE.org say nothing either.
   for (const generic of ['Web', 'Security', 'Firewall', 'Network Security', 'Enterprise Edition', 'Backup Server', 'Virtual Environment']) {
