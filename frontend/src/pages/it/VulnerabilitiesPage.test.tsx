@@ -1497,6 +1497,11 @@ describe('VulnerabilitiesPage', () => {
       expect(document.querySelector('[data-sources]')).toBeNull();
     });
 
+    it('says the month of the Windows update that fixed a vulnerability no source bounds', async () => {
+      const text = await openPanel(verdict({ matching: false, verdict_source: 'cve_org', verdict_fixed_version: '10.0.17763.1577', verdict_update_month: '2019-05', match_sources: ['nvd'], matches: [] }));
+      expect(text).toBe(`Ruled out on ${day()}. Microsoft fixed it in its update of May 2019; the installed build is more recent.`);
+    });
+
     it('opens both readings when the sources disagree', async () => {
       const text = await openPanel(verdict({ match_basis: 'sources_disagree', match_sources: ['nvd'], matches }));
       expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);

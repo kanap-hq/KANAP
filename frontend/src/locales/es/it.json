@@ -634,7 +634,7 @@
         "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
         "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
-          "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHint": "{{severity}}: CVE aún por revisar.",
           "openHintPublished": "{{severity}}: CVE publicadas, a título informativo.",
           "openHintBoth": "{{severity}}: CVE aún por revisar en una versión en uso, todas las CVE publicadas en una versión sin uso.",
           "total": "Total"
@@ -847,6 +847,7 @@
         "versionUnknown": "Potencialmente afectada según {{source}}, desde el {{date}}: ninguna versión registrada",
         "ruledOut": "Descartada por {{source}} el {{date}}",
         "ruledOutFixed": "Descartada por {{source}} el {{date}}: corregida en {{version}}",
+        "ruledOutByUpdate": "Descartada el {{date}}. Microsoft la corrigió en su actualización de {{month}}; la compilación instalada es más reciente.",
         "noLongerMatches": "Ya no coincide desde el {{date}}"
       },
       "updates": {

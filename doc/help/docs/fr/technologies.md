@@ -281,16 +281,18 @@ Dessous, quand les vulnérabilités sont suivies, la section **Vulnérabilités*
 
 #### Vulnérabilités
 
-Un résumé des vulnérabilités, une ligne par version en service de la technologie, dans l'ordre de la table des versions. Le nombre à côté du titre est le nombre de vulnérabilités distinctes, tous états confondus.
+Un résumé des vulnérabilités, une ligne par version en service de la technologie, dans l'ordre de la table des versions. Le nombre à côté du titre est le nombre de vulnérabilités distinctes que ces lignes comptent.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **Version** | La version. Une version hors des alertes est grisée et indique **Exclue des alertes**. **Version non renseignée (potentiellement concernée)** regroupe les serveurs et applications qui n'indiquent aucune version ; cette ligne n'apparaît que s'il y en a |
 | **Serveurs** | Le nombre de serveurs en service qui ont cette version renseignée sur eux-mêmes. Les clusters et les serveurs qui tournent dans un autre ne sont pas comptés. Voir [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts) |
 | **Critique**, **Élevée**, **Moyenne**, **Faible**, **Non évaluée** | Une colonne par sévérité : les vulnérabilités encore à traiter. Une vulnérabilité de sévérité **Aucune** compte avec **Faible**. Un point signifie qu'il n'en reste aucune. Survolez un en-tête pour un rappel |
-| **Total** | Les vulnérabilités distinctes de cette version, tous états confondus |
+| **Total** | Les vulnérabilités des colonnes de sévérité, ensemble |
 
-**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur la version : sur ses vulnérabilités à traiter quand elle en a, sur tous les états sinon. **Tout voir dans la page Vulnérabilités**, sous la table, ouvre la page sur toute la technologie, tous états confondus.
+**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur la version : sur les vulnérabilités que sa ligne compte quand elle en a, sur tous les états sinon. **Tout voir dans la page Vulnérabilités**, sous la table, ouvre la page sur toute la technologie, tous états confondus.
+
+Sur un système d'exploitation, une version peut être dans les alertes seulement pour les serveurs dont la version exacte est connue. Sa ligne compte alors les vulnérabilités dans les alertes. Les autres, qui ne concernent que les autres serveurs, sont comptées au-dessus de la table, par exemple « 24 vulnérabilités exclues des alertes » : le lien les ouvre.
 
 Les versions qu'aucun serveur ni aucune application n'utilise viennent en dernier, sous **Versions non utilisées**, avec leurs vulnérabilités publiées par sévérité. Elles sont là pour information : elles ne déclenchent aucune alerte, n'ont pas d'état à traiter et ne comptent nulle part, y compris à côté du titre.
 
@@ -353,7 +355,7 @@ Une version comme 13.2 désigne une branche, et les correctifs sortent sous un n
 
 Quand vous changez la version d'un lien, sa version exacte reste si elle appartient à la nouvelle version. Sinon, Kadratis l'efface : 13.2.9 disparaît quand le lien passe à la version 14.1. Elle disparaît aussi avec **Version inconnue**. Un numéro que vous tapez en même temps que la nouvelle version est gardé. Un numéro enregistré avant que vous connaissiez la version l'est aussi, sauf s'il appartient à une autre version.
 
-Quand un numéro ne semble pas être un numéro de la version, comme 17.2 sur la version 16, une ligne le dit sous le champ. Kadratis l'enregistre quand même. L'import de fichier et l'aperçu de Kad le disent aussi.
+Quand un numéro ne semble pas être un numéro de la version déjà enregistrée, ou de celle que vous saisissez, comme 17.2 sur la version 16, une ligne le dit sous le champ. Kadratis l'enregistre quand même. L'import de fichier et l'aperçu de Kad le disent aussi.
 
 ---
 

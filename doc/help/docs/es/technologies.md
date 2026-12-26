@@ -281,16 +281,18 @@ Debajo, cuando se siguen las vulnerabilidades, la sección **Vulnerabilidades** 
 
 #### Vulnerabilidades
 
-Un resumen de las vulnerabilidades, una fila por versión en uso de la tecnología, en el orden de la tabla de versiones. El número junto al título es el número de vulnerabilidades distintas, en todos los estados.
+Un resumen de las vulnerabilidades, una fila por versión en uso de la tecnología, en el orden de la tabla de versiones. El número junto al título es el número de vulnerabilidades distintas que cuentan estas filas.
 
 | Columna | Qué muestra |
 |---|---|
 | **Versión** | La versión. Una versión fuera de las alertas aparece atenuada e indica **Excluida de las alertas**. **Versión no registrada (potencialmente afectada)** agrupa los servidores y aplicaciones que no indican ninguna versión; esta fila solo aparece si los hay |
 | **Servidores** | Cuántos servidores en servicio tienen esta versión registrada en sí mismos. Los clústeres y los servidores que se ejecutan dentro de otro no se cuentan. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts) |
 | **Crítica**, **Alta**, **Media**, **Baja**, **Sin evaluar** | Una columna por gravedad: las vulnerabilidades aún por revisar. Una vulnerabilidad de gravedad **Ninguna** cuenta con **Baja**. Un punto indica que no queda ninguna. Pase el cursor por un encabezado para un recordatorio |
-| **Total** | Las vulnerabilidades distintas de esta versión, en todos los estados |
+| **Total** | Las vulnerabilidades de las columnas de gravedad, juntas |
 
-**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada en la versión: en sus vulnerabilidades por revisar cuando las tiene, en todos los estados si no. **Ver todo en la página Vulnerabilidades**, debajo de la tabla, abre la página en toda la tecnología, en todos los estados.
+**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada en la versión: en las vulnerabilidades que cuenta su fila cuando las tiene, en todos los estados si no. **Ver todo en la página Vulnerabilidades**, debajo de la tabla, abre la página en toda la tecnología, en todos los estados.
+
+En un sistema operativo, una versión puede estar en las alertas solo para los servidores cuya versión exacta se conoce. Su fila cuenta entonces las vulnerabilidades en las alertas. Las que solo afectan a los demás servidores se cuentan encima de la tabla, por ejemplo «24 vulnerabilidades excluidas de las alertas»: el enlace las abre.
 
 Las versiones que ningún servidor ni ninguna aplicación usa aparecen al final, bajo **Versiones sin uso**, con sus vulnerabilidades publicadas por gravedad. Están ahí a título informativo: no generan ninguna alerta, no tienen estado por revisar y no cuentan en ninguna parte, tampoco junto al título.
 
@@ -353,7 +355,7 @@ Una versión como 13.2 designa una rama, y las correcciones salen con un número
 
 Cuando cambia la versión de un vínculo, su versión exacta se queda si pertenece a la nueva versión. Si no, Kadratis la borra: 13.2.9 desaparece cuando el vínculo pasa a la versión 14.1. También desaparece con **Versión desconocida**. Un número que escribe junto con la nueva versión se conserva. También se conserva uno registrado antes de conocer la versión, salvo si pertenece a otra versión.
 
-Cuando un número no parece ser de la versión, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
+Cuando un número no parece ser de la versión ya registrada, o de la que usted escribe, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
 
 ---
 

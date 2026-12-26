@@ -634,7 +634,7 @@
         "publishedLoading": "Veröffentlichte Schwachstellen werden gelesen…",
         "publishedFailed": "Die veröffentlichten Schwachstellen konnten nicht geladen werden.",
         "columns": {
-          "openHint": "{{severity}}: noch zu prüfende CVE. Die Summe zählt alle Status.",
+          "openHint": "{{severity}}: noch zu prüfende CVE.",
           "openHintPublished": "{{severity}}: veröffentlichte CVE, zur Information.",
           "openHintBoth": "{{severity}}: bei einer verwendeten Version die noch zu prüfenden CVE, bei einer nicht verwendeten alle veröffentlichten CVE.",
           "total": "Gesamt"
@@ -847,6 +847,7 @@
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
         "ruledOut": "Von {{source}} widerlegt am {{date}}",
         "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
+        "ruledOutByUpdate": "Widerlegt am {{date}}. Microsoft hat sie mit dem Update von {{month}} behoben; der installierte Build ist neuer.",
         "noLongerMatches": "Trifft seit {{date}} nicht mehr zu"
       },
       "updates": {
