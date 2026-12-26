@@ -10,7 +10,7 @@ import { K } from './inventoryText';
 type Changed = { response?: { data?: { preview?: InventoryPreview } } };
 
 /** What Apply will change, then what it changed. Nothing is written on a plan the person has not read. */
-export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => void; onClose: () => void }) {
+export default function ApplyDialog({ source, onApplied, onClose }: { /** One source alone. */ source?: string; onApplied: () => void; onClose: () => void }) {
   const { t } = useTranslation(['it', 'errors', 'common']);
   const [plan, setPlan] = React.useState<InventoryPreview | null>(null);
   const [report, setReport] = React.useState<InventoryApplied | null>(null);
@@ -21,19 +21,19 @@ export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => v
   words.current = t;
   React.useEffect(() => {
     let alive = true;
-    inventoryApi.preview().then(
+    inventoryApi.preview(source).then(
       (preview) => { if (alive) setPlan(preview); },
       (failure) => { if (alive) setError(getApiErrorMessage(failure, words.current, words.current(`${K}apply.previewFailed`))); },
     );
     return () => { alive = false; };
-  }, []);
+  }, [source]);
 
   const apply = async () => {
     if (!plan) return;
     setApplying(true);
     setError(null);
     try {
-      setReport(await inventoryApi.apply(plan.digest));
+      setReport(await inventoryApi.apply(plan.digest, source));
       onApplied();
     } catch (failure) {
       const next = (failure as Changed).response?.data?.preview;

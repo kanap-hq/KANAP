@@ -2,9 +2,9 @@
 
 Der Inventarimport bringt die Software Ihrer Server mit den genauen Versionen in Ihre Datensätze. Ihre Schwachstellen werden dann mit dem verglichen, was wirklich auf jedem Server läuft: Eine auf einem Server bereits behobene Schwachstelle zählt dort nicht mehr.
 
-Sie laden, was ein Inventar gesehen hat. Kadratis erkennt die meiste Software selbst und fragt Sie nach dem Rest. Jede Frage kommt nur einmal: Ihre Antwort gilt auch für die nächsten Importe und die nächsten Versionen.
+Das Inventar kommt aus einer Datei, aus GLPI oder aus Netbox. Kadratis erkennt die meiste Software selbst und fragt Sie nach dem Rest. Jede Frage kommt nur einmal: Ihre Antwort gilt auch für die nächsten Importe und die nächsten Versionen.
 
-Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Die einzige Ausnahme ist **Jetzt stilllegen** bei einem Netbox-Objekt.
+Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Es gibt zwei Ausnahmen: **Jetzt stilllegen** bei einem Netbox-Objekt und die automatische Aktualisierung aus GLPI oder Netbox, sobald Sie sie einschalten.
 
 ## Wo Sie ihn finden
 
@@ -17,9 +17,10 @@ Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, di
 ## Die Quellen
 
 - **Datei**: eine CSV- oder Excel-Datei, aus einem beliebigen Inventarwerkzeug exportiert oder von Hand ausgefüllt. Sie nennt die Server und ihre Software.
+- **GLPI**: die Computer eines verbundenen GLPI und ihre Software, direkt gelesen. Siehe [GLPI](#glpi) weiter unten.
 - **Netbox**: die Geräte und virtuellen Maschinen eines verbundenen Netbox. Siehe [Netbox](#netbox) weiter unten.
 
-Wenn Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen **Server und Software** und **Netbox**. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Installationen.
+Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Jede Ansicht hat ihre eigenen Listen, und **Anwenden** schreibt, was die Ansicht zeigt. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Installationen.
 
 ## Eine Datei laden
 
@@ -66,6 +67,10 @@ Klicken Sie auf den Namen einer Zeile, um ihre Server, ihre Versionen und die bi
 
 **Bereit** enthält, was das nächste **Anwenden** schreibt: was Kadratis sicher erkannt hat und was Sie angenommen haben. Sie können alles noch ändern.
 
+### Zu aktualisierende Server
+
+Unter **Bereit** listet **Zu aktualisierende Server** die Server auf, die bereits einen Datensatz haben und deren Betriebssystem neu ist oder sich geändert hat, auch wenn nur seine genaue Nummer anders ist. Jede Zeile zeigt, was der Datensatz enthält und was **Anwenden** schreibt. Ein von einer Person erfasstes Betriebssystem bleibt, wie es ist: Weicht es ab, erscheint es unter **Abweichungen**.
+
 ### Warten auf einen Server
 
 Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadratis auf Servern erkannt hat, über die Sie noch nicht entschieden haben. **Anwenden** schreibt für sie nichts und zählt sie nicht mit. Ein Link führt zu den Servern, über die zu entscheiden ist.
@@ -85,7 +90,9 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 | **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software nicht mehr auf dem Server. Das Datum zeigt, seit wann. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
 | **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
-| **Server nicht mehr gelesen** | Eine Datei, die alle Server enthält, nennt diesen nicht mehr. |
+| **Server nicht mehr gelesen** | GLPI oder eine Datei, die alle Server enthält, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn noch führt. |
+| **Netbox nennt ein anderes Betriebssystem** | GLPI und Netbox stimmen nicht überein. Das von GLPI gelesene Betriebssystem bleibt erhalten. |
+| **Anderer Name**, **Andere Seriennummer**, **Andere IP-Adresse**, **Anderes Rack** | GLPI nennt einen anderen Wert als der Datensatz. Die Seite des Servers zeigt ebenfalls beide Werte. |
 | **Keine Bereitstellung für diesen Server** | Die Software ist eine Ihrer Anwendungen und hat keine Bereitstellung in der Umgebung des Servers. |
 | **Mehrere Bereitstellungen möglich** | Die Anwendung hat mehrere Bereitstellungen in dieser Umgebung. Wählen Sie eine in der Anwendung aus. |
 
@@ -140,17 +147,57 @@ Ein Datensatz kann eine Änderung ablehnen, zum Beispiel weil sein Standort gel�
 
 ### Berichte
 
-**Berichte** bewahrt den Verlauf der geladenen Dateien und der angewendeten Änderungen auf, mit Datum und Person.
+**Berichte** bewahrt den Verlauf der geladenen Dateien, der Lesevorgänge von GLPI und der angewendeten Änderungen auf, mit Datum und Person.
 
 ## Der nächste Import
 
-Laden Sie eine neue Datei, wann immer Sie aktuelle Versionen möchten. Nur das Neue verlangt Ihre Aufmerksamkeit.
+Laden Sie eine neue Datei oder lesen Sie GLPI erneut, wann immer Sie aktuelle Versionen möchten. Nur das Neue verlangt Ihre Aufmerksamkeit.
 
+- **Aktualisiertes Betriebssystem**: Der Server erscheint unter **Bereit**, in **Zu aktualisierende Server**, und **Anwenden** schreibt die neue Version.
 - **Aktualisierte Software**: Sie wechselt zu **Bereit**, und **Anwenden** schreibt die neue Version auf den Server.
 - **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. Sie entscheiden, ob Sie sie entfernen.
 - **Von einer Person erfasste Verknüpfungen**: Ein Import ändert sie nie. Weicht die Version ab, erscheint sie unter **Abweichungen**.
 - **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück.
 - **Was Sie aussortiert haben**: Es bleibt aussortiert.
+
+## GLPI
+
+Die Ansicht **GLPI** liest das Inventar, das Ihre GLPI-Agenten bereits senden. In GLPI wird nichts geschrieben.
+
+### Einschalten
+
+1. Verbinden Sie GLPI unter **Administration > Integrationen**: seine Adresse und ein Benutzer-Token. Es ist dieselbe Verbindung wie für die Tickets, und das Inventar wird auch gelesen, wenn der Ticketimport ausgeschaltet ist.
+2. Schalten Sie **Software-Inventar lesen** ein und speichern Sie.
+3. Öffnen Sie im Inventarimport die Ansicht **GLPI** und klicken Sie auf **Jetzt lesen**. Die Zeile unter dem Titel nennt das Datum des Lesens und was gefunden wurde.
+
+In Kadratis verlangt die GLPI-Karte die Berechtigung `ai_settings:admin`, und ihre beiden Inventarschalter verlangen `infrastructure:admin`.
+
+In GLPI braucht das Konto das Recht, Computer und Software zu lesen, in allen Entitäten. Wenn es nicht alle Computer sieht, sagt die Seite es, und die Server, die es nicht sieht, werden nicht als verschwunden gemeldet.
+
+### Automatische Aktualisierung
+
+Schalten Sie **Automatisch aktualisieren** ein, damit GLPI alle 6 Stunden gelesen wird. Das beginnt, nachdem eine Person zum ersten Mal gelesen hat. Die Server, die Sie bereits angewendet haben, bleiben aktuell: ihr Betriebssystem und die Software, die Sie bereits auf mindestens einem Server angewendet haben. Neue Server und neue Software warten in den Listen auf Sie, ebenso ein Betriebssystem, das noch nicht zu Ihren Technologien gehört.
+
+### Wenn sich GLPI ändert
+
+- **Ein erneut hinzugefügter Computer.** GLPI gibt ihm eine neue Nummer. Kadratis erkennt ihn an seiner Seriennummer, oder an seinem Namen, wenn er keine hat, und behält seinen Datensatz. Die Details des Servers zeigen die Änderung unter **Entscheidungen**.
+- **Eine andere GLPI-Adresse.** Lesen Sie sie einmal selbst. Die Server werden auf dieselbe Weise erkannt. Die anderen werden als neue Server gelesen, und die, die es unter der neuen Adresse nicht gibt, erscheinen unter **Abweichungen**. Die automatische Aktualisierung wartet, bis Sie die Server geprüft und auf **Anwenden** geklickt haben.
+- **Ein fehlgeschlagenes Lesen.** Ihre Datensätze bleiben, wie sie sind. Ein Lesevorgang umfasst höchstens 20 Minuten, 200 MB und 300.000 Zeilen pro GLPI-Tabelle (die Arbeitsplatzrechner und ihre Software zählen mit).
+
+### GLPI und Netbox zusammen
+
+Jedes liefert, was es am besten kennt:
+
+| Information | Netbox und GLPI kennen beide den Server | Nur GLPI kennt ihn |
+|-------------|--------------------------------------|---------------------|
+| Name, Typ, Standort, Rack, Seriennummer, IP-Adresse | Netbox | GLPI füllt, was leer ist (Hostname, Seriennummer, IP-Adresse, Rack) |
+| Betriebssystem und seine Version | GLPI | GLPI |
+| Software | GLPI | GLPI |
+| Was eine Person eingegeben hat | Bleibt erhalten | Bleibt erhalten |
+
+- Bei einem Server, den Netbox nicht hat, steht **Netbox kennt ihn nicht.**
+- Wenn ein Server aus einem der beiden verschwindet, wird er gemeldet. Sie können ihn stilllegen, sobald auch das andere ihn nicht mehr sieht.
+- Wenn GLPI getrennt wird, das Lesen seines Inventars ausgeschaltet ist oder seit sieben Tagen kein Lesen erfolgreich war, liefert Netbox das Betriebssystem bei seiner nächsten Synchronisierung wieder.
 
 ## Netbox
 

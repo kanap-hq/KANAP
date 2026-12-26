@@ -944,6 +944,7 @@
       },
       "sections": {
         "servers": "Servers ({{count, count}})",
+        "updates": "Servers to update ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
       "waiting": {
@@ -1041,7 +1042,10 @@
         "new": "New technology",
         "application": "Existing application",
         "newServer": "New server",
-        "existingServer": "Existing server"
+        "existingServer": "Existing server",
+        "systemChange": "{{from}} becomes {{to}}",
+        "systemNew": "Operating system: {{to}}",
+        "completes": "To complete: {{fields}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1212,7 +1216,9 @@
         "refusedSystem": "{{name}}, operating system: {{message}} The next Apply tries it again.",
         "refusedAgain": "The servers and the software are back in \"To decide\", with the reason.",
         "waiting_one": "{{count, count}} installation waits for a server or a software still to decide.",
-        "waiting_other": "{{count, count}} installations wait for a server or a software still to decide."
+        "waiting_other": "{{count, count}} installations wait for a server or a software still to decide.",
+        "completed_one": "record completed",
+        "completed_other": "records completed"
       },
       "reports": {
         "title": "Reports",
@@ -1267,8 +1273,14 @@
           "operating_system_removed": "Operating system deleted by a person",
           "server_missing": "Server no longer read",
           "no_deployment": "No deployment for this server",
-          "several_deployments": "Several deployments possible"
-        }
+          "several_deployments": "Several deployments possible",
+          "operating_system_netbox": "Netbox gives another operating system",
+          "name_differs": "Another name",
+          "serial_number_differs": "Another serial number",
+          "address_differs": "Another IP address",
+          "rack_differs": "Another rack"
+        },
+        "stillInNetbox": "Still in Netbox"
       },
       "detail": {
         "installations": "Servers",
@@ -1288,6 +1300,7 @@
         "platforms": "Operating systems",
         "publisher": "Publisher",
         "change": "{{before}} → {{after}}",
+        "number": "number {{number}} in the source",
         "states": {
           "to_decide": "To decide",
           "ready": "Ready",
@@ -1295,6 +1308,43 @@
           "set_aside": "Set aside",
           "missing": "Missing"
         }
+      },
+      "glpi": {
+        "read": "Read now",
+        "readFailed": "The reading could not be started. Try again.",
+        "running": "Reading GLPI…",
+        "off": "The inventory of GLPI is not read. Turn it on in the integration settings.",
+        "offForAdmin": "The inventory of GLPI is not read. An administrator of the AI settings can turn it on, in the integration settings.",
+        "first": "Read GLPI: Kadratis recognises the servers and the software, and asks the rest once.",
+        "failed": "The last reading, on {{date}}, failed. {{cause}}",
+        "applied_one": "{{count, count}} change written automatically, on what was already decided.",
+        "applied_other": "{{count, count}} changes written automatically, on what was already decided.",
+        "notices": {
+          "partial_account": "The GLPI account does not see every computer: the servers it does not list are not taken for gone.",
+          "hidden_software_one": "{{count, count}} installation is of a software the GLPI account cannot read.",
+          "hidden_software_other": "{{count, count}} installations are of software the GLPI account cannot read.",
+          "no_software": "GLPI no longer lists any software: nothing is taken for removed.",
+          "no_computer": "GLPI lists no computer for this account.",
+          "apply_first": "The address of GLPI has changed: nothing is written automatically until you check the servers and apply once."
+        }
+      },
+      "netbox": {
+        "unknown": "Netbox does not know it.",
+        "missing": "No longer in Netbox."
+      },
+      "fields": {
+        "name": "name",
+        "hostname": "host name",
+        "serial_number": "serial number",
+        "address": "IP address",
+        "rack": "rack",
+        "rack_location": "rack",
+        "rack_unit": "rack unit",
+        "operating_system": "operating system"
+      },
+      "asset": {
+        "label": "What the inventories say otherwise",
+        "differs": "{{source}} gives another {{field}}: {{read}} instead of {{recorded}}."
       }
     },
     "interfaces": {
@@ -2118,7 +2168,10 @@
         "locations_unavailable": "Netbox did not return its locations. Sub-locations were left unchanged in this run.",
         "cluster_not_mapped": "The Netbox cluster \"{{value}}\" is not matched with a cluster, so its virtual machines were not attached to one.",
         "cluster_match_invalid": "The Netbox cluster \"{{value}}\" is matched with an asset that is deleted, retired or no longer a cluster, so its virtual machines were not attached to it.",
-        "cluster_other_present": "The virtual machine \"{{name}}\" is also placed in {{value}}. That relation was kept: remove it by hand if it is out of date."
+        "cluster_other_present": "The virtual machine \"{{name}}\" is also placed in {{value}}. That relation was kept: remove it by hand if it is out of date.",
+        "os_held_by_glpi": "GLPI says {{glpi_os}} and Netbox says {{netbox_os}}. The operating system read by GLPI is kept.",
+        "os_taken_from_glpi": "GLPI no longer reads this server: the operating system now comes from Netbox ({{netbox_os}} instead of {{glpi_os}}).",
+        "missing_seen_by_glpi": "This object is no longer in Netbox, but GLPI still sees the server."
       },
       "previewNotices": {
         "os_not_in_catalog": "The operating system \"{{value}}\" is not in your catalogue, so it will be left unchanged.",

@@ -361,6 +361,8 @@ export interface NetboxRecordRow {
   /** Raw Netbox status; absent on payloads from an older backend. */
   external_status?: string | null;
   message: NetboxNotice | null;
+  /** Gone from Netbox, still read by GLPI: its asset is not retired from here. */
+  seen_by_glpi?: boolean;
   last_seen_at: string | null;
   last_synced_at: string | null;
 }

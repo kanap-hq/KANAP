@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
+  type InventoryGlpi,
   type InventoryListParams,
   type InventoryNewAsset,
   type InventoryServer,
@@ -30,6 +31,7 @@ import WorkspaceTabs from '../portfolio/workspace/WorkspaceTabs';
 import ApplyDialog from './inventory/ApplyDialog';
 import DetailDialog, { type DetailOf } from './inventory/DetailDialog';
 import DifferencesList from './inventory/DifferencesList';
+import { GlpiOff, GlpiReadButton, GlpiSourceLine, useGlpiInventory } from './inventory/GlpiSource';
 import { createsOnAccept, serverRow, softwareRow, type RowWords } from './inventory/inventoryRows';
 import { K, osText, sourceName, targetName, targetRef } from './inventory/inventoryText';
 import NewServersDialog, { ENVIRONMENTS } from './inventory/NewServersDialog';
@@ -78,10 +80,18 @@ function Sources() {
   const [searchParams, setSearchParams] = useSearchParams();
   const asked = searchParams.get('source');
   const netbox = useNetboxStatus();
-  const summary = useQuery({ queryKey: [...INVENTORY_KEY, 'summary'], queryFn: inventoryApi.summary, enabled: asked !== 'netbox' }).data;
+  const glpi = useGlpiInventory();
+  const summaryQuery = useQuery({ queryKey: [...INVENTORY_KEY, 'summary'], queryFn: () => inventoryApi.summary(), enabled: asked !== 'netbox' });
+  const summary = summaryQuery.data;
   const status = netbox.data;
-  // A workspace that only has Netbox opens on it.
-  const onNetbox = asked === 'netbox' || (!asked && !!status?.configured && summary?.sources.length === 0);
+  const holds = (source: string) => !!summary?.sources.some((read) => read.source === source);
+  const hasGlpi = !!glpi.data && (glpi.data.connected || holds('glpi'));
+  // A workspace that only has GLPI, or only has Netbox, opens on it.
+  const onGlpi = hasGlpi && (asked === 'glpi' || (!asked && !holds('file') && (glpi.data!.enabled || holds('glpi'))));
+  const onNetbox = !onGlpi && (asked === 'netbox' || (!asked && !!status?.configured && summary?.sources.length === 0));
+  // Once: a later reading of a failed summary keeps the review in place.
+  const awaited = [glpi, summaryQuery].some((query) => !query.isFetched && query.failureCount === 0);
+  if (awaited && asked !== 'netbox') return null;
 
   if (onNetbox && !status?.configured) {
     if (netbox.isPending) return null;
@@ -95,12 +105,13 @@ function Sources() {
     );
   }
   const views = [
-    { value: 'files', label: t('pages.netbox.review.files') },
+    { value: 'files', label: t(hasGlpi ? `${K}sources.file` : 'pages.netbox.review.files') },
+    ...(hasGlpi ? [{ value: 'glpi', label: t(`${K}sources.glpi`) }] : []),
     ...(status?.configured ? [{ value: 'netbox', label: t(`${K}sources.netbox`) }] : []),
   ];
   const choice = views.length > 1 ? (
     <Tabs
-      value={onNetbox ? 'netbox' : 'files'}
+      value={onNetbox ? 'netbox' : onGlpi ? 'glpi' : 'files'}
       onChange={(_event, next: string) => setSearchParams({ source: next }, { replace: true })}
       aria-label={t('pages.netbox.review.sources')}
       sx={{ ...viewTabsSx, width: 'fit-content', mt: -1, mb: 2.5 }}
@@ -108,10 +119,13 @@ function Sources() {
       {views.map(({ value, label }) => <MuiTab key={value} value={value} label={label} />)}
     </Tabs>
   ) : null;
-  return onNetbox && status ? <NetboxReview initial={status} sources={choice} /> : <InventoryReview sources={choice} />;
+  if (onNetbox && status) return <NetboxReview initial={status} sources={choice} />;
+  const only = onGlpi ? 'glpi' : hasGlpi ? 'file' : undefined;
+  return <InventoryReview key={only ?? 'files'} sources={choice} only={only} glpi={onGlpi ? glpi.data : undefined} />;
 }
 
-function InventoryReview({ sources }: { sources: React.ReactNode }) {
+/** `only`: one source alone, when each has its own view. `glpi`: the state of its reading, on its view. */
+function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; only?: 'file' | 'glpi'; glpi?: InventoryGlpi }) {
   const { t } = useTranslation(['it', 'errors', 'common']);
   const locale = useLocale();
   const notify = useNotify();
@@ -125,14 +139,15 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
   const countsCves = config.features.cveNames;
   const [typed, setTyped] = React.useState('');
   const q = useDebouncedValue(typed.trim(), 250);
-  const [source, setSource] = React.useState('');
+  const [picked, setSource] = React.useState('');
+  const source = only ?? picked;
   const [sort, setSort] = React.useState<{ by: ReviewSort; direction: 'asc' | 'desc' }>({ by: countsCves ? 'vulnerabilities' : 'servers', direction: 'desc' });
   const [kadOnly, setKadOnly] = React.useState(false);
   const [reason, setReason] = React.useState<string | null>(null);
-  const [turned, setTurned] = React.useState({ q: '', software: 1, servers: 1, waiting: 1 });
+  const [turned, setTurned] = React.useState({ q: '', software: 1, servers: 1, waiting: 1, updates: 1 });
   // Another search starts at its first page, from its first request.
-  const pages = React.useMemo(() => (turned.q === q ? turned : { q, software: 1, servers: 1, waiting: 1 }), [q, turned]);
-  const turn = React.useCallback((to: { software?: number; servers?: number; waiting?: number }) => setTurned({ ...pages, ...to }), [pages]);
+  const pages = React.useMemo(() => (turned.q === q ? turned : { q, software: 1, servers: 1, waiting: 1, updates: 1 }), [q, turned]);
+  const turn = React.useCallback((to: { software?: number; servers?: number; waiting?: number; updates?: number }) => setTurned({ ...pages, ...to }), [pages]);
   const cursor = useRowCursor();
   const { current, setCurrent, goTo } = cursor;
   const [selected, setSelected] = React.useState<ReadonlyMap<string, Item>>(new Map());
@@ -147,14 +162,14 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
 
   // ---------- What the server says ----------
   const summaryQuery = useQuery({
-    queryKey: [...INVENTORY_KEY, 'summary'],
-    queryFn: inventoryApi.summary,
+    queryKey: [...INVENTORY_KEY, 'summary', ...(only ? [only] : [])],
+    queryFn: () => inventoryApi.summary(only),
     refetchInterval: (query) => (query.state.data?.kad?.state === 'running' ? KAD_POLL_MS : false),
   });
   const summary = summaryQuery.data;
   const differencesQuery = useQuery({
-    queryKey: [...INVENTORY_KEY, 'differences', 'count'],
-    queryFn: () => inventoryApi.differences({ page: 1, limit: 1 }),
+    queryKey: [...INVENTORY_KEY, 'differences', 'count', only ?? ''],
+    queryFn: () => inventoryApi.differences({ page: 1, limit: 1, ...(only ? { source: only } : {}) }),
   });
   const differences = differencesQuery.data?.total ?? 0;
   const asksSource = searchParams.get('source');
@@ -204,9 +219,28 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
     placeholderData: (previous, query) => (query?.queryKey[3] === view ? keepPreviousData(previous) : undefined),
   });
   const waiting = holdsWaiting ? waitingQuery.data : undefined;
+  // The servers that have their record, and that Apply changes: a new version of their operating system.
+  const toUpdate = summary?.servers_to_update ?? 0;
+  const holdsUpdates = tab === 'ready' && toUpdate > 0;
+  const updateParams: InventoryListParams = { ...serverParams, state: 'applied', updates: true, page: pages.updates };
+  const updatesQuery = useQuery({
+    queryKey: [...LIST_KEY, 'updates', view, updateParams],
+    queryFn: () => inventoryApi.listServers(updateParams),
+    enabled: holdsUpdates,
+    placeholderData: (previous, query) => (query?.queryKey[3] === view ? keepPreviousData(previous) : undefined),
+  });
+  const updates = holdsUpdates ? updatesQuery.data : undefined;
+
+  // The end of a reading of GLPI: the lists have changed.
+  const glpiRuns = glpi?.last.status === 'running';
+  const wasRead = React.useRef(glpiRuns);
+  React.useEffect(() => {
+    if (wasRead.current && !glpiRuns) { forget(); void refresh(true); }
+    wasRead.current = glpiRuns;
+  }, [forget, glpiRuns, refresh]);
 
   // What Kad settles shows as he goes. A page further on waits for the end: its rows would slide.
-  const progress = summary && JSON.stringify([kad?.state, kad?.remaining, summary.software, summary.servers]);
+  const progress = summary && JSON.stringify([kad?.state, kad?.remaining, summary.software, summary.servers, summary.servers_to_update]);
   const lastProgress = React.useRef(progress);
   React.useEffect(() => {
     const changed = lastProgress.current !== undefined && lastProgress.current !== progress;
@@ -235,13 +269,19 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
     t, locale, kad: kadAnswers, kindLabel: (code) => labelFor('serverKind', code), environmentLabel,
   }), [environmentLabel, kadAnswers, labelFor, locale, t]);
 
-  const { items, serverRows, softwareRows, waitingRows } = React.useMemo(() => {
+  const { items, serverRows, updateRows, softwareRows, waitingRows } = React.useMemo(() => {
     const found = new Map<string, Item>();
     const shownServers = servers.flatMap(({ row, settled }) => {
       const key = rowKeyOf('servers', row.id);
       if (leaving.has(key)) return [];
       if (!settled) found.set(key, { kind: 'servers', row });
       return [serverRow(row, key, words, settled)];
+    });
+    const shownUpdates = (updates?.items ?? []).flatMap((row) => {
+      const key = rowKeyOf('servers', row.id);
+      if (leaving.has(key)) return [];
+      found.set(key, { kind: 'servers', row });
+      return [serverRow(row, key, words)];
     });
     const shownSoftware = software.flatMap(({ row, settled }) => {
       const key = rowKeyOf('software', row.id);
@@ -255,26 +295,28 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
       found.set(key, { kind: 'software', row });
       return [softwareRow(row, key, words)];
     });
-    return { items: found, serverRows: shownServers, softwareRows: shownSoftware, waitingRows: shownWaiting };
-  }, [leaving, servers, software, waiting, words]);
+    return { items: found, serverRows: shownServers, updateRows: shownUpdates, softwareRows: shownSoftware, waitingRows: shownWaiting };
+  }, [leaving, servers, software, updates, waiting, words]);
   const order = React.useMemo(() => Array.from(items.keys()), [items]);
 
-  const { move, leave } = useCursorAmong(cursor, { rootRef, order, loading: serversQuery.isFetching || softwareQuery.isFetching || waitingQuery.isFetching });
+  const { move, leave } = useCursorAmong(cursor, { rootRef, order, loading: serversQuery.isFetching || softwareQuery.isFetching || updatesQuery.isFetching || waitingQuery.isFetching });
 
   // A last page emptied by the decisions gives way to the one before it.
   const lastPage = (total: number | undefined) => Math.max(1, Math.ceil((total ?? 0) / LIMIT));
   const lastSoftware = lastPage(softwareQuery.data?.total);
   const lastServers = lastPage(serversQuery.data?.total);
   const lastWaiting = lastPage(waiting?.total);
+  const lastUpdates = lastPage(updates?.total);
   React.useEffect(() => {
     const software = softwareQuery.data && !softwareQuery.isPlaceholderData ? Math.min(pages.software, lastSoftware) : pages.software;
     const servers = serversQuery.data && !serversQuery.isPlaceholderData ? Math.min(pages.servers, lastServers) : pages.servers;
     const held = waiting && !waitingQuery.isPlaceholderData ? Math.min(pages.waiting, lastWaiting) : pages.waiting;
-    if (software !== pages.software || servers !== pages.servers || held !== pages.waiting) turn({ software, servers, waiting: held });
-  }, [lastServers, lastSoftware, lastWaiting, pages, serversQuery.data, serversQuery.isPlaceholderData, softwareQuery.data, softwareQuery.isPlaceholderData, turn, waiting, waitingQuery.isPlaceholderData]);
+    const changed = updates && !updatesQuery.isPlaceholderData ? Math.min(pages.updates, lastUpdates) : pages.updates;
+    if (software !== pages.software || servers !== pages.servers || held !== pages.waiting || changed !== pages.updates) turn({ software, servers, waiting: held, updates: changed });
+  }, [lastServers, lastSoftware, lastUpdates, lastWaiting, pages, serversQuery.data, serversQuery.isPlaceholderData, softwareQuery.data, softwareQuery.isPlaceholderData, turn, updates, updatesQuery.isPlaceholderData, waiting, waitingQuery.isPlaceholderData]);
 
   const firstPages = () => {
-    turn({ software: 1, servers: 1, waiting: 1 });
+    turn({ software: 1, servers: 1, waiting: 1, updates: 1 });
     setCurrent(null);
   };
   React.useEffect(() => { setCurrent(null); }, [q, setCurrent]);
@@ -378,7 +420,7 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
     enabled: tab !== 'differences',
     onMove: move,
     onAction: (action) => {
-      const row = [...serverRows, ...softwareRows, ...waitingRows].find(({ key }) => key === current);
+      const row = [...serverRows, ...updateRows, ...softwareRows, ...waitingRows].find(({ key }) => key === current);
       const wanted = action === 'choose' && row && !row.actions.includes('choose') ? 'take_back' : action;
       if (row?.actions.includes(wanted)) onRowAction(wanted, row.key);
     },
@@ -400,15 +442,20 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
 
   // ---------- The screen ----------
   const count = (state: InventoryState) => (summary ? summary.software[state] + summary.servers[state] : 0);
-  const toApply = count('ready');
+  const toApply = count('ready') + toUpdate;
   const applyButton = <Button variant="action-primary" disabled={toApply === 0} onClick={() => setDialog('apply')}>{t(`${K}actions.apply`, { count: toApply })}</Button>;
   const loadButton = <Button variant="action" onClick={() => setDialog('file')}>{t(`${K}actions.load`)}</Button>;
+  const sourceButton = glpi ? <GlpiReadButton glpi={glpi} onRefused={setRefusal} /> : loadButton;
   const chosen = Array.from(selected.values());
   const sections: ReviewSection[] = [
     {
       key: 'servers', label: t(`${K}sections.servers`, { count: serversQuery.data?.total ?? 0 }), rows: holds('servers') ? serverRows : [],
       total: serversQuery.data?.total ?? 0, page: pages.servers, limit: LIMIT, onPage: (page) => { turn({ servers: page }); setCurrent(null); },
     },
+    ...(updates ? [{
+      key: 'updates', label: t(`${K}sections.updates`, { count: updates.total }), rows: updateRows,
+      total: updates.total, page: pages.updates, limit: LIMIT, onPage: (page: number) => { turn({ updates: page }); setCurrent(null); },
+    }] : []),
     {
       key: 'software', label: t(`${K}sections.software`, { count: softwareQuery.data?.total ?? 0 }), rows: holds('software') ? softwareRows : [],
       total: softwareQuery.data?.total ?? 0, page: pages.software, limit: LIMIT, onPage: (page) => { turn({ software: page }); setCurrent(null); },
@@ -423,9 +470,9 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
       total: waiting.total, page: pages.waiting, limit: LIMIT, onPage: (page: number) => { turn({ waiting: page }); setCurrent(null); },
     }] : []),
   ];
-  const loaded = (!holds('software') || !!softwareQuery.data) && (!holds('servers') || !!serversQuery.data) && (!holdsWaiting || !!waiting);
+  const loaded = (!holds('software') || !!softwareQuery.data) && (!holds('servers') || !!serversQuery.data) && (!holdsWaiting || !!waiting) && (!holdsUpdates || !!updates);
   const rowsShown = sections.some((section) => section.rows.length > 0);
-  const filtered = !!q || !!source || (tab === 'ready' && kadOnly);
+  const filtered = !!q || !!picked || (tab === 'ready' && kadOnly);
   // The rows are memoized on it.
   const columns = React.useMemo<ReviewColumn[]>(() => {
     // A group says the reason once, unless the reason is somebody's.
@@ -453,16 +500,17 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
     />
   );
   const noMatch = <Empty>{t(`${K}empty.${tab === 'ready' && kadOnly && !q ? 'noKad' : 'noMatch'}`)}</Empty>;
-  const listFailed = softwareQuery.isError || serversQuery.isError || waitingQuery.isError;
+  const listFailed = softwareQuery.isError || serversQuery.isError || updatesQuery.isError || waitingQuery.isError;
 
-  const started = !!summary && summary.sources.length > 0;
+  const read = summary?.sources.filter((one) => !only || one.source === only) ?? [];
+  const started = read.length > 0;
   /** Nothing left to decide: the list itself offers to apply. */
   const offersApply = tab === 'to_decide' && loaded && !listFailed && !rowsShown && !filtered && toApply > 0;
 
   const body = () => {
     if (!summary) return null;
-    if (!started) return <Empty action={loadButton}>{t(`${K}empty.first`)}</Empty>;
-    if (tab === 'differences') return <DifferencesList />;
+    if (!started) return <Empty action={sourceButton}>{glpi && !glpi.enabled ? <GlpiOff /> : t(glpi ? `${K}glpi.first` : `${K}empty.first`)}</Empty>;
+    if (tab === 'differences') return <DifferencesList source={only} />;
     if (listFailed) {
       return <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>;
     }
@@ -496,7 +544,7 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
             {started && (
               <>
                 <Button variant="action" onClick={() => setDialog('reports')}>{t(`${K}actions.reports`)}</Button>
-                {loadButton}
+                {sourceButton}
                 {!offersApply && applyButton}
               </>
             )}
@@ -507,17 +555,20 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
       {summaryQuery.isError && !summary && (
         <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>
       )}
-      {started && (
+      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read[0]} />}
+      {summary && started && (
         <>
-          <Box sx={{ mt: -1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
-            {summary.sources.map((read) => (
-              <div key={read.source}>
-                {read.last_read_at
-                  ? t(`${K}source.line`, { source: sourceName(t, read.source), date: formatShortDateTime(read.last_read_at, locale), count: read.servers, installations: read.installations })
-                  : t(`${K}source.neverRead`, { source: sourceName(t, read.source) })}
-              </div>
-            ))}
-          </Box>
+          {!glpi && (
+            <Box sx={{ mt: -1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+              {read.map((one) => (
+                <div key={one.source}>
+                  {one.last_read_at
+                    ? t(`${K}source.line`, { source: sourceName(t, one.source), date: formatShortDateTime(one.last_read_at, locale), count: one.servers, installations: one.installations })
+                    : t(`${K}source.neverRead`, { source: sourceName(t, one.source) })}
+                </div>
+              ))}
+            </Box>
+          )}
           <WorkspaceTabs
             ariaLabel={t(`${K}tabs.label`)}
             activeTab={tab}
@@ -556,11 +607,11 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
                       sx={{ width: 220 }}
                     />
                   )}
-                  {summary.sources.length > 1 && !inGroups && (
+                  {!only && summary.sources.length > 1 && !inGroups && (
                     <Select
                       variant="standard"
                       displayEmpty
-                      value={source}
+                      value={picked}
                       onChange={(event) => { setSource(event.target.value); firstPages(); }}
                       SelectDisplayProps={{ 'aria-label': t(`${K}source.label`) } as React.HTMLAttributes<HTMLDivElement>}
                       sx={{ width: 150 }}
@@ -639,6 +690,7 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
       {detail && <DetailDialog of={detail} onClose={() => setDetail(null)} />}
       {dialog === 'apply' && (
         <ApplyDialog
+          source={only}
           onClose={() => setDialog(null)}
           onApplied={() => {
             forget();

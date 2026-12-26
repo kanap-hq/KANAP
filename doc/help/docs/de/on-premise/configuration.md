@@ -890,6 +890,7 @@ Die API führt die folgenden geplanten Jobs aus. Die folgenden Zeiten sind die S
 | `ai-mutation-preview-expiration` | Alle 5 Minuten | Lässt KI-Änderungsvorschauen ablaufen, die niemand rechtzeitig genehmigt hat. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Alle 5 Minuten | Liest neue GLPI-Tickets für den Helpdesk-Agenten. |
 | `ai-sre-monitoring-alert-ingestion` | Alle 5 Minuten | Liest neue Alarme des verbundenen Monitoring-Tools für den SRE-Agenten. |
+| `glpi-inventory-read` | Alle 6 Stunden | Liest das Software-Inventar des verbundenen GLPI und aktualisiert die Server, über die bereits entschieden wurde. |
 | `netbox-inventory-sync` | Stündlich | Hält die Assets mit dem verbundenen Netbox-Inventar abgeglichen. |
 
 Die Jobs der Funktionen Entra, Netbox, GLPI, Monitoring und KI haben nichts zu tun, solange die jeweilige Funktion nicht eingerichtet ist.

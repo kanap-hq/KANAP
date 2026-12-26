@@ -890,6 +890,7 @@ L'API exécute les tâches planifiées ci-dessous. Les heures ci-dessous sont le
 | `ai-mutation-preview-expiration` | Toutes les 5 minutes | Fait expirer les aperçus de modifications par l'IA que personne n'a approuvés à temps. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Toutes les 5 minutes | Lit les nouveaux tickets GLPI pour l'agent de helpdesk. |
 | `ai-sre-monitoring-alert-ingestion` | Toutes les 5 minutes | Lit les nouvelles alertes de l'outil de supervision connecté pour l'agent SRE. |
+| `glpi-inventory-read` | Toutes les 6 heures | Lit l'inventaire des logiciels du GLPI connecté et met à jour les serveurs déjà décidés. |
 | `netbox-inventory-sync` | Toutes les heures | Garde les actifs alignés sur l'inventaire Netbox connecté. |
 
 Les tâches des fonctions Entra, Netbox, GLPI, supervision et IA n'ont rien à faire tant que la fonction correspondante n'est pas configurée.

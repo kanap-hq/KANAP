@@ -47,7 +47,8 @@ function Lines({ lines }: { lines: Line[] }) {
 /** How many things Apply writes on the records, or asks again. */
 function writesOf(plan: InventoryApplication): number {
   return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + plan.versions.created
-    + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned;
+    + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned
+    + (plan.completed?.servers ?? 0);
 }
 
 /** The rows whose record said no, each with why: the rest was written. */
@@ -90,6 +91,11 @@ export default function ApplicationSummary({ plan, ahead = false }: { plan: Inve
     { key: 'apply.linksCreated', count: plan.links.created },
     { key: 'apply.linksUpdated', count: plan.links.updated },
     { key: 'apply.operatingSystems', count: plan.operating_systems.written },
+    {
+      key: 'apply.completed',
+      count: plan.completed?.servers ?? 0,
+      names: plan.completed?.items.map(({ name, asset, fields }) => `${asset?.name ?? name} (${fields.map((field) => t(`${K}fields.${field}`)).join(', ')})`),
+    },
     { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server }) => `${targetName(t, application)} (${server.name})`) },
     { key: 'apply.asked', count: plan.servers.asked },
     { key: 'apply.withheld', count: plan.applications.withheld },

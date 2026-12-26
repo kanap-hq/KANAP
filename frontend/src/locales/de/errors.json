@@ -900,5 +900,16 @@
   "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
   "INTERFACE_FLOW_LAST_END": "Eine Schnittstelle behält mindestens einen Eingang und einen Ausgang. Fügen Sie zuerst einen weiteren hinzu oder löschen Sie die Schnittstelle.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich.",
-  "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst."
+  "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst.",
+  "netbox_reading_too_long": "Netbox hat mehr als 20 Minuten gebraucht, um sein Inventar zu liefern. Es wurde nichts synchronisiert. Versuchen Sie es später erneut.",
+  "netbox_record_from_another_address": "Dieses Objekt wurde unter einer anderen Netbox-Adresse gelesen. Starten Sie eine Synchronisierung und entscheiden Sie dann.",
+  "netbox_asset_seen_by_glpi": "GLPI sieht diesen Server noch, daher kann er hier nicht stillgelegt werden.",
+  "glpi_inventory_right_missing": "Das GLPI-Konto darf das Inventar nicht lesen. Geben Sie seinem Profil das Recht, die Computer und die Software zu lesen.",
+  "glpi_inventory_unsupported": "Dieses GLPI stellt sein Inventar nicht bereit.",
+  "glpi_inventory_off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
+  "glpi_inventory_running": "Ein Inventar wird bereits gelesen. Warten Sie, bis es fertig ist.",
+  "glpi_inventory_interrupted": "Das Lesen wurde unterbrochen. Starten Sie es neu.",
+  "glpi_inventory_too_large": "Das Inventar von GLPI ist größer, als ein Lesevorgang aufnimmt (300.000 Zeilen pro Tabelle, 200 MB). Es wurde nichts geschrieben. Schränken Sie ein, was das GLPI-Konto sieht.",
+  "glpi_inventory_too_long": "GLPI hat mehr als 20 Minuten gebraucht, um sein Inventar zu liefern. Es wurde nichts geschrieben. Versuchen Sie es später erneut.",
+  "glpi_inventory_failed": "Das Inventar von GLPI konnte nicht gelesen werden. Prüfen Sie die GLPI-Verbindung und versuchen Sie es erneut."
 }

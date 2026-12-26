@@ -87,6 +87,7 @@ import { RelationsEmpty } from '../../components/workspace/RelationsTable';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import type { AssetExternalLink } from '../../api/endpoints/assets';
 import { isNetboxAttentionStatus } from '../../api/endpoints/netbox';
+import AssetInventoryDifferences from './inventory/AssetInventoryDifferences';
 import { NETBOX_LOCKABLE_ASSET_FIELDS, NetboxLockableField, netboxFieldLock } from './netboxManagedFields';
 import { carryListFilters, singleSetFilterValue } from '../../lib/listContext';
 import { useListFilters } from '../../hooks/useListContextSearch';
@@ -2443,7 +2444,7 @@ function AssetWorkspaceRoute() {
                   </Box>
                   <Box component="span">·</Box>
                   <MuiLink
-                    href={netboxLink.external_url}
+                    href={netboxLink.external_url ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     underline="hover"
@@ -2471,6 +2472,7 @@ function AssetWorkspaceRoute() {
                   ) : null}
                 </Stack>
               ) : null}
+              {!isCreate && <AssetInventoryDifferences links={data?.external_links} />}
               <Box data-creation-description={canManage && (isCreate || (!!data && notesLoadedFor === data.id)) ? '' : undefined}>
                 <Box sx={{ mb: 1 }}>
                   <SectionLabel>{t('workspace.asset.overview.description')}</SectionLabel>

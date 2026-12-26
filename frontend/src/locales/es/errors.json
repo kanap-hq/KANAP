@@ -900,5 +900,16 @@
   "INTERFACE_FLOW_INVALID": "Revise la ruta, las aplicaciones y las entradas de las reglas de asignación.",
   "INTERFACE_FLOW_LAST_END": "Una interfaz conserva al menos una entrada y una salida. Añada otra primero o elimine la interfaz.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance.",
-  "INTERFACE_MESSAGE_HAS_RULES": "Este mensaje aún contiene reglas. Elimínelas primero."
+  "INTERFACE_MESSAGE_HAS_RULES": "Este mensaje aún contiene reglas. Elimínelas primero.",
+  "netbox_reading_too_long": "Netbox ha tardado más de 20 minutos en dar su inventario. No se ha sincronizado nada. Inténtelo de nuevo más tarde.",
+  "netbox_record_from_another_address": "Este objeto se leyó en otra dirección de Netbox. Ejecute una sincronización y decida después.",
+  "netbox_asset_seen_by_glpi": "GLPI sigue viendo este servidor, así que no se puede retirar desde aquí.",
+  "glpi_inventory_right_missing": "La cuenta de GLPI no puede leer el inventario. Dé a su perfil el derecho de leer los ordenadores y el software.",
+  "glpi_inventory_unsupported": "Este GLPI no ofrece su inventario.",
+  "glpi_inventory_off": "El inventario de GLPI no se lee. Active su lectura en la configuración de la integración.",
+  "glpi_inventory_running": "Ya se está leyendo un inventario. Espere a que termine.",
+  "glpi_inventory_interrupted": "La lectura se ha interrumpido. Inicie una nueva.",
+  "glpi_inventory_too_large": "El inventario de GLPI supera lo que admite una lectura (300.000 filas por tabla, 200 MB). No se ha escrito nada. Limite lo que ve la cuenta de GLPI.",
+  "glpi_inventory_too_long": "GLPI ha tardado más de 20 minutos en dar su inventario. No se ha escrito nada. Inténtelo de nuevo más tarde.",
+  "glpi_inventory_failed": "No se ha podido leer el inventario de GLPI. Compruebe la conexión con GLPI e inténtelo de nuevo."
 }

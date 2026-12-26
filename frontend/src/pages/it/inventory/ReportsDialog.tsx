@@ -46,6 +46,9 @@ export default function ReportsDialog({ onClose }: { onClose: () => void }) {
         row.counts.servers_created > 0 && counted('apply.serversCreated', row.counts.servers_created),
         row.counts.technologies > 0 && counted('apply.technologies', row.counts.technologies),
         counted('apply.linksCreated', row.counts.links_created),
+        row.counts.links_updated > 0 && counted('apply.linksUpdated', row.counts.links_updated),
+        row.counts.operating_systems > 0 && counted('apply.operatingSystems', row.counts.operating_systems),
+        (row.counts.servers_completed ?? 0) > 0 && counted('apply.completed', row.counts.servers_completed ?? 0),
         row.counts.refused > 0 && counted('reports.refused', row.counts.refused),
       ]
   ).filter(Boolean).join(', ');

@@ -28,12 +28,14 @@
       "retentionDuration": "Duración (días)"
     },
     "glpi": {
-      "description": "Configure credenciales GLPI de este espacio de trabajo para que {{agent}} pueda importar tickets GLPI seleccionados como tareas después de la confirmación del usuario.",
+      "description": "Conecte GLPI para que {{agent}} importe como tareas los tickets que usted confirme y para leer el inventario de software de sus servidores.",
       "fields": {
         "appToken": "Token de aplicación",
         "enabled": "Habilitar importación de tickets GLPI",
         "url": "URL de GLPI",
-        "userToken": "Token de usuario"
+        "userToken": "Token de usuario",
+        "inventory": "Leer el inventario de software",
+        "inventoryAuto": "Actualizar automáticamente"
       },
       "messages": {
         "testFailed": "La prueba de conexión GLPI falló."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "La dirección con la que abre GLPI, por ejemplo https://glpi.example.com. Su API debe estar activa: en GLPI, Configuración > General > API, Activar Rest API.",
         "userToken": "En GLPI, abra sus preferencias (su nombre arriba a la derecha), luego Claves de acceso remoto, y copie el API token. Si está vacío, marque Regenerar y guarde.",
-        "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene."
+        "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene.",
+        "inventory": "Los servidores de GLPI y su software aparecen en Panorama IT > Importación del inventario, donde usted decide qué se convierte en ficha. No se escribe nada en GLPI.",
+        "inventoryAuto": "Cada 6 horas, lee GLPI y actualiza lo que usted ya ha decidido. Lo nuevo le espera. Empieza después de la primera lectura que inicie usted mismo."
       }
     },
     "keys": {
@@ -1234,6 +1238,8 @@
       "implementation": "Conector",
       "provider_key": "Sistema conectado",
       "auto_sync": "Sincronización automática",
+      "glpi_inventory_auto_sync": "Inventario de GLPI actualizado automáticamente",
+      "glpi_inventory_enabled": "Inventario de GLPI leído",
       "default_environment": "Entorno de los nuevos activos",
       "insecure_tls": "Ignorar los errores de certificado",
       "request_timeout_seconds": "Tiempo de espera de las solicitudes (segundos)",
@@ -3231,7 +3237,8 @@
       "trial-signup-retention": "Elimina las inscripciones a la prueba sin uso durante más de 90 días.",
       "trial-workspace-expiry": "Elimina los espacios de trabajo cuya prueba terminó hace más de 30 días sin suscripción, y borra la nota y la fecha de la llamada de presentación 60 días después de la llamada.",
       "vulnerability-feed": "Lee las vulnerabilidades publicadas por el NVD y CVE.org, y las relaciona con cada espacio de trabajo.",
-      "vulnerability-signals": "Indica qué vulnerabilidades conocidas se están explotando (CISA y la UE), su puntuación EPSS y su identificador EUVD."
+      "vulnerability-signals": "Indica qué vulnerabilidades conocidas se están explotando (CISA y la UE), su puntuación EPSS y su identificador EUVD.",
+      "glpi-inventory-read": "Lee el inventario de software del GLPI conectado y actualiza los servidores ya decididos."
     },
     "actions": {
       "runNow": "Ejecutar ahora",
@@ -3719,7 +3726,7 @@
     "secretAddressChanged": "La dirección ha cambiado: vuelva a introducir este valor.",
     "removeConnection": {
       "title": "¿Quitar la conexión {{name}}?",
-      "glpi": "Se eliminan su dirección y los tokens guardados, y ya no se pueden importar tickets. Los tickets ya importados se conservan.",
+      "glpi": "Se eliminan su dirección y los tokens guardados, ya no se pueden importar tickets y el inventario deja de leerse. Los tickets importados se conservan, igual que las fichas y las versiones ya escritas.",
       "prtg": "Se eliminan su dirección y la clave guardada. Los agentes de monitorización ya no pueden leer PRTG.",
       "netbox": "Se eliminan su dirección y el token guardado, y la sincronización automática se detiene. Lo ya sincronizado se conserva."
     },

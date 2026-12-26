@@ -141,7 +141,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [AI models](ai-models.md): Register the AI models your organization uses, with their prices, and set the default
 - [Kad Settings](ai-settings.md): Choose the model Kad uses, plus chat features, retention, and MCP keys
 - [Usage & costs](ai-usage.md): AI usage and real costs across chat and agents, by agent and by model
-- [Integrations](integrations.md): Connect GLPI for ticket import and for agents
+- [Integrations](integrations.md): Connect GLPI for ticket import, for agents and for the software inventory
 - [Scheduled Tasks](scheduled-tasks.md): Review and manage recurring background jobs
 - [All settings](all-settings.md): Every settings page you can open, on one screen
 - [Where each setting lives](settings-map.md): Every settings page by level, with its settings and the right needed to change them

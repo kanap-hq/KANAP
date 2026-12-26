@@ -141,7 +141,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Modelos IA](ai-models.md): Registro de los modelos IA que usa su organización, con sus precios, y definición del predeterminado
 - [Configuración de Kad](ai-settings.md): Elección del modelo que usa Kad, funcionalidades de chat, retención y claves MCP
 - [Uso y costes](ai-usage.md): Uso de la IA y costes reales en chat y agentes, por agente y por modelo
-- [Integraciones](integrations.md): Conexión de GLPI para importar tickets y para los agentes
+- [Integraciones](integrations.md): Conexión de GLPI para importar tickets, para los agentes y para el inventario de software
 - [Tareas programadas](scheduled-tasks.md): Revisión y gestión de trabajos recurrentes en segundo plano
 - [Toda la configuración](all-settings.md): Todas las páginas de configuración que usted puede abrir, en una sola pantalla
 - [Dónde se ajusta cada parámetro](settings-map.md): Cada página de configuración por nivel, con sus parámetros y el derecho necesario para modificarlos

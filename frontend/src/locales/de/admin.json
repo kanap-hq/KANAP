@@ -28,12 +28,14 @@
       "retentionDuration": "Dauer (Tage)"
     },
     "glpi": {
-      "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
+      "description": "Verbinden Sie GLPI, damit {{agent}} die von Ihnen bestätigten Tickets als Aufgaben importieren kann und das Software-Inventar Ihrer Server gelesen wird.",
       "fields": {
         "appToken": "App-Token",
         "enabled": "GLPI-Ticketimport aktivieren",
         "url": "GLPI-URL",
-        "userToken": "Benutzer-Token"
+        "userToken": "Benutzer-Token",
+        "inventory": "Software-Inventar lesen",
+        "inventoryAuto": "Automatisch aktualisieren"
       },
       "messages": {
         "testFailed": "GLPI-Verbindungstest fehlgeschlagen."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "Die Adresse, unter der Sie GLPI öffnen, zum Beispiel https://glpi.example.com. Die API muss aktiv sein: in GLPI unter Konfiguration > Allgemein > API, Rest API aktivieren.",
         "userToken": "Öffnen Sie in GLPI Ihre Einstellungen (Ihr Name oben rechts), dann Schlüssel für Fernzugriff, und kopieren Sie das API-Token. Ist es leer, aktivieren Sie Neu erzeugen und speichern Sie.",
-        "appToken": "Optional. Öffnen Sie in GLPI unter Konfiguration > Allgemein > API den API-Client, über den sich Kadratis verbindet, und kopieren Sie sein Anwendungstoken. Leer lassen, wenn der Client keines hat."
+        "appToken": "Optional. Öffnen Sie in GLPI unter Konfiguration > Allgemein > API den API-Client, über den sich Kadratis verbindet, und kopieren Sie sein Anwendungstoken. Leer lassen, wenn der Client keines hat.",
+        "inventory": "Die Server von GLPI und ihre Software stehen unter IT-Landschaft > Inventarimport. Dort entscheiden Sie, was ein Datensatz wird. In GLPI wird nichts geschrieben.",
+        "inventoryAuto": "Liest GLPI alle 6 Stunden und aktualisiert, was Sie bereits entschieden haben. Neues wartet auf Sie. Beginnt nach dem ersten Lesen, das Sie selbst starten."
       }
     },
     "keys": {
@@ -1234,6 +1238,8 @@
       "implementation": "Konnektor",
       "provider_key": "Verbundenes System",
       "auto_sync": "Automatische Synchronisierung",
+      "glpi_inventory_auto_sync": "GLPI-Inventar automatisch aktualisiert",
+      "glpi_inventory_enabled": "GLPI-Inventar gelesen",
       "default_environment": "Umgebung für neue Assets",
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
@@ -3231,7 +3237,8 @@
       "trial-signup-retention": "Löscht Anmeldungen zur Testphase, die seit mehr als 90 Tagen ungenutzt sind.",
       "trial-workspace-expiry": "Löscht die Arbeitsbereiche, deren Testphase vor mehr als 30 Tagen ohne Abonnement endete, und entfernt die Notiz und das Datum des Kennenlerngesprächs 60 Tage nach dem Gespräch.",
       "vulnerability-feed": "Liest die von der NVD und CVE.org veröffentlichten Schwachstellen und gleicht sie mit jedem Arbeitsbereich ab.",
-      "vulnerability-signals": "Ermittelt, welche bekannten Schwachstellen ausgenutzt werden (CISA und EU), sowie ihren EPSS-Wert und ihre EUVD-Kennung."
+      "vulnerability-signals": "Ermittelt, welche bekannten Schwachstellen ausgenutzt werden (CISA und EU), sowie ihren EPSS-Wert und ihre EUVD-Kennung.",
+      "glpi-inventory-read": "Liest das Software-Inventar des verbundenen GLPI und aktualisiert die Server, über die bereits entschieden wurde."
     },
     "actions": {
       "runNow": "Jetzt ausführen",
@@ -3719,7 +3726,7 @@
     "secretAddressChanged": "Die Adresse hat sich geändert: Geben Sie den Wert erneut ein.",
     "removeConnection": {
       "title": "Verbindung {{name}} entfernen?",
-      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, und Tickets können nicht mehr importiert werden. Bereits importierte Tickets bleiben erhalten.",
+      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, Tickets können nicht mehr importiert werden, und das Inventar wird nicht mehr gelesen. Importierte Tickets bleiben erhalten, ebenso die bereits geschriebenen Datensätze und Versionen.",
       "prtg": "Die Adresse und der gespeicherte Schlüssel werden gelöscht. Monitoring-Agenten können PRTG nicht mehr auslesen.",
       "netbox": "Die Adresse und das gespeicherte Token werden gelöscht, und die automatische Synchronisierung endet. Bereits Synchronisiertes bleibt erhalten."
     },

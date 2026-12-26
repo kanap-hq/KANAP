@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, apply, asset, decide, decideServer, difference, host, linksOf, read, removeLink, runInventorySpec, serverNamed, software, softwareNamed, technology, type World,
+  application, apply, asset, decide, difference, host, linksOf, read, removeLink, runInventorySpec, serverNamed, software, softwareNamed, technology, type World,
 } from './inventory.fixtures';
 
 // What a person takes off a server stays off (review of lot V6a of 26.12.5): whatever a next reading
@@ -117,9 +117,14 @@ async function testSystemRemoved(world: World) {
   assert.deepEqual((await difference(world)).map(([kind, name]) => [kind, name]), [['operating_system_removed', 'morlaix'], ['operating_system_removed', 'morlaix']]);
   // Another record of the same machine has none yet: it takes it.
   const next = await asset(world, 'morlaix-2');
-  await decideServer(world, 'morlaix', { action: 'link', asset_id: next });
+  const [first] = await world.mg.query(`SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = 'file'`, [world.tenantId]);
+  await world.h.controller.decideServers({ ids: [first.id], decision: { action: 'link', asset_id: next } }, world.ctx);
   await apply(world);
   assert.deepEqual(await links(world, next), ['Ubuntu']);
+  // The machine that stays on the first record knows what was taken off it.
+  await read(world, [host('morlaix', [software('Ubuntu', 'adduser', '3.1')], {}, UBUNTU)], true, 'glpi');
+  await apply(world);
+  assert.deepEqual(await links(world, srv), []);
 }
 
 /** A connection knows more than a file: it takes over the links the file wrote, which the file changes no more. */
