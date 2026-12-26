@@ -57,7 +57,7 @@ A tool sometimes writes a word such as `latest` or `installed` instead of a numb
 
 In both cases, the version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
 
-When a version of your technology has a name without a digit, such as `XP`, a server is given it by that name. A server whose record already has a version number keeps that number.
+When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name. A server whose record already has a version number keeps that number.
 
 ### The file lists every server
 
@@ -91,7 +91,9 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 ### Differences
 
-**Differences** appears when the inventory and your records disagree. A missing exact number is no difference: it goes to **Ready** (see [Exact numbers](#exact-numbers)). **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
+**Differences** appears when the inventory and your records disagree. **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
+
+An exact number left empty on the record is under **Ready**: see [Exact numbers](#exact-numbers).
 
 | Difference | What it means |
 |------------|---------------|
@@ -120,7 +122,7 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 The up and down arrows move from row to row. Tick several rows to accept them, set them aside or link them to one technology together.
 
-Taking back, setting aside or changing a row already applied removes nothing from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before. An exact number an import had filled on a link entered by a person is emptied again.
+Taking back, setting aside or changing a row already applied removes no link from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before. Only an exact number an import had filled on a link entered by a person is emptied again.
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
@@ -157,7 +159,9 @@ What still waits for a decision is left for the next time. You can apply as ofte
 
 ### Exact numbers
 
-You entered Grafana 13.2 on a server, without its exact number, and the inventory reads 13.2.9. The row is under **Ready** and says "Exact number to fill: 13.2.9". For an operating system, it is in **Servers to update**. You can set it aside like any other row.
+When a person left an exact number empty, an import fills it once you press **Apply**, and keeps it up to date at the next imports. It never overwrites a number a person entered.
+
+For example, you entered Grafana 13.2 on a server, without its exact number, and the inventory reads 13.2.9. The row is under **Ready** and says "Exact number to fill: 13.2.9". For an operating system, it is in **Servers to update**. You can set it aside like any other row.
 
 - **Apply** writes the number and nothing else. The version, the note and the author of the link stay, and the history of the server says which import filled the number.
 - The next imports keep the number up to date, through **Ready** and **Apply**. They never remove the link, and never change its version.
@@ -217,7 +221,7 @@ Each one gives what it knows best:
 | Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
 | Operating system and its version | GLPI | GLPI |
 | Software | GLPI | GLPI |
-| What a person entered | Kept (an empty exact number is filled) | Kept (an empty exact number is filled) |
+| What a person entered | Kept (GLPI fills an empty exact number, on **Apply**) | Kept (GLPI fills an empty exact number, on **Apply**) |
 
 - A server Netbox does not have shows **Netbox does not know it.**
 - When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.

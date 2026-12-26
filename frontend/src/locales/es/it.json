@@ -1026,7 +1026,9 @@
         "existingServer": "Servidor existente",
         "systemChange": "{{from}} pasa a {{to}}",
         "systemNew": "Sistema operativo: {{to}}",
-        "completes": "Por completar: {{fields}}"
+        "completes": "Por completar: {{fields}}",
+        "number": "Número exacto por completar: {{numbers}}",
+        "systemNumber": "{{from}}, número exacto por completar: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1257,6 +1259,7 @@
         "empty": "Ninguna diferencia de este tipo.",
         "kinds": {
           "version_differs": "Otra versión",
+          "numbers_differ": "Varios números exactos leídos",
           "operating_system_differs": "Otro sistema operativo",
           "software_missing": "Ya no se lee",
           "link_left": "Ya no se actualiza",
