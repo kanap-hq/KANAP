@@ -412,6 +412,7 @@
       "technologyServerLinks": "Server und Technologien",
       "users": "Benutzer",
       "vulnerabilities": "Schwachstellen",
+      "vulnerabilityUpdates": "Anstehende Updates gegen Schwachstellen",
       "companyChargebackReport": "Bericht zur Leistungsverrechnung pro Unternehmen",
       "globalChargebackReport": "Bericht zur globalen Leistungsverrechnung",
       "analyticsReport": "Bericht nach Analysedimension",

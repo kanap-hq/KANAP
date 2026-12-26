@@ -231,6 +231,7 @@ const KNOWN_EXPORT_ROUTES = [
   'GET /technologies/reports/end-of-support/export',
   'GET /users/export',
   'GET /vulnerabilities/export',
+  'GET /vulnerabilities/updates/export',
   'GET /working-day-profiles/export',
   'POST /export',
   'POST /knowledge/:idOrRef/export',
