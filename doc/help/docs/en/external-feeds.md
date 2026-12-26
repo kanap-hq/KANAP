@@ -37,13 +37,24 @@ On the hosted service, turning the vulnerabilities off asks for a confirmation f
 
 See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the effect on your vulnerabilities.
 
+### Linux packages { #linux-packages }
+
+**Linux packages** shows under the CVE.org list once a server whose inventory lists its packages runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
+
+- **What it reads**: the security advisories of Ubuntu, Debian, Red Hat and AlmaLinux and, for the first two, the lists of their packages. Only the distributions your servers run are read, once a day at most, and only when the file changed.
+- **What is sent**: nothing about your servers. Kadratis downloads the public files whole, and compares them with your packages on its own server.
+- **Without internet access**: nothing is read, and the record of each server says that its packages are not examined.
+- **Licenses**: each line names the publisher of the data and its license.
+
+See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your vulnerabilities.
+
 ### State of the readings
 
 Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
 
 The fixes announced by vendors have one more line: the date and time their file was written. Past 24 hours, the line turns orange and says that new fixes no longer arrive: the publication of the file, or your mirror, has stopped. The fixes already read still count.
 
-When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list and the fixes announced by vendors have no task of their own; they are read by the `vulnerability-feed` task.
+When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list, the fixes announced by vendors and the Linux packages have no task of their own; they are read by the `vulnerability-feed` task.
 
 ## NVD key
 
@@ -69,6 +80,7 @@ A source that is on needs outbound HTTPS, port 443, from the API to these addres
 | Vulnerabilities | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org list | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Fixes announced by vendors | `raw.githubusercontent.com` |
+| Linux packages | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org` |
 | Technology catalog | `endoflife.date` |
 
 See [Firewall rules](on-premise/configuration.md#firewall-rules) for the full list.

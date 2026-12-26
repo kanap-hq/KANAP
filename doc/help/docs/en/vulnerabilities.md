@@ -27,7 +27,7 @@ Each technology is compared as follows:
 - **Versions in publisher records**: the same rules apply to the versions a CVE.org record lists. A version Kadratis cannot compare with the publisher's counts as concerned, and its **Match** column says **To confirm**. This happens when your version is named by a year and the publisher numbers its components, for example `2021` against `106`. Check the publisher's record to decide whether your version is concerned.
 - **Operating systems**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server and CentOS compare on their major version, and Ubuntu on its year and month, as the NVD publishes them: `9.4` gets the vulnerabilities of `9`, and `22.04.3 LTS` those of `22.04`. IBM AIX, IBM i and Oracle Solaris compare on their first two numbers: `7.3.2` gets the vulnerabilities of `7.3`. Without an [exact version](#exact-version), Windows Server compares on its year only: a `2019` version is concerned by every vulnerability of Windows Server 2019, including those an update already fixed. With one, such as `10.0.17763.5329`, Kadratis takes the installed updates into account. 2012 and 2012 R2 are told apart by their label, as are 2008 and 2008 R2.
 - **Unknown version**: a server or an application that names no version is potentially concerned by every vulnerability of the product. Its row shows **Not recorded** in the **Version** column.
-- **Linux distributions**: a distribution publishes its vulnerabilities per package. Kadratis sees the vulnerabilities that the publisher assigns to a version of the distribution. It does not see the packages installed on a server, or their level of updates. To know whether a server is exposed, check the package in the distributor's security tracker: the technology links to it, under its versions table (see [Technologies](technologies.md#versions-from-the-catalog)).
+- **Linux distributions**: a distribution publishes its vulnerabilities per package. When the inventory of a server lists its packages, Kadratis compares each one with what the distribution publishes (see [Linux packages](#linux-packages)). Without that list, Kadratis sees only the vulnerabilities that the publisher assigns to a version of the distribution. To know whether such a server is exposed, check the package in the distributor's security tracker: the technology links to it, under its versions table (see [Technologies](technologies.md#versions-from-the-catalog)).
 
 Some vulnerabilities only apply when two products run together, for example Tomcat on Windows. Kadratis shows them for the vulnerable product alone, so one may appear for an installation it does not affect. Mark it **Not affected**.
 
@@ -45,6 +45,22 @@ A vendor may announce no fix for the branch of your version, only for later ones
 The **Source** column of the list says which sources matched it. When the NVD has not scored a vulnerability yet, Kadratis shows the score and the severity of the publisher's record. A vulnerability that CVE.org or the NVD rejects no longer matches.
 
 Changes count at once. When you add a technology or a CPE product identifier, Kadratis searches the NVD for that product right away; the technology's **Vulnerabilities** section says "Searching for vulnerabilities…" until the search ends. When the search could not be completed, or when nothing was looked up, the section says why. When a CVE.org name, a version, a server or an application of a technology changes, Kadratis matches the technology again as soon as the change is saved. **Refresh**, in the technology's **Vulnerabilities** section, does the same by hand.
+
+### Linux packages { #linux-packages }
+
+A distribution fixes its packages without changing the publisher's number: `openssl 3.0.13-0ubuntu3.18` holds fixes that OpenSSL 3.0.13 does not have. When an [inventory](inventory-import.md) lists the packages of a server, Kadratis compares each version with the distribution's own advisories. A vulnerability the installed package already fixes does not count.
+
+- **Distributions read**: Ubuntu 18.04 to 26.04 (long-term support versions), Debian 11 to 13, Red Hat Enterprise Linux and AlmaLinux 8 to 10. On another distribution, the packages are not examined and the record of the server says so.
+- **What it replaces**: on a server whose packages are examined, they take the place of the vulnerabilities of its operating system and of the technologies the distribution installed. A vulnerability found both ways counts once. A server without a complete list of packages keeps the comparison described above.
+- **Kernel**: only the running kernel is examined, not the older ones still installed. When the inventory does not say which one runs, the newest one installed is examined and its vulnerabilities are **to confirm**.
+- **Ubuntu Pro**: some fixes are published for Ubuntu Pro subscribers only. They are counted apart, with the version that brings them.
+- **Without a fix**: the known vulnerabilities the distribution has not fixed are a number on the record of the server. There is nothing to install for them. Red Hat, AlmaLinux and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there.
+- **Not recognised**: a package from another repository, or built on site, is not examined. The record of the server gives the number and the names.
+- **To confirm**: Kadratis does not decide when the inventory leaves a doubt, for example when Red Hat publishes the software in several modules, or fixed it for its extended support only. Hover over the number to read the reason.
+
+The comparison runs on your Kadratis server: it downloads what the distributions publish, and the list of your packages is sent nowhere. What Kadratis finds on packages sends no email.
+
+Sources: Ubuntu security notices, Canonical, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Debian security tracker and Red Hat security advisories, through [OSV.dev](https://osv.dev), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AlmaLinux errata, MIT license. Kadratis keeps, for each package, the versions that fix each vulnerability.
 
 ### Exact version { #exact-version }
 
@@ -98,6 +114,8 @@ The counts per server and per application, in the lists, on the records, on the 
 - **Severity**: the NVD's, or the publisher's (CVE.org) when the NVD has not scored the vulnerability yet. **Severe** means critical or high.
 - **Out of service**: a retired server or a disabled application counts nothing. Its cell stays empty.
 
+On a Linux server whose packages are examined, the vulnerabilities of its packages count with the others, on the server, its clusters and its applications (see [Linux packages](#linux-packages)).
+
 A virtual machine or a guest does not count the vulnerabilities of its host. A vulnerability of VMware ESXi counts on the ESXi hosts only. Counting through the hosts would put one vulnerability of a hypervisor on almost every server and application of a virtualised estate.
 
 The reach through another asset stays visible, without being counted: in the side panel of a vulnerability, under **Through another asset**, and on the record of an asset, under a closed line **Underlying platform (n)** of its **Vulnerabilities** section. That line holds what only comes from a host, such as the ESXi of the host a virtual machine runs on. See [Assets](assets.md#operations).
@@ -106,9 +124,11 @@ The reach through another asset stays visible, without being counted: in the sid
 
 Two buttons at the top of the page switch between the **Vulnerabilities**, one by one, and the updates **To update** (see [What to update first](#to-update)).
 
+The vulnerabilities of Linux packages are not in this list: a line above the grid gives their number, and **See the updates** opens them in **To update**, one line per package.
+
 The list uses the standard grid: one row per technology, version and vulnerability. Actively exploited vulnerabilities come first, then the most severe. A vulnerability that concerns three versions of SQL Server gives three rows, each with its own state. It opens on the rows **To review** that are in the alerts: clear the filter of the **State** column to see the other states.
 
-A line above the grid says when Kadratis last read each source: **Data read**, then the NVD, the publishers (CVE.org), the fixes announced by vendors (Kadratis) and the exploitation catalogues (CISA KEV, EU KEV, EPSS and EUVD). The NVD, the publishers, Kadratis, CISA KEV, EU KEV and EUVD show the day and time of the last read. EPSS shows the day of its scores. A source that is off is left out. A warning follows on the same line when the last read of a source failed, or when a source has not been read for more than 3 days. The data of that source may then be out of date.
+A line above the grid says when Kadratis last read each source: **Data read**, then the NVD, the publishers (CVE.org), the fixes announced by vendors (Kadratis) the exploitation catalogues (CISA KEV, EU KEV, EPSS and EUVD), and the Linux distributions your servers run. The NVD, the publishers, Kadratis, CISA KEV, EU KEV and EUVD show the day and time of the last read. EPSS shows the day of its scores. A source that is off is left out. A warning follows on the same line when the last read of a source failed, or when a source has not been read for more than 3 days. The data of that source may then be out of date.
 
 **Alerts**, **Published** and **Exploited only** sit above the grid. **Alerts** chooses the rows by their alerts setting: **Included** (the default), **Excluded** or **All**. Under **All**, the rows out of the alerts are greyed. When no row is in the alerts and some are excluded, the empty list offers **Show the excluded ones**. **Published** keeps the vulnerabilities by their publication date: **All** (the default), **Less than 7 days**, **Less than 30 days**, **Less than 90 days**, **Less than a year** or **More than a year**. The period counts back from today, so a saved or shared link keeps showing the latest ones. **Exploited only** keeps the vulnerabilities listed as actively exploited. The address carries `exploited=1`. **Reset filters** brings the page back to how it opens: the rows **To review**, actively exploited vulnerabilities first, **Alerts** on **Included**, **Published** on every date and **Exploited only** off. The export and a change of state in bulk follow these three.
 
@@ -167,6 +187,10 @@ There is one line per technology, version and exact number installed. Two server
 
 The line at the bottom gives the number of updates, and how many distinct vulnerabilities they close together. A vulnerability present on several lines counts once there.
 
+### Packages of Linux servers
+
+A line can also be a package, with its distribution: `openssl (Ubuntu 24.04)`, installed in `3.0.13-0ubuntu3.4`, to update to `3.0.13-0ubuntu3.18`. It groups every server that has this version. The version to move to is the one the distribution publishes, and it closes every vulnerability counted under **Closed**. **Left open** holds the vulnerabilities fixed for Ubuntu Pro subscribers only. When a package has no other fix, the line says **Fixed by Ubuntu Pro only**. The side panel names the packages installed from that source. See [Linux packages](#linux-packages).
+
 ### How the version is chosen
 
 Kadratis proposes only versions that the NVD, the publishers' records or the vendors' announcements name as fixed:
@@ -199,7 +223,8 @@ Once a server is updated, record its new exact version. The vulnerabilities it c
 ### What to keep in mind
 
 - **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
-- **Linux packages**: a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
+- **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
+- **Servers not examined**: a line above the grid gives the number of servers whose packages are listed and not examined. The record of each one says why.
 - **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many.
 
 ## Changing the state of several rows

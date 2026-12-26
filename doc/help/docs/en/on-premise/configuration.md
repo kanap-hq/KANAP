@@ -477,6 +477,7 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 Notes:
 
 - The API needs outbound HTTPS, port 443, to `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` and `euvdservices.enisa.europa.eu`, or to your mirrors (see [Firewall rules](#firewall-rules)).
+- For Linux servers whose inventory lists their packages, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux) and `deb.debian.org` (Debian). Without them, the packages are not examined and the record of each server says so.
 - Without a mirror, the CVE.org list comes from the GitHub releases: the full export at the first reading (about 640 MB, read in about a minute), then the daily changes, from 0.5 to 13 MB a day. The API needs outbound HTTPS, port 443, to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`.
 - The CVE.org list takes about 700 MB more in the database. During the first reading, the `api` container needs about 1.4 GB of temporary disk space.
 - A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped.
@@ -850,6 +851,7 @@ Only required if the corresponding feature is enabled.
 | `raw.githubusercontent.com`, or your mirror | 443 | CISA catalog of known exploited vulnerabilities (CISA GitHub mirror) and the Kadratis advisories | If `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com`, or your mirror | 443 | Daily EPSS scores | If `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, or your mirror | 443 | European vulnerability database (ENISA): European catalog and EUVD identifiers | If `VULNERABILITY_FEED_ENABLED=true` |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org` | 443 | Security advisories of Ubuntu, Debian, Red Hat and AlmaLinux, and the package lists of the first two | If `VULNERABILITY_FEED_ENABLED=true` and an inventory lists the packages of Linux servers |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | The CVE.org list (records written by the publishers) | If `VULNERABILITY_FEED_ENABLED=true`, unless `CVE_LIST_FEED_ENABLED=false` or `CVE_LIST_EXPORT_URL` names a mirror |
 | `endoflife.date`, or your mirror | 443 | Versions and end of support dates of the technology catalog | If `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Annual FX rates | Optional |

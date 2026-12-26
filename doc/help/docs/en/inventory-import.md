@@ -42,9 +42,9 @@ Write one row per software and server. Only the **Server** column is required. A
 | **Full name (FQDN)** | For example `srv-app-01.example.com`. It recognises the server when there is no identifier. |
 | **Serial number** | The surest way to find the server among your assets. |
 | **Machine type** | For example `server` or `laptop`. It sets workstations apart. |
-| **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. |
+| **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. For Linux, the build is the running kernel, as `uname -r` gives it. |
 | **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. |
-| **Package format** | For a Linux package: `deb`, `rpm` or `apk`. |
+| **Package format** | For a Linux package: `deb`, `rpm` or `apk`. With it, and every package of the server in the file, the [Linux packages](vulnerabilities.md#linux-packages) are examined one by one. |
 | **Component** | `system`, `built_in` or `update` for a part of the operating system. Leave it empty for a program. |
 
 The titles are accepted in English, French, German and Spanish. What describes the server can stand on any of its rows.
@@ -120,7 +120,7 @@ Workstations are not imported. The only ones read are those that already have a 
 
 The **Vulnerabilities** column helps you start with what matters. It counts the vulnerabilities published for the product, whatever the version, and says how many are known to be exploited. After **Apply**, the [Vulnerabilities](vulnerabilities.md) page compares the exact version of each server and keeps those that concern it.
 
-- **To confirm**: the software is a package of a Linux distribution. The distribution adds fixes to its packages without changing the publisher's number, so the version alone does not settle the question.
+- **To confirm**: the software is a package of a Linux distribution. The distribution adds fixes to its packages without changing the publisher's number, so the version alone does not settle the question. After **Apply**, a server that lists all its packages is compared with the distribution's own advisories: see [Linux packages](vulnerabilities.md#linux-packages).
 - **Not counted**: there is no product to count them for yet.
 
 The column shows when your workspace follows the CVE.org list.
