@@ -140,7 +140,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'sources',
       grid: 'sources',
       type: 'set',
-      description: 'The feeds that matched the CVE to the technology: nvd, cve_org, kadratis (the fixes the vendors announce in their release notes, read by Kadratis). A row several feeds matched is kept by any of them. The detail gives the vendor\'s fix, its page and the passage quoted (vendor_fix).',
+      description: 'The feeds that matched the CVE to the technology: nvd, cve_org, kadratis (the fixes the vendors announce in their release notes, read by Kadratis). A row several feeds matched is kept by any of them. The detail gives the vendor\'s fix, its page and the passage quoted (vendor_fix); its next_fixed_version says that the version is older than the first fix above it, in a branch the vendor does not name: the row is to confirm.',
       values: [...VULNERABILITY_SOURCES],
       discoverable: true,
       sortable: false,

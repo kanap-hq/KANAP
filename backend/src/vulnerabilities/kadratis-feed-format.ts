@@ -163,6 +163,20 @@ export function fixInBranch(fixed: readonly string[], branch: string | null): st
     .reduce<string | null>((last, version) => (last == null || compareSegments(numbersOf(version), numbersOf(last)) > 0 ? version : last), null);
 }
 
+/**
+ * Where a version's branch stands when the entry names no fix in it: newer than every fix
+ * (`newer`), else the first fix above the version (`above`), which is then older than that fix.
+ * Neither when the entry has a fix in the branch, or when the branch cannot be read.
+ */
+export function branchWithoutFix(entry: Pick<VendorFix, 'fixed'>, version: InstalledVersion): { newer: boolean; above: string | null } {
+  const own = readInstalled(version.installed);
+  const none = { newer: false, above: null };
+  if (!own || !version.branch || !VERSION.test(version.branch) || !belongs(own.numbers, numbersOf(version.branch))) return none;
+  if (fixInBranch(entry.fixed, version.branch)) return none;
+  if (isNewer(numbersOf(version.branch), numbersOf(entry.fixed[entry.fixed.length - 1]))) return { newer: true, above: null };
+  return { newer: false, above: entry.fixed.find((fix) => compareSegments(numbersOf(fix), own.numbers) > 0) ?? null };
+}
+
 /** The verdict of an entry on an installed version: the first line of the contract's table that matches. */
 export function fixVerdict(
   entry: Pick<VendorFix, 'fixed' | 'uncertain_from' | 'status'>,

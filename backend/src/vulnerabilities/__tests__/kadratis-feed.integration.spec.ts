@@ -215,8 +215,9 @@ async function testMatching() {
     const opts = { manager: runner.manager, tenantId: s.tenantId };
     const detail: any = await service.detail(NEW, opts, {});
     const [match0] = detail.technologies[0].versions[0].matches;
-    assert.deepEqual([match0.source, match0.fixed_version, match0.fixed_versions, match0.source_url, match0.quote], [
-      'kadratis', '13.2.9', ['12.4.18', '13.1.13', '13.2.9'], 'https://github.com/grafana/grafana/releases/tag/v13.2.9', `<b>Fix</b> ${NEW}`]);
+    assert.deepEqual([match0.source, match0.fixed_version, match0.next_fixed_version, match0.fixed_versions, match0.source_url, match0.quote], [
+      'kadratis', '13.2.9', null, ['12.4.18', '13.1.13', '13.2.9'], 'https://github.com/grafana/grafana/releases/tag/v13.2.9', `Fix ${NEW}`]);
+    assert.equal((await runner.query(`SELECT quote FROM vulnerability_vendor_fixes WHERE cve_id = $1`, [NEW]))[0].quote, `<b>Fix</b> ${NEW}`, 'stored as the file gives it');
     const bySource = async (values: string[]) => (await service.list({ filters: JSON.stringify({ source: { filterType: 'set', values } }) }, opts, {})).items.map((i: any) => i.cve_id).sort();
     assert.deepEqual([await bySource(['kadratis']), await bySource(['nvd']), await bySource(['both'])], [[NEW, KNOWN], [KNOWN], []]);
     assert.equal((await service.list({ source: 'kadratis' }, opts, {})).total, 2);
@@ -231,6 +232,43 @@ async function testMatching() {
     assert.deepEqual(await rowsOf(runner, s.tenantId), [[KNOWN, 'version_in_range', ['nvd'], 'nvd', null]]);
     await setTenant(runner, patched.tenantId);
     assert.deepEqual(await rowsOf(runner, patched.tenantId), [[KNOWN, 'sources_disagree', ['nvd'], 'nvd', null]]);
+  });
+}
+
+/** A branch the entry names no fix in: older, the version is to confirm; newer, the feed alone creates no row. */
+async function testBranchWithoutFix() {
+  await inRolledBackTransaction(async (runner) => {
+    const feed = feedOn(runner);
+    const old = await seed(runner, 'feed-older', '13.0.4');
+    const s = await seed(runner, 'feed-newer', '13.2.1');
+    // A link that names no version, on a technology whose only version is in the newer branch.
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV without version'), s.tech, null);
+    const match = async (tenantId: string) => { await setTenant(runner, tenantId); return matcher.matchTenant(runner.manager, tenantId); };
+    await feed.collect(runtime(file([entry(NEW), entry(KNOWN), entry(GONE)])));
+    await match(s.tenantId);
+    assert.equal((await rowsOf(runner, s.tenantId)).length, 6, 'three CVE, on 13.2.1 and on the link without version');
+    await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled' WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, GONE]);
+    await nvd(runner, KNOWN);
+
+    // The next file leaves the 13.2 branch open.
+    const open = { fixed: ['13.1.13'], uncertain_from: '13.2' };
+    await feed.collect(runtime(file([entry(NEW, open), entry(KNOWN, open), entry(GONE, open)], { generated_at: '2026-12-27T10:00:00Z' })));
+    await match(s.tenantId);
+    assert.deepEqual((await rowsOf(runner, s.tenantId)).sort((a: any, b: any) => a[1].localeCompare(b[1])), [
+      [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'nvd', null],
+      [KNOWN, 'version_unknown', ['nvd', 'kadratis'], 'nvd', null],
+    ], 'the row of the NVD stays; the feed alone keeps none');
+    assert.deepEqual((await runner.query(`SELECT cve_id, matching, state FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id <> $2 ORDER BY 1, 2`, [s.tenantId, KNOWN])), [
+      { cve_id: GONE, matching: false, state: 'handled' }, { cve_id: GONE, matching: false, state: 'handled' },
+    ], 'a row nobody handled goes, a handled one stays as a trace');
+
+    // Older: to confirm, with the first fix above it.
+    await match(old.tenantId);
+    assert.deepEqual(await rowsOf(runner, old.tenantId), [NEW, KNOWN, GONE].map((id) => (
+      id === KNOWN ? [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'nvd', null] : [id, 'version_not_comparable', ['kadratis'], 'kadratis', '13.1.13'])));
+    const detail: any = await service.detail(NEW, { manager: runner.manager, tenantId: old.tenantId }, {});
+    const [match0] = detail.technologies[0].versions[0].matches;
+    assert.deepEqual([match0.fixed_version, match0.next_fixed_version, match0.fixed_versions], [null, '13.1.13', ['13.1.13']]);
   });
 }
 
@@ -284,6 +322,7 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['a signature that does not match yet', testSignatureMismatch],
   ['the state of the source', testStateOfTheSource],
   ['the feed adds, clarifies and withdraws', testMatching],
+  ['a branch without a fix', testBranchWithoutFix],
   ['a rejected CVE', testRejectedCve],
   ['no e-mail for the feed alone', testNoEmailForTheFeedAlone],
 ];

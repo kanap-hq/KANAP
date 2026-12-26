@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { assertSigned, branchOf, dayOf, FeedRefused, FeedSignatureRefused, fixVerdict, parseFeed, type FixVerdict } from '../kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from '../kadratis-feed-keys';
+import { plainPassage } from '../vendor-fixes';
 
 // The Kadratis advisories feed, read from its public contract (`FORMAT.md`). `fixtures/kadratis-feed`
 // is the `example/` folder of the feed's repository, copied as it is: its signature is checked with
@@ -85,7 +86,23 @@ function testDays() {
     ['2026-12-25', '2026-12-26', '2026-12-25', null, null, null, null, null]);
 }
 
+function testPassageAsShown() {
+  const shown: Array<[string, string]> = [
+    ['<li><a href="https://vendor.example/45776">#45776</a> CVE-2025-5416 Information <code>admin/api</code></li>', '#45776 CVE-2025-5416 Information admin/api'],
+    ['* [**CVE-2026-47262**](https://vendor.example/a) and [[GH-1](https://vendor.example/1)]', '* **CVE-2026-47262** and [GH-1]'],
+    ['Fix [overflow](https://vendor.example/a_(b)) ![logo](x.png "Logo") [empty]()', 'Fix overflow logo empty'],
+    ['Cut in its link [CVE-2026-1](https://vendor.example/secu', 'Cut in its link CVE-2026-1'],
+    ['a < b, <version>, versions <13.2.9 and [server] stay', 'a < b, <version>, versions <13.2.9 and [server] stay'],
+    ['<IMG src=x onerror=alert(1)>Fix &lt;b&gt;', 'Fix &lt;b&gt;'],
+  ];
+  for (const [quote, text] of shown) assert.equal(plainPassage(quote), text);
+  const started = Date.now();
+  for (const mark of ['[', '<a ', '[a](', '![', '<a href="']) plainPassage(mark.repeat(500));
+  assert.ok(Date.now() - started < 200, 'a passage of marks never closed is read at once');
+}
+
 const tests: Array<[string, () => void]> = [
+  ['the passage as shown', testPassageAsShown],
   ['one valid signature of the exact bytes', testSignature],
   ['the verdicts of the example', testExampleVerdicts],
   ['a malformed entry refuses the file', testMalformedEntryRefusesTheFile],

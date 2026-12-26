@@ -1409,6 +1409,12 @@ describe('VulnerabilitiesPage', () => {
       detail = await open([vendor({ fixed_version: null, source_url: 'javascript:alert(1)' })]);
       expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99, 10.1.35');
       expect(within(detail).queryByRole('link', { name: "Vendor's announcement" })).toBeNull();
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, next_fixed_version: '9.0.99' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed from 9.0.99. Your version, 9.0.80, is older.');
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, next_fixed_version: '10.1.35' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99 and from 10.1.35. Your version, 9.0.80, is between the two.');
     });
 
     it('offers the Kadratis source in the filter where the feed exists', async () => {
@@ -1517,6 +1523,14 @@ describe('VulnerabilitiesPage', () => {
       const text = await openPanel(verdict({ matching: false, verdict_source: 'cve_org', verdict_fixed_version: '9.0.79', match_sources: ['nvd'], matches }));
       expect(text).toBe(`Ruled out by CVE.org on ${day()}: fixed in 9.0.79`);
       expect(document.querySelector('[data-sources]')).toBeNull();
+    });
+
+    it('says that a version is older than the first fix the vendor names', async () => {
+      const text = await openPanel(verdict({ match_basis: 'version_not_comparable', match_sources: ['kadratis'], verdict_source: 'kadratis', verdict_fixed_version: '10.1.35' }));
+      expect(text).toBe(`To confirm since ${day()}: fixed from 10.1.35, and this version is older`);
+      cleanup();
+      expect(await openPanel(verdict({ match_basis: 'version_not_comparable', match_sources: ['kadratis'], verdict_source: 'kadratis', verdict_fixed_version: null })))
+        .toBe(`To confirm since ${day()}: the vendor's announcements do not say whether this version has the fix`);
     });
 
     it('opens both readings when the sources disagree', async () => {

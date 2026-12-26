@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
-import { fixInBranch, type VendorFix } from './kadratis-feed-format';
+import { branchWithoutFix, fixInBranch, type VendorFix } from './kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from './kadratis-feed-keys';
 import { installedVersion, type CatalogBranches } from './vulnerability-arbitration';
 import type { MatchVersion } from './vulnerability-rules';
@@ -56,25 +56,42 @@ export async function vendorFixesOf(
 export type PresentedVendorFix = {
   /** The fix of the version's own branch; null when the entry names none there. */
   fixed_version: string | null;
+  /** No fix in the version's branch, and this one is the first above it: the version is older. */
+  next_fixed_version: string | null;
   fixed_versions: string[];
   uncertain_from: string | null;
   /** `confirmed`; any other value: to confirm. */
   status: string;
   /** An https page, or null. */
   source_url: string | null;
-  /** The vendor's passage: plain text written by someone else, never interpreted. */
+  /** The vendor's passage: plain text written by someone else, never interpreted (`plainPassage`). */
   quote: string;
   added_at: string | Date;
 };
 
+/** The tags release notes use. `<version>` or `a < b` is text, and stays. */
+const HTML_TAG = /<\/?(?:a|b|blockquote|br|code|del|details|div|em|h[1-6]|hr|i|img|kbd|li|ol|p|pre|s|span|strong|sub|summary|sup|table|tbody|td|th|thead|tr|u|ul)(?:[\s/][^<>]*)?>/gi;
+/** A Markdown link or image, whose target may hold one pair of parentheses, or be cut by the end of the passage. */
+const MARKDOWN_LINK = /!?\[([^[\]]*)\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)?(?:\s"[^"]*")?(?:\)|$)/g;
+
+/**
+ * The passage as shown: without its HTML tags and the targets of its Markdown links, whose text
+ * stays. The stored passage is the file's. The result is still text to escape, never markup.
+ */
+export function plainPassage(quote: string): string {
+  return quote.replace(MARKDOWN_LINK, '$1').replace(HTML_TAG, '').replace(/ {2,}/g, ' ').trim();
+}
+
 export function presentVendorFix(fix: VendorFix, version: MatchVersion, catalog: CatalogBranches): PresentedVendorFix {
+  const installed = installedVersion(version, catalog);
   return {
-    fixed_version: fixInBranch(fix.fixed, installedVersion(version, catalog).branch),
+    fixed_version: fixInBranch(fix.fixed, installed.branch),
+    next_fixed_version: branchWithoutFix(fix, installed).above,
     fixed_versions: fix.fixed,
     uncertain_from: fix.uncertain_from,
     status: fix.status,
     source_url: fix.source_url.startsWith('https://') ? fix.source_url : null,
-    quote: fix.quote,
+    quote: plainPassage(fix.quote),
     added_at: fix.added_at,
   };
 }

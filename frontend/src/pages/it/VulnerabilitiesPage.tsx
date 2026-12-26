@@ -537,7 +537,7 @@ function VersionMatches({ version, label }: { version: VulnerabilityVersion; lab
         <Box component="ul" id={listId} sx={{ ...listSx, mt: 0.5, fontSize: 12, color: 'kanap.text.secondary' }}>
           {shown.map((match, index) => (
             <li key={`${match.source}:${index}`}>
-              {describeMatch(match, t)}
+              {describeMatch(match, t, label)}
               {match.source === 'kadratis' && <VendorPassage match={match} />}
             </li>
           ))}

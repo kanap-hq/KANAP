@@ -683,6 +683,8 @@
           },
           "vendor": {
             "fixed": "Kadratis: fixed in {{version}}",
+            "older": "Kadratis: fixed from {{next}}. Your version, {{version}}, is older.",
+            "between": "Kadratis: fixed in {{before}} and from {{next}}. Your version, {{version}}, is between the two.",
             "link": "Vendor's announcement"
           },
           "status": {
@@ -780,6 +782,7 @@
         "concernedFixed": "Concerned according to {{source}}, since {{date}}: fixed in {{version}}",
         "disagree": "To confirm since {{date}}: concerned according to {{source}}, another source says it is not",
         "notComparable": "To confirm since {{date}}: this version cannot be compared with what {{source}} publishes",
+        "vendorOlder": "To confirm since {{date}}: fixed from {{version}}, and this version is older",
         "vendorSilent": "To confirm since {{date}}: the vendor's announcements do not say whether this version has the fix",
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
         "ruledOut": "Ruled out by {{source}} on {{date}}",

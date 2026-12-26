@@ -54,6 +54,8 @@ export type KadratisMatch = {
   source: 'kadratis';
   /** The fix of the version's own branch; null when the vendor names none there. */
   fixed_version: string | null;
+  /** The first fix above a version whose branch has none: the version is older. */
+  next_fixed_version?: string | null;
   fixed_versions: string[];
   source_url: string | null;
   /** The vendor's passage: plain text, never markup. */
@@ -196,13 +198,24 @@ export function describeCveOrgMatch(match: CveOrgMatch, t: Translate): string {
   return t(`${K}.why.withVersions`, { subject: name, versions: body.join(separator) });
 }
 
-/** "Kadratis: fixed in 13.2.9"; every fix the vendor names when none is in the version's branch. */
-export function describeKadratisMatch(match: KadratisMatch, t: Translate): string {
+/**
+ * "Kadratis: fixed in 13.2.9"; every fix the vendor names when none is in the version's branch. A
+ * version older than one of them says so, by its label.
+ */
+export function describeKadratisMatch(match: KadratisMatch, t: Translate, version?: string): string {
+  const next = match.next_fixed_version;
+  if (next && version) {
+    const before = match.fixed_versions[match.fixed_versions.indexOf(next) - 1];
+    return before
+      ? t(`${K}.why.vendor.between`, { before, next, version })
+      : t(`${K}.why.vendor.older`, { next, version });
+  }
   return t(`${K}.why.vendor.fixed`, { version: match.fixed_version ?? match.fixed_versions.join(', ') });
 }
 
-export function describeMatch(match: FeedMatch, t: Translate): string {
-  if (match.source === 'kadratis') return describeKadratisMatch(match, t);
+/** `version`: the label of the version the match is read for. */
+export function describeMatch(match: FeedMatch, t: Translate, version?: string): string {
+  if (match.source === 'kadratis') return describeKadratisMatch(match, t, version);
   return match.source === 'nvd' ? describeNvdMatch(match, t) : describeCveOrgMatch(match, t);
 }
 
