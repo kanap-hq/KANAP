@@ -2209,6 +2209,7 @@ function buildToolIsolationCases(
     case 'list_help_topics':
     case 'read_help_section':
     case 'find_setting':
+    case 'search_cve_names':
       return [];
 
     case 'import_glpi_ticket':

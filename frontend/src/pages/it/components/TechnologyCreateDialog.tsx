@@ -1,11 +1,12 @@
 import React from 'react';
 import { Alert, Autocomplete, Box, CircularProgress, MenuItem, Select, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { screenLanguage } from '../../../components/csv/readings';
 import { KanapDialog, PropertyRow } from '../../../components/design';
+import { useFeatures } from '../../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { OPTION_HINT_DELAY_MS } from '../../../components/fields/OptionWithHint';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
@@ -40,6 +41,18 @@ type AdoptedCatalogEntry = {
   id: string;
 };
 
+/** A name published on CVE.org that no catalog entry carries, with the technology it leads to when there is one. */
+type CveNameOffer = {
+  vendor: string;
+  product: string;
+  /** What the technology is called: the product, after its publisher when the product alone does not say which one. */
+  name: string;
+  /** The publisher to write: null when the records name none. */
+  editor: string | null;
+  cve_count: number;
+  technology: { id: string; reference: string; name: string } | null;
+};
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -48,6 +61,8 @@ type Props = {
 };
 
 const SEARCH_DEBOUNCE_MS = 250;
+/** The shortest search the CVE.org names answer. */
+const CVE_SEARCH_MIN = 2;
 
 /** One line of a picker option: the shared ellipsis, so a long name or family never wraps or spills. */
 const optionLineSx = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
@@ -83,15 +98,29 @@ const catalogRowSx = (busy: boolean) => (theme: Theme) => ({
   },
 });
 
+/** The heading of a group under the catalog entries. */
+const groupHeadingSx = (first: boolean) => (theme: Theme) => ({
+  px: 0.5,
+  pt: first ? 0.75 : 1.25,
+  pb: 0.25,
+  fontSize: 11,
+  fontWeight: 500,
+  lineHeight: 1.5,
+  color: theme.palette.kanap.text.tertiary,
+});
+
 /**
  * One catalog product. The hosting type is chosen at adoption and stays off this line.
  * The description is the delayed tooltip (and the accessible description), never a third line.
+ * Without one, a name the line cuts has the same tooltip. A count beside the name stays whole.
  * A reference this entry would complete shares the editor's line.
  * An entry the tenant already adopted shows that technology's reference there instead, and opens it.
  */
-function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpen }: {
+function CatalogRow({ entry, familyLabel, count, busy, onAdopt, adoptedReference, onOpen }: {
   entry: CatalogEntry;
-  familyLabel: string;
+  familyLabel?: string;
+  /** Shown in place of the family. */
+  count?: string;
   busy: boolean;
   onAdopt?: (entry: CatalogEntry) => void;
   /** Set when the tenant already has this entry: shown in place of adopting it. */
@@ -100,6 +129,9 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
 }) {
   const { t } = useTranslation('it');
   const hintId = React.useId();
+  const nameRef = React.useRef<HTMLSpanElement>(null);
+  const [nameCut, setNameCut] = React.useState(false);
+  const readNameCut = () => setNameCut(!!nameRef.current && nameRef.current.scrollWidth > nameRef.current.clientWidth);
   const description = entry.description?.trim() || '';
   const completesLabel = !adoptedReference && entry.completes
     ? t('pages.technologies.create.completes', { reference: entry.completes })
@@ -114,16 +146,22 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
         if (adoptedReference) onOpen?.(adoptedReference);
         else onAdopt?.(entry);
       }}
+      onMouseEnter={readNameCut}
+      onFocus={readNameCut}
       // Tooltip with `describeChild` sets a native title while closed: keep only the delayed tooltip.
       title={undefined}
       aria-describedby={description ? hintId : undefined}
       sx={catalogRowSx(busy)}
     >
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, width: '100%', minWidth: 0 }}>
-        <Box component="span" className="kanap-autocomplete-option-primary" sx={{ ...optionLineSx, flex: '1 1 auto' }}>
+        <Box component="span" ref={nameRef} className="kanap-autocomplete-option-primary" sx={{ ...optionLineSx, flex: '1 1 auto' }}>
           {entry.name}
         </Box>
-        {familyLabel ? (
+        {count ? (
+          <Box component="span" className="kanap-autocomplete-option-secondary" sx={{ '&&': { mt: 0 }, flex: '0 0 auto', whiteSpace: 'nowrap' }}>
+            {count}
+          </Box>
+        ) : familyLabel ? (
           <Box component="span" className="kanap-autocomplete-option-secondary kanap-catalog-family">
             {familyLabel}
           </Box>
@@ -176,10 +214,9 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
       {description ? <span id={hintId} hidden>{description}</span> : null}
     </Box>
   );
-  if (!description) return row;
   return (
     <Tooltip
-      title={description}
+      title={description || (nameCut ? entry.name : '')}
       placement="bottom-start"
       enterDelay={OPTION_HINT_DELAY_MS}
       enterNextDelay={OPTION_HINT_DELAY_MS}
@@ -231,8 +268,10 @@ export function EditorField({ value, onChange, disabled, placeholder, onBlur }: 
 /**
  * Creation of a technology: the catalog first (entries the tenant has not adopted; one click adopts
  * it with its versions, or completes the technology already typed under that name). A search that
- * matches an entry already adopted lists it underneath, and a click opens that technology. Then a
- * free entry for a product the catalog does not know.
+ * matches an entry already adopted lists it underneath, and a click opens that technology. Then the
+ * products only CVE.org knows, when the instance receives its list: one click creates the technology
+ * with the name its vulnerabilities are followed by, or opens the one that carries it. Then a free
+ * entry.
  */
 export default function TechnologyCreateDialog({ open, onClose, onCreated }: Props) {
   const { t, i18n } = useTranslation(['it', 'common']);
@@ -248,6 +287,8 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
   const [nameTaken, setNameTaken] = React.useState(false);
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DEBOUNCE_MS);
   const adoptedHeadingId = React.useId();
+  const cveHeadingId = React.useId();
+  const { config } = useFeatures();
   // Types in use; on premises by default, as the server does (`backend/src/technologies/hosting-type.ts`).
   // Rule P7: a new technology holds nothing, so only the types still offered.
   const hostingTypes = offeredCatalogOptions(byField.hostingType).filter((option) => !isHeldUnknown(option)) as ItOpsEnumOption[];
@@ -277,6 +318,14 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
     placeholderData: (previous) => previous,
   });
 
+  const cveSearch = config.features.cveNames && search.trim().length >= CVE_SEARCH_MIN;
+  const cveQuery = useQuery({
+    queryKey: ['technology-cve-name-offers', debouncedSearch],
+    queryFn: async () => (await api.get<{ items?: CveNameOffer[] }>('/technologies/cve-names', { params: { q: debouncedSearch } })).data.items || [],
+    enabled: open && !manual && cveSearch && debouncedSearch.length >= CVE_SEARCH_MIN,
+    placeholderData: keepPreviousData,
+  });
+
   const finish = async (reference: string) => {
     await queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('technolog') });
     onCreated(reference);
@@ -290,6 +339,25 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
       await finish(res.data.technology.reference);
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('workspace.technology.messages.createFailed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createFromCveName = async (offer: CveNameOffer) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.post<{ reference: string }>('/technologies', {
+        name: offer.name,
+        editor: offer.editor ?? undefined,
+        cve_names: [{ vendor: offer.vendor, product: offer.product }],
+      });
+      await finish(res.data.reference);
+    } catch (err) {
+      setError(isDuplicateError(err)
+        ? t('workspace.technology.messages.duplicateName')
+        : getApiErrorMessage(err, t, t('workspace.technology.messages.createFailed')));
     } finally {
       setBusy(false);
     }
@@ -329,7 +397,10 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
   const entries = catalogQuery.data?.items || [];
   // Hidden while the box is empty, including before the debounced request returns that fact.
   const adopted = search.trim() ? (catalogQuery.data?.adopted || []) : [];
-  const showNoMatch = !catalogQuery.isFetching && entries.length === 0 && adopted.length === 0;
+  const cveNames = cveSearch ? (cveQuery.data || []) : [];
+  const cveFailed = cveSearch && cveQuery.isError;
+  const showNoMatch = !catalogQuery.isFetching && entries.length === 0 && adopted.length === 0
+    && !(cveSearch && cveQuery.isFetching) && cveNames.length === 0;
 
   return (
     <KanapDialog
@@ -352,6 +423,8 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
               inputRef={searchRef}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              // Enter saves a dialog, which here only closes it: the search answers while typing.
+              onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
               placeholder={t('pages.technologies.create.searchPlaceholder')}
               inputProps={{ 'aria-label': t('pages.technologies.create.searchLabel') }}
             />
@@ -407,15 +480,7 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                   <Box
                     component="div"
                     id={adoptedHeadingId}
-                    sx={(theme) => ({
-                      px: 0.5,
-                      pt: entries.length > 0 ? 1.25 : 0.75,
-                      pb: 0.25,
-                      fontSize: 11,
-                      fontWeight: 500,
-                      lineHeight: 1.5,
-                      color: theme.palette.kanap.text.tertiary,
-                    })}
+                    sx={groupHeadingSx(entries.length === 0)}
                   >
                     {t('pages.technologies.create.alreadyHeading')}
                   </Box>
@@ -440,6 +505,41 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                       />
                     ))}
                   </Box>
+                </>
+              )}
+              {(cveNames.length > 0 || cveFailed) && (
+                <>
+                  <Box component="div" id={cveHeadingId} sx={groupHeadingSx(entries.length === 0 && adopted.length === 0)}>
+                    {t('pages.technologies.create.cveHeading')}
+                  </Box>
+                  {cveFailed ? (
+                    <Typography sx={(theme) => ({ px: 0.5, py: 0.75, fontSize: 13, color: theme.palette.kanap.text.tertiary })}>
+                      {t('workspace.technology.cveNames.searchFailed')}
+                    </Typography>
+                  ) : (
+                    <Box role="list" aria-labelledby={cveHeadingId}>
+                      {cveNames.map((offer) => (
+                        <CatalogRow
+                          key={`${offer.vendor}/${offer.product}`}
+                          entry={{
+                            key: offer.product,
+                            name: offer.name,
+                            editor: offer.editor,
+                            family: null,
+                            hosting_type: null,
+                            versions: 0,
+                            latest_version: null,
+                            completes: null,
+                          }}
+                          count={t('workspace.technology.cveNames.optionCount', { count: offer.cve_count })}
+                          busy={busy}
+                          adoptedReference={offer.technology?.reference}
+                          onAdopt={() => { void createFromCveName(offer); }}
+                          onOpen={(reference) => { void finish(reference); }}
+                        />
+                      ))}
+                    </Box>
+                  )}
                 </>
               )}
             </Box>

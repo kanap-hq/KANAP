@@ -31,11 +31,13 @@ Una tecnología abarca un producto en su conjunto. "SQL Server" representa todos
 
 Navegue a **Panorama IT > Tecnologías** y haga clic en **Nueva tecnología**.
 
-La ventana se abre en el **Catálogo**: una lista de productos habituales con una descripción breve, su editor, su familia y su tipo de alojamiento. Busque por nombre y haga clic en una entrada. Kadratis crea al instante la tecnología con su editor, su familia, su tipo de alojamiento, sus identificadores de producto CPE, sus nombres CVE.org, sus versiones con sus fechas de fin de soporte y la descripción breve en su idioma, y la abre. Una entrada sigue ofreciéndose cuando una tecnología del mismo nombre se ha escrito a mano. Añadirla completa esa tecnología, y la entrada lo indica (Completa TEC-10). Una búsqueda que coincide con una entrada del catálogo ya adoptada la muestra bajo **Ya en sus tecnologías**, con la referencia de su tecnología, y un clic abre esa tecnología; mientras la búsqueda está vacía, esa sección permanece oculta.
+La ventana se abre en el **Catálogo**: una lista de productos habituales con una descripción breve, su editor, su familia y su tipo de alojamiento. Busque por nombre o por editor y haga clic en una entrada. Kadratis crea al instante la tecnología con su editor, su familia, su tipo de alojamiento, sus identificadores de producto CPE, sus nombres CVE.org, sus versiones con sus fechas de fin de soporte y la descripción breve en su idioma, y la abre. Una entrada sigue ofreciéndose cuando una tecnología del mismo nombre se ha escrito a mano. Añadirla completa esa tecnología, y la entrada lo indica (Completa TEC-10). Una búsqueda que coincide con una entrada del catálogo ya adoptada la muestra bajo **Ya en sus tecnologías**, con la referencia de su tecnología, y un clic abre esa tecnología; mientras la búsqueda está vacía, esa sección permanece oculta.
 
 Una tecnología adoptada desde el catálogo se mantiene al día: cuando el editor publica una nueva versión o cambia una fecha, Kadratis añade la versión y mueve la fecha (consulte [Versiones del catálogo](#versiones-del-catalogo)).
 
-Para un producto que el catálogo no conoce, haga clic en **Introducir una tecnología que no está en el catálogo**. Complete:
+Cuando Kadratis recibe la lista CVE.org, la búsqueda también muestra **Otros productos publicados en CVE.org**: los productos que no están en el catálogo, cada uno con su editor y su número de vulnerabilidades. Haga clic en uno para crear la tecnología con su nombre, su editor y su nombre CVE.org. Sus vulnerabilidades se siguen al instante, y no tiene versión ni fecha de soporte hasta que usted las añada. Un producto que una de sus tecnologías ya sigue muestra la referencia de esa tecnología, y un clic la abre. Consulte [Identificadores de vulnerabilidad](#identificadores-de-vulnerabilidad).
+
+Para cualquier otro producto, haga clic en **Introducir una tecnología que no está en el catálogo**. Complete:
 
 - **Nombre** (obligatorio): único entre sus tecnologías.
 - **Familia**: el tipo de tecnología (base de datos, hipervisor, directorio e identidad, etc.).
@@ -52,7 +54,7 @@ Para un producto que el catálogo no conoce, haga clic en **Introducir una tecno
 
 El sistema operativo de un servidor es una tecnología de la familia **Sistema operativo**. Añádala al servidor como cualquier otra tecnología, con su versión: si el servidor aún no tiene ninguno, pasa a ser su sistema operativo. La ficha del servidor la muestra primero en su sección **Tecnologías**, con la mención «Sistema operativo». Consulte [Activos](assets.md#sistema-operativo).
 
-El catálogo ofrece Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, IBM AIX, IBM i y Oracle Solaris. Incluye las versiones cuyo soporte terminó en 2010 o después y, para Windows Server, solo las versiones de soporte largo.
+El catálogo ofrece Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, CentOS Stream, openSUSE Leap, SUSE Linux Micro, VMware Photon OS, FreeBSD, OpenBSD, IBM AIX, IBM i y Oracle Solaris. Incluye las versiones cuyo soporte terminó en 2010 o después y, para Windows Server, solo las versiones de soporte largo.
 
 El significado de las dos fechas de soporte depende del editor:
 
@@ -171,13 +173,13 @@ Cambiar más tarde la familia o el tipo de alojamiento de una tecnología deja s
 
 #### Versiones del catálogo
 
-Una versión que procede del catálogo muestra **Catálogo** junto a su etiqueta, y una tecnología adoptada desde el catálogo muestra junto a **Versiones** un icono de información que indica que sus versiones y fechas se mantienen al día desde el catálogo. Kadratis consulta el catálogo cada día en la nube. En una instalación local, cada versión de Kadratis trae su catálogo al arrancar, salvo que su administrador active la comprobación diaria en [Fuentes externas](external-feeds.md).
+Una versión que procede del catálogo muestra **Catálogo** junto a su etiqueta, y una tecnología adoptada desde el catálogo muestra junto a **Versiones** un icono de información que indica que sus versiones y fechas se mantienen al día desde el catálogo. Cuando el catálogo no indica ninguna versión para el producto, la tabla de versiones lo señala, y usted las añade a mano. Kadratis consulta el catálogo cada día en la nube. En una instalación local, cada versión de Kadratis trae su catálogo al arrancar, salvo que su administrador active la comprobación diaria en [Fuentes externas](external-feeds.md).
 
 Las fechas proceden de dos fuentes. La mayoría de los productos las toman de endoflife.date. Para los productos que endoflife.date no cubre, como Cisco NX-OS, Juniper Junos o Dell PowerStore, Kadratis toma las fechas de las páginas oficiales del editor. Cada versión de Kadratis pone al día estas fechas.
 
 Una versión cuyas fechas tomó Kadratis muestra su fuente bajo su etiqueta: «Fuente:», el editor y el día en que se verificaron las fechas. El nombre del editor lleva a la página de la que proceden las fechas. La línea permanece mientras las dos fechas de fin coincidan con el catálogo. Desaparece en cuanto usted cambia una de ellas. Cuando el editor no prevé ningún fin de soporte, como en IBM WebSphere 8.5 y 9.0, las dos columnas de fin de soporte indican «Ningún fin previsto por el editor».
 
-Algunos productos no tienen fechas públicas: HPE Aruba Networking AOS-CX, Pure Storage Purity//FA, HPE Alletra 5000/6000 (NimbleOS), Rubrik CDM, Cohesity DataProtect y PRTG Network Monitor. El catálogo los trae sin versiones. Registre usted mismo sus versiones y sus fechas.
+Para algunos productos, el catálogo no tiene fechas de soporte, porque el editor no da ninguna o porque Kadratis no las ha verificado. El catálogo trae estos productos sin versiones, para que usted pueda seguir sus vulnerabilidades. Registre usted mismo sus versiones y sus fechas.
 
 Una distribución Linux del catálogo muestra una línea bajo la tabla: «Este distribuidor publica las vulnerabilidades por paquete». La línea lleva al seguimiento de seguridad del distribuidor, por ejemplo el seguimiento de seguridad de Debian o las actualizaciones de seguridad de Red Hat. Allí verá qué paquetes afecta una vulnerabilidad y qué actualizaciones la corrigen. Consulte [Sistemas operativos](#sistemas-operativos).
 
@@ -400,7 +402,7 @@ Una ficha creada como aplicación puede ser en realidad una tecnología, por eje
 
 Con el nivel Miembro en la infraestructura, Kad también escribe, y cada cambio llega como una vista previa que usted aprueba:
 
-- Adoptar una entrada del catálogo, completar una tecnología del mismo nombre introducida a mano o crear una tecnología que el catálogo no conoce. Para una entrada del catálogo que ya está en sus tecnologías, aunque se haya renombrado, Kad no prepara una segunda tecnología: nombra la suya con su referencia y su nombre actual, y ofrece abrirla o modificarla.
+- Adoptar una entrada del catálogo, completar una tecnología del mismo nombre introducida a mano o crear una tecnología que el catálogo no conoce. Cuando solo CVE.org conoce el producto, Kad encuentra su nombre publicado y crea la tecnología con él, de modo que sus vulnerabilidades se siguen al instante. Para una entrada del catálogo que ya está en sus tecnologías, aunque se haya renombrado, Kad no prepara una segunda tecnología: nombra la suya con su referencia y su nombre actual, y ofrece abrirla o modificarla.
 - Cambiar los campos de la tecnología.
 - Añadir versiones y cambiar sus etiquetas, fechas y notas.
 - Añadir o quitar responsables de TI, responsables de negocio y contactos de soporte.

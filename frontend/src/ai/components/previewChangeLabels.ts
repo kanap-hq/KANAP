@@ -319,6 +319,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     rpo_minutes: 'it:classification.recovery_point_objective_rpo',
     admin_zone: 'it:workspace.technology.fields.adminZone',
     catalog_adoption: 'ai:previewCard.fields.catalog_adoption',
+    cve_name: 'ai:previewCard.fields.cve_name',
     technology_versions: 'ai:previewCard.fields.technology_versions',
     technology_owners: 'ai:previewCard.fields.technology_owners',
     technology_support_contacts: 'ai:previewCard.fields.technology_support_contacts',

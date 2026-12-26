@@ -304,6 +304,7 @@
         "searchPlaceholder": "ex. SQL Server",
         "noMatch": "Aucune entrée du catalogue ne correspond.",
         "alreadyHeading": "Déjà dans vos technologies",
+        "cveHeading": "Autres produits publiés sur CVE.org",
         "manualLink": "Saisir une technologie absente du catalogue",
         "backToCatalog": "Revenir au catalogue",
         "completes": "Complète {{reference}}"
@@ -2708,6 +2709,7 @@
         "fromCatalog": "Catalogue",
         "fromCatalogHint": "Issue du catalogue",
         "catalogNote": "Versions et dates tenues à jour depuis le catalogue",
+        "noCatalogVersion": "Le catalogue ne donne aucune version pour ce produit. Les versions s’ajoutent à la main.",
         "dateSource": "Source : <editor>{{editor}}</editor>, vérifié le {{date}}",
         "noPlannedEnd": "Aucune fin prévue par l’éditeur",
         "securityTrackerNote": "Ce distributeur publie ses vulnérabilités par paquet. Le support est suivi pour chaque version. L’exposition paquet par paquet se lit dans son suivi : <tracker>{{name}}</tracker>",

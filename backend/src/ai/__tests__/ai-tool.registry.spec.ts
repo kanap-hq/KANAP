@@ -809,6 +809,7 @@ async function testListRegisteredToolsExposesRuntimeRegistry() {
       'list_help_topics',
       'read_help_section',
       'find_setting',
+      'search_cve_names',
       'describe_import_template',
       'prepare_mutation_plan',
       'update_task_assignees',

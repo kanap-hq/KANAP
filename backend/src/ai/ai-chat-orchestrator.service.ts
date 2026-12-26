@@ -1112,6 +1112,7 @@ function toolActivityPhase(toolName: string): AiChatActivityPhase {
     'aggregate_entities',
     'describe_entity_filters',
     'get_filter_values',
+    'search_cve_names',
   ].includes(toolName)) {
     return 'searching_entities';
   }

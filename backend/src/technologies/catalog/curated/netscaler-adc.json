@@ -20,7 +20,7 @@
         "standard_support_end": "EOM",
         "extended_support_end": "EOL"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Row \"NetScaler ADC and Gateway Firmware\". Release cycle explained in CTX241500 (https://support.citrix.com/external/article/241500)."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "EOM",
         "extended_support_end": "EOL"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "EOL marked \"*\" on the matrix: for the SDX 14K FIPS platform, Citrix supports the 13.1 SVM with security fixes until 2028-03-01. 13.1 FIPS has the same dates. Dates confirmed by CTX241500."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "EOM",
         "extended_support_end": "EOL"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Listed on the Legacy Product Matrix. Legacy Product Matrix \"Last updated: April 15, 2024\"."
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": "EOM",
         "extended_support_end": "EOL"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Listed on the Legacy Product Matrix. Variants with later dates: 12.1 NDcPP (EOM 2023-12-31, EOL 2024-12-31) and 12.1 FIPS (EOM 2024-12-31, EOL 2025-12-31). Legacy Product Matrix \"Last updated: April 15, 2024\"."
     }
   ]

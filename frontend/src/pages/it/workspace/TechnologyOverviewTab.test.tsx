@@ -74,6 +74,16 @@ describe('TechnologyOverviewTab', () => {
     expect(screen.queryByText('Catalog')).not.toBeInTheDocument();
   });
 
+  it('says that the catalog gives no version for a product, and claims no follow-up of its dates', () => {
+    const said = 'The catalog gives no version for this product. Versions are added by hand.';
+    const { unmount } = renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [] });
+    expect(screen.getByRole('cell', { name: said })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).not.toBeInTheDocument();
+    unmount();
+    renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [{ ...TECHNOLOGY.versions[1] }] });
+    expect(screen.getByRole('img', { name: said })).toBeInTheDocument();
+  });
+
   it('names the source of a catalog version while its dates still match', () => {
     renderTab({
       ...TECHNOLOGY,

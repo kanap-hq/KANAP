@@ -7,6 +7,7 @@ import { languageOf } from '../../common/csv-sheet/request-options';
 import { allocateItemNumbers } from '../../common/item-number.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
+import { cveNameMatches } from '../../vulnerabilities/cve-record';
 import { defaultVulnerabilityAlerts } from '../../vulnerabilities/vulnerability-alerts';
 import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../hosting-type';
 import { readTechnology, technologyReference } from '../technology-rows';
@@ -134,6 +135,13 @@ export function shippedKeysWithoutPlannedEnd(): readonly string[] {
   return keys;
 }
 
+/** The catalog search: the name, the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
+function matchesSearch(product: CatalogProduct, needle: string): boolean {
+  return product.name.toLowerCase().includes(needle)
+    || product.editor.toLowerCase().includes(needle)
+    || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));
+}
+
 @Injectable()
 export class TechnologyCatalogService {
   private readonly products: CatalogProduct[] = SHIPPED_PRODUCTS;
@@ -205,11 +213,29 @@ export class TechnologyCatalogService {
   }
 
   /**
+   * The CVE.org names the living catalog's entries carry (`names`), and what the entries that match
+   * `q` are called, their own name and every name without a version (`listed`): the products the
+   * published names are compared with. Without `q`, every entry. `entry` is the entry's name.
+   */
+  async cveNames(manager: EntityManager, q?: string) {
+    const products = Array.from((await this.effectiveProducts(manager)).values());
+    const needle = String(q ?? '').trim().toLowerCase();
+    return {
+      names: products.flatMap((product) => (product.cve_names ?? []).map(({ vendor, product: name }) => ({ vendor, product: name, entry: product.name }))),
+      listed: products.filter((product) => !needle || matchesSearch(product, needle)).flatMap((product) => [
+        { vendor: product.editor, product: product.name },
+        ...(product.cve_names ?? []).filter((name) => !name.version),
+      ].map(({ vendor, product: name }) => ({ vendor, product: name, entry: product.name }))),
+    };
+  }
+
+  /**
    * The entries the tenant has not adopted (`items`): no technology with its catalog key, nor a
    * technology of its name already tied to the catalog. A technology typed by hand under the entry's
    * name keeps the entry on offer: adopting it completes that technology (`adopt`). Each item carries
    * `completes`, the reference (`TEC-<item_number>`) of that hand-typed technology, compared without
-   * case, or null. Filtered by `q` (name, editor) and `family`, sorted by name. `family` is the family
+   * case, or null. Filtered by `q` (name, editor, or a CVE.org name of
+   * the entry) and `family`, sorted by name. `family` is the family
    * an adoption would write (`catalogFamilyForTenant`), so a catalog family the tenant does not list
    * is offered under the code the tenant would actually receive.
    *
@@ -261,7 +287,7 @@ export class TechnologyCatalogService {
       .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()))
       .map((product) => ({ product, family: catalogFamilyForTenant(product.family, technologyFamilies) }))
       .filter((row) => !family || row.family === family)
-      .filter((row) => !needle || row.product.name.toLowerCase().includes(needle) || row.product.editor.toLowerCase().includes(needle))
+      .filter((row) => !needle || matchesSearch(row.product, needle))
       .sort((a, b) => a.product.name.localeCompare(b.product.name, 'en', { sensitivity: 'base' }))
       .map(({ product, family: resolved }) => {
         const completes = completesByName.get(product.name.trim().toLowerCase()) ?? null;
@@ -295,7 +321,7 @@ export class TechnologyCatalogService {
         if (!tech) return [];
         const resolved = catalogFamilyForTenant(product.family, technologyFamilies);
         if (family && resolved !== family) return [];
-        if (!product.name.toLowerCase().includes(needle) && !product.editor.toLowerCase().includes(needle)) return [];
+        if (!matchesSearch(product, needle)) return [];
         return [{
           key: product.key,
           name: product.name,

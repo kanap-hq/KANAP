@@ -31,11 +31,13 @@ Eine Technologie umfasst ein Produkt als Ganzes. „SQL Server" steht für alle 
 
 Navigieren Sie zu **IT-Landschaft > Technologien** und klicken Sie auf **Neue Technologie**.
 
-Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach dem Namen und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
+Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach Name oder Hersteller und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
 
 Eine aus dem Katalog übernommene Technologie bleibt aktuell: Wenn der Hersteller eine neue Version veröffentlicht oder ein Datum ändert, fügt Kadratis die Version hinzu und verschiebt das Datum (siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog)).
 
-Für ein Produkt, das der Katalog nicht kennt, klicken Sie auf **Eine Technologie erfassen, die nicht im Katalog steht**. Füllen Sie aus:
+Wenn Kadratis die CVE.org-Liste erhält, zeigt die Suche auch **Weitere auf CVE.org veröffentlichte Produkte**: die Produkte, die im Katalog fehlen, jeweils mit Hersteller und Anzahl der Schwachstellen. Klicken Sie auf eines, um die Technologie mit ihrem Namen, ihrem Hersteller und ihrem CVE.org-Namen anzulegen. Ihre Schwachstellen werden sofort verfolgt, und sie hat keine Version und kein Supportdatum, bis Sie welche hinzufügen. Ein Produkt, das eine Ihrer Technologien bereits abdeckt, zeigt deren Referenz, und ein Klick öffnet sie. Siehe [Schwachstellenkennungen](#schwachstellenkennungen).
+
+Für jedes andere Produkt klicken Sie auf **Eine Technologie erfassen, die nicht im Katalog steht**. Füllen Sie aus:
 
 - **Name** (Pflichtfeld): eindeutig unter Ihren Technologien.
 - **Familie**: die Art der Technologie (Datenbank, Hypervisor, Verzeichnis und Identität usw.).
@@ -52,7 +54,7 @@ Für ein Produkt, das der Katalog nicht kennt, klicken Sie auf **Eine Technologi
 
 Das Betriebssystem eines Servers ist eine Technologie der Familie **Betriebssystem**. Fügen Sie sie dem Server wie jede andere Technologie hinzu, mit ihrer Version: Hat der Server noch keines, wird sie zu seinem Betriebssystem. Die Serverseite zeigt sie an erster Stelle ihres Abschnitts **Technologien**, mit dem Vermerk „Betriebssystem“. Siehe [Assets](assets.md#betriebssystem).
 
-Der Katalog bietet Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, IBM AIX, IBM i und Oracle Solaris. Er führt die Versionen, deren Support 2010 oder später endete, und für Windows Server nur die Versionen mit langem Support.
+Der Katalog bietet Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, CentOS Stream, openSUSE Leap, SUSE Linux Micro, VMware Photon OS, FreeBSD, OpenBSD, IBM AIX, IBM i und Oracle Solaris. Er führt die Versionen, deren Support 2010 oder später endete, und für Windows Server nur die Versionen mit langem Support.
 
 Was die beiden Supportdaten bedeuten, hängt vom Hersteller ab:
 
@@ -171,13 +173,13 @@ Eine spätere Änderung der Familie oder des Hosting-Typs lässt die Einstellung
 
 #### Versionen aus dem Katalog
 
-Eine Version aus dem Katalog zeigt **Katalog** neben ihrer Bezeichnung, und eine aus dem Katalog übernommene Technologie zeigt neben **Versionen** ein Informationssymbol, das angibt, dass ihre Versionen und Daten aus dem Katalog aktuell gehalten werden. In der Cloud prüft Kadratis den Katalog täglich. Bei einer On-Premise-Installation bringt jede Kadratis-Version ihren Katalog beim Start mit, sofern Ihr Administrator nicht die tägliche Prüfung unter [Externe Datenquellen](external-feeds.md) einschaltet.
+Eine Version aus dem Katalog zeigt **Katalog** neben ihrer Bezeichnung, und eine aus dem Katalog übernommene Technologie zeigt neben **Versionen** ein Informationssymbol, das angibt, dass ihre Versionen und Daten aus dem Katalog aktuell gehalten werden. Wenn der Katalog für das Produkt keine Version angibt, weist die Versionstabelle darauf hin, und Sie fügen die Versionen von Hand hinzu. In der Cloud prüft Kadratis den Katalog täglich. Bei einer On-Premise-Installation bringt jede Kadratis-Version ihren Katalog beim Start mit, sofern Ihr Administrator nicht die tägliche Prüfung unter [Externe Datenquellen](external-feeds.md) einschaltet.
 
 Die Daten stammen aus zwei Quellen. Die meisten Produkte beziehen sie von endoflife.date. Für die Produkte, die endoflife.date nicht abdeckt, etwa Cisco NX-OS, Juniper Junos oder Dell PowerStore, erhebt Kadratis die Daten auf den offiziellen Seiten des Herstellers. Jede Kadratis-Version bringt diese Daten auf den neuesten Stand.
 
 Eine Version, deren Daten Kadratis erhoben hat, zeigt ihre Quelle unter ihrer Bezeichnung: „Quelle:“, den Hersteller und den Tag, an dem die Daten geprüft wurden. Der Name des Herstellers führt zur Seite, aus der die Daten stammen. Die Zeile bleibt, solange beide Enddaten dem Katalog entsprechen. Sie verschwindet, sobald Sie eines davon ändern. Wenn der Hersteller kein Supportende plant, wie bei IBM WebSphere 8.5 und 9.0, zeigen beide Supportende-Spalten „Kein Ende vom Hersteller geplant“.
 
-Einige Produkte haben keine öffentlichen Daten: HPE Aruba Networking AOS-CX, Pure Storage Purity//FA, HPE Alletra 5000/6000 (NimbleOS), Rubrik CDM, Cohesity DataProtect und PRTG Network Monitor. Der Katalog bringt sie ohne Versionen. Erfassen Sie Ihre Versionen und deren Daten selbst.
+Für einige Produkte enthält der Katalog keine Supportdaten, weil der Hersteller keine angibt oder weil Kadratis sie nicht geprüft hat. Der Katalog bringt diese Produkte ohne Versionen, damit Sie ihre Schwachstellen verfolgen können. Erfassen Sie Ihre Versionen und deren Daten selbst.
 
 Eine Linux-Distribution aus dem Katalog zeigt eine Zeile unter der Tabelle: „Dieser Anbieter veröffentlicht Schwachstellen pro Paket“. Die Zeile führt zum Sicherheitstracker des Anbieters, zum Beispiel zum Debian-Sicherheitstracker oder zu den Red Hat Sicherheitsupdates. Dort sehen Sie, welche Pakete eine Schwachstelle betrifft und welche Updates sie beheben. Siehe [Betriebssysteme](#betriebssysteme).
 
@@ -400,7 +402,7 @@ Ein als Anwendung angelegter Eintrag kann in Wirklichkeit eine Technologie sein,
 
 Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änderung kommt als Vorschau, die Sie genehmigen:
 
-- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen oder eine Technologie anlegen, die der Katalog nicht kennt. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
+- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen oder eine Technologie anlegen, die der Katalog nicht kennt. Wenn nur CVE.org das Produkt kennt, findet Kad seinen veröffentlichten Namen und legt die Technologie damit an, sodass ihre Schwachstellen sofort verfolgt werden. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
 - Die Felder der Technologie ändern.
 - Versionen hinzufügen und ihre Bezeichnungen, Daten und Notizen ändern.
 - IT-Verantwortliche, Business-Verantwortliche und Support-Kontakte hinzufügen oder entfernen.

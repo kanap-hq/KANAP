@@ -37,6 +37,7 @@ const CORE_TOOLS = [
   'list_help_topics',
   'read_help_section',
   'find_setting',
+  'search_cve_names',
 ];
 
 function standardKey(overrides: Record<string, unknown> = {}) {
@@ -72,6 +73,9 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
     undefined,
     { getRecordHistory: async () => ({ items: [] }) } as any,
     new AiHelpManualService(),
+    undefined,
+    {} as any,
+    {} as any,
   );
   const registry = new AiCapabilityRegistry(tools, {} as any, {} as any, {} as any, {} as any, {} as any);
   return new AiMcpExposureService(registry, policy as any);
@@ -98,19 +102,19 @@ async function withWebSearchReady<T>(ready: boolean, fn: () => Promise<T>): Prom
   }
 }
 
-// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists sixteen tools, the
+// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists seventeen tools, the
 // classification catalog, the record history, the roadmap, the user manual and the settings pages
-// included, and seventeen with web search. No key holds the list itself.
+// included, and eighteen with web search. No key holds the list itself.
 async function testStandardKeyListsCoreToolsWithAndWithoutWebSearch() {
   const withoutWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: false }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withoutWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS].sort());
-  assert.equal(withoutWeb.length, 16);
+  assert.equal(withoutWeb.length, 17);
 
   const withWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: true }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS, 'web_search'].sort());
-  assert.equal(withWeb.length, 17);
+  assert.equal(withWeb.length, 18);
 }
 
 // P3-8: the cause of a refusal, from what KANAP declares.

@@ -219,29 +219,31 @@ this skill. Subagents return it as text: the lead saves it.
   as ASA (`9.16(x)`, here `10.4(x)`): a number typed `10.4(3)` is that whole train.
 - **Arista:** EOS Life Cycle Policy page; the table is a PNG; CAPTCHA for scripts, WebFetch passes;
   older trains have their own notices under advisories-notices/end-of-support (curl gets an
-  empty body, WebFetch works); "Last Updated" is printed inside the image; the image downloads
+  empty body, WebFetch works; on 2026-12-26 the policy page answered neither); "Last Updated" is printed inside the image; the image downloads
   with a Referer header.
 - **Sophos:** KBA-000003353 (Salesforce, headless browser); end of life set per maintenance release;
-  DD-MON-YYYY.
+  DD-MON-YYYY; `N/D` means no end declared.
 - **Ivanti:** hub.ivanti.com "Granular Software Release EOL Timelines and Support Matrix" (headless
   browser); M/D/YYYY; some cells hold policy text ("N-2 Policy").
 - **Juniper:** support.juniper.net/support/eol/software/junos/, one HTML table, curl and parse
-  (WebFetch sees a survey overlay); footnote numbers glued to labels; footnotes hold platform and
+  (WebFetch sees a survey overlay; headless Chromium reads the table when curl gets none); footnote numbers glued to labels; footnotes hold platform and
   FIPS extensions.
 - **NetScaler:** citrix.com Product Matrix and Legacy Product Matrix (static HTML, dd-Mon-yy, GA in
-  the version cell); EOS there means end of sale.
+  the version cell); EOS there means end of sale. The tables load apart, from
+  `citrix.com/fragments/table-fragments/netscaler-adc-formerly-citrix-adc.plain.html`.
 - **Dell:** KB 000185734 links three public xlsx (Hardware, Software, Operating Environment),
   refreshed about monthly; Excel serials; duplicates and typos happen: cross-check product KBs
   (PowerStoreOS Matrix 000175213). EOSL equals EOSS by Dell's definition. PowerStore is named by
   model in CVE.org: a new model needs a new name in `CVE_NAMES` (`scripts/technologies/build-catalog.mjs`). Data Domain: the Software xlsx has "Data Domain DD OS" rows per build
   with RTS and EOSS (use it), KB 000081247 (LTS ranges) as cross-check. KB pages need headless
-  Chromium (curl gets 403); the xlsx download with curl.
+  Chromium (curl gets 403, and headless Chromium too on 2026-12-26); the xlsx download with curl
+  from the `source_url` of the curated files.
 - **Synology:** Software Life Cycle Policy PDF on global.download.synology.com; month only; mixes
   DSM Enterprise and DSM UC.
 - **Cohesity (NetBackup):** SORT EOSL matrix, rows in `var eosl_whole_data` (curl); a base row and a
   maintenance row per train; extended support only on the maintenance row;
   trains up to 8.2 carry their extended dates on every row: map that row directly.
 - **Oracle:** Lifetime Support Policy PDFs per product family; month only; GA can be a range;
-  footnotes override cells.
+  footnotes override cells. A new edition can shorten a published date (WebLogic 15.x, December 2026).
 - **IBM WebSphere:** one support page per version; no planned end for 8.5 and 9.0; Liberty has no
   end date by policy.

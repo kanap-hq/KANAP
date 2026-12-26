@@ -54,6 +54,8 @@ const COMMON_READ_TOOLS: AiToolName[] = [
   // Who changed a record and when ("Qui a modifié AST-3 ?"), from its History tab.
   'get_record_history',
   'get_roadmap',
+  // The products published on CVE.org, for one the technology catalog does not have.
+  'search_cve_names',
 ];
 
 const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
@@ -118,6 +120,7 @@ const DOCUMENT_WRITE_TOOLS: AiToolName[] = [
 
 const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'search_all',
+  'search_cve_names',
   'describe_entity_filters',
   'query_entities',
   'get_filter_values',
