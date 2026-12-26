@@ -10,7 +10,7 @@ import { AiSecretCipherService } from '../ai-secret-cipher.service';
 import { AiSettings } from '../ai-settings.entity';
 import { AiSettingsService } from '../ai-settings.service';
 import { normalizeGlpiPathname } from './glpi-url';
-import { glpiApiErrorCode, glpiBadRequest, glpiTestFailureCode } from './glpi-errors';
+import { glpiApiErrorCode, glpiBadRequest, glpiTestFailureCode, type GlpiErrorCode } from './glpi-errors';
 import {
   GlpiConnectionOverrides,
   GlpiDocument,
@@ -53,6 +53,12 @@ const GLPI_ASSIGNABLE_GROUPS_CACHE_TTL_MS = 5 * 60 * 1000;
 const GLPI_TECHNICIANS_MAX = 200;
 const GLPI_MAX_INTERNAL_NOTE_CHARS = 4000;
 const GLPI_MAX_PUBLIC_REPLY_CHARS = 12000;
+
+// A table of the inventory is read whole: 1000 rows a page, about 300 KB for the installations.
+const GLPI_TABLE_PAGE_SIZE = 1000;
+const GLPI_TABLE_MAX_PAGES = 5000;
+/** `READ` in the rights of a GLPI profile; without it, an account may still read what is assigned to it. */
+const GLPI_RIGHT_READ = 1;
 
 type GlpiReferenceCatalogKind = 'category' | 'entity' | 'group' | 'technician';
 
@@ -1179,6 +1185,58 @@ export class GlpiService {
       this.logger.warn(`GLPI ${itemType} list has ${total} rows; only the first ${maxRows} were read.`);
     }
     return rows;
+  }
+
+  /**
+   * Whether the account sees every computer of GLPI: all the entities, and the right to read them all,
+   * not only those assigned to it. What cannot be told is no: what is not seen is never taken for gone.
+   */
+  async seesAllComputers(session: GlpiSession): Promise<boolean> {
+    const payload = await this.requestJson(this.buildUrl(session.baseUrl, 'apirest.php/getFullSession'), { headers: this.buildSessionHeaders(session) });
+    const found = (payload as { session?: { glpishowallentities?: unknown; glpiactiveprofile?: { computer?: unknown } } } | null)?.session;
+    return parseNumericGlpiValue(found?.glpishowallentities) === 1
+      && ((parseNumericGlpiValue(found?.glpiactiveprofile?.computer) ?? 0) & GLPI_RIGHT_READ) === GLPI_RIGHT_READ;
+  }
+
+  /**
+   * Reads every row of a table, `take` getting each one once, by ascending id. GLPI pages by position: a
+   * row deleted meanwhile moves the next ones up, and a page would miss as many. So each page begins with
+   * the last row of the one before; when it does not, the reading steps back. A table that cannot be read
+   * to its end is an error, never a shorter table.
+   */
+  async readTable(session: GlpiSession, itemType: string, take: (row: Record<string, unknown>) => void, opts: { trash?: boolean; pageSize?: number } = {}): Promise<void> {
+    const size = opts.pageSize ?? GLPI_TABLE_PAGE_SIZE;
+    let start = 0;
+    let last = 0;
+    for (let pages = 0; pages < GLPI_TABLE_MAX_PAGES; pages += 1) {
+      const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/${itemType}`));
+      const params = { range: `${start}-${start + size - 1}`, sort: 'id', order: 'ASC', get_hateoas: 'false', expand_dropdowns: 'false', ...(opts.trash ? { is_deleted: '1' } : {}) };
+      for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+      const { response, raw } = await this.requestText(url.toString(), { headers: this.buildSessionHeaders(session) });
+      const payload = this.safeParseJson(raw, { requestUrl: url.toString(), responseUrl: response.url || url.toString(), contentType: response.headers.get('content-type'), status: response.status });
+      const refused = this.extractGlpiErrorKey(payload);
+      if (refused === 'ERROR_RANGE_EXCEED_TOTAL' && start > 0) { start = Math.max(0, start - size); continue; }
+      if (refused || !response.ok) throw this.tableError(itemType, refused, this.extractGlpiError(payload), response.status);
+      if (!Array.isArray(payload)) throw glpiBadRequest('glpi_invalid_response', `GLPI did not answer the list of ${itemType}.`);
+
+      const ids = payload.map((row) => parsePositiveInteger((row as Record<string, unknown> | null)?.id) ?? 0);
+      if (ids.some((id, index) => id <= (index > 0 ? ids[index - 1] : 0))) throw glpiBadRequest('glpi_invalid_response', `GLPI did not sort the list of ${itemType}.`);
+      if (start > 0 && !(ids[0] <= last)) { start = Math.max(0, start - size); continue; }
+      payload.forEach((row, index) => { if (ids[index] > last) take(row as Record<string, unknown>); });
+      last = Math.max(last, ids[ids.length - 1] ?? 0);
+      const total = parseContentRangeTotal(response.headers.get('content-range'));
+      if (total == null ? payload.length < size : start + payload.length >= total) return;
+      if (payload.length < 2) break;
+      start += payload.length - 1;
+    }
+    throw glpiBadRequest('glpi_invalid_response', `The list of ${itemType} could not be read to its end.`);
+  }
+
+  private tableError(itemType: string, key: string | null, message: string | null, status: number): Error {
+    const code: GlpiErrorCode = key === 'ERROR_RIGHT_MISSING' ? 'glpi_inventory_right_missing'
+      : key === 'ERROR_RESOURCE_NOT_FOUND_NOR_COMMONDBTM' ? 'glpi_inventory_unsupported'
+        : glpiApiErrorCode(key, status) ?? 'glpi_connection_failed';
+    return glpiBadRequest(code, `${itemType}: ${message ?? `GLPI request failed with HTTP ${status}.`}`);
   }
 
   async getTicketFollowups(

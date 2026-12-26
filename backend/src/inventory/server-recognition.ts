@@ -9,6 +9,9 @@ export type ObservedHost = {
   serial: string | null;
   kind: string | null;
   os: { name: string | null; version: string | null; build: string | null };
+  address?: string;
+  rack?: string;
+  rack_unit?: string;
 };
 
 export type ServerRecognition = {

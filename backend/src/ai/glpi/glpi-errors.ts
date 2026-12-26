@@ -19,6 +19,13 @@ export const GLPI_ERROR_CODES = [
   'glpi_redirect',
   'glpi_invalid_response',
   'glpi_connection_failed',
+  // The inventory (`inventory/glpi/`): what its reading says besides the connection.
+  'glpi_inventory_right_missing',
+  'glpi_inventory_unsupported',
+  'glpi_inventory_off',
+  'glpi_inventory_running',
+  'glpi_inventory_interrupted',
+  'glpi_inventory_failed',
 ] as const;
 
 export type GlpiErrorCode = (typeof GLPI_ERROR_CODES)[number];

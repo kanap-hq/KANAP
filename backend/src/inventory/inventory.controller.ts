@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { recordImport } from '../audit/import-events.interceptor';
@@ -15,6 +15,8 @@ import { hasLevel } from '../common/relations/relations-access';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
 import { analyzeAfterLargeImport } from '../spend/budget-import-statistics';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
+import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
+import { GlpiInventoryService } from './glpi/glpi-inventory.service';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
@@ -45,7 +47,7 @@ function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
 
 /**
  * The software inventory (lot V6a of 26.12.5, `doc/api-reference.md`): one screen for every source, a
- * file today, GLPI next, then Netbox. Its rights are those of the Netbox integration.
+ * file or GLPI. Its rights are those of the Netbox integration.
  */
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @RequireLevel('infrastructure', 'admin')
@@ -55,7 +57,26 @@ export class InventoryController {
     private readonly lists: InventoryListsService,
     private readonly applying: InventoryApplyService,
     private readonly files: InventoryFileService,
+    private readonly glpiConfig: GlpiInventoryConfigService,
+    private readonly glpi: GlpiInventoryService,
   ) {}
+
+  /** Whether the inventory of GLPI is read, and its last reading. */
+  @Get('glpi')
+  glpiStatus(@Tenant() ctx: TenantRequest) {
+    return this.glpiConfig.view(requireManager(ctx.manager), ctx.tenantId);
+  }
+
+  @Put('glpi')
+  saveGlpi(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.glpiConfig.save(requireManager(ctx.manager), ctx.tenantId, body, ctx.userId || null);
+  }
+
+  /** Reads GLPI in the background: the lists are filled, the records wait for Apply. */
+  @Post('glpi/read')
+  readGlpi(@Tenant() ctx: TenantRequest) {
+    return this.glpi.start(requireManager(ctx.manager), ctx.tenantId, ctx.userId || null);
+  }
 
   @Get('summary')
   summary(@Tenant() ctx: TenantRequest) {

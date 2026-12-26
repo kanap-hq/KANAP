@@ -7,7 +7,7 @@ import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
-import { recognizeServer, type ObservedHost, type ServerRecognition } from './server-recognition';
+import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
 
@@ -55,7 +55,7 @@ export const auditedSoftware = ({ name, publisher, state, target, decided_as, de
   technology_id: target?.kind === 'technology' ? target.id : null, application_id: target?.kind === 'application' ? target.id : null, product: target && 'name' in target ? target.name : null,
 });
 
-const HOSTS_PER_BATCH = 100;
+export const HOSTS_PER_BATCH = 100;
 
 /** Readings, decisions and applications of one tenant run one after the other. */
 export async function lockInventory(mg: EntityManager, tenantId: string): Promise<void> {
@@ -88,14 +88,15 @@ export class InventoryReadingService {
     return this.finish(source, opts, { ...reading, counts: total, read: hosts.flatMap(({ host }) => boundedText(host.external_id, INVENTORY_LIMITS.externalId) ?? []) });
   }
 
-  /** One batch of machines with all their software: what a machine no longer lists is gone from it. */
+  /** One batch of machines with all their software: what a machine no longer lists is gone from it, unless the source could not read it whole. */
   async readHosts(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts): Promise<ReadingCounts> {
     const { manager: mg, tenantId } = opts;
     await lockInventory(mg, tenantId);
     const counts = noReading();
     const wanted = new Map<string, { observed: ObservedHost; software: Map<string, { identity: SoftwareIdentity; versions: Set<string> }> }>();
     const identities = new Map<string, SoftwareIdentity>();
-    for (const { host, os, software } of hosts) {
+    const partly = new Set<string>();
+    for (const { host, os, software, partial } of hosts) {
       const externalId = boundedText(host.external_id, INVENTORY_LIMITS.externalId);
       const name = boundedText(host.name, INVENTORY_LIMITS.host);
       if (!externalId || !name) continue;
@@ -113,13 +114,8 @@ export class InventoryReadingService {
       }
       // A version read beside "no version" says more: the empty one is dropped.
       for (const { versions } of seen.values()) if (versions.size > 1) versions.delete('');
-      wanted.set(externalId, {
-        observed: {
-          name, fqdn: boundedText(host.fqdn, INVENTORY_LIMITS.host), serial: boundedText(host.serial, INVENTORY_LIMITS.host), kind: boundedText(host.kind, INVENTORY_LIMITS.kind),
-          os: { name: boundedText(os?.name, INVENTORY_LIMITS.name), version: boundedText(os?.version, INVENTORY_LIMITS.version), build: boundedText(os?.build, INVENTORY_LIMITS.version) },
-        },
-        software: seen,
-      });
+      wanted.set(externalId, { observed: observedOf(host, os, name), software: seen });
+      if (partial) partly.add(externalId);
     }
     counts.servers = wanted.size;
     counts.software = identities.size;
@@ -151,6 +147,7 @@ export class InventoryReadingService {
     };
     for (const [externalId, host] of wanted) {
       const hostId = hostIds.get(externalId)!;
+      const unread = partly.has(externalId);
       for (const [softwareKey, { versions }] of host.software) {
         const softwareId = softwareIds.get(softwareKey)!;
         const key = `${hostId}|${softwareId}`;
@@ -167,10 +164,11 @@ export class InventoryReadingService {
           left.splice(left.indexOf(row), 1);
           changed.push({ id: row.id, version });
         }
-        leaves(left);
+        if (!unread) leaves(left);
       }
     }
-    for (const rows of before.values()) leaves(rows);
+    const unreadIds = new Set(Array.from(partly, (externalId) => hostIds.get(externalId)));
+    for (const rows of before.values()) if (!unreadIds.has(rows[0].host_id)) leaves(rows);
 
     if (inserted.length > 0) {
       await mg.query(
@@ -226,6 +224,20 @@ export class InventoryReadingService {
     return counts;
   }
 
+  /**
+   * The machines of a reading that are somebody's workstation: without a record, and nobody decided on
+   * them. They are listed as set aside, and a source need not read their software.
+   */
+  async workstations(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts): Promise<Set<string>> {
+    const known = new Map((await this.hosts(opts.manager, opts.tenantId, source)).map((row) => [row.external_id, row]));
+    const { index, assets } = await this.names.servers(opts.manager, opts.tenantId);
+    return new Set(hosts.flatMap(({ host, os }) => {
+      const row = known.get(host.external_id);
+      if (row && (row.asset_id || row.proposal.by !== 'rule')) return [];
+      return recognizeServer(observedOf(host, os, host.name), index, assets, () => false).state === 'set_aside' ? [host.external_id] : [];
+    }));
+  }
+
   private async storeSoftware(mg: EntityManager, tenantId: string, identities: readonly SoftwareIdentity[]): Promise<Map<string, string>> {
     const keys = identities.map((item) => item.key);
     const read = async () => (await mg.query(
@@ -257,7 +269,11 @@ export class InventoryReadingService {
   private async storeHosts(
     mg: EntityManager, tenantId: string, source: InventorySource, wanted: ReadonlyMap<string, { observed: ObservedHost }>, counts: ReadingCounts,
   ): Promise<Map<string, string>> {
-    const stored = await this.hosts(mg, tenantId, source);
+    // Another machine under the number of one read before: nothing said of the first is true of it.
+    const stored = (await this.hosts(mg, tenantId, source)).map((row): StoredHost => {
+      const now = wanted.get(row.external_id)?.observed;
+      return now && replaced(row.observed, now) ? { ...row, state: 'ambiguous', asset_id: null, proposal: { by: 'rule', reason: 'unknown_server' }, candidate_asset_ids: [] } : row;
+    });
     const byExternalId = new Map(stored.map((row) => [row.external_id, row]));
     const { index, assets } = await this.names.servers(mg, tenantId);
     // A record belongs to one machine of a source: the one it is linked to, or the one a person said.
@@ -403,6 +419,23 @@ export class InventoryReadingService {
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
   }
 }
+
+/** What is kept of a machine. The address and the rack only when they are given: a source that has none says nothing of them. */
+const observedOf = (host: InventoryHost['host'], os: InventoryHost['os'], name: string): ObservedHost => {
+  const text = (value: unknown) => boundedText(value, INVENTORY_LIMITS.host);
+  const [address, rack, rackUnit] = [text(host.address), text(host.rack), text(host.rack_unit)];
+  return {
+    name, fqdn: text(host.fqdn), serial: text(host.serial), kind: boundedText(host.kind, INVENTORY_LIMITS.kind),
+    os: { name: boundedText(os?.name, INVENTORY_LIMITS.name), version: boundedText(os?.version, INVENTORY_LIMITS.version), build: boundedText(os?.build, INVENTORY_LIMITS.version) },
+    ...(address ? { address } : {}), ...(rack ? { rack } : {}), ...(rack && rackUnit ? { rack_unit: rackUnit } : {}),
+  };
+};
+
+/** The number a source gave a machine now names another one: neither its name nor its serial number is the same. */
+const replaced = (before: ObservedHost, now: ObservedHost): boolean => {
+  const [was, is] = [usableSerial(before.serial), usableSerial(now.serial)];
+  return !!was && !!is && was.toLowerCase() !== is.toLowerCase() && before.name.toLowerCase() !== now.name.toLowerCase();
+};
 
 const leftToPerson = (row?: StoredHost): Pick<Proposal, 'for_person'> => (row?.proposal.for_person ? { for_person: true } : {});
 

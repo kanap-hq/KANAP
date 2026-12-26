@@ -12,6 +12,7 @@ import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.en
 import { AssetsService } from '../assets/services';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
+import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../common/tenant-run-lock';
 import { withTenantExecution } from '../common/tenant-runner';
 import { toIsoOrNull } from '../common/to-iso-or-null';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
@@ -77,7 +78,6 @@ import { OperatingSystemService } from '../technologies/operating-system.service
 // references and audit entries behave exactly as they do for a person, with
 // the audit source set to the Netbox sync instead of a user.
 
-const RUNNING_LOCK_PREFIX = 'netbox-sync';
 /**
  * One review batch. A manual run writes only what its preview listed, so this
  * is how much a person is asked to read in one go, not a cap on what Netbox may
@@ -1135,8 +1135,8 @@ export class NetboxSyncService {
     // run leaves a stale 'running' behind but frees its lock, and must not
     // block the button. Taken here, synchronously, and handed to the
     // background run that keeps holding it.
-    const runner = await this.acquireRunLock(tenantId);
-    if (!runner) {
+    const lock = await takeTenantRunLock(this.dataSource, INVENTORY_RUN, tenantId);
+    if (!lock) {
       throw new ConflictException({
         statusCode: 409,
         code: 'NETBOX_SYNC_RUNNING',
@@ -1144,11 +1144,19 @@ export class NetboxSyncService {
       });
     }
     const startedAt = new Date();
-    const runFor = await this.persistState(tenantId, this.runningState('manual', startedAt));
-    void this.runLocked(tenantId, 'manual', runner, startedAt, runFor, decisions, reviewed).catch((error) => {
+    const runFor = await this.persistStart(tenantId, 'manual', lock, startedAt);
+    void this.runLocked(tenantId, 'manual', lock, startedAt, runFor, decisions, reviewed).catch((error) => {
       this.logger.error(`Netbox synchronisation could not start for tenant ${tenantId}: ${plainErrorMessage(error)}`);
     });
     return { ...status, sync: this.runningState('manual', startedAt) };
+  }
+
+  /** Says the run started; the lock is given back when that cannot be written. */
+  private persistStart(tenantId: string, trigger: 'manual' | 'scheduled', lock: TenantRunLock, startedAt: Date): Promise<string | null> {
+    return this.persistState(tenantId, this.runningState(trigger, startedAt)).catch(async (error) => {
+      await lock.release();
+      throw error;
+    });
   }
 
   private runningState(trigger: 'manual' | 'scheduled', startedAt: Date): NetboxSyncStateView {
@@ -1166,61 +1174,6 @@ export class NetboxSyncService {
   }
 
   /**
-   * Takes the per-tenant run lock. Session-scoped, on a connection of its own,
-   * because a run uses one transaction per object rather than one for the whole
-   * run. Returns null when another run already holds it.
-   */
-  private async acquireRunLock(tenantId: string) {
-    const runner = this.dataSource.createQueryRunner();
-    await runner.connect();
-    try {
-      const lock = await runner.query(
-        'SELECT pg_try_advisory_lock(hashtext($1)) AS locked',
-        [`${RUNNING_LOCK_PREFIX}:${tenantId}`],
-      );
-      if (lock[0]?.locked === true) {
-        return runner;
-      }
-    } catch (error) {
-      await this.releaseRunLock(runner, tenantId);
-      throw error;
-    }
-    await runner.release().catch(() => undefined);
-    return null;
-  }
-
-  /**
-   * Gives the lock back. If the unlock fails, the session may still hold it,
-   * and returning that session to the pool would block every later run on this
-   * tenant: the connection is destroyed instead, which ends the session and
-   * the lock with it.
-   */
-  private async releaseRunLock(
-    runner: ReturnType<DataSource['createQueryRunner']>,
-    tenantId: string,
-  ): Promise<void> {
-    try {
-      await runner.query('SELECT pg_advisory_unlock(hashtext($1))', [`${RUNNING_LOCK_PREFIX}:${tenantId}`]);
-      await runner.release();
-      return;
-    } catch (error) {
-      this.logger.error(
-        `Netbox run lock for tenant ${tenantId} could not be released; dropping the connection. ${plainErrorMessage(error)}`,
-      );
-    }
-    try {
-      const raw = (runner as unknown as { databaseConnection?: { release?: (err?: unknown) => void; end?: () => void } })
-        .databaseConnection;
-      // node-postgres removes a pooled client from the pool when it is handed
-      // back with an error instead of being returned clean.
-      if (typeof raw?.release === 'function') raw.release(new Error('netbox: advisory lock not released'));
-      else if (typeof raw?.end === 'function') raw.end();
-    } catch {
-      // Nothing left to try; the pool will reap the connection on its own.
-    }
-  }
-
-  /**
    * One run, start to finish, outside any request, holding the lock the caller
    * already took.
    */
@@ -1228,19 +1181,19 @@ export class NetboxSyncService {
     tenantId: string,
     trigger: 'manual' | 'scheduled',
   ): Promise<{ status: 'skipped' | 'success' | 'failure'; counts?: NetboxSyncCounts; error?: string }> {
-    const runner = await this.acquireRunLock(tenantId);
-    if (!runner) {
+    const lock = await takeTenantRunLock(this.dataSource, INVENTORY_RUN, tenantId);
+    if (!lock) {
       return { status: 'skipped' };
     }
     const startedAt = new Date();
-    const runFor = await this.persistState(tenantId, this.runningState(trigger, startedAt));
-    return this.runLocked(tenantId, trigger, runner, startedAt, runFor);
+    const runFor = await this.persistStart(tenantId, trigger, lock, startedAt);
+    return this.runLocked(tenantId, trigger, lock, startedAt, runFor);
   }
 
   private async runLocked(
     tenantId: string,
     trigger: 'manual' | 'scheduled',
-    runner: ReturnType<DataSource['createQueryRunner']>,
+    lock: TenantRunLock,
     startedAt: Date,
     /** The address the run started on: its outcome is written only if the connection is still there. */
     runFor: string | null,
@@ -1283,7 +1236,7 @@ export class NetboxSyncService {
       );
       return { status: 'failure', error: failure.message };
     } finally {
-      await this.releaseRunLock(runner, tenantId);
+      await lock.release();
     }
   }
 

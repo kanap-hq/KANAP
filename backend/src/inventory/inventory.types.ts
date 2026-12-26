@@ -2,8 +2,7 @@ import type { AuditSourceOptions } from '../audit/audit.service';
 import type { EntityManager } from 'typeorm';
 
 /**
- * What an inventory says, the one format every source gives (lot V6a of 26.12.5): a file today, GLPI
- * and Netbox next. A source maps its own words to it and knows nothing else of what follows.
+ * What an inventory says, the one format every source gives (lot V6a of 26.12.5): a file, or GLPI. A source maps its own words to it and knows nothing else of what follows.
  */
 export type InventoryHost = {
   host: {
@@ -14,7 +13,13 @@ export type InventoryHost = {
     serial?: string | null;
     /** The source's own word for the kind of machine (`Server`, `Laptop`, `QEMU`). */
     kind?: string | null;
+    /** Its IPv4 address when it has one alone, and its place in a rack: they fill what its record leaves empty. */
+    address?: string | null;
+    rack?: string | null;
+    rack_unit?: string | null;
   };
+  /** Some of its software could not be read: what it does not list is not gone. */
+  partial?: boolean;
   os?: { name?: string | null; version?: string | null; build?: string | null } | null;
   software: InventorySoftware[];
 };
