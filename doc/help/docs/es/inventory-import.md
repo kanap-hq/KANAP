@@ -66,6 +66,10 @@ Haga clic en el nombre de una fila para ver sus servidores, sus versiones y las 
 
 **Listo** contiene lo que escribirá el próximo **Aplicar**: lo que Kadratis ha reconocido con certeza y lo que usted ha aceptado. Todavía puede cambiarlo todo.
 
+### Servidores por actualizar
+
+En **Listo**, **Servidores por actualizar** enumera los servidores que ya tienen una ficha y cuyo sistema operativo es nuevo o ha cambiado, aunque solo sea su número exacto. Cada fila indica lo que contiene la ficha y lo que escribirá **Aplicar**. Un sistema operativo introducido por una persona se queda como está: si es distinto, aparece en **Diferencias**.
+
 ### En espera de un servidor
 
 En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha reconocido en servidores aún por decidir. **Aplicar** no escribe nada para él ni lo cuenta. Un enlace lleva a los servidores por decidir.
@@ -146,6 +150,7 @@ Una ficha puede rechazar un cambio, por ejemplo porque su ubicación se ha elimi
 
 Cargue un nuevo archivo cuando quiera versiones al día. Solo lo nuevo requiere su atención.
 
+- **Sistema operativo actualizado**: el servidor aparece en **Listo**, dentro de **Servidores por actualizar**, y **Aplicar** escribe la nueva versión.
 - **Software actualizado**: pasa a **Listo**, y **Aplicar** escribe la nueva versión en el servidor.
 - **Software desaparecido**: el vínculo se queda en la ficha y aparece en **Diferencias**. Usted decide si lo quita.
 - **Vínculos introducidos por una persona**: una importación nunca los cambia. Si la versión es distinta, aparece en **Diferencias**.

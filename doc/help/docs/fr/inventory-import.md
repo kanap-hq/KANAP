@@ -66,6 +66,10 @@ Cliquez sur le nom d'une ligne pour voir ses serveurs, ses versions et les déci
 
 **Prêt** contient ce que le prochain **Appliquer** écrira : ce que Kadratis a reconnu avec certitude, et ce que vous avez accepté. Vous pouvez encore tout modifier.
 
+### Serveurs à mettre à jour
+
+Sous **Prêt**, **Serveurs à mettre à jour** liste les serveurs qui ont déjà une fiche et dont le système d'exploitation est nouveau ou a changé, même si seul son numéro exact est différent. Chaque ligne dit ce que contient la fiche et ce que **Appliquer** écrira. Un système d'exploitation saisi par une personne reste tel quel : s'il diffère, il apparaît dans **Différences**.
+
 ### En attente d'un serveur
 
 Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a reconnus sur des serveurs encore à décider. **Appliquer** n'écrit rien pour eux et ne les compte pas. Un lien mène aux serveurs à décider.
@@ -146,6 +150,7 @@ Une fiche peut refuser un changement, par exemple parce que son site a été sup
 
 Chargez un nouveau fichier quand vous voulez des versions à jour. Seul ce qui est nouveau demande votre attention.
 
+- **Système d'exploitation mis à jour** : le serveur apparaît sous **Prêt**, dans **Serveurs à mettre à jour**, et **Appliquer** écrit la nouvelle version.
 - **Logiciels mis à jour** : ils passent dans **Prêt**, et **Appliquer** écrit la nouvelle version sur le serveur.
 - **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. Vous décidez de le retirer ou non.
 - **Liens saisis par une personne** : un import ne les modifie jamais. Si la version diffère, elle apparaît dans **Différences**.

@@ -66,6 +66,10 @@ Klicken Sie auf den Namen einer Zeile, um ihre Server, ihre Versionen und die bi
 
 **Bereit** enthält, was das nächste **Anwenden** schreibt: was Kadratis sicher erkannt hat und was Sie angenommen haben. Sie können alles noch ändern.
 
+### Zu aktualisierende Server
+
+Unter **Bereit** listet **Zu aktualisierende Server** die Server auf, die bereits einen Datensatz haben und deren Betriebssystem neu ist oder sich geändert hat, auch wenn nur seine genaue Nummer anders ist. Jede Zeile zeigt, was der Datensatz enthält und was **Anwenden** schreibt. Ein von einer Person erfasstes Betriebssystem bleibt, wie es ist: Weicht es ab, erscheint es unter **Abweichungen**.
+
 ### Warten auf einen Server
 
 Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadratis auf Servern erkannt hat, über die Sie noch nicht entschieden haben. **Anwenden** schreibt für sie nichts und zählt sie nicht mit. Ein Link führt zu den Servern, über die zu entscheiden ist.
@@ -146,6 +150,7 @@ Ein Datensatz kann eine Änderung ablehnen, zum Beispiel weil sein Standort gel�
 
 Laden Sie eine neue Datei, wann immer Sie aktuelle Versionen möchten. Nur das Neue verlangt Ihre Aufmerksamkeit.
 
+- **Aktualisiertes Betriebssystem**: Der Server erscheint unter **Bereit**, in **Zu aktualisierende Server**, und **Anwenden** schreibt die neue Version.
 - **Aktualisierte Software**: Sie wechselt zu **Bereit**, und **Anwenden** schreibt die neue Version auf den Server.
 - **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. Sie entscheiden, ob Sie sie entfernen.
 - **Von einer Person erfasste Verknüpfungen**: Ein Import ändert sie nie. Weicht die Version ab, erscheint sie unter **Abweichungen**.

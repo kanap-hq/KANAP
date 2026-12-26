@@ -925,6 +925,7 @@
       },
       "sections": {
         "servers": "Servidores ({{count, count}})",
+        "updates": "Servidores por actualizar ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
       "waiting": {
@@ -1022,7 +1023,9 @@
         "new": "Tecnología nueva",
         "application": "Aplicación existente",
         "newServer": "Servidor nuevo",
-        "existingServer": "Servidor existente"
+        "existingServer": "Servidor existente",
+        "systemChange": "{{from}} pasa a {{to}}",
+        "systemNew": "Sistema operativo: {{to}}"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
