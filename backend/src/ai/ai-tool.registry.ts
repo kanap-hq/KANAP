@@ -10,6 +10,8 @@ import { PRODUCT_NAME } from '../config/product';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import { InventoryApplyService } from '../inventory/inventory-apply.service';
+import { InventoryListsService } from '../inventory/inventory-lists.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
@@ -17,6 +19,7 @@ import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
 import { simulateRoadmap } from './ai-roadmap-simulation';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
+import { readsSoftwareInventory, SOFTWARE_INVENTORY_DESCRIPTION, softwareInventoryAnswer, SoftwareInventoryInput } from './ai-software-inventory';
 import { roadmapHistoryAnswer } from './ai-roadmap-history';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
 import { timeZoneOf } from '../common/csv-sheet';
@@ -454,6 +457,8 @@ export class AiToolRegistry {
     @Optional() private readonly importMapping?: AiImportMappingService,
     @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
     @Optional() private readonly cveNames?: CveNamesService,
+    @Optional() private readonly inventoryLists?: InventoryListsService,
+    @Optional() private readonly inventoryApply?: InventoryApplyService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
       [
@@ -882,6 +887,19 @@ export class AiToolRegistry {
         },
       ],
       [
+        'get_software_inventory',
+        {
+          name: 'get_software_inventory',
+          category: 'inspection',
+          description: SOFTWARE_INVENTORY_DESCRIPTION,
+          inputSchema: SoftwareInventoryInput,
+          inputSummary: fieldDescriptions(SoftwareInventoryInput),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => softwareInventoryAnswer({ lists: this.inventoryLists!, applying: this.inventoryApply! }, this.policy, context, input),
+        },
+      ],
+      [
         'describe_import_template',
         {
           name: 'describe_import_template',
@@ -1134,6 +1152,8 @@ export class AiToolRegistry {
         return true;
       case 'search_cve_names':
         return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
+      case 'get_software_inventory':
+        return !!this.inventoryLists && !!this.inventoryApply && await readsSoftwareInventory(this.policy, context);
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':

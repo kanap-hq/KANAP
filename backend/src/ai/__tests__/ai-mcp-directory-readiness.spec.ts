@@ -38,6 +38,7 @@ const CORE_TOOLS = [
   'read_help_section',
   'find_setting',
   'search_cve_names',
+  'get_software_inventory',
 ];
 
 function standardKey(overrides: Record<string, unknown> = {}) {
@@ -61,6 +62,7 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
     listReadableEntityTypes: async (_ctx: unknown, types: string[]) => types,
     listReadableFamilies: async (_ctx: unknown, types: string[]) => ({ readable: types, meeting: new Set<string>(), canReadRoadmap: true }),
     canReadKnowledge: async () => settings.knowledge ?? true,
+    canReadEntityType: async () => true,
     assertWriteAccess: async () => { throw new Error('no write'); },
     assertBusinessPermission: async () => undefined,
   };
@@ -74,6 +76,8 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
     { getRecordHistory: async () => ({ items: [] }) } as any,
     new AiHelpManualService(),
     undefined,
+    {} as any,
+    {} as any,
     {} as any,
     {} as any,
   );
@@ -109,12 +113,12 @@ async function testStandardKeyListsCoreToolsWithAndWithoutWebSearch() {
   const withoutWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: false }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withoutWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS].sort());
-  assert.equal(withoutWeb.length, 17);
+  assert.equal(withoutWeb.length, 18);
 
   const withWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: true }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS, 'web_search'].sort());
-  assert.equal(withWeb.length, 18);
+  assert.equal(withWeb.length, 19);
 }
 
 // P3-8: the cause of a refusal, from what KANAP declares.

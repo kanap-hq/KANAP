@@ -56,6 +56,8 @@ const COMMON_READ_TOOLS: AiToolName[] = [
   'get_roadmap',
   // The products published on CVE.org, for one the technology catalog does not have.
   'search_cve_names',
+  // What the inventories found on the servers and what waits for a person.
+  'get_software_inventory',
 ];
 
 const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
