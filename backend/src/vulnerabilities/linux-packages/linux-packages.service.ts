@@ -9,7 +9,7 @@ import type { ObservedHost } from '../../inventory/server-recognition';
 import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 import { VulnerabilityMatchService, type RaisedCve } from '../vulnerability-match.service';
 import type { PackageAdvisories, PackageFix } from './advisory-collector';
-import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, readableReleases, type LinuxEstate, type LinuxFeedRuntime, type LinuxFeedSummary } from './linux-advisories-feed.service';
+import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, publishedReadings, type LinuxEstate, type LinuxFeedRuntime, type LinuxFeedSummary } from './linux-advisories-feed.service';
 import { debKernelKey, linuxReleaseOf, type LinuxRelease } from './linux-releases';
 import { WRITE_PACKAGE_COUNTS } from '../vulnerability-reach-counts';
 import type { IndexedSource } from './package-index';
@@ -37,8 +37,16 @@ export type PackageCheck = {
   /** Flaws known without a fix, those of the kernel apart. Null when the distribution does not publish them. */
   unfixed: number | null;
   unfixed_kernel: number | null;
-  /** The kernel judged: the one that runs, the newest installed when the inventory does not say, or none (`version` null: not the distribution's). */
-  kernel: { known: boolean; name: string | null; version: string | null } | null;
+  /**
+   * The kernel judged: the one that runs, the newest installed when the inventory does not say, or none (`version`
+   * null). `missing` says why none is:
+   * - `not_listed`: the inventory does not list its package;
+   * - `not_read`: the advisories were read before a server ran it, and are to be read again;
+   * - `not_published`: the distribution publishes next to nothing of its kernel (Alpine);
+   * - `foreign`: it is not the distribution's.
+   * Null when the inventory names no kernel at all.
+   */
+  kernel: { known: boolean; name: string | null; version: string | null; missing?: 'not_listed' | 'not_read' | 'not_published' | 'foreign' } | null;
 };
 
 export type LinuxJudgement = {
@@ -51,9 +59,11 @@ export type LinuxJudgement = {
   waiting: boolean;
 };
 
-/** A package every system of the family has: a list without it is not the list of a system. */
+/** A list without the package every system of the family has, or shorter than the smallest of them, is not the list of a system. */
 const SYSTEM_PACKAGE: Record<PackageFamily, string> = { deb: 'libc6', rpm: 'glibc', apk: 'musl' };
 const KERNEL_IMAGE: Record<PackageFamily, RegExp> = { deb: /^linux-image-(?:unsigned-)?\d/, rpm: /^kernel(?:-rt|-64k)?-core$/, apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)$/ };
+/** The kernel of an image of Ubuntu, by series and flavour (`6.8.0-generic`). */
+const imageKey = (name: string) => debKernelKey(name.replace(/^linux-image-(?:unsigned-)?/, ''));
 const NAMES_SHOWN = 50;
 const BATCH = 200;
 
@@ -91,6 +101,8 @@ type Tally = { names: string[]; unrecognised: number; open: Set<PackageVerdict>;
 export class LinuxPackagesService {
   private readonly logger = new Logger(LinuxPackagesService.name);
   private reading: Promise<LinuxFeedSummary[]> | null = null;
+  /** The smallest system of these distributions, without a kernel, has about 90 packages. The specs write shorter lists. */
+  minimumPackages = 80;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -133,7 +145,7 @@ export class LinuxPackagesService {
     );
     return {
       releases: new Set([...hosts, ...(await this.containers(mg, tenantId)).filter(({ release }) => release)].map(({ release }) => release!.label)),
-      kernels: new Set(images.map(({ name }) => debKernelKey(name.replace(/^linux-image-(?:unsigned-)?/, ''))).filter((key): key is string => !!key)),
+      kernels: new Set(images.map(({ name }) => imageKey(name)).filter((key): key is string => !!key)),
     };
   }
 
@@ -174,7 +186,7 @@ export class LinuxPackagesService {
   async judge(mg: EntityManager, tenantId: string): Promise<LinuxJudgement> {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext('linux-packages'), hashtext($1))`, [tenantId]);
     const share = new EventLoopShare();
-    const readable = await readableReleases(mg);
+    const readable = await publishedReadings(mg);
     const hosts = await this.hosts(mg, tenantId);
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
     const said = (one: Host | Container, state: PackageCheck['state']) => checks.set(one.id, {
@@ -185,7 +197,7 @@ export class LinuxPackagesService {
     /** The servers or the containers of a release that can be judged; what is said of the others is written. */
     const place = <T extends Host | Container>(one: T, kept: (carriers: Carriers) => T[]) => {
       if (!one.release) said(one, 'not_examined');
-      else if (!readable.has(one.release.label)) {
+      else if (!readable.releases.has(one.release.label)) {
         waiting = true;
         said(one, 'not_read');
       } else {
@@ -201,7 +213,8 @@ export class LinuxPackagesService {
       const complete = all.length > 0 ? await this.complete(mg, tenantId, release, all) : [];
       for (const host of all) if (!complete.includes(host)) said(host, 'partial');
       if (complete.length + containers.length === 0) continue;
-      const judged = await this.judgeRelease(mg, tenantId, release, { hosts: complete, containers }, share);
+      const judged = await this.judgeRelease(mg, tenantId, release, { hosts: complete, containers }, readable.kernels, share);
+      waiting ||= judged.waiting;
       for (const [one, check] of judged.checks) checks.set(one.id, check);
       for (const line of judged.lines) {
         const on = Array.from(line.on);
@@ -232,10 +245,10 @@ export class LinuxPackagesService {
       [tenantId, hosts.map(({ id }) => id), SYSTEM_PACKAGE[release.family]],
     );
     const found = new Set(rows.map((row) => row.host_id));
-    return hosts.filter(({ id }) => found.has(id));
+    return hosts.filter(({ id, packages }) => found.has(id) && packages >= this.minimumPackages);
   }
 
-  private async judgeRelease(mg: EntityManager, tenantId: string, release: LinuxRelease, { hosts, containers }: Carriers, share: EventLoopShare): Promise<{ lines: Line[]; checks: Map<Host | Container, { check: PackageCheck; links: string[] }> }> {
+  private async judgeRelease(mg: EntityManager, tenantId: string, release: LinuxRelease, { hosts, containers }: Carriers, kernels: ReadonlySet<string>, share: EventLoopShare): Promise<{ lines: Line[]; checks: Map<Host | Container, { check: PackageCheck; links: string[] }>; waiting: boolean }> {
     const ids = hosts.map(({ id }) => id);
     const installed: PackageRow[] = hosts.length === 0 ? [] : await withoutNestedLoops(mg,
       `SELECT split_part(s.name, ':', 1) AS name, s.publisher, i.version, array_agg(h.at) AS "on"
@@ -265,6 +278,7 @@ export class LinuxPackagesService {
     const recognised = new Set<string>();
     const kernelParts = new Set<string>();
     const images = hosts.map((): InstalledPackage[] => []);
+    let waiting = false;
     for (const row of installed) {
       await share.rest();
       if (KERNEL_IMAGE[release.family].test(row.name)) for (const at of row.on) images[at]?.push(row);
@@ -282,11 +296,20 @@ export class LinuxPackagesService {
     for (const [at, host] of hosts.entries()) {
       await share.rest();
       const running = host.os?.build?.trim() || null;
-      // An LXC container has no kernel of its own: its host's runs. So does an application's, which is not here.
-      if (images[at].length === 0) continue;
-      const found = judge.judgeKernel(running, images[at]);
-      tallies[at].kernel = { known: running !== null, name: found?.name ?? running, version: found?.version ?? null };
-      if (!found) continue;
+      const unread = (image: InstalledPackage | undefined) => { const key = release.kernel && image ? imageKey(image.name) : null; return !!key && !kernels.has(key); };
+      if (images[at].some(unread)) waiting = true;
+      const image = judge.kernelImage(running, images[at]);
+      if (!image) {
+        // The kernel of an LXC container is its host's: its package is on no list. Nothing is said of a kernel nobody named.
+        if (running) tallies[at].kernel = { known: true, name: running, version: null, missing: 'not_listed' };
+        continue;
+      }
+      const found = unread(image) ? null : judge.judgeKernel(running, images[at]);
+      if (!found) {
+        tallies[at].kernel = { known: running !== null, name: running ?? image.name, version: null, missing: unread(image) ? 'not_read' : release.family === 'apk' ? 'not_published' : 'foreign' };
+        continue;
+      }
+      tallies[at].kernel = { known: running !== null, name: found.name, version: found.version };
       tallies[at].kernelVerdict = found.verdict;
       add({ source: found.source, version: found.version, verdict: found.verdict }, found.name, [at], true);
     }
@@ -300,7 +323,7 @@ export class LinuxPackagesService {
         check: { state: 'examined', release: release.label, packages: one.packages, ...unfixedOf(release, tallies[at]), kernel: tallies[at].kernel },
       });
     }
-    return { lines: release.family === 'rpm' ? builtTogether(lines.values()) : Array.from(lines.values()), checks };
+    return { lines: release.family === 'rpm' ? builtTogether(lines.values()) : Array.from(lines.values()), checks, waiting };
   }
 
   private async packagesOfContainers(mg: EntityManager, tenantId: string, containers: Container[], first: number): Promise<PackageRow[]> {

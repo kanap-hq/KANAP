@@ -37,9 +37,10 @@ const runtimeOf = (files: Map<string, Buffer>): LinuxFeedRuntime => ({
 });
 
 function services(world: World, files = alpine()) {
-  const source = { query: (sql: string, params?: unknown[]) => world.mg.query(sql, params), transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
+  const source = { createQueryRunner: () => world.h.dataSource.createQueryRunner(), query: (sql: string, params?: unknown[]) => world.mg.query(sql, params), transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
   const { LinuxPackagesService } = require('../linux-packages.service');
   const packages = new LinuxPackagesService(source, null, world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService')) as import('../linux-packages.service').LinuxPackagesService;
+  packages.minimumPackages = 1;
   const feed = new LinuxAdvisoriesFeedService(source);
   return {
     packages,

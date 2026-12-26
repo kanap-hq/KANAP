@@ -8,9 +8,11 @@ import { application, apply, asset, decideServer, host, read, runInventorySpec, 
 import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
 import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.query';
 import { feedReadStates } from '../../../installation/feeds-installation-status';
+import { takeTenantRunLock } from '../../../common/tenant-run-lock';
 import { ADVISORY_FILES, indexAddress, LinuxAdvisoriesFeedService, type LinuxFeedRuntime } from '../linux-advisories-feed.service';
 import { packageList, record, release as releaseOf, tarXz, ubuntuRecord, zip } from './linux-advisories.fixtures';
 import { DEFAULT_FILE_LIMITS } from '../public-files';
+import { vulnerabilityHomeSummary } from '../../vulnerability-home-summary';
 
 // The packages of the Linux servers (lot V7a of 26.12.5) against a real database, in transactions rolled
 // back: what the distributions publish is read once a day and never lost to a failure; a server with a list
@@ -52,11 +54,13 @@ const runtimeOf = (from: Host, now = Date.now()): LinuxFeedRuntime => ({
 });
 /** The services on the transaction of the test. */
 function services(world: World) {
-  const source = { query: (sql: string, params?: unknown[]) => world.mg.query(sql, params), transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
+  const source = { createQueryRunner: () => world.h.dataSource.createQueryRunner(), query: (sql: string, params?: unknown[]) => world.mg.query(sql, params), transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
   const { LinuxPackagesService } = require('../linux-packages.service');
+  const packages = new LinuxPackagesService(source, null, world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService')) as import('../linux-packages.service').LinuxPackagesService;
+  packages.minimumPackages = 1;
   return {
     feed: new LinuxAdvisoriesFeedService(source),
-    packages: new LinuxPackagesService(source, null, world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService')) as import('../linux-packages.service').LinuxPackagesService,
+    packages,
     updates: world.h.get('vulnerabilities/vulnerability-updates.service', 'VulnerabilityUpdatesService') as import('../../vulnerability-updates.service').VulnerabilityUpdatesService,
     list: world.h.get('vulnerabilities/vulnerabilities.service', 'VulnerabilitiesService') as import('../../vulnerabilities.service').VulnerabilitiesService,
     reach: world.h.get('vulnerabilities/vulnerability-reach.service', 'VulnerabilityReachService') as import('../../vulnerability-reach.service').VulnerabilityReachService,
@@ -110,7 +114,7 @@ async function testReadingOnceADay(world: World) {
   s.host.etag = '"2"';
   s.host.files.set(ADVISORY_FILES.ubuntu, advisories.subarray(0, advisories.length - 40));
   const [cut] = await s.feed.collect(used, runtimeOf(s.host, now + 2 * DAY));
-  assert.equal(cut.status, 'failed');
+  assert.deepEqual([cut.status, /archive is incomplete|cannot be unpacked/.test(cut.error!)], ['updated', true], 'the lists of packages, changed too, were read');
   s.host.files.delete(ADVISORY_FILES.ubuntu);
   const [failed] = await s.feed.collect(used, runtimeOf(s.host, now + 3 * DAY));
   assert.match(failed.error!, /HTTP 503/);
@@ -123,8 +127,144 @@ async function testReadingOnceADay(world: World) {
   // An empty archive is no news that everything was fixed.
   s.host.etag = '"3"';
   s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([]));
-  assert.match((await s.feed.collect(used, runtimeOf(s.host, now + 4 * DAY)))[0].error!, /says nothing/);
+  assert.match((await s.feed.collect(used, runtimeOf(s.host, now + 4 * DAY)))[0].error!, /names 0 packages of Ubuntu 24.04/);
   assert.equal(await rows(), held);
+
+  // Nor is a file that no longer names the release in use, or hardly: the last reading stays, and the page says so. The rest is read.
+  const other = [6, 7].map((n) => ubuntuRecord(cve(n), [{ name: `package-${n}`, ecosystem: 'Ubuntu:22.04:LTS', fixed: '2-1ubuntu1' }]));
+  for (const [etag, still] of [['"4"', []], ['"5"', [ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5' }])]]] as const) {
+    s.host.etag = etag;
+    s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([...other, ...still]));
+    const [collapsed] = await s.feed.collect(used, runtimeOf(s.host, now + (4 + Number(etag[1])) * DAY));
+    assert.match(collapsed.error!, new RegExp(`names ${still.length} packages of Ubuntu 24.04, and 3 the last time: refused`));
+    assert.deepEqual([await rows(), (await s.packages.judge(world.mg, world.tenantId)).updates], [held, 3]);
+  }
+  assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM distribution_packages WHERE release = 'Ubuntu 22.04'`))[0].n, 2);
+  assert.match(String((await world.mg.query(`SELECT last_error FROM vulnerability_feed_sources WHERE source = 'ubuntu'`))[0].last_error), /the last time: refused/);
+  s.host.files.set(ADVISORY_FILES.ubuntu, advisories);
+  assert.deepEqual((await s.feed.collect(used, runtimeOf(s.host, now + 10 * DAY))).map(({ status, error }) => [status, error]), [['updated', undefined]], 'the same address is read again, whatever it said the last time');
+}
+
+/** One list that fails concerns its release alone; a release the advisories never named is not examined. */
+async function testOneReleaseFails(world: World) {
+  const s = await estate(world);
+  await read(world, [host('SRV-1', LIST, {}, NOBLE), host('SRV-2', LIST, {}, { name: 'Ubuntu 22.04.4 LTS', version: '22.04', build: null })]);
+  for (const index of releaseOf('Ubuntu 22.04').indexes.slice(1)) s.host.files.set(indexAddress(index), packageList([['nothing', '1-1ubuntu1']]));
+  const used = await estateOf(world, s);
+  const checks = async () => Object.fromEntries((await world.mg.query(`SELECT a.name, h.package_check->>'state' AS state FROM asset_external_links h JOIN assets a ON a.id = h.asset_id WHERE h.tenant_id = $1`, [world.tenantId])).map((row: any) => [row.name, row.state]));
+  const [partly] = await s.feed.collect(used, runtimeOf(s.host));
+  assert.deepEqual([partly.status, /HTTP 503/.test(partly.error!)], ['updated', true]);
+  assert.deepEqual([(await s.packages.judge(world.mg, world.tenantId)).waiting, await checks()], [true, { 'SRV-1': 'examined', 'SRV-2': 'not_read' }]);
+  s.host.files.set(indexAddress(releaseOf('Ubuntu 22.04').indexes[0]), packageList([['openssl', '3.0.2-0ubuntu1']]));
+  assert.match((await s.feed.collect(used, { ...runtimeOf(s.host), now: () => Date.now() + 2 * DAY }))[0].error!, /^\S*osv-all\.tar\.xz says nothing of Ubuntu 22\.04$/, 'the list is read, and the advisories do not name it');
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.equal((await checks())['SRV-2'], 'not_read', 'nothing was published of it: never "no flaw"');
+}
+
+/** A kernel nobody ran at the last reading: the file is read again at once, and until then the record says that it waits. */
+async function testNewKernel(world: World) {
+  const s = await estate(world);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([
+    ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5' }]), ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1' }]),
+    ubuntuRecord(cve(5), [{ name: 'linux', ecosystem: U, fixed: '6.8.0-90.91', binaries: ['linux-image-6.8.0-90-generic'] }, { name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, fixed: '7.0.0-34.34~24.04.1', binaries: ['linux-image-7.0.0-34-generic'] }]),
+  ]));
+  const moved = LIST.map((item) => (item.name.startsWith('linux-image') ? deb('linux-image-6.14.0-24-generic', '6.14.0-24.24~24.04.3') : item));
+  const os = { ...NOBLE, build: '6.14.0-24-generic' };
+  await read(world, [host('SRV-1', moved, {}, os), host('SRV-2', [...moved, deb('linux-image-7.0.0-35-generic', '7.0.0-35.35~24.04.1')], {}, os)]);
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).waiting, true);
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).package_check!.kernel, { known: true, name: '6.14.0-24-generic', version: null, missing: 'not_read' });
+  const asked = s.host.asked.length;
+  s.host.etag = '"2"';
+  assert.equal((await s.feed.collect(await estateOf(world, s), runtimeOf(s.host)))[0].status, 'updated');
+  assert.deepEqual(s.host.asked.slice(asked), [ADVISORY_FILES.ubuntu], 'the same day, and that file alone');
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).waiting, false);
+  // The series was replaced: what corrects it is the next one, and one of the servers has only to restart.
+  const kernels = (await s.updates.list({}, s.opts, ALL)).items.filter((item) => item.package!.kernel).map((item) => [item.package!.name, item.target!.number, item.closed.total, item.servers, item.package!.reasons]);
+  assert.deepEqual(kernels.sort((a, b) => (a[4] as string[]).length - (b[4] as string[]).length), [['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, []], ['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, ['restart']]]);
+  assert.deepEqual((await s.list.detail(cve(5), s.opts, ALL)).packages.map((line) => line.outcome).sort(), ['closed', 'restart']);
+  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /linux-hwe-6\.14[^\n]*Installed, restart needed/);
+}
+
+/** Two processes read the same files: the second waits for the first, and judges what it brought. */
+async function testTwoProcesses(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const other = await takeTenantRunLock(world.h.dataSource, 'linux-advisories', 'ubuntu');
+  let done = false;
+  const reading = s.feed.collect(used, runtimeOf(s.host)).then((result) => { done = true; return result; });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepEqual([done, s.host.asked.length], [false, 0]);
+  // What the other process did meanwhile.
+  await world.mg.query(`INSERT INTO vulnerability_feed_sources (source, cursor) VALUES ('ubuntu', $1)`, [JSON.stringify({
+    kernels: [...used.kernels], files: Object.fromEntries([ADVISORY_FILES.ubuntu, ...releaseOf('Ubuntu 24.04').indexes.map(indexAddress)].map((address) => [address, { read_at: new Date().toISOString() }])),
+  })]);
+  await other!.release();
+  assert.deepEqual([(await reading).map(({ status }) => status), s.host.asked], [['updated'], []]);
+  assert.equal((await s.feed.collect(used, runtimeOf(s.host)))[0].status, 'not_modified', 'the lock is given back');
+}
+
+/** The feed turned off while the packages were judged: nothing is asked for any more. */
+async function testTurnedOff(world: World) {
+  const service = world.h.get('vulnerabilities/nvd-feed.service', 'NvdFeedService') as any;
+  const { linuxPackages } = service;
+  let on = false; let asked = 0;
+  try {
+    service.linuxPackages = { collect: async () => { asked += 1; return []; } };
+    service.feedOn = async () => on;
+    await service.readDistributions(world.tenantId);
+    assert.equal(asked, 0);
+    on = true;
+    await service.readDistributions(world.tenantId);
+    assert.equal(asked, 1);
+  } finally {
+    service.linuxPackages = linuxPackages;
+    delete service.feedOn;
+  }
+}
+
+/** A Rocky server and a Red Hat one list packages of the same names: whichever is read first, Red Hat's says the same. */
+async function testReadingOrder(world: World) {
+  const s = await estate(world);
+  const E = 'Red Hat:enterprise_linux:9::baseos';
+  s.host.files.set(ADVISORY_FILES.redhat, zip([record('RHSA-1', [cve(1)], [{ name: 'openssl', ecosystem: E, fixed: '1:3.0.7-28.el9_4' }])]));
+  const list = (publisher: string) => [['glibc', '2.34-100.el9_4.2'], ['openssl', '3.0.7-27.el9'], ['filesystem', '3.16-2.el9'], ['agent', '1.0-1.el9']].map(([name, version]) => software(name === 'agent' && publisher.startsWith('Red') ? 'Example Corp' : publisher, name, version, { package_format: 'rpm' }));
+  const rhel = (name: string) => host(name, list('Red Hat, Inc.'), {}, { name: 'Red Hat Enterprise Linux 9.4 (Plow)', version: '9.4', build: null });
+  const others = ['Rocky Enterprise Software Foundation', 'CentOS', 'Oracle America', 'SUSE LLC <https://www.suse.com/>'];
+  const seen: unknown[] = [];
+  for (const [at, publisher] of others.entries()) for (const first of ['red hat', 'other']) {
+    await world.mg.query(`DELETE FROM inventory_installations WHERE tenant_id = $1`, [world.tenantId]);
+    await world.mg.query(`DELETE FROM inventory_software WHERE tenant_id = $1`, [world.tenantId]);
+    const other = host('SRV-2', list(publisher), {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null });
+    for (const one of first === 'other' ? [other, rhel('SRV-1')] : [rhel('SRV-1'), other]) await read(world, [one], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    const { packages, package_check } = await s.reach.ofAsset(s.servers[0], s.opts);
+    seen.push([packages.map((line) => [line.package.name, line.target_version, line.closed.total]), package_check!.unrecognised_names, package_check!.packages]);
+    assert.deepEqual(seen[seen.length - 1], [[['openssl', '3.0.7-28.el9_4', 1]], ['agent'], 4], `${others[at]}, ${first} first`);
+  }
+}
+
+/** A list cut before its end, a kernel no package answers for, and a server taken out of service. */
+async function testWhatIsLeftOut(world: World) {
+  const s = await estate(world, { ...NOBLE, build: '6.8.0-31-generic' }, LIST.filter((item) => !item.name.startsWith('linux-image')));
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const check = async () => (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
+  assert.deepEqual((await check()).kernel, { known: true, name: '6.8.0-31-generic', version: null, missing: 'not_listed' });
+  s.packages.minimumPackages = 80;
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 0);
+  assert.equal((await check()).state, 'partial', 'six packages, the C library among them, are not a system');
+  s.packages.minimumPackages = 1;
+  await s.packages.judge(world.mg, world.tenantId);
+
+  const home = async () => (await vulnerabilityHomeSummary(s.opts, null, async () => ({ items: [] }))).critical_published.last_7_days;
+  const figures = async () => { const list = await s.updates.list({}, s.opts, ALL); return [list.items.length, list.cves, list.cves_closed, (await s.list.list({}, s.opts, ALL)).packages_cves, await home()]; };
+  assert.deepEqual(await figures(), [2, 3, 2, 3, 1]);
+  await world.mg.query(`UPDATE assets SET status = 'retired' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [world.tenantId, s.servers]);
+  assert.deepEqual(await figures(), [0, 0, 0, 0, 0], 'at once, before the next judgement');
+  assert.deepEqual(await readAiLinuxPackagesNote(world.mg, world.tenantId), {});
 }
 
 /** A server without internet: the files copied to a folder are read there, as soon as they change. */
@@ -143,7 +283,7 @@ async function testReadingFromAFolder(world: World) {
     assert.equal((await run()).status, 'updated');
     assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 3);
     assert.equal((await run()).status, 'not_modified');
-    copy(ADVISORY_FILES.ubuntu, tarXz([ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3.4'] }])]));
+    copy(ADVISORY_FILES.ubuntu, tarXz([ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3.4'] }]), ubuntuRecord(cve(2), [{ name: 'curl', ecosystem: U, fixed: '8.5.0-2ubuntu1' }])]));
     assert.equal((await run()).status, 'updated', 'without waiting for the next day');
     assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 1);
     assert.ok(existsSync(place(ADVISORY_FILES.ubuntu)), 'the file of the person stays');
@@ -334,4 +474,4 @@ async function testRedHat(world: World) {
   ], 'the kernel that runs is not known: the newest installed, to be confirmed');
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testReadingFromAFolder, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);

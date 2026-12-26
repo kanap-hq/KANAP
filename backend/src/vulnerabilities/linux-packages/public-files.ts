@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import { openPromise } from 'yauzl';
 import { EventLoopShare } from '../../common/event-loop-share';
+import { isRedirectStatus, sameOriginRedirectFetch } from '../../common/outbound-redirects';
 
 /**
  * The public files the distributions publish, read as a stream: downloaded to a temporary file with a
@@ -83,7 +84,7 @@ export async function downloadFile(
     if (mark?.etag) headers['If-None-Match'] = mark.etag;
     if (mark?.modified) headers['If-Modified-Since'] = mark.modified;
     // The address stays out of the message, which the administrators and the log read.
-    const response = await fetchFile(url, { headers, redirect: 'follow', signal: controller.signal }).catch((error) => {
+    const response = await sameOriginRedirectFetch(fetchFile)(url, { headers, signal: controller.signal }).catch((error) => {
       throw new Error(`${name} cannot be reached${error?.cause?.code ? ` (${error.cause.code})` : ''}`);
     });
     if (response.status === 304) {
@@ -92,7 +93,7 @@ export async function downloadFile(
     }
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
-      throw new Error(`${name} answered HTTP ${response.status}`);
+      throw new Error(`${name} answered HTTP ${response.status}${isRedirectStatus(response.status) ? ': its address moved, and another one is not followed' : ''}`);
     }
     const tooLarge = () => new Error(`${name} is larger than ${Math.round(limits.maxDownload / MIB)} MB: refused`);
     if (Number(response.headers.get('content-length') ?? 0) > limits.maxDownload) {
@@ -186,8 +187,13 @@ export async function* unpackGzip(file: string, limits: FileLimits = DEFAULT_FIL
 }
 
 const BLOCK = 512;
-/** A record larger than this is refused with the file: the largest known is 6 MB. */
-const MAX_ENTRY = 64 * MIB;
+/**
+ * A record larger than this is refused with its file: it is read in one go, and the other requests wait. The
+ * largest known are 3 MB in Ubuntu's archive (2 ms) and 1.2 MB in the others; at the limit, one made of
+ * nothing but what is read takes 70 ms and 40 ms.
+ */
+const MAX_TAR_ENTRY = 8 * MIB;
+const MAX_ZIP_ENTRY = 4 * MIB;
 
 const tarText = (block: Buffer, start: number, end: number) => {
   const zero = block.indexOf(0, start);
@@ -196,7 +202,7 @@ const tarText = (block: Buffer, start: number, end: number) => {
 
 /** The files of a tar stream one by one, those `wanted` names. A size or a name the plain format cannot hold is refused. */
 export async function readTar(
-  bytes: AsyncIterable<Buffer>, wanted: (name: string) => boolean, onFile: (name: string, content: Buffer) => void,
+  bytes: AsyncIterable<Buffer>, wanted: (name: string) => boolean, onFile: (name: string, content: Buffer) => void, maxEntry = MAX_TAR_ENTRY,
 ): Promise<number> {
   const share = new EventLoopShare();
   let files = 0;
@@ -231,7 +237,7 @@ export async function readTar(
           const prefix = tarText(head, 345, 500);
           const name = `${prefix ? `${prefix}/` : ''}${tarText(head, 0, 100)}`;
           const keep = (type === 48 || type === 0) && size > 0 && wanted(name);
-          if (keep && size > MAX_ENTRY) throw new Error(`${name} is ${Math.round(size / MIB)} MB: refused`);
+          if (keep && size > maxEntry) throw new Error(`${name} is ${Math.round(size / MIB)} MB: refused`);
           if (size > 0) {
             entry = { name, size, keep };
             need = Math.ceil(size / BLOCK) * BLOCK;
@@ -260,7 +266,7 @@ export async function readZip(
   try {
     for await (const entry of zip.eachEntry()) {
       if (entry.fileName.endsWith('/') || !wanted(entry.fileName)) continue;
-      if (entry.uncompressedSize > MAX_ENTRY) throw new Error(`${entry.fileName} is ${Math.round(entry.uncompressedSize / MIB)} MB: refused`);
+      if (entry.uncompressedSize > MAX_ZIP_ENTRY) throw new Error(`${entry.fileName} is ${Math.round(entry.uncompressedSize / MIB)} MB: refused`);
       bytes += entry.uncompressedSize;
       if (bytes > limits.maxUnpacked) throw new Error(`The file unpacks to more than ${Math.round(limits.maxUnpacked / MIB)} MB: refused`);
       if (Date.now() > deadline) throw new Error(`The reading took more than ${Math.round(limits.totalMs / 60_000)} minutes`);

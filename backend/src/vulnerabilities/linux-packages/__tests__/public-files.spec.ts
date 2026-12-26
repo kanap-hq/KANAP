@@ -29,6 +29,9 @@ async function main() {
     assert.deepEqual(await get(() => new Response(null, { status: 304 }), {}, { etag: '"1"', modified: 'Mon' }), { status: 'same' });
     assert.deepEqual([asked[1]['If-None-Match'], asked[1]['If-Modified-Since']], ['"1"', 'Mon'], 'the mark of the last reading goes back to the server');
     await assert.rejects(get(() => new Response('no', { status: 503 })), /HTTP 503/);
+    const before = asked.length;
+    await assert.rejects(get(() => new Response(null, { status: 302, headers: { location: 'https://other.example/f' } })), /HTTP 302.*another one is not followed/);
+    assert.equal(asked.length, before + 1, 'another address is never asked');
     await assert.rejects(get(() => new Response('hello', { headers: { 'content-length': '5000' } }), { maxDownload: 100 }), /larger than/);
     await assert.rejects(get(() => new Response('x'.repeat(500)), { maxDownload: 100 }), /larger than/, 'a server that does not say its size is stopped too');
     await assert.rejects(get(() => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(3)) })), { idleMs: 50 }), /sent nothing/);
@@ -63,7 +66,11 @@ async function main() {
     await assert.rejects(readTar(pieces(archive.subarray(0, archive.length - 1024)), wanted, () => undefined), /incomplete/, 'an archive cut between two entries');
     await assert.rejects(readTar(pieces(Buffer.alloc(2048, 'x')), wanted, () => undefined), /not a readable tar/);
 
+    await assert.rejects(readTar(pieces(tarEntry('osv/cve/a.json', Buffer.alloc(9 * 1024 * 1024)), 1 << 20), wanted, () => undefined), /is 9 MB: refused/, 'a record that would hold the other requests');
+
     // ---- the zip of OSV
+    writeFileSync(file, zip([Buffer.alloc(5 * 1024 * 1024, ' ')]));
+    await assert.rejects(readZip(file, () => true, () => undefined), /is 5 MB: refused/);
     const entries: string[] = [];
     writeFileSync(file, ZIP);
     assert.equal(await readZip(file, (name) => name === '0.json', (name, content) => entries.push(`${name} ${content}`)), 1);

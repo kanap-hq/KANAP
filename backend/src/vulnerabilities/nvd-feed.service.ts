@@ -766,6 +766,8 @@ export class NvdFeedService implements OnModuleInit {
   private async readDistributions(tenantId: string): Promise<void> {
     this.packagesWaiting.add(tenantId);
     try {
+      // The judgement takes its time: the feed may have been turned off since it began.
+      if (!(await this.feedOn())) return;
       const read = await this.linuxPackages!.collect(() => this.tenantIds());
       if (read.some(({ status }) => status === 'updated')) this.addDue({ tenantId, technologyId: PACKAGES, products: [] }, Date.now());
     } finally {
