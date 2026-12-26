@@ -1502,6 +1502,29 @@ describe('VulnerabilitiesPage', () => {
     });
   });
 
+  describe('a handled vulnerability back to review', () => {
+    const open = async (version: Record<string, unknown>) => {
+      getMock.mockImplementation(async (url: string) => (url === `/vulnerabilities/${CVE}`
+        ? { data: { ...DETAIL, technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, ...version }] }] } }
+        : { data: { items: [] } }) as any);
+      renderPage();
+      act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
+      await screen.findByLabelText('Note on 9.0.80');
+    };
+
+    it('says when and for which versions', async () => {
+      const at = '2026-12-27T02:00:00.000Z';
+      await open({ state_changed_at: at, reopened_for: ['13.2.1', null] });
+      expect(screen.getByTestId('vulnerability-reopened').textContent)
+        .toBe(`Back to review on ${formatShortDate(at, 'en')}, newly concerned: 13.2.1, 9.0.80`);
+    });
+
+    it('says nothing when a person chose the state', async () => {
+      await open({ state_changed_at: '2026-12-27T02:00:00.000Z', reopened_for: null });
+      expect(screen.queryByTestId('vulnerability-reopened')).toBeNull();
+    });
+  });
+
   describe('the verdict of the matching', () => {
     const verdict = (extra: Record<string, unknown>) => ({ ...VERSION_980, matching: true, verdict_source: 'nvd' as const, verdict_at: '2026-12-27T02:00:00.000Z', verdict_fixed_version: null, ...extra });
     const day = () => formatShortDate('2026-12-27T02:00:00.000Z', 'en');

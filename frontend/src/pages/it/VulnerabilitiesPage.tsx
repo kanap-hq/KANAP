@@ -408,6 +408,7 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   onSaved: () => void;
 }) {
   const { t } = useTranslation('it');
+  const locale = useLocale();
   const [note, setNote] = useState(version.note ?? '');
   const [failed, setFailed] = useState(false);
   useEffect(() => { setNote(version.note ?? ''); }, [version.note]);
@@ -473,6 +474,14 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
       {failed && (
         <Typography role="alert" sx={{ gridColumn: '1 / -1', fontSize: 12, color: 'kanap.text.secondary' }}>
           {t('pages.vulnerabilities.saveFailed')}
+        </Typography>
+      )}
+      {version.reopened_for && version.state_changed_at && (
+        <Typography data-testid="vulnerability-reopened" sx={{ gridColumn: '1 / -1', mt: '-2px', fontSize: 12, color: 'kanap.text.secondary' }}>
+          {t('pages.vulnerabilities.detail.reopened', {
+            date: formatShortDate(version.state_changed_at, locale),
+            versions: version.reopened_for.map((name) => name ?? label).join(', '),
+          })}
         </Typography>
       )}
       <VersionMatches version={version} label={label} />
