@@ -1,12 +1,14 @@
 import * as assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { packageFormatOf, packagedNumber, packageVersion } from '../../technologies/package-version';
-import { catalogEntryName } from '../../technologies/catalog/technology-catalog.service';
+import { suggestCatalogEntry } from '../../technologies/catalog/catalog-suggestion';
+import { catalogEntryName, TechnologyCatalogService, type CatalogProduct } from '../../technologies/catalog/technology-catalog.service';
 import { readProductName } from '../../vulnerabilities/cve-product-name';
+import { catalogSuggester } from '../inventory-names.service';
 import type { InventorySoftware, SoftwareTarget } from '../inventory.types';
 import { boundedText } from '../inventory.types';
 import { nameWithoutVariant, softwareIdentity } from '../software-name';
-import { NameIndex, recognize, type Named, type RecognitionNames } from '../software-recognition';
+import { factsOf, NameIndex, recognize, type Named, type RecognitionNames } from '../software-recognition';
 import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from '../software-rules';
 
 /** How a software of an inventory is known, and recognised (lot V6a of 26.12.5). Pure: no database. */
@@ -94,7 +96,13 @@ const application = (id: string, name: string): Named => named({ kind: 'applicat
 function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applications', Named[]>> = {}): RecognitionNames {
   const entries = over.catalog ?? [catalog('prtg', 'Paessler', 'PRTG Network Monitor'), catalog('apache-http-server', 'Apache', 'Apache HTTP Server'), catalog('nginx', 'F5', 'NGINX')];
   const published = over.cve ?? [cve('Google', 'Chrome', 7000), cve('microsoft', 'Microsoft Edge', 180), cve('Microsoft Corporation', 'Microsoft Edge', 90), cve('keepassxreboot', 'KeePassXC', 2), cve('semaphoreui', 'semaphore', 4), cve('GLPI Project', 'GLPI Agent', 3)];
+  const suggest = catalogSuggester(entries.map(({ target }) => ({ ...target, cpe_products: [], cve_names: [] }) as unknown as CatalogProduct));
   return {
+    suggested: ({ name, publisher }) => {
+      const product = suggest({ name, editor: publisher });
+      const target = entries.find((entry) => entry.target.kind === 'catalog' && entry.target.key === product?.key)?.target;
+      return product && target ? { target, sure: factsOf({ name, publisher }, [{ vendor: product.editor, product: product.name }]).same_publisher === true } : null;
+    },
     technologies: new NameIndex(over.technologies ?? []), catalog: new NameIndex(entries), cve: new NameIndex(published), applications: new NameIndex(over.applications ?? []),
     ofCatalog: (wanted) => {
       const target = entries.find((entry) => entry.target.kind === 'catalog' && entry.target.key === wanted)?.target;
@@ -118,6 +126,23 @@ assert.deepEqual(summary(read({ publisher: 'Nmap Project', name: 'Npcap OEM', ve
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome Beta', version: '1' })), ['to_decide', 'name_close', 1]);
 const twins = names({ technologies: [technology('t1', 'Contoso', 'Editor'), technology('t2', 'Contoso', 'Contoso Editor')] });
 assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Editor' }, twins)), ['to_decide', 'several_candidates', 2]);
+
+// The catalog: its one clear entry (`suggestCatalogEntry`), from the same publisher. Two entries that answer are a question.
+const shipped = (...entries: Array<[string, string, string]>) => names({ catalog: entries.map(([entry, editor, name]) => catalog(entry, editor, name)), cve: [cve('Contoso', 'Data Hub', 9)] });
+assert.deepEqual(summary(read({ publisher: 'Contoso Ltd.', name: 'DataHub 4' }, shipped(['hub', 'Contoso', 'Contoso Data-Hub 4']))), ['ready', 'catalog_name', 1], 'the spacing aside');
+assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Contoso Data Hub'], ['hub-2', 'Contoso', 'Data  Hub.']))), ['to_decide', 'several_candidates', 2]);
+assert.deepEqual(summary(read({ publisher: 'Fabrikam', name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_differs', 2]);
+assert.deepEqual(summary(read({ name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_missing', 2]);
+// Read among the entries that share the end of a name, the answer is the one the whole catalog gives.
+const all = new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)().all();
+const suggest = catalogSuggester(all);
+const free = { keys: new Set<string>(), names: new Set<string>() };
+for (const [index, product] of all.entries()) {
+  const other = all[(index * 7) % all.length];
+  for (const seen of [{ name: product.name, editor: product.editor }, { name: `${product.editor ?? ''} ${product.name}`, editor: null }, { name: product.name.replace(/[\s.-]/g, ''), editor: product.editor }, { name: product.name, editor: other.editor }, { name: (product.cpe_products[0] ?? '::x').split(':')[2], editor: null }]) {
+    assert.equal(suggest(seen)?.key ?? null, suggestCatalogEntry(seen, all, free)?.key ?? null, JSON.stringify(seen));
+  }
+}
 
 // The workspace first: its technology of that name, and never a second one beside a technology typed by hand.
 assert.deepEqual(read({ publisher: 'Google LLC', name: 'Google Chrome' }, names({ technologies: [technology('t1', 'Google', 'Chrome')] })).target, { kind: 'technology', id: 't1' });

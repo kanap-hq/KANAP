@@ -69,6 +69,11 @@ export function cveProductKeys(read: ReadProductName): string[] {
 export type RecognitionNames = {
   technologies: NameIndex;
   catalog: NameIndex;
+  /**
+   * The one entry of the catalog a software clearly is (`suggestCatalogEntry`), as `ofCatalog` gives it;
+   * `sure` also asks for the same publisher. Null when none answers, or several.
+   */
+  suggested: (software: SoftwareIdentity) => { target: SoftwareTarget; sure: boolean } | null;
   cve: NameIndex;
   applications: NameIndex;
   /**
@@ -130,9 +135,10 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     return setAside(/^lib|-(?:dev|devel|libs?|common|data|doc)$/.test(software.name.toLowerCase()) ? 'library' : 'distribution_package');
   }
 
+  const suggested = names.suggested(software);
   const tiers = [
     { reason: 'technology_name' as const, found: names.technologies.sharing(read) },
-    { reason: 'catalog_name' as const, found: names.catalog.sharing(read) },
+    { reason: 'catalog_name' as const, found: [...(suggested ? [{ target: suggested.target, read, weight: 1 }] : []), ...names.catalog.sharing(read)] },
     { reason: 'cve_name' as const, found: names.cve.sharing(read) },
   ];
   const publisherKnown = read.brand.length > 0;
@@ -145,15 +151,16 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     // The technologies of the workspace come before what a rule says of CVE.org.
     if (known && tier.reason !== 'technology_name') return ready(known, 'rule');
     // The spellings of one published name are one product; two technologies or two entries are not.
-    const same = tier.found.filter((name) => name.read.brand.length > 0 && sameReadProduct(read, name.read));
+    const same = tier.found.filter((name) => name.read.brand.length > 0 && (name.target !== suggested?.target || suggested.sure) && sameReadProduct(read, name.read));
     const targets = targetsOf(same);
     if (!publisherKnown) break;
     // A technology of the workspace has the name and no publisher, or another one: never a second one beside it unasked.
     if (targets.length === 0 && tier.reason === 'technology_name' && tier.found.length > 0) return ask('publisher_differs', alike);
     if (targets.length === 0) continue;
     if (tier.reason === 'cve_name') return ready(inItsOwnWriting(targets[0]), tier.reason);
-    if (targets.length === 1) return ready(targets[0], tier.reason);
-    return ask('several_candidates', targets);
+    if (targets.length > 1) return ask('several_candidates', targets);
+    // The catalog has the name, and more than one entry may be meant: a person says.
+    return tier.reason === 'catalog_name' && !suggested?.sure ? ask('name_close', alike) : ready(targets[0], tier.reason);
   }
   if (alike.length > 0) return ask(publisherKnown ? 'publisher_differs' : 'publisher_missing', alike);
   const close = targetsOf(names.technologies.startOf(read), names.catalog.startOf(read), names.cve.startOf(read));

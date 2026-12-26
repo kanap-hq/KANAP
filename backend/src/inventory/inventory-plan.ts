@@ -1,4 +1,4 @@
-import { installedVersionFits, type VersionPrefixes } from '../technologies/installed-version';
+import { installedVersionFollows, type VersionPrefixes } from '../technologies/installed-version';
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
@@ -111,7 +111,8 @@ export function planGroup(group: PlanGroup): GroupPlan {
 function agrees(item: PlanInstallation, link: PlanLink): boolean {
   if (!item.version) return true;
   if (link.installed_version) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
-  return !!link.label && installedVersionFits(packageVersion(item.version, item.package_format), { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });
+  // A link without a number: a difference is said when the number is one of another version.
+  return !!link.label && installedVersionFollows(packageVersion(item.version, item.package_format), true, { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });
 }
 
 /** The older of two numbers, and of `8.3` and `8.3.6` the one that says more. */
@@ -132,7 +133,7 @@ const prefixesOf = (version: PlanVersion): string[] =>
 export function branchOf(versions: readonly PlanVersion[], number: string | null, softwareName: string): { label: string; id: string | null } | null {
   const plain = number ? packagedNumber(number) ?? number : null;
   if (plain) {
-    const fitting = versions.filter((version) => installedVersionFits(plain, version))
+    const fitting = versions.filter((version) => installedVersionFollows(plain, false, version))
       .map((version) => ({ version, length: Math.max(...prefixesOf(version).filter((prefix) => plain.toLowerCase().startsWith(prefix.trim().toLowerCase())).map((prefix) => prefix.trim().length)) }))
       .sort((a, b) => b.length - a.length);
     if (fitting.length === 1 || (fitting.length > 1 && fitting[0].length > fitting[1].length)) return { label: fitting[0].version.label, id: fitting[0].version.id };
@@ -140,7 +141,8 @@ export function branchOf(versions: readonly PlanVersion[], number: string | null
   const release = /\s(\d[\w.]*(?: (?:R\d|SP\d))?)$/i.exec(softwareName)?.[1];
   if (release) {
     const named = matchVersionLabel(versions, release);
-    if (named.kind !== 'none') return { label: named.row.label, id: named.row.id };
+    // A number that says another version than the name counts more than the name.
+    if (named.kind !== 'none' && (!plain || installedVersionFollows(plain, true, named.row))) return { label: named.row.label, id: named.row.id };
   }
   if (!plain) return null;
   const segments = versionSegments(plain);

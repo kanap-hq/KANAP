@@ -17,6 +17,7 @@ assert.deepEqual(branchOf([version('10.0'), version('9.5')], '11.0.7', 'GLPI'), 
 assert.deepEqual(branchOf([version('139'), version('138')], '140.0.3485.54', 'Browser'), { label: '140', id: null });
 assert.deepEqual(branchOf([], '26.218.1108', 'Tool'), { label: '26.218', id: null });
 assert.deepEqual(branchOf([version('2019'), version('2022')], '15.0.2000.5', 'Microsoft SQL Server 2019'), { label: '2019', id: '2019' }, 'the release of the name, when no number begins with it');
+assert.deepEqual(branchOf([version('11'), version('9')], '10.1.4', 'Reader 11'), { label: '10', id: null }, 'a number of another version than the name says counts more than the name');
 assert.equal(branchOf([version('1.0')], null, 'Tool'), null);
 
 // ---- What an application writes ----------------------------------------------------------------------
@@ -39,6 +40,8 @@ for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agen
   assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.2', '2.2.1', source, ref)]).held[0].differs, true);
   assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)]).held[0].differs, false, 'the branch alone agrees');
 }
+const typed = (label: string, number: string) => plan([seen('i', number)], [link('l', label, null, 'manual', null)], [version(label)]).held[0].differs;
+assert.deepEqual([typed('16', '17.2.1'), typed('16', '16.4'), typed('2019', '15.0.2000.5')], [true, false, false], 'a version named by a year is not said to differ from a build');
 
 assert.deepEqual([[null, null, '1'], ['l', '1', '1'], ['l', '1', '2'], [null, '1', '1'], ['l', null, '1']].map(([link_id, applied_version, number]) => isPending({ link_id, applied_version, version: number! })), [true, false, true, false, false]);
 
