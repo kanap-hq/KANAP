@@ -108,7 +108,13 @@ export type InventoryServer = {
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
-export type InventoryKad = { state: 'unavailable' | 'off' | 'idle' | 'running'; remaining: number };
+export type InventoryKad = {
+  state: 'unavailable' | 'off' | 'idle' | 'running';
+  /** The questions he has not looked at. */
+  remaining: number;
+  /** Why his last pass stopped before the end. */
+  problem?: 'model' | 'quota' | 'budget' | 'stopped' | null;
+};
 
 export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;

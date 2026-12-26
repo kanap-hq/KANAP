@@ -482,7 +482,10 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
 
   const bulk = (action: ReviewAction, label: string) => <Button variant="action" size="small" onClick={() => act(action, chosen)}>{t(`${K}actions.${label}`)}</Button>;
   const searches = tab !== 'differences' && (!inGroups || reason !== null) && (rowsShown || filtered);
-  const offersKad = tab === 'to_decide' && kad?.state === 'off' && count('to_decide') > 0;
+  // He goes by himself after a reading: a pass that stopped before the end can be started again.
+  const kadStopped = kad?.state === 'idle' && kad.remaining > 0;
+  const offersKad = tab === 'to_decide' && ((kad?.state === 'off' && count('to_decide') > 0) || kadStopped);
+  const kadProblem = offersKad && kad && kad.remaining > 0 ? kad.problem : null;
   // An open group moves nothing: its search has its place from the start.
   const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || chosen.length > 0);
   const decidedByKad = (summary?.decided_by_kad.software ?? 0) + (summary?.decided_by_kad.servers ?? 0);
@@ -546,6 +549,7 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
                       <WorkingLabel working={startingKad}>{t(`${K}kad.run`)}</WorkingLabel>
                     </Button>
                   )}
+                  {kadProblem && <Box component="span" role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}kad.problem.${kadProblem}`)}</Box>}
                   {searches && (
                     <TextField
                       variant="standard"

@@ -385,6 +385,15 @@ describe('Inventory import', () => {
       expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
     });
 
+    it('says why he stopped, and offers to go on', async () => {
+      server.kad = { state: 'idle', remaining: 3, problem: 'model' };
+      show();
+      expect(await screen.findByText('Kad stopped: the AI model does not answer. The rows stay for you to decide.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Let Kad check' }));
+      expect(await screen.findByText('Kad is checking… 3 left')).toBeInTheDocument();
+      expect(screen.queryByText(/Kad stopped/)).not.toBeInTheDocument();
+    });
+
     it('says why a question comes back to the person', async () => {
       server = new FakeInventory([], [aServer('h1', 'SRV-01', { reason: 'record_differs', for_person: true })]);
       server.kad = { state: 'idle', remaining: 0 };

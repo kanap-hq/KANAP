@@ -945,6 +945,12 @@
           "refused": "Yours to decide: its record refused it.",
           "deleted": "Yours to decide: what it was linked to has been deleted.",
           "person": "Yours to decide: someone has already decided on it."
+        },
+        "problem": {
+          "model": "{{agent}} stopped: the AI model does not answer. The rows stay for you to decide.",
+          "quota": "{{agent}} stopped: the workspace has no messages left.",
+          "budget": "{{agent}} stopped: he has reached his limit for the day.",
+          "stopped": "{{agent}} was interrupted before the end."
         }
       },
       "proposal": {
@@ -1560,7 +1566,9 @@
         },
         "mailMinSeverityHint": "The lowest severity sent. A vulnerability known to be exploited is always sent",
         "mailToConfirm": "Vulnerabilities to confirm",
-        "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent"
+        "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent",
+        "kadChecksImports": "{{agent}} checks each import",
+        "kadChecksImportsHint": "After each import, {{agent}} settles what he can of the software and servers to decide. Nothing is written on a record before Apply"
       },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",
