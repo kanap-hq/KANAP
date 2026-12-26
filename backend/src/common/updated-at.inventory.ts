@@ -37,7 +37,7 @@ export const UPDATED_AT_TABLES: Readonly<Record<string, readonly string[]>> = {
   tasks: ['creator_id'],
   technologies: ['catalog_state'],
   technology_versions: [],
-  technology_vulnerabilities: ['state_changed_by', 'cleared_versions', 'verdict_source', 'verdict_at', 'verdict_fixed_version'],
+  technology_vulnerabilities: ['state_changed_by', 'cleared_versions', 'alerting_versions', 'verdict_source', 'verdict_at', 'verdict_fixed_version'],
   users: ['last_login_at', 'external_synced_at', 'password_hash', 'mfa_secret'],
   working_day_profiles: ['status'],
 };
@@ -57,6 +57,7 @@ export const UPDATED_AT_TECHNICAL_REASONS: Readonly<Record<string, string>> = {
   creator_id: 'author: emptied when that person is deleted (ON DELETE SET NULL), which is no edit of the record',
   state_changed_by: 'who changed the state last: emptied when that person is deleted (ON DELETE SET NULL); the state itself carries the change',
   cleared_versions: 'the installed numbers a vulnerability does not concern, computed by the matching from the feeds and the links',
+  alerting_versions: 'the installed numbers that count on an operating system nobody decided on, computed by the matching',
   verdict_source: 'which source the last matching followed; whether the row still matches, and on what basis, carries the change',
   verdict_at: 'day of the last matching verdict, kept beside it',
   verdict_fixed_version: 'the fix a source names, read again at every matching',

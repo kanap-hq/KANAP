@@ -1835,7 +1835,8 @@
       "versions_added": null,
       "versions_attached": null,
       "versions_updated": null,
-      "vulnerability_alerts": null
+      "vulnerability_alerts": null,
+      "vulnerability_alerts_chosen": null
     },
     "technology_attachments": {
       "id": null,
@@ -1911,6 +1912,7 @@
       "vulnerability_alerts_effective": null
     },
     "technology_vulnerabilities": {
+      "alerting_versions": null,
       "cleared_versions": null,
       "cve_id": null,
       "detected_at": null,
@@ -8172,6 +8174,9 @@
       },
       "vulnerability_alerts": {
         "kind": "boolean"
+      },
+      "vulnerability_alerts_chosen": {
+        "kind": "boolean"
       }
     },
     "technology_attachments": {
@@ -8379,6 +8384,9 @@
       }
     },
     "technology_vulnerabilities": {
+      "alerting_versions": {
+        "kind": "_text"
+      },
       "cleared_versions": {
         "kind": "_text"
       },

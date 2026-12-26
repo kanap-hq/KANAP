@@ -2828,6 +2828,37 @@ async function testTechnologyAlertsNullPropagationCard(harness: Harness) {
   });
 }
 
+/** An operating system nobody decided on: a "no" is a choice, and the undo gives the default back. */
+async function testTechnologyAlertsUndecidedSystem(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'technology-alerts-undecided-system');
+    await runner.query(
+      `UPDATE technologies SET family = 'operating_system', vulnerability_alerts = false, vulnerability_alerts_chosen = false WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.technologies.sles]);
+    await runner.query(`UPDATE technology_versions SET vulnerability_alerts = NULL WHERE tenant_id = $1 AND technology_id = $2`, [seed.tenantId, seed.technologies.sles]);
+    const read = async () => (await harness.tools.execute(ctx, 'get_entity_detail', { entity_type: 'technologies', entity_id: seed.technologies.sles }) as any).data;
+    const stored = async () => (await runner.query(
+      `SELECT vulnerability_alerts AS alerts, vulnerability_alerts_chosen AS chosen FROM technologies WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.technologies.sles]))[0];
+    assert.deepEqual([(await read()).vulnerability_alerts, (await read()).operating_system_alerts], [false, 'the servers whose exact version is known']);
+
+    const preview = await executeToolPreview(harness, ctx, 'set_technology_vulnerability_alerts', { technology: 'SUSE Linux Enterprise Server', enabled: false });
+    assert.equal(preview.changes.technology_vulnerability_alerts.to, '- off');
+    await approvePreview(harness, ctx, preview);
+    assert.deepEqual(await stored(), { alerts: false, chosen: true });
+    assert.equal((await read()).operating_system_alerts, null);
+    await expectRejects(
+      () => harness.previews.createPreview(ctx, 'set_technology_vulnerability_alerts', { technology: 'SUSE Linux Enterprise Server', enabled: false }),
+      /^Nothing to change/,
+    );
+
+    const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+    assert.equal(undo.changes.technology_vulnerability_alerts.to, '- the default for operating systems');
+    await approvePreview(harness, ctx, undo);
+    assert.deepEqual(await stored(), { alerts: false, chosen: false }, 'nobody has decided any more');
+  });
+}
+
 /** A base release and one of its service packs in the same request are refused at the preview. */
 async function testTechnologyAlertsBaseAndPackRefused(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
@@ -2896,6 +2927,7 @@ async function run() {
     await testTechnologyAlertsUndoServicePacksExactly(harness);
     await testTechnologyAlertsUndoFinalReadDiverges(harness);
     await testTechnologyAlertsNullPropagationCard(harness);
+    await testTechnologyAlertsUndecidedSystem(harness);
     await testTechnologyAlertsBaseAndPackRefused(harness);
     await testTechnologyDetailRead(harness);
     await testTechnologyNewToolRights(harness);

@@ -41,6 +41,8 @@ export type TechnologyRow = {
   admin_zone: string | null;
   /** Whether this technology raises vulnerability alerts. Versions without their own setting follow it. */
   vulnerability_alerts: boolean;
+  /** A person set `vulnerability_alerts`: an operating system's default gives way to its exact version, a chosen "no" does not. */
+  vulnerability_alerts_chosen: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -63,7 +65,7 @@ export type TechnologyVersionRow = {
 
 export const TECHNOLOGY_COLUMNS = `t.id, t.tenant_id, t.item_number, t.name, t.editor, t.family, t.hosting_type, t.lifecycle, t.description, t.notes,
   t.support_notes, t.catalog_key, t.cpe_products, t.cve_names, t.replaced_by_id, t.cyber_criticality, t.recovery_wave, t.rto_minutes, t.rpo_minutes,
-  t.admin_zone, t.vulnerability_alerts, t.created_at, t.updated_at`;
+  t.admin_zone, t.vulnerability_alerts, t.vulnerability_alerts_chosen, t.created_at, t.updated_at`;
 
 /** Needs the technology joined as `t` (`vulnerability_alerts_effective` follows it). */
 export const VERSION_COLUMNS = `v.id, v.technology_id, v.label, v.cpe_version, v.build_prefixes,

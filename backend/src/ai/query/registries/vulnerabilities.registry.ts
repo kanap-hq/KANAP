@@ -1,7 +1,7 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { SCORE_SOURCE_SQL } from '../../../vulnerabilities/vulnerabilities.service';
 import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-counts';
-import { vulnerabilityAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
+import { rowAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
 import { MATCH_BASES } from '../../../vulnerabilities/vulnerability-rules';
 import {
@@ -148,7 +148,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'alerts',
       grid: 'alerts',
       type: 'set',
-      description: 'Whether the row alerts: the version\'s alert setting, else its technology\'s (operating systems start excluded). Without an alerts filter, the list and the aggregates keep the rows that alert, as the vulnerabilities page does; all keeps every row. The counts per asset and per application keep the rows that alert and are to review.',
+      description: 'Whether the row alerts: the version\'s alert setting, else its technology\'s (operating systems start excluded, except the servers whose exact version is known, by the workspace\'s setting). Without an alerts filter, the list and the aggregates keep the rows that alert, as the vulnerabilities page does; all keeps every row. The counts per asset and per application keep the rows that alert and are to review.',
       values: ['true', 'false', ALL],
       discoverable: true,
       sortable: false,
@@ -280,7 +280,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       },
       match_basis: { expression: 'tv.match_basis' },
       estate: { expression: asText(technologyInEstateSql('tv')) },
-      alerts: { expression: asText(vulnerabilityAlertsSql('v', 't')), joins },
+      alerts: { expression: asText(rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })), joins },
     },
     metricFields: {
       cvss_score: { expression: EFFECTIVE_SCORE, joins, type: 'number' },

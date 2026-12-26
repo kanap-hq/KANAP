@@ -1082,8 +1082,8 @@ export function technologyAlertStateText(language: AiWriteLanguage, value: boole
 }
 
 export type TechnologyAlertsCard = {
-  /** The technology's setting before and after, when the request names it. */
-  enabled: { from: boolean; to: boolean } | null;
+  /** The technology's setting before and after, when the request names it; null, an operating system's default. */
+  enabled: { from: boolean | null; to: boolean | null } | null;
   /** The version labels whose exceptions the setting clears. */
   cleared: string[];
   /** The exceptions the request sets, with the service packs each base release carries. */
@@ -1102,7 +1102,10 @@ export function technologyAlertsCardText(language: AiWriteLanguage, card: Techno
   if (card.enabled) {
     const on = { en: 'on', fr: 'activées', de: 'aktiv', es: 'activadas' }[language];
     const off = { en: 'off', fr: 'désactivées', de: 'inaktiv', es: 'desactivadas' }[language];
-    state.push(`- ${card.enabled.to ? on : off}`);
+    const system = {
+      en: 'the default for operating systems', fr: 'valeur par défaut des systèmes d\'exploitation', de: 'Standard für Betriebssysteme', es: 'valor predeterminado de los sistemas operativos',
+    }[language];
+    state.push(`- ${card.enabled.to === null ? system : card.enabled.to ? on : off}`);
   }
   if (card.cleared.length) {
     const count = card.cleared.length;

@@ -104,7 +104,7 @@ export const REACH_FROM_TECHNOLOGIES = reachFromTechnologiesSql('$1', '= ANY($2:
  */
 const serversOfTechnologiesSql = (tenant: string, technology: string) => `
   servers_of AS (
-    SELECT DISTINCT at.technology_id, at.technology_version_id, at.asset_id
+    SELECT DISTINCT at.technology_id, at.technology_version_id, at.installed_version, at.asset_id
       FROM asset_technologies at
       JOIN assets sa ON sa.tenant_id = ${tenant} AND sa.id = at.asset_id AND ${assetInServiceSql('sa')} AND sa.is_cluster IS NOT TRUE
      WHERE at.tenant_id = ${tenant} AND at.technology_id ${technology}
@@ -214,6 +214,8 @@ export type ReachingTechnology = {
    * members of a cluster), by name. Null otherwise.
    */
   via_asset_ids?: string[] | null;
+  /** Carried to an asset: the exact number of each of its carriers' links, in the order of `via_asset_ids`. Null otherwise. */
+  via_installed_versions?: Array<string | null> | null;
   link_id: string | null;
   source: LinkSource;
   /** True when this installed link is the server's operating system. */
@@ -403,16 +405,17 @@ export class TechnologyReachService {
        )
        SELECT f.asset_id AS subject_id, f.technology_id, 'installed' AS kind, f.technology_version_id, f.installed_version,
               NULL::text AS environment, NULL::uuid AS app_instance_id, NULL::uuid AS asset_id, NULL::uuid AS via_asset_id, NULL::uuid[] AS via_asset_ids,
-              f.link_id, f.source, f.is_operating_system, false AS through_host
+              NULL::text[] AS via_installed_versions, f.link_id, f.source, f.is_operating_system, false AS through_host
          FROM found f
         WHERE f.depth = 0
        UNION ALL
        SELECT c.asset_id, c.technology_id, 'carried', c.technology_version_id, c.installed_version, NULL, NULL, NULL,
-              c.via_asset_ids[1], c.via_asset_ids, c.link_ids[1], c.sources[1], false, c.through_host
+              c.via_asset_ids[1], c.via_asset_ids, c.via_installed_versions, c.link_ids[1], c.sources[1], false, c.through_host
          FROM (
            -- One line per technology and version: through a host only when every carrier is.
            SELECT f.asset_id, f.technology_id, f.technology_version_id,
                   array_agg(f.carrier_id ORDER BY lower(ca.name), ca.id) AS via_asset_ids,
+                  array_agg(f.installed_version ORDER BY lower(ca.name), ca.id) AS via_installed_versions,
                   array_agg(f.link_id ORDER BY lower(ca.name), ca.id) AS link_ids,
                   array_agg(f.source ORDER BY lower(ca.name), ca.id) AS sources,
                   string_agg(DISTINCT f.installed_version, ', ' ORDER BY f.installed_version) AS installed_version,
@@ -487,11 +490,11 @@ export class TechnologyReachService {
    * The servers of each technology of `technologyIds` (`serversOfTechnologiesSql`): one row per
    * technology, version and server in service it is installed on, clusters excluded.
    */
-  async serversOfTechnologies(mg: EntityManager, tenantId: string, technologyIds: string[]): Promise<Array<{ technology_id: string; technology_version_id: string | null; asset_id: string }>> {
+  async serversOfTechnologies(mg: EntityManager, tenantId: string, technologyIds: string[]): Promise<Array<{ technology_id: string; technology_version_id: string | null; installed_version: string | null; asset_id: string }>> {
     if (technologyIds.length === 0) return [];
     return mg.query(
       `WITH ${SERVERS_OF_TECHNOLOGIES}
-       SELECT technology_id, technology_version_id, asset_id FROM servers_of`,
+       SELECT technology_id, technology_version_id, installed_version, asset_id FROM servers_of`,
       [tenantId, technologyIds],
     );
   }

@@ -18,9 +18,10 @@ import { compareVersionLabels, versionOrderSql } from '../technologies/version-o
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
-import { vulnerabilityAlertsSql } from './vulnerability-alerts';
-import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql } from './vulnerability-reach-counts';
+import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
+import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
+import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 
 /** The sheet of the vulnerabilities workbook. */
@@ -188,8 +189,11 @@ type Row = {
   technology_item_number: number;
   editor: string | null;
   version_label: string | null;
-  /** Whether this row alerts: the version's exception, or the technology's setting. */
+  /** Whether this row alerts, for one of its links at least (`rowAlertsSql`). */
   alerts: boolean;
+  /** The exact numbers it does not concern, and those it counts alone, null for all of them (`countsLink`). */
+  cleared_versions: string[];
+  counted_versions: string[] | null;
   /** The feeds that produced the row, as stored (`cve_org`, `nvd`, or both). */
   match_sources: string[] | null;
   /** The matching's last verdict: the source that decided, since when, and the fix it names. */
@@ -398,6 +402,19 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Record<
 }
 
 const rowKey = (technologyId: string, versionId: string | null) => `${technologyId}|${versionId ?? ''}`;
+
+/** The links that name each row key (`rowKey`): the server or application, and the exact number. */
+type LinksByKey = Map<string, Array<{ id: string; number: string | null }>>;
+
+/** Whether a row of the page's queries alerts. */
+const ROW_ALERTS = rowAlertsSql({ row: 'tv', technology: 't', version: 'v' });
+
+/** The rows the `alerts` filter keeps: those that alert (the default), the others, or both. */
+function alertMode(filters: VulnerabilityFilters): AlertMode {
+  const mode = String(filters.alerts ?? '').trim().toLowerCase() || 'included';
+  if (mode === 'included' || mode === 'excluded' || mode === 'all') return mode;
+  throw new BadRequestException('alerts must be included, excluded or all.');
+}
 
 type NvdCriterion = {
   product: string;
@@ -731,6 +748,10 @@ export class VulnerabilitiesService {
   private async filterSql(mg: EntityManager, tenantId: string, filters: VulnerabilityFilters, params: unknown[], applications: ApplicationsAccess): Promise<string> {
     const where: string[] = [];
     const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
+    // On an asset or an application, its own links decide: a server without a number is out of the
+    // alerts of a system whose other servers are in. The rows' own setting then adds nothing.
+    const mode = alertMode(filters);
+    const link = linkTestOf(mode);
     const severities = commaList(filters.severity);
     if (severities.length) {
       const valid = severities.map(severityOf);
@@ -761,9 +782,9 @@ export class VulnerabilitiesService {
     }
     // Direct links only (`vulnerability-reach-counts.ts`), as the counts.
     const assets = commaList(filters.asset);
-    if (assets.length) where.push(rowOnAssetsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'asset', assets, applications)) }));
+    if (assets.length) where.push(rowOnAssetsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'asset', assets, applications)) }, 'tv', link));
     const apps = commaList(filters.application);
-    if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }));
+    if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }, 'tv', link));
     if (estateChoice(filters.estate)) where.push(technologyInEstateSql('tv'));
     for (const [key, op] of [['from', '>='], ['to', '<']] as const) {
       const value = String(filters[key] ?? '').trim();
@@ -784,9 +805,9 @@ export class VulnerabilitiesService {
     if (source) where.push(SOURCE_SQL[source]);
     const epssMin = epssMinimum(filters.epss);
     if (epssMin !== null) where.push(`c.epss >= ${push(epssMin)}::numeric`);
-    where.push(...await this.gridClauses(mg, tenantId, filters.filters, push, applications));
-    const alerts = this.alertsClause(filters);
-    if (alerts) where.push(alerts);
+    const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
+    where.push(...grid.clauses);
+    if (mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects) where.push(mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`);
     // A row ruled out since an e-mail announced it shows under the Match filter only.
     if (!this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
     return where.length ? `AND ${where.join(' AND ')}` : '';
@@ -801,20 +822,6 @@ export class VulnerabilitiesService {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Rows that alert, the others, or both. Empty is `included`. A row alerts when
-   * `COALESCE(version.vulnerability_alerts, technology.vulnerability_alerts)` is true.
-   */
-  private alertsClause(filters: VulnerabilityFilters): string {
-    const raw = String(filters.alerts ?? '').trim().toLowerCase();
-    const mode = raw === '' ? 'included' : raw;
-    const alerts = vulnerabilityAlertsSql('v', 't');
-    if (mode === 'all') return '';
-    if (mode === 'excluded') return `NOT ${alerts}`;
-    if (mode === 'included') return alerts;
-    throw new BadRequestException('alerts must be included, excluded or all.');
   }
 
   /**
@@ -833,21 +840,26 @@ export class VulnerabilitiesService {
    * the two columns together the rows of both: the page's Servers and Applications columns).
    * An unreadable model or another column is ignored; `technologies` (the name before T6c) reads
    * as `technology`; a set filter in exclude mode is a 400. The assets and applications are read
-   * once (`vulnerabilitySubjectIds`), before the rows; the tenant is `$1`.
+   * once (`vulnerabilitySubjectIds`), before the rows; the tenant is `$1`. `link` is what a link of
+   * these must meet, and `onSubjects` says that one of the two columns narrows the rows by it.
    */
-  private async gridClauses(mg: EntityManager, tenantId: string, raw: unknown, push: (value: unknown) => string, applications: ApplicationsAccess): Promise<string[]> {
+  private async gridClauses(
+    mg: EntityManager, tenantId: string, raw: unknown, push: (value: unknown) => string, applications: ApplicationsAccess, link: LinkTest,
+  ): Promise<{ clauses: string[]; onSubjects: boolean }> {
+    const none = { clauses: [], onSubjects: false };
     let model: Record<string, any>;
     try {
       model = typeof raw === 'string' ? JSON.parse(raw) : (raw as Record<string, any>);
     } catch {
-      return [];
+      return none;
     }
-    if (!model || typeof model !== 'object') return [];
+    if (!model || typeof model !== 'object') return none;
     // These set filters read the ticked values: an exclude model is a 400, never read as an include.
     assertSetFilterModes(model);
     // The column's name before lot T6c, in filters saved then (a link, a list context).
     if (model.technology === undefined && model.technologies !== undefined) model = { ...model, technology: model.technologies };
     const out: string[] = [];
+    let onSubjects = false;
     const setValues = (column: string): string[] | null => {
       const m = model[column];
       if (!m || m.filterType !== 'set' || !Array.isArray(m.values)) return null;
@@ -871,9 +883,10 @@ export class VulnerabilitiesService {
     for (const kind of ['asset', 'application'] as const) {
       const refs = setValues(kind);
       if (!refs) continue;
+      onSubjects = true;
       const ids = refs.length ? (await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications)).ids : [];
       if (ids.length === 0) out.push('false');
-      else out.push((kind === 'asset' ? rowOnAssetsSql : rowOnApplicationsSql)({ tenant: '$1', ids: push(ids) }));
+      else out.push((kind === 'asset' ? rowOnAssetsSql : rowOnApplicationsSql)({ tenant: '$1', ids: push(ids) }, 'tv', link));
     }
     // Versions by label (one label may name a version of several technologies); `null`: not recorded.
     const versions = setValues('version');
@@ -916,7 +929,7 @@ export class VulnerabilitiesService {
     }
     const published = gridDateClause('c.published_at', model.published_at, push);
     if (published) out.push(`(${published})`);
-    return out;
+    return { clauses: out, onSubjects };
   }
 
   /**
@@ -963,7 +976,7 @@ export class VulnerabilitiesService {
     tv.detected_at, tv.state_changed_at,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
     t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
-    ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version`;
+    ${ROW_ALERTS} AS alerts, tv.cleared_versions, ${countedNumbersSql()} AS counted_versions, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
 
@@ -1040,7 +1053,7 @@ export class VulnerabilitiesService {
 
   /**
    * The direct reach of the rows (`vulnerability-reach-counts.ts`), what every count reads: per
-   * (technology, version) key, the servers it is installed on as the technology list counts them
+   * (technology, version) key, the links that name it, with their exact number: the servers it is installed on as the technology list counts them
    * (`TechnologyReachService.serversOfTechnologies`: in service, clusters excluded), the assets in
    * service whose direct links name it (`installed`, clusters included: the panel's direct marks),
    * and the visible applications that declare it or whose server has it in a direct link.
@@ -1049,32 +1062,33 @@ export class VulnerabilitiesService {
   private async reachOf(mg: EntityManager, tenantId: string, rows: Row[], applications: ApplicationsAccess) {
     const techIds = Array.from(new Set(rows.map((r) => r.technology_id)));
     const direct = await directReachOfTechnologies(mg, tenantId, techIds, applications !== null);
-    const add = (map: Map<string, Set<string>>, key: string, id: string) => {
-      const set = map.get(key);
-      if (set) set.add(id);
-      else map.set(key, new Set([id]));
+    const add = (map: LinksByKey, link: LinkKey, id: string) => {
+      const key = rowKey(link.technology_id, link.technology_version_id);
+      const links = map.get(key);
+      if (links) links.push({ id, number: link.installed_version });
+      else map.set(key, [{ id, number: link.installed_version }]);
     };
-    const servers = new Map<string, Set<string>>();
-    for (const a of await this.reach.serversOfTechnologies(mg, tenantId, techIds)) add(servers, rowKey(a.technology_id, a.technology_version_id), a.asset_id);
-    const installed = new Map<string, Set<string>>();
-    for (const a of direct.assets) add(installed, rowKey(a.technology_id, a.technology_version_id), a.asset_id);
+    const servers: LinksByKey = new Map();
+    for (const a of await this.reach.serversOfTechnologies(mg, tenantId, techIds)) add(servers, a, a.asset_id);
+    const installed: LinksByKey = new Map();
+    for (const a of direct.assets) add(installed, a, a.asset_id);
     if (!applications) return { servers, installed, apps: null };
     const visible = await this.visibleApplicationIds(mg, tenantId, direct.applications.map((a) => a.application_id), applications.scope);
-    const apps = new Map<string, Set<string>>();
+    const apps: LinksByKey = new Map();
     for (const a of direct.applications) {
-      if (visible.has(a.application_id)) add(apps, rowKey(a.technology_id, a.technology_version_id), a.application_id);
+      if (visible.has(a.application_id)) add(apps, a, a.application_id);
     }
     return { servers, installed, apps };
   }
 
-  /** Counts of distinct servers and applications a set of rows reaches by direct links. */
-  private counts(rows: Row[], reach: Awaited<ReturnType<VulnerabilitiesService['reachOf']>>) {
+  /** Counts of distinct servers and applications a set of rows reaches by the direct links that meet `link`. */
+  private counts(rows: Row[], reach: Awaited<ReturnType<VulnerabilitiesService['reachOf']>>, link: (row: Row, number: string | null) => boolean) {
     const servers = new Set<string>();
     const apps = new Set<string>();
     for (const r of rows) {
       const key = rowKey(r.technology_id, r.technology_version_id);
-      for (const id of reach.servers.get(key) ?? []) servers.add(id);
-      for (const id of reach.apps?.get(key) ?? []) apps.add(id);
+      for (const { id, number } of reach.servers.get(key) ?? []) if (link(r, number)) servers.add(id);
+      for (const { id, number } of reach.apps?.get(key) ?? []) if (link(r, number)) apps.add(id);
     }
     return { servers: servers.size, applications: reach.apps ? apps.size : null };
   }
@@ -1174,8 +1188,8 @@ export class VulnerabilitiesService {
       alerts: r.alerts,
       match_sources: sortedSources(r.match_sources),
       ...presentVerdict(r),
-      // The servers and applications of this version, by direct links.
-      ...this.counts([r], reach),
+      // The servers and applications of this version, by direct links: those that alert when it does.
+      ...this.counts([r], reach, countsLink),
     }));
     return { items, total, cves, limit, offset, rows };
   }
@@ -1255,9 +1269,9 @@ export class VulnerabilitiesService {
   /**
    * One CVE: its record, the technologies and versions it concerns, the servers and applications
    * reached. Every row is kept, alerting or not (lot V1): each version, server and application
-   * carries `alerts`, the effective setting of its row. `servers` and `applications` count those
+   * carries `alerts`, the effective setting of its link. `servers` and `applications` count those
    * reached by direct links (`vulnerability-reach-counts.ts`), of every row; `alerting` counts those
-   * of the rows that alert, as the page does. `servers_list` and `applications_list` also hold what
+   * that alert, as the page does. A server whose exact number the CVE does not concern is not here. `servers_list` and `applications_list` also hold what
    * is reached through another asset (`via_asset_name`), with `direct` false: listed, not counted.
    * A row to review that a source ruled out is in `technologies` only: it reaches nothing.
    */
@@ -1271,9 +1285,14 @@ export class VulnerabilitiesService {
     const direct = await this.reachOf(mg, tenantId, concerned, applications);
     const reach = await this.graphReach(mg, tenantId, concerned, applications);
     const versionOf = new Map(concerned.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
+    const concerns = (row: Row, number: string | null) => !row.cleared_versions.includes(number ?? '');
+    const linked = <T extends LinkKey>(byKey: Map<string, T[]>) => concerned.flatMap((r) => (
+      byKey.get(rowKey(r.technology_id, r.technology_version_id)) ?? []).filter((a) => concerns(r, a.installed_version)));
 
-    const reachedAssets = concerned.flatMap((r) => reach.servers.get(rowKey(r.technology_id, r.technology_version_id)) ?? []);
-    const reachedApps = reach.apps ? concerned.flatMap((r) => reach.apps!.get(rowKey(r.technology_id, r.technology_version_id)) ?? []) : [];
+    const reachedAssets = linked(reach.servers);
+    const reachedApps = reach.apps ? linked(reach.apps) : [];
+    const directIds = (links: LinksByKey | null) => new Map(Array.from(links ?? [], ([key, list]) => [key, new Set(list.map(({ id }) => id))]));
+    const [installedOn, declaredBy] = [directIds(direct.installed), directIds(direct.apps)];
     // The names of the servers, of the carriers they are reached through, and of the applications' servers, in one query.
     const assetIds = Array.from(new Set([...reachedAssets, ...reachedApps].flatMap((a) => [a.asset_id, a.via_asset_id]).filter((id): id is string => !!id)));
     const assetRows: Array<{ id: string; name: string; asset_reference: string | null; environment: string | null }> = assetIds.length
@@ -1293,8 +1312,8 @@ export class VulnerabilitiesService {
         version_label: row.version_label,
         via_asset_name: a.via_asset_id ? assetsById.get(a.via_asset_id)?.name ?? null : null,
         /** Installed on this server (counted), or reached through another asset (listed only). */
-        direct: a.via_asset_id == null && direct.installed.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
-        alerts: row.alerts,
+        direct: a.via_asset_id == null && installedOn.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
+        alerts: alertedLink(row, a.installed_version),
       };
     }).sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
 
@@ -1326,9 +1345,9 @@ export class VulnerabilitiesService {
           version_label: row.version_label,
           /** Declared, or hosted on a server with a direct link (counted); else listed only. */
           direct: a.kind === 'declared'
-            ? direct.apps?.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.application_id) === true
-            : a.via_asset_id == null && !!a.asset_id && direct.installed.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
-          alerts: row.alerts,
+            ? declaredBy.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.application_id) === true
+            : a.via_asset_id == null && !!a.asset_id && installedOn.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
+          alerts: alertedLink(row, a.installed_version),
         };
       }).sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
     }
@@ -1347,8 +1366,8 @@ export class VulnerabilitiesService {
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
       technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds)),
-      ...this.counts(concerned, direct),
-      alerting: this.counts(concerned.filter((r) => r.alerts), direct),
+      ...this.counts(concerned, direct, concerns),
+      alerting: this.counts(concerned, direct, alertedLink),
       servers_list: servers,
       applications_list: apps,
     };
@@ -1369,6 +1388,7 @@ export class VulnerabilitiesService {
     return {
       technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
       technology_alerts: tech.vulnerability_alerts,
+      system_alerts: await systemAlertsOf(mg, tenantId, tech),
       ...counts,
       products: await this.productStates(mg, tech.cpe_products),
       items,
@@ -1384,7 +1404,8 @@ export class VulnerabilitiesService {
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
    * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
    * A row to review that a source ruled out is in none of them.
-   * `versions_excluded` and `versions_included` count every version.
+   * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
+   * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
    */
   async summary(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
@@ -1433,7 +1454,8 @@ export class VulnerabilitiesService {
                 count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
                 count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
                 count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
-                count(DISTINCT tv.cve_id)::int AS total
+                count(DISTINCT tv.cve_id)::int AS total,
+                bool_or(${openRowSql('tv')} AND cardinality(tv.alerting_versions) > 0) AS by_number
            FROM technology_vulnerabilities tv
            LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
            LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
@@ -1442,16 +1464,18 @@ export class VulnerabilitiesService {
        ),
        versions AS (
          SELECT v.id AS technology_version_id, v.label,
-                ${vulnerabilityAlertsSql('v', 't')} AS alerts,
+                COALESCE(v.vulnerability_alerts, t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id = v.id) AS installed
            FROM technology_versions v
            JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+           LEFT JOIN agg ag ON ag.technology_version_id = v.id
           WHERE v.tenant_id = $1 AND v.technology_id = $3
        ),
        unknown AS (
-         SELECT t.vulnerability_alerts AS alerts,
+         SELECT (t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id IS NULL) AS installed
            FROM technologies t
+           LEFT JOIN agg ag ON ag.technology_version_id IS NULL
           WHERE t.tenant_id = $1 AND t.id = $3
             AND (EXISTS (SELECT 1 FROM asset_technologies at
                           WHERE at.tenant_id = $1 AND at.technology_id = $3 AND at.technology_version_id IS NULL)
@@ -1516,6 +1540,7 @@ export class VulnerabilitiesService {
     return {
       technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
       technology_alerts: tech.vulnerability_alerts,
+      system_alerts: await systemAlertsOf(mg, tenantId, tech),
       ...counts,
       collecting: products.some((product) => product.status === 'pending'),
       products,
@@ -1532,14 +1557,17 @@ export class VulnerabilitiesService {
     };
   }
 
-  /** Every version of the technology, by its effective alert setting (a version with no match included). */
+  /** Every version of the technology, by its alerts as `summary` says them (a version with no match included). */
   private async versionAlertCounts(mg: EntityManager, tenantId: string, technologyId: string) {
     const [{ versions_excluded, versions_included }] = await mg.query(
-      `SELECT count(*) FILTER (WHERE NOT ${vulnerabilityAlertsSql('v', 't')})::int AS versions_excluded,
-              count(*) FILTER (WHERE ${vulnerabilityAlertsSql('v', 't')})::int AS versions_included
-         FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
-        WHERE v.tenant_id = $1 AND v.technology_id = $2`,
+      `SELECT count(*) FILTER (WHERE NOT a.alerts)::int AS versions_excluded, count(*) FILTER (WHERE a.alerts)::int AS versions_included
+         FROM (SELECT ${vulnerabilityAlertsSql('v', 't')} OR (v.vulnerability_alerts IS NULL AND NOT t.vulnerability_alerts_chosen AND EXISTS (
+                        SELECT 1 FROM technology_vulnerabilities tv
+                         WHERE tv.tenant_id = v.tenant_id AND tv.technology_id = v.technology_id AND tv.technology_version_id = v.id
+                           AND ${openRowSql('tv')} AND cardinality(tv.alerting_versions) > 0)) AS alerts
+                 FROM technology_versions v
+                 JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+                WHERE v.tenant_id = $1 AND v.technology_id = $2) a`,
       [tenantId, technologyId],
     );
     return { versions_excluded: Number(versions_excluded), versions_included: Number(versions_included) };
