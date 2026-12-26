@@ -66,7 +66,7 @@ export class AdminAuthController {
     if (!tenantMeta?.id) {
       throw new BadRequestException('TENANT_REQUIRED');
     }
-    const tenant = await this.tenants.findById(tenantMeta.id);
+    const tenant = await this.tenants.findById(tenantMeta.id, { manager: req?.queryRunner?.manager });
     if (!tenant) {
       throw new BadRequestException('Tenant not found');
     }

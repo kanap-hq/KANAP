@@ -7,6 +7,8 @@ import { Features } from '../config/features';
 import { throwFeatureDisabled } from '../common/feature-gates';
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { DataSource } from 'typeorm';
+import { createRequestReleaseConnection } from '../common/import-connection';
 import type { PlanKey, IntervalKey } from './plans.config';
 import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-timeouts';
 import { requestHost, sameHostReturnUrl } from './return-url';
@@ -154,7 +156,10 @@ export class UpdateBillingProfileDto {
 @UseGuards(JwtAuthGuard)
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly dataSource: DataSource,
+  ) {}
 
   @Get('plans')
   async getPlans() {
@@ -230,6 +235,7 @@ export class BillingController {
       req.user?.sub ?? null,
       mg,
       body.terms_version ?? null,
+      createRequestReleaseConnection(req, this.dataSource, tenantId),
     );
   }
 
@@ -245,7 +251,7 @@ export class BillingController {
     }
     const mg = req?.queryRunner?.manager as import('typeorm').EntityManager | undefined;
     const subscription = await this.billing.getSubscriptionSummary({ manager: mg, forceStripeRefresh: true });
-    const profile = await this.billing.getBillingProfile({ tenantId });
+    const profile = await this.billing.getBillingProfile({ tenantId, manager: mg });
     return { subscription, ...profile };
   }
 
@@ -264,6 +270,7 @@ export class BillingController {
       tenantId,
       manager: mg,
       returnUrl: sameHostReturnUrl(body?.returnUrl, requestHost(req)),
+      releaseConnection: createRequestReleaseConnection(req, this.dataSource, tenantId),
     });
     return { url: session.url };
   }
@@ -308,6 +315,7 @@ export class BillingController {
       allowPromotionCodes: body.allow_promotion_codes,
       termsVersion: body.terms_version ?? null,
       userId: req.user?.sub ?? null,
+      releaseConnection: createRequestReleaseConnection(req, this.dataSource, tenantId),
     });
     return { url: session.url, id: session.id };
   }

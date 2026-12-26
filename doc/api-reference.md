@@ -27,7 +27,11 @@ Rate limiting (default enabled):
 - Limits count per client address: `POST /auth/login` 60 a minute; Microsoft sign-in (`GET /auth/entra/callback`, `POST /auth/entra/session`, `POST /auth/entra/link`) 60 a minute.
 - `POST /auth/refresh` first counts renewals per refresh token (`auth/refresh-session-limit.ts`, `RATE_LIMITS.authRefreshSession`): the 31st renewal of one token within a minute gets a 429 with `Retry-After`, and the token stays refused for the next 60 seconds, whatever the client address. Every open tab renews with the same cookie, since the access token lives in memory. The token is the cookie, else `refresh_token` in the body; the key is a SHA-256 of the tenant and the token. A renewal refused per token does not count against the client address, so a client that loops does not take the budget of its neighbours. The route then allows 120 renewals a minute per client address and tenant (`RATE_LIMITS.authRefresh`, `TenantRateLimitGuard`): a renewal comes about every 14 minutes per open tab and at each page load, and the people of one organisation often share one outbound address. A request without a token counts against the address limit only and gets 400. A refused origin gets its 403 before anything is counted.
 - `POST /auth/login` also counts attempts per account and client address (`auth/login-attempt-limit.ts`): after 5 refused attempts within 15 minutes for one address typed (lower case, without spaces) from one client address in one tenant, that pair gets the same 429 for 15 minutes, before the password check, whether the account exists or not, with `Retry-After` in seconds. A successful sign-in clears the pair's count, a completed password reset (`POST /auth/password-reset/complete`) clears the counts of that account from every client address, and an attempt that ends in an error other than a refusal does not count. The window is fixed: it opens at the first attempt. The fifth refusal writes one `login_failed` event with the reason `too_many_attempts`; the attempts refused during the block write none.
-- Defaults: `POST /auth/login` (60/60s per address, 5 refused attempts per account and address in 15m), `POST /auth/password-reset/request` (3/15m), `POST /auth/password-reset/complete` (5/10m), `POST /public/start-trial` (5/10m), `POST /public/contact` (5/10m).
+- Defaults: `POST /auth/login` (60/60s per address, 5 refused attempts per account and address in 15m), `POST /auth/password-reset/request` (3/15m), `POST /auth/password-reset/complete` (5/10m), `POST /public/start-trial` (5/10m), `POST /public/activate-trial` (10/10m), `POST /public/contact` (5/10m), `POST /auth/logout` (600/60s), `GET /public/tenant-info` (3000/60s).
+
+Request bodies (`backend/src/common/body-parsers.ts`):
+- A JSON body is limited to 1 MB, `413` above. The routes under `/ai/chat`, `/applications`, `/assets`, `/budget-lines`, `/connections`, `/contracts`, `/export`, `/incidents`, `/interfaces`, `/knowledge`, `/locations`, `/portfolio`, `/spend-items` and `/tasks` accept 20 MB; their body is read only when the request carries an access token (`401` otherwise). The `/oauth` routes and form-encoded bodies are limited to 64 KB. File uploads (`multipart/form-data`) have the limit of their route. The Stripe webhook accepts 1 MB.
+- A compressed request body (`Content-Encoding`) is refused with `415`.
 
 ### Endpoints
 
@@ -139,6 +143,7 @@ Rate limiting (default enabled):
 
 - POST `/public/start-trial` → `{ ok: true } | { ok: true, activation_url }`
   - Body: `{ org: string, slug: string, email: string, country_iso: string, captchaToken?: string, first_name?: string, last_name?: string }`
+    - `org`: 2 to 120 characters.
     - `first_name`, `last_name`: trimmed, 100 characters at most; an empty string counts as absent. Given to the Administrator created at activation; the activation email greets by `first_name` when present.
     - The names are optional: a form without them works as before. The signup keeps them (`trial_signups.first_name`, `last_name`); a new signup for the same slug replaces them, or clears them when absent.
     - `slug` must match `/^[a-z0-9-]+$/`.
@@ -159,6 +164,7 @@ Rate limiting (default enabled):
 
 - POST `/public/activate-trial` → `{ tenant_url, reset_token }`
   - Body: `{ token: string }`
+  - One activation of a sign-up at a time: another one sent meanwhile gets `409` `ACTIVATION_IN_PROGRESS` at once.
   - Behavior (transactional):
     - Creates the tenant and an Administrator user for the submitted email.
     - Creates a local trial subscription. It ends at 23:59:59.999 UTC on its fourteenth day, the sign-up day being the first. An extension set by a platform administrator, and a Stripe subscription, keep the instant they write.

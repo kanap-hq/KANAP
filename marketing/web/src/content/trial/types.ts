@@ -48,6 +48,8 @@ export interface TrialActivateCopy extends TrialPageCopy {
   progressRedirecting: string;
   successPrefix: string;
   redirectNote: string;
+  /** Another click already creates this workspace: what to do meanwhile. */
+  inProgress: string;
 }
 
 export interface TrialErrorCopy extends TrialPageCopy {

@@ -118,7 +118,7 @@ function buildController(signupState: ActivationSignup = 'pending') {
         commitTransaction: async () => undefined,
         rollbackTransaction: async () => undefined,
         release: async () => undefined,
-        query: async () => [],
+        query: async () => [{ claimed: true }], // the lock of the activation is free
       };
     },
   };

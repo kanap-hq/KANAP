@@ -238,7 +238,7 @@ async function testEnsureStripeCustomer() {
     };
     const svc = billingService(repo, client);
     const tenant = await repo.findOne({ where: { id: tenantId } });
-    const customerId = await (svc as any).ensureStripeCustomerForTenant(tenant, { manager: runner.manager });
+    const { customerId } = await (svc as any).ensureStripeCustomerForTenant(tenant, { manager: runner.manager });
     assert.equal(customerId, 'cus_f3_new');
     const stored = await assertConcurrentKept(runner, tenantId, 'stripe customer');
     assert.equal(stored.stripe_customer_id, 'cus_f3_new');
