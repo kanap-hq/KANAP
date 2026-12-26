@@ -1,0 +1,266 @@
+import { api } from '../client';
+
+/**
+ * The software inventory (`doc/api-reference.md`, Software inventory): what a source says runs on
+ * the servers, the decisions taken on it, and their application. Every route asks for
+ * `infrastructure:admin`.
+ */
+
+export type InventoryState = 'to_decide' | 'ready' | 'applied' | 'set_aside';
+export type InventoryServerState = InventoryState | 'missing';
+export type InventoryKind = 'software' | 'servers';
+export type InventoryDecidedBy = 'rule' | 'kad' | 'person';
+export type InventorySort = 'vulnerabilities' | 'servers' | 'name' | 'software';
+
+export type InventoryTechnologyTarget = { kind: 'technology'; id: string; reference: string | null; name: string; editor: string | null };
+/** An application the person cannot read: neither its id nor its name. */
+export type InventoryWithheld = { kind: 'application'; withheld: true };
+export type InventoryApplicationTarget = { kind: 'application'; id: string; reference: string | null; name: string; withheld?: false };
+
+/** What a software becomes. */
+export type InventoryTarget =
+  | InventoryTechnologyTarget
+  | { kind: 'catalog'; key: string; name: string; editor: string | null }
+  | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
+  | { kind: 'new'; name: string; editor: string | null }
+  | InventoryApplicationTarget
+  | InventoryWithheld;
+
+export type InventoryNamedTarget = Exclude<InventoryTarget, InventoryWithheld>;
+
+export type InventoryCandidate = InventoryNamedTarget & {
+  choice: string;
+  /** Null when one of the two publishers is not known. */
+  same_publisher: boolean | null;
+  exact_name: boolean;
+  known_cves: number | null;
+  known_exploited: number | null;
+};
+
+export type InventorySoftware = {
+  id: string;
+  publisher: string | null;
+  name: string;
+  sources: string[];
+  state: InventoryState;
+  reason: string;
+  decided_by: InventoryDecidedBy;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  decision_note: string | null;
+  /** Kad leaves the question to a person. */
+  for_person: boolean;
+  target: InventoryTarget | null;
+  candidates: InventoryCandidate[];
+  /** The applications left out of `candidates`: the person cannot read them. */
+  candidates_withheld: number;
+  servers: number;
+  versions: Array<{ version: string | null; servers: number }>;
+  versions_total: number;
+  platforms: string[];
+  /** Its installations not written yet, and those that are. */
+  pending: number;
+  written: number;
+  /** Its servers still to decide: they hold installations back. */
+  servers_to_decide: number;
+  /** The CVE published on the target or the first candidate; null when there is nothing to count for. */
+  known_cves: number | null;
+  known_exploited: number | null;
+  /** The package of a distribution: its fixes do not show in its number. */
+  to_confirm: boolean;
+};
+
+export type InventoryAssetRef = { id: string; reference: string | null; name: string };
+export type InventoryNewAsset = { kind: string; environment: string; location_id: string };
+
+export type InventoryServerCandidate = InventoryAssetRef & {
+  choice: string;
+  operating_system: string | null;
+  retired: boolean;
+  same_serial: boolean | null;
+  same_fqdn: boolean | null;
+  same_name: boolean;
+  /** Another machine of the source has the record, or would take it. */
+  taken: boolean;
+};
+
+export type InventoryServer = {
+  id: string;
+  source: string;
+  external_id: string;
+  name: string;
+  fqdn: string | null;
+  serial: string | null;
+  kind: string | null;
+  os: { name: string | null; version: string | null; build: string | null } | null;
+  state: InventoryServerState;
+  reason: string;
+  decided_by: InventoryDecidedBy;
+  decided_by_name?: string | null;
+  decision_note: string | null;
+  for_person: boolean;
+  asset: InventoryAssetRef | null;
+  proposal: { action: 'link' | 'create'; asset?: InventoryNewAsset } | null;
+  candidates: InventoryServerCandidate[];
+  software: number;
+  pending: number;
+  missing_since: string | null;
+};
+
+/** What Kad does with the questions. Absent: no assistant on this workspace. */
+export type InventoryKad = { state: 'unavailable' | 'off' | 'idle' | 'running'; remaining: number };
+
+export type InventorySummary = {
+  sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;
+  software: Record<InventoryState, number>;
+  servers: Record<InventoryServerState, number>;
+  /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
+  waiting_for_server: number;
+  decided_by_kad: { software: number; servers: number };
+  set_aside_reasons: { software: Record<string, number>; servers: Record<string, number> };
+  kad?: InventoryKad;
+};
+
+export type InventoryPage<T> = { items: T[]; total: number; page: number; limit: number };
+
+export type InventoryListParams = {
+  state?: InventoryServerState;
+  /** Those `waiting_for_server` counts. */
+  waiting?: boolean;
+  source?: string;
+  decided_by?: InventoryDecidedBy;
+  reason?: string;
+  q?: string;
+  sort?: InventorySort;
+  direction?: 'asc' | 'desc';
+  page?: number;
+  limit?: number;
+};
+
+export type InventorySkipped = { id: string; reason: string };
+export type InventoryDecisionAnswer<T> = { updated: number; skipped: InventorySkipped[]; items: T[]; left_links?: number };
+
+/** A target named by its identifiers only. */
+export type InventoryTargetRef =
+  | { kind: 'technology' | 'application'; id: string }
+  | { kind: 'catalog'; key: string }
+  | { kind: 'cve_name'; vendor: string; product: string }
+  | { kind: 'new'; name: string; editor: string | null };
+
+export type InventorySoftwareDecision = { action: 'link'; target: InventoryTargetRef } | { action: 'accept' } | { action: 'set_aside' };
+export type InventoryServerDecision =
+  | { action: 'link'; asset_id: string }
+  | { action: 'create'; asset: InventoryNewAsset }
+  | { action: 'accept' }
+  | { action: 'set_aside' };
+
+/** A row whose record said no: it is to decide again, or tried again by the next Apply for an operating system. */
+export type InventoryRefused = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
+
+/** What Apply does, or did. Each `items` holds the first hundred. */
+export type InventoryApplication = {
+  servers: {
+    created: number;
+    linked: number;
+    /** They may have a record already: to decide again. */
+    asked: number;
+    /** `same_as`: the server of another source whose new record it shares. */
+    items: Array<{ id: string; name: string; action: 'create' | 'link'; asset: InventoryAssetRef | null; same_as: { id: string; name: string } | null }>;
+  };
+  technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
+  versions: { created: number; items: Array<{ technology: string; label: string }> };
+  links: { created: number; updated: number; unchanged: number };
+  operating_systems: { written: number; unchanged: number };
+  /** `withheld`: left out, the person cannot read the application or write its servers. */
+  applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
+  waiting: { software: number; servers: number; installations: number };
+  differences: number;
+  refused: { total: number; items: InventoryRefused[] };
+};
+export type InventoryPreview = InventoryApplication & { digest: string };
+export type InventoryApplied = InventoryApplication & { id: string | null };
+
+export type InventoryReadCounts = {
+  servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
+};
+export type InventoryApplyCounts = {
+  servers_created: number; servers_linked: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
+};
+type ReportHead = { id: string; at: string; by: string | null };
+export type InventoryReportRow = ReportHead & { source: string | null; filename: string | null } & (
+  | { kind: 'read'; counts: InventoryReadCounts }
+  | { kind: 'apply'; counts: InventoryApplyCounts }
+);
+export type InventoryReport = ReportHead & (
+  | { kind: 'read'; source: string | null; filename: string | null; complete: boolean; counts: InventoryReadCounts }
+  | ({ kind: 'apply' } & InventoryApplication)
+);
+
+export const INVENTORY_DIFFERENCE_KINDS = [
+  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+] as const;
+export type InventoryDifference = {
+  kind: string;
+  server: { id: string; name: string; asset: InventoryAssetRef | null };
+  technology: { id: string; reference: string | null; name: string } | null;
+  application: InventoryApplicationTarget | InventoryWithheld | null;
+  recorded: { version: string | null; installed_version: string | null; source: string | null } | null;
+  read: { version: string | null } | null;
+  since: string | null;
+};
+
+type HistoryState<T> = { state: string; decided_by: InventoryDecidedBy; note: string | null } & T;
+export type InventoryHistoryEntry<T> = { at: string; by: string | null; before: HistoryState<T> | null; after: HistoryState<T> | null };
+export type InventorySoftwareDetail = InventorySoftware & {
+  installations: InventoryPage<{
+    server: { id: string; name: string; asset: InventoryAssetRef | null };
+    version: string | null;
+    first_seen_at: string;
+    missing_since: string | null;
+    applied: boolean;
+  }>;
+  history: Array<InventoryHistoryEntry<{ target: InventoryTarget | { kind: 'product'; name: string } | null }>>;
+};
+export type InventoryServerDetail = InventoryServer & {
+  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
+};
+
+export const inventoryApi = {
+  summary: (): Promise<InventorySummary> => api.get<InventorySummary>('/inventory/summary'),
+
+  listSoftware: (params: InventoryListParams): Promise<InventoryPage<InventorySoftware>> =>
+    api.get<InventoryPage<InventorySoftware>>('/inventory/software', { params }),
+
+  listServers: (params: InventoryListParams): Promise<InventoryPage<InventoryServer>> =>
+    api.get<InventoryPage<InventoryServer>>('/inventory/servers', { params }),
+
+  softwareDetail: (id: string, params: { page?: number; limit?: number }): Promise<InventorySoftwareDetail> =>
+    api.get<InventorySoftwareDetail>(`/inventory/software/${id}`, { params }),
+
+  serverDetail: (id: string): Promise<InventoryServerDetail> => api.get<InventoryServerDetail>(`/inventory/servers/${id}`),
+
+  /** `ids`: 500 at most, as for the three routes below. */
+  decideSoftware: (ids: string[], decision: InventorySoftwareDecision, note?: string): Promise<InventoryDecisionAnswer<InventorySoftware>> =>
+    api.post('/inventory/software/decide', { ids, decision, ...(note ? { note } : {}) }),
+
+  undoSoftware: (ids: string[]): Promise<InventoryDecisionAnswer<InventorySoftware>> => api.post('/inventory/software/undo', { ids }),
+
+  decideServers: (ids: string[], decision: InventoryServerDecision, note?: string): Promise<InventoryDecisionAnswer<InventoryServer>> =>
+    api.post('/inventory/servers/decide', { ids, decision, ...(note ? { note } : {}) }),
+
+  undoServers: (ids: string[]): Promise<InventoryDecisionAnswer<InventoryServer>> => api.post('/inventory/servers/undo', { ids }),
+
+  differences: (params: { kind?: string; page?: number; limit?: number }): Promise<InventoryPage<InventoryDifference>> =>
+    api.get('/inventory/differences', { params }),
+
+  preview: (): Promise<InventoryPreview> => api.post('/inventory/preview', {}),
+
+  apply: (digest: string): Promise<InventoryApplied> => api.post('/inventory/apply', { digest }),
+
+  reports: (params: { page?: number; limit?: number }): Promise<InventoryPage<InventoryReportRow>> => api.get('/inventory/reports', { params }),
+
+  report: (id: string): Promise<InventoryReport> => api.get(`/inventory/reports/${id}`),
+
+  runKad: (): Promise<{ started: boolean }> => api.post('/inventory/kad/run', {}),
+};

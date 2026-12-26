@@ -100,7 +100,11 @@ async function testRefusals() {
     // The backup key signs as well as the current one; what the file no longer lists goes.
     assert.equal((await feed.collect(runtime(next, signature(next, backup)))).status, 'updated');
     assert.deepEqual(await held(runner), [GONE]);
-    assert.deepEqual([(await sourceRow(runner)).last_error, (await sourceRow(runner)).cursor], [null, { generated_at: '2026-12-26T10:00:00Z', first_generated_at: '2026-12-25T10:00:00Z' }]);
+    const { last_error, cursor: { read_at, ...cursor } } = await sourceRow(runner);
+    assert.deepEqual([last_error, cursor], [null, { generated_at: '2026-12-26T10:00:00Z', first_generated_at: '2026-12-25T10:00:00Z', previous_generated_at: '2026-12-25T10:00:00Z' }]);
+    // The same file again: when it was first read does not move.
+    assert.equal((await feed.collect(runtime(next, signature(next, backup)))).status, 'not_modified');
+    assert.deepEqual((await sourceRow(runner)).cursor, { ...cursor, read_at });
   });
 }
 
@@ -337,9 +341,12 @@ async function nextDay(runner: QueryRunner, tenantId: string) {
   for (const table of ['technologies', 'asset_technologies', 'audit_log']) {
     await runner.query(`UPDATE ${table} SET created_at = created_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
   }
-  await runner.query(
-    `UPDATE vulnerability_feed_sources SET cursor = cursor || jsonb_build_object('completed_run_at', (cursor->>'completed_run_at')::timestamptz - interval '1 day')
-      WHERE source = 'nvd' AND cursor ? 'completed_run_at'`);
+  await runner.query(`UPDATE asset_technologies SET observed_at = observed_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+  for (const [source, date] of [['nvd', 'completed_run_at'], ['kadratis', 'read_at']]) {
+    await runner.query(
+      `UPDATE vulnerability_feed_sources SET cursor = cursor || jsonb_build_object($2::text, (cursor->>$2)::timestamptz - interval '1 day')
+        WHERE source = $1 AND cursor ? $2`, [source, date]);
+  }
 }
 
 /** One run of the feed for a tenant: the file, the matching, the claim. Its e-mails as `CVE: versions`, one per line. */
@@ -497,6 +504,31 @@ async function testSettingsOnTheFeed() {
       `INSERT INTO vulnerability_cve_records (cve_id, state, assigner, severity, cvss_score, published_at, updated_at) VALUES ($1, 'published', 'spec', 'high', 8.1, now(), now())`, [GONE]);
     assert.deepEqual(await run(runner, s.tenantId, last), [`${GONE}: 13.0.4`]);
     assert.deepEqual(await run(runner, s.tenantId, last), []);
+  });
+}
+
+/** A software inventory wrote the number: the entries of the feed held before are history, those of the next file are news. */
+async function testInventoryNumber() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, KNOWN);
+    const s = await seed(runner, 'mail-inventory', '13.2');
+    await setNumber(runner, s.tenantId, '13.2.9');
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await described(runner, NEW);
+    await described(runner, GONE);
+    await runner.query(`UPDATE vulnerability_cves SET fetched_at = now() - interval '9 days' WHERE cve_id = ANY($1::text[])`, [[NEW, GONE]]);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND)], { generated_at: SECOND })), [], '13.2.9 has the fix');
+    const wrote = async (number: string) => {
+      const link = await installed(runner, s.tenantId, await asset(runner, s.tenantId, `SRV ${number}`), s.tech, await one(runner, `SELECT id FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [s.tenantId, s.tech]));
+      await runner.query(`UPDATE asset_technologies SET installed_version = $2, source = 'agent', source_ref = 'file', observed_at = clock_timestamp() WHERE id = $1`, [link, number]);
+    };
+    await wrote('13.2.1');
+    assert.deepEqual(await run(runner, s.tenantId, null), [], 'the entry was held before the inventory');
+    assert.ok((await rowsOf(runner, s.tenantId)).some((row: any) => row[0] === NEW), 'its row is on the screen');
+    // Written in the feed before the inventory passed, read here after it.
+    const both = [added(NEW, SECOND), added(GONE, THIRD)];
+    await runner.query(`UPDATE asset_technologies SET observed_at = clock_timestamp() WHERE tenant_id = $1 AND source = 'agent'`, [s.tenantId]);
+    assert.deepEqual(await run(runner, s.tenantId, file(both, { generated_at: FOURTH })), [`${GONE}: 13.2.1`]);
   });
 }
 
@@ -825,6 +857,7 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['the first file is silent', testFirstFileIsSilent],
   ['the days of an entry', testDaysOfAnEntry],
   ['the settings hold for the feed', testSettingsOnTheFeed],
+  ['a number an inventory wrote', testInventoryNumber],
   ['a message owed, on another number', testOwedOnAnotherNumber],
   ['the e-mails from before the update', testEarlierEmails],
   ['an old CVE', testOldCve],

@@ -454,6 +454,7 @@
       "describe_entity_filters": "Describe filters",
       "find_setting": "Find a setting",
       "search_cve_names": "Search CVE.org names",
+      "get_software_inventory": "Read the software inventory",
       "get_vulnerability_updates": "List the updates to make",
       "get_document": "Get document",
       "get_entity_comments": "Get comments",

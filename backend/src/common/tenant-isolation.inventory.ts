@@ -151,6 +151,8 @@ export const TENANT_SCOPED_TABLES = [
   'interface_middleware_applications',
   'interface_owners',
   'interfaces',
+  'inventory_installations',
+  'inventory_software',
   'item_sequences',
   'list_contexts',
   'location_contacts',

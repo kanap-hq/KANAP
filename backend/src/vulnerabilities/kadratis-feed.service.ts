@@ -46,7 +46,7 @@ export function defaultKadratisRuntime(): KadratisRuntime {
   };
 }
 
-type Cursor = { generated_at?: string; first_generated_at?: string; signature_misses?: number };
+type Cursor = { generated_at?: string; first_generated_at?: string; previous_generated_at?: string; read_at?: string; signature_misses?: number };
 
 /**
  * The Kadratis advisories feed (lot V5b of 26.12.5): the fixes the vendors announce in their release
@@ -164,9 +164,12 @@ export class KadratisFeedService {
       await mg.query(
         `UPDATE vulnerability_feed_sources
             SET last_success_at = clock_timestamp(), last_attempt_at = now(), last_error = NULL,
+                -- An entry added after the previous file came with this one, read at that moment (inventory-links.ts).
                 cursor = jsonb_build_object('generated_at', $2::text, 'first_generated_at', $3::text)
+                  || CASE WHEN $4 THEN jsonb_strip_nulls(jsonb_build_object('previous_generated_at', cursor->'previous_generated_at', 'read_at', cursor->'read_at'))
+                          ELSE jsonb_strip_nulls(jsonb_build_object('previous_generated_at', cursor->'generated_at', 'read_at', clock_timestamp())) END
           WHERE source = $1`,
-        [KADRATIS_SOURCE, feed.generatedAt, held?.cursor?.first_generated_at ?? feed.generatedAt],
+        [KADRATIS_SOURCE, feed.generatedAt, held?.cursor?.first_generated_at ?? feed.generatedAt, same],
       );
       return { status: same ? 'not_modified' : 'updated', fixes: feed.fixes.length };
     });

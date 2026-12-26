@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Verfügbare Werkzeuge
 
-Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die achtzehn Werkzeuge unten, und neunzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
+Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die neunzehn Werkzeuge unten, und zwanzig, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
 
 | Werkzeug | Funktion |
 |---|---|
@@ -289,6 +289,7 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `read_help_section` | Liest eine Seite oder einen Abschnitt des Benutzerhandbuchs, mit seinem Link |
 | `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |
 | `search_cve_names` | Findet die auf CVE.org veröffentlichten Produkte nach Name oder Hersteller, mit den passenden Einträgen des Technologiekatalogs und den Technologien, die sie bereits abdecken |
+| `get_software_inventory` | Liest das Softwareinventar: was auf den Servern gefunden wurde, was auf eine Entscheidung wartet und was das Anwenden schreiben würde. Für Personen, die die Infrastruktur verwalten |
 | `get_vulnerability_updates` | Listet die anstehenden Updates gegen die Schwachstellen, das dringendste zuerst: die Version, auf die Sie wechseln, was sie behebt, was zu bestätigen oder offen bleibt, die Server und die Anwendungen. Verfügbar, wenn Schwachstellen verfolgt werden |
 | `web_search` | Sucht im Web, wenn die Websuche für Ihre Organisation eingeschaltet ist |
 

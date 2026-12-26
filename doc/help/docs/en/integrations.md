@@ -87,7 +87,7 @@ If your Kadratis instance does not have a configured secret store, a line under 
 
 This connection is independent of the AI features. It needs `infrastructure:admin`, it works in the cloud and in the on-premise edition, and it stays available when AI is turned off.
 
-Configure the connection here, then open the **Netbox** tab of **IT Landscape > Settings** to choose what is imported and run the synchronisation. The full procedure, the matching rules and the troubleshooting table are on [Netbox synchronisation](netbox.md).
+Configure the connection here, then open the **Netbox** tab of **IT Landscape > Settings** to choose what is imported. You review and apply the synchronisation on [Inventory import](inventory-import.md#netbox). The full procedure, the matching rules and the troubleshooting table are on [Netbox synchronisation](netbox.md).
 
 ---
 

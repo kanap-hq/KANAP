@@ -159,7 +159,7 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'protocol_codes') return 'connectionTypes';
   // A connection's endpoints and a hop's equipment, as the IT settings name the entities.
   if (field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code') return 'entities';
-  if (field === 'kind' && table === 'assets') return 'serverKinds';
+  if (field === 'kind' && (table === 'assets' || table === 'inventory_servers')) return 'serverKinds';
   // The asset type a Netbox role imports as.
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
@@ -1513,6 +1513,10 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'capex_items.priority': 'auditLogs.values.capexPriority',
   'application_links.purpose': 'auditLogs.values.linkPurpose',
   'technology_vulnerabilities.state': 'auditLogs.values.vulnerabilityState',
+  'inventory_software.decision_maker': 'auditLogs.values.inventoryDecider',
+  'inventory_software.state': 'auditLogs.values.inventoryState',
+  'inventory_servers.decision_maker': 'auditLogs.values.inventoryDecider',
+  'inventory_servers.state': 'auditLogs.values.inventoryState',
   'technology_vulnerabilities.match_basis': 'auditLogs.values.matchBasis',
   'technology_vulnerabilities.verdict_source': 'it:pages.vulnerabilities.feeds.badge',
   'users.data_access_mode': { all: 'auditLogs.dataAccess.allData', limited: 'auditLogs.dataAccess.limitedTo' },

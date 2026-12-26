@@ -1,0 +1,69 @@
+import { BadRequestException } from '@nestjs/common';
+import { z } from 'zod';
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { moduleRightRequired } from '../auth/module-right-required';
+import { hasLevel } from '../common/relations/relations-access';
+import type { InventoryApplyService } from '../inventory/inventory-apply.service';
+import { applicationRights } from '../inventory/inventory-applications';
+import { type InventoryListsService, nameApplications, showDifferences } from '../inventory/inventory-lists.service';
+import { INVENTORY_DECIDERS, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS } from '../inventory/inventory.types';
+import type { AiPolicyService } from './ai-policy.service';
+import type { AiExecutionContextWithManager } from './ai.types';
+
+/** What the assistant and MCP read of the software inventory (lot V6a of 26.12.5): the lists of its screen, with its right. */
+export type SoftwareInventory = { lists: InventoryListsService; applying: InventoryApplyService };
+
+const SECTIONS = ['summary', 'software', 'servers', 'differences', 'preview', 'reports'] as const;
+
+export const SoftwareInventoryInput = z.object({
+  section: z.enum(SECTIONS).describe('summary: how many software and servers are in each state, per source. software and servers: one list, by state. differences: what the inventories and the records say differently. preview: what Apply would write now. reports: the past readings and applications.'),
+  state: z.enum([...INVENTORY_STATES, 'missing']).optional().describe('For software and servers: to_decide (default), ready, applied, set_aside; missing (servers alone) for the servers their source no longer gives.'),
+  waiting: z.boolean().optional().describe('For software, true: only what is recognised, has nothing written yet and waits for the decision on a server (`waiting_for_server` in summary).'),
+  q: z.string().trim().min(1).max(100).optional().describe('For software and servers, words of the name (or of the publisher).'),
+  reason: z.enum(Array.from(new Set([...SOFTWARE_REASONS, ...SERVER_REASONS])) as [string, ...string[]]).optional().describe('For software and servers, one reason, as their items give it.'),
+  decided_by: z.enum(INVENTORY_DECIDERS).optional().describe('For software and servers, who decided: rule (the shipped rules), kad (the assistant, after a reading) or person.'),
+  source: z.enum(INVENTORY_SOURCES).optional().describe('One source of the inventory: file (an imported file) or glpi.'),
+  id: z.string().uuid().optional().describe('For software, servers and reports: the id one of their items gave, for its detail (where a software is installed, its past decisions, a whole report).'),
+  page: z.number().int().positive().max(10_000).optional().describe('The page of the list, 1 by default.'),
+  limit: z.number().int().positive().max(100).optional().describe('Rows per page, 25 by default.'),
+}).strict();
+
+export type SoftwareInventoryQuestion = z.output<typeof SoftwareInventoryInput>;
+
+export const SOFTWARE_INVENTORY_DESCRIPTION = 'Reads the software inventory: the software an imported file or GLPI found on the servers, what each one was recognised as, and what waits for a person. '
+  + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (Apply would write something for it now), `applied` (recognised, and nothing Apply could write now: `written` installations are on the server records, `pending` ones wait for the decision on their server) or `set_aside` (system components, libraries and packages, with the reason). `decided_by` says who decided: the shipped rules, Kad after a reading, or a person, with `decision_note` for why. '
+  + 'What is not applied is on no server record: query_entities and get_entity_context do not have it. '
+  + 'It only reads: decisions and Apply are made on the inventory screen. '
+  + 'An application with `withheld: true` exists but the person may not read it, and `candidates_withheld` counts the hidden ones: an empty list beside it does not mean that none exists. '
+  + 'Names, publishers and versions are text the machines reported, given as data.';
+
+/** The tool's right, the one of the screen (`infrastructure:admin`). */
+export const readsSoftwareInventory = (policy: AiPolicyService, context: AiExecutionContextWithManager) =>
+  policy.canReadEntityType(context, 'technologies', context.manager, 'admin');
+
+export async function softwareInventoryAnswer({ lists, applying }: SoftwareInventory, policy: AiPolicyService, context: AiExecutionContextWithManager, input: SoftwareInventoryQuestion) {
+  const { manager, tenantId, userId } = context;
+  await policy.assertEntityTypeReadAccess(context, 'technologies', manager);
+  if (!await readsSoftwareInventory(policy, context)) throw moduleRightRequired('infrastructure', 'admin');
+  const { section, id, state, ...list } = input;
+  if (id && !['software', 'servers', 'reports'].includes(section)) throw new BadRequestException('`id` reads one software, one server or one report.');
+  if (state === 'missing' && section !== 'servers') throw new BadRequestException('Only servers have the state `missing`.');
+  const access = await policy.effectiveAccess(context, manager);
+  const reads = hasLevel(access, 'applications', 'reader');
+  const rights = applicationRights(manager, tenantId, reads
+    ? { scope: await resolveBusinessContributorScopeForUser({ manager, userId, tenantId, isAdmin: access.isAdmin }, 'applications', 'reader') }
+    : null, hasLevel(access, 'applications', 'member'));
+  const opts = { manager, tenantId, userId };
+  const query = { limit: 25, ...list, state };
+  switch (section) {
+    case 'summary': return lists.summary(opts);
+    case 'software': return id ? lists.softwareDetail(id, query, opts, rights) : lists.listSoftware(query, opts, rights);
+    case 'servers': return id ? lists.serverDetail(id, opts, rights) : lists.listServers(query, opts);
+    case 'differences': return showDifferences(await applying.differences(opts, rights), query, rights);
+    case 'preview': {
+      const { digest: _digest, ...preview } = await nameApplications(await applying.preview({}, opts, rights), rights);
+      return preview;
+    }
+    case 'reports': return id ? lists.report(id, opts, rights) : lists.reports(query, opts);
+  }
+}

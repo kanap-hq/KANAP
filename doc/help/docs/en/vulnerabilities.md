@@ -240,7 +240,7 @@ Set the state of each version:
 
 The note records how, for example "patched on 12 March, change CHG-123". It saves when you leave the field. The audit log keeps who changed a state, and when. You can also ask [Kad](#ask-the-assistant) to change a state.
 
-Kadratis changes a state you chose in one case. A **Handled** row goes back to **To review** when a new exact version becomes concerned after your decision: for example, you patched every server to 13.2.9, then a server arrives on 13.2.1. The side panel says when and for which version, the history keeps the change, the IT owners receive an email about that version, and your note stays. A source that changes its data without concerning a new version, or a server you already had that changes version, leaves the row as it is. A **Not affected** row never moves.
+Kadratis changes a state you chose in one case. A **Handled** row goes back to **To review** when a new exact version becomes concerned after your decision: for example, you patched every server to 13.2.9, then a server arrives on 13.2.1. The side panel says when and for which version, the history keeps the change, the IT owners receive an email about that version, and your note stays. When an [inventory import](inventory-import.md) brings that version, the row goes back to **To review** without an email. A source that changes its data without concerning a new version, or a server you already had that changes version, leaves the row as it is. A **Not affected** row never moves.
 
 When a version no longer matches (you upgraded it, the technology was retired, a source changed its data or rules the version out), its row counts nowhere any more:
 

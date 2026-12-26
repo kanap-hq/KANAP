@@ -1,0 +1,179 @@
+import type {
+  InventoryApplication, InventoryDifference, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventoryTarget,
+} from '../api/endpoints/inventory';
+
+/**
+ * The software inventory server, in memory, as `doc/api-reference.md` writes it: enough of it for the
+ * tests of its screen and for a look at the page in a browser. Type-only imports: Node runs it as is.
+ */
+
+type Answer = { status: number; data: unknown };
+type Params = Record<string, unknown>;
+/** What the rules say of a row: where an undo brings it back. */
+type Ruled<T> = T & { ruled: Partial<T> };
+
+const zero = { system_component: 0 };
+
+export function aSoftware(id: string, name: string, more: Partial<InventorySoftware> = {}): InventorySoftware {
+  return {
+    id, name, publisher: 'Example Corp', sources: ['file'], state: 'to_decide', reason: 'name_close', decided_by: 'rule', decided_at: null, decided_by_name: null,
+    decision_note: null, for_person: false, target: null,
+    candidates: [{ kind: 'cve_name', vendor: 'example', product: name.toLowerCase(), name, editor: 'Example Corp', choice: `cve:${id}`, same_publisher: true, exact_name: true, known_cves: 3, known_exploited: 0 }],
+    candidates_withheld: 0, servers: 1, versions: [{ version: '1.0', servers: 1 }], versions_total: 1, platforms: ['Debian 13'], pending: 1, written: 0, servers_to_decide: 0, known_cves: 3, known_exploited: 0, to_confirm: false, ...more,
+  };
+}
+
+export function aServer(id: string, name: string, more: Partial<InventoryServer> = {}): InventoryServer {
+  return {
+    id, name, source: 'file', external_id: name, fqdn: null, serial: null, kind: 'Server', os: { name: 'Debian', version: '13', build: null }, state: 'to_decide',
+    reason: 'unknown_server', decided_by: 'rule', decision_note: null, for_person: false, asset: null, proposal: null, candidates: [], software: 12, pending: 12, missing_since: null, ...more,
+  };
+}
+
+/** Recognised, nothing written, and a server to decide holds it. */
+const isWaiting = (row: InventorySoftware) => row.state === 'applied' && row.written === 0 && row.servers_to_decide > 0;
+const named = (target: InventoryTarget | null) => (target && 'name' in target ? target.name : '');
+
+export class FakeInventory {
+  software: Ruled<InventorySoftware>[];
+  servers: Ruled<InventoryServer>[];
+  differences: InventoryDifference[] = [];
+  reports: Array<Record<string, unknown> & { id: string }> = [];
+  kad: InventoryKad | undefined;
+  /** Every request, in order: `POST /inventory/software/decide`, its parameters or its body. */
+  calls: Array<{ route: string; sent: Params }> = [];
+  /** The next answer to a route, once, in place of the usual one. */
+  once = new Map<string, Answer>();
+  read = true;
+  private version = 1;
+
+  constructor(software: InventorySoftware[] = [], servers: InventoryServer[] = []) {
+    const ruled = <T extends object>(row: T): Ruled<T> => ({ ...row, ruled: { ...row } });
+    this.software = software.map(ruled);
+    this.servers = servers.map(ruled);
+  }
+
+  handle(method: string, path: string, params: Params = {}, body: Params = {}): Answer {
+    const route = `${method} ${path}`;
+    this.calls.push({ route, sent: method === 'GET' ? params : body });
+    const next = this.once.get(route);
+    if (next) { this.once.delete(route); return next; }
+    const ok = (data: unknown): Answer => ({ status: 200, data });
+    if (route === 'GET /inventory/summary') return ok(this.summary());
+    if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)).filter((row) => !params.waiting || isWaiting(row)), params));
+    if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)), params));
+    if (route === 'GET /inventory/differences') return ok(this.page(this.differences.filter(({ kind }) => !params.kind || kind === params.kind), params));
+    if (route === 'POST /inventory/preview') return ok({ digest: `v${this.version}`, ...this.plan() });
+    if (route === 'POST /inventory/apply') return this.apply(body);
+    if (route === 'GET /inventory/reports') return ok(this.page(this.reports.map(({ detail: _detail, ...row }) => row), params));
+    if (route === 'POST /inventory/kad/run') { this.kad = { state: 'running', remaining: this.software.filter(({ state }) => state === 'to_decide').length }; return ok({ started: true }); }
+    const report = /^GET \/inventory\/reports\/(.+)$/.exec(route);
+    if (report) return ok(this.reports.find(({ id }) => id === report[1])?.detail);
+    const detail = /^GET \/inventory\/(software|servers)\/(.+)$/.exec(route);
+    if (detail?.[1] === 'software') {
+      const row = this.software.find(({ id }) => id === detail[2]);
+      return ok({
+        ...row, history: [{ at: '2026-12-26T10:00:00Z', by: 'Ada Example', before: { state: 'to_decide', target: null, decided_by: 'rule', note: null }, after: { state: 'ready', target: { kind: 'product', name: row?.name }, decided_by: 'person', note: null } }],
+        installations: { items: [{ server: { id: 'h1', name: 'SRV-01', asset: null }, version: '1.0', first_seen_at: '2026-12-26T09:00:00Z', missing_since: null, applied: false }], total: 1, page: 1, limit: 50 },
+      });
+    }
+    if (detail) return ok({ ...this.servers.find(({ id }) => id === detail[2]), history: [] });
+    const decision = /^POST \/inventory\/(software|servers)\/(decide|undo)$/.exec(route);
+    if (decision) return ok(this.decide(decision[1] as 'software' | 'servers', decision[2] === 'undo', body));
+    return { status: 404, data: { message: `No route ${route}` } };
+  }
+
+  private summary() {
+    const count = (rows: Array<{ state: string }>, states: string[]) => Object.fromEntries(states.map((state) => [state, rows.filter((row) => row.state === state).length]));
+    const reasons = (rows: Array<{ state: string; reason: string }>) => rows.filter(({ state }) => state === 'set_aside')
+      .reduce<Record<string, number>>((all, { reason }) => ({ ...all, [reason]: (all[reason] ?? 0) + 1 }), {});
+    const states = ['to_decide', 'ready', 'applied', 'set_aside'];
+    return {
+      waiting_for_server: this.software.filter(isWaiting).length,
+      sources: this.read ? [{ source: 'file', last_read_at: '2026-12-26T10:43:00Z', servers: this.servers.length, installations: 973 }] : [],
+      software: count(this.software, states),
+      servers: count(this.servers, [...states, 'missing']),
+      decided_by_kad: { software: this.software.filter(({ decided_by }) => decided_by === 'kad').length, servers: this.servers.filter(({ decided_by }) => decided_by === 'kad').length },
+      set_aside_reasons: { software: { ...zero, ...reasons(this.software) }, servers: reasons(this.servers) },
+      ...(this.kad ? { kad: this.kad } : {}),
+    };
+  }
+
+  private softwareOrder(params: Params) {
+    const sign = params.direction === 'asc' ? 1 : -1;
+    return (a: InventorySoftware, b: InventorySoftware) => (
+      params.sort === 'name' ? sign * a.name.localeCompare(b.name)
+        : params.sort === 'servers' ? sign * (a.servers - b.servers) || a.name.localeCompare(b.name)
+          : sign * ((a.known_cves ?? -1) - (b.known_cves ?? -1)) || a.name.localeCompare(b.name));
+  }
+
+  private filtered<T extends { state: string; reason: string; name: string; decided_by: string }>(rows: T[], params: Params, order: (a: T, b: T) => number): T[] {
+    const q = String(params.q ?? '').toLowerCase();
+    return rows.filter((row) => row.state === (params.state ?? 'to_decide') && (!params.reason || row.reason === params.reason)
+      && (!params.decided_by || row.decided_by === params.decided_by) && row.name.toLowerCase().includes(q)).sort(order);
+  }
+
+  private page<T>(rows: T[], params: Params) {
+    const page = Number(params.page ?? 1);
+    const limit = Number(params.limit ?? 50);
+    return { items: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit };
+  }
+
+  private decide(kind: 'software' | 'servers', undo: boolean, body: Params) {
+    const ids = body.ids as string[];
+    const decision = (body.decision ?? {}) as { action: string; target?: { kind: string; id?: string; name?: string }; asset_id?: string; asset?: InventoryNewAsset };
+    const skipped: Array<{ id: string; reason: string }> = [];
+    const items: unknown[] = [];
+    this.version += 1;
+    ids.forEach((id) => {
+      const row = (kind === 'software' ? this.software : this.servers).find((item) => item.id === id);
+      if (!row) { skipped.push({ id, reason: 'not_found' }); return; }
+      if (undo) { Object.assign(row, row.ruled); items.push(row); return; }
+      const by = { decided_by: 'person', decided_by_name: 'Ada Example', reason: 'person', decision_note: body.note ?? null };
+      if (decision.action === 'set_aside') Object.assign(row, by, { state: 'set_aside', target: null, proposal: null, asset: null });
+      else if (decision.action === 'create') Object.assign(row, by, { state: 'ready', proposal: { action: 'create', asset: decision.asset } });
+      else {
+        const [first] = row.candidates;
+        if (decision.action === 'accept' && !first) { skipped.push({ id, reason: 'no_candidate' }); return; }
+        if (decision.action === 'accept' && 'taken' in first && first.taken) { skipped.push({ id, reason: 'record_taken' }); return; }
+        if (kind === 'software') Object.assign(row, by, { state: 'ready', target: decision.action === 'accept' ? first : { reference: null, editor: null, name: decision.target?.name ?? decision.target?.id, ...decision.target } });
+        else Object.assign(row, by, { state: 'ready', proposal: { action: 'link' }, asset: decision.action === 'accept' ? first : { id: decision.asset_id, reference: null, name: decision.asset_id } });
+      }
+      items.push(row);
+    });
+    return { updated: items.length, skipped, items, ...(kind === 'servers' ? { left_links: 0 } : {}) };
+  }
+
+  private plan(): InventoryApplication {
+    const software = this.software.filter(({ state }) => state === 'ready');
+    const servers = this.servers.filter(({ state }) => state === 'ready');
+    const creates = servers.filter(({ proposal }) => proposal?.action === 'create');
+    const fresh = software.filter(({ target }) => target?.kind !== 'technology' && target?.kind !== 'application');
+    return {
+      servers: { created: creates.length, linked: servers.length - creates.length, asked: 0, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset, same_as: null })) },
+      technologies: { created: fresh.length, items: fresh.slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) },
+      versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
+      links: { created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0 },
+      operating_systems: { written: servers.length, unchanged: 0 },
+      applications: { assigned: 0, withheld: 0, items: [] },
+      waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
+      differences: 0,
+      refused: { total: 0, items: [] },
+    };
+  }
+
+  private apply(body: Params): Answer {
+    if (body.digest !== `v${this.version}`) {
+      return { status: 409, data: { statusCode: 409, code: 'inventory_changed', message: 'The inventory changed.', preview: { digest: `v${this.version}`, ...this.plan() } } };
+    }
+    const report = { id: `r${this.reports.length + 1}`, ...this.plan() };
+    [...this.software, ...this.servers].forEach((row) => { if (row.state === 'ready') row.state = 'applied'; });
+    this.version += 1;
+    this.reports.unshift({
+      id: report.id, kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', source: null, filename: null,
+      counts: { servers_created: report.servers.created, servers_linked: report.servers.linked, technologies: report.technologies.created, versions: 0, links_created: report.links.created, links_updated: 0, operating_systems: 0, applications: 0, waiting: 0, differences: 0, refused: 0 },
+      detail: { kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', ...report },
+    });
+    return { status: 200, data: report };
+  }
+}

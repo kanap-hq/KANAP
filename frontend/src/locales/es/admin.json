@@ -302,6 +302,8 @@
   },
   "auditLogs": {
     "actions": {
+      "apply": "Aplicación de un inventario",
+      "read": "Lectura de un inventario",
       "create": "Crear",
       "delete": "Eliminar",
       "disable": "Deshabilitar",
@@ -400,6 +402,7 @@
       "incidentReport": "Informe de incidente",
       "incidents": "Incidentes",
       "interfaceFiles": "Archivo de interfaces",
+      "softwareInventory": "Inventario de software",
       "knowledgeDocument": "Documento de la base de conocimiento",
       "masterDataCopyPreview": "Vista previa de la copia de indicadores anuales",
       "opexBudgetFile": "Archivo de presupuesto OPEX",
@@ -525,6 +528,8 @@
       "admin_group": "Grupo de administradores",
       "api_key_replaced": "Clave de API reemplazada",
       "contracts": "Contratos",
+      "decision_maker": "Decidido por",
+      "decision_note": "Motivo de la decisión",
       "decision_window_days": "Ventana de decisión (días)",
       "operating_systems": "Sistemas operativos",
       "mail_min_severity": "Correos electrónicos a partir de esta gravedad",
@@ -1316,6 +1321,7 @@
       "classification_reviewer_name": "Autor de la revisión de clasificaciones",
       "data_access_updated_at": "Acceso a los datos modificado el",
       "data_access_updated_by": "Acceso a los datos modificado por",
+      "publisher": "Editor",
       "product": "Producto",
       "copied_links": "Copiado a la nueva línea",
       "from_lines": "Copiado con sus líneas valoradas",
@@ -2062,6 +2068,9 @@
       "interface_shared_configs": "Configuraciones de interfaz compartidas",
       "interface_shared_legs": "Medias interfaces",
       "interfaces": "Interfaces",
+      "inventory_installations": "Instalaciones de los inventarios",
+      "inventory_servers": "Servidores de los inventarios",
+      "inventory_software": "Software de los inventarios",
       "item_sequences": "Contadores de referencias",
       "list_contexts": "Vistas de lista guardadas",
       "location_contacts": "Contactos de ubicación",
@@ -2124,6 +2133,7 @@
       "scheduled_tasks": "Tareas programadas",
       "search_index": "Índice de búsqueda",
       "share": "Envío de enlace",
+      "software_inventory": "Inventario de software",
       "spend_allocations": "Asignaciones de línea OPEX",
       "spend_amounts": "Importes de línea OPEX",
       "spend_attachments": "Adjuntos de línea OPEX",
@@ -2293,6 +2303,17 @@
         "colocation": "Colocation",
         "public_cloud": "Cloud público",
         "private_cloud": "Cloud privado"
+      },
+      "inventoryDecider": {
+        "rule": "Las reglas de reconocimiento",
+        "kad": "{{agent}}",
+        "person": "Una persona"
+      },
+      "inventoryState": {
+        "to_decide": "Por decidir",
+        "ready": "Listo",
+        "set_aside": "Descartado",
+        "missing": "Ya no se ve"
       },
       "vulnerabilityState": {
         "to_review": "Por revisar",

@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Outils disponibles
 
-Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des dix-huit outils ci-dessous, et de dix-neuf lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
+Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des dix-neuf outils ci-dessous, et de vingt lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
 
 | Outil | Ce qu'il fait |
 |---|---|
@@ -289,6 +289,7 @@ Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos donn�
 | `read_help_section` | Lit une page ou une section du manuel utilisateur, avec son lien |
 | `find_setting` | Trouve les pages de paramètres les plus susceptibles de contenir un paramètre, avec leur chemin de menu, les mots de la question que chacune ne mentionne pas, si la personne peut l'ouvrir et la modifier, et le droit qu'il lui faut |
 | `search_cve_names` | Trouve les produits publiés sur CVE.org par nom ou par éditeur, avec les entrées correspondantes du catalogue de technologies et les technologies qui les suivent déjà |
+| `get_software_inventory` | Lit l'inventaire logiciel : ce qui a été trouvé sur les serveurs, ce qui attend une décision et ce que l'application écrirait. Pour les personnes qui administrent l'infrastructure |
 | `get_vulnerability_updates` | Liste les mises à jour à faire face aux vulnérabilités, la première à faire en tête : la version vers laquelle aller, ce qu'elle corrige, ce qui reste à confirmer ou ouvert, les serveurs et les applications. Disponible quand les vulnérabilités sont suivies |
 | `web_search` | Recherche sur le web, lorsque la recherche web est activée pour votre organisation |
 

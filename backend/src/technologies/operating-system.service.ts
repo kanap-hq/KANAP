@@ -326,13 +326,14 @@ export class OperatingSystemService {
     source: LinkSource,
     userId?: string | null,
     audit?: AuditSourceOptions,
+    sourceRef?: string | null,
   ): Promise<{ ok: true; link_id: string | null; changed: boolean }> {
     const { id, is_cluster } = await this.lockAsset(mg, tenantId, assetId);
     // A cluster with no declared member keeps its operating system; one with members has none.
     if (resolved && is_cluster && (await clustersWithMembers(mg, tenantId, [id])).size > 0) {
       throw osClusterWithMembersRefusal();
     }
-    const provenance = linkProvenance(source);
+    const provenance = linkProvenance(source, sourceRef);
     const [marked]: Array<LinkRow> = await mg.query(
       `SELECT id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system, source, source_ref, notes
          FROM asset_technologies

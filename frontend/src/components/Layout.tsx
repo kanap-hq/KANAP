@@ -10,6 +10,7 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
 import HubIcon from '@mui/icons-material/Hub';
+import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import DnsIcon from '@mui/icons-material/Dns';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import GppMaybeOutlinedIcon from '@mui/icons-material/GppMaybeOutlined';
@@ -236,6 +237,7 @@ export default function Layout() {
     { to: '/it/interface-map', label: t('nav:sidebar.it.interfaceMap'), icon: <AccountTreeIcon />, resource: 'applications' },
     { divider: t('nav:sidebar.it.sections.infrastructure') },
     { to: '/it/assets', label: t('nav:sidebar.it.assets'), icon: <DnsIcon />, resource: 'infrastructure' },
+    { to: '/it/inventory', label: t('nav:sidebar.it.inventory'), icon: <PlaylistAddCheckIcon />, resource: 'infrastructure', level: 'admin' },
     { to: '/it/connections', label: t('nav:sidebar.it.connections'), icon: <LanIcon />, resource: 'infrastructure' },
     { to: '/it/connection-map', label: t('nav:sidebar.it.connectionMap'), icon: <LanIcon />, resource: 'infrastructure' },
     { to: '/it/administration-view', label: t('nav:sidebar.it.administrationView'), icon: <AdminPanelSettingsIcon />, resource: 'infrastructure' },

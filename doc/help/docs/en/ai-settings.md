@@ -270,7 +270,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Available tools
 
-The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the eighteen tools below, and nineteen when web search is switched on for your organization. A person sees only the tools their role lets them read with.
+The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the nineteen tools below, and twenty when web search is switched on for your organization. A person sees only the tools their role lets them read with.
 
 | Tool | What it does |
 |---|---|
@@ -291,6 +291,7 @@ The MCP server is read only. A client can search and read your data but cannot c
 | `read_help_section` | Reads one page or section of the user manual, with its link |
 | `find_setting` | Finds the settings pages most likely to hold a setting, with their menu path, the words of the question each one does not mention, whether the person can open and change it, and the right they need |
 | `search_cve_names` | Finds the products published on CVE.org by name or publisher, with the matching entries of the technology catalog and the technologies that already follow them |
+| `get_software_inventory` | Reads the software inventory: what was found on the servers, what waits for a decision and what applying it would write. For people who administer the infrastructure |
 | `get_vulnerability_updates` | Lists the updates to make against the vulnerabilities, the first to make first: the version to move to, what it closes, what stays to confirm or open, the servers and the applications. Available when vulnerabilities are followed |
 | `web_search` | Searches the web, when web search is switched on for your organization |
 

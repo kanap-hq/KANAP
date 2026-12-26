@@ -9,19 +9,26 @@ function Landed() {
 }
 
 describe('ItNetboxRedirect', () => {
-  it('sends /it/netbox to the Netbox tab and keeps the parameters', () => {
+  const landing = (from: string) => {
     render(
-      <MemoryRouter initialEntries={['/it/netbox?state=linked&foo=1']}>
+      <MemoryRouter initialEntries={[from]}>
         <Routes>
           <Route path="/it/netbox" element={<ItNetboxRedirect />} />
-          <Route path="/it/settings/:tab" element={<Landed />} />
+          <Route path="*" element={<Landed />} />
         </Routes>
       </MemoryRouter>,
     );
-    const landed = new URLSearchParams(screen.getByTestId('landed').textContent?.split('?')[1]);
-    expect(screen.getByTestId('landed').textContent?.startsWith('/it/settings/netbox?')).toBe(true);
-    expect(landed.has('tab')).toBe(false);
-    expect(landed.get('state')).toBe('linked');
-    expect(landed.get('foo')).toBe('1');
+    return screen.getByTestId('landed').textContent;
+  };
+
+  it.each([
+    ['/it/netbox', '/it/inventory?source=netbox'],
+    ['/it/netbox?state=ambiguous', '/it/inventory?source=netbox'],
+    ['/it/netbox?state=missing', '/it/inventory?source=netbox'],
+    ['/it/netbox?state=ignored', '/it/inventory?source=netbox&list=set_aside'],
+    ['/it/netbox?state=linked', '/it/inventory?source=netbox&list=linked'],
+    ['/it/netbox?view=mappings', '/it/settings/netbox'],
+  ])('sends %s to %s', (from, to) => {
+    expect(landing(from)).toBe(to);
   });
 });

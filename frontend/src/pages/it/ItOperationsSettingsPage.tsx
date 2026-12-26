@@ -27,7 +27,7 @@ function requestedTab(pathname: string, search: string): string | null {
  * Netbox synchronisation. Each tab is shown only to someone who may open it; the tab is in the path
  * (`/it/settings/lists`, `/it/settings/vulnerabilities`, `/it/settings/netbox`).
  * An address without a tab, with a tab the person cannot open or with the former `?tab=` is
- * replaced by the tab on screen, its other parameters kept (Netbox keeps its record filter there).
+ * replaced by the tab on screen, its other parameters kept (a former Netbox link names a record state).
  */
 export default function ItOperationsSettingsPage() {
   const { t } = useTranslation(['it', 'common']);

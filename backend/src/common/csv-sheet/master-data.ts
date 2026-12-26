@@ -43,6 +43,10 @@ export interface MasterDataFileRequest {
    * unknown column is refused as before. A file that carries none names the columns of the last entry.
    */
   keys?: readonly (readonly string[])[];
+  /** `CsvReadSchema.maxRows`. */
+  maxRows?: number;
+  /** `CsvReadSchema.onRow`: the rows of a large file, one at a time; `rows` is then empty. */
+  onRow?: (row: CsvDataRow) => void;
   /**
    * An unknown header that stays in `ignoredColumns` and does not refuse the file.
    * Any other unknown header still does.
@@ -162,6 +166,8 @@ export async function readMasterDataFile(request: MasterDataFileRequest): Promis
     decimalMark: request.decimalMark,
     typedNumbersInLanguage: true,
     keepsGuardedDash: true,
+    maxRows: request.maxRows,
+    onRow: request.onRow,
   });
   if (read.fileErrors.length > 0) {
     const code = read.fileErrorCode

@@ -100,4 +100,6 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'direct',
     reason: 'The audit log detail names the deployment an audit row of an assignment holds (its id in the payload); the file reads no assignment row.',
   },
+  'src/inventory/inventory-apply.service.ts': { status: 'effective', reason: 'Whether an application already runs on a server, by itself or through its cluster, before an inventory assigns it.' },
+  'src/inventory/inventory-lists.service.ts': { status: 'direct', reason: 'whether an assignment the inventory wrote is still one of the application the software becomes' },
 };

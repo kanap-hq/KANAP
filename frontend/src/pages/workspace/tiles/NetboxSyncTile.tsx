@@ -2,22 +2,16 @@ import { Button, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { netboxApi, type NetboxRecordState } from '../../../api/endpoints/netbox';
+import { netboxApi } from '../../../api/endpoints/netbox';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { useLocale } from '../../../i18n/useLocale';
+import { netboxReviewPath } from '../../it/netbox/netboxReviewPath';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
 import { useRelativeTime } from './useRelativeTime';
 
-const NETBOX_PAGE = '/it/settings/netbox';
-
-/** Deep link into the Netbox tab with the records filter already applied. */
-function recordsPath(state: NetboxRecordState): string {
-  return `${NETBOX_PAGE}?state=${state}`;
-}
-
 /**
  * Home tile for the Netbox inventory: one line when nothing needs a decision,
- * otherwise only the points that do, each linking to the filtered list.
+ * otherwise only the points that do, each linking to the review.
  */
 export default function NetboxSyncTile() {
   const navigate = useNavigate();
@@ -37,25 +31,25 @@ export default function NetboxSyncTile() {
       key: 'failed',
       count: data.sync.status === 'failure' ? 1 : 0,
       label: t('dashboard.tiles.netboxLastRunFailed'),
-      to: NETBOX_PAGE,
+      to: netboxReviewPath(),
     },
     {
       key: 'ambiguous',
       count: data.records.ambiguous || 0,
       label: t('dashboard.tiles.netboxToDecide', { count: data.records.ambiguous || 0 }),
-      to: recordsPath('ambiguous'),
+      to: netboxReviewPath('ambiguous'),
     },
     {
       key: 'missing',
       count: data.records.missing || 0,
       label: t('dashboard.tiles.netboxMissing', { count: data.records.missing || 0 }),
-      to: recordsPath('missing'),
+      to: netboxReviewPath('missing'),
     },
     {
       key: 'error',
       count: data.records.error || 0,
       label: t('dashboard.tiles.netboxErrors', { count: data.records.error || 0 }),
-      to: recordsPath('error'),
+      to: netboxReviewPath('error'),
     },
   ].filter((item) => item.count > 0) : [];
 
@@ -67,7 +61,7 @@ export default function NetboxSyncTile() {
       isLoading={isLoading}
       isError={isError}
       onRetry={() => { void refetch(); }}
-      action={<Button size="small" onClick={() => navigate(NETBOX_PAGE)}>{t('buttons.viewAll')}</Button>}
+      action={<Button size="small" onClick={() => navigate(netboxReviewPath())}>{t('buttons.viewAll')}</Button>}
     >
       {!data || !data.configured ? (
         <TileEmptyState

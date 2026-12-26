@@ -441,7 +441,7 @@ export class NvdFeedService implements OnModuleInit {
       try {
         // Claimed once the matching has committed, in its own transaction; sent without awaiting.
         // A claim that fails, or a run that stops before it, is taken up by the next run (`unfinished_since`).
-        const digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised));
+        const digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised, started));
         void this.notifier.send(tenantId, digests);
       } catch (error: any) {
         unsent = true;

@@ -99,6 +99,7 @@ Entity-to-resource mapping:
 | `search_knowledge` | Searches readable knowledge documents. | Uses `offset` and `limit`; library permissions apply. |
 | `get_document` | Reads one knowledge document's markdown DTO. | Attachment binary content, versions, and workflow/activity are not exposed here. |
 | `search_cve_names` | Finds the products published on CVE.org, with the catalog entries that match and the technology each one leads to. | Technologies reader scope; at most 20 names; `enabled: false` when the CVE.org list is off. `create_business_record` creates a technology from one name (`cve_name`). |
+| `get_software_inventory` | Reads the software inventory: counts, software and servers by state with their reasons and candidates, differences, what Apply would write, reports. | `infrastructure:admin`. Read only: decisions and Apply stay on the screen. Applications the person cannot read are `withheld`. |
 | `get_vulnerability_updates` | Lists what to update against the open vulnerabilities, the first to make first, or one update with its servers, applications and CVE. | Vulnerabilities reader scope, with the feed on; the lines and the order of the "To update" view (`VulnerabilityUpdatesService`); 100 items at most. Applications the person does not read are counted in `applications_hidden`. |
 | `get_application_classification_catalog` | Reads the complete tenant application classification catalog. | Application reader scope; includes deprecated values for historical reads. It never edits settings. |
 

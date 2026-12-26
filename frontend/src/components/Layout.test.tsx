@@ -1138,6 +1138,7 @@ describe('Layout IT menu', () => {
       'nav:sidebar.it.interfaceMap',
       'nav:sidebar.it.sections.infrastructure',
       'nav:sidebar.it.assets',
+      'nav:sidebar.it.inventory',
       'nav:sidebar.it.connections',
       'nav:sidebar.it.connectionMap',
       'nav:sidebar.it.administrationView',
@@ -1160,6 +1161,17 @@ describe('Layout IT menu', () => {
     expect(screen.getByRole('link', { name: 'nav:sidebar.it.vulnerabilities' })).toHaveAttribute('href', '/it/vulnerabilities');
     expect(screen.getByRole('link', { name: 'nav:sidebar.it.settings' })).toHaveAttribute('href', '/it/settings');
     expect(screen.queryByRole('link', { name: 'nav:sidebar.it.netbox' })).not.toBeInTheDocument();
+  });
+
+  it('offers the inventory import to an administrator of the infrastructure only', () => {
+    access.grants = { infrastructure: 'reader' };
+    const { unmount } = renderIt();
+    expect(screen.getByRole('link', { name: 'nav:sidebar.it.assets' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'nav:sidebar.it.inventory' })).not.toBeInTheDocument();
+    unmount();
+    access.grants = { infrastructure: 'admin' };
+    renderIt();
+    expect(screen.getByRole('link', { name: 'nav:sidebar.it.inventory' })).toHaveAttribute('href', '/it/inventory');
   });
 
   it('hides vulnerabilities while the feed is off, and still has no Netbox entry', () => {

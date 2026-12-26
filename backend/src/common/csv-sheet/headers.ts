@@ -140,6 +140,9 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
 
 /** Programmer errors in the schema, thrown before the file is read. */
 export function validateSchema(schema: CsvReadSchema): void {
+  if (schema.onRow && (schema.amounts || schema.dateFields?.length || schema.conventionHint)) {
+    throw new Error('A file read row by row has no date, amount or language column.');
+  }
   const fields = new Map<string, string>();
   for (const field of schema.fields) {
     const key = looseKey(field);

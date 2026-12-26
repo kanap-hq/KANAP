@@ -302,6 +302,8 @@
   },
   "auditLogs": {
     "actions": {
+      "apply": "Application d’un inventaire",
+      "read": "Lecture d’un inventaire",
       "create": "Créer",
       "delete": "Supprimer",
       "disable": "Désactiver",
@@ -400,6 +402,7 @@
       "incidentReport": "Rapport d'incident",
       "incidents": "Incidents",
       "interfaceFiles": "Fichier des interfaces",
+      "softwareInventory": "Inventaire logiciel",
       "knowledgeDocument": "Document de la base de connaissances",
       "masterDataCopyPreview": "Aperçu de la copie des indicateurs annuels",
       "opexBudgetFile": "Fichier budgétaire OPEX",
@@ -525,6 +528,8 @@
       "admin_group": "Groupe d'administrateurs",
       "api_key_replaced": "Clé d'API remplacée",
       "contracts": "Contrats",
+      "decision_maker": "Décidé par",
+      "decision_note": "Motif de la décision",
       "decision_window_days": "Fenêtre de décision (jours)",
       "operating_systems": "Systèmes d'exploitation",
       "mail_min_severity": "E-mails à partir de cette sévérité",
@@ -1316,6 +1321,7 @@
       "classification_reviewer_name": "Auteur de la revue des classifications",
       "data_access_updated_at": "Accès aux données modifié le",
       "data_access_updated_by": "Accès aux données modifié par",
+      "publisher": "Éditeur",
       "product": "Produit",
       "copied_links": "Copié sur la nouvelle ligne",
       "from_lines": "Copié avec ses lignes chiffrées",
@@ -2062,6 +2068,9 @@
       "interface_shared_configs": "Configurations d'interface partagées",
       "interface_shared_legs": "Demi-interfaces",
       "interfaces": "Interfaces",
+      "inventory_installations": "Installations des inventaires",
+      "inventory_servers": "Serveurs des inventaires",
+      "inventory_software": "Logiciels des inventaires",
       "item_sequences": "Compteurs de références",
       "list_contexts": "Vues de liste enregistrées",
       "location_contacts": "Contacts de site",
@@ -2124,6 +2133,7 @@
       "scheduled_tasks": "Tâches planifiées",
       "search_index": "Index de recherche",
       "share": "Envoi de lien",
+      "software_inventory": "Inventaire logiciel",
       "spend_allocations": "Ventilations de ligne OPEX",
       "spend_amounts": "Montants de ligne OPEX",
       "spend_attachments": "Pièces jointes de ligne OPEX",
@@ -2293,6 +2303,17 @@
         "colocation": "Colocation",
         "public_cloud": "Cloud public",
         "private_cloud": "Cloud privé"
+      },
+      "inventoryDecider": {
+        "rule": "Les règles de reconnaissance",
+        "kad": "{{agent}}",
+        "person": "Une personne"
+      },
+      "inventoryState": {
+        "to_decide": "À décider",
+        "ready": "Prêt",
+        "set_aside": "Écarté",
+        "missing": "N’est plus vu"
       },
       "vulnerabilityState": {
         "to_review": "À traiter",

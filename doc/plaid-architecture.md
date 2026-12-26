@@ -189,6 +189,9 @@ The core read tools are:
 - `search_cve_names` (the products published on CVE.org, the catalog entries that match and
   the technology each one leads to, with the technologies' read right; `enabled: false` when
   the installation does not receive the list)
+- `get_software_inventory` (what the software inventories found on the servers, what waits for a
+  person and what Apply would write, with the right to administer the infrastructure; an
+  application the person cannot read is counted, never named)
 - `web_search`, when the feature and tenant setting are enabled
 
 Structured query and aggregate tools are authoritative for counts, filters, and

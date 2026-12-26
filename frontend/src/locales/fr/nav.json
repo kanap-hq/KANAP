@@ -68,6 +68,7 @@
       "incidents": "Incidents",
       "locations": "Sites",
       "assets": "Actifs",
+      "inventory": "Import de l’inventaire",
       "technologies": "Technologies",
       "endOfSupport": "Fins de support",
       "vulnerabilities": "Vulnérabilités",

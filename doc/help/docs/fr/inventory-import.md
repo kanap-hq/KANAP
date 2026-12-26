@@ -1,0 +1,165 @@
+# Import de l'inventaire
+
+L'import de l'inventaire apporte dans vos fiches les logiciels de vos serveurs, avec leurs versions exactes. Vos vulnérabilités sont alors comparées à ce qui tourne vraiment sur chaque serveur : une faille déjà corrigée sur un serveur n'y compte plus.
+
+Vous chargez ce qu'un inventaire a vu. Kadratis reconnaît seul la plupart des logiciels et vous interroge sur le reste. Chaque question vient une seule fois : votre réponse est gardée pour les prochains imports et les prochaines versions.
+
+Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Seule exception : **Retirer**, sur un objet Netbox.
+
+## Où le trouver
+
+- Chemin : **Cartographie > Import de l'inventaire**, dans le groupe **Infrastructure**, sous **Actifs**
+- Route : `/it/inventory`
+- Permission : `infrastructure:admin`, pour voir la page et pour tout ce qu'elle permet. Pour lier un logiciel à l'une de vos applications, il faut aussi `applications:member`.
+
+Une application que vous ne pouvez pas lire s'affiche « Une application que vous ne pouvez pas voir ». Une personne qui la voit s'occupe de cette ligne.
+
+## Les sources
+
+- **Fichier** : un fichier CSV ou Excel, exporté de n'importe quel outil d'inventaire ou rempli à la main. Il donne les serveurs et leurs logiciels.
+- **Netbox** : les équipements et les machines virtuelles d'un Netbox connecté. Voir [Netbox](#netbox) plus bas.
+
+Quand Netbox est connecté, un choix en haut de la page permet de passer de **Serveurs et logiciels** à **Netbox**. La ligne sous le titre donne la date de la dernière lecture, avec le nombre de serveurs et d'installations.
+
+## Charger un fichier
+
+1. Cliquez sur **Charger un fichier**.
+2. Cliquez sur **Télécharger le modèle** pour obtenir un fichier vide avec les bons titres de colonnes, puis remplissez-le.
+3. Déposez votre fichier dans la fenêtre. **Vérification préalable** le lit et dit ce qu'elle trouve, sans rien charger.
+4. Chargez-le. Les listes de la page se remplissent.
+
+Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte une erreur, rien n'est chargé et la fenêtre indique la ligne.
+
+### Colonnes
+
+Écrivez une ligne par logiciel et par serveur. Seule la colonne **Serveur** est obligatoire. Une ligne sans logiciel ajoute le serveur seul.
+
+| Colonne | Ce qu'il faut saisir |
+|--------|---------------|
+| **Serveur** | Le nom du serveur. |
+| **Identifiant du serveur** | Son identifiant dans votre outil d'inventaire. Il permet de reconnaître le serveur d'un fichier à l'autre, même après un changement de nom. |
+| **Nom complet (FQDN)** | Par exemple `srv-app-01.example.com`. Il permet de reconnaître le serveur quand il n'y a pas d'identifiant. |
+| **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
+| **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
+| **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. |
+| **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. |
+| **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. |
+| **Composant** | `système`, `intégrée` ou `mise à jour` pour une partie du système d'exploitation. Laissez la cellule vide pour un programme. |
+
+Les titres sont acceptés en anglais, en français, en allemand et en espagnol. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
+
+### Le fichier donne tous les serveurs
+
+Cochez **Le fichier donne tous les serveurs** quand le fichier couvre tout votre parc. Les serveurs qui n'y sont pas sont alors signalés comme absents. Laissez la case vide pour un fichier partiel : les serveurs qu'il ne mentionne pas restent tels quels.
+
+Dans les deux cas, les lignes d'un serveur donnent tous ses logiciels. Ce qu'un nouveau fichier ne donne plus pour ce serveur est signalé dans **Différences**.
+
+## Les listes
+
+### À décider
+
+**À décider** contient ce dont Kadratis n'est pas sûr. Les serveurs viennent en premier, puis les logiciels, les plus vulnérables d'abord. Chaque ligne montre ce que la source a vu, une proposition et la raison de la question, par exemple « Même nom, autre éditeur. » ou « Aucune fiche de ce nom. »
+
+Cliquez sur le nom d'une ligne pour voir ses serveurs, ses versions et les décisions déjà prises.
+
+### Prêt
+
+**Prêt** contient ce que le prochain **Appliquer** écrira : ce que Kadratis a reconnu avec certitude, et ce que vous avez accepté. Vous pouvez encore tout modifier.
+
+### En attente d'un serveur
+
+Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a reconnus sur des serveurs encore à décider. **Appliquer** n'écrit rien pour eux et ne les compte pas. Un lien mène aux serveurs à décider.
+
+### Écarté
+
+**Écarté** contient ce qui ne sera pas écrit, regroupé par raison. Cliquez sur un groupe pour l'ouvrir. Kadratis écarte de lui-même les composants du système, les applications livrées avec lui, les mises à jour, les bibliothèques, les paquets courants des distributions Linux et les postes de travail.
+
+### Différences
+
+**Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien. Ouvrez le serveur ou la technologie depuis la ligne, et corrigez la fiche si l'inventaire a raison.
+
+| Différence | Ce que cela signifie |
+|------------|---------------|
+| **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version. |
+| **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation. |
+| **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel sur le serveur. La date dit depuis quand. |
+| **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
+| **Système supprimé par une personne** | De même, pour le système d'exploitation. |
+| **Serveur qui n'est plus lu** | Un fichier qui donne tous les serveurs ne mentionne plus celui-ci. |
+| **Aucun déploiement pour ce serveur** | Le logiciel est l'une de vos applications, et elle n'a pas de déploiement dans l'environnement du serveur. |
+| **Plusieurs déploiements possibles** | L'application a plusieurs déploiements dans cet environnement. Choisissez-en un sur l'application. |
+
+## Décider
+
+| Geste | Touche | Ce qu'il fait |
+|---------|-----|--------------|
+| **Accepter** | `A` | Prend la proposition affichée. |
+| **Choisir autre chose** | `C` | Ouvre les autres propositions et une recherche dans vos technologies, vos applications, le catalogue et les noms de CVE.org. Vous pouvez aussi créer une technologie. |
+| **Écarter** | `E` | Laisse la ligne de côté, maintenant et aux prochains imports. |
+| **Annuler** | `Z` | Revient sur la dernière décision, puis sur la précédente. |
+| **Reprendre** | | Annule une décision dans **Prêt** ou **Écarté**. La ligne revient à ce que Kadratis avait trouvé. Sur une ligne écartée par Kadratis, vous choisissez ce que c'est. |
+
+Les flèches haut et bas passent d'une ligne à l'autre. Cochez plusieurs lignes pour les accepter, les écarter ou les lier ensemble à une même technologie.
+
+Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la page et revenir plus tard. **Annuler** fonctionne tant que vous n'avez pas appliqué, chargé un fichier ou quitté la page. Ensuite, utilisez **Reprendre**.
+
+### Serveurs
+
+Kadratis cherche chaque serveur parmi vos actifs par son numéro de série, puis son nom complet, puis son nom. S'il en trouve un sans contradiction, le serveur est prêt. En cas de doute, par exemple un autre numéro de série ou une fiche retirée, il vous pose la question.
+
+Un serveur n'est créé que si vous le demandez. Acceptez un serveur qui n'a pas de fiche, puis donnez son type, son environnement et son site. Si vous en acceptez plusieurs, la réponse vaut pour tous.
+
+### Postes de travail
+
+Les postes de travail ne sont pas importés. Seuls sont lus ceux qui ont déjà une fiche dans vos actifs. Les autres sont dans **Écarté**, groupe **Postes de travail**.
+
+## La colonne Vulnérabilités
+
+La colonne **Vulnérabilités** vous aide à commencer par le plus important. Elle compte les vulnérabilités publiées pour le produit, toutes versions confondues, et dit combien sont connues comme exploitées. Après **Appliquer**, la page [Vulnérabilités](vulnerabilities.md) compare la version exacte de chaque serveur et garde celles qui le concernent.
+
+- **À confirmer** : le logiciel est un paquet d'une distribution Linux. La distribution ajoute des correctifs à ses paquets sans changer le numéro de l'éditeur, donc la version seule ne suffit pas à trancher.
+- **Non comptées** : il n'y a pas encore de produit pour lequel les compter.
+
+La colonne s'affiche quand votre espace de travail suit la liste CVE.org.
+
+Ce qu'un inventaire apporte pour la première fois n'envoie aucun e-mail. Une vulnérabilité publiée plus tard est annoncée comme d'habitude.
+
+## Appliquer
+
+1. Cliquez sur **Appliquer**. La fenêtre **Ce qui va changer** liste les serveurs, les technologies, les versions et les liens à écrire, avec leurs noms. Rien n'est encore écrit.
+2. Cliquez sur **Appliquer** dans la fenêtre pour les écrire.
+3. Le **Bilan de l'import** dit ce qui a été écrit.
+
+Si l'inventaire a changé pendant votre lecture, rien n'est écrit : la fenêtre montre la nouvelle liste et vous confirmez de nouveau.
+
+Ce qui attend encore une décision est laissé pour la fois suivante. Vous pouvez appliquer aussi souvent que vous le voulez.
+
+### Lignes refusées
+
+Une fiche peut refuser un changement, par exemple parce que son site a été supprimé ou que son nom est déjà pris. Le reste est écrit quand même. Le bilan nomme chaque ligne refusée avec la raison, et la ligne revient dans **À décider**. Un système d'exploitation refusé est essayé de nouveau au prochain **Appliquer**.
+
+### Bilans
+
+**Bilans** garde l'historique des fichiers chargés et des changements appliqués, avec la date et la personne.
+
+## L'import suivant
+
+Chargez un nouveau fichier quand vous voulez des versions à jour. Seul ce qui est nouveau demande votre attention.
+
+- **Logiciels mis à jour** : ils passent dans **Prêt**, et **Appliquer** écrit la nouvelle version sur le serveur.
+- **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. Vous décidez de le retirer ou non.
+- **Liens saisis par une personne** : un import ne les modifie jamais. Si la version diffère, elle apparaît dans **Différences**.
+- **Technologies que vous avez retirées d'un serveur** : elles ne reviennent pas sur ce serveur.
+- **Ce que vous avez écarté** : cela reste écarté.
+
+## Netbox
+
+La vue **Netbox** contient les équipements et les machines virtuelles de votre Netbox. Elle fonctionne de la même façon, à quelques différences près :
+
+- **Lié** remplace **Différences** : la liste donne les objets déjà rattachés à un actif.
+- **Relire Netbox** rafraîchit les listes. **Correspondances** ouvre les paramètres qui disent quels rôles et quels sites sont importés.
+- Vos décisions sont gardées dans l'onglet ouvert du navigateur jusqu'à ce que vous appliquiez. Fermer l'onglet les perd.
+- **Retirer** passe en retiré un actif qui n'est plus dans Netbox. Une confirmation vous est demandée, puis c'est écrit tout de suite, sans attendre **Appliquer**.
+- Quand la synchronisation automatique est activée, l'exécution horaire applique ce qui ne pose aucune question. Ce qui demande une décision vous attend ici.
+
+Les règles de rapprochement et les champs que Netbox renseigne sont décrits dans [Synchronisation Netbox](netbox.md).

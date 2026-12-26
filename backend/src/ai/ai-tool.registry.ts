@@ -10,6 +10,8 @@ import { PRODUCT_NAME } from '../config/product';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import { InventoryApplyService } from '../inventory/inventory-apply.service';
+import { InventoryListsService } from '../inventory/inventory-lists.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { VulnerabilityUpdatesService } from '../vulnerabilities/vulnerability-updates.service';
@@ -18,6 +20,7 @@ import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
 import { simulateRoadmap } from './ai-roadmap-simulation';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
+import { readsSoftwareInventory, SOFTWARE_INVENTORY_DESCRIPTION, softwareInventoryAnswer, SoftwareInventoryInput } from './ai-software-inventory';
 import { roadmapHistoryAnswer } from './ai-roadmap-history';
 import { VULNERABILITY_UPDATES_DESCRIPTION, VulnerabilityUpdatesInputSchema, vulnerabilityUpdatesAnswer } from './ai-vulnerability-updates';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
@@ -458,6 +461,8 @@ export class AiToolRegistry {
     @Optional() private readonly importMapping?: AiImportMappingService,
     @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
     @Optional() private readonly cveNames?: CveNamesService,
+    @Optional() private readonly inventoryLists?: InventoryListsService,
+    @Optional() private readonly inventoryApply?: InventoryApplyService,
     @Optional() private readonly vulnerabilityUpdates?: VulnerabilityUpdatesService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
@@ -887,6 +892,19 @@ export class AiToolRegistry {
         },
       ],
       [
+        'get_software_inventory',
+        {
+          name: 'get_software_inventory',
+          category: 'inspection',
+          description: SOFTWARE_INVENTORY_DESCRIPTION,
+          inputSchema: SoftwareInventoryInput,
+          inputSummary: fieldDescriptions(SoftwareInventoryInput),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => softwareInventoryAnswer({ lists: this.inventoryLists!, applying: this.inventoryApply! }, this.policy, context, input),
+        },
+      ],
+      [
         'get_vulnerability_updates',
         {
           name: 'get_vulnerability_updates',
@@ -1159,6 +1177,8 @@ export class AiToolRegistry {
         return true;
       case 'search_cve_names':
         return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
+      case 'get_software_inventory':
+        return !!this.inventoryLists && !!this.inventoryApply && await readsSoftwareInventory(this.policy, context);
       case 'get_vulnerability_updates':
         return !!this.vulnerabilityUpdates && avail.readableEntityTypes.includes('vulnerabilities');
       case 'prepare_mutation_plan':
