@@ -537,3 +537,14 @@ export function turnsOffRenewalOfRenewedContract(before: ContractTermsInput, aft
   if (endOfValidityYmd(after.disabled_at) !== null) return false;
   return computeContractTerms({ ...after, auto_renewal: true }, todayYmd).term_index > 0;
 }
+
+/**
+ * The last day of a contract that has already ended by itself: no tacit renewal, no end of validity,
+ * its one term passed. Null otherwise. Disabled without a date, such a contract gets this day as its
+ * end of validity: a later one would read as a contract renewed up to that day.
+ */
+export function passedTermEnd(input: ContractTermsInput, todayYmd: string): string | null {
+  if (input.auto_renewal || wholeMonths(input.duration_months) === 0 || endOfValidityYmd(input.disabled_at) !== null) return null;
+  const { current_term_end: end } = computeContractTerms(input, todayYmd);
+  return end < todayYmd ? end : null;
+}

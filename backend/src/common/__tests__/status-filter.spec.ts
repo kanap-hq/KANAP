@@ -135,6 +135,11 @@ async function testDisabledWithoutADate() {
   // A date given wins; enabled clears the date.
   assert.deepEqual(resolveLifecycleState({ currentDisabledAt: past, nextStatus: 'disabled', nextDisabledAt: future, nowFactory }), { status: StatusState.ENABLED, disabled_at: future });
   assert.deepEqual(resolveLifecycleState({ currentDisabledAt: future, nextStatus: 'enabled', nowFactory }), { status: StatusState.ENABLED, disabled_at: null });
+  // A creation page sends its empty date as null: the status decides. On a stored record null clears the date.
+  assert.deepEqual(resolveLifecycleState({ nextStatus: 'disabled', nextDisabledAt: null, nowFactory }), { status: StatusState.DISABLED, disabled_at: now });
+  assert.deepEqual(resolveLifecycleState({ nextStatus: 'enabled', nextDisabledAt: null, nowFactory }), { status: StatusState.ENABLED, disabled_at: null });
+  assert.deepEqual(resolveLifecycleState({ nextStatus: 'disabled', nextDisabledAt: future, nowFactory }), { status: StatusState.ENABLED, disabled_at: future });
+  assert.deepEqual(resolveLifecycleState({ currentDisabledAt: null, nextStatus: 'disabled', nextDisabledAt: null, nowFactory }), { status: StatusState.ENABLED, disabled_at: null });
 }
 
 async function testExcludeMode() {

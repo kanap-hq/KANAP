@@ -6,6 +6,7 @@ import {
   NetboxCatalogs,
   NetboxMapping,
   NetboxSubLocationTarget,
+  replacePrimaryIpAddress,
 } from './netbox-mapper';
 import { NetboxNotice, netboxNotice } from './netbox-notice';
 import {
@@ -394,11 +395,6 @@ function isRename(currentName: string, netboxName: string): boolean {
   return shorten(current) !== shorten(next);
 }
 
-function firstIp(asset: ExistingAsset): string | null {
-  const entries = Array.isArray(asset.ip_addresses) ? asset.ip_addresses : [];
-  return entries.length > 0 ? entries[0].ip : null;
-}
-
 function sameSubLocationName(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
@@ -523,7 +519,10 @@ export function diffNetboxMapping(
   if (mapped.ip_addresses && mapped.ip_addresses.length > 0) {
     const wanted = mapped.ip_addresses[0].ip;
     const held = (asset.ip_addresses ?? []).some((entry) => entry.ip === wanted);
-    add('primary_ip', !held, firstIp(asset), wanted);
+    // The "before" is the address the new one replaces: the first one of its
+    // type, which may not be the first address on the asset.
+    const replaced = replacePrimaryIpAddress(asset.ip_addresses, mapped.ip_addresses[0]).replaced;
+    add('primary_ip', !held, replaced?.ip ?? null, wanted);
   }
 
   for (const [field, value] of Object.entries({

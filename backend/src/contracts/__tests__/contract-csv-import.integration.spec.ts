@@ -274,8 +274,74 @@ async function testNamesBeyondCaseAndAccents() {
   });
 }
 
+// An export imported again as it is changes nothing, whatever the contract holds: a disabled cost
+// center, company, supplier or owner, and two cost centers of one name, written by their code. The
+// center a contract has is always accepted; a disabled one is refused to another contract.
+async function testExportImportedAgainIsUnchanged() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'contract-csv-again');
+    const { companyId } = await seedCompany(runner, tenantId, 'Fromage Co');
+    const { companyId: closedCompany } = await seedCompany(runner, tenantId, 'Closed Co');
+    const [supplier] = await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Dell') RETURNING id`, [tenantId]);
+    const [closedSupplier] = await runner.query(`INSERT INTO suppliers (tenant_id, name, status, disabled_at) VALUES ($1, 'Old Dell', 'disabled', '2020-01-01') RETURNING id`, [tenantId]);
+    const ownerId = await seedUser(runner, tenantId, `gone-${tenantId.slice(0, 8)}@fromage.co`, 'disabled');
+    const center = async (code: string, name: string, disabled = false): Promise<string> => (await runner.query(
+      `INSERT INTO cost_centers (tenant_id, code, name, kind, company_id, status, disabled_at) VALUES ($1, $2, $3, 'cost_center', $4, $5, $6) RETURNING id`,
+      [tenantId, code, name, companyId, disabled ? 'disabled' : 'enabled', disabled ? '2020-01-01' : null],
+    ))[0].id;
+    const [ops, closed, hq1, hq2, hq3] = [await center('OPS', 'Operations'), await center('OLD', 'Old center', true),
+      await center('HQ1', 'Head office'), await center('HQ2', 'Head office'), await center('HQ3', 'Head Office', true)];
+    await runner.query(`UPDATE companies SET status = 'disabled', disabled_at = '2020-01-01' WHERE id = $1`, [closedCompany]);
+    const common = { tenant_id: tenantId, company_id: companyId, supplier_id: supplier.id, start_date: '2024-01-15', duration_months: 36, auto_renewal: true };
+    const ids: Record<string, string> = {};
+    for (const [index, [name, values]] of Object.entries({
+      'In operations': { cost_center_id: ops },
+      'In a closed center': { cost_center_id: closed },
+      'In the first office': { cost_center_id: hq1 },
+      'In the second office': { cost_center_id: hq2 },
+      'In the closed office': { cost_center_id: hq3 },
+      'All closed': { company_id: closedCompany, supplier_id: closedSupplier.id, owner_user_id: ownerId, status: 'disabled', disabled_at: '2025-03-01T12:00:00Z' },
+    }).entries()) ids[name] = await seedContract(runner, { ...common, item_number: index + 1, name, ...values });
+    const svc = contracts();
+    const opts = { manager: runner.manager };
+    const access = { isAdmin: true };
+    const importCsv = async (content: string, dryRun: boolean): Promise<any> =>
+      svc.importCsv({ file: { buffer: Buffer.from(content, 'utf8') } as Express.Multer.File, dryRun, access, mode: 'enrich' }, opts);
+
+    const { content } = await svc.exportCsv('data', opts);
+    for (const text of [content, content.replace(/^(\uFEFF?)?CTR-\d+/gm, '')]) {
+      for (const dryRun of [true, false]) {
+        const result = await importCsv(text, dryRun);
+        assert.equal(result.ok, true, JSON.stringify(result.errors));
+        assert.deepEqual([result.inserted, result.updated, result.unchanged], [0, 0, 6], 'with and without the references, all unchanged');
+      }
+    }
+    const cells = new Map(content.trim().split(/\r?\n/).slice(1).map((line) => [line.split(',')[1], line.split(',')[4]]));
+    assert.deepEqual(
+      ['In operations', 'In a closed center', 'In the first office', 'In the second office', 'In the closed office'].map((name) => cells.get(name)),
+      ['Operations', 'Old center', 'HQ1', 'HQ2', 'HQ3'],
+      'the name, or the code when several centers have it',
+    );
+
+    // Another column changed: the row loads, its disabled center kept.
+    const renoticed = await importCsv('reference,cost_center,notice_period_months\nCTR-2,Old center,6\n', false);
+    assert.equal(renoticed.ok, true, JSON.stringify(renoticed.errors));
+    assert.equal(renoticed.updated, 1);
+    // Another contract may not take it; an enabled one is found by its code.
+    const refused = await importCsv('reference,cost_center\nCTR-1,Old center\nCTR-3,OLD\nCTR-4,Head office\nCTR-5,Head office\n', true);
+    assert.deepEqual(refused.errors.map((error: any) => [error.row, error.code]), [
+      [2, 'CSV_REFERENCE_DISABLED'], [3, 'CSV_REFERENCE_DISABLED'], [5, 'CSV_NAME_AMBIGUOUS_AMONG'],
+    ]);
+    const moved = await importCsv('reference,cost_center\nCTR-1,hq2\n', false);
+    assert.equal(moved.ok, true, JSON.stringify(moved.errors));
+    const stored = await runner.query(`SELECT id, cost_center_id, notice_period_months AS notice FROM contracts WHERE id = ANY($1) ORDER BY item_number`, [[ids['In operations'], ids['In a closed center']]]);
+    assert.deepEqual(stored.map((row: any) => [row.cost_center_id, row.notice]), [[hq2, 1], [closed, 6]]);
+  });
+}
+
 void runSpecs('contract-csv-import.integration.spec', [
   ['testIdenticalRowsUnchanged', testIdenticalRowsUnchanged],
+  ['testExportImportedAgainIsUnchanged', testExportImportedAgainIsUnchanged],
   ['testChangedOwnerIsUpdate', testChangedOwnerIsUpdate],
   ['testEveryErrorOfARowIsReportedAndNothingIsWritten', testEveryErrorOfARowIsReportedAndNothingIsWritten],
   ['testNamesBeyondCaseAndAccents', testNamesBeyondCaseAndAccents],

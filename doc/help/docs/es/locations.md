@@ -36,7 +36,7 @@ La lista le ofrece una vista general con búsqueda de cada ubicación registrada
 
 **Filtrado**:
 - Búsqueda rápida: Búsqueda de texto libre en todas las filas
-- Filtros de columna: Filtros de texto en Referencia, Nombre y Ciudad; filtro de conjunto en Tipo de alojamiento
+- Filtros de columna: Filtros de texto en Referencia, Nombre y Ciudad; listas de valores para marcar en Tipo de alojamiento, Proveedor / Empresa y País
 
 **Acciones**:
 - **Añadir ubicación**: Crear una nueva ubicación (requiere `locations:member`)

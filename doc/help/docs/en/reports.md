@@ -128,7 +128,7 @@ View cost allocations across all companies with summary KPIs and intercompany fl
 
 **Overall total card**: The grand total for the selected metric and year, plus counts of companies, detailed lines, and KPI coverage.
 
-**Company totals table** (when enabled):
+**Company totals table** (when enabled): every company that is charged or that pays. A company that only pays shows an amount of 0 and a negative net. The KPI table and its totals keep the companies that are charged.
 
 - Company name
 - Amount for the selected metric

@@ -128,7 +128,7 @@ Consultez les ventilations de coûts à travers toutes les sociétés avec des K
 
 **Carte du total global** : Le total général pour la métrique et l'année sélectionnées, plus les nombres de sociétés, lignes détaillées et couverture KPI.
 
-**Tableau des totaux par société** (lorsque activé) :
+**Tableau des totaux par société** (lorsque activé) : toute société qui consomme ou qui paie. Une société qui paie sans consommer affiche un montant de 0 et un net négatif. Le tableau des KPI et ses totaux gardent les sociétés qui consomment.
 
 - Nom de la société
 - Montant pour la métrique sélectionnée

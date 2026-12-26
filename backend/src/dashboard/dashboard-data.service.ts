@@ -164,7 +164,7 @@ export class DashboardDataService {
         FROM portfolio_project_milestones
         WHERE project_id = lp.id
           AND tenant_id = app_current_tenant()
-          AND status NOT IN ('completed', 'cancelled')
+          AND status = 'pending'
         ORDER BY target_date ASC NULLS LAST
         LIMIT 1
       ) m ON true
@@ -477,7 +477,6 @@ export class DashboardDataService {
       LEFT JOIN users u ON u.id = a.author_id AND u.tenant_id = p.tenant_id
       WHERE a.project_id IS NOT NULL
         AND a.tenant_id = app_current_tenant()
-        AND a.type = 'change'
         AND a.changed_fields ? 'status'
         AND a.created_at >= NOW() - ($1 || ' days')::interval
         ${scopeSql}

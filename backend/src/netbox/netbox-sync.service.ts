@@ -34,6 +34,7 @@ import {
   managedFieldsOf,
   mapNetboxObject,
   matchCatalogOption,
+  replacePrimaryIpAddress,
   suggestClusterAsset,
   suggestOperatingSystem,
 } from './netbox-mapper';
@@ -1465,7 +1466,7 @@ export class NetboxSyncService {
           assetId = created.id;
           action = 'create';
         } else if (row.action === 'update') {
-          const patch = this.updateBody(write.asset, row);
+          const patch = await this.updateBody(write.asset, row, manager, tenantId, assetId);
           if (subLocationId) patch.sub_location_id = subLocationId;
           await this.skipOperatingSystemOfCluster(manager, tenantId, assetId, patch, warnings);
           if (Object.keys(patch).length > 0) {
@@ -1752,7 +1753,13 @@ export class NetboxSyncService {
   }
 
   /** Patch for an existing asset: only the fields the plan reported as different. */
-  private updateBody(mapped: MappedAssetFields, row: NetboxPlanRow): Record<string, unknown> {
+  private async updateBody(
+    mapped: MappedAssetFields,
+    row: NetboxPlanRow,
+    manager: EntityManager,
+    tenantId: string,
+    assetId: string,
+  ): Promise<Record<string, unknown>> {
     const patch: Record<string, unknown> = {};
     for (const diff of row.diffs) {
       const field = ASSET_FIELD_BY_DIFF_KEY[diff.field];
@@ -1760,6 +1767,21 @@ export class NetboxSyncService {
       const value = mapped[field];
       if (value == null) continue;
       patch[field] = value;
+    }
+    if (patch.ip_addresses && Array.isArray(mapped.ip_addresses) && mapped.ip_addresses.length > 0) {
+      // The addresses are read again here, inside the write transaction, not
+      // taken from the plan: an address typed by hand between the plan and
+      // this write must survive. The asset service re-reads the same row for
+      // its held values, so a retired type or subnet on a kept address still
+      // validates.
+      const [current]: Array<{ ip_addresses: unknown }> = await manager.query(
+        `SELECT ip_addresses FROM assets WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, assetId],
+      );
+      patch.ip_addresses = replacePrimaryIpAddress(
+        Array.isArray(current?.ip_addresses) ? current.ip_addresses : null,
+        mapped.ip_addresses[0],
+      ).addresses;
     }
     // Changing the domain without sending a host name can leave the asset
     // without one, which the asset service refuses.

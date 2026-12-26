@@ -9,7 +9,7 @@ import { SupplierContactsContext, SupplierContactsService } from '../suppliers/s
 import { parseExportPagination, parsePagination } from '../common/pagination';
 import { orderListQuery } from '../common/list-sort';
 
-const CONTACT_TEXT_SORTS = new Set(['last_name', 'first_name', 'email', 'country', 'supplier_name']);
+const CONTACT_TEXT_SORTS = new Set(['last_name', 'first_name', 'email', 'job_title', 'phone', 'mobile', 'country', 'supplier_name']);
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import {
   formatCsvBoolean,
@@ -126,7 +126,7 @@ function applyContactSearch(qb: SelectQueryBuilder<ExternalContact>, q: string |
 
 /** The sorts of the contact list (the reference column sorts by number). */
 const CONTACT_SORT_FIELDS = [
-  'item_number', 'last_name', 'first_name', 'email', 'country', 'active', 'created_at', 'updated_at', 'supplier_name',
+  'item_number', 'last_name', 'first_name', 'email', 'job_title', 'phone', 'mobile', 'country', 'active', 'created_at', 'updated_at', 'supplier_name',
 ];
 
 /** The request's tenant: every statement filters on it. */
@@ -301,7 +301,8 @@ export class ContactsService {
   private async orderList(qb: SelectQueryBuilder<ExternalContact>, allowed: string[], sort: { field: string; direction: string }) {
     const field = allowed.includes(sort.field) ? sort.field : 'created_at';
     const expr = field === 'supplier_name' ? 's.name' : `c.${field}`;
-    await orderListQuery(qb, expr, sort.direction, { text: CONTACT_TEXT_SORTS.has(field), idExpr: 'c.id' });
+    // The contacts without a value come last, whichever way the list is sorted.
+    await orderListQuery(qb, expr, sort.direction, { text: CONTACT_TEXT_SORTS.has(field), idExpr: 'c.id', nulls: 'NULLS LAST' });
   }
 
   async listIds(query: any, opts: TenantOpts): Promise<{ ids: string[]; total: number }> {
