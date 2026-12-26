@@ -801,7 +801,27 @@
           "staleEpss_one": "EPSS no se ha leído desde hace {{count}} día",
           "staleEpss_other": "EPSS no se ha leído desde hace {{count}} días",
           "staleEuvd_one": "EUVD no se ha leído desde hace {{count}} día",
-          "staleEuvd_other": "EUVD no se ha leído desde hace {{count}} días"
+          "staleEuvd_other": "EUVD no se ha leído desde hace {{count}} días",
+          "ubuntu": "Ubuntu",
+          "failingUbuntu": "La última lectura de los avisos de Ubuntu falló",
+          "staleUbuntu_one": "Los avisos de Ubuntu no se han leído desde hace {{count}} día",
+          "staleUbuntu_other": "Los avisos de Ubuntu no se han leído desde hace {{count}} días",
+          "debian": "Debian",
+          "failingDebian": "La última lectura de los avisos de Debian falló",
+          "staleDebian_one": "Los avisos de Debian no se han leído desde hace {{count}} día",
+          "staleDebian_other": "Los avisos de Debian no se han leído desde hace {{count}} días",
+          "redhat": "Red Hat",
+          "failingRedHat": "La última lectura de los avisos de Red Hat falló",
+          "staleRedHat_one": "Los avisos de Red Hat no se han leído desde hace {{count}} día",
+          "staleRedHat_other": "Los avisos de Red Hat no se han leído desde hace {{count}} días",
+          "almalinux": "AlmaLinux",
+          "failingAlmaLinux": "La última lectura de los avisos de AlmaLinux falló",
+          "staleAlmaLinux_one": "Los avisos de AlmaLinux no se han leído desde hace {{count}} día",
+          "staleAlmaLinux_other": "Los avisos de AlmaLinux no se han leído desde hace {{count}} días",
+          "alpine": "Alpine",
+          "failingAlpine": "La última lectura de los avisos de Alpine falló",
+          "staleAlpine_one": "Los avisos de Alpine no se han leído desde hace {{count}} día",
+          "staleAlpine_other": "Los avisos de Alpine no se han leído desde hace {{count}} días"
         }
       },
       "reach": {
@@ -876,6 +896,7 @@
         "total_one": "Total: {{count, count}} actualización ({{closed, count}} de {{cves, count}} CVE corregidas)",
         "total_other": "Total: {{count, count}} actualizaciones ({{closed, count}} de {{cves, count}} CVE corregidas)",
         "columns": {
+          "subject": "Tecnología o paquete",
           "installed": "Instalada",
           "target": "Actualizar a",
           "supportEnd": "Fin de soporte",
@@ -886,7 +907,8 @@
         },
         "reasons": {
           "no_fix": "Sin corrección indicada",
-          "version_unknown": "Versión sin registrar"
+          "version_unknown": "Versión sin registrar",
+          "reserved": "Corregida solo con Ubuntu Pro"
         },
         "otherVersion": "Otra versión: las fuentes no indican ninguna corrección en {{version}}",
         "targetHint": "Las vulnerabilidades conocidas solo en la nueva versión no se cuentan.",
@@ -918,6 +940,109 @@
           "left": "Siguen abiertas ({{count, count}})",
           "firstOnly": "Las {{shown, count}} primeras de {{count, count}}, primero las explotadas y luego las más graves.",
           "failed": "No se pudo cargar la actualización. Inténtelo de nuevo."
+        }
+      },
+      "packages": {
+        "title": "Paquetes Linux",
+        "toUpdate": "Paquetes Linux por actualizar",
+        "more_one": "{{count, count}} paquete más",
+        "more_other": "{{count, count}} paquetes más",
+        "columns": {
+          "package": "Paquete",
+          "severe": "Crít. o alta",
+          "toConfirm": "Por confirmar",
+          "carriers": "Servidores y contenedores"
+        },
+        "servers_one": "{{count, count}} servidor",
+        "servers_other": "{{count, count}} servidores",
+        "containers_one": "{{count, count}} contenedor",
+        "containers_other": "{{count, count}} contenedores",
+        "inContainers_one": "En {{count, count}} contenedor",
+        "inContainers_other": "En {{count, count}} contenedores",
+        "installed": "{{release}}, instalado como {{packages}}",
+        "outcome": {
+          "closed": "actualizar a {{version}}",
+          "restart": "reiniciar, la versión {{version}} o una posterior está instalada",
+          "to_confirm": "por confirmar, actualizar a {{version}}",
+          "reserved": "corregida solo con Ubuntu Pro, en {{version}}"
+        },
+        "restart": "Reiniciar",
+        "restartHint": "El kernel {{version}}, o uno posterior, está instalado: reinicie para usarlo.",
+        "reserved_one": "{{count, count}} vulnerabilidad corregida solo para los suscriptores de Ubuntu Pro",
+        "reserved_other": "{{count, count}} vulnerabilidades corregidas solo para los suscriptores de Ubuntu Pro",
+        "reservedIn_one": "{{count, count}} vulnerabilidad corregida solo para los suscriptores de Ubuntu Pro, en {{version}}",
+        "reservedIn_other": "{{count, count}} vulnerabilidades corregidas solo para los suscriptores de Ubuntu Pro, en {{version}}",
+        "reservedList": "Corregidas solo con Ubuntu Pro ({{count, count}})",
+        "inUpdates_one": "{{count, count}} vulnerabilidad más en paquetes Linux, agrupada por paquete por actualizar",
+        "inUpdates_other": "{{count, count}} vulnerabilidades más en paquetes Linux, agrupadas por paquete por actualizar",
+        "seeUpdates": "Ver las actualizaciones",
+        "noneElse": "Ninguna vulnerabilidad por revisar en una tecnología.",
+        "notExamined_one": "Los paquetes de {{count, count}} servidor no se examinan: su ficha indica el motivo.",
+        "notExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: la ficha de cada uno indica el motivo.",
+        "containersNotExamined_one": "Los paquetes de {{count, count}} contenedor no se examinan: la ficha de su aplicación indica el motivo.",
+        "containersNotExamined_other": "Los paquetes de {{count, count}} contenedores no se examinan: la ficha de cada aplicación indica el motivo.",
+        "serversNotExamined_one": "Los paquetes de {{count, count}} servidor no se examinan: {{names}}",
+        "serversNotExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: {{names}}",
+        "container": {
+          "title": "Contenedores",
+          "hint": "Una imagen de contenedor, a partir de la lista de sus componentes en formato CycloneDX (JSON), tal como la exportan Syft o Trivy. Se examinan los paquetes de su distribución Linux y se cuentan los demás componentes. Un archivo más reciente de la misma imagen sustituye al anterior. La lista permanece en esta instalación.",
+          "add": "Añadir un archivo CycloneDX",
+          "adding": "Añadiendo…",
+          "empty": "Aún no hay contenedores: añada el archivo CycloneDX de una imagen para examinar sus paquetes.",
+          "failed": "No se pudo guardar el archivo. Inténtelo de nuevo.",
+          "remove": "Eliminar {{name}}",
+          "confirmRemove": "¿Eliminar el contenedor {{name}} y lo que se encontró en él?",
+          "columns": {
+            "container": "Contenedor",
+            "examined": "Paquetes",
+            "added": "Añadido"
+          },
+          "waiting": "Paquetes en curso de examen.",
+          "others": "Sin examinar: {{list}}",
+          "otherKind": "otros componentes"
+        },
+        "source": {
+          "ubuntu": "Fuente: avisos de seguridad de Ubuntu, Canonical (CC BY-SA 4.0)",
+          "debian": "Fuente: seguimiento de seguridad de Debian, a través de OSV.dev (CC BY 4.0)",
+          "redhat": "Fuente: avisos de seguridad de Red Hat, a través de OSV.dev (CC BY 4.0)",
+          "almalinux": "Fuente: erratas de AlmaLinux (MIT)",
+          "alpine": "Fuente: seguimiento de seguridad de Alpine, a través de OSV.dev (CC BY-SA 4.0)"
+        },
+        "doubt": {
+          "module": "La distribución publica este software en varios módulos, y el inventario no indica cuál está instalado.",
+          "extended_support": "La corrección está publicada para las versiones con soporte extendido de Red Hat.",
+          "epoch": "La numeración de este paquete ha cambiado, y el inventario no indica cuál sigue su versión.",
+          "several_fixes": "La distribución ha publicado varias correcciones, y la versión instalada está entre ellas.",
+          "later_versions": "La distribución menciona esta vulnerabilidad solo para versiones posteriores: no se indica si la instalada la tiene.",
+          "version_unknown": "La distribución nunca ha incluido en sus listas la versión instalada.",
+          "source_version": "La versión instalada no indica a partir de qué versión del código fuente se compiló.",
+          "kernel_unknown": "El inventario no indica qué kernel está en ejecución: se examina el más reciente de los instalados."
+        },
+        "check": {
+          "examined_one": "{{count, count}} paquete examinado",
+          "examined_other": "{{count, count}} paquetes examinados",
+          "unrecognised_one": "{{count, count}} no reconocido",
+          "unrecognised_other": "{{count, count}} no reconocidos",
+          "unrecognisedHint": "Estos paquetes no son de la distribución, así que no se examinan: {{names}}",
+          "moreNames_one": "y {{count, count}} más",
+          "moreNames_other": "y {{count, count}} más",
+          "unfixed_one": "{{count, count}} vulnerabilidad conocida sin corrección publicada, o aún sin evaluar",
+          "unfixed_other": "{{count, count}} vulnerabilidades conocidas sin corrección publicada, o aún sin evaluar",
+          "unfixedKernel_one": "{{count, count}} vulnerabilidad conocida sin corrección publicada, o aún sin evaluar, en el kernel",
+          "unfixedKernel_other": "{{count, count}} vulnerabilidades conocidas sin corrección publicada, o aún sin evaluar, de ellas {{kernel, count}} en el kernel",
+          "fixedOnly": "esta distribución solo publica las vulnerabilidades corregidas",
+          "partial": "Paquetes sin examinar: el inventario solo incluye una parte de los paquetes de este servidor.",
+          "partial_container": "Paquetes sin examinar: el archivo solo incluye una parte de los paquetes de esta imagen.",
+          "no_system": "Paquetes sin examinar: el archivo no indica ninguna distribución Linux.",
+          "not_examined": "Paquetes sin examinar: los avisos de {{release}} no se leen en esta versión.",
+          "not_read": "Paquetes aún sin examinar: los avisos de {{release}} están por leer.",
+          "kernelMissing": {
+            "foreign": "Kernel sin examinar: no es uno de los de la distribución.",
+            "not_listed": "Kernel {{name}} sin examinar: el inventario no incluye su paquete.",
+            "not_read": "Kernel {{name}} aún sin examinar: sus avisos están por leer.",
+            "not_published": "Kernel sin examinar: esta distribución no publica casi nada sobre su kernel."
+          },
+          "kernelUnknown": "El inventario no indica qué kernel está en ejecución: se examina el más reciente de los instalados ({{version}})."
         }
       }
     },
@@ -1212,7 +1337,9 @@
         "refusedSystem": "{{name}}, sistema operativo: {{message}} La próxima vez que aplique se intentará de nuevo.",
         "refusedAgain": "Los servidores y el software vuelven a «Por decidir», con el motivo.",
         "waiting_one": "{{count, count}} instalación espera un servidor o un software aún por decidir.",
-        "waiting_other": "{{count, count}} instalaciones esperan un servidor o un software aún por decidir."
+        "waiting_other": "{{count, count}} instalaciones esperan un servidor o un software aún por decidir.",
+        "completed_one": "ficha completada",
+        "completed_other": "fichas completadas"
       },
       "reports": {
         "title": "Informes",
@@ -1267,8 +1394,14 @@
           "operating_system_removed": "Sistema eliminado por una persona",
           "server_missing": "Servidor que ya no se lee",
           "no_deployment": "Ningún despliegue para este servidor",
-          "several_deployments": "Varios despliegues posibles"
-        }
+          "several_deployments": "Varios despliegues posibles",
+          "operating_system_netbox": "Netbox indica otro sistema operativo",
+          "name_differs": "Otro nombre",
+          "serial_number_differs": "Otro número de serie",
+          "address_differs": "Otra dirección IP",
+          "rack_differs": "Otro rack"
+        },
+        "stillInNetbox": "Sigue en Netbox"
       },
       "detail": {
         "installations": "Servidores",
@@ -1295,6 +1428,41 @@
           "set_aside": "Descartado",
           "missing": "Ausente"
         }
+      },
+      "glpi": {
+        "read": "Leer ahora",
+        "readFailed": "No se ha podido iniciar la lectura. Inténtelo de nuevo.",
+        "running": "Leyendo GLPI…",
+        "off": "El inventario de GLPI no se lee. Actívelo en la configuración de integraciones.",
+        "first": "Lea GLPI: Kadratis reconoce los servidores y el software, y pregunta una sola vez por el resto.",
+        "failed": "La última lectura, el {{date}}, falló. {{cause}}",
+        "applied_one": "{{count, count}} cambio escrito automáticamente, en lo que ya estaba decidido.",
+        "applied_other": "{{count, count}} cambios escritos automáticamente, en lo que ya estaba decidido.",
+        "notices": {
+          "partial_account": "La cuenta de GLPI no ve todos los equipos: los servidores que no incluye no se consideran desaparecidos.",
+          "hidden_software_one": "{{count, count}} instalación es de un software que la cuenta de GLPI no puede leer.",
+          "hidden_software_other": "{{count, count}} instalaciones son de software que la cuenta de GLPI no puede leer.",
+          "no_software": "GLPI ya no incluye ningún software: nada se considera eliminado.",
+          "no_computer": "GLPI no incluye ningún equipo para esta cuenta."
+        }
+      },
+      "netbox": {
+        "unknown": "Netbox no lo conoce.",
+        "missing": "Ya no está en Netbox."
+      },
+      "fields": {
+        "name": "nombre",
+        "hostname": "nombre de host",
+        "serial_number": "número de serie",
+        "address": "dirección IP",
+        "rack": "rack",
+        "rack_location": "rack",
+        "rack_unit": "unidad de rack",
+        "operating_system": "sistema operativo"
+      },
+      "asset": {
+        "label": "Lo que los inventarios indican de otro modo",
+        "differs": "{{source}} indica otro valor ({{field}}): {{read}} en lugar de {{recorded}}."
       }
     },
     "interfaces": {
@@ -2118,7 +2286,10 @@
         "locations_unavailable": "Netbox no ha devuelto sus ubicaciones. Las sub-ubicaciones no se han modificado en esta ejecución.",
         "cluster_not_mapped": "El clúster de Netbox «{{value}}» no tiene correspondencia con un clúster, así que sus máquinas virtuales no se vincularon a ninguno.",
         "cluster_match_invalid": "El clúster de Netbox «{{value}}» corresponde a un activo eliminado, retirado o que ya no es un clúster, así que sus máquinas virtuales no se vincularon a él.",
-        "cluster_other_present": "La máquina virtual «{{name}}» también está situada en {{value}}. Esa relación se conservó: elimínela a mano si está desactualizada."
+        "cluster_other_present": "La máquina virtual «{{name}}» también está situada en {{value}}. Esa relación se conservó: elimínela a mano si está desactualizada.",
+        "os_held_by_glpi": "GLPI indica {{glpi_os}} y Netbox indica {{netbox_os}}. Se conserva el sistema operativo leído por GLPI.",
+        "os_taken_from_glpi": "GLPI ya no lee este servidor: el sistema operativo procede ahora de Netbox ({{netbox_os}} en lugar de {{glpi_os}}).",
+        "missing_seen_by_glpi": "Este objeto ya no está en Netbox, pero GLPI sigue viendo el servidor."
       },
       "previewNotices": {
         "os_not_in_catalog": "El sistema operativo «{{value}}» no está en su catálogo, así que el valor se dejará sin cambios.",
@@ -2737,6 +2908,7 @@
           "tasks": "Tareas vinculadas",
           "requests": "Solicitudes vinculadas",
           "business_processes": "Procesos de negocio",
+          "containers": "Contenedores y sus paquetes",
           "technologies": "Tecnologías de las que depende"
         },
         "confirm": "Convertir",

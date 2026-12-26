@@ -801,7 +801,27 @@
           "staleEpss_one": "EPSS wurde seit {{count}} Tag nicht gelesen",
           "staleEpss_other": "EPSS wurde seit {{count}} Tagen nicht gelesen",
           "staleEuvd_one": "EUVD wurde seit {{count}} Tag nicht gelesen",
-          "staleEuvd_other": "EUVD wurde seit {{count}} Tagen nicht gelesen"
+          "staleEuvd_other": "EUVD wurde seit {{count}} Tagen nicht gelesen",
+          "ubuntu": "Ubuntu",
+          "failingUbuntu": "Das letzte Lesen der Ubuntu-Hinweise ist fehlgeschlagen",
+          "staleUbuntu_one": "Die Ubuntu-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleUbuntu_other": "Die Ubuntu-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "debian": "Debian",
+          "failingDebian": "Das letzte Lesen der Debian-Hinweise ist fehlgeschlagen",
+          "staleDebian_one": "Die Debian-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleDebian_other": "Die Debian-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "redhat": "Red Hat",
+          "failingRedHat": "Das letzte Lesen der Red-Hat-Hinweise ist fehlgeschlagen",
+          "staleRedHat_one": "Die Red-Hat-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleRedHat_other": "Die Red-Hat-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "almalinux": "AlmaLinux",
+          "failingAlmaLinux": "Das letzte Lesen der AlmaLinux-Hinweise ist fehlgeschlagen",
+          "staleAlmaLinux_one": "Die AlmaLinux-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleAlmaLinux_other": "Die AlmaLinux-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "alpine": "Alpine",
+          "failingAlpine": "Das letzte Lesen der Alpine-Hinweise ist fehlgeschlagen",
+          "staleAlpine_one": "Die Alpine-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleAlpine_other": "Die Alpine-Hinweise wurden seit {{count}} Tagen nicht gelesen"
         }
       },
       "reach": {
@@ -876,6 +896,7 @@
         "total_one": "Gesamt: {{count, count}} Update ({{closed, count}} von {{cves, count}} CVE behoben)",
         "total_other": "Gesamt: {{count, count}} Updates ({{closed, count}} von {{cves, count}} CVE behoben)",
         "columns": {
+          "subject": "Technologie oder Paket",
           "installed": "Installiert",
           "target": "Update auf",
           "supportEnd": "Supportende",
@@ -886,7 +907,8 @@
         },
         "reasons": {
           "no_fix": "Keine Korrektur genannt",
-          "version_unknown": "Version nicht erfasst"
+          "version_unknown": "Version nicht erfasst",
+          "reserved": "Nur mit Ubuntu Pro behoben"
         },
         "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
         "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
@@ -918,6 +940,109 @@
           "left": "Bleiben offen ({{count, count}})",
           "firstOnly": "Die ersten {{shown, count}} von {{count, count}}, zuerst die ausgenutzten, dann die schwersten.",
           "failed": "Das Update konnte nicht geladen werden. Versuchen Sie es erneut."
+        }
+      },
+      "packages": {
+        "title": "Linux-Pakete",
+        "toUpdate": "Zu aktualisierende Linux-Pakete",
+        "more_one": "{{count, count}} weiteres Paket",
+        "more_other": "{{count, count}} weitere Pakete",
+        "columns": {
+          "package": "Paket",
+          "severe": "Krit. oder hoch",
+          "toConfirm": "Zu bestätigen",
+          "carriers": "Server und Container"
+        },
+        "servers_one": "{{count, count}} Server",
+        "servers_other": "{{count, count}} Server",
+        "containers_one": "{{count, count}} Container",
+        "containers_other": "{{count, count}} Container",
+        "inContainers_one": "In {{count, count}} Container",
+        "inContainers_other": "In {{count, count}} Containern",
+        "installed": "{{release}}, installiert als {{packages}}",
+        "outcome": {
+          "closed": "Update auf {{version}}",
+          "restart": "neu starten, {{version}} oder eine neuere Version ist installiert",
+          "to_confirm": "zu bestätigen, Update auf {{version}}",
+          "reserved": "nur mit Ubuntu Pro behoben, in {{version}}"
+        },
+        "restart": "Neu starten",
+        "restartHint": "Der Kernel {{version}} oder ein neuerer ist installiert: Starten Sie neu, um ihn zu verwenden.",
+        "reserved_one": "{{count, count}} Schwachstelle nur für Ubuntu-Pro-Abonnenten behoben",
+        "reserved_other": "{{count, count}} Schwachstellen nur für Ubuntu-Pro-Abonnenten behoben",
+        "reservedIn_one": "{{count, count}} Schwachstelle nur für Ubuntu-Pro-Abonnenten behoben, in {{version}}",
+        "reservedIn_other": "{{count, count}} Schwachstellen nur für Ubuntu-Pro-Abonnenten behoben, in {{version}}",
+        "reservedList": "Nur mit Ubuntu Pro behoben ({{count, count}})",
+        "inUpdates_one": "{{count, count}} weitere Schwachstelle in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
+        "inUpdates_other": "{{count, count}} weitere Schwachstellen in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
+        "seeUpdates": "Updates ansehen",
+        "noneElse": "Keine Schwachstelle an einer Technologie zu prüfen.",
+        "notExamined_one": "Die Pakete von {{count, count}} Server werden nicht untersucht: Sein Datensatz nennt den Grund.",
+        "notExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: Der jeweilige Datensatz nennt den Grund.",
+        "containersNotExamined_one": "Die Pakete von {{count, count}} Container werden nicht untersucht: Der Datensatz seiner Anwendung nennt den Grund.",
+        "containersNotExamined_other": "Die Pakete von {{count, count}} Containern werden nicht untersucht: Der Datensatz der jeweiligen Anwendung nennt den Grund.",
+        "serversNotExamined_one": "Die Pakete von {{count, count}} Server werden nicht untersucht: {{names}}",
+        "serversNotExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: {{names}}",
+        "container": {
+          "title": "Container",
+          "hint": "Ein Container-Image, anhand der Liste seiner Komponenten im Format CycloneDX (JSON), wie Syft oder Trivy sie exportieren. Die Pakete seiner Linux-Distribution werden untersucht, die anderen Komponenten werden gezählt. Eine neuere Datei desselben Images ersetzt die vorherige. Die Liste bleibt auf dieser Installation.",
+          "add": "CycloneDX-Datei hinzufügen",
+          "adding": "Wird hinzugefügt…",
+          "empty": "Noch kein Container: Fügen Sie die CycloneDX-Datei eines Images hinzu, um seine Pakete zu untersuchen.",
+          "failed": "Die Datei konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+          "remove": "{{name}} löschen",
+          "confirmRemove": "Den Container {{name}} und alles, was darin gefunden wurde, löschen?",
+          "columns": {
+            "container": "Container",
+            "examined": "Pakete",
+            "added": "Hinzugefügt"
+          },
+          "waiting": "Pakete werden untersucht.",
+          "others": "Nicht untersucht: {{list}}",
+          "otherKind": "andere Komponenten"
+        },
+        "source": {
+          "ubuntu": "Quelle: Sicherheitshinweise von Ubuntu, Canonical (CC BY-SA 4.0)",
+          "debian": "Quelle: Sicherheitstracker von Debian, über OSV.dev (CC BY 4.0)",
+          "redhat": "Quelle: Sicherheitshinweise von Red Hat, über OSV.dev (CC BY 4.0)",
+          "almalinux": "Quelle: Errata von AlmaLinux (MIT)",
+          "alpine": "Quelle: Sicherheitstracker von Alpine, über OSV.dev (CC BY-SA 4.0)"
+        },
+        "doubt": {
+          "module": "Die Distribution veröffentlicht diese Software in mehreren Modulen, und das Inventar sagt nicht, welches installiert ist.",
+          "extended_support": "Die Korrektur ist für die Versionen mit erweitertem Support von Red Hat veröffentlicht.",
+          "epoch": "Die Nummerierung dieses Pakets hat sich geändert, und das Inventar sagt nicht, welcher seine Version folgt.",
+          "several_fixes": "Die Distribution hat mehrere Korrekturen veröffentlicht, und die installierte Version liegt dazwischen.",
+          "later_versions": "Die Distribution nennt diese Schwachstelle nur für neuere Versionen: Ob die installierte sie hat, wird nicht gesagt.",
+          "version_unknown": "Die Distribution hat die installierte Version nie aufgeführt.",
+          "source_version": "Die installierte Version sagt nicht, aus welcher Quellversion sie gebaut wurde.",
+          "kernel_unknown": "Das Inventar sagt nicht, welcher Kernel läuft: Der neueste installierte wird untersucht."
+        },
+        "check": {
+          "examined_one": "{{count, count}} Paket untersucht",
+          "examined_other": "{{count, count}} Pakete untersucht",
+          "unrecognised_one": "{{count, count}} nicht erkannt",
+          "unrecognised_other": "{{count, count}} nicht erkannt",
+          "unrecognisedHint": "Diese Pakete stammen nicht von der Distribution und werden daher nicht untersucht: {{names}}",
+          "moreNames_one": "und {{count, count}} weiteres",
+          "moreNames_other": "und {{count, count}} weitere",
+          "unfixed_one": "{{count, count}} bekannte Schwachstelle ohne veröffentlichte Korrektur oder noch nicht bewertet",
+          "unfixed_other": "{{count, count}} bekannte Schwachstellen ohne veröffentlichte Korrektur oder noch nicht bewertet",
+          "unfixedKernel_one": "{{count, count}} bekannte Schwachstelle ohne veröffentlichte Korrektur oder noch nicht bewertet, im Kernel",
+          "unfixedKernel_other": "{{count, count}} bekannte Schwachstellen ohne veröffentlichte Korrektur oder noch nicht bewertet, davon {{kernel, count}} im Kernel",
+          "fixedOnly": "diese Distribution veröffentlicht nur behobene Schwachstellen",
+          "partial": "Pakete nicht untersucht: Das Inventar führt nur einen Teil der Pakete dieses Servers auf.",
+          "partial_container": "Pakete nicht untersucht: Die Datei führt nur einen Teil der Pakete dieses Images auf.",
+          "no_system": "Pakete nicht untersucht: Die Datei nennt keine Linux-Distribution.",
+          "not_examined": "Pakete nicht untersucht: Die Hinweise zu {{release}} werden in dieser Version nicht gelesen.",
+          "not_read": "Pakete noch nicht untersucht: Die Hinweise zu {{release}} sind noch zu lesen.",
+          "kernelMissing": {
+            "foreign": "Kernel nicht untersucht: Er stammt nicht von der Distribution.",
+            "not_listed": "Kernel {{name}} nicht untersucht: Das Inventar führt sein Paket nicht auf.",
+            "not_read": "Kernel {{name}} noch nicht untersucht: Seine Hinweise sind noch zu lesen.",
+            "not_published": "Kernel nicht untersucht: Diese Distribution veröffentlicht fast nichts über ihren Kernel."
+          },
+          "kernelUnknown": "Das Inventar sagt nicht, welcher Kernel läuft: Der neueste installierte wird untersucht ({{version}})."
         }
       }
     },
@@ -1212,7 +1337,9 @@
         "refusedSystem": "{{name}}, Betriebssystem: {{message}} Das nächste Anwenden versucht es erneut.",
         "refusedAgain": "Die Server und die Software stehen wieder unter „Zu entscheiden“, mit dem Grund.",
         "waiting_one": "{{count, count}} Installation wartet auf einen Server oder eine Software, über die noch zu entscheiden ist.",
-        "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist."
+        "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist.",
+        "completed_one": "Datensatz ergänzt",
+        "completed_other": "Datensätze ergänzt"
       },
       "reports": {
         "title": "Berichte",
@@ -1267,8 +1394,14 @@
           "operating_system_removed": "Betriebssystem von einer Person gelöscht",
           "server_missing": "Server nicht mehr gelesen",
           "no_deployment": "Keine Bereitstellung für diesen Server",
-          "several_deployments": "Mehrere Bereitstellungen möglich"
-        }
+          "several_deployments": "Mehrere Bereitstellungen möglich",
+          "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem",
+          "name_differs": "Anderer Name",
+          "serial_number_differs": "Andere Seriennummer",
+          "address_differs": "Andere IP-Adresse",
+          "rack_differs": "Anderes Rack"
+        },
+        "stillInNetbox": "Noch in Netbox"
       },
       "detail": {
         "installations": "Server",
@@ -1295,6 +1428,41 @@
           "set_aside": "Aussortiert",
           "missing": "Fehlt"
         }
+      },
+      "glpi": {
+        "read": "Jetzt lesen",
+        "readFailed": "Das Lesen konnte nicht gestartet werden. Versuchen Sie es erneut.",
+        "running": "GLPI wird gelesen…",
+        "off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie es in den Integrationseinstellungen ein.",
+        "first": "Lesen Sie GLPI: Kadratis erkennt die Server und die Software und fragt einmal nach dem Rest.",
+        "failed": "Das letzte Lesen am {{date}} ist fehlgeschlagen. {{cause}}",
+        "applied_one": "{{count, count}} Änderung automatisch geschrieben, bei bereits Entschiedenem.",
+        "applied_other": "{{count, count}} Änderungen automatisch geschrieben, bei bereits Entschiedenem.",
+        "notices": {
+          "partial_account": "Das GLPI-Konto sieht nicht alle Computer: Server, die es nicht aufführt, gelten nicht als verschwunden.",
+          "hidden_software_one": "{{count, count}} Installation betrifft eine Software, die das GLPI-Konto nicht lesen kann.",
+          "hidden_software_other": "{{count, count}} Installationen betreffen Software, die das GLPI-Konto nicht lesen kann.",
+          "no_software": "GLPI führt keine Software mehr auf: Nichts gilt als entfernt.",
+          "no_computer": "GLPI führt für dieses Konto keinen Computer auf."
+        }
+      },
+      "netbox": {
+        "unknown": "Netbox kennt ihn nicht.",
+        "missing": "Nicht mehr in Netbox."
+      },
+      "fields": {
+        "name": "Name",
+        "hostname": "Hostname",
+        "serial_number": "Seriennummer",
+        "address": "IP-Adresse",
+        "rack": "Rack",
+        "rack_location": "Rack",
+        "rack_unit": "Höheneinheit",
+        "operating_system": "Betriebssystem"
+      },
+      "asset": {
+        "label": "Was die Inventare anders angeben",
+        "differs": "{{source}} nennt einen anderen Wert ({{field}}): {{read}} statt {{recorded}}."
       }
     },
     "interfaces": {
@@ -2118,7 +2286,10 @@
         "locations_unavailable": "Netbox hat seine Locations nicht zurückgegeben. Die Unterstandorte wurden in diesem Lauf nicht verändert.",
         "cluster_not_mapped": "Der Netbox-Cluster „{{value}}“ ist keinem Cluster zugeordnet, daher wurden seine virtuellen Maschinen keinem Cluster zugewiesen.",
         "cluster_match_invalid": "Der Netbox-Cluster „{{value}}“ ist einem Asset zugeordnet, das gelöscht, ausgemustert oder kein Cluster mehr ist, daher wurden seine virtuellen Maschinen ihm nicht zugewiesen.",
-        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wurde beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist."
+        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wurde beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist.",
+        "os_held_by_glpi": "GLPI nennt {{glpi_os}} und Netbox nennt {{netbox_os}}. Das von GLPI gelesene Betriebssystem bleibt erhalten.",
+        "os_taken_from_glpi": "GLPI liest diesen Server nicht mehr: Das Betriebssystem kommt jetzt aus Netbox ({{netbox_os}} statt {{glpi_os}}).",
+        "missing_seen_by_glpi": "Dieses Objekt ist nicht mehr in Netbox, aber GLPI sieht den Server noch."
       },
       "previewNotices": {
         "os_not_in_catalog": "Das Betriebssystem „{{value}}“ steht nicht in Ihrem Katalog, der Wert wird unverändert bleiben.",
@@ -2737,6 +2908,7 @@
           "tasks": "Verknüpfte Aufgaben",
           "requests": "Verknüpfte Anfragen",
           "business_processes": "Geschäftsprozesse",
+          "containers": "Container und ihre Pakete",
           "technologies": "Technologien, von denen sie abhängt"
         },
         "confirm": "Umwandeln",

@@ -33,7 +33,9 @@
         "appToken": "Token de aplicación",
         "enabled": "Habilitar importación de tickets GLPI",
         "url": "URL de GLPI",
-        "userToken": "Token de usuario"
+        "userToken": "Token de usuario",
+        "inventory": "Leer el inventario de software",
+        "inventoryAuto": "Actualizar automáticamente"
       },
       "messages": {
         "testFailed": "La prueba de conexión GLPI falló."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "La dirección con la que abre GLPI, por ejemplo https://glpi.example.com. Su API debe estar activa: en GLPI, Configuración > General > API, Activar Rest API.",
         "userToken": "En GLPI, abra sus preferencias (su nombre arriba a la derecha), luego Claves de acceso remoto, y copie el API token. Si está vacío, marque Regenerar y guarde.",
-        "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene."
+        "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene.",
+        "inventory": "Los servidores de GLPI y su software aparecen en Panorama IT > Importación del inventario, donde usted decide qué se convierte en ficha. No se escribe nada en GLPI.",
+        "inventoryAuto": "Cada 6 horas, lee GLPI y actualiza lo que usted ya ha decidido. Lo nuevo le espera. Empieza después de la primera lectura que inicie usted mismo."
       }
     },
     "keys": {
@@ -716,6 +720,9 @@
       "mime_type": "Tipo de archivo",
       "origin": "Origen",
       "original_filename": "Nombre del archivo",
+      "generated_at": "Generado el",
+      "packages": "Paquetes",
+      "others": "Otros componentes",
       "period": "Periodo",
       "planned": "Presupuesto",
       "ppe_type": "Tipo de PPE",
@@ -1234,6 +1241,8 @@
       "implementation": "Conector",
       "provider_key": "Sistema conectado",
       "auto_sync": "Sincronización automática",
+      "glpi_inventory_auto_sync": "Inventario de GLPI actualizado automáticamente",
+      "glpi_inventory_enabled": "Inventario de GLPI leído",
       "default_environment": "Entorno de los nuevos activos",
       "insecure_tls": "Ignorar los errores de certificado",
       "request_timeout_seconds": "Tiempo de espera de las solicitudes (segundos)",
@@ -1528,6 +1537,10 @@
           "added": "Sububicación añadida: {{label}}",
           "removed": "Sububicación eliminada: {{label}}"
         },
+        "container": {
+          "added": "Contenedor añadido: {{label}}",
+          "removed": "Contenedor eliminado: {{label}}"
+        },
         "person": {
           "added": "Persona añadida: {{label}}",
           "removed": "Persona eliminada: {{label}}"
@@ -1692,6 +1705,7 @@
         "owner": "un responsable",
         "vulnerability": "una vulnerabilidad",
         "sub_item": "una sububicación",
+        "container": "un contenedor",
         "leg": "un flujo",
         "set": "un conjunto",
         "binding": "un flujo",
@@ -1760,6 +1774,7 @@
         "owner": "un responsable eliminado",
         "vulnerability": "una vulnerabilidad eliminada",
         "sub_item": "una sububicación eliminada",
+        "container": "un contenedor eliminado",
         "leg": "un flujo eliminado",
         "set": "un conjunto eliminado",
         "binding": "un flujo eliminado",
@@ -1794,6 +1809,7 @@
       "hopCreated": "Salto {{index}} añadido",
       "hopDeleted": "Salto {{index}} eliminado",
       "subItem": "Sububicación {{name}}",
+      "container": "Contenedor {{name}}",
       "binding": "Flujo {{environment}}",
       "legCreated": "Flujo {{index}} añadido",
       "legDeleted": "Flujo {{index}} eliminado",
@@ -1937,6 +1953,7 @@
       "app_instances": "Despliegues",
       "app_instance_companies": "Empresas de despliegues",
       "application_attachments": "Adjuntos de aplicación",
+      "application_sboms": "Contenedores de una aplicación",
       "application_business_processes": "Procesos de negocio de aplicaciones",
       "application_capex_items": "Líneas CAPEX de aplicación",
       "application_companies": "Empresas de aplicación",
@@ -2083,6 +2100,8 @@
       "onboarding": "Primeros pasos",
       "onboarding_dismissals": "Primeros pasos ocultados",
       "onboarding_steps": "Primeros pasos",
+      "package_updates": "Paquetes por actualizar",
+      "package_update_counts": "Recuentos de los paquetes por actualizar",
       "password_reset_tokens": "Enlaces de restablecimiento de contraseña",
       "platform_ai_config": "Configuración de IA de la plataforma",
       "platform_ai_plan_limits": "Mensajes de IA incluidos",
@@ -3231,7 +3250,8 @@
       "trial-signup-retention": "Elimina las inscripciones a la prueba sin uso durante más de 90 días.",
       "trial-workspace-expiry": "Elimina los espacios de trabajo cuya prueba terminó hace más de 30 días sin suscripción, y borra la nota y la fecha de la llamada de presentación 60 días después de la llamada.",
       "vulnerability-feed": "Lee las vulnerabilidades publicadas por el NVD y CVE.org, y las relaciona con cada espacio de trabajo.",
-      "vulnerability-signals": "Indica qué vulnerabilidades conocidas se están explotando (CISA y la UE), su puntuación EPSS y su identificador EUVD."
+      "vulnerability-signals": "Indica qué vulnerabilidades conocidas se están explotando (CISA y la UE), su puntuación EPSS y su identificador EUVD.",
+      "glpi-inventory-read": "Lee el inventario de software del GLPI conectado y actualiza los servidores ya decididos."
     },
     "actions": {
       "runNow": "Ejecutar ahora",
@@ -4168,6 +4188,15 @@
     "vulnerabilities": "Vulnerabilidades (NVD, CISA, EPSS, ENISA)",
     "cveList": "Lista publicada de CVE (CVE.org)",
     "kadratis": "Correcciones anunciadas por los editores (Kadratis)",
+    "distributions": {
+      "title": "Paquetes Linux",
+      "hint": "Se leen para las distribuciones de los servidores cuyo inventario incluye sus paquetes, y de los contenedores de las aplicaciones. Estas listas de paquetes permanecen en esta instalación.",
+      "ubuntu": "Ubuntu, de Canonical (CC BY-SA 4.0)",
+      "debian": "Debian, a través de OSV.dev (CC BY 4.0)",
+      "redhat": "Red Hat, a través de OSV.dev (CC BY 4.0)",
+      "almalinux": "AlmaLinux (MIT)",
+      "alpine": "Alpine, a través de OSV.dev (CC BY-SA 4.0)"
+    },
     "technologyCatalog": "Catálogo de tecnologías (endoflife.date)",
     "cveListNeedsVulnerabilities": "La lista de CVE.org se lee con las vulnerabilidades: actívelas primero.",
     "firstReadingStarted": "La primera lectura ha comenzado. Puede tardar varios minutos.",
