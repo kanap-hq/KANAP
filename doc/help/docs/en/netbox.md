@@ -112,10 +112,9 @@ The objects are sorted into four lists.
 
 - **To create**: objects with no counterpart in your workspace.
 - **To update**: objects matched to an existing asset that differs. Each one lists the fields that change, as `before → after`.
-- **Settled by you**: objects you chose to leave out. **Apply** records the choice.
 - **No longer in Netbox**: assets whose object has just disappeared. **Apply** notes it, then you decide what becomes of the asset.
 
-**Set aside** groups the objects that are left out by reason: role not mapped, site not mapped, no name in Netbox, ignored by you. Click a reason to see the first names. **Linked** lists the objects already tied to an asset.
+**Set aside** groups the objects that are left out by reason: role not mapped, site not mapped, no name in Netbox, ignored by you. Click a reason to see the first names. What you have just set aside is in **Ignored by you**, under **Left aside from the next Apply**, and **Apply** records the choice. **Linked** lists the objects already tied to an asset.
 
 ### Correct the lists before applying
 
@@ -123,12 +122,12 @@ Kadratis recognises an asset by its serial number, its host name or its name. Eq
 
 - **Accept**: takes the asset proposed, when there is only one.
 - **Choose something else**: search for the right asset, or choose **New asset**. A linked object moves to **To update** and shows what Netbox will change on that asset.
-- **Set aside**: the object is left out of this synchronisation and the next ones. No asset changes. After **Apply**, it is under **Set aside**, in **Ignored by you**.
+- **Set aside**: the object is left out of this synchronisation and the next ones. No asset changes. It leaves **Ready** at once and goes under **Set aside**, in **Ignored by you**.
 - **Take back**: cancels your decision.
 
 Tick several rows to accept them or set them aside together. The keys and **Undo** are the same as for the software: see [Decide](inventory-import.md#decide). An object already linked by an earlier run has no button: it is settled, and the row only shows what changes.
 
-Your decisions are kept in the open browser tab until you apply. Closing the tab loses them. Once applied, they hold: the automatic synchronisation follows the links you made.
+Your decisions are kept in the open browser tab until you apply. The browser warns you before you close or reload the tab, which loses them. Once applied, they hold: the automatic synchronisation follows the links you made.
 
 ### Apply
 
