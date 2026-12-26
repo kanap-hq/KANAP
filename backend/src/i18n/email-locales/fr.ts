@@ -167,8 +167,8 @@ export const fr: EmailStrings = {
       subjectOne: '1 nouvelle vulnérabilité sur vos technologies',
       subject: '{{count}} nouvelles vulnérabilités sur vos technologies',
       heading: 'Nouvelles vulnérabilités sur vos technologies',
-      introOne: '1 nouvelle vulnérabilité concerne des technologies dont vous êtes responsable IT : critique, élevée ou connue comme exploitée. Examinez-la et indiquez son état.',
-      intro: '{{count}} nouvelles vulnérabilités concernent des technologies dont vous êtes responsable IT : critiques, élevées ou connues comme exploitées. Examinez-les et indiquez leur état.',
+      introOne: '1 nouvelle vulnérabilité concerne des technologies dont vous êtes responsable IT. Examinez-la et indiquez son état.',
+      intro: '{{count}} nouvelles vulnérabilités concernent des technologies dont vous êtes responsable IT. Examinez-les et indiquez leur état.',
       severities: {
         critical: 'Critique',
         high: 'Élevée',
