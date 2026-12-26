@@ -16,6 +16,7 @@ import { InventoryNamesService } from './inventory-names.service';
 import { connectionsFirst, LET_GO, operatingSystemOf, planGroup, rewrites, speaksFor, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
 import { auditedServer, lockInventory, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type SoftwareTarget } from './inventory.types';
+import { withoutNestedLoops } from './inventory-statement';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
 import { targetKey } from './software-recognition';
 
@@ -123,7 +124,7 @@ export class InventoryApplyService {
   /** Everything an application reads, in a fixed number of queries, with what it would do. */
   private async state(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights): Promise<State> {
     const { manager: mg, tenantId } = opts;
-    const hosts: HostRow[] = await mg.query(
+    const hosts = await withoutNestedLoops<HostRow[]>(mg,
       `SELECT h.id, h.source, COALESCE(h.external_name, h.external_id) AS name, h.state, h.observed, h.proposal, a.id AS asset_id, a.name AS asset_name,
               a.asset_reference, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, a.is_cluster, h.candidate_asset_ids, h.system_asset_id
          FROM asset_external_links h
@@ -136,7 +137,7 @@ export class InventoryApplyService {
       [tenantId, scope.server_ids ?? null],
     );
     const byId = new Map(hosts.map((host) => [host.id, host]));
-    const rows: InstallationRow[] = await mg.query(
+    const rows = await withoutNestedLoops<InstallationRow[]>(mg,
       `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, s.name AS software_name, s.package_format, s.target
          FROM inventory_installations i
          JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id AND s.state = 'ready'
@@ -384,7 +385,7 @@ export class InventoryApplyService {
       state.systems.filter((system) => system.state === 'write').map((system) => [system.host.id, system.label, system.installed_version]),
       assigned.map((item) => [item.host.id, item.instance_id]),
     ])).digest('hex');
-    const [waiting]: Array<{ software: number; servers: number; installations: number }> = await mg.query(
+    const [waiting] = await withoutNestedLoops<Array<{ software: number; servers: number; installations: number }>>(mg,
       `WITH held AS (
          SELECT i.software_id, i.host_id, s.state = 'to_decide' OR (s.target_kind = 'technology' AND s.technology_id IS NULL) OR (s.target_kind = 'application' AND s.application_id IS NULL) AS asked,
                 (h.state = 'linked' AND h.asset_id IS NOT NULL OR h.proposal->>'action' IN ('link', 'create')) IS NOT TRUE AS unplaced
@@ -580,7 +581,7 @@ export class InventoryApplyService {
   /** Keeps what was written for each installation, or found: the link, the version, and what it is a link to. */
   private async settle(mg: EntityManager, tenantId: string, rows: ReadonlyArray<{ id: string; link_id: string | null; applied_to: string }>): Promise<void> {
     if (rows.length === 0) return;
-    await mg.query(
+    await withoutNestedLoops(mg,
       `UPDATE inventory_installations i SET link_id = w.link_id, applied_version = i.version, applied_to = w.applied_to
          FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS w(id, link_id, applied_to) WHERE i.tenant_id = $1 AND i.id = w.id`,
       [tenantId, rows.map(({ id }) => id), rows.map(({ link_id }) => link_id), rows.map(({ applied_to }) => applied_to)],
@@ -654,10 +655,10 @@ export class InventoryApplyService {
 
   /** The machines a complete reading no longer lists, and the links the inventory wrote that it reads no more. */
   private async leftBehind(mg: EntityManager, tenantId: string): Promise<Difference[]> {
-    const rows: Array<{
+    const rows = await withoutNestedLoops<Array<{
       kind: DifferenceKind; source: string; host_id: string | null; host_name: string | null; asset_id: string; asset_reference: string | null; asset_name: string;
       technology_id: string | null; item_number: number | null; technology_name: string | null; version: string | null; installed_version: string | null; since: Date | null;
-    }> = await mg.query(
+    }>>(mg,
       `SELECT 'server_missing' AS kind, h.source, h.id AS host_id, h.external_name AS host_name, a.id AS asset_id, a.asset_reference, a.name AS asset_name,
               NULL::uuid AS technology_id, NULL::int AS item_number, NULL AS technology_name, NULL AS version, NULL AS installed_version, (h.proposal->>'missing_since')::timestamptz AS since
          FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id

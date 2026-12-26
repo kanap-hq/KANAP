@@ -40,7 +40,11 @@ async function testWholePath(world: World) {
   const after = await rowsOf(world);
   for (const table of ['asset_technologies', 'technologies', 'technology_versions', 'assets', 'app_asset_assignments']) assert.equal(after[table], before[table], table);
 
-  assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'Mozilla Thunderbird', 'php8.3']);
+  // Ready: Apply would write it now. What only waits for its servers is not, and says how many wait.
+  assert.deepEqual(await names(world, 'ready'), ['Mozilla Thunderbird']);
+  assert.deepEqual(await names(world, 'applied'), ['apache2', 'mariadb-server', 'php8.3']);
+  const waits = await softwareNamed(world, 'apache2');
+  assert.deepEqual([waits.pending, waits.written, waits.servers, waits.reason], [2, 0, 2, 'rule']);
   assert.deepEqual(await names(world, 'to_decide'), ['7-Zip', 'Contoso Billing', 'semaphore']);
   assert.deepEqual(await names(world, 'set_aside'), ['adduser', 'libssl3t64', 'Photos', 'Security Update for Windows (KB5000001)']);
   const zip = await softwareNamed(world, '7-Zip');
@@ -50,7 +54,7 @@ async function testWholePath(world: World) {
   assert.deepEqual([(await serverNamed(world, 'nantes-web')).state, (await serverNamed(world, 'nantes-web')).reason], ['to_decide', 'unknown_server']);
   const known = await serverNamed(world, 'NANTES-DESK');
   assert.deepEqual([known.state, known.reason, known.asset.id], ['ready', 'name', desk]);
-  assert.deepEqual((await controller.summary(world.ctx)).software, { to_decide: 3, ready: 4, set_aside: 4, applied: 0 });
+  assert.deepEqual((await controller.summary(world.ctx)).software, { to_decide: 3, ready: 1, set_aside: 4, applied: 3 });
 
   // First application: the only server that has a record. The others wait, and are counted.
   const first = await controller.preview({}, world.ctx);
@@ -64,9 +68,12 @@ async function testWholePath(world: World) {
     { technology: 'Windows', version: '11', number: '10.0.26200.9711', source: 'agent:file', os: true },
   ]);
 
+  assert.deepEqual(await names(world, 'ready'), [], 'nothing left to write is nothing ready');
+
   // The questions answered, the next application takes what waited.
   await decideServer(world, 'nantes-web', createHere(world));
   await decideServer(world, 'nantes-files', createHere(world));
+  assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'php8.3'], 'their servers are known now');
   await decide(world, '7-Zip', { action: 'accept' });
   await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: 'Semaphore' } });
   await decide(world, 'Contoso Billing', { action: 'set_aside' });
@@ -139,6 +146,41 @@ async function testNextPasses(world: World) {
   await read(world, [db], false);
   assert.equal((await controller.summary(world.ctx)).servers.missing, 0);
   assert.equal((await serverNamed(world, 'brest-app')).state, 'applied');
+}
+
+/**
+ * After a first import the planner knows nothing of the rows, and expected one where there were 150,000:
+ * the lists took over 30 seconds. No statement that joins the installations is left to its nested loops.
+ */
+async function testStatements(world: World) {
+  const { manager } = world.ctx as any;
+  const query = manager.query.bind(manager);
+  const loops: string[] = [];
+  const setting = async () => (await query(`SELECT current_setting('enable_nestloop') AS found`))[0].found;
+  const before = await setting();
+  manager.query = async (sql: string, params?: unknown[]) => {
+    if (/(FROM|UPDATE) inventory_installations \w+[\s\S]*\b(JOIN|FROM)\b|JOIN inventory_installations/i.test(sql) && await setting() !== 'off') loops.push(sql.replace(/\s+/g, ' ').slice(0, 160));
+    return query(sql, params);
+  };
+  try {
+    const { controller } = world.h;
+    await asset(world, 'nantes-desk');
+    await browsers(world);
+    await read(world, machines());
+    const { items } = await controller.software({ limit: 200 }, world.ctx);
+    await controller.softwareDetail(items[0].id, {}, world.ctx);
+    for (const sort of ['name', 'software']) await controller.servers({ sort }, world.ctx);
+    await controller.serverDetail((await serverNamed(world, 'NANTES-DESK')).id, world.ctx);
+    await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: null } });
+    await controller.undoSoftware({ ids: [(await softwareNamed(world, 'semaphore')).id] }, world.ctx);
+    await apply(world);
+    await difference(world);
+    await read(world, machines());
+  } finally {
+    manager.query = query;
+  }
+  assert.deepEqual(loops, []);
+  assert.equal(await setting(), before, 'the setting is given back');
 }
 
 /** A version with a zero in front is one version of its technology, whichever reading brings it. */
@@ -607,7 +649,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

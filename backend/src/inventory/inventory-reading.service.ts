@@ -6,6 +6,7 @@ import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
+import { withoutNestedLoops } from './inventory-statement';
 import { recognizeServer, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
@@ -174,7 +175,7 @@ export class InventoryReadingService {
     }
     if (changed.length > 0) {
       // Nothing to write again when the link is another's, nor for an application, which has no version of its own on a server.
-      await mg.query(
+      await withoutNestedLoops(mg,
         `UPDATE inventory_installations i SET version = c.version, missing_since = NULL,
                 applied_version = CASE WHEN i.assignment_id IS NOT NULL OR (i.link_id IS NOT NULL AND NOT EXISTS (
                   SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref = $4)) THEN c.version ELSE i.applied_version END
@@ -203,7 +204,7 @@ export class InventoryReadingService {
     const { manager: mg, tenantId } = opts;
     await lockInventory(mg, tenantId);
     // The batches count the software each one lists: here, all of the reading's, once.
-    const [{ software }]: Array<{ software: number }> = await mg.query(
+    const [{ software }] = await withoutNestedLoops<Array<{ software: number }>>(mg,
       `SELECT count(DISTINCT i.software_id)::int AS software FROM inventory_installations i
          JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.source = $2 AND h.external_type = $3 AND h.external_id = ANY($4::text[])
         WHERE i.tenant_id = $1 AND i.missing_since IS NULL`,

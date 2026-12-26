@@ -156,7 +156,12 @@ export const read = (world: World, hosts: InventoryHost[], complete = true, sour
 
 export const PROD = { kind: 'virtual_machine', environment: 'prod' };
 export const createHere = (world: World) => ({ action: 'create', asset: { ...PROD, location_id: world.locationId } });
-export const apply = (world: World, body: Record<string, unknown> = {}) => world.h.controller.apply(body, world.ctx);
+/** Applies, and checks what the screen counts on: once everything was applied, nothing is ready any more. */
+export async function apply(world: World, body: Record<string, unknown> = {}) {
+  const report = await world.h.controller.apply(body, world.ctx);
+  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers }) => [software.ready, servers.ready])(await world.h.controller.summary(world.ctx)), [0, 0], 'ready after an application');
+  return report;
+}
 export async function decideServer(world: World, name: string, decision: Record<string, unknown>) {
   return world.h.controller.decideServers({ ids: [(await serverNamed(world, name)).id], decision }, world.ctx);
 }
