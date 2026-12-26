@@ -93,6 +93,7 @@ export default function CsvImportDialog({
   hint,
   hintList,
   example,
+  options,
 }: {
   // i18n handled below
   open: boolean;
@@ -115,6 +116,8 @@ export default function CsvImportDialog({
   hintList?: { intro: string; items: string[] };
   /** The import's example file, offered next to the template. */
   example?: ImportExampleKey;
+  /** The import's own choices, above the file; each one goes in `params`. */
+  options?: React.ReactNode;
 }) {
   const { t, i18n } = useTranslation(['common', 'ops']);
   const language = screenLanguage(i18n.resolvedLanguage || i18n.language);
@@ -161,6 +164,10 @@ export default function CsvImportDialog({
     setUnmatched([]);
     setMatchesOpen(false);
   }, []);
+
+  // A check answers for the choices it was made with: another choice asks for another check.
+  const asked = JSON.stringify(params ?? {});
+  React.useEffect(() => { setReport(null); }, [asked]);
 
   const chooseFile = (next: File | null | undefined) => {
     if (!next) return;
@@ -331,6 +338,7 @@ export default function CsvImportDialog({
           {example && <ImportExampleButton example={example} onError={setRequestError} />}
         </Box>
         <Divider sx={{ mb: 2 }} />
+        {options}
         <Box
           onDragOver={(e) => { e.preventDefault(); setHover(true); }}
           onDragLeave={() => setHover(false)}
