@@ -274,16 +274,18 @@ Below them, when vulnerabilities are followed, the **Vulnerabilities** section s
 
 #### Vulnerabilities
 
-A summary of the vulnerabilities, one line per installed version of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities, every state.
+A summary of the vulnerabilities, one line per installed version of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities these lines count.
 
 | Column | What it shows |
 |---|---|
 | **Version** | The version. A version out of the alerts is greyed and says **Excluded from alerts**. **Version not recorded (potentially concerned)** groups the servers and applications that name no version; this line shows only when there are some |
 | **Servers** | How many servers in service have this version recorded on themselves. Clusters and the servers that run inside another one are not counted. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts) |
 | **Critical**, **High**, **Medium**, **Low**, **Not rated** | One column per severity: the vulnerabilities still to review. A vulnerability rated **None** counts with **Low**. A dot stands for none left. Hover a header for a reminder |
-| **Total** | The distinct vulnerabilities of this version, every state |
+| **Total** | The vulnerabilities of the severity columns, together |
 
-**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the version: on its vulnerabilities to review when it has some, on every state otherwise. **See everything on the Vulnerabilities page**, under the table, opens the page on the whole technology, every state.
+**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the version: on the vulnerabilities its line counts when it has some, on every state otherwise. **See everything on the Vulnerabilities page**, under the table, opens the page on the whole technology, every state.
+
+On an operating system, a version can be in the alerts only for the servers whose exact version is known. Its line then counts the vulnerabilities in the alerts. The others, which only concern the other servers, are counted above the table, for example "24 vulnerabilities excluded from alerts": the link opens them.
 
 The versions that no server and no application uses get no line. They are named together under the table, for example "Not installed: 2016, 2017". Kadratis only looks for vulnerabilities of versions installed on a server or declared by an application.
 

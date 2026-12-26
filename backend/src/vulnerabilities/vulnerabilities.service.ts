@@ -1408,10 +1408,12 @@ export class VulnerabilitiesService {
    * version: a link that names no version). `servers`: the assets in service whose direct link names
    * the version, as every count (`vulnerability-reach-counts.ts`); an asset the graph carries the
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
-   * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
-   * A row to review that a source ruled out is in none of them. A version in the alerts counts the CVE
-   * in the alerts, as its list opens: on an operating system nobody decided on, not those that only
-   * concern servers without a known number. One out of the alerts counts every CVE to review.
+   * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, and
+   * `total` the same CVE together; `cves` counts every state. A row to review that a source ruled out
+   * is in none of them. A version in the alerts counts the CVE in the alerts, as its list opens: on an
+   * operating system nobody decided on, not those that only concern servers without a known number. One
+   * out of the alerts counts every CVE to review. For the technology, `to_review` counts once each CVE
+   * the lines count, `excluded` those out of the alerts (its list with `alerts=excluded`) and `cves` every CVE.
    * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
    * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
    */
@@ -1440,7 +1442,10 @@ export class VulnerabilitiesService {
       none: number | null;
       unknown: number | null;
       total: number | null;
+      version_cves: number | null;
       cves: number;
+      to_review: number;
+      excluded: number;
     }> = await mg.query(
       `WITH servers AS MATERIALIZED (
          SELECT l.technology_version_id, count(DISTINCT l.subject_id)::int AS servers
@@ -1454,6 +1459,18 @@ export class VulnerabilitiesService {
                  UNION ALL
                  ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
        ),
+       matches AS MATERIALIZED (
+         SELECT o.*, o.open AND (o.alerts OR NOT bool_or(o.alerts) OVER (PARTITION BY o.technology_version_id)) AS counted
+           FROM (
+             SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
+               FROM technology_vulnerabilities tv
+               JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+               LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
+               LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
+               LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
+              WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
+           ) o
+       ),
        agg AS (
          SELECT x.technology_version_id,
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'critical')::int AS critical,
@@ -1462,20 +1479,10 @@ export class VulnerabilitiesService {
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'low')::int AS low,
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'none')::int AS none,
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity IS NULL)::int AS unknown,
-                count(DISTINCT x.cve_id)::int AS total,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted)::int AS total,
+                count(DISTINCT x.cve_id)::int AS cves,
                 bool_or(x.alerts) AS alerts
-           FROM (
-             SELECT o.*, o.open AND (o.alerts OR NOT bool_or(o.alerts) OVER (PARTITION BY o.technology_version_id)) AS counted
-               FROM (
-                 SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
-                   FROM technology_vulnerabilities tv
-                   JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
-                   LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
-                   LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
-                   LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
-                  WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
-               ) o
-           ) x
+           FROM matches x
           GROUP BY x.technology_version_id
        ),
        versions AS (
@@ -1507,7 +1514,8 @@ export class VulnerabilitiesService {
                 COALESCE(a.low, 0)::int AS low,
                 COALESCE(a.none, 0)::int AS none,
                 COALESCE(a.unknown, 0)::int AS unknown,
-                COALESCE(a.total, 0)::int AS total
+                COALESCE(a.total, 0)::int AS total,
+                COALESCE(a.cves, 0)::int AS cves
            FROM versions v
            LEFT JOIN servers s ON s.technology_version_id = v.technology_version_id
            LEFT JOIN agg a ON a.technology_version_id = v.technology_version_id
@@ -1520,15 +1528,18 @@ export class VulnerabilitiesService {
                 COALESCE(a.low, 0)::int,
                 COALESCE(a.none, 0)::int,
                 COALESCE(a.unknown, 0)::int,
-                COALESCE(a.total, 0)::int
+                COALESCE(a.total, 0)::int,
+                COALESCE(a.cves, 0)::int
            FROM unknown u
            LEFT JOIN servers s ON s.technology_version_id IS NULL
            LEFT JOIN agg a ON a.technology_version_id IS NULL
        ),
        totals AS (
-         SELECT count(DISTINCT cve_id)::int AS cves
-           FROM technology_vulnerabilities tv
-          WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
+         SELECT count(DISTINCT m.cve_id)::int AS cves,
+                count(DISTINCT m.cve_id) FILTER (WHERE m.counted AND EXISTS (
+                  SELECT 1 FROM in_use iu WHERE iu.technology_version_id IS NOT DISTINCT FROM m.technology_version_id))::int AS to_review,
+                count(DISTINCT m.cve_id) FILTER (WHERE m.open AND NOT m.alerts)::int AS excluded
+           FROM matches m
        )
        SELECT l.technology_version_id, l.label, l.alerts, l.installed,
               (CASE WHEN l.installed THEN l.servers ELSE 0 END)::int AS servers,
@@ -1539,7 +1550,8 @@ export class VulnerabilitiesService {
               (CASE WHEN l.installed THEN l.none ELSE 0 END)::int AS none,
               (CASE WHEN l.installed THEN l.unknown ELSE 0 END)::int AS unknown,
               (CASE WHEN l.installed THEN l.total ELSE 0 END)::int AS total,
-              t.cves
+              (CASE WHEN l.installed THEN l.cves ELSE 0 END)::int AS version_cves,
+              t.cves, t.to_review, t.excluded
          FROM totals t
          LEFT JOIN lines l ON true
         ORDER BY ${versionOrderSql('l.label')}`,
@@ -1560,6 +1572,8 @@ export class VulnerabilitiesService {
       ...counts,
       collecting: products.some((product) => product.status === 'pending'),
       products,
+      to_review: Number(rows[0]?.to_review ?? 0),
+      excluded: Number(rows[0]?.excluded ?? 0),
       cves: Number(rows[0]?.cves ?? 0),
       versions: rows.filter((row) => row.installed != null).map((row) => ({
         version_id: row.technology_version_id,
@@ -1569,6 +1583,7 @@ export class VulnerabilitiesService {
         servers: Number(row.servers ?? 0),
         open: openOf(row),
         total: Number(row.total),
+        cves: Number(row.version_cves),
       })),
     };
   }

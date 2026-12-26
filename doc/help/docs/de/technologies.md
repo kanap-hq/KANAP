@@ -274,16 +274,18 @@ Darunter fasst der Abschnitt **Schwachstellen** die bekannten Schwachstellen jed
 
 #### Schwachstellen
 
-Eine Zusammenfassung der Schwachstellen, eine Zeile pro installierter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, alle Status zusammen.
+Eine Zusammenfassung der Schwachstellen, eine Zeile pro installierter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, die diese Zeilen zählen.
 
 | Spalte | Was sie zeigt |
 |---|---|
 | **Version** | Die Version. Eine Version außerhalb der Warnungen ist ausgegraut und zeigt **Von den Warnungen ausgeschlossen**. **Version nicht erfasst (möglicherweise betroffen)** fasst die Server und Anwendungen zusammen, die keine Version angeben; diese Zeile erscheint nur, wenn es solche gibt |
 | **Server** | Wie viele Server in Betrieb diese Version selbst erfasst haben. Cluster und Server, die in einem anderen laufen, werden nicht gezählt. Siehe [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts) |
 | **Kritisch**, **Hoch**, **Mittel**, **Niedrig**, **Nicht bewertet** | Eine Spalte pro Schweregrad: die noch zu prüfenden Schwachstellen. Eine Schwachstelle mit dem Schweregrad **Keine** zählt bei **Niedrig**. Ein Punkt bedeutet, dass keine mehr übrig ist. Fahren Sie über eine Überschrift für einen Hinweis |
-| **Gesamt** | Die verschiedenen Schwachstellen dieser Version, alle Status zusammen |
+| **Gesamt** | Die Schwachstellen der Schweregrad-Spalten zusammen |
 
-**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Version: auf ihre zu prüfenden Schwachstellen, wenn sie welche hat, sonst auf alle Status. **Alles auf der Seite Schwachstellen ansehen** unter der Tabelle öffnet die Seite für die ganze Technologie, alle Status zusammen.
+**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Version: auf die Schwachstellen, die ihre Zeile zählt, wenn sie welche hat, sonst auf alle Status. **Alles auf der Seite Schwachstellen ansehen** unter der Tabelle öffnet die Seite für die ganze Technologie, alle Status zusammen.
+
+Bei einem Betriebssystem kann eine Version nur für die Server in den Warnungen sein, deren genaue Version bekannt ist. Ihre Zeile zählt dann die Schwachstellen in den Warnungen. Die Schwachstellen, die nur die anderen Server betreffen, sind über der Tabelle gezählt, zum Beispiel „24 Schwachstellen von den Warnungen ausgeschlossen“: Der Link öffnet sie.
 
 Versionen, die kein Server und keine Anwendung nutzt, erhalten keine Zeile. Sie werden unter der Tabelle zusammen genannt, zum Beispiel „Nicht installiert: 2016, 2017“. Kadratis sucht nur nach Schwachstellen von Versionen, die auf einem Server installiert oder von einer Anwendung deklariert sind.
 

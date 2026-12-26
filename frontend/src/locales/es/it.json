@@ -570,7 +570,7 @@
         "notInstalledList_other": "No instaladas: {{versions}}",
         "notInstalledHint": "Solo se buscan vulnerabilidades de las versiones instaladas en un servidor o declaradas por una aplicación.",
         "columns": {
-          "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHint": "{{severity}}: CVE aún por revisar.",
           "total": "Total"
         },
         "alerts": {

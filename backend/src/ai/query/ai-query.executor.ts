@@ -4537,7 +4537,9 @@ export class AiQueryExecutor {
       end_of_standard_support: row.end_of_standard_support,
       end_of_support: row.end_of_support,
       versions_in_use: row.versions_in_use,
+      // To review and in the alerts, then to review and excluded from them, as the Vulnerabilities section of its page.
       open_vulnerabilities: row.open_vulnerabilities,
+      excluded_vulnerabilities: row.excluded_vulnerabilities,
       // The technology's alert setting, and each version's own exception: null follows the technology.
       vulnerability_alerts: record.vulnerability_alerts === true,
       // An operating system whose alerts nobody set: which of its servers are in the alerts all the same.
@@ -4556,6 +4558,8 @@ export class AiQueryExecutor {
         server_count: figures.get(version.id)?.servers ?? 0,
         vulnerability_alerts: version.vulnerability_alerts == null ? null : version.vulnerability_alerts === true,
         vulnerability_alerts_effective: version.vulnerability_alerts_effective === true,
+        open_vulnerabilities: figures.get(version.id)?.open_vulnerabilities ?? null,
+        excluded_vulnerabilities: figures.get(version.id)?.excluded_vulnerabilities ?? null,
       })),
       business_owners: owners('business'),
       it_owners: owners('it'),

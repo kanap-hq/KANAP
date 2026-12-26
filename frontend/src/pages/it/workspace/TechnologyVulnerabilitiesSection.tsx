@@ -7,14 +7,11 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import api from '../../../api';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
-import { SEVERITIES, versionText } from '../vulnerabilities/vulnerabilityTypes';
+import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
 export type { VulnerabilityOpenCounts };
-
-/** The order of the open counts: the severities, then the CVE not rated yet ("Not rated", as on the Vulnerabilities page). */
-const OPEN_KEYS = [...SEVERITIES, 'unknown'] as const;
 
 /** One version of `GET /technologies/:id/vulnerabilities/summary`. */
 export type TechnologyVulnerabilityVersion = {
@@ -27,8 +24,10 @@ export type TechnologyVulnerabilityVersion = {
   /** Servers in service that carry this version. 0 when the version is not installed. */
   servers: number;
   open: VulnerabilityOpenCounts;
-  /** Distinct CVE of this version, every state. */
+  /** Distinct CVE the severity columns count, together. */
   total: number;
+  /** Distinct CVE of this version, every state. */
+  cves: number;
 };
 
 type VulnerabilitySectionData = {
@@ -41,7 +40,11 @@ type VulnerabilitySectionData = {
   /** True while a CPE product of the technology has never been collected. */
   collecting?: boolean;
   products?: Array<{ product: string; status: 'collected' | 'pending' | 'failed' }>;
-  /** Distinct CVE of the technology, across versions. */
+  /** Distinct CVE the lines count, across versions. */
+  to_review?: number;
+  /** Distinct CVE still to review that stay out of the alerts. */
+  excluded?: number;
+  /** Distinct CVE of the technology, across versions, every state. */
   cves?: number;
   versions: TechnologyVulnerabilityVersion[];
 };
@@ -71,11 +74,12 @@ type Props = {
 
 /**
  * The vulnerabilities of a technology, for its Compliance tab: one line per version in use, with
- * its servers, the CVE still to review in one column per severity, and the total. The versions not
+ * its servers, the CVE still to review in one column per severity, and their total. The versions not
  * in use are named in one line under the table. "See" opens the Vulnerabilities page on an installed version that has a
- * CVE: on its CVE to review when it has some, on every state otherwise. The count next to the title
- * is of distinct CVE, every state; "See everything" opens every state too. A member can match the
- * technology again.
+ * CVE: on those the line counts when it has some, on every state otherwise. The count next to the
+ * title is of distinct CVE the lines count. What they leave out, on an operating system in the alerts
+ * for some of its servers, is said above them with its own link; "See everything" opens every state.
+ * A member can match the technology again.
  * Renders nothing while the vulnerability feed is off (`features.vulnerabilityFeed`).
  */
 export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit }: Props) {
@@ -112,12 +116,11 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   // The address keeps the list context of the workspace (its search), as its other links do.
   const settingsHref = `/it/technologies/${encodeURIComponent(technologyRef)}/overview${location.search}#${TECHNOLOGY_VERSIONS_ANCHOR}`;
   const pageBase = `/it/vulnerabilities?technology=${encodeURIComponent(technologyRef)}`;
-  // The page opens on "To review" by default; `state=all` shows every state, as the title count and Total do.
-  // A version with CVE still to review opens on them, one whose CVE are all reviewed on every state.
-  const pageOf = (row: TechnologyVulnerabilityVersion) => {
-    const toReview = OPEN_KEYS.some((key) => (row.open[key] ?? 0) > 0);
-    return `${pageBase}&version=${encodeURIComponent(row.label ?? 'none')}&alerts=all${toReview ? '' : '&state=all'}`;
-  };
+  // The page opens on "To review" and "In alerts" by default: what the line of a version in the alerts
+  // counts. Out of them, the line counts every CVE to review. A version whose CVE are all reviewed
+  // opens on every state (`state=all`).
+  const pageOf = (row: TechnologyVulnerabilityVersion) => `${pageBase}&version=${encodeURIComponent(row.label ?? 'none')}${
+    row.total === 0 ? '&alerts=all&state=all' : row.alerts === false ? '&alerts=all' : ''}`;
 
   const rematch = async () => {
     setBusy(true);
@@ -156,7 +159,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       align: 'right',
       render: (row) => <Box component="span" sx={numberSx}>{row.servers}</Box>,
     },
-    // The CVE still to review, by severity: the header's hint says so, apart from Total.
+    // The CVE still to review, by severity: the header's hint says so.
     ...openSeverityColumns<TechnologyVulnerabilityVersion>(
       (row) => row.open,
       t,
@@ -175,7 +178,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       header: '',
       width: 48,
       align: 'right',
-      render: (row) => row.total > 0 ? (
+      render: (row) => row.cves > 0 ? (
         <Link
           component={RouterLink}
           to={pageOf(row)}
@@ -194,7 +197,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   return (
     <RelationsSection
       title={t('pages.vulnerabilities.section.title')}
-      count={data ? data.cves ?? 0 : undefined}
+      count={data ? data.to_review ?? 0 : undefined}
       actions={canEdit ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           {result && <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{result}</Typography>}
@@ -216,6 +219,14 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
             </>
           )}
         </Typography>
+      )}
+      {/* The other cases need no line: a version out of the alerts says so, and counts its own. */}
+      {data?.system_alerts === 'when_known' && !!data.excluded && (
+        <Box sx={{ mb: 0.5 }}>
+          <Link component={RouterLink} to={`${pageBase}&alerts=excluded`} underline="hover" sx={{ ...seeLinkSx, color: 'kanap.text.secondary' }}>
+            {t('pages.vulnerabilities.reach.excluded', { count: data.excluded })}
+          </Link>
+        </Box>
       )}
       {searching && <RelationsEmpty><span role="status">{t('pages.vulnerabilities.section.searching')}</span></RelationsEmpty>}
       {data && versions.length === 0 && !searching && (

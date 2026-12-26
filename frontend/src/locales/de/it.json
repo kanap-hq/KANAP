@@ -570,7 +570,7 @@
         "notInstalledList_other": "Nicht installiert: {{versions}}",
         "notInstalledHint": "Schwachstellen werden nur für Versionen gesucht, die auf einem Server installiert oder von einer Anwendung deklariert sind.",
         "columns": {
-          "openHint": "{{severity}}: noch zu prüfende CVE. Die Summe zählt alle Status.",
+          "openHint": "{{severity}}: noch zu prüfende CVE.",
           "total": "Gesamt"
         },
         "alerts": {
