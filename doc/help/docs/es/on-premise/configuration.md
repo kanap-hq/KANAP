@@ -469,6 +469,7 @@ La página [Vulnerabilidades](../vulnerabilities.md), sus notificaciones por cor
 | `EPSS_FEED_URL` | Dirección de una réplica de las puntuaciones EPSS del día. EPSS se describe en [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Dirección de una réplica de la base europea de vulnerabilidades de la ENISA (catálogo europeo y correspondencia EUVD). | `https://euvdservices.enisa.europa.eu` |
 | `KADRATIS_FEED_URL` | Dirección de una réplica de los avisos de Kadratis: la carpeta que sirve `feed.json.gz` y `feed.json.gz.sig` tal cual, sin encabezado `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
+| `LINUX_PACKAGES_FEED_URL` | Una réplica de los avisos y las listas de paquetes de las distribuciones Linux: una dirección http(s) o la ruta absoluta de una carpeta montada en el contenedor `api`. Consulte [Paquetes Linux desde una réplica](#linux-packages-mirror). | *sin definir* |
 | `CVE_LIST_FEED_ENABLED` | Desactiva solo la lista CVE.org (`false`), mientras las demás fuentes siguen. | El valor de `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Una réplica de la lista CVE.org: una dirección http(s) o la ruta absoluta de un archivo montado en el contenedor `api`. Designa el zip de la exportación completa de cvelistV5: el archivo `*_all_CVEs_at_midnight.zip.zip` de las releases de GitHub, o el zip que contiene. Kadratis vuelve a leer todo el archivo cada vez que cambia, sin los cambios diarios intermedios. | *sin definir* |
 | `CVE_LIST_RELEASES_URL` | Dirección de la API de releases de GitHub de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -477,6 +478,9 @@ La página [Vulnerabilidades](../vulnerabilities.md), sus notificaciones por cor
 Notas:
 
 - La API necesita acceso HTTPS saliente, puerto 443, a `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` y `euvdservices.enisa.europa.eu`, o a sus réplicas (consulte [Reglas de cortafuegos](#reglas-de-cortafuegos)).
+- Para los servidores Linux cuyo inventario incluye sus paquetes, y para los contenedores de las aplicaciones, la API lee también los avisos de sus distribuciones: acceso HTTPS saliente, puerto 443, a `security-metadata.canonical.com` y `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) y `dl-cdn.alpinelinux.org` (Alpine). Sin ellos ni una [réplica](#linux-packages-mirror), los paquetes no se examinan y la ficha de cada servidor o aplicación lo dice.
+- Leer los avisos de Ubuntu ocupa memoria durante menos de un minuto al día: unos 150 MB más en la API, y 65 MB para el programa `unxz` que ejecuta en el mismo contenedor.
+- Una dirección que redirige los avisos o las listas de paquetes a otro host se rechaza: `LINUX_PACKAGES_FEED_URL` indica la dirección final de una réplica.
 - Sin réplica, la lista CVE.org procede de las releases de GitHub: la exportación completa en la primera lectura (unos 640 MB, leídos en aproximadamente un minuto), y después los cambios diarios, de 0,5 a 13 MB al día. La API necesita acceso HTTPS saliente, puerto 443, a `api.github.com`, `github.com` y `release-assets.githubusercontent.com`.
 - La lista CVE.org ocupa unos 700 MB más en la base de datos. Durante la primera lectura, el contenedor `api` necesita unos 1,4 GB de espacio temporal en disco.
 - Un servidor sin acceso a la red lee la lista desde un archivo: indique su ruta en `CVE_LIST_EXPORT_URL` y deposite allí una nueva exportación con la frecuencia que prefiera. Los datos están tan al día como el último archivo depositado.
@@ -484,6 +488,31 @@ Notas:
 - Las notificaciones por correo requieren además que el envío de correo esté configurado (Resend o SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` y `NVD_API_KEY` también se pueden definir en la página [Fuentes externas](../external-feeds.md), que los aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
 - Reinicie la API después de cambiar estos valores en el archivo.
+
+### Paquetes Linux desde una réplica { #linux-packages-mirror }
+
+`LINUX_PACKAGES_FEED_URL` indica un servidor web o una carpeta que contiene los archivos siguientes, cada uno bajo su host y su ruta. Copie solo los archivos de las distribuciones y versiones que usan sus servidores y contenedores.
+
+| Distribución | Archivos |
+|--------------|-------|
+| Ubuntu | `security-metadata.canonical.com/osv/osv-all.tar.xz`, una vez para todas las versiones |
+| Cada versión de Ubuntu | `archive.ubuntu.com/ubuntu/dists/<name>/<part>/binary-amd64/Packages.xz`, ocho archivos: `<name>` es la versión (`noble` para 24.04), y después la misma con `-updates` (`noble-updates`), y `<part>` es `main`, `universe`, `restricted` y `multiverse` |
+| Debian | `osv-vulnerabilities.storage.googleapis.com/Debian/all.zip`, una vez para todas las versiones |
+| Cada versión de Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` y `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` para 12) |
+| Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
+| AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, una vez para todas las versiones |
+| Cada versión de Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` y el mismo con `community` (`v3.22` para 3.22) |
+
+En un equipo con acceso a internet, `wget -x -N` coloca los archivos de esta forma y solo vuelve a descargar los que han cambiado:
+
+```bash
+wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
+  https://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
+  https://deb.debian.org/debian-security/dists/bookworm-security/main/binary-amd64/Packages.xz
+```
+
+Una dirección web se consulta una vez al día. Los archivos de una carpeta se leen en la siguiente ejecución de la tarea `vulnerability-feed` después de que cambien, y los datos están tan al día como los últimos archivos copiados. Un archivo que falta se nombra en la página [Fuentes externas](../external-feeds.md).
 
 ## Opcional: catálogo de tecnologías { #optional-technology-catalog }
 
@@ -852,6 +881,7 @@ Solo es necesario si la función correspondiente está activada.
 | `epss.empiricalsecurity.com`, o su réplica | 443 | Puntuaciones EPSS del día | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, o su réplica | 443 | Base europea de vulnerabilidades (ENISA): catálogo europeo e identificadores EUVD | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | La lista CVE.org (fichas redactadas por los editores) | Si `VULNERABILITY_FEED_ENABLED=true`, salvo con `CVE_LIST_FEED_ENABLED=false` o si `CVE_LIST_EXPORT_URL` designa una réplica |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avisos de seguridad de Ubuntu, Debian, Red Hat, AlmaLinux y Alpine, y listas de paquetes de Ubuntu, Debian y Alpine | Si `VULNERABILITY_FEED_ENABLED=true` y un inventario incluye los paquetes de servidores Linux, o una aplicación tiene contenedores, salvo si `LINUX_PACKAGES_FEED_URL` indica una réplica |
 | `endoflife.date`, o su réplica | 443 | Versiones y fechas de fin de soporte del catálogo de tecnologías | Si `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Tipos de cambio anuales | Opcional |
 | `open.er-api.com` | 443 | Tipos de cambio al contado | Opcional |
@@ -891,6 +921,7 @@ La API ejecuta los trabajos programados siguientes. Las horas siguientes son los
 | `ai-mutation-preview-expiration` | Cada 5 minutos | Caduca las vistas previas de cambios de IA que nadie aprobó a tiempo. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Cada 5 minutos | Lee los nuevos tickets de GLPI para el agente del centro de servicios. |
 | `ai-sre-monitoring-alert-ingestion` | Cada 5 minutos | Lee las nuevas alertas de la herramienta de monitorización conectada para el agente SRE. |
+| `glpi-inventory-read` | Cada 6 horas | Lee el inventario de software del GLPI conectado y actualiza los servidores ya decididos. |
 | `netbox-inventory-sync` | Cada hora | Mantiene los activos alineados con el inventario Netbox conectado. |
 
 Los trabajos de las funciones Entra, Netbox, GLPI, monitorización e IA no tienen nada que hacer hasta que esa función está configurada.

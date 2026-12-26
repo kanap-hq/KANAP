@@ -27,7 +27,7 @@ Chaque technologie est comparée ainsi :
 - **Versions des fiches éditeur** : les mêmes règles s'appliquent aux versions qu'une fiche CVE.org liste. Une version que Kadratis ne peut pas comparer à celles de l'éditeur compte comme concernée, et sa colonne **Correspondance** indique **À confirmer**. C'est le cas quand votre version porte le nom d'une année et que l'éditeur numérote ses composants, par exemple `2021` face à `106`. Vérifiez alors dans la fiche de l'éditeur si votre version est concernée.
 - **Systèmes d'exploitation** : Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server et CentOS se comparent sur leur version majeure, et Ubuntu sur son année et son mois, comme la NVD les publie : `9.4` reçoit les vulnérabilités de `9`, et `22.04.3 LTS` celles de `22.04`. IBM AIX, IBM i et Oracle Solaris se comparent sur leurs deux premiers nombres : `7.3.2` reçoit les vulnérabilités de `7.3`. Sans [version exacte](#exact-version), Windows Server se compare sur son année seule : une version `2019` est concernée par toutes les vulnérabilités de Windows Server 2019, y compris celles qu'une mise à jour a déjà corrigées. Avec elle, par exemple `10.0.17763.5329`, Kadratis tient compte des mises à jour installées. 2012 et 2012 R2 sont distingués par leur libellé, comme 2008 et 2008 R2.
 - **Version inconnue** : un serveur ou une application qui ne nomme aucune version est potentiellement concerné par toutes les vulnérabilités du produit. Sa ligne affiche **Non renseignée** dans la colonne **Version**.
-- **Distributions Linux** : une distribution publie ses vulnérabilités par paquet. Kadratis voit les vulnérabilités que l'éditeur attribue à une version de la distribution. Il ne voit pas les paquets installés sur un serveur, ni leur niveau de mise à jour. Pour savoir si un serveur est exposé, vérifiez le paquet dans le suivi de sécurité du distributeur : la technologie y mène, sous sa table des versions (voir [Technologies](technologies.md#versions-issues-du-catalogue)).
+- **Distributions Linux** : une distribution publie ses vulnérabilités par paquet. Quand l'inventaire d'un serveur liste ses paquets, Kadratis compare chacun à ce que la distribution publie (voir [Paquets Linux](#linux-packages)). Sans cette liste, Kadratis ne voit que les vulnérabilités que l'éditeur attribue à une version de la distribution. Pour savoir si un tel serveur est exposé, vérifiez le paquet dans le suivi de sécurité du distributeur : la technologie y mène, sous sa table des versions (voir [Technologies](technologies.md#versions-issues-du-catalogue)).
 
 Certaines vulnérabilités ne s'appliquent que lorsque deux produits tournent ensemble, par exemple Tomcat sur Windows. Kadratis les montre pour le seul produit vulnérable : l'une d'elles peut donc apparaître pour une installation qu'elle ne touche pas. Marquez-la **Non concernée**.
 
@@ -45,6 +45,41 @@ Un éditeur peut n'annoncer aucun correctif pour la branche de votre version, se
 La colonne **Source** de la liste indique les sources qui l'ont rapprochée. Quand la NVD n'a pas encore noté une vulnérabilité, Kadratis affiche le score et la sévérité de la fiche de l'éditeur. Une vulnérabilité rejetée par CVE.org ou par la NVD ne rapproche plus.
 
 Les changements comptent tout de suite. Quand vous ajoutez une technologie ou un identifiant CPE produit, Kadratis cherche aussitôt ce produit dans la NVD ; la section **Vulnérabilités** de la technologie indique « Recherche des vulnérabilités en cours… » jusqu'à la fin de la recherche. Quand la recherche n'a pas pu aboutir, ou quand rien n'a été recherché, la section dit pourquoi. Quand un nom CVE.org, une version, un serveur ou une application d'une technologie change, Kadratis rapproche à nouveau la technologie dès que le changement est enregistré. **Actualiser**, dans la section **Vulnérabilités** de la technologie, fait la même chose à la main.
+
+### Paquets Linux { #linux-packages }
+
+Une distribution corrige ses paquets sans changer le numéro de l'éditeur : `openssl 3.0.13-0ubuntu3.18` contient des correctifs qu'OpenSSL 3.0.13 n'a pas. Quand un [inventaire](inventory-import.md) liste les paquets d'un serveur, Kadratis compare chaque version aux avis de la distribution elle-même. Une vulnérabilité que le paquet installé corrige déjà ne compte pas.
+
+- **Distributions lues** : Ubuntu 18.04 à 26.04 (versions à support long terme), Debian 11 à 13, Red Hat Enterprise Linux et AlmaLinux 8 à 10, Alpine Linux 3.18 à 3.25. Sur une autre distribution, les paquets ne sont pas examinés et la fiche du serveur ou de l'application le dit. Une distribution publie peu ou rien pour une version dont le support est terminé : un petit nombre de vulnérabilités n'y signifie pas que le serveur est sûr.
+- **Ce que cela remplace** : sur un serveur dont les paquets sont examinés, ils prennent la place des vulnérabilités de son système d'exploitation et des technologies que la distribution a installées. Une vulnérabilité trouvée des deux façons compte une fois. Un serveur sans liste complète de paquets garde la comparaison décrite plus haut.
+- **Noyau** : seul le noyau qui tourne est examiné, sans les plus anciens encore installés. Quand l'inventaire ne dit pas lequel tourne, le plus récent installé est examiné et ses vulnérabilités sont **à confirmer**. Quand le noyau n'est pas examiné, la fiche dit pourquoi. Par exemple, l'inventaire ne liste pas son paquet, ou ses avis restent à lire.
+- **Noyaux plus récents d'Ubuntu** : Ubuntu remplace ses noyaux plus récents (HWE, AWS, Azure et autres) série par série, et cesse de corriger la précédente. Les vulnérabilités d'une série remplacée demandent alors la dernière série du même type : `7.0.0-56.56~24.04.1` pour un noyau `6.14` sur Ubuntu 24.04. Le noyau d'origine de la version d'Ubuntu (`6.8` sur 24.04) garde ses propres correctifs.
+- **Redémarrage** : quand le noyau corrigé, ou un plus récent, est déjà installé et ne tourne pas encore, la ligne indique **Redémarrer**.
+- **Ubuntu Pro** : certains correctifs sont publiés pour les seuls abonnés Ubuntu Pro. Ils sont comptés à part, avec la version qui les apporte.
+- **Sans correctif publié, ou pas encore évaluées** : les vulnérabilités connues pour lesquelles la distribution n'a publié aucun correctif sont un nombre sur la fiche du serveur. Il comprend celles que la distribution n'a pas encore évaluées. Il n'y a rien à installer pour elles. Red Hat, AlmaLinux, Alpine et Debian 11 ne publient que les vulnérabilités qu'elles ont corrigées : ce nombre n'y est donc pas connu. Sur AlmaLinux, le nombre sous **Corrige** peut être un peu bas, car ses avis nomment moins de vulnérabilités que ceux de Red Hat. Les versions vers lesquelles aller sont justes.
+- **Non reconnus** : un paquet venu d'un autre dépôt, ou construit sur place, n'est pas examiné. La fiche du serveur en donne le nombre et les noms.
+- **À confirmer** : Kadratis ne tranche pas quand l'inventaire laisse un doute, par exemple quand Red Hat publie le logiciel en plusieurs modules, ou ne l'a corrigé que pour son support étendu. Survolez le nombre pour lire la raison.
+
+### Conteneurs { #containers }
+
+Les conteneurs d'une application sont examinés de la même façon, à partir de la liste de leurs composants. Dans l'onglet **Exploitation** de l'application, sous **Vulnérabilités**, **Ajouter un fichier CycloneDX** prend le fichier d'une ou de plusieurs images, au format CycloneDX (JSON). La plupart des analyseurs d'images l'écrivent, par exemple :
+
+```bash
+syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
+trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
+```
+
+- **Ce qui est examiné** : les paquets de la distribution Linux de l'image. Les autres composants (npm, PyPI, Maven et autres) ne le sont pas : leur nombre figure sur la ligne du conteneur.
+- **Une ligne par image** : un fichier plus récent de la même image, quelle que soit son étiquette, remplace le précédent. Les vulnérabilités que la nouvelle image a corrigées quittent l'application dès que l'image est examinée.
+- **Chaque jour** : Kadratis garde la liste des paquets et la compare aux nouveaux avis, sans autre fichier. Le fichier lui-même n'est pas conservé.
+- **Où elles comptent** : sur l'application, une fois, même quand l'un de ses serveurs a la même vulnérabilité. Dans **À mettre à jour**, un paquet nomme les applications dont les conteneurs le portent.
+- **Limites** : 20 Mo et 50 000 composants par fichier, 200 conteneurs par application. Les fichiers SPDX et le format XML sont refusés.
+
+### Sources des paquets
+
+La comparaison se fait sur votre serveur Kadratis : il télécharge ce que les distributions publient, et la liste de vos paquets n'est envoyée nulle part. Kadratis n'envoie aucun e-mail sur les vulnérabilités des paquets.
+
+Sources : avis de sécurité d'Ubuntu, Canonical, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Suivi de sécurité de Debian et avis de sécurité de Red Hat, par [OSV.dev](https://osv.dev), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Errata d'AlmaLinux, licence MIT. Suivi de sécurité d'Alpine, par OSV.dev, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Kadratis garde, pour chaque paquet, les versions qui corrigent chaque vulnérabilité.
 
 ### Version exacte { #exact-version }
 
@@ -98,6 +133,8 @@ Les comptes par serveur et par application, dans les listes, sur les fiches, au 
 - **Sévérité** : celle de la NVD, ou celle de l'éditeur (CVE.org) quand la NVD n'a pas encore évalué la vulnérabilité. **Grave** veut dire critique ou élevée.
 - **Hors service** : un serveur retiré ou une application désactivée ne compte rien. Sa cellule reste vide.
 
+Sur un serveur Linux dont les paquets sont examinés, les vulnérabilités de ses paquets comptent avec les autres, sur le serveur, ses clusters et ses applications (voir [Paquets Linux](#linux-packages)). Les paquets d'un [conteneur](#containers) comptent sur son application.
+
 Une machine virtuelle ou un invité ne compte pas les vulnérabilités de son hôte. Une vulnérabilité de VMware ESXi ne compte que sur les hôtes ESXi. Compter par les hôtes mettrait une seule vulnérabilité d'un hyperviseur sur presque tous les serveurs et applications d'un parc virtualisé.
 
 La portée par un autre actif reste visible, sans être comptée : dans le panneau latéral d'une vulnérabilité, sous **Par un autre actif**, et sur la fiche d'un actif, sous une ligne fermée **Plateforme sous-jacente (n)** de sa section **Vulnérabilités**. Cette ligne regroupe ce qui vient seulement d'un hôte, comme l'ESXi de l'hôte sur lequel tourne une machine virtuelle. Voir [Actifs](assets.md#operations).
@@ -106,9 +143,11 @@ La portée par un autre actif reste visible, sans être comptée : dans le panne
 
 Deux boutons en haut de la page font passer des **Vulnérabilités**, une par une, aux mises à jour à faire, **À mettre à jour** (voir [Que mettre à jour en premier](#to-update)).
 
+Les vulnérabilités des paquets Linux ne sont pas dans cette liste : une ligne au-dessus de la grille en donne le nombre, et **Voir les mises à jour** les ouvre dans **À mettre à jour**, une ligne par paquet.
+
 La liste utilise la grille standard : une ligne par technologie, version et vulnérabilité. Les vulnérabilités exploitées activement viennent en premier, puis les plus sévères. Une vulnérabilité qui concerne trois versions de SQL Server donne trois lignes, chacune avec son propre état. Elle s'ouvre sur les lignes **À traiter** qui sont dans les alertes : videz le filtre de la colonne **État** pour voir les autres états.
 
-Une ligne au-dessus de la grille indique quand Kadratis a lu chaque source pour la dernière fois : **Données lues**, puis la NVD, les éditeurs (CVE.org), les correctifs annoncés par les éditeurs (Kadratis) et les catalogues d'exploitation (CISA KEV, EU KEV, EPSS et EUVD). La NVD, les éditeurs, Kadratis, CISA KEV, EU KEV et EUVD indiquent le jour et l'heure de la dernière lecture. EPSS indique le jour de ses scores. Une source désactivée n'y figure pas. Un avertissement suit sur la même ligne quand la dernière lecture d'une source a échoué, ou quand une source n'a pas été lue depuis plus de 3 jours. Les données de cette source peuvent alors être en retard.
+Une ligne au-dessus de la grille indique quand Kadratis a lu chaque source pour la dernière fois : **Données lues**, puis la NVD, les éditeurs (CVE.org), les correctifs annoncés par les éditeurs (Kadratis), les catalogues d'exploitation (CISA KEV, EU KEV, EPSS et EUVD) et les distributions Linux de vos serveurs. La NVD, les éditeurs, Kadratis, CISA KEV, EU KEV et EUVD indiquent le jour et l'heure de la dernière lecture. EPSS indique le jour de ses scores. Une source désactivée n'y figure pas. Un avertissement suit sur la même ligne quand la dernière lecture d'une source a échoué, ou quand une source n'a pas été lue depuis plus de 3 jours. Les données de cette source peuvent alors être en retard.
 
 **Alertes**, **Publiée** et **Exploitées seulement** sont au-dessus de la grille. **Alertes** choisit les lignes selon leur réglage d'alertes : **Incluses** (par défaut), **Exclues** ou **Toutes**. Sous **Toutes**, les lignes hors des alertes sont grisées. Quand aucune ligne n'est dans les alertes et que certaines sont exclues, la liste vide propose **Afficher les exclues**. **Publiée** garde les vulnérabilités selon leur date de publication : **Toutes** (par défaut), **Moins de 7 jours**, **Moins de 30 jours**, **Moins de 90 jours**, **Moins d'un an** ou **Plus d'un an**. La période se compte à partir d'aujourd'hui, donc un lien enregistré ou partagé continue de montrer les plus récentes. **Exploitées seulement** ne garde que les vulnérabilités listées comme exploitées activement. L'adresse porte `exploited=1`. **Réinitialiser les filtres** ramène la page à son état d'ouverture : les lignes **À traiter**, les vulnérabilités exploitées activement en premier, **Alertes** sur **Incluses**, **Publiée** sur toutes les dates et **Exploitées seulement** éteint. L'export et un changement d'état en masse suivent ces trois paramètres.
 
@@ -167,6 +206,10 @@ Il y a une ligne par technologie, version et numéro exact installé. Deux serve
 
 La ligne du bas donne le nombre de mises à jour, et combien de vulnérabilités distinctes elles corrigent ensemble. Une vulnérabilité présente sur plusieurs lignes y compte une fois.
 
+### Paquets des serveurs Linux
+
+Une ligne peut aussi être un paquet, avec sa distribution : `openssl (Ubuntu 24.04)`, installé en `3.0.13-0ubuntu3.4`, à mettre à jour vers `3.0.13-0ubuntu3.18`. Elle regroupe tous les serveurs et conteneurs qui ont cette version. La version vers laquelle aller est celle que la distribution publie, et elle corrige toutes les vulnérabilités comptées sous **Corrige**. **Reste ouverte** contient les vulnérabilités corrigées pour les seuls abonnés Ubuntu Pro. Quand un paquet n'a pas d'autre correctif, la ligne indique **Corrigée par Ubuntu Pro seulement**. Le panneau latéral nomme les paquets installés à partir de cette source. Voir [Paquets Linux](#linux-packages).
+
 ### Comment la version est choisie
 
 Kadratis ne propose que des versions que la NVD, les fiches des éditeurs ou les annonces des éditeurs indiquent comme corrigées :
@@ -199,7 +242,8 @@ Une fois un serveur mis à jour, renseignez sa nouvelle version exacte. Les vuln
 ### Ce qu'il faut garder en tête
 
 - **Vulnérabilités de la nouvelle version** : celles qui ne sont connues que dans la nouvelle version ne sont pas comptées. Une fois la mise à jour renseignée, la page les liste comme pour toute version.
-- **Paquets Linux** : un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Le panneau latéral le signale quand le numéro installé y ressemble. Consultez le suivi de sécurité de la distribution avant de mettre à jour.
+- **Paquets Linux** : sur un serveur dont les paquets sont examinés, les lignes tiennent déjà compte des correctifs de la distribution (voir [Paquets Linux](#linux-packages)). Sur un autre serveur, un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Le panneau latéral le signale quand le numéro installé y ressemble. Consultez le suivi de sécurité de la distribution avant de mettre à jour.
+- **Serveurs et conteneurs non examinés** : une ligne au-dessus de la grille donne le nombre de serveurs et de conteneurs dont les paquets sont listés et non examinés. La fiche du serveur ou de l'application dit pourquoi.
 - **Technologies en cours de recherche** : quand rien ne s'affiche et que des technologies n'ont pas encore été entièrement recherchées, la vue vide dit combien.
 
 ## Changer l'état de plusieurs lignes

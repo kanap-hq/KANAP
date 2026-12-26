@@ -17,9 +17,10 @@ Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, di
 ## Die Quellen
 
 - **Datei**: eine CSV- oder Excel-Datei, aus einem beliebigen Inventarwerkzeug exportiert oder von Hand ausgefüllt. Sie nennt die Server und ihre Software.
+- **GLPI**: die Computer eines verbundenen GLPI und ihre Software, direkt gelesen. Siehe [GLPI](#glpi) weiter unten.
 - **Netbox**: die Geräte und virtuellen Maschinen eines verbundenen Netbox. Siehe [Netbox](#netbox) weiter unten.
 
-Wenn Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen **Server und Software** und **Netbox**. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Installationen.
+Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Jede Ansicht hat ihre eigenen Listen, und **Anwenden** schreibt, was die Ansicht zeigt. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Installationen.
 
 ## Eine Datei laden
 
@@ -41,9 +42,9 @@ Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist 
 | **Vollständiger Name (FQDN)** | Zum Beispiel `srv-app-01.example.com`. An ihm wird der Server erkannt, wenn es keine Kennung gibt. |
 | **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
 | **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. |
-| **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. |
+| **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. Bei Linux ist der Build der laufende Kernel, wie `uname -r` ihn ausgibt. |
 | **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. |
-| **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. |
+| **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. Ist es angegeben und enthält die Datei alle Pakete des Servers, werden die [Linux-Pakete](vulnerabilities.md#linux-packages) einzeln untersucht. |
 | **Komponente** | `System`, `integriert` oder `Aktualisierung` für einen Teil des Betriebssystems. Lassen Sie die Zelle bei einem Programm leer. |
 
 Die Titel werden auf Englisch, Französisch, Deutsch und Spanisch angenommen. Die Angaben zum Server können in jeder seiner Zeilen stehen.
@@ -85,7 +86,9 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 | **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software nicht mehr auf dem Server. Das Datum zeigt, seit wann. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
 | **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
-| **Server nicht mehr gelesen** | Eine Datei, die alle Server enthält, nennt diesen nicht mehr. |
+| **Server nicht mehr gelesen** | GLPI, oder eine Datei, die alle Server enthält, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn nennt: Nichts sagt, dass der Server verschwunden ist. |
+| **Netbox nennt ein anderes Betriebssystem** | GLPI und Netbox stimmen nicht überein. Das von GLPI gelesene Betriebssystem bleibt erhalten. |
+| **Anderer Name**, **Andere Seriennummer**, **Andere IP-Adresse**, **Anderes Rack** | GLPI nennt einen anderen Wert als der Datensatz. Auch die Seite des Servers zeigt beide Werte. |
 | **Keine Bereitstellung für diesen Server** | Die Software ist eine Ihrer Anwendungen und hat keine Bereitstellung in der Umgebung des Servers. |
 | **Mehrere Bereitstellungen möglich** | Die Anwendung hat mehrere Bereitstellungen in dieser Umgebung. Wählen Sie eine in der Anwendung aus. |
 
@@ -117,7 +120,7 @@ Arbeitsplatzrechner werden nicht importiert. Gelesen werden nur die, die bereits
 
 Die Spalte **Schwachstellen** hilft Ihnen, mit dem Wichtigsten anzufangen. Sie zählt die für das Produkt veröffentlichten Schwachstellen, unabhängig von der Version, und zeigt, wie viele bekanntermaßen ausgenutzt werden. Nach dem **Anwenden** vergleicht die Seite [Schwachstellen](vulnerabilities.md) die genaue Version jedes Servers und behält die, die ihn betreffen.
 
-- **Zu bestätigen**: Die Software ist ein Paket einer Linux-Distribution. Die Distribution ergänzt Korrekturen in ihren Paketen, ohne die Nummer des Herstellers zu ändern. Die Version allein klärt die Frage daher nicht.
+- **Zu bestätigen**: Die Software ist ein Paket einer Linux-Distribution. Die Distribution ergänzt Korrekturen in ihren Paketen, ohne die Nummer des Herstellers zu ändern. Die Version allein klärt die Frage daher nicht. Nach dem **Anwenden** wird ein Server, der alle seine Pakete aufführt, mit den Hinweisen der Distribution selbst verglichen: siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
 - **Nicht gezählt**: Es gibt noch kein Produkt, für das sie gezählt werden können.
 
 Die Spalte erscheint, wenn Ihr Arbeitsbereich die CVE.org-Liste verfolgt.
@@ -151,6 +154,37 @@ Laden Sie eine neue Datei, wann immer Sie aktuelle Versionen möchten. Nur das N
 - **Von einer Person erfasste Verknüpfungen**: Ein Import ändert sie nie. Weicht die Version ab, erscheint sie unter **Abweichungen**.
 - **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück.
 - **Was Sie aussortiert haben**: Es bleibt aussortiert.
+
+## GLPI
+
+Die Ansicht **GLPI** liest das Inventar, das Ihre GLPI-Agenten bereits senden. In GLPI wird nichts geschrieben.
+
+### Einschalten
+
+1. Verbinden Sie GLPI unter **Administration > Integrationen**: mit seiner Adresse und einem Benutzer-Token. Es ist dieselbe Verbindung wie für die Tickets.
+2. Schalten Sie **Software-Inventar lesen** ein und speichern Sie.
+3. Öffnen Sie im Inventarimport die Ansicht **GLPI** und klicken Sie auf **Jetzt lesen**. Die Zeile unter dem Titel nennt das Datum des Lesens und was gefunden wurde.
+
+Das GLPI-Konto braucht das Recht, Computer und Software in allen Entitäten zu lesen. Sieht es nicht alles, sagt die Seite es, und kein Server gilt als verschwunden.
+
+### Automatische Aktualisierung
+
+Schalten Sie **Automatisch aktualisieren** ein, damit GLPI alle 6 Stunden gelesen wird. Das beginnt nach einem ersten Lesen, das eine Person gestartet hat. Aktualisiert werden die Server und die Software, die Sie bereits angewendet haben: neue Versionen, neue Betriebssysteme. Neue Server und neue Software warten in den Listen auf Sie.
+
+### GLPI und Netbox zusammen
+
+Jedes der beiden ist für das maßgeblich, was es am besten kennt:
+
+| Information | Netbox und GLPI kennen den Server | Nur GLPI kennt ihn |
+|-------------|--------------------------------------|---------------------|
+| Name, Typ, Standort, Rack, Seriennummer, IP-Adresse | Netbox | GLPI füllt aus, was leer ist (Hostname, Seriennummer, IP-Adresse, Rack) |
+| Betriebssystem und seine Version | GLPI | GLPI |
+| Software | GLPI | GLPI |
+| Was eine Person eingegeben hat | Bleibt erhalten | Bleibt erhalten |
+
+- Ein Server, den Netbox nicht hat, zeigt **Netbox kennt ihn nicht.**
+- Ein Server, der eines der beiden verlässt, bleibt: Er wird gemeldet, und seine Stilllegung wird nie vorgeschlagen, solange das andere ihn noch sieht.
+- Wenn GLPI getrennt oder sein Inventar ausgeschaltet wird, liefert Netbox das Betriebssystem bei seiner nächsten Synchronisierung wieder.
 
 ## Netbox
 

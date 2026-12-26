@@ -37,13 +37,25 @@ Sur le service hébergé, désactiver les vulnérabilités demande d'abord une c
 
 Voir [Comment Kadratis les trouve](vulnerabilities.md#comment-kanap-les-trouve) pour l'effet sur vos vulnérabilités.
 
+### Paquets Linux { #linux-packages }
+
+**Paquets Linux** apparaît sous la liste CVE.org dès qu'un serveur dont l'inventaire liste les paquets, ou un [conteneur](vulnerabilities.md#containers) d'une application, utilise une distribution que Kadratis lit. Il n'a pas d'interrupteur à lui : il est lu avec les vulnérabilités.
+
+- **Ce qu'il lit** : les avis de sécurité d'Ubuntu, Debian, Red Hat, AlmaLinux et Alpine et, pour Ubuntu, Debian et Alpine, les listes de leurs paquets. Seules les distributions de vos serveurs et conteneurs sont lues, une fois par jour au plus, et seulement quand le fichier a changé. Le fichier d'Ubuntu est relu aussitôt quand un serveur fait tourner un type de noyau qu'aucun autre n'avait.
+- **Quand un fichier est mauvais** : un fichier coupé, ou qui ne nomme plus une version d'une distribution que vos serveurs utilisent, ne remplace jamais la dernière lecture. La ligne de la distribution le dit sur cette page. Un échec sur une version laisse les autres à jour.
+- **Ce qui est envoyé** : rien sur vos serveurs ni vos conteneurs. Kadratis télécharge les fichiers publics en entier, puis les compare à vos paquets sur son propre serveur.
+- **Sans accès à internet** : sur site, `LINUX_PACKAGES_FEED_URL` désigne un miroir ou un dossier où vous copiez les fichiers (voir [Paquets Linux depuis un miroir](on-premise/configuration.md#linux-packages-mirror)). Sans lui, rien n'est lu, et la fiche de chaque serveur ou application dit que les paquets ne sont pas examinés.
+- **Licences** : chaque ligne nomme l'éditeur des données et leur licence.
+
+Voir [Paquets Linux](vulnerabilities.md#linux-packages) pour l'effet sur vos vulnérabilités.
+
 ### État des lectures
 
 Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lecture réussie, ou **Pas encore lu**. Quand une lecture plus récente a échoué, une deuxième ligne donne sa date et sa cause. Pendant une lecture, la ligne indique **Lecture en cours…**. Les lignes se mettent à jour toutes les 30 secondes.
 
 Les correctifs annoncés par les éditeurs ont une ligne de plus : la date et l'heure où leur fichier a été écrit. Au-delà de 24 heures, la ligne passe en orange et indique que les nouveaux correctifs n'arrivent plus : la publication du fichier, ou votre miroir, s'est arrêtée. Les correctifs déjà lus comptent toujours.
 
-Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org et les correctifs annoncés par les éditeurs n'ont pas de tâche à eux ; ils sont lus par la tâche `vulnerability-feed`.
+Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org, les correctifs annoncés par les éditeurs et les paquets Linux n'ont pas de tâche à eux ; ils sont lus par la tâche `vulnerability-feed`.
 
 ## Clé NVD
 
@@ -69,6 +81,7 @@ Une source activée demande un accès HTTPS sortant, port 443, de l'API vers ces
 | Vulnérabilités | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | Liste CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Correctifs annoncés par les éditeurs | `raw.githubusercontent.com` |
+| Paquets Linux | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Catalogue des technologies | `endoflife.date` |
 
 Voir [Règles de pare-feu](on-premise/configuration.md#regles-de-pare-feu) pour la liste complète.
