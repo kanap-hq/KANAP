@@ -68,7 +68,7 @@ Die Betriebssysteme des Katalogs haben CPE-Produktkennungen, und Kadratis gleich
 
 Linux-Distributionen veröffentlichen ihre Schwachstellen pro Paket. Kadratis verfolgt den Support jeder Version und gleicht die Schwachstellen ab, die der Hersteller der Version zuordnet. Kadratis weiß nicht, welche Pakete ein Server installiert hat und auf welchem Stand. Für die Linux-Distributionen des Katalogs führt die Versionstabelle zum Sicherheitstracker des Anbieters, in dem Sie jedes Paket prüfen können. Siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog).
 
-Betriebssysteme sind standardmäßig von den Warnungen zu Schwachstellen ausgeschlossen. Kadratis kennt den Patchstand eines Servers nicht, daher würde ein Betriebssystem sehr viele Schwachstellen melden, die meisten davon bereits gepatcht. Das gilt für eine Technologie der Familie **Betriebssystem** und für ein aus dem Katalog übernommenes Betriebssystem, unabhängig von seiner Familie. Eine bestehende Technologie, die Sie als Betriebssystem aus dem Katalog übernehmen, wird ebenfalls ausgeschlossen. Sie können sie wieder einschließen: siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
+Betriebssysteme sind standardmäßig von den Warnungen zu Schwachstellen ausgeschlossen. Ohne die genaue Version eines Servers würde ein Betriebssystem sehr viele Schwachstellen melden, die meisten davon bereits gepatcht. Das gilt für eine Technologie der Familie **Betriebssystem** und für ein aus dem Katalog übernommenes Betriebssystem, unabhängig von seiner Familie. Eine bestehende Technologie, die Sie als Betriebssystem aus dem Katalog übernehmen, wird ebenfalls ausgeschlossen. Die Server, deren [genaue Version](#exact-version) bekannt ist, können trotzdem zählen: siehe [Server, deren genaue Version bekannt ist](vulnerabilities.md#known-servers). Sie können sie wieder einschließen: siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
 
 Installationen, die von einer früheren Version aktualisiert wurden, behalten ihre Daten: Die von den Servern genutzten Betriebssysteme und die Einträge, die der früheren Betriebssystemliste der Einstellungen hinzugefügt wurden, sind zu Technologien geworden, mit ihren Versionen und Daten.
 
@@ -167,6 +167,8 @@ Neue Technologien sind in den Warnungen, mit zwei Ausnahmen:
 - **Betriebssysteme**: siehe [Betriebssysteme](#betriebssysteme).
 - **Von einem Anbieter betriebene Cloud-Dienste**: eine Technologie, deren [Hosting-Typ](#hosting-typ) in der Cloud liegt, etwa **Public Cloud** oder **SaaS**, und ein Katalogeintrag, den der Anbieter betreibt, etwa Entra ID. Der Anbieter patcht einen Online-Dienst, daher verlangen seine Schwachstellen keine Maßnahme von Ihnen. Eine Technologie in einer **Private Cloud** bleibt in den Warnungen.
 
+Bei einem Betriebssystem, dessen Einstellung niemand geändert hat, ist der Schalter der Technologie eingeschaltet und heißt **Server, deren genaue Version bekannt ist, in Schwachstellenwarnungen aufnehmen**. Schalten Sie ihn aus, um alle Server auszuschließen, unabhängig von ihrer genauen Version. Schalten Sie ihn wieder ein, um alle Server aufzunehmen. Kadratis folgt dann Ihrer Wahl. Dieser Standard stammt aus den [IT-Landschaft Einstellungen](it-ops-settings.md#vulnerabilities), wo Ihr Arbeitsbereich ihn ändern kann.
+
 Eine spätere Änderung der Familie oder des Hosting-Typs lässt die Einstellung unverändert. Die Schalter erfordern die Stufe Mitglied für die Infrastruktur.
 
 #### Versionen aus dem Katalog
@@ -212,13 +214,13 @@ Die Server, die die Technologie tragen, eine Zeile pro Server und Version:
 |---|---|
 | **Ref.**, **Server** | Der Server. Ein Cluster zeigt ein Symbol vor seinem Namen. Ein Klick auf die Zeile öffnet ihn |
 | **Umgebung**, **Betriebssystem** | Vom Server übernommen |
-| **Version** | Die installierte Version. Ein Strich bedeutet, dass die Version unbekannt ist |
+| **Version** | Die installierte Version, gefolgt in Grau von ihrer [genauen Version](#exact-version), wenn sie erfasst ist. Ein Strich bedeutet, dass die Version unbekannt ist |
 | **Über** | Bei einem Server, der die Technologie über einen anderen trägt: die Assets, auf denen sie installiert ist. Die Spalte erscheint nur, wenn der Reiter eine solche Zeile hat |
 | **Notizen** | Freitext zu dieser Installation, zum Beispiel „Clusterknoten“ |
 
 Eine Technologie erreicht einen Server auf zwei Wegen:
 
-- **Installiert**: Jemand hat die Technologie mit diesem Server verknüpft. Sie können Version und Notizen direkt ändern oder die Zeile entfernen.
+- **Installiert**: Jemand hat die Technologie mit diesem Server verknüpft. Sie können Version, genaue Version und Notizen direkt ändern oder die Zeile entfernen.
 - **Über einen anderen Server**: Bei einem Cluster ist die Technologie auf seinen Mitgliedern installiert. Zum Beispiel erscheint SQL Server, auf den Knoten eines Clusters installiert, auf dem Cluster in einer Zeile pro Version, mit den Knoten, die ihn tragen, unter **Über**. Sie folgt der Installation: Ändern oder entfernen Sie sie auf jenen Servern.
 
 Die Server, die in einem Host laufen, der die Technologie trägt, etwa die virtuellen Maschinen eines ESXi-Hosts, stehen unter einer geschlossenen Zeile am Ende der Tabelle, **Gehostete Assets (n)**. Klicken Sie darauf, um sie anzuzeigen, mit ihrem Host unter **Über**.
@@ -238,7 +240,7 @@ Die Anwendungen, die die Technologie nutzen, eine Zeile pro Anwendung, Bereitste
 | **Kritikalität** | Die geschäftliche Kritikalität der Anwendung |
 | **Extern** | „Ja“, wenn die Anwendung nach außen erreichbar ist |
 | **Server** | Der Server, der die Technologie für diese Bereitstellung trägt, mit seinem Host, wenn er in einem anderen Server läuft. **Deklariert** für eine von Hand hinzugefügte Zeile |
-| **Version** | Die genutzte Version. Ein Strich bedeutet, dass die Version unbekannt ist |
+| **Version** | Die genutzte Version, gefolgt in Grau von ihrer genauen Version, wenn sie erfasst ist. Ein Strich bedeutet, dass die Version unbekannt ist |
 | **IT-Verantwortlicher** | Die IT-Verantwortlichen der Anwendung |
 
 Eine Anwendung erscheint auf zwei Wegen:
@@ -246,7 +248,7 @@ Eine Anwendung erscheint auf zwei Wegen:
 - **Gehostet**: Eine ihrer Bereitstellungen läuft auf einem Server, der die Technologie trägt. Kadratis leitet die Zeile aus den Servern ab; ändern Sie den Server oder die Bereitstellung, um sie zu ändern.
 - **Deklariert**: Die Anwendung hängt von der Technologie ab, ohne neben ihr zu laufen, zum Beispiel eine Anwendung, deren Benutzer sich über Entra ID anmelden. Ändern Sie die Version direkt oder entfernen Sie die Deklaration. Das Entfernen zieht alle deklarierten Versionen dieser Anwendung zurück.
 
-**Hinzufügen** (`infrastructure:member`) öffnet eine Suche, in der Sie mehrere Anwendungen ankreuzen können, und fragt dann nach ihrer Version: Wählen Sie eine aus, geben Sie eine neue ein oder wählen Sie **Version unbekannt**. Alle werden mit dieser Version deklariert. Klicken Sie auf die Version einer deklarierten Zeile, um sie zu ändern. Deaktivierte Anwendungen und Bereitstellungen zählen nicht.
+**Hinzufügen** (`infrastructure:member`) öffnet eine Suche, in der Sie mehrere Anwendungen ankreuzen können, und fragt dann nach ihrer Version: Wählen Sie eine aus, geben Sie eine neue ein oder wählen Sie **Version unbekannt**. Alle werden mit dieser Version deklariert, und mit derselben genauen Version, wenn Sie eine eingeben. Klicken Sie auf die Version einer deklarierten Zeile, um sie zu ändern. Deaktivierte Anwendungen und Bereitstellungen zählen nicht.
 
 **Exportieren** lädt die Zeilen als CSV- oder Excel-Datei herunter, in der Sprache Ihres Bildschirms.
 
@@ -285,7 +287,7 @@ Eine Zusammenfassung der Schwachstellen, eine Zeile pro installierter Version de
 
 Versionen, die kein Server und keine Anwendung nutzt, erhalten keine Zeile. Sie werden unter der Tabelle zusammen genannt, zum Beispiel „Nicht installiert: 2016, 2017“. Kadratis sucht nur nach Schwachstellen von Versionen, die auf einem Server installiert oder von einer Anwendung deklariert sind.
 
-Sind die Technologie oder einige ihrer Versionen außerhalb der Warnungen, sagt es eine Zeile oben im Abschnitt: **Von den Warnungen ausgeschlossen**, **Von den Warnungen ausgeschlossen, außer 2 Versionen** oder **3 Versionen von den Warnungen ausgeschlossen**. Mit der Stufe Mitglied für die Infrastruktur öffnet **Ändern** daneben die Versionstabelle im Reiter Übersicht, wo die Schalter sind. Siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
+Sind die Technologie oder einige ihrer Versionen außerhalb der Warnungen, sagt es eine Zeile oben im Abschnitt: **Von den Warnungen ausgeschlossen**, **Von den Warnungen ausgeschlossen, außer 2 Versionen** oder **3 Versionen von den Warnungen ausgeschlossen**. Bei einem Betriebssystem, dessen Einstellung niemand geändert hat, lautet die Zeile **In den Warnungen für die Server, deren genaue Version bekannt ist**. Mit der Stufe Mitglied für die Infrastruktur öffnet **Ändern** daneben die Versionstabelle im Reiter Übersicht, wo die Schalter sind. Siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
 
 Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-Namen, Versionen, Server oder Anwendungen ändern. Nach einer neuen CPE-Produktkennung zeigt der Abschnitt „Suche nach Schwachstellen läuft…“, während Kadratis dieses Produkt aus der NVD liest. Wenn dieses Lesen nicht abgeschlossen werden kann, sagt der Abschnitt das. **Aktualisieren** (`infrastructure:member`) startet den Vergleich von Hand.
 
@@ -324,6 +326,16 @@ In den beiden letzten Regeln enthalten die Wörter nach der kürzeren Bezeichnun
 
 Wenn keine Version passt, oder mehrere, wird die Bezeichnung als neue Version angelegt. `22.04.3 LTS` wird so angelegt, wie sie geschrieben ist. Ein Import listet jede Zuordnung der beiden letzten Regeln mit seinen anderen Zuordnungen auf, und **Rückgängig** legt die Version so an, wie sie geschrieben ist. Siehe [Namen von Datensätzen](csv-files.md#names-of-records).
 
+### Genaue Version { #exact-version }
+
+Eine Version wie 13.2 benennt einen Zweig, und Korrekturen erscheinen unter einer längeren Nummer, etwa 13.2.9. Die Verknüpfung zwischen einer Technologie und einem Server oder einer Anwendung kann diese Nummer tragen: ihre genaue Version. Sie ist optional, und Kadratis beurteilt die Schwachstellen dann anhand dieser Nummer. Siehe [Genaue Version](vulnerabilities.md#exact-version).
+
+- **Von Hand**: Öffnen Sie die Versionsauswahl der Verknüpfung, bei der Technologie, dem Server oder der Anwendung. Geben Sie die Nummer unter der Versionsliste in **Genaue Version** ein, und drücken Sie die Eingabetaste oder klicken Sie außerhalb der Auswahl. Escape ändert nichts. Leeren Sie das Feld, um die Nummer zu löschen. Wenn Sie eine Verknüpfung hinzufügen, geben Sie die Nummer ein, bevor Sie die Version wählen.
+- **Per Datei**: Verwenden Sie die Spalte `installed_version` der [Verknüpfungsdateien](#verknupfungen-importieren-und-exportieren). Für das Betriebssystem eines Servers hat die [Asset-Datei](assets.md#csv-importexport) die Spalte `operating_system_installed_version`. Eine leere Zelle behält die gespeicherte Nummer, und `-` löscht sie.
+- **Mit Kad**: Bitten Sie zum Beispiel: „Setze die genaue Version von PostgreSQL auf AST-12 auf 16.4“. Die Änderung kommt als Vorschau, die Sie genehmigen.
+
+Wenn Sie die Version einer Verknüpfung ändern, bleibt ihre genaue Version, sofern sie zur neuen Version gehört. Andernfalls löscht Kadratis sie: 13.2.9 verschwindet, wenn die Verknüpfung zur Version 14.1 wechselt. Auch mit **Version unbekannt** verschwindet sie. Eine Nummer, die Sie zusammen mit der neuen Version eingeben, bleibt erhalten.
+
 ---
 
 ## Verknüpfungen importieren und exportieren
@@ -349,6 +361,7 @@ Klicken Sie in der Symbolleiste auf **Verknüpfungen importieren** oder **Verkn�
 | `application_reference`, `application_name` | Die Anwendung (Anwendungsdatei), zuerst über ihre Referenz (`APP-4`), dann über ihren Namen |
 | `technology_reference`, `technology_name` | Die Technologie, zuerst über ihre Referenz (`TEC-3`), dann über ihren Namen |
 | `version` | Die Bezeichnung der Version. Eine leere Zelle bedeutet, dass die Version unbekannt ist |
+| `installed_version` | Die installierte [genaue Version](#exact-version), etwa `13.2.9`, höchstens 100 Zeichen. Eine leere Zelle behält die gespeicherte, und `-` löscht sie |
 | `operating_system` | Nur Serverdatei. Ob die Technologie das Betriebssystem des Servers ist: siehe unten |
 | `notes` | Freitext zur Verknüpfung |
 | `source` | Woher die Verknüpfung stammt: manuelle Eingabe, Import, Assistent, Agent oder Netbox. Der Export schreibt sie; der Import ignoriert sie |
@@ -369,7 +382,7 @@ Der Import entfernt die Betriebssystem-Markierung nie von einer Verknüpfung.
 
 - Eine Verknüpfung besteht aus einem Server oder einer Anwendung, einer Technologie und einer Version: Eine Zeile mit einer anderen Version fügt eine zweite Verknüpfung hinzu. Dieselbe Verknüpfung zweimal in einer Datei ist ein Fehler.
 - Jede Zeile fügt eine Verknüpfung hinzu oder aktualisiert eine vorhandene. Verknüpfungen, die in der Datei fehlen, bleiben, wie sie sind: Der Import löscht nie eine Verknüpfung.
-- Eine vorhandene Verknüpfung behält ihre Herkunft. Ihre Notizen ändern sich, wenn die Zelle `notes` einen anderen Text enthält, eine leere Zelle lässt sie unverändert, und `-` leert sie. `-` in jeder anderen Spalte lehnt die Zeile ab. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing).
+- Eine vorhandene Verknüpfung behält ihre Herkunft, außer die Datei ändert die genaue Version einer Verknüpfung, die niemand von Hand erfasst hat. Ihre Notizen und ihre genaue Version ändern sich, wenn ihre Zelle einen anderen Text enthält, eine leere Zelle lässt sie unverändert, und `-` leert sie. `-` in jeder anderen Spalte lehnt die Zeile ab. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing).
 - Eine neue Verknüpfung wird als aus einem Import stammend gekennzeichnet, mit dem Dateinamen.
 - Die Technologie muss bereits in Ihrer Liste stehen. Übernehmen Sie sie zuerst aus dem Katalog oder legen Sie sie an.
 - Server, Anwendung und Technologie werden über ihre Namen gefunden, wie unter [Namen von Datensätzen](csv-files.md#names-of-records) beschrieben. Ein Name, den mehrere Datensätze teilen, ist ein Fehler.
@@ -405,6 +418,7 @@ Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änder
 - Versionen hinzufügen und ihre Bezeichnungen, Daten und Notizen ändern.
 - IT-Verantwortliche, Business-Verantwortliche und Support-Kontakte hinzufügen oder entfernen.
 - Weblinks hinzufügen, ändern oder entfernen.
+- Die genaue Version der Technologie auf einem Server oder einer Anwendung erfassen, ändern oder löschen. Beim Betriebssystem eines Servers ändert Kad sie im Datensatz des Servers.
 - Schwachstellenwarnungen ein- oder ausschalten, für die Technologie oder für eine Version.
 
 Kad nennt die Familie, den Lebenszyklus und die anderen Listenwerte in Ihrer Sprache und lehnt einen Wert ab, der auf mehrere passt. Es lehnt einen Namen ab, den zwei Benutzer oder zwei Kontakte tragen, und zwei Links mit derselben Adresse. Fragen Sie zum Beispiel: „Übernimm PostgreSQL aus dem Kadratis-Katalog“, „Füge TEC-3 die Version 17 hinzu“, „Füge Camille Roux als Business-Verantwortliche von PostgreSQL hinzu“, „Füge den Kontakt Oracle Support zum Support von TEC-3 hinzu“, „Füge PostgreSQL den Link zu den Versionshinweisen https://www.postgresql.org/docs/release/ hinzu“ oder „Nimm die Version 14 von TEC-3 aus den Warnungen“.

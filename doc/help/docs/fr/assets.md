@@ -259,12 +259,12 @@ Sur un cluster, quand une application est affectée directement à chacun de ses
 **Technologies** : ce que porte le serveur, par exemple Windows Server, SQL Server, vSphere ou Active Directory. Colonnes : **Réf.**, **Nom**, **Famille**, **Version** et, quand le serveur porte une technologie par un autre, **Via**.
 
 - **Système d'exploitation** : le système d'exploitation du serveur est l'une de ses technologies, de la famille **Système d'exploitation**. Il vient en tête de liste, avec la mention « Système d'exploitation » après son nom. Voir [Système d'exploitation](#systeme-dexploitation) ci-dessous.
-- **Version** : affichée en orange quand le support finit dans les 12 mois ou qu'il ne reste que le support étendu, et en rouge une fois toutes les dates de fin passées. Survolez-la pour voir la fin du support standard et du support étendu.
+- **Version** : suivie en gris de la version exacte quand elle est renseignée. Affichée en orange quand le support finit dans les 12 mois ou qu'il ne reste que le support étendu, et en rouge une fois toutes les dates de fin passées. Survolez-la pour voir la fin du support standard et du support étendu.
 - Une technologie installée sur ce serveur se retire avec la croix au bout de sa ligne.
 - Sur un cluster, une technologie installée sur ses membres s'affiche une fois par version, avec sous **Via** les membres qui la portent. Une telle ligne suit l'installation et se retire là-bas.
 - Une technologie qui vient seulement de l'hôte dans lequel ce serveur tourne, comme l'ESXi de son hôte, est la plateforme sous-jacente. Elle se range sous une ligne fermée en fin de tableau, **Plateforme sous-jacente (n)**, avec l'hôte sous **Via**. Cliquez sur la ligne pour l'afficher. Ces lignes ne sont pas comptées dans la section.
 - **Ajouter** (`infrastructure:member`) ouvre une recherche de technologie, puis le choix de la version : choisissez une version, **Version inconnue**, ou tapez un nouveau libellé et choisissez **Ajouter la version « … »** pour la créer. Un libellé tapé peut aussi retrouver une version que vous avez déjà, comme `22.04` pour `22.04 LTS` : voir [Libellés de version](technologies.md#version-labels). Chaque modification s'enregistre aussitôt.
-- **Changer une version** (`infrastructure:member`) : cliquez sur la version d'une technologie installée, ou sur le crayon au bout de sa ligne. Le même choix de version s'ouvre.
+- **Changer une version** (`infrastructure:member`) : cliquez sur la version d'une technologie installée, ou sur le crayon au bout de sa ligne. Le même choix de version s'ouvre. Son champ **Version exacte** reçoit le numéro installé, comme `10.0.17763.5329` : voir [Version exacte](technologies.md#exact-version).
 
 Les notes d'une installation se changent depuis l'onglet **Serveurs** de la technologie. Voir [Technologies](technologies.md#serveurs).
 
@@ -274,7 +274,7 @@ Un serveur a un système d'exploitation : une technologie de la famille **Systè
 
 - **Ajoutez-le** comme n'importe quelle technologie. Quand le serveur n'a pas encore de système d'exploitation, la première technologie de cette famille que vous ajoutez le devient.
 - **Retirez-le** avec sa croix. Si une autre technologie de la famille reste sur le serveur, c'est elle qui devient le système d'exploitation.
-- **Changez la version** en cliquant dessus, comme pour toute technologie.
+- **Changez la version** ou la version exacte en cliquant dessus, comme pour toute technologie.
 - Un **cluster** qui a des membres n'a pas de système d'exploitation : chaque membre a le sien. Un cluster sans membre peut en porter un, posé par un import ou par l'assistant. À l'écran, une technologie de cette famille ajoutée à un cluster reste une technologie ordinaire.
 - Ajouter les premiers membres à un cluster qui a un système d'exploitation pose la question **Retirer le système d'exploitation ?**. **Retirer et enregistrer** le retire et enregistre les membres. Si vous annulez, rien n'est enregistré.
 
@@ -292,7 +292,7 @@ Quand les vulnérabilités sont suivies, la dernière section de l'onglet liste 
 | **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
 | **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
 
-**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme d'abord celles d'un système d'exploitation, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cet actif, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Un actif retiré n'a pas de section.
+**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme celles d'un système d'exploitation dont la version exacte n'est pas renseignée, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cet actif, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Un actif retiré n'a pas de section.
 
 Sur un **cluster**, **Sur ses membres** liste à part les technologies de ses membres, une ligne par technologie et version, avec dans la colonne **Actif** les membres qui la portent. Un cluster compte les vulnérabilités de ses membres en service avec les siennes : le nombre de la section, le badge de l'en-tête (son infobulle dit « membres compris ») et la colonne de la liste. Le **Voir** d'une ligne ouvre la page sur le membre qui la porte.
 
@@ -485,6 +485,7 @@ Pour un actif existant, le nom d'hôte et les adresses IP ne sont revérifiés q
 | `admin_zone` | Zone d'administration | Non | Accepte un code ou un libellé depuis les Paramètres |
 | `aliases` | Alias DNS | Non | Liste séparée par virgules |
 | `operating_system` | Système d'exploitation | Non | Le nom de la technologie, suivi de sa version (`Windows Server 2019`). Voir ci-dessous |
+| `operating_system_installed_version` | Version exacte du système d'exploitation | Non | La version exacte installée (`10.0.17763.5329`), 100 caractères au plus. Voir ci-dessous |
 | `cluster` | Appartenance aux clusters | Non | Les noms des clusters dont l'actif est membre, séparés par des virgules. Voir ci-dessous |
 | `notes` | La description de la fiche | Non | |
 
@@ -515,6 +516,8 @@ Le système normalise automatiquement les valeurs lors de l'import, donc `Virtua
 
 **Système d'exploitation** : la colonne `operating_system` contient le nom de la technologie suivi de sa version, comme l'écrit l'export (`Windows Server 2019`, `Ubuntu 24.04 LTS`). À l'import, Kadratis cherche la technologie parmi les vôtres, puis dans le catalogue, et enregistre la version. Le libellé de version suit la règle des [Libellés de version](technologies.md#version-labels) : `Ubuntu 22.04` retrouve la version `22.04 LTS`, et `Windows Server 2022 Datacenter` retrouve `2022`. La **Vérification préalable** liste un tel rapprochement avec les autres rapprochements, et nomme chaque version que le chargement va créer. Une technologie ou une version introuvable est créée : vérifiez donc l'orthographe avant. `Ubuntu 22.04.3 LTS` crée sa propre version. La valeur devient le système d'exploitation du serveur.
 
+**Version exacte du système d'exploitation** : la colonne `operating_system_installed_version` contient la [version exacte](technologies.md#exact-version) de ce système d'exploitation. Le serveur doit avoir un système d'exploitation, dans le fichier ou déjà enregistré : sinon, l'import refuse la ligne. Quand le fichier change le système d'exploitation et laisse cette cellule vide, la version exacte enregistrée reste si elle appartient à la nouvelle version, et s'efface sinon.
+
 **Appartenance aux clusters** : la colonne `cluster` nomme les clusters de l'actif, séparés par des virgules (`ESX-PROD, SQL-CLUSTER`). La casse ne compte pas, ni les accents si vous pouvez lire les serveurs. Voir [Noms des fiches](csv-files.md#names-of-records). L'export écrit les clusters dont l'actif est membre. À l'import :
 
 - Une cellule remplie est la liste entière : l'actif rejoint les clusters qu'elle nomme et quitte ceux qu'elle ne nomme pas.
@@ -529,6 +532,7 @@ Les actifs sont identifiés par **nom** (insensible à la casse). Lorsqu'une cor
 
 - `location_reference`, `kind` et `environment` ne sont obligatoires que pour un nouvel actif. Sur un actif enregistré, une cellule vide les garde.
 - `-` dans `operating_system` retire le système d'exploitation du serveur.
+- `-` dans `operating_system_installed_version` n'efface que la version exacte.
 - Pour les colonnes d'adresses IP, seules les sous-colonnes présentes dans le fichier sont appliquées. `-` dans un type ou un sous-réseau efface cette valeur. `-` dans une adresse retire toute l'entrée, avec son type et son sous-réseau.
 - Le nom, l'`id`, le statut, le type, `is_cluster` et les autres champs obligatoires ne peuvent pas être effacés : `-` y fait refuser la ligne, et le message nomme la colonne.
 

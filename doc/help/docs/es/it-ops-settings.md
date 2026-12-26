@@ -9,7 +9,7 @@ Para la legibilidad del mapa, las **Entidades** y **Roles de servidor** también
 - Módulo: **Panorama IT**
 - Ruta: **Panorama IT > Configuración**, la última entrada del menú
 - Permisos:
-  - Necesita al menos `settings:reader` para ver la pestaña **Listas**.
+  - Necesita al menos `settings:reader` para ver las pestañas **Listas** y **Vulnerabilidades**.
   - Necesita `settings:admin` para cambiar valores.
   - Necesita `infrastructure:admin` para ver la pestaña **Netbox**.
 
@@ -17,9 +17,10 @@ Solo ve las pestañas que sus permisos permiten. Si no ve la entrada **Configura
 
 ## Cómo está organizada la página
 
-La página tiene dos pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
+La página tiene tres pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
 
 - **Listas** (`/it/settings/lists`) contiene los valores desplegables descritos en esta página.
+- **Vulnerabilidades** (`/it/settings/vulnerabilities`) dice qué sistemas operativos cuentan y qué correos se envían. Aparece cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) contiene la sincronización con su inventario de Netbox. Consulte [Sincronización con Netbox](netbox.md).
 
 `/it/settings` abre la primera pestaña que usted puede ver. Las direcciones anteriores `/it/settings?tab=netbox` y `/it/netbox` abren la pestaña **Netbox**.
@@ -438,6 +439,22 @@ Categorías utilizadas para clasificar las entradas del registro de incidentes.
 
 **Dónde se usa**:
 - Incidentes → selector de **Categoría**
+
+---
+
+## Vulnerabilidades { #vulnerabilities }
+
+La pestaña **Vulnerabilidades** contiene tres opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
+
+| Opción | Qué hace | Por defecto |
+|---|---|---|
+| **Sistemas operativos** | Cuándo se cuentan y se envían por correo las vulnerabilidades del sistema operativo de un servidor. **Cuando se conoce la versión exacta**: para los servidores cuya versión exacta está registrada y es comparable, como Windows Server. **Siempre**: para todos los servidores, incluidos los de Linux. **Nunca**: para ningún servidor | **Cuando se conoce la versión exacta** |
+| **Gravedad** | La gravedad más baja que se envía por correo: **Crítica**, **Alta**, **Media** o **Baja** | **Alta** |
+| **Vulnerabilidades por confirmar** | Si los correos incluyen las vulnerabilidades que la versión conocida o las fuentes no permiten resolver. Su columna **Coincidencia** empieza por «Por confirmar» | Activado |
+
+**Sistemas operativos** se aplica a los sistemas operativos cuyas alertas nadie ha ajustado. Cuando alguien ha incluido o excluido un sistema operativo o una de sus versiones, esa elección se mantiene. Consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers).
+
+Las dos últimas opciones, bajo **Notificaciones por correo electrónico**, solo cambian los correos. La página Vulnerabilidades y los recuentos siguen igual. Una vulnerabilidad con explotación conocida se envía siempre. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
 
 ---
 

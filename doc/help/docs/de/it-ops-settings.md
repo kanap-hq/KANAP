@@ -9,7 +9,7 @@ Für eine bessere Lesbarkeit der Karte enthalten **Entitäten** und **Serverroll
 - Modul: **IT-Landschaft**
 - Pfad: **IT-Landschaft → Einstellungen**, der letzte Eintrag des Menüs
 - Berechtigungen:
-  - Sie benötigen mindestens `settings:reader`, um den Tab **Listen** anzuzeigen.
+  - Sie benötigen mindestens `settings:reader`, um die Tabs **Listen** und **Schwachstellen** anzuzeigen.
   - Sie benötigen `settings:admin`, um Werte zu ändern.
   - Sie benötigen `infrastructure:admin`, um den Tab **Netbox** zu sehen.
 
@@ -17,9 +17,10 @@ Sie sehen nur die Tabs, die Ihre Berechtigungen erlauben. Wenn Sie den Eintrag *
 
 ## Wie die Seite organisiert ist
 
-Die Seite hat zwei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
+Die Seite hat drei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
 
 - **Listen** (`/it/settings/lists`) enthält die Dropdown-Werte, die auf dieser Seite beschrieben sind.
+- **Schwachstellen** (`/it/settings/vulnerabilities`) legt fest, welche Betriebssysteme zählen und welche E-Mails hinausgehen. Der Tab erscheint, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) enthält die Synchronisierung mit Ihrem Netbox-Inventar. Siehe [Netbox-Synchronisierung](netbox.md).
 
 `/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die früheren Adressen `/it/settings?tab=netbox` und `/it/netbox` öffnen den Tab **Netbox**.
@@ -438,6 +439,22 @@ Kategorien zur Einordnung der Einträge im Vorfallsregister.
 
 **Verwendung**:
 - Vorfälle → Auswahl **Kategorie**
+
+---
+
+## Schwachstellen { #vulnerabilities }
+
+Der Tab **Schwachstellen** enthält drei Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
+
+| Einstellung | Was sie bewirkt | Standard |
+|---|---|---|
+| **Betriebssysteme** | Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden. **Wenn die genaue Version bekannt ist**: für die Server, deren genaue Version erfasst und vergleichbar ist, etwa bei Windows Server. **Immer**: für alle Server, auch mit Linux. **Nie**: für keinen Server | **Wenn die genaue Version bekannt ist** |
+| **Schweregrad** | Der niedrigste Schweregrad, der per E-Mail gesendet wird: **Kritisch**, **Hoch**, **Mittel** oder **Niedrig** | **Hoch** |
+| **Zu bestätigende Schwachstellen** | Ob die E-Mails die Schwachstellen umfassen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Ihre Spalte **Abgleich** beginnt mit „Zu bestätigen“ | Ein |
+
+**Betriebssysteme** gilt für die Betriebssysteme, deren Warnungen niemand eingestellt hat. Hat jemand ein Betriebssystem oder eine seiner Versionen aufgenommen oder ausgeschlossen, bleibt diese Wahl bestehen. Siehe [Server, deren genaue Version bekannt ist](vulnerabilities.md#known-servers).
+
+Die beiden letzten Einstellungen, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
 
 ---
 

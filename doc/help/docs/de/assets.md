@@ -259,12 +259,12 @@ Ist eine Anwendung jedem Mitglied in Betrieb eines Clusters direkt zugeordnet, n
 **Technologien**: was der Server trägt, zum Beispiel Windows Server, SQL Server, vSphere oder Active Directory. Spalten: **Ref.**, **Name**, **Familie**, **Version** und, wenn der Server eine Technologie über einen anderen trägt, **Über**.
 
 - **Betriebssystem**: Das Betriebssystem des Servers ist eine seiner Technologien, aus der Familie **Betriebssystem**. Es steht an erster Stelle der Liste, mit dem Vermerk „Betriebssystem“ nach seinem Namen. Siehe [Betriebssystem](#betriebssystem) weiter unten.
-- **Version**: orange, wenn der Support innerhalb von 12 Monaten endet oder nur noch der erweiterte Support läuft, und rot, sobald alle Enddaten verstrichen sind. Fahren Sie mit der Maus darüber, um das Ende des Standardsupports und des erweiterten Supports zu sehen.
+- **Version**: gefolgt in Grau von der genauen Version, wenn sie erfasst ist. Orange, wenn der Support innerhalb von 12 Monaten endet oder nur noch der erweiterte Support läuft, und rot, sobald alle Enddaten verstrichen sind. Fahren Sie mit der Maus darüber, um das Ende des Standardsupports und des erweiterten Supports zu sehen.
 - Eine auf diesem Server installierte Technologie entfernen Sie mit dem Kreuz am Ende ihrer Zeile.
 - Bei einem Cluster erscheint eine auf seinen Mitgliedern installierte Technologie einmal pro Version, mit den Mitgliedern, die sie tragen, unter **Über**. Eine solche Zeile folgt der Installation und wird dort entfernt.
 - Eine Technologie, die nur vom Host kommt, in dem dieser Server läuft, etwa das ESXi seines Hosts, ist die zugrunde liegende Plattform. Sie steht unter einer geschlossenen Zeile am Ende der Tabelle, **Zugrunde liegende Plattform (n)**, mit dem Host unter **Über**. Klicken Sie auf die Zeile, um sie anzuzeigen. Diese Zeilen werden im Abschnitt nicht gezählt.
 - **Hinzufügen** (`infrastructure:member`) öffnet eine Technologiesuche, dann die Versionsauswahl: Wählen Sie eine Version, **Version unbekannt**, oder geben Sie eine neue Bezeichnung ein und wählen Sie **Version „…“ hinzufügen**, um sie anzulegen. Eine eingegebene Bezeichnung kann auch eine Version finden, die Sie bereits haben, etwa `22.04` für `22.04 LTS`: siehe [Versionsbezeichnungen](technologies.md#version-labels). Jede Änderung wird sofort gespeichert.
-- **Version ändern** (`infrastructure:member`): Klicken Sie auf die Version einer installierten Technologie oder auf den Stift am Ende ihrer Zeile. Dieselbe Versionsauswahl öffnet sich.
+- **Version ändern** (`infrastructure:member`): Klicken Sie auf die Version einer installierten Technologie oder auf den Stift am Ende ihrer Zeile. Dieselbe Versionsauswahl öffnet sich. Ihr Feld **Genaue Version** nimmt die installierte Nummer auf, etwa `10.0.17763.5329`: siehe [Genaue Version](technologies.md#exact-version).
 
 Die Notizen einer Installation ändern Sie im Reiter **Server** der Technologie. Siehe [Technologien](technologies.md#server).
 
@@ -274,7 +274,7 @@ Ein Server hat ein Betriebssystem: eine Technologie der Familie **Betriebssystem
 
 - **Fügen Sie es hinzu** wie jede Technologie. Hat der Server noch kein Betriebssystem, wird die erste Technologie dieser Familie, die Sie hinzufügen, zu seinem Betriebssystem.
 - **Entfernen Sie es** mit seinem Kreuz. Bleibt eine andere Technologie der Familie auf dem Server, wird diese zum Betriebssystem.
-- **Ändern Sie die Version** per Klick darauf, wie bei jeder Technologie.
+- **Ändern Sie die Version** oder die genaue Version per Klick darauf, wie bei jeder Technologie.
 - Ein **Cluster** mit Mitgliedern hat kein Betriebssystem: Jedes Mitglied hat sein eigenes. Ein Cluster ohne Mitglieder kann eines tragen, gesetzt durch einen Import oder den Assistenten. Auf dem Bildschirm bleibt eine Technologie dieser Familie, die einem Cluster hinzugefügt wird, eine gewöhnliche Technologie.
 - Wenn Sie einem Cluster mit Betriebssystem die ersten Mitglieder hinzufügen, erscheint die Frage **Betriebssystem entfernen?**. **Entfernen und speichern** entfernt es und speichert die Mitglieder. Wenn Sie abbrechen, wird nichts gespeichert.
 
@@ -292,7 +292,7 @@ Wenn Schwachstellen verfolgt werden, listet der letzte Abschnitt des Reiters die
 | **Krit.**, **Hoch**, **Mittel**, **Niedrig**, **N. bew.** | Eine Spalte pro Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Nicht bewertet, der volle Name im Tooltip der Überschrift): die noch zu prüfenden Schwachstellen. Eine mit **Keine** bewertete Schwachstelle zählt bei **Niedrig** |
 | **Gesamt** | Die verschiedenen noch zu prüfenden Schwachstellen dieser Zeile |
 
-**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie anfangs die eines Betriebssystems, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf diesem Asset erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Ein außer Betrieb genommenes Asset hat keinen Abschnitt.
+**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie die eines Betriebssystems, dessen genaue Version nicht erfasst ist, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf diesem Asset erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Ein außer Betrieb genommenes Asset hat keinen Abschnitt.
 
 Bei einem **Cluster** listet **Auf seinen Mitgliedern** getrennt die Technologien seiner Mitglieder, eine Zeile pro Technologie und Version, mit den Mitgliedern, die sie tragen, in der Spalte **Asset**. Ein Cluster zählt die Schwachstellen seiner Mitglieder in Betrieb mit seinen eigenen: die Zahl des Abschnitts, das Badge der Kopfzeile (sein Tooltip sagt „Mitglieder eingeschlossen“) und die Spalte der Liste. **Ansehen** einer Zeile öffnet die Seite auf dem Mitglied, das sie trägt.
 
@@ -487,6 +487,7 @@ Bei einem bestehenden Asset werden Hostname und IP-Adressen nur erneut geprüft,
 | `admin_zone` | Administrationszone | Nein | Akzeptiert Code oder Bezeichnung aus den Einstellungen |
 | `aliases` | DNS-Aliase | Nein | Komma-getrennte Liste |
 | `operating_system` | Betriebssystem | Nein | Der Name der Technologie, gefolgt von ihrer Version (`Windows Server 2019`). Siehe unten |
+| `operating_system_installed_version` | Genaue Version des Betriebssystems | Nein | Die installierte genaue Version (`10.0.17763.5329`), höchstens 100 Zeichen. Siehe unten |
 | `cluster` | Cluster-Mitgliedschaft | Nein | Die Namen der Cluster, in denen das Asset Mitglied ist, durch Kommas getrennt. Siehe unten |
 | `notes` | Die Beschreibung des Datensatzes | Nein | |
 
@@ -517,6 +518,8 @@ Das System normalisiert Werte automatisch beim Import, sodass `Virtual Machine`,
 
 **Betriebssystem**: Die Spalte `operating_system` enthält den Namen der Technologie, gefolgt von ihrer Version, so wie der Export sie schreibt (`Windows Server 2019`, `Ubuntu 24.04 LTS`). Beim Import sucht Kadratis die Technologie unter Ihren Technologien, dann im Katalog, und erfasst die Version. Die Versionsbezeichnung folgt der Regel der [Versionsbezeichnungen](technologies.md#version-labels): `Ubuntu 22.04` findet die Version `22.04 LTS`, und `Windows Server 2022 Datacenter` findet `2022`. **Preflight** listet eine solche Zuordnung mit den anderen Zuordnungen auf und nennt jede Version, die das Laden anlegt. Eine Technologie oder Version, die es nicht findet, wird angelegt: Prüfen Sie also vorher die Schreibweise. `Ubuntu 22.04.3 LTS` legt eine eigene Version an. Der Wert wird zum Betriebssystem des Servers.
 
+**Genaue Version des Betriebssystems**: Die Spalte `operating_system_installed_version` enthält die [genaue Version](technologies.md#exact-version) dieses Betriebssystems. Der Server braucht ein Betriebssystem, in der Datei oder bereits erfasst: Andernfalls lehnt der Import die Zeile ab. Ändert die Datei das Betriebssystem und lässt diese Zelle leer, bleibt die gespeicherte genaue Version, sofern sie zur neuen Version gehört, und wird andernfalls gelöscht.
+
 **Cluster-Mitgliedschaft**: Die Spalte `cluster` nennt die Cluster des Assets, durch Kommas getrennt (`ESX-PROD, SQL-CLUSTER`). Groß- und Kleinschreibung spielen keine Rolle, Akzente ebenfalls nicht, wenn Sie die Server lesen dürfen. Siehe [Namen von Datensätzen](csv-files.md#names-of-records). Der Export schreibt die Cluster, in denen das Asset Mitglied ist. Beim Import:
 
 - Eine ausgefüllte Zelle ist die ganze Liste: Das Asset tritt den Clustern bei, die sie nennt, und verlässt die Cluster, die sie nicht nennt.
@@ -531,6 +534,7 @@ Assets werden nach **Name** (Groß-/Kleinschreibung ignorierend) abgeglichen. We
 
 - `location_reference`, `kind` und `environment` sind nur für ein neues Asset Pflicht. Bei einem gespeicherten Asset behält eine leere Zelle sie.
 - `-` in `operating_system` entfernt das Betriebssystem des Servers.
+- `-` in `operating_system_installed_version` löscht nur die genaue Version.
 - Bei den IP-Adressspalten werden nur die Unterspalten in der Datei übernommen. `-` in einem Typ oder einem Subnetz leert diesen Wert. `-` in einer Adresse nimmt den ganzen Eintrag heraus, mit seinem Typ und seinem Subnetz.
 - Name, `id`, Status, Typ, `is_cluster` und die anderen Pflichtfelder können nicht geleert werden: `-` führt dort zur Ablehnung der Zeile, und die Meldung nennt die Spalte.
 

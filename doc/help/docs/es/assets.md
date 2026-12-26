@@ -259,12 +259,12 @@ En un clúster, cuando una aplicación está asignada directamente a cada uno de
 **Tecnologías**: lo que lleva el servidor, por ejemplo Windows Server, SQL Server, vSphere o Active Directory. Columnas: **Ref.**, **Nombre**, **Familia**, **Versión** y, cuando el servidor lleva una tecnología a través de otro, **Vía**.
 
 - **Sistema operativo**: el sistema operativo del servidor es una de sus tecnologías, de la familia **Sistema operativo**. Aparece primero en la lista, con la mención «Sistema operativo» tras su nombre. Consulte [Sistema operativo](#sistema-operativo) más abajo.
-- **Versión**: en naranja cuando el soporte termina en los próximos 12 meses o solo queda el soporte extendido, y en rojo cuando todas las fechas de fin han pasado. Pase el ratón por encima para ver el fin del soporte estándar y del extendido.
+- **Versión**: seguida en gris de la versión exacta cuando está registrada. En naranja cuando el soporte termina en los próximos 12 meses o solo queda el soporte extendido, y en rojo cuando todas las fechas de fin han pasado. Pase el ratón por encima para ver el fin del soporte estándar y del extendido.
 - Una tecnología instalada en este servidor se quita con la cruz al final de su fila.
 - En un clúster, una tecnología instalada en sus miembros aparece una vez por versión, con los miembros que la llevan en **Vía**. Una línea así sigue a la instalación y se quita allí.
 - Una tecnología que solo viene del host en el que se ejecuta este servidor, como el ESXi de su host, es la plataforma subyacente. Se agrupa bajo una línea cerrada al final de la tabla, **Plataforma subyacente (n)**, con el host en **Vía**. Haga clic en la línea para mostrarla. Estas filas no se cuentan en la sección.
 - **Añadir** (`infrastructure:member`) abre una búsqueda de tecnología y luego el selector de versión: elija una versión, **Versión desconocida**, o escriba una etiqueta nueva y elija **Añadir la versión «…»** para crearla. Una etiqueta escrita también puede encontrar una versión que ya tiene, como `22.04` para `22.04 LTS`: vea [Etiquetas de versión](technologies.md#version-labels). Cada cambio se guarda de inmediato.
-- **Cambiar una versión** (`infrastructure:member`): haga clic en la versión de una tecnología instalada, o en el lápiz al final de su fila. Se abre el mismo selector de versión.
+- **Cambiar una versión** (`infrastructure:member`): haga clic en la versión de una tecnología instalada, o en el lápiz al final de su fila. Se abre el mismo selector de versión. Su campo **Versión exacta** recibe el número instalado, como `10.0.17763.5329`: vea [Versión exacta](technologies.md#exact-version).
 
 Las notas de una instalación se cambian desde la pestaña **Servidores** de la tecnología. Consulte [Tecnologías](technologies.md#servidores).
 
@@ -274,7 +274,7 @@ Un servidor tiene un sistema operativo: una tecnología de la familia **Sistema 
 
 - **Añádalo** como cualquier tecnología. Si el servidor aún no tiene sistema operativo, la primera tecnología de esa familia que añada pasa a serlo.
 - **Quítelo** con su cruz. Si queda otra tecnología de la familia en el servidor, esa pasa a ser el sistema operativo.
-- **Cambie la versión** haciendo clic en ella, como en cualquier tecnología.
+- **Cambie la versión** o la versión exacta haciendo clic en ella, como en cualquier tecnología.
 - Un **clúster** que tiene miembros no tiene sistema operativo: cada miembro tiene el suyo. Un clúster sin miembros puede llevar uno, establecido por una importación o por el asistente. En pantalla, una tecnología de esa familia añadida a un clúster sigue siendo una tecnología normal.
 - Añadir los primeros miembros a un clúster que tiene sistema operativo hace la pregunta **¿Quitar el sistema operativo?**. **Quitar y guardar** lo quita y guarda los miembros. Si cancela, no se guarda nada.
 
@@ -292,7 +292,7 @@ Cuando se siguen las vulnerabilidades, la última sección de la pestaña lista 
 | **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
 | **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
 
-**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como al principio las de un sistema operativo, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en este activo, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. Un activo retirado no tiene sección.
+**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como las de un sistema operativo cuya versión exacta no está registrada, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en este activo, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. Un activo retirado no tiene sección.
 
 En un **clúster**, **En sus miembros** lista aparte las tecnologías de sus miembros, una línea por tecnología y versión, con los miembros que la llevan en la columna **Activo**. Un clúster cuenta las vulnerabilidades de sus miembros en servicio con las suyas: el número de la sección, la insignia del encabezado (su información emergente dice "miembros incluidos") y la columna de la lista. El **Ver** de una línea abre la página en el miembro que la lleva.
 
@@ -487,6 +487,7 @@ Para un activo existente, el nombre de host y las direcciones IP solo se vuelven
 | `admin_zone` | Zona de administración | No | Acepta código o etiqueta de Configuración |
 | `aliases` | Alias DNS | No | Lista separada por comas |
 | `operating_system` | Sistema operativo | No | El nombre de la tecnología, seguido de su versión (`Windows Server 2019`). Vea más abajo |
+| `operating_system_installed_version` | Versión exacta del sistema operativo | No | La versión exacta instalada (`10.0.17763.5329`), 100 caracteres como máximo. Vea más abajo |
 | `cluster` | Pertenencia a clústeres | No | Los nombres de los clústeres de los que el activo es miembro, separados por comas. Consulte más abajo |
 | `notes` | La descripción de la ficha | No | |
 
@@ -517,6 +518,8 @@ El sistema normaliza automáticamente los valores durante la importación, por l
 
 **Sistema operativo**: la columna `operating_system` contiene el nombre de la tecnología seguido de su versión, tal como lo escribe la exportación (`Windows Server 2019`, `Ubuntu 24.04 LTS`). Al importar, Kadratis busca la tecnología entre las suyas y después en el catálogo, y registra la versión. La etiqueta de versión sigue la regla de las [Etiquetas de versión](technologies.md#version-labels): `Ubuntu 22.04` encuentra la versión `22.04 LTS`, y `Windows Server 2022 Datacenter` encuentra `2022`. La **Verificación previa** lista esa asociación con las demás asociaciones, y nombra cada versión que la carga va a crear. Una tecnología o una versión que no encuentra se crea: revise antes la ortografía. `Ubuntu 22.04.3 LTS` crea su propia versión. El valor pasa a ser el sistema operativo del servidor.
 
+**Versión exacta del sistema operativo**: la columna `operating_system_installed_version` contiene la [versión exacta](technologies.md#exact-version) de ese sistema operativo. El servidor necesita un sistema operativo, en el archivo o ya registrado: si no, la importación rechaza la fila. Cuando el archivo cambia el sistema operativo y deja esta celda vacía, la versión exacta guardada se queda si pertenece a la nueva versión, y se borra si no.
+
 **Pertenencia a clústeres**: la columna `cluster` nombra los clústeres del activo, separados por comas (`ESX-PROD, SQL-CLUSTER`). No distingue mayúsculas de minúsculas, ni acentos si usted puede leer los servidores. Vea [Nombres de registros](csv-files.md#names-of-records). La exportación escribe los clústeres de los que el activo es miembro. En la importación:
 
 - Una celda rellenada es la lista completa: el activo se une a los clústeres que nombra y abandona los clústeres que no nombra.
@@ -531,6 +534,7 @@ Los activos se emparejan por **nombre** (sin distinguir mayúsculas). Cuando se 
 
 - `location_reference`, `kind` y `environment` solo son obligatorias para un activo nuevo. En un activo guardado, una celda vacía los conserva.
 - `-` en `operating_system` quita el sistema operativo del servidor.
+- `-` en `operating_system_installed_version` borra solo la versión exacta.
 - En las columnas de direcciones IP, solo se aplican las subcolumnas presentes en el archivo. `-` en un tipo o una subred borra ese valor. `-` en una dirección quita la entrada completa, con su tipo y su subred.
 - El nombre, el `id`, el estado, el tipo, `is_cluster` y los demás campos obligatorios no se pueden borrar: `-` en ellos rechaza la fila, y el mensaje nombra la columna.
 

@@ -68,7 +68,7 @@ The catalog's operating systems come with CPE product identifiers, and Kadratis 
 
 Linux distributions publish their vulnerabilities per package. Kadratis tracks the support of each version and matches the vulnerabilities that the publisher assigns to the version. It does not know which packages a server has installed, or at which level. For the Linux distributions of the catalog, the versions table links to the distributor's security tracker, where you can check each package. See [Versions from the catalog](#versions-from-the-catalog).
 
-Operating systems are excluded from vulnerability alerts by default. Kadratis does not know the patch level of a server, so an operating system would raise a very large number of vulnerabilities, most of them already patched. This applies to a technology of the **Operating system** family and to an operating system adopted from the catalog, whatever its family. An existing technology that you adopt from the catalog as an operating system becomes excluded too. You can include it again: see [Vulnerability alerts](#vulnerability-alerts).
+Operating systems are excluded from vulnerability alerts by default. Without the exact version of a server, an operating system would raise a very large number of vulnerabilities, most of them already patched. This applies to a technology of the **Operating system** family and to an operating system adopted from the catalog, whatever its family. An existing technology that you adopt from the catalog as an operating system becomes excluded too. The servers whose [exact version](#exact-version) is known can count all the same: see [Servers whose exact version is known](vulnerabilities.md#known-servers). You can include it again: see [Vulnerability alerts](#vulnerability-alerts).
 
 Installations upgraded from an earlier version keep their data: the operating systems the servers used, and the entries added to the former operating systems list of the settings, became technologies with their versions and dates.
 
@@ -167,6 +167,8 @@ New technologies are in the alerts, with two exceptions:
 - **Operating systems**: see [Operating systems](#operating-systems).
 - **Cloud services run by a provider**: a technology whose [hosting type](#hosting-type) is in the cloud, such as **Public cloud** or **SaaS**, and a catalog entry the provider runs, such as Entra ID. The provider patches an online service, so its vulnerabilities call for no action on your side. A technology in a **Private cloud** stays in the alerts.
 
+On an operating system whose setting nobody has changed, the switch of the technology is on and reads **Include the servers whose exact version is known in vulnerability alerts**. Turn it off to leave out every server, whatever its exact version. Turn it on again to include every server. Kadratis then follows your choice. This default comes from the [IT landscape settings](it-ops-settings.md#vulnerabilities), where your workspace can change it.
+
 Changing the family or the hosting type of a technology later leaves its setting as it is. The switches need the Member level on infrastructure.
 
 #### Versions from the catalog
@@ -212,13 +214,13 @@ The servers that carry the technology, one row per server and version:
 |---|---|
 | **Ref**, **Server** | The server. A cluster shows an icon before its name. Click the row to open it |
 | **Environment**, **Operating system** | Taken from the server |
-| **Version** | The version installed. A dash means the version is unknown |
+| **Version** | The version installed, followed in grey by its [exact version](#exact-version) when it is recorded. A dash means the version is unknown |
 | **Via** | For a server that carries the technology through another one: the assets it is installed on. The column shows only when the tab has such a row |
 | **Notes** | Free text about this installation, for example "cluster node" |
 
 A technology reaches a server in two ways:
 
-- **Installed**: someone linked the technology to this server. You can change the version and the notes in place, or remove the row.
+- **Installed**: someone linked the technology to this server. You can change the version, the exact version and the notes in place, or remove the row.
 - **Through another server**: for a cluster, the technology is installed on its members. For example, SQL Server installed on the nodes of a cluster shows on the cluster in one row per version, with the nodes that carry it under **Via**. It follows the installation: change or remove it on those servers.
 
 The servers that run inside a host carrying the technology, such as the virtual machines of an ESXi host, sit under a closed line at the end of the table, **Hosted assets (n)**. Click it to show them, with their host under **Via**.
@@ -238,7 +240,7 @@ The applications that use the technology, one row per application, deployment, s
 | **Criticality** | The application's business criticality |
 | **External** | "Yes" when the application is exposed outside |
 | **Server** | The server that carries the technology for this deployment, with its host when it runs inside another server. **Declared** for a row added by hand |
-| **Version** | The version used. A dash means the version is unknown |
+| **Version** | The version used, followed in grey by its exact version when it is recorded. A dash means the version is unknown |
 | **IT owner** | The application's IT owners |
 
 An application appears in two ways:
@@ -246,7 +248,7 @@ An application appears in two ways:
 - **Hosted**: one of its deployments runs on a server that carries the technology. Kadratis deduces the row from the servers; change the server or the deployment to change it.
 - **Declared**: the application depends on the technology without running next to it, for example an application that signs users in through Entra ID. Change the version in place, or remove the declaration. Removing it withdraws every declared version of that application.
 
-**Add** (`infrastructure:member`) opens a search where you can tick several applications, then asks for their version: pick one, type a new one, or choose **Version unknown**. They are all declared at that version. Click the version of a declared row to change it. Disabled applications and deployments do not count.
+**Add** (`infrastructure:member`) opens a search where you can tick several applications, then asks for their version: pick one, type a new one, or choose **Version unknown**. They are all declared at that version, with the same exact version if you type one. Click the version of a declared row to change it. Disabled applications and deployments do not count.
 
 **Export** downloads the rows as a CSV or Excel file, in the language of your screen.
 
@@ -285,7 +287,7 @@ A summary of the vulnerabilities, one line per installed version of the technolo
 
 The versions that no server and no application uses get no line. They are named together under the table, for example "Not installed: 2016, 2017". Kadratis only looks for vulnerabilities of versions installed on a server or declared by an application.
 
-When the technology or some of its versions are out of the alerts, a line at the top of the section says so: **Excluded from alerts**, **Excluded from alerts, except 2 versions** or **3 versions excluded from alerts**. With the Member level on infrastructure, **Change** next to it opens the versions table of the Overview tab, where the switches are. See [Vulnerability alerts](#vulnerability-alerts).
+When the technology or some of its versions are out of the alerts, a line at the top of the section says so: **Excluded from alerts**, **Excluded from alerts, except 2 versions** or **3 versions excluded from alerts**. On an operating system whose setting nobody has changed, the line says **In alerts for the servers whose exact version is known**. With the Member level on infrastructure, **Change** next to it opens the versions table of the Overview tab, where the switches are. See [Vulnerability alerts](#vulnerability-alerts).
 
 Kadratis matches the technology again as soon as its identifiers, CVE.org names, versions, servers or applications change. After a new CPE product identifier, the section says "Searching for vulnerabilities…" while Kadratis reads that product from the NVD. When that read cannot be completed, the section says so. **Refresh** (`infrastructure:member`) runs the comparison by hand.
 
@@ -324,6 +326,16 @@ In the last two rules, the words that follow the shorter label hold no digit, si
 
 When no version answers, or several, the label is created as a new version. `22.04.3 LTS` is created as written. An import lists each match of the last two rules with its other matches, and **Undo** creates the version as written. See [Names of records](csv-files.md#names-of-records).
 
+### Exact version { #exact-version }
+
+A version such as 13.2 names a branch, and fixes come out under a longer number, such as 13.2.9. The link between a technology and a server or an application can hold that number: its exact version. It is optional, and Kadratis then judges the vulnerabilities on it. See [Exact version](vulnerabilities.md#exact-version).
+
+- **By hand**: open the version picker of the link, on the technology, the server or the application. Type the number in **Exact version**, under the list of versions, then press Enter or click outside the picker. Escape changes nothing. Empty the field to clear the number. When you add a link, type the number before you pick the version.
+- **By file**: use the `installed_version` column of the [links files](#import-and-export-links). For the operating system of a server, the [assets file](assets.md#csv-importexport) has the `operating_system_installed_version` column. An empty cell keeps the stored number, and `-` clears it.
+- **Through Kad**: ask, for example, "Set the exact version of PostgreSQL on AST-12 to 16.4". The change comes as a preview that you approve.
+
+When you change the version of a link, its exact version stays if it belongs to the new version. Otherwise Kadratis clears it: 13.2.9 goes away when the link moves to version 14.1. It also goes away with **Version unknown**. A number you type along with the new version is kept.
+
 ---
 
 ## Import and export links
@@ -349,6 +361,7 @@ Click **Import links** or **Export links** in the toolbar, then pick the file. T
 | `application_reference`, `application_name` | The application (applications file), by its reference (`APP-4`) first, then by its name |
 | `technology_reference`, `technology_name` | The technology, by its reference (`TEC-3`) first, then by its name |
 | `version` | The version label. An empty cell means the version is unknown |
+| `installed_version` | The [exact version](#exact-version) installed, such as `13.2.9`, 100 characters at most. An empty cell keeps the stored one, and `-` clears it |
 | `operating_system` | Servers file only. Whether the technology is the server's operating system: see below |
 | `notes` | Free text about the link |
 | `source` | Where the link comes from: manual entry, import, assistant, agent or Netbox. The export writes it; the import ignores it |
@@ -369,7 +382,7 @@ The import never removes the operating system mark from a link.
 
 - A link is a server or an application, a technology and a version: a row with another version adds a second link. The same link twice in one file is an error.
 - Each row adds a link or updates an existing one. Links missing from the file stay as they are: the import never deletes a link.
-- An existing link keeps where it comes from. Its notes change when the `notes` cell holds a different text, an empty cell leaves them as they are, and `-` clears them. `-` in any other column refuses the row. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing).
+- An existing link keeps where it comes from, unless the file changes the exact version of a link that nobody recorded by hand. Its notes and its exact version change when their cell holds a different text, an empty cell leaves them as they are, and `-` clears them. `-` in any other column refuses the row. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing).
 - A new link is marked as coming from an import, with the file name.
 - The technology must already be in your list. Adopt it from the catalog or create it first.
 - The server, the application and the technology are found by their names as described in [Names of records](csv-files.md#names-of-records). A name that several records share is an error.
@@ -405,6 +418,7 @@ With the Member level on infrastructure, Kad also writes, and every change comes
 - Add versions and change their labels, dates and notes.
 - Add or remove IT owners, business owners and support contacts.
 - Add, change or remove web links.
+- Record, change or clear the exact version of the technology on a server or an application. For the operating system of a server, Kad changes it on the server's record.
 - Turn vulnerability alerts on or off, for the technology or one version.
 
 Kad names the family, lifecycle and other list values in your language, and refuses a value that matches more than one. It refuses a name shared by two users or two contacts, and two links with the same address. Ask, for example: "Adopt PostgreSQL from the Kadratis catalog", "Add version 17 to TEC-3", "Add Camille Roux as business owner of PostgreSQL", "Add the contact Oracle Support to the support of TEC-3", "Add the release notes link https://www.postgresql.org/docs/release/ to PostgreSQL" or "Exclude version 14 of TEC-3 from the alerts".

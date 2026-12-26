@@ -68,7 +68,7 @@ Les systèmes d'exploitation du catalogue ont des identifiants CPE produit : Kad
 
 Les distributions Linux publient leurs vulnérabilités par paquet. Kadratis suit le support de chaque version et rapproche les vulnérabilités que l'éditeur attribue à la version. Il ne sait pas quels paquets un serveur a installés, ni à quel niveau. Pour les distributions Linux du catalogue, la table des versions mène au suivi de sécurité du distributeur, où vous pouvez vérifier chaque paquet. Voir [Versions issues du catalogue](#versions-issues-du-catalogue).
 
-Les systèmes d'exploitation sont exclus des alertes de vulnérabilité par défaut. Kadratis ne connaît pas le niveau de correctifs d'un serveur : un système d'exploitation remonterait un très grand nombre de vulnérabilités, la plupart déjà corrigées. Cela vaut pour une technologie de la famille **Système d'exploitation** et pour un système d'exploitation adopté depuis le catalogue, quelle que soit sa famille. Une technologie existante que vous adoptez depuis le catalogue comme système d'exploitation passe exclue elle aussi. Vous pouvez la réinclure : voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
+Les systèmes d'exploitation sont exclus des alertes de vulnérabilité par défaut. Sans la version exacte d'un serveur, un système d'exploitation remonterait un très grand nombre de vulnérabilités, la plupart déjà corrigées. Cela vaut pour une technologie de la famille **Système d'exploitation** et pour un système d'exploitation adopté depuis le catalogue, quelle que soit sa famille. Une technologie existante que vous adoptez depuis le catalogue comme système d'exploitation passe exclue elle aussi. Les serveurs dont la [version exacte](#exact-version) est connue peuvent compter malgré tout : voir [Serveurs dont la version exacte est connue](vulnerabilities.md#known-servers). Vous pouvez la réinclure : voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
 
 Les installations mises à jour depuis une version antérieure gardent leurs données : les systèmes d'exploitation utilisés par les serveurs, et les entrées ajoutées à l'ancienne liste des systèmes d'exploitation des paramètres, sont devenus des technologies, avec leurs versions et leurs dates.
 
@@ -167,6 +167,8 @@ Les nouvelles technologies sont dans les alertes, avec deux exceptions :
 - **Systèmes d'exploitation** : voir [Systèmes d'exploitation](#systemes-dexploitation).
 - **Services cloud gérés par un fournisseur** : une technologie dont le [type d'hébergement](#type-dhebergement) est dans le cloud, comme **Cloud public** ou **SaaS**, et une entrée du catalogue que le fournisseur fait tourner, comme Entra ID. Le fournisseur corrige un service en ligne, donc ses vulnérabilités ne vous demandent aucune action. Une technologie en **Cloud privé** reste dans les alertes.
 
+Sur un système d'exploitation dont personne n'a changé le réglage, l'interrupteur de la technologie est activé et s'intitule **Inclure les serveurs dont la version exacte est connue dans les alertes de vulnérabilité**. Désactivez-le pour laisser tous les serveurs hors des alertes, quelle que soit leur version exacte. Réactivez-le pour inclure tous les serveurs. Kadratis suit alors votre choix. Ce comportement par défaut vient des [Paramètres de la cartographie](it-ops-settings.md#vulnerabilities), où votre espace de travail peut le changer.
+
 Changer plus tard la famille ou le type d'hébergement d'une technologie laisse son réglage tel quel. Les interrupteurs demandent le niveau Membre sur l'infrastructure.
 
 #### Versions issues du catalogue
@@ -212,13 +214,13 @@ Les serveurs qui portent la technologie, une ligne par serveur et par version :
 |---|---|
 | **Réf.**, **Serveur** | Le serveur. Un cluster affiche une icône devant son nom. Cliquez sur la ligne pour l'ouvrir |
 | **Environnement**, **Système d'exploitation** | Repris du serveur |
-| **Version** | La version installée. Un tiret signifie que la version est inconnue |
+| **Version** | La version installée, suivie en gris de sa [version exacte](#exact-version) quand elle est renseignée. Un tiret signifie que la version est inconnue |
 | **Via** | Pour un serveur qui porte la technologie par un autre : les actifs sur lesquels elle est installée. La colonne n'apparaît que si l'onglet a une telle ligne |
 | **Notes** | Texte libre sur cette installation, par exemple « nœud du cluster » |
 
 Une technologie atteint un serveur de deux façons :
 
-- **Installée** : quelqu'un a lié la technologie à ce serveur. Vous pouvez changer la version et les notes sur place, ou retirer la ligne.
+- **Installée** : quelqu'un a lié la technologie à ce serveur. Vous pouvez changer la version, la version exacte et les notes sur place, ou retirer la ligne.
 - **Par un autre serveur** : pour un cluster, la technologie est installée sur ses membres. Par exemple, SQL Server installé sur les nœuds d'un cluster s'affiche sur le cluster en une ligne par version, avec sous **Via** les nœuds qui le portent. Elle suit l'installation : changez-la ou retirez-la sur ces serveurs.
 
 Les serveurs qui tournent dans un hôte portant la technologie, comme les machines virtuelles d'un hôte ESXi, se rangent sous une ligne fermée en fin de tableau, **Actifs hébergés (n)**. Cliquez dessus pour les afficher, avec leur hôte sous **Via**.
@@ -238,7 +240,7 @@ Les applications qui utilisent la technologie, une ligne par application, déplo
 | **Criticité** | La criticité métier de l'application |
 | **Externe** | « Oui » quand l'application est exposée à l'extérieur |
 | **Serveur** | Le serveur qui porte la technologie pour ce déploiement, avec son hôte quand il tourne dans un autre serveur. **Déclarée** pour une ligne ajoutée à la main |
-| **Version** | La version utilisée. Un tiret signifie que la version est inconnue |
+| **Version** | La version utilisée, suivie en gris de sa version exacte quand elle est renseignée. Un tiret signifie que la version est inconnue |
 | **Responsable IT** | Les responsables IT de l'application |
 
 Une application apparaît de deux façons :
@@ -246,7 +248,7 @@ Une application apparaît de deux façons :
 - **Hébergée** : un de ses déploiements tourne sur un serveur qui porte la technologie. Kadratis déduit la ligne des serveurs ; changez le serveur ou le déploiement pour la modifier.
 - **Déclarée** : l'application dépend de la technologie sans tourner à côté d'elle, par exemple une application qui connecte ses utilisateurs par Entra ID. Changez la version sur place, ou retirez la déclaration. La retirer enlève toutes les versions déclarées de cette application.
 
-**Ajouter** (`infrastructure:member`) ouvre une recherche où vous pouvez cocher plusieurs applications, puis demande leur version : choisissez-en une, tapez-en une nouvelle, ou choisissez **Version inconnue**. Elles sont toutes déclarées avec cette version. Cliquez sur la version d'une ligne déclarée pour la changer. Les applications et déploiements désactivés ne comptent pas.
+**Ajouter** (`infrastructure:member`) ouvre une recherche où vous pouvez cocher plusieurs applications, puis demande leur version : choisissez-en une, tapez-en une nouvelle, ou choisissez **Version inconnue**. Elles sont toutes déclarées avec cette version, et avec la même version exacte si vous en tapez une. Cliquez sur la version d'une ligne déclarée pour la changer. Les applications et déploiements désactivés ne comptent pas.
 
 **Exporter** télécharge les lignes dans un fichier CSV ou Excel, dans la langue de votre écran.
 
@@ -285,7 +287,7 @@ Un résumé des vulnérabilités, une ligne par version installée de la technol
 
 Les versions qu'aucun serveur ni aucune application n'utilise n'ont pas de ligne. Elles sont nommées ensemble sous la table, par exemple « Non installées : 2016, 2017 ». Kadratis ne recherche les vulnérabilités que des versions installées sur un serveur ou déclarées par une application.
 
-Quand la technologie ou certaines de ses versions sont hors des alertes, une ligne en tête de la section le dit : **Exclue des alertes**, **Exclue des alertes, sauf 2 versions** ou **3 versions exclues des alertes**. Avec le niveau Membre sur l'infrastructure, **Modifier** à côté ouvre la table des versions de l'onglet Aperçu, où se trouvent les interrupteurs. Voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
+Quand la technologie ou certaines de ses versions sont hors des alertes, une ligne en tête de la section le dit : **Exclue des alertes**, **Exclue des alertes, sauf 2 versions** ou **3 versions exclues des alertes**. Sur un système d'exploitation dont personne n'a changé le réglage, la ligne indique **Dans les alertes pour les serveurs dont la version exacte est connue**. Avec le niveau Membre sur l'infrastructure, **Modifier** à côté ouvre la table des versions de l'onglet Aperçu, où se trouvent les interrupteurs. Voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
 
 Kadratis rapproche à nouveau la technologie dès que ses identifiants, ses noms CVE.org, ses versions, ses serveurs ou ses applications changent. Après un nouvel identifiant CPE produit, la section indique « Recherche des vulnérabilités en cours… » pendant que Kadratis lit ce produit dans la NVD. Quand cette lecture ne peut pas aboutir, la section le dit. **Actualiser** (`infrastructure:member`) lance la comparaison à la main.
 
@@ -324,6 +326,16 @@ Dans les deux dernières règles, les mots qui suivent le libellé le plus court
 
 Quand aucune version ne répond, ou plusieurs, le libellé est créé comme une nouvelle version. `22.04.3 LTS` est créée telle qu'elle est écrite. Un import liste chaque rapprochement des deux dernières règles avec ses autres rapprochements, et **Défaire** crée la version telle qu'elle est écrite. Voir [Noms des fiches](csv-files.md#names-of-records).
 
+### Version exacte { #exact-version }
+
+Une version comme 13.2 désigne une branche, et les correctifs sortent sous un numéro plus long, comme 13.2.9. Le lien entre une technologie et un serveur ou une application peut porter ce numéro : sa version exacte. Elle est facultative, et Kadratis juge alors les vulnérabilités sur elle. Voir [Version exacte](vulnerabilities.md#exact-version).
+
+- **À la main** : ouvrez le choix de version du lien, sur la technologie, le serveur ou l'application. Tapez le numéro dans **Version exacte**, sous la liste des versions, puis appuyez sur Entrée ou cliquez en dehors. Échap ne change rien. Videz le champ pour effacer le numéro. Quand vous ajoutez un lien, tapez le numéro avant de choisir la version.
+- **Par fichier** : utilisez la colonne `installed_version` des [fichiers de liens](#importer-et-exporter-les-liens). Pour le système d'exploitation d'un serveur, le [fichier des actifs](assets.md#importexport-csv) a la colonne `operating_system_installed_version`. Une cellule vide garde le numéro enregistré, et `-` l'efface.
+- **Avec Kad** : demandez par exemple « Mets la version exacte de PostgreSQL sur AST-12 à 16.4 ». La modification arrive sous forme d'aperçu que vous approuvez.
+
+Quand vous changez la version d'un lien, sa version exacte reste si elle appartient à la nouvelle version. Sinon, Kadratis l'efface : 13.2.9 disparaît quand le lien passe à la version 14.1. Elle disparaît aussi avec **Version inconnue**. Un numéro que vous tapez en même temps que la nouvelle version est gardé.
+
 ---
 
 ## Importer et exporter les liens
@@ -349,6 +361,7 @@ Cliquez sur **Importer les liens** ou **Exporter les liens** dans la barre d'out
 | `application_reference`, `application_name` | L'application (fichier des applications), par sa référence (`APP-4`) d'abord, puis par son nom |
 | `technology_reference`, `technology_name` | La technologie, par sa référence (`TEC-3`) d'abord, puis par son nom |
 | `version` | Le libellé de la version. Une cellule vide signifie que la version est inconnue |
+| `installed_version` | La [version exacte](#exact-version) installée, comme `13.2.9`, 100 caractères au plus. Une cellule vide garde celle qui est enregistrée, et `-` l'efface |
 | `operating_system` | Fichier des serveurs uniquement. Indique si la technologie est le système d'exploitation du serveur : voir ci-dessous |
 | `notes` | Texte libre sur le lien |
 | `source` | L'origine du lien : saisie manuelle, import, assistant, agent ou Netbox. L'export l'écrit ; l'import l'ignore |
@@ -369,7 +382,7 @@ L'import ne retire jamais la marque de système d'exploitation d'un lien.
 
 - Un lien, c'est un serveur ou une application, une technologie et une version : une ligne avec une autre version ajoute un second lien. Le même lien deux fois dans un fichier est une erreur.
 - Chaque ligne ajoute un lien ou met à jour un lien existant. Les liens absents du fichier restent tels quels : l'import ne supprime jamais de lien.
-- Un lien existant garde son origine. Ses notes changent quand la cellule `notes` contient un texte différent, une cellule vide les laisse telles quelles, et `-` les efface. `-` dans toute autre colonne refuse la ligne. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing).
+- Un lien existant garde son origine, sauf si le fichier change la version exacte d'un lien que personne n'a saisi à la main. Ses notes et sa version exacte changent quand leur cellule contient un texte différent, une cellule vide les laisse telles quelles, et `-` les efface. `-` dans toute autre colonne refuse la ligne. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing).
 - Un nouveau lien est marqué comme issu d'un import, avec le nom du fichier.
 - La technologie doit déjà figurer dans votre liste. Adoptez-la depuis le catalogue ou créez-la d'abord.
 - Le serveur, l'application et la technologie sont retrouvés par leur nom comme le décrit [Noms des fiches](csv-files.md#names-of-records). Un nom que plusieurs fiches partagent est une erreur.
@@ -405,6 +418,7 @@ Avec le niveau Membre sur l'infrastructure, Kad écrit aussi, et chaque modifica
 - Ajouter des versions et changer leurs libellés, leurs dates et leurs notes.
 - Ajouter ou retirer des responsables IT, des responsables métier et des contacts de support.
 - Ajouter, modifier ou retirer des liens web.
+- Renseigner, changer ou effacer la version exacte de la technologie sur un serveur ou une application. Pour le système d'exploitation d'un serveur, Kad la change sur la fiche du serveur.
 - Activer ou désactiver les alertes de vulnérabilité, pour la technologie ou pour une version.
 
 Kad nomme la famille, le cycle de vie et les autres valeurs de liste dans votre langue, et refuse une valeur qui en désigne plusieurs. Il refuse un nom porté par deux utilisateurs ou par deux contacts, et deux liens de même adresse. Demandez par exemple : « Adopte PostgreSQL depuis le catalogue Kadratis », « Ajoute la version 17 à TEC-3 », « Ajoute Camille Roux comme responsable métier de PostgreSQL », « Ajoute le contact Oracle Support au support de TEC-3 », « Ajoute le lien des notes de version https://www.postgresql.org/docs/release/ à PostgreSQL » ou « Exclus la version 14 de TEC-3 des alertes ».
