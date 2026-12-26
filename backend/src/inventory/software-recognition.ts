@@ -1,4 +1,4 @@
-import { isBareProductName, readProductName, sameReadProduct, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { isBareProductName, readProductName, sameReadProduct, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
 import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from './software-rules';
 import type { SoftwareReason, SoftwareTarget } from './inventory.types';
 import { isPackage, type SoftwareIdentity } from './software-name';
@@ -9,7 +9,6 @@ export type Named = { target: SoftwareTarget; read: ReadProductName; weight: num
 export type Recognition = {
   state: 'to_decide' | 'ready' | 'set_aside';
   reason: SoftwareReason;
-  reason_params: Record<string, string>;
   target: SoftwareTarget | null;
   /** The best first, five at most. */
   candidates: SoftwareTarget[];
@@ -83,9 +82,23 @@ export type RecognitionNames = {
 
 export const targetKey = (target: SoftwareTarget): string => {
   if (target.kind === 'catalog') return `catalog:${target.key}`;
-  if (target.kind === 'cve_name') return `cve:${target.vendor}\0${target.product}`.toLowerCase();
+  // The first bar ends the publisher's name.
+  if (target.kind === 'cve_name') return `cve:${target.vendor.replace(/\|/g, '%7C')}|${target.product}`.toLowerCase();
   return target.kind === 'new' ? `new:${target.name}`.toLowerCase() : `${target.kind}:${target.id}`;
 };
+
+export type CandidateFacts = { same_publisher: boolean | null; exact_name: boolean };
+
+/** What is known of a candidate, by the names it bears: the same publisher or not (null: one of them is not known), the same name or not. */
+export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, names: readonly ProductName[]): CandidateFacts {
+  const read = readProductName({ vendor: software.publisher, product: software.name });
+  const others = names.map(readProductName);
+  const publishers = others.filter(({ brand }) => brand.length > 0);
+  return {
+    same_publisher: read.brand.length === 0 || publishers.length === 0 ? null : publishers.some(({ brand }) => starts(brand, read.brand) || starts(read.brand, brand)),
+    exact_name: others.some((other) => other.words.join(' ') === read.words.join(' ') || sameReadProduct(read, other)),
+  };
+}
 
 /** The targets of a list, each once, the heaviest first inside a tier. */
 function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
@@ -103,7 +116,7 @@ function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
  * name is always a question: only a person knows which of the two it is.
  */
 export function recognize(software: SoftwareIdentity, names: RecognitionNames): Recognition {
-  const setAside = (reason: SoftwareReason): Recognition => ({ state: 'set_aside', reason, reason_params: {}, target: null, candidates: [] });
+  const setAside = (reason: SoftwareReason): Recognition => ({ state: 'set_aside', reason, target: null, candidates: [] });
   if (software.component) return setAside(software.component === 'system' ? 'system_component' : software.component === 'built_in' ? 'built_in_app' : 'update');
 
   const read = readProductName({ vendor: software.publisher, product: software.name });
@@ -155,7 +168,6 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     return {
       state: 'to_decide',
       reason: applications.length > 0 ? 'also_application' : reason,
-      reason_params: {},
       target: null,
       candidates: [...candidates.slice(0, Math.max(1, CANDIDATE_LIMIT - applications.length)), ...applications].slice(0, CANDIDATE_LIMIT),
     };
@@ -163,7 +175,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   function ready(target: SoftwareTarget, reason: SoftwareReason): Recognition {
     const applications = sameNamed(target);
     if (applications.length > 0) return ask(reason, [target]);
-    return { state: 'ready', reason, reason_params: {}, target, candidates: [target] };
+    return { state: 'ready', reason, target, candidates: [target] };
   }
   /** The applications that bear the name of the software, or of what it would become. */
   function sameNamed(target?: SoftwareTarget): SoftwareTarget[] {

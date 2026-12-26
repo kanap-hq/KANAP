@@ -7,8 +7,9 @@ const TABLES = ['inventory_software', 'inventory_installations'] as const;
  * servers, before and after a person applies it.
  *
  * - `inventory_software`: one row per software seen, whatever its versions, with what it becomes: the
- *   decision of a person (`decided_at` set) or what the rules say. It is the question asked once, so
- *   it belongs to no server and no source.
+ *   decision of a person or of Kad (`decided_as`, `decided_at` set) or what the rules say. It is the
+ *   question asked once, so it belongs to no server and no source. `for_person`: a person took a
+ *   decision back, and Kad does not answer in their place.
  * - `inventory_installations`: one row per server, software and version read. It holds what waits for
  *   a decision, what a next reading compares with, and what was written (`link_id`, `assignment_id`),
  *   which nothing else says: `asset_technologies` names a technology, not the software it came from,
@@ -47,11 +48,17 @@ export class SoftwareInventory1856860000000 implements MigrationInterface {
         application_id uuid NULL REFERENCES applications(id) ON DELETE SET NULL,
         decided_by uuid NULL REFERENCES users(id) ON DELETE SET NULL,
         decided_at timestamptz NULL,
+        decided_as text NULL,
+        decision_note text NULL,
+        for_person boolean NOT NULL DEFAULT false,
         created_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT inventory_software_state_check CHECK (state IN ('to_decide', 'ready', 'set_aside')),
         CONSTRAINT inventory_software_target_check CHECK (
           (state = 'ready') = (target_kind IS NOT NULL)
           AND (target_kind IS NULL OR target_kind IN ('technology', 'catalog', 'cve_name', 'new', 'application'))),
+        CONSTRAINT inventory_software_decided_check CHECK (
+          (decided_as IS NULL) = (decided_at IS NULL) AND (decided_as IS NULL OR decided_as IN ('kad', 'person'))
+          AND (decided_as IS DISTINCT FROM 'kad' OR decision_note IS NOT NULL) AND char_length(decision_note) <= 500),
         CONSTRAINT inventory_software_name_check CHECK (char_length(name) BETWEEN 1 AND 300 AND char_length(publisher) <= 200)
       )`);
     await runner.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_inventory_software_key ON inventory_software (tenant_id, software_key)`);

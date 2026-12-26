@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, asset, contextOf, createHarness, host, id, linksOf, names, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology,
+  application, asset, contextOf, createHarness, host, id, linksOf, names, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology, withoutCveList,
   type Harness, type World,
 } from './inventory.fixtures';
 
@@ -186,7 +186,10 @@ async function testAskedInDoubt(world: World) {
   await published(world.mg, 'Orion', 'Orion Suite', 2);
   await read(world, [host('quimper-app', [software('Northwind', 'Orion Editor', '3.1'), software('Orion', 'Orion Monitor', '9.4'), software('Orion', 'Orion Suite', '7.0'), software(null, 'Orion Suite', '6.0')])]);
   const same = await softwareNamed(world, 'Orion Editor');
-  assert.deepEqual([same.state, same.reason, same.candidates], ['to_decide', 'publisher_differs', [{ kind: 'technology', id: editor.id, reference: same.candidates[0].reference, name: 'Orion Editor', editor: 'Contoso' }]]);
+  assert.deepEqual([same.state, same.reason, same.candidates], ['to_decide', 'publisher_differs', [{
+    kind: 'technology', id: editor.id, reference: same.candidates[0].reference, name: 'Orion Editor', editor: 'Contoso',
+    choice: `technology:${editor.id}`, same_publisher: false, exact_name: true, known_cves: null, known_exploited: null,
+  }]]);
   const app = await softwareNamed(world, 'Orion Monitor');
   assert.deepEqual([app.state, app.reason, app.candidates.at(-1).id], ['to_decide', 'also_application', monitor]);
   const both = (await world.h.controller.software({ state: 'to_decide', q: 'Orion Suite' }, world.ctx)).items;
@@ -199,6 +202,23 @@ async function testAskedInDoubt(world: World) {
   await apply(world);
   const made = await world.mg.query(`SELECT name FROM technologies WHERE tenant_id = $1 AND name ILIKE '%Orion Editor' ORDER BY name`, [world.tenantId]);
   assert.deepEqual(made.map((row: { name: string }) => row.name), ['Northwind Orion Editor', 'Orion Editor']);
+}
+
+/** Without the CVE.org list, the on-premise default: the rules and the catalog still answer, a name only the list knew is asked, and no count is made up. */
+async function testWithoutCveList(world: World) {
+  const { mg } = world;
+  await asset(world, 'lorient-app');
+  await browsers(world);
+  await withoutCveList(async () => {
+    await read(world, [host('lorient-app', [software('Mozilla', 'Mozilla Thunderbird', '140.2.0'), software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')])]);
+    assert.deepEqual([await names(world, 'ready'), await names(world, 'to_decide')], [['apache2'], ['Mozilla Thunderbird']]);
+    const asked = await softwareNamed(world, 'Mozilla Thunderbird');
+    assert.deepEqual([asked.reason, asked.candidates, asked.known_cves, asked.known_exploited], ['unknown', [], null, null]);
+    const apache = await softwareNamed(world, 'apache2');
+    assert.deepEqual([apache.known_cves, apache.known_exploited, apache.to_confirm], [null, null, true]);
+    assert.equal((await apply(world)).links.created, 1);
+  });
+  assert.equal((await mg.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1 AND name = 'Thunderbird'`, [world.tenantId]))[0].n, 0);
 }
 
 /** Decisions: one or many, taken back, kept from one reading to the next, and the reasons nothing was done. */
@@ -472,7 +492,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testApplications, testAssistant, testScopeAndDigest, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

@@ -57,20 +57,28 @@ export type SoftwareTarget =
   | { kind: 'new'; name: string; editor: string | null }
   | { kind: 'application'; id: string };
 
-export type SoftwareReason =
-  | 'several_candidates' | 'publisher_missing' | 'publisher_differs' | 'name_close' | 'also_application' | 'agent' | 'client' | 'unknown' | 'target_deleted'
-  | 'rule' | 'technology_name' | 'catalog_name' | 'cve_name' | 'person'
-  | 'system_component' | 'built_in_app' | 'update' | 'library' | 'distribution_package' | 'operating_system';
+export const SOFTWARE_REASONS = [
+  'several_candidates', 'publisher_missing', 'publisher_differs', 'name_close', 'also_application', 'agent', 'client', 'unknown', 'target_deleted',
+  'rule', 'technology_name', 'catalog_name', 'cve_name', 'kad', 'person',
+  'system_component', 'built_in_app', 'update', 'library', 'distribution_package', 'operating_system',
+] as const;
+export type SoftwareReason = (typeof SOFTWARE_REASONS)[number];
 
-export type ServerReason =
-  | 'unknown_server' | 'short_name' | 'several_candidates' | 'record_taken' | 'record_differs' | 'record_retired' | 'asset_deleted'
-  | 'serial' | 'fqdn' | 'name' | 'person' | 'workstation';
+export const SERVER_REASONS = [
+  'unknown_server', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted',
+  'serial', 'fqdn', 'name', 'kad', 'person', 'workstation',
+] as const;
+export type ServerReason = (typeof SERVER_REASONS)[number];
+
+/** Who decided: the shipped rules, Kad by himself after a reading, or a person, whose decision replaces the others'. */
+export const INVENTORY_DECIDERS = ['rule', 'kad', 'person'] as const;
+export type InventoryDecider = (typeof INVENTORY_DECIDERS)[number];
 
 /** A person or a source at work: the request's transaction, the tenant, and who. */
 export type InventoryOpts = { manager: EntityManager; tenantId: string; userId?: string | null; audit?: AuditSourceOptions };
 
 /** `version`: under the 100 characters of a link, with room for the format of a package (`packageVersion`). */
-export const INVENTORY_LIMITS = { publisher: 200, name: 300, version: 90, host: 255, kind: 100, externalId: 200 } as const;
+export const INVENTORY_LIMITS = { publisher: 200, name: 300, version: 90, host: 255, kind: 100, externalId: 200, note: 500 } as const;
 
 /** A text from outside: control characters out, spaces folded, bounded; null when nothing is left. */
 export function boundedText(value: unknown, max: number): string | null {

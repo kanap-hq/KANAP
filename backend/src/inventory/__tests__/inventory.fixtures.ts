@@ -4,10 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
+import { Features } from '../../config/features';
 import { setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { cveNameKey } from '../../vulnerabilities/cve-record';
 import type { AiToolRegistry } from '../../ai/ai-tool.registry';
 import type { InventoryController } from '../inventory.controller';
+import type { ApplicationRights } from '../inventory-applications';
+import type { InventoryListsService } from '../inventory-lists.service';
 import type { InventoryReadingService } from '../inventory-reading.service';
 import type { InventoryHost, InventorySoftware } from '../inventory.types';
 
@@ -22,7 +25,16 @@ process.env.S3_BUCKET ||= 'inventory-spec';
 process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
-export type Harness = { close: () => Promise<void>; dataSource: DataSource; controller: InventoryController; reading: InventoryReadingService; tools: AiToolRegistry };
+// The CVE.org list is off on-premise unless a customer turns it on: here it is on in both modes (`withoutCveList` for the other case).
+Features.VULNERABILITY_FEED_ENABLED = true;
+Features.CVE_LIST_FEED_ENABLED = true;
+
+export async function withoutCveList(run: () => Promise<void>): Promise<void> {
+  Features.CVE_LIST_FEED_ENABLED = false;
+  try { await run(); } finally { Features.CVE_LIST_FEED_ENABLED = true; }
+}
+
+export type Harness = { close: () => Promise<void>; dataSource: DataSource; controller: InventoryController; reading: InventoryReadingService; lists: InventoryListsService; rights: (ctx: TenantRequest) => Promise<ApplicationRights>; tools: AiToolRegistry };
 
 export async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
@@ -33,6 +45,7 @@ export async function createHarness(): Promise<Harness> {
     tools: app.get(require('../../ai/ai-tool.registry').AiToolRegistry),
     close: () => app.close(), dataSource: app.get(DataSource),
     controller: app.get(require('../inventory.controller').InventoryController), reading: app.get(require('../inventory-reading.service').InventoryReadingService),
+    lists: app.get(require('../inventory-lists.service').InventoryListsService), rights: require('../inventory.controller').rightsOf,
   };
 }
 

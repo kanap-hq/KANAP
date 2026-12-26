@@ -24,7 +24,7 @@ import type { InventoryOpts } from './inventory.types';
 const optsOf = (ctx: TenantRequest): InventoryOpts => ({ manager: requireManager(ctx.manager), tenantId: ctx.tenantId, userId: ctx.userId || null });
 
 /** The applications the person reads, a Business Contributor's own only, and whether they may write their servers. */
-async function rightsOf(ctx: TenantRequest): Promise<ApplicationRights> {
+export async function rightsOf(ctx: TenantRequest): Promise<ApplicationRights> {
   const manager = requireManager(ctx.manager);
   const access = hasLevel(ctx, 'applications', 'reader')
     ? { scope: await resolveBusinessContributorScopeForUser({ manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin }, 'applications', 'reader') }
