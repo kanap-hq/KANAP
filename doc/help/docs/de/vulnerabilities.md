@@ -23,7 +23,7 @@ Jede Technologie wird so verglichen:
 - **CVE.org-Namen**: die Hersteller- und Produktnamen, so wie der Hersteller sie in seinen Einträgen schreibt, zum Beispiel Hersteller `SAP_SE` und Produkt `SAP HANA Database`. Der Vergleich ignoriert Groß- und Kleinschreibung sowie Satzzeichen und verlangt ansonsten den genauen Namen. Ein ähnlicher Name passt nicht, daher wird jede Variante eines Produkts einzeln erfasst. Ein Name kann eine Version tragen: Er gilt dann nur für die Versionen der Technologie, deren Bezeichnung mit dieser Version beginnt, zum Beispiel `2019` für `Windows Server 2019`. Beginnt eine Bezeichnung mit mehreren davon, zählt nur die längste: `2012 R2` trägt `2012` und `2012 R2` und erhält nur den Namen von `2012 R2`.
 - **Versionen**: Nur die Versionen im Einsatz zählen: installiert auf einem Server in Betrieb oder genutzt von einer Anwendung in Betrieb. Die veröffentlichten Schwachstellen der anderen Versionen erscheinen nur bei der Technologie, zur Information (siehe [Technologien](technologies.md#schwachstellen)).
 - **Versionsnummern**: Versionen werden über ihre Zahlen verglichen, Teil für Teil. `2016 SP3` zählt als 2016 und `19c` als 19. Eine Version mit weniger als drei Zahlen steht für ihren ganzen Zweig: `9.0` umfasst alle `9.0.x`. Eine Version, die Kadratis nicht vergleichen kann, etwa eine Bezeichnung ohne Zahl, gilt als betroffen.
-- **Versionen in Herstellereinträgen**: Dieselben Regeln gelten für die Versionen, die ein CVE.org-Eintrag nennt. Eine Version, die Kadratis nicht mit denen des Herstellers vergleichen kann, gilt als betroffen, und ihre Spalte **Abgleich** zeigt „Zu bestätigen: Version nicht vergleichbar“. Das geschieht, wenn Ihre Version nach einem Jahr benannt ist und der Hersteller seine Komponenten nummeriert, zum Beispiel `2021` gegenüber `106`. Prüfen Sie dann im Eintrag des Herstellers, ob Ihre Version betroffen ist.
+- **Versionen in Herstellereinträgen**: Dieselben Regeln gelten für die Versionen, die ein CVE.org-Eintrag nennt. Eine Version, die Kadratis nicht mit denen des Herstellers vergleichen kann, gilt als betroffen, und ihre Spalte **Abgleich** zeigt **Zu bestätigen**. Das geschieht, wenn Ihre Version nach einem Jahr benannt ist und der Hersteller seine Komponenten nummeriert, zum Beispiel `2021` gegenüber `106`. Prüfen Sie dann im Eintrag des Herstellers, ob Ihre Version betroffen ist.
 - **Betriebssysteme**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server und CentOS werden über ihre Hauptversion verglichen, Ubuntu über Jahr und Monat, so wie die NVD sie veröffentlicht: `9.4` erhält die Schwachstellen von `9`, und `22.04.3 LTS` die von `22.04`. IBM AIX, IBM i und Oracle Solaris werden über ihre ersten beiden Zahlen verglichen: `7.3.2` erhält die Schwachstellen von `7.3`. Ohne [genaue Version](#exact-version) wird Windows Server nur über sein Jahr verglichen: Eine Version `2019` ist von jeder Schwachstelle von Windows Server 2019 betroffen, auch von denen, die ein Update bereits behoben hat. Mit ihr, etwa `10.0.17763.5329`, berücksichtigt Kadratis die installierten Updates. 2012 und 2012 R2 werden über ihre Bezeichnung unterschieden, ebenso 2008 und 2008 R2.
 - **Unbekannte Version**: Ein Server oder eine Anwendung ohne Version ist potenziell von jeder Schwachstelle des Produkts betroffen. Die Zeile zeigt in der Spalte **Version** **Nicht erfasst**.
 - **Linux-Distributionen**: Eine Distribution veröffentlicht ihre Schwachstellen pro Paket. Kadratis sieht die Schwachstellen, die der Hersteller einer Version der Distribution zuordnet. Kadratis sieht weder die auf einem Server installierten Pakete noch ihren Updatestand. Ob ein Server betroffen ist, prüfen Sie am Paket im Sicherheitstracker des Anbieters: Die Technologie führt dorthin, unter ihrer Versionstabelle (siehe [Technologien](technologies.md#versionen-aus-dem-katalog)).
@@ -33,8 +33,9 @@ Manche Schwachstellen gelten nur, wenn zwei Produkte zusammen laufen, zum Beispi
 Die NVD und CVE.org widersprechen sich manchmal bei einer Version. Kadratis vergleicht dann, was beide zum Zweig dieser Version sagen, zum Beispiel 13.2 für die Version 13.2.9:
 
 - **Eine Quelle zeigt, dass Ihre Version die Korrektur enthält**: Diese Quelle entscheidet, und die Zeile ist widerlegt. Ein Beispiel: Die NVD führt alle Versionen eines Produkts auf, und laut CVE.org ist der Zweig 13.2 ab 13.2.9 korrigiert. Die Zeile Ihrer 13.2.9 ist widerlegt. Eine Liste einzelner Versionen oder eine Korrektur für einen anderen Zweig reicht dafür nicht aus.
-- **Die andere Quelle nennt ebenfalls Grenzen für diesen Zweig und schließt Ihre Version weiterhin ein**: Die Zeile bleibt, und ihre Spalte **Abgleich** zeigt „Zu bestätigen: Quellen widersprechen sich“. Sie zählt wie jede andere Zeile. Vergleichen Sie die beiden Angaben im [Seitenbereich](#eine-schwachstelle-prufen) und setzen Sie dann den Status.
+- **Die andere Quelle nennt ebenfalls Grenzen für diesen Zweig und schließt Ihre Version weiterhin ein**: Die Zeile bleibt, und ihre Spalte **Abgleich** zeigt **Quellen uneinig**. Sie zählt wie jede andere Zeile. Vergleichen Sie die beiden Angaben im [Seitenbereich](#eine-schwachstelle-prufen) und setzen Sie dann den Status.
 - **Keine Quelle zeigt eine Korrektur für Ihre Version**: Eine Quelle, die sie abgleicht, genügt, damit die Zeile bleibt.
+- **Ältere Schwachstellen von Windows Server**: Bis Anfang 2021 hat Microsoft nicht veröffentlicht, welcher Build eine Schwachstelle behebt. Die Updates sind kumulativ: Kadratis widerlegt die Schwachstelle, wenn der installierte Build den eines mindestens 12 Monate später veröffentlichten Updates erreicht, außer bei den wenigen, die einen weiteren Schritt verlangen.
 
 Die Spalte **Quelle** der Liste zeigt, welche Quellen sie abgeglichen haben. Hat die NVD eine Schwachstelle noch nicht bewertet, zeigt Kadratis den Score und den Schweregrad aus dem Eintrag des Herstellers. Eine Schwachstelle, die CVE.org oder die NVD zurückweist, wird nicht mehr abgeglichen.
 
@@ -98,6 +99,8 @@ Die Reichweite über ein anderes Asset bleibt sichtbar, ohne gezählt zu werden:
 
 ## Die Liste
 
+Zwei Schaltflächen oben auf der Seite wechseln zwischen den einzelnen **Schwachstellen** und den anstehenden Updates, **Zu aktualisieren** (siehe [Was zuerst aktualisieren](#to-update)).
+
 Die Liste nutzt das Standardraster: eine Zeile pro Technologie, Version und Schwachstelle. Aktiv ausgenutzte Schwachstellen kommen zuerst, danach die schwersten. Eine Schwachstelle, die drei Versionen von SQL Server betrifft, ergibt drei Zeilen, jede mit ihrem eigenen Status. Sie öffnet sich mit den Zeilen **Zu prüfen**, die in den Warnungen sind: Leeren Sie den Filter der Spalte **Status**, um die anderen Status zu sehen.
 
 Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat: **Gelesene Daten**, dann die NVD, die Hersteller (CVE.org) und die Ausnutzungskataloge (CISA KEV, EU KEV, EPSS und EUVD). Die NVD, die Hersteller, CISA KEV, EU KEV und EUVD zeigen Tag und Uhrzeit des letzten Lesens. EPSS zeigt den Tag seiner Scores. Eine abgeschaltete Quelle fehlt dort. Ein Warnhinweis folgt in derselben Zeile, wenn das letzte Lesen einer Quelle fehlgeschlagen ist oder eine Quelle seit mehr als 3 Tagen nicht gelesen wurde. Die Daten dieser Quelle können dann veraltet sein.
@@ -110,6 +113,7 @@ Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat
 |---|---|
 | **CVE** | Die Kennung der Schwachstelle, zum Beispiel `CVE-2024-1234` |
 | **Schweregrad** | **Kritisch**, **Hoch**, **Mittel**, **Niedrig**, **Keine** oder **Nicht bewertet**. Ein Warnsymbol folgt dem Namen, wenn die CISA oder die Europäische Union die Schwachstelle führt. Sein Tooltip nennt die Kataloge und den Einsatz durch Ransomware, wenn die CISA ihn verzeichnet. Ein Informationssymbol kennzeichnet einen vom Hersteller veröffentlichten Score: Die NVD hat die Schwachstelle noch nicht bewertet |
+| **Abgleich** | Was an der Zeile nicht sicher ist, neben ihrem Schweregrad: **Quellen uneinig**, **Zu bestätigen** (Version nicht vergleichbar) oder **Möglich** (keine Version erfasst). Das Feld ist leer, wenn die Version im veröffentlichten Bereich liegt. Eine Zeile, die nicht mehr zutrifft, ist ausgegraut und zeigt **Widerlegt**, wenn eine Quelle das entschieden hat, sonst **Trifft nicht mehr zu**, zum Beispiel wenn die Version nicht mehr im Einsatz ist. Fahren Sie mit der Maus über den Wert, um den vollständigen Grund zu lesen, wer entschieden hat und wann. Der Filter der Spalte nennt jeden Fall vollständig, auch **Betroffen** |
 | **Ausgenutzt** | **Ja** oder **Nein**. Standardmäßig ausgeblendet: das Symbol in **Schweregrad** zeigt denselben Sachverhalt |
 | **Score** | Der CVSS-Wert. Standardmäßig ausgeblendet |
 | **EPSS (%)** | Die Wahrscheinlichkeit einer Ausnutzung innerhalb der nächsten 30 Tage, als Prozentsatz in der Sprache Ihres Bildschirms. Zum Beispiel 15,3 %. Der Seitenbereich ergänzt das Perzentil |
@@ -120,7 +124,6 @@ Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat
 | **Server** | Wie viele Server in Betrieb diese Version selbst erfasst haben, so wie die [Technologieliste](technologies.md) sie zählt. Cluster und Server, die in einem anderen laufen, werden nicht gezählt. Siehe [Was Kadratis zählt](#what-kanap-counts) |
 | **Anwendungen** | Wie viele Anwendungen diese Version deklarieren oder auf einem Server laufen, der sie erfasst hat |
 | **Quelle** | Die Quellen, die die Zeile abgeglichen haben: **NVD**, **Hersteller** (der Eintrag, den der Hersteller auf CVE.org veröffentlicht hat) oder beide |
-| **Abgleich** | Warum die Zeile da ist: **Betroffen**, **Zu bestätigen: Quellen widersprechen sich**, **Zu bestätigen: Version nicht vergleichbar** oder **Potenziell betroffen** (keine Version erfasst). Eine Zeile, die nicht mehr zutrifft, ist ausgegraut und zeigt **Widerlegt**, wenn eine Quelle das entschieden hat, sonst **Trifft nicht mehr zu**, zum Beispiel wenn die Version nicht mehr im Einsatz ist. Fahren Sie mit der Maus über den Wert, um zu lesen, wer entschieden hat und wann |
 | **Status** | **Zu prüfen**, **Behandelt** oder **Nicht betroffen** |
 | **Notiz** | Die Notiz der Zeile. Standardmäßig ausgeblendet |
 | **Veröffentlicht** | Das Veröffentlichungsdatum |
@@ -136,6 +139,63 @@ Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat
 **Im Bestand im Einsatz**: `?estate=1` behält die Schwachstellen der Technologien, die auf einem Asset in Betrieb installiert oder von einer Anwendung in Betrieb deklariert sind. Die Links der Dashboard-Kachel **Schwachstellen im Bestand** zu CVEs öffnen die Seite damit. Eine Zeile über dem Raster zeigt **Im Bestand im Einsatz · entfernen**. **entfernen** hebt den Filter auf.
 
 **Filter zurücksetzen** hebt auch diese beiden Filter auf. Der Export und die Massenänderung des Status folgen ihnen.
+
+## Was zuerst aktualisieren { #to-update }
+
+Ein einziges Update behebt oft Hunderte von Schwachstellen. **Zu aktualisieren**, oben auf der Seite, macht aus der Liste einen Arbeitsplan: Jede Zeile nennt eine vorhandene Version, die Version, auf die Sie wechseln, und was der Wechsel behebt. Beginnen Sie mit der ersten Zeile. Die Updates, die die meisten ausgenutzten Schwachstellen beheben, kommen zuerst, dann die mit den meisten kritischen oder hohen, dann die, die die meisten Server betreffen. Die Zeilen ohne Zielversion kommen zuletzt.
+
+Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zwei Server auf 13.2.1 und 13.2.4 ergeben zwei Zeilen. Die Ansicht zählt die Schwachstellen **Zu prüfen**, die in den Warnungen sind, wie die Liste beim Öffnen.
+
+| Spalte | Was sie zeigt |
+|---|---|
+| **Technologie** | Die zu aktualisierende Technologie |
+| **Installiert** | Die vorhandene Version, mit ihrer [genauen Nummer](#exact-version), wenn sie erfasst ist, zum Beispiel `13.2.1` oder `10.0.20348.2000 (2022)`. **Nicht erfasst**, wenn keine Version angegeben ist |
+| **Update auf** | Die Version, auf die Sie wechseln. `13.2.9` allein bleibt in der installierten Version. `8.2 (8.2.37)` nennt eine andere Version, dann ihre Nummer |
+| **Behebt** | Wie viele Schwachstellen das Update behebt |
+| **Ausgenutzt** | Wie viele davon aktiv ausgenutzt werden |
+| **Kritisch oder hoch** | Wie viele davon kritisch oder hoch sind |
+| **Server** | Die zu aktualisierenden Server |
+| **Anwendungen** | Die betroffenen Anwendungen. `3 (+1)` bedeutet, dass eine weitere betroffen ist, die Sie nicht einsehen können |
+| **Zu bestätigen** | Die Schwachstellen, die die Quellen für die neue Version nicht klären |
+| **Bleibt offen** | Die Schwachstellen, die in der neuen Version weiter offen sind |
+| **Supportende** | Das Supportende der vorhandenen Version |
+
+Die Zeile ganz unten nennt die Anzahl der Updates und wie viele verschiedene Schwachstellen sie zusammen beheben. Eine Schwachstelle, die in mehreren Zeilen vorkommt, zählt dort einmal.
+
+### Wie die Version gewählt wird
+
+Kadratis schlägt nur Versionen vor, die die NVD oder die Einträge der Hersteller als behoben nennen:
+
+- **Zuerst in der installierten Version**: die kleinste Nummer, die alle Schwachstellen behebt, für die es in dieser Version eine Korrektur gibt. Zum Beispiel von 13.2.1 auf 13.2.9.
+- **Sonst in einer späteren Version**: Wenn die Quellen in der installierten Version keine Korrektur nennen, betrachtet Kadratis die späteren Versionen, die auf der Technologie erfasst sind und deren Support nicht beendet ist. Es nimmt diejenige, die am meisten behebt, und bei Gleichstand die nächstliegende.
+- **Keine Korrektur genannt**: Keine der beiden Suchen hat eine Version gefunden. Eine Korrektur kann trotzdem existieren: Fragen Sie beim Hersteller nach.
+- **Version nicht erfasst**: Erfassen Sie die Version auf den Servern und Anwendungen, um einen Vorschlag zu erhalten.
+
+Wenn ein Update innerhalb der installierten Version nicht alles behebt, sagt der Seitenbereich, was eine spätere Version zusätzlich bringt, zum Beispiel „11.0 (11.0.23) würde 2 weitere beheben“.
+
+### Behoben, zu bestätigen, bleiben offen
+
+- **Behoben**: Die Quellen zeigen, dass die neue Version die Korrektur enthält.
+- **Zu bestätigen**: Die Quellen sagen es nicht klar. Sie widersprechen sich, sie sagen nichts über die neue Version, oder sie geben keine Grenze an: Ein Eintrag, der alle Versionen eines Produkts als betroffen nennt, ohne die Version mit der Korrektur, bleibt hier. Diese Schwachstellen zählen nicht als behoben. Prüfen Sie den Hinweis des Herstellers.
+- **Bleiben offen**: Eine Quelle gibt Grenzen an, und die neue Version liegt noch darin.
+
+Ohne Zielversion beschreiben **Zu bestätigen** und **Bleibt offen** die vorhandene Version, und die Spalten zu den behobenen Schwachstellen bleiben leer.
+
+### Der Seitenbereich und die Filter
+
+Klicken Sie auf eine Zeile, um ihren Seitenbereich zu öffnen. Er listet die Server, die Anwendungen und dann die Schwachstellen unter **Behoben**, **Zu bestätigen** und **Bleiben offen**: jeweils die ersten 200, zuerst die ausgenutzten, dann die schwersten. Klicken Sie auf eine CVE, um ihren eigenen Seitenbereich zu öffnen.
+
+Die Filter begleiten Sie von einer Ansicht zur anderen, zusammen mit dem Suchfeld, **Veröffentlicht** und **Nur ausgenutzte**. Filtern Sie zum Beispiel **Server** auf einen Server, um die Updates zu sehen, die er braucht, oder **Schweregrad** auf **Kritisch**, um nur die behobenen kritischen Schwachstellen zu zählen. Eine Zeile über dem Raster, **Auch gefiltert nach**, nennt die Filter, die in dieser Ansicht keine Spalte haben, und **entfernen** hebt sie auf. Die Filter **Status** und **Warnungen** gelten hier nicht. Einen Status ändern Sie in der Liste oder im Seitenbereich einer CVE.
+
+**Exportieren** lädt die Zeilen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, in derselben Reihenfolge. Die Datei ergänzt die offenen Schwachstellen jeder Zeile und die spätere Version, die mehr beheben würde. `?view=updates` in der Adresse öffnet die Seite in dieser Ansicht.
+
+Sobald ein Server aktualisiert ist, erfassen Sie seine neue genaue Version. Die behobenen Schwachstellen zählen dann für diesen Server nicht mehr.
+
+### Was Sie beachten sollten
+
+- **Schwachstellen der neuen Version**: Diejenigen, die nur in der neuen Version bekannt sind, werden nicht gezählt. Sobald das Update erfasst ist, listet die Seite sie wie bei jeder Version.
+- **Linux-Pakete**: Ein Debian- oder RPM-Paket enthält die Korrektur möglicherweise bereits unter der eigenen Nummer der Distribution, etwa `2.4.57-2+deb12u1`. Der Seitenbereich weist darauf hin, wenn die installierte Nummer so aussieht. Prüfen Sie vor dem Update den Sicherheits-Tracker der Distribution.
+- **Technologien, deren Suche noch läuft**: Wenn nichts angezeigt wird und Technologien noch nicht vollständig durchsucht wurden, sagt die leere Ansicht, wie viele es sind.
 
 ## Den Status mehrerer Zeilen ändern
 
@@ -154,7 +214,7 @@ Zum Beispiel, um alle nicht erfassten Versionen von PostgreSQL als nicht betroff
 
 Ein Klick auf eine Zeile öffnet ihre Schwachstelle in einem Seitenbereich. Sein Kopf bleibt sichtbar, mit der CVE-Kennung, dem Schweregrad, dem Informationssymbol, wenn der Score vom Hersteller stammt, und dem Warnsymbol, wenn die Schwachstelle aktiv ausgenutzt wird. **Schließen** (das Kreuz) oder Esc schließt den Bereich. Der Bereich umfasst alle Technologien und Versionen, die die Schwachstelle betrifft. Sie sehen, in dieser Reihenfolge:
 
-- **Technologien und Versionen**: jede betroffene Version mit ihrem **Status** und einer Notiz. Unter jeder Version die Abzeichen der Quellen, die sie abgeglichen haben, und eine Zeile, die sagt, welche Quelle entschieden hat, seit wann, und welche Version die Schwachstelle behebt, wenn die Quelle sie nennt. Zum Beispiel: „Von CVE.org widerlegt am 27. Dez. 26: behoben in 13.2.9“. **Warum diese Zeile** öffnet die Kriterien jeder Quelle im Klartext, zum Beispiel „CPE-Kennung a:apache:tomcat: Versionen vor 9.0.99“ für die NVD oder „Apache Software Foundation · Apache Tomcat: Versionen 9.0.0 bis 9.0.98 betroffen“ für den Hersteller. Widersprechen sich die Quellen, ist diese Ansicht bereits geöffnet und zeigt beide Angaben.
+- **Technologien und Versionen**: jede betroffene Version mit ihrem **Status** und einer Notiz. Unter jeder Version die Abzeichen der Quellen, die sie abgeglichen haben, und eine Zeile, die sagt, welche Quelle entschieden hat, seit wann, und welche Version die Schwachstelle behebt, wenn die Quelle sie nennt. Zum Beispiel: „Von CVE.org widerlegt am 27. Dez. 26: behoben in 13.2.9“. **Warum diese Zeile** öffnet die Kriterien jeder Quelle im Klartext, jede Zeile beginnt mit ihrer Quelle, zum Beispiel „NVD: CPE-Kennung a:apache:tomcat: Versionen vor 9.0.99“ oder „CVE.org: Apache Software Foundation · Apache Tomcat: Versionen 9.0.0 bis 9.0.98 betroffen“. Widersprechen sich die beiden Quellen, nennt die Zeile unter der Version beide. Widersprechen sich die Quellen, ist diese Ansicht bereits geöffnet und zeigt beide Angaben.
 - Die Beschreibung, auf drei Zeilen gekürzt (**Mehr anzeigen** zeigt den Rest), den CVSS-Vektor und die Referenzlinks (Herstellerhinweise, Patches).
 - **Quellen**: der Stand der Schwachstelle bei der NVD (**analysiert**, **Analyse ausstehend**, **nicht analysiert**, **abgelehnt** oder **noch nicht diesem Produkt zugeordnet**), mit einem Link zu ihrer NVD-Seite. Hat Kadratis den Eintrag des Herstellers gelesen, nennt eine zweite Zeile, wer ihn wann veröffentlicht hat, seine letzte Aktualisierung und **Auf CVE.org ansehen**.
 - **Ausnutzung**, wenn ein Katalog, ein EPSS-Wert oder eine europäische Kennung bekannt ist. Siehe [Ausnutzung](#exploitation).
@@ -197,7 +257,7 @@ Die E-Mail an die IT-Verantwortlichen meldet eine ausgenutzte Schwachstelle jede
 
 ## Export
 
-**Exportieren** lädt die Schwachstellen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, eine Zeile pro Zeile des Rasters, in seiner Reihenfolge. Das Trennzeichen der CSV-Datei und der Name des Tabellenblatts folgen der Sprache Ihres Bildschirms. Die Spaltentitel und die festen Werte sind in jeder Sprache auf Englisch. In der Excel-Datei sind Scores, EPSS und Datumsangaben Werte, die Excel sortieren und filtern kann. Ihre Spalte **Match** enthält `Version in range` (auf dem Bildschirm **Betroffen**), `To confirm: the sources disagree` (**Zu bestätigen: Quellen widersprechen sich**), `Version not comparable` (**Zu bestätigen: Version nicht vergleichbar**), `Version unknown` (**Potenziell betroffen**), `Ruled out` (**Widerlegt**) oder `No longer matches` (**Trifft nicht mehr zu**). Ihre Spalte **State** enthält `To review` (**Zu prüfen**), `Handled` (**Behandelt**) oder `Not affected` (**Nicht betroffen**). Die Spalte **Source** enthält `NVD`, `CVE.org` oder `NVD, CVE.org`. Ab 10.000 Schwachstellen grenzen Sie die Filter zuerst ein.
+**Exportieren** lädt die Schwachstellen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, eine Zeile pro Zeile des Rasters, in seiner Reihenfolge. Das Trennzeichen der CSV-Datei und der Name des Tabellenblatts folgen der Sprache Ihres Bildschirms. Die Spaltentitel und die festen Werte sind in jeder Sprache auf Englisch. In der Excel-Datei sind Scores, EPSS und Datumsangaben Werte, die Excel sortieren und filtern kann. Ihre Spalte **Match** enthält `Version in range` (auf dem Bildschirm leer), `To confirm: the sources disagree` (**Quellen uneinig**), `Version not comparable` (**Zu bestätigen**), `Version unknown` (**Möglich**), `Ruled out` (**Widerlegt**) oder `No longer matches` (**Trifft nicht mehr zu**). Ihre Spalte **State** enthält `To review` (**Zu prüfen**), `Handled` (**Behandelt**) oder `Not affected` (**Nicht betroffen**). Die Spalte **Source** enthält `NVD`, `CVE.org` oder `NVD, CVE.org`. Ab 10.000 Schwachstellen grenzen Sie die Filter zuerst ein.
 
 ## E-Mail-Benachrichtigungen
 
@@ -222,6 +282,8 @@ Empfänger sind die IT-Verantwortlichen der Technologie, deren Konto aktiv ist u
 ## Den Assistenten fragen
 
 [Kad](ai-assistant.md) liest die Schwachstellen mit denselben Rechten wie diese Seite. Es zählt die Zeilen und die eindeutigen CVE, wie die Seite, behält auf Wunsch die im Bestand eingesetzten Technologien und sagt, wann Kadratis jede Quelle zuletzt gelesen hat. Bei einer Technologie meldet es nur nach einer erfolgreichen Suche, dass keine Schwachstelle bekannt ist, und nennt sonst den Grund. Fragen Sie zum Beispiel: „Wie viele kritische Schwachstellen sind bei PostgreSQL zu prüfen, nach Version?“ oder „Welche ausgenutzten CVE betreffen APP-4?“
+
+Kad antwortet auch aus der Ansicht **Zu aktualisieren**, mit denselben Zeilen in derselben Reihenfolge. Fragen Sie zum Beispiel: „Was sollten wir zuerst aktualisieren?“ oder „Welche Updates braucht AST-12?“ Es nennt die Version, auf die Sie wechseln, was sie behebt, was zu bestätigen oder offen bleibt, und die betroffenen Server und Anwendungen.
 
 Mit `infrastructure:member` ändert Kad auch den Status von Zeilen, und jede Änderung kommt als Vorschau, die Sie genehmigen:
 

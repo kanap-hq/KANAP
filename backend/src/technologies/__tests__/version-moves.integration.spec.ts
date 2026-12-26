@@ -198,7 +198,7 @@ async function testDecisionsFollow() {
       [two, 'not_affected', null],
       [three, 'not_affected', 'on the typed one'],
       [four, 'to_review', null],
-      [five, 'to_review', 'vendor asked\nask the vendor'],
+      [five, 'to_review', 'vendor asked · ask the vendor'],
     ], 'decisions and notes follow, both notes kept; a decision already on the catalog version stays');
     assert.equal(moved[1].detected_at, before[1].detected_at, 'not a new finding: nothing to announce again');
     assert.deepEqual(audit.filter((entry) => entry.table === 'technology_vulnerabilities').map((entry) => (entry.after as any).cve_id).sort(),
@@ -246,9 +246,9 @@ async function testMergedNotes() {
     await service.moveToVersion(ubuntu, move, opts, {});
     const after = await linksOf(runner, 'asset_technologies', tenantId, ubuntu);
     const notesOf = (id: string) => after.filter((row: any) => row.subject === id).map((row: any) => row.notes);
-    assert.deepEqual(notesOf(two), ['owned by ops\npatched monthly']);
+    assert.deepEqual(notesOf(two), ['owned by ops · patched monthly']);
     assert.deepEqual(notesOf(same), ['kernel pinned']);
-    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)}\nshort`]);
+    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)} · short`]);
     assert.equal(audit.filter((entry) => entry.action === 'delete').length, 0);
   });
 }
@@ -305,7 +305,7 @@ async function testExactNumbers() {
     assert.deepEqual(await numbersOf('asset', fits), [['22.04.3', null]], 'a number of the catalog version stays');
     assert.deepEqual(await numbersOf('asset', another), [[null, null]], 'a number of another version does not follow');
     assert.deepEqual(await numbersOf('asset', takes), [['22.04.2', null]], 'the kept link had none');
-    assert.deepEqual(await numbersOf('asset', differs), [['22.04.5', 'old note\nOther exact version: 22.04.1']]);
+    assert.deepEqual(await numbersOf('asset', differs), [['22.04.5', 'old note · Other exact version: 22.04.1']]);
     assert.deepEqual(await numbersOf('asset', same), [['22.04.4', null]]);
     assert.deepEqual(await numbersOf('application', app), [['22.04.7', 'Other exact version: 22.04.6']]);
 

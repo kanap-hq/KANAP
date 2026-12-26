@@ -22,7 +22,7 @@ export const LIST_CONTEXT_INLINE_LIMIT = 1500;
 export type ListFilters = Record<string, unknown>;
 
 // Endpoint segments a list's requests add to its path (`/spend-items/summary/totals`).
-const LIST_ENDPOINT_SUFFIXES = new Set(['summary', 'ids', 'totals', 'filter-values', 'neighbors']);
+const LIST_ENDPOINT_SUFFIXES = new Set(['summary', 'ids', 'totals', 'filter-values', 'neighbors', 'updates']);
 
 /**
  * The list a request belongs to: its endpoint without the segments its requests add, so the page,

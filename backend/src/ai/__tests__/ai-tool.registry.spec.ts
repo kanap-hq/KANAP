@@ -811,6 +811,7 @@ async function testListRegisteredToolsExposesRuntimeRegistry() {
       'find_setting',
       'search_cve_names',
       'get_software_inventory',
+      'get_vulnerability_updates',
       'describe_import_template',
       'prepare_mutation_plan',
       'update_task_assignees',

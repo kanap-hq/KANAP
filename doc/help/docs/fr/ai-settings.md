@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Outils disponibles
 
-Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des dix-sept outils ci-dessous, et de dix-huit lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
+Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des dix-neuf outils ci-dessous, et de vingt lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
 
 | Outil | Ce qu'il fait |
 |---|---|
@@ -290,6 +290,7 @@ Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos donn�
 | `find_setting` | Trouve les pages de paramètres les plus susceptibles de contenir un paramètre, avec leur chemin de menu, les mots de la question que chacune ne mentionne pas, si la personne peut l'ouvrir et la modifier, et le droit qu'il lui faut |
 | `search_cve_names` | Trouve les produits publiés sur CVE.org par nom ou par éditeur, avec les entrées correspondantes du catalogue de technologies et les technologies qui les suivent déjà |
 | `get_software_inventory` | Lit l'inventaire logiciel : ce qui a été trouvé sur les serveurs, ce qui attend une décision et ce que l'application écrirait. Pour les personnes qui administrent l'infrastructure |
+| `get_vulnerability_updates` | Liste les mises à jour à faire face aux vulnérabilités, la première à faire en tête : la version vers laquelle aller, ce qu'elle corrige, ce qui reste à confirmer ou ouvert, les serveurs et les applications. Disponible quand les vulnérabilités sont suivies |
 | `web_search` | Recherche sur le web, lorsque la recherche web est activée pour votre organisation |
 
 Lorsqu'un client se connecte, le serveur lui indique quel espace de travail il lit, qu'il ne fait que lire, qu'il lit avec les droits de la personne derrière la clé ou la connexion, comment rechercher (centres de coûts, calendriers, dimensions et contributeurs compris), où lire les taux de change, et quelles données il ne lit pas (journal d'audit et agents IA). Il ne lit les rôles et les paramètres d'accès aux données que pour une personne qui administre les utilisateurs et accède à toutes les données. Il lui indique aussi de chercher où se règle un paramètre avec `find_setting`, et de répondre aux questions sur l'utilisation de Kadratis à partir du manuel utilisateur.

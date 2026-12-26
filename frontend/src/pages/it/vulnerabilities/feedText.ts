@@ -137,13 +137,44 @@ function statusText(status: AffectedStatus, plural: boolean, t: Translate): stri
   return t(`${K}.why.status.${status}`, { count: plural ? 2 : 1 });
 }
 
+/** `>= 1.14.0, < 1.14.18`: the comparisons some publishers write as the version, read as the matching reads them. */
+function writtenBound(text: string | null): NvdBound | null {
+  const bound: NvdBound = {};
+  for (const part of (text ?? '').split(',')) {
+    const match = /^(>=|<=|>|<|=)\s*(\S+)$/.exec(part.trim());
+    if (!match) return null;
+    const [, operator, value] = match;
+    if (operator === '=') bound.exact = value;
+    else if (operator.startsWith('>')) {
+      bound.start = value;
+      bound.start_including = operator === '>=';
+    } else {
+      bound.end = value;
+      bound.end_including = operator === '<=';
+    }
+  }
+  return bound;
+}
+
+function writtenRange(bound: NvdBound, t: Translate): string {
+  // The publisher's words for a range and for one open end; the NVD's for "after X".
+  if (bound.exact || (bound.start && !bound.start_including)) return nvdBound(bound, t);
+  if (!bound.start) return t(`${K}.why.org.${bound.end_including ? 'upTo' : 'before'}`, { end: bound.end });
+  if (!bound.end) return t(`${K}.why.org.andLater`, { start: bound.start });
+  return t(`${K}.why.org.${bound.end_including ? 'range' : 'rangeExcluded'}`, { start: bound.start, end: bound.end });
+}
+
 /** One publisher version entry: its range, then its status and the changes inside the range. */
 function cveOrgVersion(entry: CveOrgVersion, t: Translate): string {
   const upper = entry.lessThan ?? entry.lessThanOrEqual;
   const included = entry.lessThan == null && entry.lessThanOrEqual != null;
   let range: string;
   let plural = true;
-  if (upper == null) {
+  const written = upper == null ? writtenBound(entry.version) : null;
+  if (written) {
+    range = writtenRange(written, t);
+    plural = !written.exact;
+  } else if (upper == null) {
     if (open(entry.version)) range = t(`${K}.why.every`);
     else {
       range = t(`${K}.why.exact`, { version: entry.version });

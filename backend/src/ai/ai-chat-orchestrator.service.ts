@@ -1114,6 +1114,7 @@ function toolActivityPhase(toolName: string): AiChatActivityPhase {
     'get_filter_values',
     'search_cve_names',
     'get_software_inventory',
+    'get_vulnerability_updates',
   ].includes(toolName)) {
     return 'searching_entities';
   }

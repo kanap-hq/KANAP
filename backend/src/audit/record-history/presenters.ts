@@ -1071,9 +1071,9 @@ function ownerChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
 }
 
 /**
- * A link moved from one version of the technology to another (the writer stored both labels,
- * `TechnologyLinksService.moveToVersion`), named after the record at the other end of the link, as
- * this reader sees it.
+ * A link moved from one version of the technology to another (the writer stored both labels, null
+ * for an unknown version: `versionChangeLabels`, `TechnologyLinksService.moveToVersion`), named after
+ * the record at the other end of the link, as this reader sees it.
  */
 function linkVersionChange(
   before: Record<string, unknown> | null,
@@ -1082,7 +1082,7 @@ function linkVersionChange(
 ): RecordHistoryChange[] {
   const from = before?.version_label;
   const to = after?.version_label;
-  if (typeof from !== 'string' || typeof to !== 'string' || from === to) return [];
+  if (from === undefined || to === undefined || from === to) return [];
   const dimension = other && 'hidden' in other ? other : other?.label ?? null;
   return [{ field: 'link_version', dimension, before: from, after: to }];
 }

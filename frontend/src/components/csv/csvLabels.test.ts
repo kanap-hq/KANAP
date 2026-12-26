@@ -62,7 +62,7 @@ describe('csv labels', () => {
 // plus the two vulnerability columns shared with applications).
 const ASSET_COLUMNS = [
   'id', 'reference', 'name', 'location_reference', 'kind', 'is_cluster', 'status', 'go_live_date', 'end_of_life_date', 'notes',
-  'environment', 'hostname', 'domain', 'admin_zone', 'aliases', 'operating_system', 'cluster',
+  'environment', 'hostname', 'domain', 'admin_zone', 'aliases', 'operating_system', 'operating_system_installed_version', 'cluster',
   'ip_1_type', 'ip_1_address', 'ip_1_subnet_cidr',
   'ip_2_type', 'ip_2_address', 'ip_2_subnet_cidr',
   'ip_3_type', 'ip_3_address', 'ip_3_subnet_cidr',

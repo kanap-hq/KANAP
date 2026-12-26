@@ -14,6 +14,7 @@ import { InventoryApplyService } from '../inventory/inventory-apply.service';
 import { InventoryListsService } from '../inventory/inventory-lists.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
+import { VulnerabilityUpdatesService } from '../vulnerabilities/vulnerability-updates.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
@@ -21,6 +22,7 @@ import { simulateRoadmap } from './ai-roadmap-simulation';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
 import { readsSoftwareInventory, SOFTWARE_INVENTORY_DESCRIPTION, softwareInventoryAnswer, SoftwareInventoryInput } from './ai-software-inventory';
 import { roadmapHistoryAnswer } from './ai-roadmap-history';
+import { VULNERABILITY_UPDATES_DESCRIPTION, VulnerabilityUpdatesInputSchema, vulnerabilityUpdatesAnswer } from './ai-vulnerability-updates';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
 import { timeZoneOf } from '../common/csv-sheet';
 import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AI_RECORD_HISTORY_TABLES, AiRecordHistoryService } from './ai-record-history.service';
@@ -32,6 +34,8 @@ import { AI_BUDGET_DELTA_DEFAULT_LIMIT, AI_BUDGET_GROUP_LIMIT, AiAggregateExecut
 import { AI_QUERY_DEFAULT_LIMIT, AI_QUERY_FAMILY_MAX_LIMIT, AI_QUERY_MAX_LIMIT, AiQueryExecutor } from './query/ai-query.executor';
 import { describeAiEntityFilters } from './query/ai-filter-description.util';
 import { AI_CONTRIBUTOR_COMPANY_WITHHELD, readsCompanyLookup } from './query/ai-contributors.query';
+import { resolveAiApplicationsReach } from './query/ai-technologies.query';
+import { assertAiVulnerabilitiesAvailable } from './query/ai-vulnerabilities.query';
 import { getAiEntityRegistry, resolveAiEntityRegistry } from './query/registries';
 import { readBudgetColumns } from '../budget-columns/budget-columns.util';
 import { localizedBudgetColumnsAiContext } from '../budget-columns/budget-column-labels';
@@ -459,6 +463,7 @@ export class AiToolRegistry {
     @Optional() private readonly cveNames?: CveNamesService,
     @Optional() private readonly inventoryLists?: InventoryListsService,
     @Optional() private readonly inventoryApply?: InventoryApplyService,
+    @Optional() private readonly vulnerabilityUpdates?: VulnerabilityUpdatesService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
       [
@@ -900,6 +905,26 @@ export class AiToolRegistry {
         },
       ],
       [
+        'get_vulnerability_updates',
+        {
+          name: 'get_vulnerability_updates',
+          category: 'discovery',
+          description: VULNERABILITY_UPDATES_DESCRIPTION,
+          inputSchema: VulnerabilityUpdatesInputSchema,
+          inputSummary: fieldDescriptions(VulnerabilityUpdatesInputSchema),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            await this.policy.assertEntityTypeReadAccess(context, 'vulnerabilities', context.manager);
+            assertAiVulnerabilitiesAvailable();
+            const { manager, tenantId, userId } = context;
+            return vulnerabilityUpdatesAnswer(
+              this.vulnerabilityUpdates!, input, { manager, tenantId, userId }, await resolveAiApplicationsReach(context, this.policy), await this.mcpOrigin(context),
+            );
+          },
+        },
+      ],
+      [
         'describe_import_template',
         {
           name: 'describe_import_template',
@@ -1154,6 +1179,8 @@ export class AiToolRegistry {
         return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
       case 'get_software_inventory':
         return !!this.inventoryLists && !!this.inventoryApply && await readsSoftwareInventory(this.policy, context);
+      case 'get_vulnerability_updates':
+        return !!this.vulnerabilityUpdates && avail.readableEntityTypes.includes('vulnerabilities');
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':

@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Verfügbare Werkzeuge
 
-Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die siebzehn Werkzeuge unten, und achtzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
+Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die neunzehn Werkzeuge unten, und zwanzig, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
 
 | Werkzeug | Funktion |
 |---|---|
@@ -290,6 +290,7 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |
 | `search_cve_names` | Findet die auf CVE.org veröffentlichten Produkte nach Name oder Hersteller, mit den passenden Einträgen des Technologiekatalogs und den Technologien, die sie bereits abdecken |
 | `get_software_inventory` | Liest das Softwareinventar: was auf den Servern gefunden wurde, was auf eine Entscheidung wartet und was das Anwenden schreiben würde. Für Personen, die die Infrastruktur verwalten |
+| `get_vulnerability_updates` | Listet die anstehenden Updates gegen die Schwachstellen, das dringendste zuerst: die Version, auf die Sie wechseln, was sie behebt, was zu bestätigen oder offen bleibt, die Server und die Anwendungen. Verfügbar, wenn Schwachstellen verfolgt werden |
 | `web_search` | Sucht im Web, wenn die Websuche für Ihre Organisation eingeschaltet ist |
 
 Wenn sich ein Client verbindet, teilt der Server ihm mit, welchen Arbeitsbereich er liest, dass er nur liest, dass er mit den Rechten der Person hinter dem Schlüssel oder der Verbindung liest, wie er sucht (Kostenstellen, Kalender, Dimensionen und Mitwirkende eingeschlossen), wo er die Wechselkurse liest und welche Daten er nicht liest (das Audit-Protokoll und KI-Agenten). Rollen und Einstellungen des Datenzugriffs liest er nur für eine Person, die Benutzer verwaltet und Zugriff auf alle Daten hat. Außerdem weist er den Client an, mit `find_setting` nachzusehen, wo eine Einstellung festgelegt wird, und Fragen zur Bedienung von Kadratis anhand des Benutzerhandbuchs zu beantworten.

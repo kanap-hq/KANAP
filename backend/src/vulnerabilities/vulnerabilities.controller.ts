@@ -15,6 +15,7 @@ import { CveNamesService } from './cve-names.service';
 import { vulnerabilityHomeSummary } from './vulnerability-home-summary';
 import { VulnerabilitiesService, type ApplicationsAccess, type VulnerabilityFilters, type VulnOpts } from './vulnerabilities.service';
 import { VulnerabilityReachService } from './vulnerability-reach.service';
+import { VulnerabilityUpdatesService } from './vulnerability-updates.service';
 
 /** Every vulnerability route answers 403 `FEATURE_DISABLED` while `VULNERABILITY_FEED_ENABLED` is off. */
 @Injectable()
@@ -40,13 +41,14 @@ async function applicationsAccess(ctx: TenantRequest): Promise<ApplicationsAcces
   return { scope };
 }
 
-/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources` and `home-summary` before `:cveId`. */
+/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources`, `home-summary` and `updates` before `:cveId`. */
 @UseGuards(JwtAuthGuard, VulnerabilityFeedGuard, PermissionGuard)
 @Controller('vulnerabilities')
 export class VulnerabilitiesController {
   constructor(
     private readonly svc: VulnerabilitiesService,
     private readonly cveNames: CveNamesService,
+    private readonly toUpdate: VulnerabilityUpdatesService,
   ) {}
 
   @RequireLevel('infrastructure', 'reader')
@@ -101,6 +103,33 @@ export class VulnerabilitiesController {
   @Get('home-summary')
   async homeSummary(@Tenant() ctx: TenantRequest) {
     return vulnerabilityHomeSummary(opts(ctx), await applicationsAccess(ctx), (o) => this.svc.sources(o));
+  }
+
+  /** The updates to make, the first to make first: the page's filters, grouped by what an update changes (lot V4b). */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('updates')
+  async updates(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {
+    return this.toUpdate.list(query ?? {}, opts(ctx), await applicationsAccess(ctx));
+  }
+
+  /** The updates to make as a CSV file or a workbook (`format`), recorded as an export in the audit log. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('updates/export')
+  async exportUpdates(
+    @Query() query: VulnerabilityFilters & { language?: string; format?: string },
+    @Res() res: Response,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    const format = parseExportFormat(query?.format);
+    const file = await this.toUpdate.exportCsv(query ?? {}, query?.language, opts(ctx), await applicationsAccess(ctx), format);
+    res.send(await csvExportBody(res, file));
+  }
+
+  /** One update (`update`, its id), with its servers, its applications and its CVE. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('updates/detail')
+  async updateDetail(@Query() query: VulnerabilityFilters & { update?: string }, @Tenant() ctx: TenantRequest) {
+    return this.toUpdate.detail(query ?? {}, opts(ctx), await applicationsAccess(ctx));
   }
 
   @RequireLevel('infrastructure', 'reader')
