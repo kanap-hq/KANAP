@@ -576,6 +576,7 @@
         },
         "alerts": {
           "excluded": "Excluded from alerts",
+          "knownServers": "In alerts for the servers whose exact version is known",
           "excludedExcept_one": "Excluded from alerts, except {{count}} version",
           "excludedExcept_other": "Excluded from alerts, except {{count}} versions",
           "versionsExcluded_one": "{{count}} version excluded from alerts",
@@ -1118,7 +1119,7 @@
         },
         "mailMinSeverityHint": "The lowest severity sent. A vulnerability known to be exploited is always sent",
         "mailToConfirm": "Vulnerabilities to confirm",
-        "mailToConfirmHint": "Those the known version of the technology cannot settle"
+        "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent"
       },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",
@@ -2750,6 +2751,7 @@
         "alertsColumn": "Alerts",
         "alertsColumnHint": "Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the technology setting unless a dot marks its own setting.",
         "includeInAlerts": "Include in vulnerability alerts",
+        "includeKnownServersInAlerts": "Include the servers whose exact version is known in vulnerability alerts",
         "alertsFor": "Vulnerability alerts for {{label}}",
         "alertsServicePacks_one": "Includes the service pack {{from}}",
         "alertsServicePacks_other": "Includes the service packs {{from}} to {{to}}",
