@@ -15,7 +15,7 @@ import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
 import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
-import { installedVersionKept, installedVersionOf } from './installed-version';
+import { installedVersionFollows, installedVersionKept, installedVersionOf, type VersionPrefixes } from './installed-version';
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
@@ -168,6 +168,24 @@ function notesOf(value: unknown): string | null {
 function mergedNotes(kept: string | null, moved: string | null): string | null {
   const texts = [kept, moved].map((text) => text?.trim()).filter((text): text is string => !!text);
   return Array.from(new Set(texts)).join('\n') || null;
+}
+
+/** Introduces, in the notes, the exact number the kept link of two does not take. */
+const OTHER_EXACT_VERSION: Record<CsvLanguage, string> = {
+  en: 'Other exact version:', fr: 'Autre version exacte :', de: 'Weitere genaue Version:', es: 'Otra versión exacta:',
+};
+
+type MergedSide = { notes: string | null; installed_version: string | null };
+
+/**
+ * The notes of the link kept of two: both notes, then, when the two say different exact numbers, the
+ * one that leaves with its link (`said` introduces it): the field of the link holds one.
+ */
+function notesKept(kept: MergedSide, moved: MergedSide, said: string): string | null {
+  const other = kept.installed_version && moved.installed_version && kept.installed_version !== moved.installed_version
+    ? `${said} ${moved.installed_version}`
+    : null;
+  return mergedNotes(mergedNotes(kept.notes, moved.notes), other);
 }
 
 /** What a body gives a link beside its version. */
@@ -986,17 +1004,20 @@ export class TechnologyLinksService {
     applications: ApplicationsReach,
   ) {
     const { manager: mg, tenantId } = opts;
+    const said = OTHER_EXACT_VERSION[await languageOf(mg, tenantId, opts.userId ?? null, undefined)];
     const long: string[] = [];
     for (const [side, subjects] of [['asset', 'assets'], ['application', 'applications']] as const) {
       if (side === 'application' && !applications) continue;
-      const rows: Array<{ subject_id: string; name: string; notes: string; target_notes: string }> = await mg.query(
-        `SELECT s.${side}_id::text AS subject_id, x.name, s.notes, t.notes AS target_notes
+      type Pair = MergedSide & { subject_id: string; name: string; target_notes: string | null; target_number: string | null };
+      const rows: Pair[] = await mg.query(
+        `SELECT s.${side}_id::text AS subject_id, x.name, s.notes, t.notes AS target_notes,
+                s.installed_version, t.installed_version AS target_number
            FROM ${side}_technologies s
            JOIN ${side}_technologies t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
             AND t.technology_id = s.technology_id AND t.technology_version_id = $4
            JOIN ${subjects} x ON x.tenant_id = s.tenant_id AND x.id = s.${side}_id
           WHERE s.tenant_id = $1 AND s.technology_id = $2 AND s.technology_version_id = $3
-            AND s.notes IS NOT NULL AND t.notes IS NOT NULL
+            AND (s.notes IS NOT NULL OR t.notes IS NOT NULL)
           ORDER BY x.name`,
         [tenantId, technologyId, move.from.id, move.to.id],
       );
@@ -1005,7 +1026,8 @@ export class TechnologyLinksService {
         : null;
       for (const row of rows) {
         if (visible && !visible.has(row.subject_id)) continue;
-        if (mergedNotes(row.target_notes, row.notes)!.length > NOTES_MAX) long.push(row.name);
+        const notes = notesKept({ notes: row.target_notes, installed_version: row.target_number }, row, said);
+        if ((notes?.length ?? 0) > NOTES_MAX) long.push(row.name);
       }
     }
     if (long.length > 0) {
@@ -1127,12 +1149,12 @@ export class TechnologyLinksService {
     const table = `${side}_technologies`;
     const os = side === 'asset';
     type Row = {
-      id: string; subject_id: string; notes: string | null; source: string; os: boolean;
-      target_id: string | null; target_notes: string | null; target_source: string | null; target_os: boolean | null;
+      id: string; subject_id: string; installed_version: string | null; notes: string | null; source: string; os: boolean;
+      target_id: string | null; target_number: string | null; target_notes: string | null; target_source: string | null; target_os: boolean | null;
     };
     const all: Row[] = await mg.query(
-      `SELECT s.id, s.${side}_id::text AS subject_id, s.notes, s.source, ${os ? 's.is_operating_system' : 'false'} AS os,
-              t.id AS target_id, t.notes AS target_notes, t.source AS target_source, ${os ? 't.is_operating_system' : 'false'} AS target_os
+      `SELECT s.id, s.${side}_id::text AS subject_id, s.installed_version, s.notes, s.source, ${os ? 's.is_operating_system' : 'false'} AS os,
+              t.id AS target_id, t.installed_version AS target_number, t.notes AS target_notes, t.source AS target_source, ${os ? 't.is_operating_system' : 'false'} AS target_os
          FROM ${table} s
          LEFT JOIN ${table} t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
           AND t.technology_id = s.technology_id AND t.technology_version_id = $4
@@ -1148,18 +1170,28 @@ export class TechnologyLinksService {
     if (rows.length === 0) return 0;
     const moved = rows.filter((row) => !row.target_id);
     const merged = rows.filter((row) => row.target_id);
+    // A number goes with its link when it is one of the catalog version, as a change of version keeps
+    // it (`installedVersionKept`, read here once for all the links). The kept link of two keeps its own.
+    const [target]: VersionPrefixes[] = await mg.query(
+      `SELECT label, cpe_version, build_prefixes FROM technology_versions WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, move.to.id],
+    );
+    const follows = (number: string | null) => (number && installedVersionFollows(number, false, target) ? number : null);
+    const numberAfter = (row: Row) => (row.target_id ? row.target_number ?? follows(row.installed_version) : follows(row.installed_version));
     if (moved.length > 0) {
       await mg.query(
-        `UPDATE ${table} SET technology_version_id = $3, updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-        [tenantId, moved.map((row) => row.id), move.to.id],
+        `UPDATE ${table} l SET technology_version_id = $3, installed_version = n.number, updated_at = now()
+           FROM unnest($2::uuid[], $4::text[]) AS n(id, number)
+          WHERE l.tenant_id = $1 AND l.id = n.id`,
+        [tenantId, moved.map((row) => row.id), move.to.id, moved.map(numberAfter)],
       );
     }
     if (merged.length > 0) {
       // The old links go first: a server holds one operating system mark at a time.
       await mg.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, merged.map((row) => row.id)]);
     }
-    const snapshot = (id: string, row: Row, version: { id: string; label: string }, notes: string | null, source: string | null, mark: boolean) => ({
-      id, [`${side}_id`]: row.subject_id, technology_version_id: version.id, version_label: version.label, notes, source,
+    const snapshot = (id: string, row: Row, version: { id: string; label: string }, number: string | null, notes: string | null, source: string | null, mark: boolean) => ({
+      id, [`${side}_id`]: row.subject_id, technology_version_id: version.id, version_label: version.label, installed_version: number, notes, source,
       ...(os ? { is_operating_system: mark } : {}),
     });
     const log = (before: unknown, after: unknown) => this.audit.log(this.auditEntry(
@@ -1167,19 +1199,23 @@ export class TechnologyLinksService {
     ), { manager: mg });
     // A link merged into the one on the catalog version is said as moved too: nothing was removed.
     for (const row of [...moved, ...merged]) {
-      await log(snapshot(row.id, row, move.from, row.notes, row.source, row.os), snapshot(row.id, row, move.to, row.notes, row.source, row.os));
+      await log(
+        snapshot(row.id, row, move.from, row.installed_version, row.notes, row.source, row.os),
+        snapshot(row.id, row, move.to, numberAfter(row), row.notes, row.source, row.os));
     }
+    const said = OTHER_EXACT_VERSION[await languageOf(mg, tenantId, opts.userId ?? null, undefined)];
     for (const row of merged) {
-      const notes = mergedNotes(row.target_notes, row.notes);
+      const notes = notesKept({ notes: row.target_notes, installed_version: row.target_number }, row, said);
+      const number = numberAfter(row);
       const mark = row.target_os === true || row.os;
-      if (notes === row.target_notes && mark === (row.target_os === true)) continue;
+      if (notes === row.target_notes && number === row.target_number && mark === (row.target_os === true)) continue;
       await mg.query(
-        `UPDATE ${table} SET notes = $3${os ? ', is_operating_system = $4' : ''}, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
-        os ? [tenantId, row.target_id, notes, mark] : [tenantId, row.target_id, notes],
+        `UPDATE ${table} SET notes = $3, installed_version = $4${os ? ', is_operating_system = $5' : ''}, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
+        os ? [tenantId, row.target_id, notes, number, mark] : [tenantId, row.target_id, notes, number],
       );
       await log(
-        snapshot(row.target_id!, row, move.to, row.target_notes, row.target_source, row.target_os === true),
-        snapshot(row.target_id!, row, move.to, notes, row.target_source, mark));
+        snapshot(row.target_id!, row, move.to, row.target_number, row.target_notes, row.target_source, row.target_os === true),
+        snapshot(row.target_id!, row, move.to, number, notes, row.target_source, mark));
     }
     return rows.length;
   }
