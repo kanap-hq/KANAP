@@ -178,12 +178,17 @@ type OsRelease = { name: string; label: string | null; isLts: boolean };
  * Windows Server also folds several cycles onto one label; those keys already shipped, so they stay
  * the cycle name. Solaris stores the first Solaris 11 release as `11.0`.
  */
-const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string }> = {
+const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string; builds?: Record<string, string> }> = {
   'windows-server': {
     keep: (release) => !/-(sac|ac)$/i.test(release.name),
     label: (release) => {
       const cleaned = cleanLabel(release.label, release.name);
       return cleaned.replace(/^Windows Server\s+/i, '').replace(/\s+SP\d+$/i, '') || cleaned;
+    },
+    // Twin of WINDOWS_SERVER_BUILDS: the start of every number of a release.
+    builds: {
+      2025: '10.0.26100', 2022: '10.0.20348', 2019: '10.0.17763', 2016: '10.0.14393', '2012 R2': '6.3', 2012: '6.2',
+      '2008 R2': '6.1', 2008: '6.0', 2003: '5.2', 2000: '5.0',
     },
   },
   ubuntu: {
@@ -368,11 +373,12 @@ export function versionsOfReleases(
     // AIX: the key is the folded label (`7.3`), and nothing matches on a technology level.
     // Windows Server folds service packs the same way; its keys shipped, so they stay the cycle name.
     const folded = catalogKey === 'ibm-aix';
+    const build = osRules?.builds?.[label];
     out.push({
       key: folded ? label : name,
       label,
       cpe_version: cpeVersionOf(label, catalogKey),
-      build_prefixes: folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
+      build_prefixes: build ? [build] : folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
       release_date: releaseDate,
       standard_support_end: standard,
       extended_support_end: extended === standard ? null : extended,
