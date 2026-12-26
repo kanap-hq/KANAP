@@ -6,7 +6,7 @@ import { connectionsFirst, operatingSystemOf } from '../../inventory/inventory-p
 import { withoutNestedLoops } from '../../inventory/inventory-statement';
 import { INVENTORY_HOST_TYPE } from '../../inventory/inventory.types';
 import type { ObservedHost } from '../../inventory/server-recognition';
-import { assetInServiceSql } from '../../technologies/technology-reach.service';
+import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 import { VulnerabilityMatchService, type RaisedCve } from '../vulnerability-match.service';
 import type { PackageAdvisories, PackageFix } from './advisory-collector';
 import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, readableReleases, type LinuxEstate, type LinuxFeedRuntime, type LinuxFeedSummary } from './linux-advisories-feed.service';
@@ -17,16 +17,19 @@ import { ReleaseJudge, type InstalledPackage, type PackageVerdict } from './pack
 import type { PackageFamily } from './package-version-order';
 
 /**
- * What the judgement says of one server, beside its packages to update (`asset_external_links.package_check`):
+ * What the judgement says of one server, beside its packages to update (`asset_external_links.package_check`), or of
+ * one container of an application (`application_sboms.package_check`):
  * - `examined`: its packages answer for it, in the place of its system and of what its distribution shipped;
  * - `partial`: the inventory lists some packages, and not those every system has: they answer for nothing;
  * - `not_examined`: Kadratis does not read the advisories of its distribution;
  * - `not_read`: it does, and has not read them yet.
- * Without a list of packages there is no judgement at all (null).
+ * Without a list of packages there is no judgement at all (null). A container is never `partial`: an image may
+ * hold a few packages only.
  */
 export type PackageCheck = {
   state: 'examined' | 'partial' | 'not_examined' | 'not_read';
-  release: string;
+  /** Null: the list of components of a container does not name its system. */
+  release: string | null;
   packages: number;
   /** Packages that are not the distribution's, and the first of their names. */
   unrecognised: number;
@@ -49,8 +52,8 @@ export type LinuxJudgement = {
 };
 
 /** A package every system of the family has: a list without it is not the list of a system. */
-const SYSTEM_PACKAGE: Record<PackageFamily, string> = { deb: 'libc6', rpm: 'glibc' };
-const KERNEL_IMAGE: Record<PackageFamily, RegExp> = { deb: /^linux-image-(?:unsigned-)?\d/, rpm: /^kernel(?:-rt|-64k)?-core$/ };
+const SYSTEM_PACKAGE: Record<PackageFamily, string> = { deb: 'libc6', rpm: 'glibc', apk: 'musl' };
+const KERNEL_IMAGE: Record<PackageFamily, RegExp> = { deb: /^linux-image-(?:unsigned-)?\d/, rpm: /^kernel(?:-rt|-64k)?-core$/, apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)$/ };
 const NAMES_SHOWN = 50;
 const BATCH = 200;
 
@@ -58,19 +61,25 @@ type Host = {
   id: string; asset_id: string; source: string; os: ObservedHost['os'] | null; package_check: PackageCheck | null; packaged_link_ids: string[] | null;
   label: string; release: LinuxRelease | null; packages: number;
 };
-type PackageRow = { name: string; publisher: string | null; version: string; hosts: number[] };
-type Line = { source: string; version: string; kernel: boolean; packages: Set<string>; verdict: PackageVerdict; hosts: Set<number> };
+/** A container of an application in service, from its list of components. */
+type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number };
+/** What one release is judged for: its servers, then its containers, both named by their place in that order. */
+type Carriers = { hosts: Host[]; containers: Container[] };
+type PackageRow = { name: string; publisher: string | null; version: string; on: number[] };
+type Line = { source: string; version: string; kernel: boolean; packages: Set<string>; verdict: PackageVerdict; on: Set<number> };
+type WrittenLine = Line & { release: string; asset_ids: string[]; sbom_ids: string[] };
 
-/** What the judgement adds up for one server. */
+/** What the judgement adds up for one server or one container. */
 type Tally = { names: string[]; unrecognised: number; open: Set<PackageVerdict>; unfixed: Set<PackageVerdict>; kernel: PackageCheck['kernel']; kernelVerdict: PackageVerdict | null };
 
 /**
- * The packages of the Linux servers, compared with what their distribution publishes (lot V7a of
- * 26.12.5). The list comes from the software inventory (`inventory_installations`), and never leaves; the
- * public data is read by `LinuxAdvisoriesFeedService`.
+ * The packages of the Linux servers and of the applications' containers, compared with what their
+ * distribution publishes (lot V7 of 26.12.5). The lists come from the software inventory
+ * (`inventory_installations`) and from the files a person put on an application (`application_sboms`), and
+ * never leave; the public data is read by `LinuxAdvisoriesFeedService`.
  *
  * One pass judges the whole workspace: each distinct package of a release once, whatever the number of
- * servers that have it. What there is to update goes to `package_updates`, the rest of what a server needs
+ * servers and containers that have it. What there is to update goes to `package_updates`, the rest of what a server needs
  * to say to `package_check`. The packages of a server replace, for it, the links its distribution
  * answers for: its system, and the products the inventory tied to packages it recognises
  * (`packaged_link_ids`, read by the counts and by the matching). A flaw then counts once.
@@ -113,7 +122,7 @@ export class LinuxPackagesService {
     return estate.releases.size > 0 ? this.feed.collect(estate, runtime) : [];
   }
 
-  /** The releases of the servers of one workspace whose packages are known, and the kernels of Ubuntu they have. */
+  /** The releases of the servers and containers of one workspace whose packages are known, and the kernels of Ubuntu its servers have. */
   async estate(mg: EntityManager, tenantId: string): Promise<LinuxEstate> {
     const hosts = (await this.hosts(mg, tenantId)).filter((host) => host.release);
     const ubuntu = hosts.filter((host) => host.release!.source === 'ubuntu').map(({ id }) => id);
@@ -123,7 +132,7 @@ export class LinuxPackagesService {
       [tenantId, ubuntu],
     );
     return {
-      releases: new Set(hosts.map((host) => host.release!.label)),
+      releases: new Set([...hosts, ...(await this.containers(mg, tenantId)).filter(({ release }) => release)].map(({ release }) => release!.label)),
       kernels: new Set(images.map(({ name }) => debKernelKey(name.replace(/^linux-image-(?:unsigned-)?/, ''))).filter((key): key is string => !!key)),
     };
   }
@@ -151,6 +160,16 @@ export class LinuxPackagesService {
     return Array.from(chosen.values());
   }
 
+  private async containers(mg: EntityManager, tenantId: string): Promise<Container[]> {
+    const rows: Array<{ id: string; label: string | null; packages: number }> = await mg.query(
+      `SELECT s.id, s.system AS label, jsonb_array_length(s.packages) AS packages FROM application_sboms s
+         JOIN applications a ON a.tenant_id = s.tenant_id AND a.id = s.application_id AND ${inServiceSql('a')}
+        WHERE s.tenant_id = $1 ORDER BY s.id`,
+      [tenantId],
+    );
+    return rows.map((row) => ({ ...row, release: linuxReleaseOf(row.label) }));
+  }
+
   /** Judges the packages of one workspace, and writes what changed. */
   async judge(mg: EntityManager, tenantId: string): Promise<LinuxJudgement> {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext('linux-packages'), hashtext($1))`, [tenantId]);
@@ -158,27 +177,40 @@ export class LinuxPackagesService {
     const readable = await readableReleases(mg);
     const hosts = await this.hosts(mg, tenantId);
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
-    const said = (host: Host, state: PackageCheck['state']) => checks.set(host.id, {
-      links: [], check: { state, release: host.label, packages: host.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
+    const said = (one: Host | Container, state: PackageCheck['state']) => checks.set(one.id, {
+      links: [], check: { state, release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
     });
-    const byRelease = new Map<LinuxRelease, Host[]>();
+    const byRelease = new Map<LinuxRelease, Carriers>();
     let waiting = false;
-    for (const host of hosts) {
-      if (!host.label) continue;
-      if (!host.release) said(host, 'not_examined');
-      else if (!readable.has(host.label)) {
+    /** The servers or the containers of a release that can be judged; what is said of the others is written. */
+    const place = <T extends Host | Container>(one: T, kept: (carriers: Carriers) => T[]) => {
+      if (!one.release) said(one, 'not_examined');
+      else if (!readable.has(one.release.label)) {
         waiting = true;
-        said(host, 'not_read');
-      } else byRelease.set(host.release, [...(byRelease.get(host.release) ?? []), host]);
-    }
-    const lines: Array<Line & { release: string; asset_ids: string[] }> = [];
-    for (const [release, all] of byRelease) {
-      const complete = await this.complete(mg, tenantId, release, all);
+        said(one, 'not_read');
+      } else {
+        const carriers = byRelease.get(one.release) ?? { hosts: [], containers: [] };
+        kept(carriers).push(one);
+        byRelease.set(one.release, carriers);
+      }
+    };
+    for (const host of hosts) if (host.label) place(host, (carriers) => carriers.hosts);
+    for (const container of await this.containers(mg, tenantId)) place(container, (carriers) => carriers.containers);
+    const lines: WrittenLine[] = [];
+    for (const [release, { hosts: all, containers }] of byRelease) {
+      const complete = all.length > 0 ? await this.complete(mg, tenantId, release, all) : [];
       for (const host of all) if (!complete.includes(host)) said(host, 'partial');
-      if (complete.length === 0) continue;
-      const judged = await this.judgeRelease(mg, tenantId, release, complete, share);
-      for (const [host, check] of judged.checks) checks.set(host.id, check);
-      for (const line of judged.lines) lines.push({ ...line, release: release.label, asset_ids: Array.from(line.hosts, (at) => complete[at].asset_id).sort() });
+      if (complete.length + containers.length === 0) continue;
+      const judged = await this.judgeRelease(mg, tenantId, release, { hosts: complete, containers }, share);
+      for (const [one, check] of judged.checks) checks.set(one.id, check);
+      for (const line of judged.lines) {
+        const on = Array.from(line.on);
+        lines.push({
+          ...line, release: release.label,
+          asset_ids: on.filter((at) => at < complete.length).map((at) => complete[at].asset_id).sort(),
+          sbom_ids: on.filter((at) => at >= complete.length).map((at) => containers[at - complete.length].id).sort(),
+        });
+      }
     }
     const raised = await this.matcher.cacheCves(mg, Array.from(new Set(lines.flatMap(({ verdict }) => [...verdict.cves, ...verdict.doubtful, ...verdict.reserved]))));
     await this.writeLines(mg, tenantId, lines, share);
@@ -203,10 +235,10 @@ export class LinuxPackagesService {
     return hosts.filter(({ id }) => found.has(id));
   }
 
-  private async judgeRelease(mg: EntityManager, tenantId: string, release: LinuxRelease, hosts: Host[], share: EventLoopShare): Promise<{ lines: Line[]; checks: Map<Host, { check: PackageCheck; links: string[] }> }> {
+  private async judgeRelease(mg: EntityManager, tenantId: string, release: LinuxRelease, { hosts, containers }: Carriers, share: EventLoopShare): Promise<{ lines: Line[]; checks: Map<Host | Container, { check: PackageCheck; links: string[] }> }> {
     const ids = hosts.map(({ id }) => id);
-    const installed: PackageRow[] = await withoutNestedLoops(mg,
-      `SELECT split_part(s.name, ':', 1) AS name, s.publisher, i.version, array_agg(h.at) AS hosts
+    const installed: PackageRow[] = hosts.length === 0 ? [] : await withoutNestedLoops(mg,
+      `SELECT split_part(s.name, ':', 1) AS name, s.publisher, i.version, array_agg(h.at) AS "on"
          FROM inventory_installations i
          JOIN (SELECT id, (at - 1)::int AS at FROM unnest($2::uuid[]) WITH ORDINALITY AS u(id, at)) h ON h.id = i.host_id
          JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id AND s.package_format IS NOT NULL
@@ -214,16 +246,17 @@ export class LinuxPackagesService {
         GROUP BY s.id, s.name, s.publisher, i.version ORDER BY s.name, i.version`,
       [tenantId, ids],
     );
+    if (containers.length > 0) installed.push(...await this.packagesOfContainers(mg, tenantId, containers, hosts.length));
     const judge = await this.judgeOf(mg, release, Array.from(new Set(installed.map(({ name }) => name))), share);
-    const tallies = hosts.map((): Tally => ({ names: [], unrecognised: 0, open: new Set(), unfixed: new Set(), kernel: null, kernelVerdict: null }));
+    const tallies = [...hosts, ...containers].map((): Tally => ({ names: [], unrecognised: 0, open: new Set(), unfixed: new Set(), kernel: null, kernelVerdict: null }));
     const lines = new Map<string, Line>();
     const add = (found: { source: string; version: string; verdict: PackageVerdict }, name: string, on: readonly number[], kernel: boolean) => {
       const { verdict } = found;
       if (verdict.cves.length + verdict.doubtful.length + verdict.reserved.length > 0) {
         const key = [found.source, found.version, ...verdict.reasons].join('|');
-        const line = lines.get(key) ?? { source: found.source, version: found.version, kernel, packages: new Set(), verdict, hosts: new Set() };
+        const line = lines.get(key) ?? { source: found.source, version: found.version, kernel, packages: new Set(), verdict, on: new Set() };
         line.packages.add(name);
-        for (const at of on) line.hosts.add(at);
+        for (const at of on) line.on.add(at);
         lines.set(key, line);
         for (const at of on) tallies[at].open.add(line.verdict);
       }
@@ -234,13 +267,14 @@ export class LinuxPackagesService {
     const images = hosts.map((): InstalledPackage[] => []);
     for (const row of installed) {
       await share.rest();
-      if (KERNEL_IMAGE[release.family].test(row.name)) for (const at of row.hosts) images[at].push(row);
+      if (KERNEL_IMAGE[release.family].test(row.name)) for (const at of row.on) images[at]?.push(row);
       const found = judge.judge(row);
       if (found.kind === 'judged') {
         recognised.add(`${row.name}|${row.version}`);
-        add(found, row.name, row.hosts, false);
+        // The epoch of a package of Red Hat is in a list of components, and in no inventory: a line shows none.
+        add({ ...found, version: release.family === 'rpm' ? found.version.replace(/^\d+:/, '') : found.version }, row.name, row.on, false);
       } else if (found.kind === 'kernel_part') kernelParts.add(`${row.name}|${row.version}`);
-      else for (const at of row.hosts) {
+      else for (const at of row.on) {
         tallies[at].unrecognised += 1;
         if (tallies[at].names.length < NAMES_SHOWN) tallies[at].names.push(row.name);
       }
@@ -248,7 +282,7 @@ export class LinuxPackagesService {
     for (const [at, host] of hosts.entries()) {
       await share.rest();
       const running = host.os?.build?.trim() || null;
-      // A container has no kernel of its own: its host's runs.
+      // An LXC container has no kernel of its own: its host's runs. So does an application's, which is not here.
       if (images[at].length === 0) continue;
       const found = judge.judgeKernel(running, images[at]);
       tallies[at].kernel = { known: running !== null, name: found?.name ?? running, version: found?.version ?? null };
@@ -256,14 +290,28 @@ export class LinuxPackagesService {
       tallies[at].kernelVerdict = found.verdict;
       add({ source: found.source, version: found.version, verdict: found.verdict }, found.name, [at], true);
     }
-    const links = await this.packagedLinks(mg, tenantId, ids, (at, name, version) => (
+    const links = hosts.length === 0 ? new Map<string, string[]>() : await this.packagedLinks(mg, tenantId, ids, (at, name, version) => (
       recognised.has(`${name}|${version}`) || (kernelParts.has(`${name}|${version}`) && tallies[at].kernelVerdict !== null)));
-    const checks = new Map<Host, { check: PackageCheck; links: string[] }>();
-    for (const [at, host] of hosts.entries()) {
+    const checks = new Map<Host | Container, { check: PackageCheck; links: string[] }>();
+    for (const [at, one] of [...hosts, ...containers].entries()) {
       await share.rest();
-      checks.set(host, { links: links.get(host.asset_id) ?? [], check: { state: 'examined', release: release.label, packages: host.packages, ...unfixedOf(release, tallies[at]), kernel: tallies[at].kernel } });
+      checks.set(one, {
+        links: at < hosts.length ? links.get(hosts[at].asset_id) ?? [] : [],
+        check: { state: 'examined', release: release.label, packages: one.packages, ...unfixedOf(release, tallies[at]), kernel: tallies[at].kernel },
+      });
     }
     return { lines: release.family === 'rpm' ? builtTogether(lines.values()) : Array.from(lines.values()), checks };
+  }
+
+  private async packagesOfContainers(mg: EntityManager, tenantId: string, containers: Container[], first: number): Promise<PackageRow[]> {
+    return withoutNestedLoops(mg,
+      `SELECT p.value->>0 AS name, p.value->>2 AS publisher, p.value->>1 AS version, array_agg(c.at) AS "on"
+         FROM (SELECT id, (at - 1)::int + $3::int AS at FROM unnest($2::uuid[]) WITH ORDINALITY AS u(id, at)) c
+         JOIN application_sboms s ON s.tenant_id = $1 AND s.id = c.id
+        CROSS JOIN LATERAL jsonb_array_elements(s.packages) AS p(value)
+        GROUP BY 1, 2, 3 ORDER BY 1, 3`,
+      [tenantId, containers.map(({ id }) => id), first],
+    );
   }
 
   /** What is published of the packages `names` of a release. */
@@ -317,7 +365,7 @@ export class LinuxPackagesService {
     return links;
   }
 
-  private async writeLines(mg: EntityManager, tenantId: string, lines: ReadonlyArray<Line & { release: string; asset_ids: string[] }>, share: EventLoopShare): Promise<void> {
+  private async writeLines(mg: EntityManager, tenantId: string, lines: readonly WrittenLine[], share: EventLoopShare): Promise<void> {
     const kept: string[] = [];
     for (let from = 0; from < lines.length; from += BATCH) {
       await share.rest();
@@ -326,24 +374,25 @@ export class LinuxPackagesService {
            SELECT i.release, i.source, i.installed_version, i.kernel, i.target_version, i.reserved_version, i.assets,
                   ARRAY(SELECT jsonb_array_elements_text(i.packages)) AS packages, ARRAY(SELECT jsonb_array_elements_text(i.cves)) AS cves,
                   ARRAY(SELECT jsonb_array_elements_text(i.doubtful)) AS doubtful, ARRAY(SELECT jsonb_array_elements_text(i.reserved)) AS reserved,
-                  ARRAY(SELECT jsonb_array_elements_text(i.reasons)) AS reasons, ARRAY(SELECT jsonb_array_elements_text(i.assets)::uuid) AS asset_ids
+                  ARRAY(SELECT jsonb_array_elements_text(i.reasons)) AS reasons, ARRAY(SELECT jsonb_array_elements_text(i.assets)::uuid) AS asset_ids,
+                  ARRAY(SELECT jsonb_array_elements_text(i.containers)::uuid) AS sbom_ids
              FROM jsonb_to_recordset($2::jsonb) AS i(release text, source text, installed_version text, kernel boolean, target_version text, reserved_version text,
-                  packages jsonb, cves jsonb, doubtful jsonb, reserved jsonb, reasons jsonb, assets jsonb)
+                  packages jsonb, cves jsonb, doubtful jsonb, reserved jsonb, reasons jsonb, assets jsonb, containers jsonb)
          ), written AS (
-           INSERT INTO package_updates AS p (tenant_id, release, source, installed_version, kernel, packages, target_version, reserved_version, cves, doubtful_cves, reserved_cves, reasons, asset_ids)
-           SELECT $1, release, source, installed_version, kernel, packages, target_version, reserved_version, cves, doubtful, reserved, reasons, asset_ids FROM incoming
+           INSERT INTO package_updates AS p (tenant_id, release, source, installed_version, kernel, packages, target_version, reserved_version, cves, doubtful_cves, reserved_cves, reasons, asset_ids, sbom_ids)
+           SELECT $1, release, source, installed_version, kernel, packages, target_version, reserved_version, cves, doubtful, reserved, reasons, asset_ids, sbom_ids FROM incoming
            ON CONFLICT (tenant_id, release, source, installed_version, reasons) DO UPDATE SET
              kernel = EXCLUDED.kernel, packages = EXCLUDED.packages, target_version = EXCLUDED.target_version, reserved_version = EXCLUDED.reserved_version,
-             cves = EXCLUDED.cves, doubtful_cves = EXCLUDED.doubtful_cves, reserved_cves = EXCLUDED.reserved_cves, asset_ids = EXCLUDED.asset_ids
-           WHERE (p.packages, p.target_version, p.reserved_version, p.cves, p.doubtful_cves, p.reserved_cves, p.asset_ids)
-             IS DISTINCT FROM (EXCLUDED.packages, EXCLUDED.target_version, EXCLUDED.reserved_version, EXCLUDED.cves, EXCLUDED.doubtful_cves, EXCLUDED.reserved_cves, EXCLUDED.asset_ids)
+             cves = EXCLUDED.cves, doubtful_cves = EXCLUDED.doubtful_cves, reserved_cves = EXCLUDED.reserved_cves, asset_ids = EXCLUDED.asset_ids, sbom_ids = EXCLUDED.sbom_ids
+           WHERE (p.packages, p.target_version, p.reserved_version, p.cves, p.doubtful_cves, p.reserved_cves, p.asset_ids, p.sbom_ids)
+             IS DISTINCT FROM (EXCLUDED.packages, EXCLUDED.target_version, EXCLUDED.reserved_version, EXCLUDED.cves, EXCLUDED.doubtful_cves, EXCLUDED.reserved_cves, EXCLUDED.asset_ids, EXCLUDED.sbom_ids)
            RETURNING id
          )
          SELECT id FROM written
          UNION SELECT p.id FROM package_updates p JOIN incoming i ON p.tenant_id = $1 AND (p.release, p.source, p.installed_version, p.reasons) = (i.release, i.source, i.installed_version, i.reasons)`,
-        [tenantId, JSON.stringify(lines.slice(from, from + BATCH).map(({ release, source, version, kernel, packages, verdict, asset_ids }) => ({
+        [tenantId, JSON.stringify(lines.slice(from, from + BATCH).map(({ release, source, version, kernel, packages, verdict, asset_ids, sbom_ids }) => ({
           release, source, installed_version: version, kernel, target_version: verdict.target, reserved_version: verdict.reservedTarget, packages: Array.from(packages).sort(),
-          cves: sorted(verdict.cves), doubtful: sorted(verdict.doubtful), reserved: sorted(verdict.reserved), reasons: verdict.reasons, assets: asset_ids,
+          cves: sorted(verdict.cves), doubtful: sorted(verdict.doubtful), reserved: sorted(verdict.reserved), reasons: verdict.reasons, assets: asset_ids, containers: sbom_ids,
         })))],
       );
       for (const row of rows) kept.push(row.id);
@@ -351,8 +400,15 @@ export class LinuxPackagesService {
     await mg.query(`DELETE FROM package_updates WHERE tenant_id = $1 AND id <> ALL($2::uuid[])`, [tenantId, kept]);
   }
 
-  /** Writes what is said of each server, and returns the technologies of the links that changed of judge. */
+  /** Writes what is said of each server and of each container, and returns the technologies of the links that changed of judge. */
   private async writeChecks(mg: EntityManager, tenantId: string, checks: ReadonlyMap<string, { check: PackageCheck; links: string[] }>): Promise<string[]> {
+    const incoming = JSON.stringify(Array.from(checks, ([id, { check, links }]) => ({ id, said: check, links })));
+    await mg.query(
+      `UPDATE application_sboms s SET package_check = i.said
+         FROM application_sboms t LEFT JOIN jsonb_to_recordset($2::jsonb) AS i(id uuid, said jsonb) ON i.id = t.id
+        WHERE t.tenant_id = $1 AND s.tenant_id = $1 AND s.id = t.id AND s.package_check IS DISTINCT FROM i.said`,
+      [tenantId, incoming],
+    );
     const rows: Array<{ technology_ids: string[] | null }> = await mg.query(
       `WITH incoming AS (
          SELECT i.id, i.said, ARRAY(SELECT jsonb_array_elements_text(i.links)::uuid) AS links FROM jsonb_to_recordset($2::jsonb) AS i(id uuid, said jsonb, links jsonb)
@@ -367,7 +423,7 @@ export class LinuxPackagesService {
          FROM before b JOIN written w ON w.id = b.id
          JOIN asset_technologies l ON l.tenant_id = $1 AND (l.id = ANY(COALESCE(b.links, '{}'))) <> (l.id = ANY(COALESCE(b.now_links, '{}')))
           AND l.id = ANY(COALESCE(b.links, '{}') || COALESCE(b.now_links, '{}'))`,
-      [tenantId, JSON.stringify(Array.from(checks, ([id, { check, links }]) => ({ id, said: check, links })))],
+      [tenantId, incoming],
     );
     return rows[0]?.technology_ids ?? [];
   }
@@ -385,11 +441,11 @@ function builtTogether(lines: Iterable<Line>): Line[] {
     const key = JSON.stringify([line.kernel, line.version, target, reservedTarget, sorted(cves), sorted(doubtful), sorted(reserved), reasons]);
     const same = merged.get(key);
     if (!same) {
-      merged.set(key, { ...line, packages: new Set(line.packages), hosts: new Set(line.hosts) });
+      merged.set(key, { ...line, packages: new Set(line.packages), on: new Set(line.on) });
       continue;
     }
     for (const name of line.packages) same.packages.add(name);
-    for (const at of line.hosts) same.hosts.add(at);
+    for (const at of line.on) same.on.add(at);
   }
   return Array.from(merged.values(), (line) => (line.kernel ? line : { ...line, source: Array.from(line.packages).sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0] }));
 }

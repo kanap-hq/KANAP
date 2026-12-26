@@ -77,7 +77,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_action';
+    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_action' | 'container';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
@@ -138,7 +138,7 @@ const MEASURE_LABEL_KEYS: Readonly<Record<string, string>> = {
 const EVENT_KINDS = new Set([
   'link', 'attachment', 'contact', 'application', 'technology', 'asset', 'contract', 'project', 'request', 'task', 'line', 'value',
   'supplier', 'budget_line', 'relation_contains', 'relation_depends_on', 'member', 'owner_it', 'owner_business', 'operating_system',
-  'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
+  'sub_item', 'container', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
   'role', 'permission', 'data_access_node', 'covered_member', 'job_message',
@@ -170,7 +170,7 @@ const UNNAMED_KINDS = [
   'analytics_axis', 'analytics_category', 'contributor', 'line',
   'document', 'document_folder', 'document_library', 'document_type',
   'relation', 'member', 'hardware', 'support', 'technology_version', 'owner', 'vulnerability',
-  'sub_item', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
+  'sub_item', 'container', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
   'phase', 'milestone', 'time_entry', 'team', 'dependency', 'criterion_value', 'role',
   'deployment',
 ] as const;
@@ -357,6 +357,7 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   if (subject.kind === 'sub_item') {
     return subject.label ? t('auditLogs.history.subItem', { name: subject.label }) : null;
   }
+  if (subject.kind === 'container') return subject.label ? t('auditLogs.history.container', { name: subject.label }) : null;
   if (subject.kind === 'leg' || subject.kind === 'set') {
     if (!subject.label) return null;
     return table === 'connections'

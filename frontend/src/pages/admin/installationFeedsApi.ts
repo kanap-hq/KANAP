@@ -47,8 +47,8 @@ export type KadratisReadState = FeedReadState & { generated_at: string | null; s
 export type FeedReadStates = Record<'vulnerabilities' | 'cve_list' | 'technology_catalog', FeedReadState> & {
   /** Absent where the feed does not exist. */
   kadratis?: KadratisReadState;
-  /** The Linux distributions read: those of at least one server whose inventory lists its packages. */
-  distributions?: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & { source: 'ubuntu' | 'debian' | 'redhat' | 'almalinux' }>;
+  /** The Linux distributions read: those of at least one server whose inventory lists its packages, or of one container. */
+  distributions?: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & { source: 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'alpine' }>;
 };
 
 export type NvdKeyTestResult = { ok: boolean; outcome: 'accepted' | 'refused' | 'unreachable'; tested_at: string };

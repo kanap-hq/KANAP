@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { createGunzip } from 'node:zlib';
 import { openPromise } from 'yauzl';
 import { EventLoopShare } from '../../common/event-loop-share';
 
@@ -163,6 +164,24 @@ export async function* unpackXz(file: string, limits: FileLimits = DEFAULT_FILE_
     clearTimeout(timer);
     if (!finished) program.kill('SIGKILL');
     input.destroy();
+  }
+}
+
+/** The bytes of a gzip file, its parts one after the other. */
+export async function* unpackGzip(file: string, limits: FileLimits = DEFAULT_FILE_LIMITS): AsyncGenerator<Buffer> {
+  const input = createReadStream(file);
+  const output = createGunzip();
+  input.once('error', (error) => output.destroy(error));
+  let bytes = 0;
+  try {
+    for await (const chunk of input.pipe(output) as AsyncIterable<Buffer>) {
+      bytes += chunk.length;
+      if (bytes > limits.maxUnpacked) throw new Error(`The file unpacks to more than ${Math.round(limits.maxUnpacked / MIB)} MB: refused`);
+      yield chunk;
+    }
+  } finally {
+    input.destroy();
+    output.destroy();
   }
 }
 

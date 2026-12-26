@@ -23,8 +23,9 @@ import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
+import { readContainers, type ContainerOf } from './linux-packages/package-counts';
 import { packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
-import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, serversOfSubjects, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type RowKey } from './vulnerability-reach-counts';
+import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
@@ -890,7 +891,7 @@ export class VulnerabilitiesService {
 
   /**
    * The filters of the page on the packages to update of the Linux servers (`package-updates.ts`): the
-   * conditions on their flaws, the text looked for, and the servers of each filter on assets or
+   * conditions on their flaws, the text looked for, and the servers and containers of each filter on assets or
    * applications. Null under a filter on what a package does not have (a technology, its editor, its
    * version, the source of a row): no package meets it.
    */
@@ -906,13 +907,13 @@ export class VulnerabilitiesService {
     const where = this.cveClauses(filters, push);
     const model = Object.fromEntries(flaws.filter((key) => grid[key] != null).map((key) => [key, grid[key]]));
     where.push(...(await this.gridClauses(mg, tenantId, model, push, applications, linkTestOf('all'))).clauses);
-    const on: string[][] = [];
+    const on: PackageCarriers[] = [];
     for (const kind of ['asset', 'application'] as const) {
       const asked = commaList(filters[kind]);
       const ticked = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? [grid[kind].values.map(String)] : [];
       for (const refs of [...(asked.length > 0 ? [asked] : []), ...ticked]) {
         const { ids } = await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications);
-        on.push(ids.length > 0 ? await serversOfSubjects(mg, tenantId, kind, ids) : []);
+        on.push(await carriersOfSubjects(mg, tenantId, kind, ids));
       }
     }
     return { where, params, text: String(filters.q ?? '').trim() || null, on };
@@ -1245,12 +1246,16 @@ export class VulnerabilitiesService {
   }
 
   /** The servers of packages, and their applications the user reads. */
-  private async packagedReach(mg: EntityManager, tenantId: string, assetIds: string[], applications: ApplicationsAccess): Promise<{ servers: string[]; apps: string[]; hosted: Map<string, string[]> }> {
+  private async packagedReach(mg: EntityManager, tenantId: string, assetIds: string[], sbomIds: string[], applications: ApplicationsAccess): Promise<{ servers: string[]; apps: string[]; hosted: Map<string, string[]>; containers: Map<string, ContainerOf> }> {
     const servers = Array.from(new Set(assetIds));
-    if (servers.length === 0 || !applications) return { servers, apps: [], hosted: new Map() };
+    if (!applications) return { servers, apps: [], hosted: new Map(), containers: new Map() };
     const hosted = await applicationsOfServers(mg, tenantId, servers);
-    const seen = await this.visibleApplicationIds(mg, tenantId, Array.from(hosted.values()).flat(), applications.scope);
-    return { servers, apps: Array.from(seen), hosted: new Map(Array.from(hosted, ([server, ids]) => [server, ids.filter((id) => seen.has(id))])) };
+    const containers = await readContainers(mg, tenantId, Array.from(new Set(sbomIds)));
+    const seen = await this.visibleApplicationIds(mg, tenantId, Array.from(new Set([...Array.from(hosted.values()).flat(), ...Array.from(containers.values(), (one) => one.application_id)])), applications.scope);
+    return {
+      servers, apps: Array.from(seen), hosted: new Map(Array.from(hosted, ([server, ids]) => [server, ids.filter((id) => seen.has(id))])),
+      containers: new Map(Array.from(containers).filter(([, one]) => seen.has(one.application_id))),
+    };
   }
 
   /**
@@ -1465,7 +1470,7 @@ export class VulnerabilitiesService {
     if (!cve || (rows.length === 0 && packages.length === 0)) throw new NotFoundException('Vulnerability not found');
     const concerned = rows.filter((r) => !isRuledOut(r));
     const direct = await this.reachOf(mg, tenantId, concerned, applications);
-    const packaged = await this.packagedReach(mg, tenantId, packages.flatMap(({ asset_ids }) => asset_ids), applications);
+    const packaged = await this.packagedReach(mg, tenantId, packages.flatMap(({ asset_ids }) => asset_ids), packages.flatMap(({ sbom_ids }) => sbom_ids), applications);
     const reach = await this.graphReach(mg, tenantId, concerned, applications);
     const versionOf = new Map(concerned.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
     const concerns = (row: Row, number: string | null) => !row.cleared_versions.includes(number ?? '');
@@ -1541,7 +1546,11 @@ export class VulnerabilitiesService {
         };
       }), ...packages.flatMap((line) => line.asset_ids.flatMap((server) => (packaged.hosted.get(server) ?? []).map((id) => ({
         ...appOf(id), kind: 'hosted', environment: null, app_instance_id: null, deployment: null, server_name: assetsById.get(server)?.name ?? null, ...packageLink(line),
-      }))))].sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
+      })))), ...packages.flatMap((line) => line.sbom_ids.flatMap((id) => packaged.containers.get(id) ?? []).map((container) => ({
+        ...appOf(container.application_id), kind: 'container', environment: null, app_instance_id: null, deployment: null, server_name: null,
+        /** The image that has the package, with its tag. */
+        container_name: container.version ? `${container.name}:${container.version}` : container.name, ...packageLink(line),
+      })))].sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
     }
     const presented = presentCve(cve);
     const kevSources: Array<'cisa' | 'eu'> = [];
@@ -1558,8 +1567,8 @@ export class VulnerabilitiesService {
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
       technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds)),
-      /** The packages to update of the Linux servers that have it. */
-      packages: packages.map(({ asset_ids, ...line }) => ({ ...line, servers: asset_ids.length })),
+      /** The packages to update that have it, of the Linux servers and of the containers of the applications the user reads. */
+      packages: packages.map(({ asset_ids, sbom_ids, ...line }) => ({ ...line, servers: asset_ids.length, containers: applications ? sbom_ids.filter((id) => packaged.containers.has(id)).length : null })),
       ...this.counts(concerned, direct, concerns, packaged),
       alerting: this.counts(concerned, direct, alertedLink, packaged),
       servers_list: servers,

@@ -1,8 +1,10 @@
-import { assetInServiceSql } from '../../technologies/technology-reach.service';
+import type { EntityManager } from 'typeorm';
+import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 
 /**
- * What the packages of the servers bring to the counts (`vulnerability-reach-counts.ts`): a line of
- * `package_updates` stands for a technology without a version, and each of its servers is a link to it.
+ * What the packages of the servers and of the containers bring to the counts
+ * (`vulnerability-reach-counts.ts`): a line of `package_updates` stands for a technology without a version,
+ * and each of its servers is a link to it, as is each application that has a container with the package.
  * Its aliases start with `vr_p`.
  */
 
@@ -22,6 +24,29 @@ export const packageLinksSql = (p: { tenant: string; ids?: string }): string => 
             CROSS JOIN LATERAL unnest(vr_pu.asset_ids) AS vr_pl(asset_id)
             JOIN assets vr_pa ON vr_pa.tenant_id = vr_pu.tenant_id AND vr_pa.id = vr_pl.asset_id AND ${assetInServiceSql('vr_pa')}
            WHERE vr_pu.tenant_id = ${p.tenant}${p.ids ? ` AND vr_pa.id = ANY(${p.ids}::uuid[])` : ''}`;
+
+/** One link per container of each package to update, the subject being its application in service, with the same columns. */
+export const containerLinksSql = (p: { tenant: string; ids?: string }): string => `
+          SELECT vr_pu.tenant_id, vr_ps.application_id AS subject_id, vr_pu.id AS technology_id, NULL::uuid AS technology_version_id, NULL::text AS installed_version
+            FROM package_updates vr_pu
+            CROSS JOIN LATERAL unnest(vr_pu.sbom_ids) AS vr_pl(sbom_id)
+            JOIN application_sboms vr_ps ON vr_ps.tenant_id = vr_pu.tenant_id AND vr_ps.id = vr_pl.sbom_id
+            JOIN applications vr_pp ON vr_pp.tenant_id = vr_ps.tenant_id AND vr_pp.id = vr_ps.application_id AND ${inServiceSql('vr_pp')}
+           WHERE vr_pu.tenant_id = ${p.tenant}${p.ids ? ` AND vr_ps.application_id = ANY(${p.ids}::uuid[])` : ''}`;
+
+/** A container of an application, as the lists name it. */
+export type ContainerOf = { id: string; application_id: string; name: string; version: string | null };
+
+/** The containers `ids`, by id, those of an application out of service left out. */
+export async function readContainers(mg: Pick<EntityManager, 'query'>, tenantId: string, ids: string[]): Promise<Map<string, ContainerOf>> {
+  const rows: ContainerOf[] = ids.length === 0 ? [] : await mg.query(
+    `SELECT s.id, s.application_id, s.name, s.version FROM application_sboms s
+       JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
+      WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[]) ORDER BY lower(s.name), s.id`,
+    [tenantId, ids],
+  );
+  return new Map(rows.map((row) => [row.id, row]));
+}
 
 /** The flaws of a package to update: those it has, those to confirm, and those Ubuntu Pro alone fixes. */
 export const packageCvesSql = (line: string): string => `(${line}.cves || ${line}.doubtful_cves || ${line}.reserved_cves)`;

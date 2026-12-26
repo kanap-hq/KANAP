@@ -1,10 +1,10 @@
 /**
  * The order of two versions of a package, by the rule of its family: `dpkg --compare-versions` for deb,
- * `rpmvercmp` for rpm. Written from the published rules (Debian Policy 5.6.12, rpm's version comparison)
- * and held to the publishers' own test cases. A version the rule cannot read gives `null`, never an order:
+ * `rpmvercmp` for rpm, `apk version -t` for apk. Written from the published rules (Debian Policy 5.6.12,
+ * rpm's version comparison, Alpine's package policy) and held to the publishers' own test cases. A version the rule cannot read gives `null`, never an order:
  * the caller says "to be confirmed".
  */
-export type PackageFamily = 'deb' | 'rpm';
+export type PackageFamily = 'deb' | 'rpm' | 'apk';
 
 const digit = (code: number) => code >= 48 && code <= 57;
 const letter = (code: number) => (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
@@ -135,6 +135,67 @@ export function compareRpmVersions(left: string, right: string): -1 | 0 | 1 | nu
   return rpmvercmp(a.version, b.version) || rpmvercmp(a.release, b.release);
 }
 
+/** The suffixes of apk before a release, then after it. */
+const APK_BEFORE = ['alpha', 'beta', 'pre', 'rc'];
+const APK_AFTER = ['cvs', 'svn', 'git', 'hg', 'p'];
+const APK = new RegExp(`^(\\d+(?:\\.\\d+)*)([a-z]?)((?:_(?:${[...APK_BEFORE, ...APK_AFTER].join('|')})\\d*)*)(?:~([0-9a-f]+))?(?:-r(\\d+))?$`);
+
+/** A part of an apk version. The kinds are in the order apk reads them: where two versions part, the one whose part is of the earlier kind is the newer. */
+type ApkPart = { kind: number; text: string };
+const [FIRST, NUMBER, LETTER, SUFFIX, SUFFIX_NUMBER, COMMIT, REVISION, END] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/** A longer number is no version. */
+const MAX_64_BITS = '18446744073709551615';
+
+/** `1.2.3a_pre4-r5` part by part; null for what apk does not read as a version. */
+function apkParts(text: string): ApkPart[] | null {
+  const match = APK.exec(text.trim());
+  if (!match) return null;
+  const [, numbers, last, suffixes, commit, revision] = match;
+  const parts: ApkPart[] = numbers.split('.').map((number, at) => ({ kind: at === 0 ? FIRST : NUMBER, text: number }));
+  if (last) parts.push({ kind: LETTER, text: last });
+  for (const [, name, number] of suffixes.matchAll(/_([a-z]+)(\d*)/g)) {
+    parts.push({ kind: SUFFIX, text: name });
+    if (number) parts.push({ kind: SUFFIX_NUMBER, text: number });
+  }
+  if (commit) parts.push({ kind: COMMIT, text: commit });
+  if (revision) parts.push({ kind: REVISION, text: revision });
+  if (parts.some(({ kind, text: number }) => [FIRST, NUMBER, SUFFIX_NUMBER, REVISION].includes(kind) && (number.length > MAX_64_BITS.length || (number.length === MAX_64_BITS.length && number > MAX_64_BITS)))) return null;
+  return [...parts, { kind: END, text: '' }];
+}
+
+const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0);
+const suffixRank = (name: string): number => (APK_BEFORE.includes(name) ? APK_BEFORE.indexOf(name) - APK_BEFORE.length : 1 + APK_AFTER.indexOf(name));
+
+function compareApkPart(a: ApkPart, b: ApkPart): number {
+  if (a.kind === SUFFIX) return suffixRank(a.text) - suffixRank(b.text);
+  if (a.kind === LETTER || a.kind === COMMIT) return textOrder(a.text, b.text);
+  // After a point, a number written with a zero before it is a decimal: 1.01 comes before 1.1.
+  if (a.kind === NUMBER && (a.text.startsWith('0') || b.text.startsWith('0'))) return textOrder(a.text, b.text);
+  const [one, two] = [a.text, b.text].map((text) => text.replace(/^0+/, ''));
+  return one.length - two.length || textOrder(one, two);
+}
+
+export function compareApkVersions(left: string, right: string): -1 | 0 | 1 | null {
+  const a = apkParts(left);
+  const b = apkParts(right);
+  if (!a || !b) return null;
+  for (let at = 0; ; at += 1) {
+    const [one, two] = [a[at], b[at]];
+    if (one.kind === two.kind) {
+      const order = compareApkPart(one, two);
+      if (order !== 0 || one.kind === END) return sign(order);
+      continue;
+    }
+    // The longer of the two is the newer, unless what follows says that it comes before the release.
+    if (one.kind === SUFFIX && suffixRank(one.text) < 0) return -1;
+    if (two.kind === SUFFIX && suffixRank(two.text) < 0) return 1;
+    return one.kind < two.kind ? 1 : -1;
+  }
+}
+
+const ORDERS: Record<PackageFamily, (left: string, right: string) => -1 | 0 | 1 | null> = { deb: compareDebVersions, rpm: compareRpmVersions, apk: compareApkVersions };
+
 export function comparePackageVersions(family: PackageFamily, left: string, right: string): -1 | 0 | 1 | null {
-  return family === 'deb' ? compareDebVersions(left, right) : compareRpmVersions(left, right);
+  return ORDERS[family](left, right);
 }

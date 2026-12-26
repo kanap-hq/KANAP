@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { ReleaseJudge, type InstalledPackage, type JudgedPackage } from '../package-judge';
 import type { IndexedSource } from '../package-index';
-import { debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+import { apk, debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
 
 // What is said of one package of a server. A fix the distribution carried back to its own version counts;
 // what cannot be proven is to be confirmed or not recognised, and never fixed.
@@ -105,6 +105,25 @@ async function main() {
   assert.equal(el9.judge(pkg('gpg-pubkey', 'fd431d51-4ae0493b')).kind, 'kernel_part', 'the key of a repository is no package');
   const kernel = el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-503.11.1.el9_5'), pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!;
   assert.deepEqual([kernel.source, kernel.version, kernel.verdict.cves], ['kernel', '5.14.0-427.13.1.el9_4', ['CVE-2026-0023']]);
+
+  // ---- Alpine
+  const v320 = new ReleaseJudge(release('Alpine Linux 3.20'), await apk(['Alpine Linux 3.20'], [
+    record('ALPINE-CVE-2026-0030', ['CVE-2026-0030'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', from: '3.3.2', fixed: '3.3.6-r0' }]),
+    record('ALPINE-CVE-2026-0031', ['CVE-2026-0031'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', fixed: '3.3.5-r1' }]),
+    record('ALPINE-CVE-2026-0032', ['CVE-2026-0032'], [{ name: 'nginx', ecosystem: 'Alpine:v3.20', fixed: '1.26.3-r0' }]),
+    record('ALPINE-CVE-2026-0033', ['CVE-2026-0033'], [{ name: 'musl', ecosystem: 'Alpine:v3.20', fixed: ['1.2.4-r3', '1.2.5-r2'] }]),
+    record('ALPINE-CVE-2026-0034', ['CVE-2026-0034'], [{ name: 'linux-lts', ecosystem: 'Alpine:v3.20', fixed: '6.6.1-r0' }]),
+  ]));
+  v320.addIndex([source('openssl', ['3.3.6-r0'], ['openssl', 'libssl3']), source('nginx', ['1.26.3-r0']), source('musl', ['1.2.5-r2']), source('linux-lts', ['6.6.142-r0'], ['linux-lts', 'linux-virt'])]);
+  const alpine = (name: string, version: string) => said(v320.judge(pkg(name, version)));
+  assert.deepEqual([alpine('libssl3', '3.3.3-r0').cves, alpine('libssl3', '3.3.3-r0').target], [['CVE-2026-0030', 'CVE-2026-0031'], '3.3.6-r0'], 'judged by its source');
+  assert.deepEqual([alpine('openssl', '3.3.5-r1').cves, alpine('openssl', '3.3.6-r0')], [['CVE-2026-0030'], { target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] }]);
+  assert.deepEqual([alpine('openssl', '3.3.1-r0').cves, alpine('openssl', '3.3.1-r0').doubtful, alpine('openssl', '3.3.1-r0').reasons], [['CVE-2026-0031'], ['CVE-2026-0030'], ['later_versions']], 'under the first version named, it is never said to be free of the flaw');
+  assert.deepEqual([alpine('musl', '1.2.4-r5').doubtful, alpine('musl', '1.2.4-r5').reasons], [['CVE-2026-0033'], ['several_fixes']]);
+  // The image of nginx carries the package of its publisher, later than Alpine's: that Alpine fixed a flaw says nothing of it.
+  for (const [name, version] of [['nginx', '1.27.3-r1'], ['nginx', '1.26.1'], ['nodejs-current', '22.1.0-r0']] as const) assert.deepEqual(v320.judge(pkg(name, version)), { kind: 'unrecognised' }, `${name} ${version}`);
+  assert.equal(v320.judge(pkg('linux-virt', '6.6.0-r0')).kind, 'kernel_part');
+  assert.equal(v320.judgeKernel('6.6.0-0-virt', [pkg('linux-virt', '6.6.0-r0')]), null, 'Alpine says next to nothing of its kernel');
   console.log('package-judge.spec: OK');
 }
 void main().catch((error) => { console.error(error); process.exit(1); });

@@ -136,6 +136,7 @@ export const TENANT_PURGE_TABLES = [
   // The packages of the Linux servers, and what their flaws count
   'package_update_counts',
   'package_updates',
+  'application_sboms',
   // Technologies: links first, then versions, then technologies; before assets, applications, contracts, budget lines and business processes
   'technology_vulnerabilities',
   'technology_attachments',

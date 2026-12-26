@@ -39,11 +39,11 @@ See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the e
 
 ### Linux packages { #linux-packages }
 
-**Linux packages** shows under the CVE.org list once a server whose inventory lists its packages runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
+**Linux packages** shows under the CVE.org list once a server whose inventory lists its packages, or a [container](vulnerabilities.md#containers) of an application, runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
 
-- **What it reads**: the security advisories of Ubuntu, Debian, Red Hat and AlmaLinux and, for the first two, the lists of their packages. Only the distributions your servers run are read, once a day at most, and only when the file changed.
-- **What is sent**: nothing about your servers. Kadratis downloads the public files whole, and compares them with your packages on its own server.
-- **Without internet access**: on-premise, `LINUX_PACKAGES_FEED_URL` names a mirror or a folder where you copy the files (see [Linux packages from a mirror](on-premise/configuration.md#linux-packages-mirror)). Without it nothing is read, and the record of each server says that its packages are not examined.
+- **What it reads**: the security advisories of Ubuntu, Debian, Red Hat, AlmaLinux and Alpine and, for Ubuntu, Debian and Alpine, the lists of their packages. Only the distributions your servers and containers run are read, once a day at most, and only when the file changed.
+- **What is sent**: nothing about your servers or containers. Kadratis downloads the public files whole, and compares them with your packages on its own server.
+- **Without internet access**: on-premise, `LINUX_PACKAGES_FEED_URL` names a mirror or a folder where you copy the files (see [Linux packages from a mirror](on-premise/configuration.md#linux-packages-mirror)). Without it nothing is read, and the record of each server or application says that the packages are not examined.
 - **Licenses**: each line names the publisher of the data and its license.
 
 See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your vulnerabilities.
@@ -80,7 +80,7 @@ A source that is on needs outbound HTTPS, port 443, from the API to these addres
 | Vulnerabilities | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org list | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Fixes announced by vendors | `raw.githubusercontent.com` |
-| Linux packages | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org` |
+| Linux packages | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Technology catalog | `endoflife.date` |
 
 See [Firewall rules](on-premise/configuration.md#firewall-rules) for the full list.

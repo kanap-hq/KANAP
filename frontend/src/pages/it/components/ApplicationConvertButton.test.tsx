@@ -16,7 +16,7 @@ vi.mock('../../../hooks/useLocalizedItOpsSettings', () => ({ useLocalizedItOpsSe
 
 const zeroLosses = {
   instances: 2, disabled_instance_servers: 0, suites: 0, predecessor: 0, successors: 0, data_residency: 0,
-  audience: 1, links_without_url: 0, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, technologies: 0,
+  audience: 1, links_without_url: 0, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, containers: 0, technologies: 0,
 };
 
 function preview(extra: Partial<ConversionPreview> = {}): ConversionPreview {

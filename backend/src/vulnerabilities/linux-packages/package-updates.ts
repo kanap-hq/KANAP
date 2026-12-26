@@ -1,15 +1,16 @@
 import type { EntityManager } from 'typeorm';
 import { escapeLikePattern } from '../../common/ag-grid-filtering';
+import { applicationParticipantCondition } from '../../auth/business-contributor-scope';
 import { withHashJoins } from '../../inventory/inventory-statement';
-import { assetInServiceSql } from '../../technologies/technology-reach.service';
-import { exploitedSql, severeSql } from '../vulnerability-reach-counts';
+import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
+import { exploitedSql, severeSql, type PackageCarriers } from '../vulnerability-reach-counts';
 import { packageCvesSql } from './package-counts';
 import type { DoubtReason } from './package-judge';
 
 /**
- * The packages to update of the Linux servers, read for the screens, their export and the assistant from
- * what the judgement wrote (`package_updates`). A line is a source package of a release at one version,
- * with the version to install and the servers that have it.
+ * The packages to update of the Linux servers and of the containers, read for the screens, their export and
+ * the assistant from what the judgement wrote (`package_updates`). A line is a source package of a release
+ * at one version, with the version to install, and the servers and the containers that have it.
  */
 
 /** The filters of the vulnerabilities page, as a package reads them (`VulnerabilitiesService.packageFilters`). */
@@ -19,8 +20,8 @@ export type PackageFilters = {
   params: unknown[];
   /** Looked for in the name, the packages and the release of the line, and in the number and the summary of its flaws. */
   text: string | null;
-  /** The servers of each filter on assets or applications. */
-  on: string[][];
+  /** The servers and the containers of each filter on assets or applications. */
+  on: PackageCarriers[];
 };
 
 export type FlawFigures = { total: number; exploited: number; severe: number };
@@ -31,7 +32,7 @@ export type UpdatedPackage = {
   release: string;
   /** The source package, whose name and version the distribution's advisories give. */
   name: string;
-  /** The packages of that source the servers have. */
+  /** The packages of that source the servers and the containers have. */
   packages: string[];
   kernel: boolean;
   /** Why some of its flaws are to be confirmed. */
@@ -46,6 +47,8 @@ export type PackageLine = {
   installed_version: string;
   target_version: string | null;
   asset_ids: string[];
+  /** The containers, by id (`readContainers`). */
+  sbom_ids: string[];
   open: FlawFigures;
   /** Those the target closes. */
   closed: FlawFigures;
@@ -54,7 +57,7 @@ export type PackageLine = {
 
 type Row = {
   id: string; release: string; source: string; installed_version: string; kernel: boolean; packages: string[]; target_version: string | null; reserved_version: string | null;
-  reasons: DoubtReason[]; asset_ids: string[];
+  reasons: DoubtReason[]; asset_ids: string[]; sbom_ids: string[];
 } & Record<`${'cves' | 'doubtful' | 'reserved'}_${keyof FlawFigures}`, number>;
 
 /**
@@ -72,7 +75,7 @@ const NEEDED_RECORD = `LEFT JOIN LATERAL (
 function keptSql(filters: PackageFilters, params: unknown[], only?: string): string {
   const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
   const like = filters.text ? push(`%${escapeLikePattern(filters.text)}%`) : null;
-  const where = [...filters.on.map((ids) => `p.asset_ids && ${push(ids)}::uuid[]`), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
+  const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
   return `kept AS MATERIALIZED (
        SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
          FROM package_updates p WHERE p.tenant_id = $1${where.map((clause) => ` AND ${clause}`).join('')}
@@ -113,12 +116,17 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
      ), distinct_flaws AS (
        SELECT cve_id, bool_or(kind = 'cves') AS closed FROM pairs GROUP BY cve_id
      ), standing AS MATERIALIZED (
-       SELECT k.id, array_agg(a.id) AS asset_ids FROM kept k CROSS JOIN LATERAL unnest(k.asset_ids) AS s(asset_id)
-         JOIN assets a ON a.tenant_id = $1 AND a.id = s.asset_id AND ${assetInServiceSql('a')} GROUP BY k.id
+       SELECT id, COALESCE(array_agg(server) FILTER (WHERE server IS NOT NULL), '{}') AS asset_ids, COALESCE(array_agg(container) FILTER (WHERE container IS NOT NULL), '{}') AS sbom_ids FROM (
+         SELECT k.id, a.id AS server, NULL::uuid AS container FROM kept k CROSS JOIN LATERAL unnest(k.asset_ids) AS s(asset_id)
+           JOIN assets a ON a.tenant_id = $1 AND a.id = s.asset_id AND ${assetInServiceSql('a')}
+         UNION ALL
+         SELECT k.id, NULL, b.id FROM kept k CROSS JOIN LATERAL unnest(k.sbom_ids) AS s(sbom_id)
+           JOIN application_sboms b ON b.tenant_id = $1 AND b.id = s.sbom_id
+           JOIN applications ap ON ap.tenant_id = $1 AND ap.id = b.application_id AND ${inServiceSql('ap')}) c GROUP BY id
      )
      SELECT (SELECT array_agg(cve_id) FROM distinct_flaws) AS open, (SELECT array_agg(cve_id) FILTER (WHERE closed) FROM distinct_flaws) AS closed, (
        SELECT json_agg(l) FROM (
-         SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, k.reasons, s.asset_ids, f.*
+         SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, k.reasons, s.asset_ids, s.sbom_ids, f.*
            FROM kept k JOIN figures f ON f.id = k.id JOIN standing s ON s.id = k.id) l) AS rows`,
     params,
   );
@@ -134,6 +142,7 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
       installed_version: row.installed_version,
       target_version: row.target_version,
       asset_ids: row.asset_ids,
+      sbom_ids: row.sbom_ids,
       open: { total: closed.total + doubtful.total + reserved.total, exploited: closed.exploited + doubtful.exploited + reserved.exploited, severe: closed.severe + doubtful.severe + reserved.severe },
       closed,
       to_confirm: doubtful.total,
@@ -166,14 +175,23 @@ export async function readPackageFlaws(mg: EntityManager, tenantId: string, filt
   return { closed: row?.cves ?? [], to_confirm: row?.doubtful ?? [], reserved: row?.reserved ?? [] };
 }
 
-/** The Linux servers in service whose packages are known and were not examined, among `on` or all of them. */
-export async function serversNotExamined(mg: EntityManager, tenantId: string, on: string[][]): Promise<number> {
+/**
+ * The Linux servers and the containers in service whose packages are known and were not examined, among `on` or
+ * all of them. `readable`: whose containers are counted: none without it, those of the applications of a
+ * participant, or all of them.
+ */
+export async function carriersNotExamined(mg: EntityManager, tenantId: string, on: PackageCarriers[], readable: { userId: string | null } | null): Promise<{ servers: number; containers: number }> {
+  const params: unknown[] = [tenantId, ...on.flatMap(({ servers, containers }) => [servers, containers])];
+  const own = !readable ? ' AND false' : readable.userId === null ? '' : (params.push(readable.userId), ` AND ${applicationParticipantCondition('ap', `$${params.length}`)}`);
+  const among = (column: string, first: number) => on.map((_, at) => ` AND ${column} = ANY($${at * 2 + first}::uuid[])`).join('');
   const [row] = await mg.query(
-    `SELECT count(DISTINCT h.asset_id)::int AS n FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id AND ${assetInServiceSql('a')}
-      WHERE h.tenant_id = $1 AND h.package_check->>'state' <> 'examined'${on.map((_, at) => ` AND h.asset_id = ANY($${at + 2}::uuid[])`).join('')}`,
-    [tenantId, ...on],
+    `SELECT (SELECT count(DISTINCT h.asset_id)::int FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id AND ${assetInServiceSql('a')}
+      WHERE h.tenant_id = $1 AND h.package_check->>'state' <> 'examined'${among('h.asset_id', 2)}) AS servers,
+            (SELECT count(*)::int FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
+      WHERE s.tenant_id = $1 AND COALESCE(s.package_check->>'state', '') <> 'examined'${among('s.id', 3)}${own}) AS containers`,
+    params,
   );
-  return Number(row?.n ?? 0);
+  return { servers: Number(row?.servers ?? 0), containers: Number(row?.containers ?? 0) };
 }
 
 /** A package to update that has a CVE, for the CVE's own panel. */
@@ -182,16 +200,19 @@ export type PackageWithCve = {
   /** What an update does of it there. */
   outcome: 'closed' | 'to_confirm' | 'reserved';
   asset_ids: string[];
+  sbom_ids: string[];
 };
 
 export async function packagesWithCve(mg: EntityManager, tenantId: string, cveId: string): Promise<PackageWithCve[]> {
   return mg.query(
     `SELECT p.id, p.release, p.source AS name, p.installed_version, p.target_version, p.reserved_version,
-            CASE WHEN $2 = ANY(p.cves) THEN 'closed' WHEN $2 = ANY(p.doubtful_cves) THEN 'to_confirm' ELSE 'reserved' END AS outcome, s.asset_ids
+            CASE WHEN $2 = ANY(p.cves) THEN 'closed' WHEN $2 = ANY(p.doubtful_cves) THEN 'to_confirm' ELSE 'reserved' END AS outcome, s.asset_ids, b.sbom_ids
        FROM package_updates p
-       CROSS JOIN LATERAL (SELECT array_agg(a.id) AS asset_ids FROM assets a WHERE a.tenant_id = $1 AND a.id = ANY(p.asset_ids) AND ${assetInServiceSql('a')}) s
-      WHERE p.tenant_id = $1 AND $2 = ANY(${packageCvesSql('p')}) AND s.asset_ids IS NOT NULL
-      ORDER BY cardinality(s.asset_ids) DESC, p.release, p.source, p.installed_version`,
+       CROSS JOIN LATERAL (SELECT COALESCE(array_agg(a.id), '{}') AS asset_ids FROM assets a WHERE a.tenant_id = $1 AND a.id = ANY(p.asset_ids) AND ${assetInServiceSql('a')}) s
+       CROSS JOIN LATERAL (SELECT COALESCE(array_agg(c.id), '{}') AS sbom_ids FROM application_sboms c JOIN applications ap ON ap.tenant_id = $1 AND ap.id = c.application_id AND ${inServiceSql('ap')}
+                            WHERE c.tenant_id = $1 AND c.id = ANY(p.sbom_ids)) b
+      WHERE p.tenant_id = $1 AND $2 = ANY(${packageCvesSql('p')}) AND cardinality(s.asset_ids) + cardinality(b.sbom_ids) > 0
+      ORDER BY cardinality(s.asset_ids) + cardinality(b.sbom_ids) DESC, p.release, p.source, p.installed_version`,
     [tenantId, cveId],
   );
 }

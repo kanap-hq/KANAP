@@ -44,6 +44,7 @@ export const TENANT_SCOPED_TABLES = [
   'app_instance_companies',
   'app_instances',
   'application_attachments',
+  'application_sboms',
   'application_business_processes',
   'application_companies',
   'application_contracts',

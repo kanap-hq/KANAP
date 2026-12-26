@@ -20,10 +20,11 @@ export type LinuxPackage = {
   reserved: (Figures & { version: string | null }) | null;
 };
 
-/** What a server's record says of its packages (`PackageCheck`). */
+/** What a record says of the packages of a server or of a container (`PackageCheck`). */
 export type PackageCheck = {
   state: 'examined' | 'partial' | 'not_examined' | 'not_read';
-  release: string;
+  /** Null: the file of a container does not name its system. */
+  release: string | null;
   packages: number;
   unrecognised: number;
   unrecognised_names: string[];
@@ -33,12 +34,33 @@ export type PackageCheck = {
   kernel: { known: boolean; name: string | null; version: string | null } | null;
 };
 
+/** A container of an application, from the list of its components (`ApplicationContainer`). */
+export type ApplicationContainer = {
+  id: string;
+  name: string;
+  version: string | null;
+  file_name: string;
+  system: string | null;
+  packages: number;
+  /** The components not examined, by kind (`npm`, `pypi`, `other`), the most frequent first. */
+  others: Array<{ kind: string; count: number }>;
+  /** Null while its packages wait to be examined. */
+  check: PackageCheck | null;
+  generated_at: string | null;
+  imported_at: string;
+  imported_by: string | null;
+};
+
+/** The image and its tag, "nginx:1.27-alpine". */
+export const containerName = ({ name, version }: { name: string; version: string | null }) => (version ? `${name}:${version}` : name);
+
 /** Where each distribution publishes its advisories, and their licence: shown beside what comes from them. */
 const PUBLISHED: Array<{ release: string; source: Distribution; url: string }> = [
   { release: 'Ubuntu', source: 'ubuntu', url: 'https://ubuntu.com/security/notices' },
   { release: 'Debian', source: 'debian', url: 'https://security-tracker.debian.org/tracker/' },
   { release: 'Red Hat Enterprise Linux', source: 'redhat', url: 'https://access.redhat.com/security/security-updates/' },
   { release: 'AlmaLinux', source: 'almalinux', url: 'https://errata.almalinux.org/' },
+  { release: 'Alpine Linux', source: 'alpine', url: 'https://security.alpinelinux.org/' },
 ];
 
 /** The source of a package's advisories: its text, with the licence, and its page. */
@@ -47,7 +69,7 @@ export function packageSource(release: string, t: Translate): { text: string; ur
   return found ? { text: t(`${K}.source.${found.source}`), url: found.url } : null;
 }
 
-const REASONS = new Set(['module', 'extended_support', 'epoch', 'several_fixes', 'version_unknown', 'source_version', 'kernel_unknown']);
+const REASONS = new Set(['module', 'extended_support', 'epoch', 'several_fixes', 'later_versions', 'version_unknown', 'source_version', 'kernel_unknown']);
 
 /** Why vulnerabilities of a package are to be confirmed, one sentence each. */
 export const doubtTexts = (reasons: string[], t: Translate): string[] => reasons.filter((reason) => REASONS.has(reason)).map((reason) => t(`${K}.doubt.${reason}`));

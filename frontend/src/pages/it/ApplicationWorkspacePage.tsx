@@ -964,6 +964,8 @@ export function OperationsTab({
             data={vulnerabilities}
             kind="application"
             subjectReference={app.sequential_id || app.id}
+            applicationId={app.id}
+            editContainers={canManage}
             onRecordOnServer={recordOnServer ? (row, anchor) => recordOnServer({
               technologyId: row.technology.id,
               name: row.technology.name,

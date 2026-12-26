@@ -907,5 +907,13 @@
   "glpi_inventory_off": "The inventory of GLPI is not read. Turn it on in the integration settings.",
   "glpi_inventory_running": "An inventory is already being read. Wait for it to finish.",
   "glpi_inventory_interrupted": "The previous reading stopped without finishing. Start a new one.",
-  "glpi_inventory_failed": "The inventory of GLPI could not be read. Check the GLPI connection, then try again."
+  "glpi_inventory_failed": "The inventory of GLPI could not be read. Check the GLPI connection, then try again.",
+  "CONTAINER_LIST_NOT_JSON": "This file is not JSON. Choose a CycloneDX file in JSON format.",
+  "CONTAINER_LIST_NOT_CYCLONEDX": "This file is not a CycloneDX list of components.",
+  "CONTAINER_LIST_SPDX": "This file is in SPDX format. Export the list in CycloneDX JSON format.",
+  "CONTAINER_LIST_TOO_LARGE": "This file is too large. The limit is 20 MB.",
+  "CONTAINER_LIST_TOO_DEEP": "The components of this file are nested too deeply.",
+  "CONTAINER_LIST_TOO_MANY": "This file has more than 50,000 components.",
+  "CONTAINER_LIST_NO_COMPONENT": "This file has no package.",
+  "CONTAINER_LIST_TOO_MANY_CONTAINERS": "An application holds {{max}} containers at most."
 }

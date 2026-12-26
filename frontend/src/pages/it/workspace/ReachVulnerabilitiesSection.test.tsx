@@ -403,6 +403,15 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(cells).toEqual(['web-01, web-02', '3 servers']);
   });
 
+  it('names the containers of a package beside its servers', () => {
+    const containers = [{ id: 'c-1', name: 'nginx', version: '1.27' }, { id: 'c-2', name: 'worker', version: null }];
+    const servers = [{ id: 'web-01', name: 'web-01' }];
+    renderSection({ kind: 'application', subjectReference: 'APP-2', data: { rows: [], packages: [pack('curl', { servers: [], containers }), pack('openssl', { servers, containers })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    expect(within(table).getByRole('columnheader', { name: 'Servers and containers' })).toBeInTheDocument();
+    expect(within(table).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent)).toEqual(['nginx:1.27, worker', '1 server, 2 containers']);
+  });
+
   it('says in one line that nothing is to review', () => {
     renderSection({ kind: 'application', subjectReference: 'APP-3', data: { rows: [], totals: null } });
     expect(screen.getByText('No vulnerability to review on this application.')).toBeTruthy();

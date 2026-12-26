@@ -6,10 +6,10 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { EventLoopShare } from '../../common/event-loop-share';
 import { PRODUCT_NAME } from '../../config/product';
 import { APP_VERSION } from '../../config/version';
-import { DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from './advisory-collector';
+import { ApkAdvisoryCollector, DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from './advisory-collector';
 import { LINUX_RELEASES, linuxReleaseOf, type AdvisorySource, type LinuxRelease } from './linux-releases';
 import { readPackageIndex, type IndexedSource } from './package-index';
-import { checkFile, DEFAULT_FILE_LIMITS, downloadFile, placeOf, readTar, readZip, unpackXz, type FileLimits, type FileMark } from './public-files';
+import { checkFile, DEFAULT_FILE_LIMITS, downloadFile, placeOf, readTar, readZip, unpackGzip, unpackXz, type FileLimits, type FileMark } from './public-files';
 
 const OSV = 'https://osv-vulnerabilities.storage.googleapis.com';
 
@@ -19,9 +19,10 @@ export const ADVISORY_FILES: Record<AdvisorySource, string> = {
   debian: `${OSV}/Debian/all.zip`,
   redhat: `${OSV}/Red%20Hat/all.zip`,
   almalinux: `${OSV}/AlmaLinux/all.zip`,
+  alpine: `${OSV}/Alpine/all.zip`,
 };
-/** Where the lists of packages of Ubuntu and Debian are, by the first part of their path. */
-const INDEX_HOSTS: Array<[prefix: string, host: string]> = [['ubuntu/', 'https://archive.ubuntu.com'], ['debian', 'https://deb.debian.org']];
+/** Where the lists of packages of Ubuntu, Debian and Alpine are, by the first part of their path. */
+const INDEX_HOSTS: Array<[prefix: string, host: string]> = [['ubuntu/', 'https://archive.ubuntu.com'], ['debian', 'https://deb.debian.org'], ['alpine/', 'https://dl-cdn.alpinelinux.org']];
 export const indexAddress = (index: string): string => `${INDEX_HOSTS.find(([prefix]) => index.startsWith(prefix))![1]}/${index}`;
 
 /** What a row of `distribution_packages` was read from: the advisories, or one list of packages. */
@@ -58,7 +59,7 @@ export type LinuxCursor = { files?: Record<string, FileState>; kernels?: string[
 export type LinuxFeedSummary = { source: AdvisorySource; status: 'updated' | 'not_modified' | 'failed'; packages: number; error?: string };
 
 /** The distributions, as a person names them. */
-export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux' };
+export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux', alpine: 'Alpine Linux' };
 
 export type DistributionReading = { source: AdvisorySource; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; failing: boolean };
 
@@ -84,9 +85,9 @@ export async function readableReleases(mg: Pick<EntityManager, 'query'>): Promis
 }
 
 /**
- * What Ubuntu, Debian, Red Hat and AlmaLinux publish of their packages: their security advisories, in
- * the OSV format, and for the first two the lists of their packages. Public files, downloaded whole for
- * the distributions at least one server runs; what a server lists never leaves. The vulnerability feed's
+ * What Ubuntu, Debian, Red Hat, AlmaLinux and Alpine publish of their packages: their security advisories,
+ * in the OSV format, and the lists of their packages where the advisories name sources. Public files,
+ * downloaded whole for the distributions at least one server or container runs; what a server lists never leaves. The vulnerability feed's
  * run reads them before the servers are judged (`NvdFeedService.run`), under the same switch.
  *
  * Each address is read once a day at most, and downloaded only when it changed. A mirror
@@ -134,7 +135,7 @@ export class LinuxAdvisoriesFeedService {
         const address = indexAddress(index);
         const release = used.find((one) => one.indexes.includes(index))!;
         packages += await this.readFile({ source, address, state: files[address], directory, runtime }, async (file) => {
-          const sources = await readPackageIndex(unpackXz(file, runtime.limits));
+          const sources = release.family === 'apk' ? await readApkIndex(file, runtime.limits) : await readPackageIndex(unpackXz(file, runtime.limits));
           return { origin: index, releases: [release.label], rows: indexedRows(release.label, sources) };
         });
       }
@@ -217,11 +218,26 @@ export class LinuxAdvisoriesFeedService {
       await readZip(file, isJson, (_, content) => collector.read(content), limits);
       return advisoryRows(collector.results());
     }
+    if (source === 'alpine') {
+      const collector = new ApkAdvisoryCollector(releases);
+      await readZip(file, isJson, (_, content) => collector.read(content), limits);
+      return advisoryRows(collector.results());
+    }
     const collector = new DebAdvisoryCollector(releases, kernels);
     if (source === 'debian') await readZip(file, isJson, (_, content) => collector.readDebian(content), limits);
     else await readTar(unpackXz(file, limits), (name) => /^osv\/cve\/.*\.json$/.test(name), (_, content) => collector.readUbuntu(content));
     return advisoryRows(collector.results());
   }
+}
+
+/** Alpine's list is a text in an archive (`APKINDEX` in `APKINDEX.tar.gz`), some megabytes read by slices. */
+const SLICE = 64 * 1024;
+async function readApkIndex(file: string, limits: FileLimits): Promise<IndexedSource[]> {
+  let content = Buffer.alloc(0);
+  await readTar(unpackGzip(file, limits), (name) => name === 'APKINDEX', (_, bytes) => { content = Buffer.from(bytes); });
+  return readPackageIndex((async function* () {
+    for (let at = 0; at < content.length; at += SLICE) yield content.subarray(at, at + SLICE);
+  })(), 'apk');
 }
 
 const isJson = (name: string) => name.endsWith('.json');

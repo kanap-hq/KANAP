@@ -1,7 +1,7 @@
 import type { PackageFamily } from './package-version-order';
 
 /** Who publishes the advisories of a release: one file each, read once for all its releases. */
-export type AdvisorySource = 'ubuntu' | 'debian' | 'redhat' | 'almalinux';
+export type AdvisorySource = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'alpine';
 
 export type LinuxRelease = {
   /** As the inventory names the system of a server (`operatingSystemOf`), and as the screens show it. */
@@ -12,7 +12,7 @@ export type LinuxRelease = {
   ecosystem: string;
   /** Fixes that come with a subscription only: Ubuntu Pro. */
   reserved: string | null;
-  /** The lists of the packages the distribution publishes (`Packages.xz`): which source built which package. */
+  /** The lists of the packages the distribution publishes (`Packages.xz`, `APKINDEX.tar.gz`): which source built which package. */
   indexes: string[];
   /** Only the flaws that have a fix are published: the number without one is not known. */
   fixedOnly: boolean;
@@ -20,6 +20,7 @@ export type LinuxRelease = {
 
 const UBUNTU: Record<string, string> = { '18.04': 'bionic', '20.04': 'focal', '22.04': 'jammy', '24.04': 'noble', '26.04': 'resolute' };
 const DEBIAN: Record<string, string> = { 11: 'bullseye', 12: 'bookworm', 13: 'trixie' };
+const ALPINE = ['3.18', '3.19', '3.20', '3.21', '3.22', '3.23', '3.24', '3.25'];
 
 const RELEASES = new Map<string, LinuxRelease>();
 const add = (release: LinuxRelease) => RELEASES.set(release.label, release);
@@ -41,6 +42,12 @@ for (const [number, name] of Object.entries(DEBIAN)) {
 for (const major of ['8', '9', '10']) {
   add({ label: `Red Hat Enterprise Linux ${major}`, family: 'rpm', source: 'redhat', ecosystem: major, reserved: null, indexes: [], fixedOnly: true });
   add({ label: `AlmaLinux ${major}`, family: 'rpm', source: 'almalinux', ecosystem: `AlmaLinux:${major}`, reserved: null, indexes: [], fixedOnly: true });
+}
+for (const number of ALPINE) {
+  add({
+    label: `Alpine Linux ${number}`, family: 'apk', source: 'alpine', ecosystem: `Alpine:v${number}`, reserved: null, fixedOnly: true,
+    indexes: ['main', 'community'].map((part) => `alpine/v${number}/${part}/x86_64/APKINDEX.tar.gz`),
+  });
 }
 
 /** The release a system label names, or null: its packages are not examined, and the screens say so. */

@@ -7,6 +7,7 @@ import { TechnologiesModule } from '../technologies/technologies.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { UsersModule } from '../users/users.module';
+import { ApplicationContainersService } from './application-containers.service';
 import { CveListFeedService } from './cve-list-feed.service';
 import { KadratisFeedService } from './kadratis-feed.service';
 import { LinuxAdvisoriesFeedService } from './linux-packages/linux-advisories-feed.service';
@@ -14,6 +15,7 @@ import { LinuxPackagesService } from './linux-packages/linux-packages.service';
 import { NvdFeedService } from './nvd-feed.service';
 import { VulnerabilitySignalsService } from './vulnerability-signals.service';
 import {
+  ApplicationContainersController,
   ApplicationVulnerabilitiesController,
   AssetVulnerabilitiesController,
   TechnologyVulnerabilitiesController,
@@ -36,8 +38,8 @@ import { VulnerabilitySettingsService } from './vulnerability-settings.service';
  */
 @Module({
   imports: [TypeOrmModule.forFeature([Tenant]), AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
-  controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, VulnerabilitySettingsController],
-  providers: [VulnerabilitySignalsService, CveListFeedService, KadratisFeedService, LinuxAdvisoriesFeedService, LinuxPackagesService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
+  controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, ApplicationContainersController, VulnerabilitySettingsController],
+  providers: [ApplicationContainersService, VulnerabilitySignalsService, CveListFeedService, KadratisFeedService, LinuxAdvisoriesFeedService, LinuxPackagesService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
   exports: [VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityUpdatesService],
 })
 export class VulnerabilitiesModule {}

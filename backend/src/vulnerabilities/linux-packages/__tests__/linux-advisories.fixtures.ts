@@ -1,15 +1,15 @@
-import { crc32 } from 'node:zlib';
-import { DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from '../advisory-collector';
+import { crc32, gzipSync } from 'node:zlib';
+import { ApkAdvisoryCollector, DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from '../advisory-collector';
 import { linuxReleaseOf, type LinuxRelease } from '../linux-releases';
 
 /** Records written as the distributions write theirs, for the specs of the reading and of the judgement. */
 
 export const release = (label: string): LinuxRelease => linuxReleaseOf(label)!;
 
-export type Affected = { name: string; ecosystem: string; fixed?: string | string[]; versions?: string[]; binaries?: string[]; urgency?: string };
-const osv = (affected: Affected[]) => affected.map(({ name, ecosystem, fixed, versions, binaries, urgency }) => ({
+export type Affected = { name: string; ecosystem: string; fixed?: string | string[]; from?: string; versions?: string[]; binaries?: string[]; urgency?: string };
+const osv = (affected: Affected[]) => affected.map(({ name, ecosystem, fixed, from, versions, binaries, urgency }) => ({
   package: { ecosystem, name, purl: `pkg:${name}` },
-  ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, ...[fixed ?? []].flat().map((version) => ({ fixed: version }))] }],
+  ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: from ?? '0' }, ...[fixed ?? []].flat().map((version) => ({ fixed: version }))] }],
   versions: versions ?? [],
   ecosystem_specific: { ...(urgency ? { urgency } : {}), ...(binaries ? { binaries: binaries.map((binary_name) => ({ binary_name, binary_version: '1' })) } : {}) },
 }));
@@ -35,6 +35,11 @@ export async function ubuntu(labels: string[], kernels: string[], records: Buffe
 }
 export async function rpm(labels: string[], records: Buffer[]) {
   const collector = new RpmAdvisoryCollector(labels.map(release));
+  for (const one of records) collector.read(one);
+  return collected(collector.results());
+}
+export async function apk(labels: string[], records: Buffer[]) {
+  const collector = new ApkAdvisoryCollector(labels.map(release));
   for (const one of records) collector.read(one);
   return collected(collector.results());
 }
@@ -107,3 +112,9 @@ export function tarEntry(name: string, content: Buffer | string): Buffer {
 /** `Packages`: [package, its version, `source (version)` when it is another's]. */
 export const packageList = (packages: Array<[string, string, string?]>): Buffer =>
   xz(Buffer.from(packages.map(([name, version, source]) => `Package: ${name}\n${source ? `Source: ${source}\n` : ''}Version: ${version}\n`).join('\n')));
+
+/** `APKINDEX.tar.gz`: [package, its version, its source], after the signature, which is a gzip file of its own. */
+export const apkIndex = (packages: Array<[string, string, string?]>): Buffer => Buffer.concat([
+  gzipSync(tarEntry('.SIGN.RSA.alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub', 'signature')),
+  gzipSync(Buffer.concat([tarEntry('DESCRIPTION', 'v3.20.0'), tarEntry('APKINDEX', packages.map(([name, version, source]) => `C:Q1=\nP:${name}\nV:${version}\nA:x86_64\np:so:lib${name}.so.1=1\n${source ? `o:${source}\n` : ''}`).join('\n')), Buffer.alloc(1024)])),
+]);

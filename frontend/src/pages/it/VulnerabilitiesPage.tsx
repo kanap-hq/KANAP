@@ -774,8 +774,9 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                   {[
                     line.release,
                     t(`pages.vulnerabilities.packages.outcome.${line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
-                    t('pages.vulnerabilities.packages.servers', { count: line.servers }),
-                  ].map((text) => ` · ${text}`).join('')}
+                    line.servers > 0 || !line.containers ? t('pages.vulnerabilities.packages.servers', { count: line.servers }) : null,
+                    line.containers ? t('pages.vulnerabilities.packages.containers', { count: line.containers }) : null,
+                  ].filter(Boolean).map((text) => ` · ${text}`).join('')}
                 </Box>
               </li>
             ))}
@@ -1217,8 +1218,9 @@ export default function VulnerabilitiesPage() {
   const [openUpdate, setOpenUpdate] = useState<VulnerabilityUpdate | null>(null);
   // How many technologies still wait to be looked up, when no update is listed.
   const [notSearched, setNotSearched] = useState(0);
-  // What the view leaves to another place: the vulnerabilities of Linux packages, or the servers whose packages are not examined.
+  // What the view leaves to another place: the vulnerabilities of Linux packages, or the servers and containers whose packages are not examined.
   const [aside, setAside] = useState(0);
+  const [asideContainers, setAsideContainers] = useState(0);
   const gridApiRef = useRef<any>(null);
   // The column filters taken from one view to the other: each has its own grid.
   const viewFiltersRef = useRef<Record<string, unknown> | null>(null);
@@ -1702,9 +1704,11 @@ export default function VulnerabilitiesPage() {
         columns={otherFilters.map(({ name }) => name)}
         onRemoveColumns={removeOtherFilters}
       />
-      {aside > 0 && (
+      {(aside > 0 || (updates && asideContainers > 0)) && (
         <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
-          {t(`pages.vulnerabilities.packages.${updates ? 'notExamined' : 'inUpdates'}`, { count: aside })}
+          {updates
+            ? [aside > 0 && t('pages.vulnerabilities.packages.notExamined', { count: aside }), asideContainers > 0 && t('pages.vulnerabilities.packages.containersNotExamined', { count: asideContainers })].filter(Boolean).join(' ')
+            : t('pages.vulnerabilities.packages.inUpdates', { count: aside })}
           {!updates && (
             <>
               {' · '}
@@ -1746,7 +1750,7 @@ export default function VulnerabilitiesPage() {
         onGridApiReady={onGridApiReady}
         onCellClicked={(event: any) => { if (event?.data?.id) setOpenUpdate(event.data); }}
         onListRequestChange={(next) => { requestRef.current = next; setRequest(next); }}
-        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); }}
+        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); setAsideContainers(Number(answer.containers_not_examined ?? 0)); }}
         emptyState={(
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
             {notSearched > 0

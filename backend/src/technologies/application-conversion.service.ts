@@ -72,6 +72,7 @@ export type ConversionLosses = {
   tasks: number;
   requests: number;
   business_processes: number;
+  containers: number;
   technologies: number;
 };
 
@@ -518,6 +519,7 @@ export class ApplicationConversionService {
          (SELECT count(*)::int FROM task_applications l WHERE l.tenant_id = $1 AND l.application_id = $2) AS tasks,
          (SELECT count(*)::int FROM portfolio_request_applications l WHERE l.tenant_id = $1 AND l.application_id = $2) AS requests,
          (SELECT count(*)::int FROM application_business_processes l WHERE l.tenant_id = $1 AND l.application_id = $2) AS business_processes,
+         (SELECT count(*)::int FROM application_sboms l WHERE l.tenant_id = $1 AND l.application_id = $2) AS containers,
          (SELECT count(*)::int FROM application_technologies l WHERE l.tenant_id = $1 AND l.application_id = $2) AS technologies`,
       params,
     );
@@ -551,7 +553,7 @@ export class ApplicationConversionService {
         predecessor: n('predecessor'), successors: n('successors'), data_residency: n('data_residency'),
         audience: n('audience'), links_without_url: n('links_without_url'),
         knowledge_links: n('knowledge_links'), tasks: n('tasks'), requests: n('requests'),
-        business_processes: n('business_processes'), technologies: n('technologies'),
+        business_processes: n('business_processes'), containers: n('containers'), technologies: n('technologies'),
       },
     };
   }

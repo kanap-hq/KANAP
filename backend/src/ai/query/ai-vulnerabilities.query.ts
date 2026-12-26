@@ -611,10 +611,10 @@ export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>)
     }));
 }
 
-/** What the rows leave out when servers have packages to update: their vulnerabilities are read by package. Nothing otherwise. */
+/** What the rows leave out when servers or containers have packages to update: their vulnerabilities are read by package. Nothing otherwise. */
 export async function readAiLinuxPackagesNote(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<{ linux_packages?: string }> {
   const [row] = await mg.query(`SELECT count(*)::int AS n FROM package_updates WHERE tenant_id = $1`, [tenantId]);
   return row?.n > 0
-    ? { linux_packages: `The vulnerabilities of the packages of Linux servers (${row.n} packages to update in the workspace) are not in these rows and not in this total: get_vulnerability_updates gives them.` }
+    ? { linux_packages: `The vulnerabilities of the packages of Linux servers and containers (${row.n} packages to update in the workspace) are not in these rows and not in this total: get_vulnerability_updates gives them.` }
     : {};
 }

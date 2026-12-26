@@ -190,6 +190,16 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.getByText('Fixed by Ubuntu Pro only (2)')).toBeInTheDocument();
   });
 
+  it('names the containers of a package under their application, and the source of Alpine', async () => {
+    renderPage();
+    const alpine = { ...PACKAGE, package: { ...PACKAGE.package, release: 'Alpine Linux 3.20', reasons: ['later_versions'], reserved: null }, servers: 0, containers: 2 };
+    getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, ...alpine, servers_list: [], containers_list: [{ id: 'c-1', name: 'nginx', version: '1.27', application_id: 'app-1' }, { id: 'c-2', name: 'worker', version: null, application_id: 'app-1' }] } } as any);
+    act(() => grid.props!.onCellClicked({ data: alpine }));
+    expect((await screen.findByRole('link', { name: 'Portal' })).closest('li')).toHaveTextContent('Portal · nginx:1.27, worker');
+    expect(screen.getByRole('link', { name: 'Source: Alpine security tracker, through OSV.dev (CC BY-SA 4.0)' })).toHaveAttribute('href', 'https://security.alpinelinux.org/');
+    expect(screen.getByText(/names this vulnerability for later versions only/)).toBeInTheDocument();
+  });
+
   it('says what each view leaves to another place: the packages to the updates, a server not examined to its record', async () => {
     renderPage('/it/vulnerabilities');
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
@@ -202,6 +212,8 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
     act(() => grid.props!.onListAnswer({ total: 4, servers_not_examined: 3 }));
     expect(screen.getByTestId('vulnerabilities-aside')).toHaveTextContent('The packages of 3 servers are not examined: the record of each says why.');
+    act(() => grid.props!.onListAnswer({ total: 4, servers_not_examined: 0, containers_not_examined: 1 }));
+    expect(screen.getByTestId('vulnerabilities-aside')).toHaveTextContent(/^The packages of 1 container are not examined: the record of its application says why\.$/);
   });
 
   it('shows the packages that have a vulnerability in its panel, and no empty list of technologies', async () => {
@@ -211,7 +223,9 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         packages: [
           { id: 'p-1', release: 'Ubuntu 24.04', name: 'openssl', installed_version: '3.0.13-0ubuntu3.4', target_version: '3.0.13-0ubuntu3.18', reserved_version: null, outcome: 'closed', servers: 12 },
           { id: 'p-2', release: 'Ubuntu 20.04', name: 'openssl', installed_version: '1.1.1f-1ubuntu2.24', target_version: null, reserved_version: '1.1.1f-1ubuntu2.24+esm2', outcome: 'reserved', servers: 1 },
+          { id: 'p-3', release: 'Alpine Linux 3.20', name: 'openssl', installed_version: '3.3.4-r0', target_version: '3.3.6-r0', reserved_version: null, outcome: 'closed', servers: 0, containers: 1 },
         ],
+        applications_list: [{ application_id: 'app-1', name: 'Shop', reference: 'APP-1', technology_name: 'openssl', version_label: '3.3.4-r0', server_name: null, kind: 'container', container_name: 'nginx:1.27' }],
         servers_list: [{ asset_id: 'a-1', name: 'SRV-WEB-01', reference: 'AST-1', technology_id: null, technology_name: 'openssl', version_label: '3.0.13-0ubuntu3.4', via_asset_name: null }],
       },
     } : { data: { items: [] } }) as any);
@@ -221,7 +235,9 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(items).toEqual([
       'openssl 3.0.13-0ubuntu3.4 · Ubuntu 24.04 · update to 3.0.13-0ubuntu3.18 · 12 servers',
       'openssl 1.1.1f-1ubuntu2.24 · Ubuntu 20.04 · fixed by Ubuntu Pro only, in 1.1.1f-1ubuntu2.24+esm2 · 1 server',
+      'openssl 3.3.4-r0 · Alpine Linux 3.20 · update to 3.3.6-r0 · 1 container',
     ]);
+    expect(screen.getByTestId('vulnerability-applications')).toHaveTextContent('Shop · openssl 3.3.4-r0 · nginx:1.27');
     expect(screen.queryByText('Technologies and versions')).toBeNull();
     expect(screen.getByTestId('vulnerability-servers')).toHaveTextContent('SRV-WEB-01 · openssl 3.0.13-0ubuntu3.4');
   });

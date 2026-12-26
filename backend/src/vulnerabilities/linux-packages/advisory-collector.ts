@@ -12,6 +12,8 @@ export type PackageFix = {
   fixed: string[];
   /** Fixes the main repository does not give: Ubuntu Pro, an extended stream of Red Hat. */
   reserved: string[];
+  /** Alpine: the first version the flaw was published for, when it is not every version before the fix. */
+  from?: string;
   cves: string[];
 };
 
@@ -29,17 +31,18 @@ export type PackageAdvisories = {
 
 /** The flaws of one package, by what fixes them: the same fix is held once, whatever the number of flaws. */
 class FixesByFlaw {
-  private readonly fixes = new Map<string, { fixed: string[]; reserved: string[] }>();
-  private readonly flaws = new Map<string, { fixed: string[]; reserved: string[] }>();
+  private readonly fixes = new Map<string, Omit<PackageFix, 'cves'>>();
+  private readonly flaws = new Map<string, Omit<PackageFix, 'cves'>>();
 
-  add(cve: string, fixed: string[], reserved: string[]): void {
+  add(cve: string, fixed: string[], reserved: string[], from?: string): void {
     const held = this.flaws.get(cve);
     const merged = (one: string[], two: string[]) => (two.length === 0 ? one : [...new Set([...one, ...two])].sort());
     const both = held ? { fixed: merged(held.fixed, fixed), reserved: merged(held.reserved, reserved) } : { fixed: merged([], fixed), reserved: merged([], reserved) };
-    const key = JSON.stringify([both.fixed, both.reserved]);
-    const known = this.fixes.get(key);
-    if (!known) this.fixes.set(key, both);
-    this.flaws.set(cve, known ?? both);
+    const first = held && held.from !== from ? undefined : from;
+    const key = JSON.stringify([both.fixed, both.reserved, first ?? null]);
+    let known = this.fixes.get(key);
+    if (!known) this.fixes.set(key, known = first ? { ...both, from: first } : both);
+    this.flaws.set(cve, known);
   }
 
   list(): PackageFix[] {
@@ -236,6 +239,50 @@ export class DebAdvisoryCollector {
         yield { release, source, kernel, binaries: [...entry.images].sort(), versions: [...entry.versions].sort(), fixes: entry.fixes.list() };
       }
       sources.clear();
+    }
+  }
+}
+
+/** The flaws Alpine corrected: one record each, with the version of the source that holds the fix, by release. */
+export class ApkAdvisoryCollector {
+  private readonly held = new Map<string, Map<string, FixesByFlaw>>();
+  private readonly byEcosystem = new Map<string, string>();
+  records = 0;
+
+  constructor(releases: readonly LinuxRelease[]) {
+    for (const release of releases) {
+      this.held.set(release.label, new Map());
+      this.byEcosystem.set(release.ecosystem, release.label);
+    }
+  }
+
+  read(content: Buffer): void {
+    const record = JSON.parse(content.toString('utf8')) as OsvRecord;
+    if (record.withdrawn) return;
+    const cves = cvesOf(record);
+    if (cves.length === 0) return;
+    this.records += 1;
+    for (const affected of record.affected ?? []) {
+      const label = this.byEcosystem.get(affected.package?.ecosystem ?? '');
+      const name = affected.package?.name;
+      if (!label || !name) continue;
+      const packages = this.held.get(label)!;
+      let fixes = packages.get(name);
+      if (!fixes) packages.set(name, fixes = new FixesByFlaw());
+      const starts = (affected.ranges ?? []).flatMap((range) => (range.events ?? []).map((event) => event.introduced)).filter((value): value is string => !!value);
+      const from = starts.length === 1 && starts[0] !== '0' ? starts[0] : undefined;
+      for (const cve of cves) fixes.add(cve, fixesOf(affected), [], from);
+    }
+  }
+
+  async *results(): AsyncGenerator<PackageAdvisories> {
+    const share = new EventLoopShare();
+    for (const [release, packages] of this.held) {
+      for (const [source, fixes] of packages) {
+        await share.rest();
+        yield { release, source, kernel: false, binaries: [], versions: [], fixes: fixes.list() };
+      }
+      packages.clear();
     }
   }
 }

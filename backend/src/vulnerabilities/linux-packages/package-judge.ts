@@ -21,6 +21,8 @@ export type DoubtReason =
   | 'several_fixes'
   /** The distribution never listed this version, though it is written like its own. */
   | 'version_unknown'
+  /** The flaw was published for versions after this one: an earlier branch may have it as well. */
+  | 'later_versions'
   /** The package's version is not its source's, which only the current list of the distribution gives. */
   | 'source_version'
   /** The inventory does not say which kernel runs: the newest one installed is judged. */
@@ -49,6 +51,7 @@ export type JudgedPackage =
 const KERNEL_PART: Record<LinuxRelease['family'], RegExp> = {
   deb: /^linux-(?:image|headers|modules|tools|cloud-tools|buildinfo|kbuild|objects|signatures|lib-rust)-.*\d+\.\d+/,
   rpm: /^(?:kernel(?:-|$)|(?:bpftool|perf|python3-perf|rv|rtla|libperf)$)/,
+  apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)(?:-|$)/,
 };
 /** The sources of Ubuntu and Debian that build a kernel or what goes with it. */
 const KERNEL_SOURCE = /^linux(?:$|-(?!firmware|base|atm|container|wlan|ftpd|igd|show-player|minidisc|user-chroot|apfs))/;
@@ -110,7 +113,20 @@ export class ReleaseJudge {
   }
 
   judge(installed: InstalledPackage): JudgedPackage {
+    if (this.release.family === 'apk') return this.judgeApk(installed);
     return this.release.family === 'deb' ? this.judgeDeb(installed) : this.judgeRpm(installed);
+  }
+
+  /**
+   * Alpine lists the current version of each package alone, whose name is never enough: a publisher's own
+   * repository gives `nginx` too, with a later version. Up to the current one the package is taken for
+   * Alpine's; above it, or without a build number, nothing would say that it is corrected.
+   */
+  private judgeApk({ name, version }: InstalledPackage): JudgedPackage {
+    if (KERNEL_PART.apk.test(name)) return { kind: 'kernel_part' };
+    const own = (this.sourcesOfPackage.get(name) ?? []).find(({ source }) => (this.compare(version, this.highest([...this.versionsOf(source)])) ?? 1) <= 0);
+    if (!own || !/-r\d+$/.test(version)) return { kind: 'unrecognised' };
+    return { kind: 'judged', source: own.source, version, verdict: this.verdictOf(this.bySource.get(own.source), version) };
   }
 
   private judgeDeb({ name, version }: InstalledPackage): JudgedPackage {
@@ -152,6 +168,8 @@ export class ReleaseJudge {
    * newest image is judged, and everything it says is to be confirmed. Null when no image is the distribution's.
    */
   judgeKernel(running: string | null, installed: readonly InstalledPackage[]): { name: string; source: string; version: string; verdict: PackageVerdict } | null {
+    // Alpine publishes next to nothing of its kernel: to judge it would say that it has no flaw.
+    if (this.release.family === 'apk') return null;
     const deb = this.release.family === 'deb';
     const images = installed.filter(({ name }) => (deb ? /^linux-image-(?:unsigned-)?\d/.test(name) : /^kernel(?:-rt|-64k)?-core$/.test(name)));
     const system = String(running ?? '').trim();
@@ -185,7 +203,7 @@ export class ReleaseJudge {
     if (!advisories) return nothing();
     const key = `${advisories.source}|${version}`;
     let verdict = this.verdicts.get(key);
-    if (!verdict) this.verdicts.set(key, verdict = this.release.family === 'deb' ? this.debVerdict(advisories, version) : this.rpmVerdict(advisories, version));
+    if (!verdict) this.verdicts.set(key, verdict = this.release.family === 'rpm' ? this.rpmVerdict(advisories, version) : this.sourceVerdict(advisories, version));
     return verdict;
   }
 
@@ -201,7 +219,8 @@ export class ReleaseJudge {
     return orders.every((order) => order! < 0) ? 'affected' : 'between';
   }
 
-  private debVerdict(advisories: PackageAdvisories, version: string): PackageVerdict {
+  /** The verdict where the advisories name sources: Ubuntu, Debian, Alpine. */
+  private sourceVerdict(advisories: PackageAdvisories, version: string): PackageVerdict {
     const verdict = nothing();
     const reasons = new Set<DoubtReason>();
     const targets: string[] = [];
@@ -215,13 +234,14 @@ export class ReleaseJudge {
       if (fix.fixed.length > 0) {
         const place = this.place(version, fix.fixed);
         if (kept || place === 'fixed') continue;
-        if (place === 'affected') {
+        const earlier = fix.from !== undefined && (this.compare(version, fix.from) ?? 0) < 0;
+        if (place === 'affected' && !earlier) {
           verdict.cves.push(...fix.cves);
           targets.push(this.highest(fix.fixed));
         } else {
           verdict.doubtful.push(...fix.cves);
           doubts.push(this.highest(fix.fixed));
-          reasons.add(place === 'between' ? 'several_fixes' : 'version_unknown');
+          reasons.add(earlier ? 'later_versions' : place === 'between' ? 'several_fixes' : 'version_unknown');
         }
       } else if (fix.reserved.length > 0) {
         if (kept) continue;

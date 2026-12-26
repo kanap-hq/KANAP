@@ -16,6 +16,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_spend_items",
     "application_suites",
     "application_support_contacts",
@@ -327,6 +328,16 @@
       "id": null,
       "project_id": "project",
       "tenant_id": null
+    },
+    "application_sboms": {
+      "application_id": "application",
+      "generated_at": null,
+      "name": null,
+      "operating_system": null,
+      "original_filename": null,
+      "others": null,
+      "packages": null,
+      "version": null
     },
     "application_spend_items": {
       "application_id": "application",
@@ -2556,6 +2567,33 @@
       },
       "tenant_id": {
         "kind": "id"
+      }
+    },
+    "application_sboms": {
+      "application_id": {
+        "kind": "reference",
+        "family": "application"
+      },
+      "generated_at": {
+        "kind": "date"
+      },
+      "name": {
+        "kind": "text"
+      },
+      "operating_system": {
+        "kind": "payload"
+      },
+      "original_filename": {
+        "kind": "payload"
+      },
+      "others": {
+        "kind": "json"
+      },
+      "packages": {
+        "kind": "json"
+      },
+      "version": {
+        "kind": "text"
       }
     },
     "application_spend_items": {
@@ -9637,6 +9675,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_suites",
     "application_support_contacts",
     "application_technologies",
@@ -9876,6 +9915,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_spend_items",
     "application_suites",
     "application_support_contacts",
@@ -10000,6 +10040,8 @@
     "notification_dedupe",
     "onboarding_dismissals",
     "onboarding_steps",
+    "package_update_counts",
+    "package_updates",
     "password_reset_tokens",
     "portfolio_activities",
     "portfolio_categories",

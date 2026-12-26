@@ -50,17 +50,34 @@ Changes count at once. When you add a technology or a CPE product identifier, Ka
 
 A distribution fixes its packages without changing the publisher's number: `openssl 3.0.13-0ubuntu3.18` holds fixes that OpenSSL 3.0.13 does not have. When an [inventory](inventory-import.md) lists the packages of a server, Kadratis compares each version with the distribution's own advisories. A vulnerability the installed package already fixes does not count.
 
-- **Distributions read**: Ubuntu 18.04 to 26.04 (long-term support versions), Debian 11 to 13, Red Hat Enterprise Linux and AlmaLinux 8 to 10. On another distribution, the packages are not examined and the record of the server says so.
+- **Distributions read**: Ubuntu 18.04 to 26.04 (long-term support versions), Debian 11 to 13, Red Hat Enterprise Linux and AlmaLinux 8 to 10, Alpine Linux 3.18 to 3.25. On another distribution, the packages are not examined and the record of the server or of the application says so. A distribution publishes little or nothing for a version past its end of support: few vulnerabilities on it is no good sign.
 - **What it replaces**: on a server whose packages are examined, they take the place of the vulnerabilities of its operating system and of the technologies the distribution installed. A vulnerability found both ways counts once. A server without a complete list of packages keeps the comparison described above.
 - **Kernel**: only the running kernel is examined, not the older ones still installed. When the inventory does not say which one runs, the newest one installed is examined and its vulnerabilities are **to confirm**.
 - **Ubuntu Pro**: some fixes are published for Ubuntu Pro subscribers only. They are counted apart, with the version that brings them.
-- **Without a fix**: the known vulnerabilities the distribution has not fixed are a number on the record of the server. There is nothing to install for them. Red Hat, AlmaLinux and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there.
+- **Without a fix**: the known vulnerabilities the distribution has not fixed are a number on the record of the server. There is nothing to install for them. Red Hat, AlmaLinux, Alpine and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there.
 - **Not recognised**: a package from another repository, or built on site, is not examined. The record of the server gives the number and the names.
 - **To confirm**: Kadratis does not decide when the inventory leaves a doubt, for example when Red Hat publishes the software in several modules, or fixed it for its extended support only. Hover over the number to read the reason.
 
+### Containers { #containers }
+
+The containers of an application are examined the same way, from the list of their components. In the **Operations** tab of the application, under **Vulnerabilities**, **Add a CycloneDX file** takes the file of one image or of several, in CycloneDX format (JSON). Most image scanners write it, for example:
+
+```bash
+syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
+trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
+```
+
+- **What is examined**: the packages of the Linux distribution of the image. The other components (npm, PyPI, Maven and so on) are not: their number shows on the line of the container.
+- **One line per image**: a newer file of the same image, whatever its tag, replaces the one before. Vulnerabilities that the new image fixed leave the application at once.
+- **Every day**: Kadratis keeps the list of packages and compares it with the new advisories, without another file. The file itself is not kept.
+- **Where they count**: on the application, once, even when one of its servers has the same vulnerability. In **To update**, a package names the applications whose containers have it.
+- **Limits**: 20 MB and 50,000 components per file, 200 containers per application. SPDX files and the XML format are refused.
+
+### Sources of the packages
+
 The comparison runs on your Kadratis server: it downloads what the distributions publish, and the list of your packages is sent nowhere. What Kadratis finds on packages sends no email.
 
-Sources: Ubuntu security notices, Canonical, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Debian security tracker and Red Hat security advisories, through [OSV.dev](https://osv.dev), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AlmaLinux errata, MIT license. Kadratis keeps, for each package, the versions that fix each vulnerability.
+Sources: Ubuntu security notices, Canonical, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Debian security tracker and Red Hat security advisories, through [OSV.dev](https://osv.dev), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AlmaLinux errata, MIT license. Alpine security tracker, through OSV.dev, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Kadratis keeps, for each package, the versions that fix each vulnerability.
 
 ### Exact version { #exact-version }
 
@@ -114,7 +131,7 @@ The counts per server and per application, in the lists, on the records, on the 
 - **Severity**: the NVD's, or the publisher's (CVE.org) when the NVD has not scored the vulnerability yet. **Severe** means critical or high.
 - **Out of service**: a retired server or a disabled application counts nothing. Its cell stays empty.
 
-On a Linux server whose packages are examined, the vulnerabilities of its packages count with the others, on the server, its clusters and its applications (see [Linux packages](#linux-packages)).
+On a Linux server whose packages are examined, the vulnerabilities of its packages count with the others, on the server, its clusters and its applications (see [Linux packages](#linux-packages)). The packages of a [container](#containers) count on its application.
 
 A virtual machine or a guest does not count the vulnerabilities of its host. A vulnerability of VMware ESXi counts on the ESXi hosts only. Counting through the hosts would put one vulnerability of a hypervisor on almost every server and application of a virtualised estate.
 
@@ -189,7 +206,7 @@ The line at the bottom gives the number of updates, and how many distinct vulner
 
 ### Packages of Linux servers
 
-A line can also be a package, with its distribution: `openssl (Ubuntu 24.04)`, installed in `3.0.13-0ubuntu3.4`, to update to `3.0.13-0ubuntu3.18`. It groups every server that has this version. The version to move to is the one the distribution publishes, and it closes every vulnerability counted under **Closed**. **Left open** holds the vulnerabilities fixed for Ubuntu Pro subscribers only. When a package has no other fix, the line says **Fixed by Ubuntu Pro only**. The side panel names the packages installed from that source. See [Linux packages](#linux-packages).
+A line can also be a package, with its distribution: `openssl (Ubuntu 24.04)`, installed in `3.0.13-0ubuntu3.4`, to update to `3.0.13-0ubuntu3.18`. It groups every server and container that has this version. The version to move to is the one the distribution publishes, and it closes every vulnerability counted under **Closed**. **Left open** holds the vulnerabilities fixed for Ubuntu Pro subscribers only. When a package has no other fix, the line says **Fixed by Ubuntu Pro only**. The side panel names the packages installed from that source. See [Linux packages](#linux-packages).
 
 ### How the version is chosen
 
@@ -224,7 +241,7 @@ Once a server is updated, record its new exact version. The vulnerabilities it c
 
 - **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
 - **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
-- **Servers not examined**: a line above the grid gives the number of servers whose packages are listed and not examined. The record of each one says why.
+- **Servers and containers not examined**: a line above the grid gives the number of servers and containers whose packages are listed and not examined. The record of the server or of the application says why.
 - **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many.
 
 ## Changing the state of several rows

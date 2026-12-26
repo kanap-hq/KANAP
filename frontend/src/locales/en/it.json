@@ -817,7 +817,11 @@
           "almalinux": "AlmaLinux",
           "failingAlmaLinux": "The last read of the AlmaLinux advisories failed",
           "staleAlmaLinux_one": "The AlmaLinux advisories have not been read for {{count}} day",
-          "staleAlmaLinux_other": "The AlmaLinux advisories have not been read for {{count}} days"
+          "staleAlmaLinux_other": "The AlmaLinux advisories have not been read for {{count}} days",
+          "alpine": "Alpine",
+          "failingAlpine": "The last read of the Alpine advisories failed",
+          "staleAlpine_one": "The Alpine advisories have not been read for {{count}} day",
+          "staleAlpine_other": "The Alpine advisories have not been read for {{count}} days"
         }
       },
       "reach": {
@@ -946,10 +950,15 @@
         "columns": {
           "package": "Package",
           "severe": "Crit. or high",
-          "toConfirm": "To confirm"
+          "toConfirm": "To confirm",
+          "carriers": "Servers and containers"
         },
         "servers_one": "{{count, count}} server",
         "servers_other": "{{count, count}} servers",
+        "containers_one": "{{count, count}} container",
+        "containers_other": "{{count, count}} containers",
+        "inContainers_one": "In {{count, count}} container",
+        "inContainers_other": "In {{count, count}} containers",
         "installed": "{{release}}, installed as {{packages}}",
         "outcome": {
           "closed": "update to {{version}}",
@@ -967,17 +976,41 @@
         "noneElse": "No vulnerability to review on a technology.",
         "notExamined_one": "The packages of {{count, count}} server are not examined: its record says why.",
         "notExamined_other": "The packages of {{count, count}} servers are not examined: the record of each says why.",
+        "containersNotExamined_one": "The packages of {{count, count}} container are not examined: the record of its application says why.",
+        "containersNotExamined_other": "The packages of {{count, count}} containers are not examined: the record of each application says why.",
+        "serversNotExamined_one": "The packages of {{count, count}} server are not examined: {{names}}",
+        "serversNotExamined_other": "The packages of {{count, count}} servers are not examined: {{names}}",
+        "container": {
+          "title": "Containers",
+          "hint": "A container image, from the list of its components in CycloneDX format (JSON), as Syft or Trivy export it. The packages of its Linux distribution are examined, and the other components are counted. A newer file of the same image replaces the one before. The list stays on this installation.",
+          "add": "Add a CycloneDX file",
+          "adding": "Adding…",
+          "empty": "No container yet: add the CycloneDX file of an image to examine its packages.",
+          "failed": "The file could not be saved. Try again.",
+          "remove": "Delete {{name}}",
+          "confirmRemove": "Delete the container {{name}} and what was found in it?",
+          "columns": {
+            "container": "Container",
+            "examined": "Packages",
+            "added": "Added"
+          },
+          "waiting": "Packages being examined.",
+          "others": "Not examined: {{list}}",
+          "otherKind": "other components"
+        },
         "source": {
           "ubuntu": "Source: Ubuntu security notices, Canonical (CC BY-SA 4.0)",
           "debian": "Source: Debian security tracker, through OSV.dev (CC BY 4.0)",
           "redhat": "Source: Red Hat security advisories, through OSV.dev (CC BY 4.0)",
-          "almalinux": "Source: AlmaLinux errata (MIT)"
+          "almalinux": "Source: AlmaLinux errata (MIT)",
+          "alpine": "Source: Alpine security tracker, through OSV.dev (CC BY-SA 4.0)"
         },
         "doubt": {
           "module": "The distribution publishes this software in several modules, and the inventory does not say which one is installed.",
           "extended_support": "The fix is published for Red Hat's extended support releases.",
           "epoch": "The numbering of this package changed, and the inventory does not say which one its version follows.",
           "several_fixes": "The distribution published several fixes, and the installed version is between them.",
+          "later_versions": "The distribution names this vulnerability for later versions only: whether the installed one has it is not said.",
           "version_unknown": "The distribution never listed the installed version.",
           "source_version": "The installed version does not say which source version it was built from.",
           "kernel_unknown": "The inventory does not say which kernel runs: the newest one installed is examined."
@@ -996,6 +1029,8 @@
           "unfixedKernel_other": "{{count, count}} known vulnerabilities without a fix, of which {{kernel, count}} in the kernel",
           "fixedOnly": "only fixed vulnerabilities are published by this distribution",
           "partial": "Packages not examined: the inventory lists only part of the packages of this server.",
+          "partial_container": "Packages not examined: the file lists only part of the packages of this image.",
+          "no_system": "Packages not examined: the file does not name a Linux distribution.",
           "not_examined": "Packages not examined: the advisories of {{release}} are not read in this version.",
           "not_read": "Packages not examined yet: the advisories of {{release}} are to be read.",
           "kernelNotExamined": "Kernel not examined: it is not one of the distribution's.",
@@ -2865,6 +2900,7 @@
           "tasks": "Linked tasks",
           "requests": "Linked requests",
           "business_processes": "Business processes",
+          "containers": "Containers and their packages",
           "technologies": "Technologies it depends on"
         },
         "confirm": "Convert",

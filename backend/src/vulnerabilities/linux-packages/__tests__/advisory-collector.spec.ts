@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { readPackageIndex } from '../package-index';
 import { debKernelKey, hasDebForm, isModular, linuxReleaseOf, minorStreamOf, rpmMajorOf } from '../linux-releases';
-import { debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+import { apk, debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
 
 // What is kept of the published records: the releases asked for, their fixes, what Ubuntu Pro and Red
 // Hat's extended streams reserve, the kernels in use, and nothing of a withdrawn record.
@@ -60,15 +60,28 @@ async function main() {
   }], 'the packages of the same fixes together, and what an extended stream alone has, apart');
   assert.deepEqual((await rpm(['AlmaLinux 9'], [record('ALSA-2026:1', ['CVE-2026-0020'], [{ name: 'openssl', ecosystem: 'AlmaLinux:9', fixed: '1:3.0.7-28.el9_4' }])]))[0].fixes[0].fixed, ['1:3.0.7-28.el9_4']);
 
+  // ---- Alpine
+  assert.deepEqual(await apk(['Alpine Linux 3.20'], [
+    record('ALPINE-CVE-2026-0030', ['CVE-2026-0030'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', from: '3.3.0', fixed: '3.3.6-r0' }, { name: 'openssl', ecosystem: 'Alpine:v3.21', from: '3.3.0', fixed: '3.3.6-r0' }]),
+    record('ALPINE-CVE-2026-0031', ['CVE-2026-0031'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', fixed: '3.3.6-r0' }]),
+    record('ALPINE-CVE-2026-0032', ['CVE-2026-0032'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', fixed: '3.3.6-r0' }], { withdrawn: '2026-01-01T00:00:00Z' }),
+  ]), [{
+    release: 'Alpine Linux 3.20', source: 'openssl', kernel: false, binaries: [], versions: [],
+    fixes: [{ fixed: ['3.3.6-r0'], reserved: [], from: '3.3.0', cves: ['CVE-2026-0030'] }, { fixed: ['3.3.6-r0'], reserved: [], cves: ['CVE-2026-0031'] }],
+  }]);
+
   // ---- a list of packages
   const list = 'Package: libldb2\nSource: samba (2:4.19.5+dfsg-4ubuntu9.4)\nVersion: 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4\n\nPackage: samba\nVersion: 2:4.19.5+dfsg-4ubuntu9.4+b1\n';
   assert.deepEqual(await readPackageIndex((async function* () { yield Buffer.from(list); })()), [{
     source: 'samba', versions: ['2:4.19.5+dfsg-4ubuntu9.4'], packages: ['libldb2', 'samba'], other: [['libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4', '2:4.19.5+dfsg-4ubuntu9.4']],
   }]);
+  assert.deepEqual(await readPackageIndex((async function* () { yield Buffer.from('C:Q1=\nP:libssl3\nV:3.3.6-r0\np:so:libssl.so.3=3\no:openssl\n\nP:musl\nV:1.2.5-r1\n'); })(), 'apk'), [
+    { source: 'openssl', versions: ['3.3.6-r0'], packages: ['libssl3'], other: [] }, { source: 'musl', versions: ['1.2.5-r1'], packages: ['musl'], other: [] },
+  ]);
   await assert.rejects(readPackageIndex((async function* () { yield Buffer.from('<html>'); })()), /empty/);
 
   // ---- the releases read, and the marks of their versions
-  assert.deepEqual(['Ubuntu 24.04', 'Debian 12', 'Red Hat Enterprise Linux 9', 'AlmaLinux 10'].map((label) => linuxReleaseOf(label)?.source), ['ubuntu', 'debian', 'redhat', 'almalinux']);
+  assert.deepEqual(['Ubuntu 24.04', 'Debian 12', 'Red Hat Enterprise Linux 9', 'AlmaLinux 10', 'Alpine Linux 3.20'].map((label) => linuxReleaseOf(label)?.source), ['ubuntu', 'debian', 'redhat', 'almalinux', 'alpine']);
   for (const label of ['Ubuntu 23.10', 'Debian 10', 'Rocky Linux 9', 'CentOS 7', 'SUSE Linux Enterprise Server 15 SP5', '']) assert.equal(linuxReleaseOf(label), null, `${label} is not read`);
   for (const [version, own] of [['3.0.13-0ubuntu3.4', true], ['1.2-3build1', true], ['9.0.70-2ubuntu0.1+esm1', true], ['16.4-1.pgdg24.04+1', false], ['1.26.2-1~noble', false], ['8.3.6-1+ubuntu24.04.1+deb.sury.org+1', false]] as const) {
     assert.equal(hasDebForm(version, release('Ubuntu 24.04')), own, version);

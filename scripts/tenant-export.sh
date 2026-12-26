@@ -140,6 +140,7 @@ TENANT_TABLES=(
   application_links
   application_owners
   application_projects
+  application_sboms
   application_spend_items
   application_suites
   application_support_contacts

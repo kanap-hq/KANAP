@@ -209,6 +209,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   round_input: 'round_input',
   link: 'link',
   attachment: 'attachment',
+  container: 'container',
   contact: 'contact',
   application: 'application',
   technology: 'technology',
@@ -1352,11 +1353,11 @@ function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   return [];
 }
 
-/** A sub-location: its creation and removal name it, its update reads its fields. */
-function subItemChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+/** A sub-location, a container of an application: its creation and removal name it, its update reads its fields. */
+function namedChildChanges(kind: 'sub_item' | 'container', row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const name = labelOf(row, ['name']);
-  if (row.action === 'create') return [{ field: 'sub_item', event: 'added', after: name }];
-  if (row.action === 'delete') return [{ field: 'sub_item', event: 'removed', before: name }];
+  if (row.action === 'create') return [{ field: kind, event: 'added', after: name }];
+  if (row.action === 'delete') return [{ field: kind, event: 'removed', before: name }];
   return genericChanges(row, ctx, { label: row.table_name });
 }
 
@@ -2620,7 +2621,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
     case 'value':
       return valueChanges(row, ctx);
     case 'sub_item':
-      return subItemChanges(row, ctx);
+    case 'container':
+      return namedChildChanges(kind, row, ctx);
     case 'person':
       return personChanges(row, ctx);
     case 'leg':
@@ -2831,6 +2833,7 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       return null;
     }
     case 'sub_item':
+    case 'container':
       // The event line of a creation or removal carries the name; an update names it in its title.
       return row.action === 'create' || row.action === 'delete' ? null : labelOf(row, ['name']);
     case 'leg': {

@@ -98,6 +98,8 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
     'Not a reference: the CVE number published by the Kadratis advisories feed, key of the platform cache with the product.',
   'package_updates.asset_ids':
     'The servers with this package (uuid[]), written whole by every judgement of the packages; the readers join the assets, so one that is gone counts for nothing.',
+  'package_updates.sbom_ids':
+    'The containers with this package (uuid[] of application_sboms), written whole by every judgement of the packages; the readers join the containers, so one that is gone counts for nothing.',
   'package_update_counts.update_ids':
     'Lines of package_updates (uuid[]), written again with them by the judgement of the packages, in the same transaction.',
   'asset_external_links.packaged_link_ids':

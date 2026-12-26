@@ -1,8 +1,9 @@
 import * as assert from 'node:assert/strict';
-import { compareDebVersions, compareRpmVersions, parseDebVersion, parseRpmVersion, rpmvercmp } from '../package-version-order';
+import { compareApkVersions, compareDebVersions, compareRpmVersions, parseDebVersion, parseRpmVersion, rpmvercmp } from '../package-version-order';
 
-// The order of two versions of a package. The cases of the first two lists are the publishers' own:
-// dpkg's `scripts/t/Dpkg_Version.t` (1.23.12) and rpm's `tests/rpmvercmp.at`, one "left right expected" per line.
+// The order of two versions of a package. The cases of the first lists are the publishers' own: dpkg's
+// `scripts/t/Dpkg_Version.t` (1.23.12) and rpm's `tests/rpmvercmp.at`, one "left right expected" per line,
+// and one pair of each form of apk's `test/unit/version.data`, as it writes them.
 
 const DPKG_CASES = `
 1.0-1 2.0-2 -1
@@ -144,6 +145,120 @@ _ + 0
 1.0^git1~pre 1.0^git1 -1
 `;
 
+const APK_CASES = `
+2.34 > 0.1.0_alpha
+0.1.3_alpha > 0.1.0_alpha
+0.1.0_alpha2 > 0.1.0_alpha
+0.1.0_alpha < 2.2.39-r1
+1.0.4-r3 < 1.0.4-r4
+1.6 > 1.0.2
+1.0.2 > 0.7-r1
+0.7-r1 < 1.0.0
+1.2.1 > 1.2
+1.2 < 1.3_alpha
+0.8_beta1 < 0.8_beta2
+4.8-r1 > 3.10.18-r1
+2.3.0b-r1 < 2.3.0b-r2
+0.13_beta5 > 0.9.12
+0.9.13 > 0.9.12
+0.6 < 2.1.13-r3
+2.1.13-r3 < 2.1.15-r2
+2.1.15-r3 > 1.2.11
+1.2.13 < 1.2.14-r1
+1.2.1 > 0.7-r1
+0.7-r1 < 2.4.32
+2.4.32 < 2.8-r4
+2.8-r4 > 0.9.6
+006 > 1.0.0
+0.9-r1 > 0.8-r1
+0.8-r1 < 1.0.6-r3
+1.2.2.1 < 1.4.1-r1
+1.2.2 < 1.3
+20050718-r1 < 20050718-r2
+3.9.8-r5 > 2.01.01_alpha10
+0.94 < 1.0
+0.99.3.20040818 > 0.7
+0.7 < 1.21-r1
+1.21-r1 > 0.13
+5.94-r1 < 6.4
+1.3.4-r3 < 2.2
+4.2.52_p2-r1 < 4.2.52_p4-r2
+2.8.7-r1 > 1.0.5
+8 < 9
+9 > 2.18.3-r10
+1.05-r18 < 1.05-r19
+2.38 < 20050405
+20050405 > 1.8
+3.6.8-r2 > 1.39
+1.0.0 < 10-r1
+10-r1 > 4
+1.0.0 = 1.0.0
+2.1.10-r2 > 0.7.18-r2
+4.1.4 > 1.2.10-r5
+2.5.1-r8 < 2.5.1a-r1
+2.5.1a-r1 > 1.19.2-r1
+1.2.10 < 20040923-r2
+2.0.0_rc3-r1 > 1.5
+20020207-r2 > 1.31-r2
+2.6.15.20060110 < 2.6.16.20060323
+3.9_pre20060124 > 0.01
+6b-r7 > 1.12-r7
+0.10.0 < 0.10.1_rc1
+2.0.2 > 1.1a
+1.0-r1 > 0.15.1b
+1.06-r2 > 0.15.1b-r2
+0.15.1b-r2 > 0.15.1b
+1.1.2.1-r1 > 0.0.31
+22.7 > 2.1_pre20
+2.1_pre26 > 0.2.3-r2
+2.10.1 > 02.08.01b
+02.08.01b < 4.77
+2.02-r1 > 1.5.0-r1
+20030215 > 3.80-r4
+3.81 > 1.6d
+1.6d > 1.2.07.8
+1.2.07.8 < 1.2.12.04
+1.2.12.05 < 1.3.3
+20061003 > 0.1_pre20060810
+0.1_pre20060817 < 1.0.3
+0.59s-r11 < 0.65
+0.26.1-r1 < 5.2.1.2-r1
+0.20070118 < 0.20070207_rc1
+0.20070207_rc1 < 1.0
+3.7_p1 > 1.3
+0.10.1 < 4.3_p2-r1
+4.3_p2-r1 < 4.3_p2-r5
+013 < 014-r1
+5b-r9 > 2.2.10
+2.04 < 2.4.3-r1
+1.7b < 1.8.4-r3
+1.4.9-r2 < 2.9.11_pre20051101-r2
+2.9.11_pre20051101-r2 < 2.9.11_pre20051101-r3
+2.9.11_pre20051101-r3 > 2.9.11_pre20051101
+2.9.11_pre20051101 < 2.9.11_pre20061021-r1
+2.6.1.2 < 2.6.1.3-r1
+2.6.1.3-r1 > 2.6.1.3
+1.6.8_p9-r2 > 1.3.0-r1
+0.40-r1 < 2.25b-r5
+2.25b-r5 < 2.25b-r6
+2.25b-r6 > 1.0.4
+1.0.5 < 1.4_p12-r2
+1.4_p12-r5 > 1.1
+0.9.28.1 < 087-r1
+104-r11 > 104-r9
+1.2.5_rc2 > 0.1
+1.1.1-r3 > 0.3.4_pre20061029
+0.3.4_pre20061029 < 0.4.0
+28 > 0.99.4
+1.2.9.1 < 2.31-r1
+1.3_pre1-r1 < 1.3.2
+0.1.0_alpha_pre2 < 0.1.0_alpha
+6.0_pre1 < 6.0
+6.1_pre1 < 6.1
+18446744073709551615 > 1
+`;
+const APK_REFUSED = ['0.1bc', '0.1bc1', '0.1a1', '0.1a.1', '0.1_pre2~', '0.1_pre2~1234xbcd', '0.1_pre2~1234abcd_pre1', '0.1_pre2-r1~1234xbcd', '0.1_foobar', '0.1_foobar1', '0.1-pre1.1', '0.1-r', '0.1-r2_pre1', '0.1-r2_p3_pre1', '0.1-r2-r3', '0.1-r2.1', '.1', 'a', '_pre1', '-r1', '0.1_', '0.1_-r0', '0.1__alpha', '0.1_1_alpha', '18446744073709551616', '1.18446744073709551617'];
+
 const cases = (text: string) => text.trim().split('\n').map((line) => line.split(' '));
 
 for (const [left, right, expected] of cases(DPKG_CASES)) {
@@ -162,7 +277,16 @@ for (const refused of ['', '  ', '0:', ':1.0', '1.0-', '0:0 0-1', '-1:0-1', '999
   assert.equal(compareDebVersions(refused, '1.0-1'), null);
 }
 
+for (const [left, sign, right] of cases(APK_CASES)) {
+  const expected = { '<': -1, '>': 1, '=': 0 }[sign]!;
+  assert.equal(compareApkVersions(left, right), expected, `apk: ${left} ${sign} ${right}`);
+  assert.equal(compareApkVersions(right, left), 0 - expected, `apk: ${right} and ${left}`);
+}
+for (const refused of APK_REFUSED) assert.equal(compareApkVersions(refused, '1.0-r0'), null, `"${refused}" is no apk version`);
+
 // The versions the distributions publish.
+assert.equal(compareApkVersions('3.3.2-r0', '3.3.2-r1'), -1);
+assert.equal(compareApkVersions('1.36.1-r29', '1.36.1-r9'), 1);
 assert.equal(compareDebVersions('3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18'), -1);
 assert.equal(compareDebVersions('1:9.6p1-3ubuntu13.5', '9.9p1-1'), 1, 'the epoch decides first');
 assert.equal(compareDebVersions('1.2.3-1+b2', '1.2.3-1'), 1);
