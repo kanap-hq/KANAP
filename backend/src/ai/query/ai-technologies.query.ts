@@ -6,6 +6,7 @@ import { gridTextClause } from '../../technologies/technologies.service';
 import { catalogEntryName, catalogKeysNameContaining } from '../../technologies/catalog/technology-catalog.service';
 import { versionInUseSql, versionSupportSql } from '../../technologies/reports/version-support';
 import { countingRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
+import { withoutIdentifierSql } from '../../vulnerabilities/vulnerability-search-state';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
@@ -202,6 +203,7 @@ const SET_COLUMNS: Record<string, { ci: boolean }> = {
   lifecycle: { ci: false },
   admin_zone: { ci: false },
   support_status: { ci: false },
+  has_identifier: { ci: false },
 };
 const TEXT_COLUMNS = new Set(['name']);
 const NUMBER_COLUMNS = new Set(['server_count', 'application_count', 'open_vulnerabilities']);
@@ -417,7 +419,8 @@ export async function listAiTechnologies(
               ${technologySupportStatusSql('t')} AS support_status,
               ${technologyEndOfStandardSupportSql('t')} AS end_of_standard_support,
               ${technologyEndOfSupportSql('t')} AS end_of_support,
-              ${technologyOpenVulnerabilitiesSql('t')} AS open_vulnerabilities
+              ${technologyOpenVulnerabilitiesSql('t')} AS open_vulnerabilities,
+              CASE WHEN ${withoutIdentifierSql('t')} THEN 'false' ELSE 'true' END AS has_identifier
               ${opts.idsOnly ? '' : `, ${technologyVersionsInUseSql('t', 'tsf.version_servers')} AS versions_in_use`}
          FROM technologies t
          ${technologyServerFiguresJoin('t')}

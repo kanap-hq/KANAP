@@ -989,3 +989,14 @@ describe('history of an asset', () => {
     expect(lineDe({ kind: 'support' }, 'support_expiry')).toBe('Ablauf des Supports');
   });
 });
+
+describe('a link moved to another version', () => {
+  it('reads under the name at the other end of the link', () => {
+    expect(historyLines(item({ kind: 'asset' }, [
+      { field: 'link_version', dimension: 'ubuntu-01', before: '22.04', after: '22.04 LTS' },
+    ]), context)).toEqual([{ label: 'ubuntu-01', before: '22.04', after: '22.04 LTS' }]);
+    expect(historyLines(item({ kind: 'application' }, [
+      { field: 'link_version', dimension: { hidden: true, kind: 'application' }, before: '8', after: '8.0' },
+    ]), context)).toEqual([{ label: 'an application', before: '8', after: '8.0' }]);
+  });
+});

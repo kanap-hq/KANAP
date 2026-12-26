@@ -225,6 +225,10 @@
       "empty": "Todavía no hay activos."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Sin identificador",
+        "some": "Con identificador"
+      },
       "title": "Tecnologías",
       "newTechnology": "Nueva tecnología",
       "empty": "Todavía no hay tecnologías.",
@@ -596,9 +600,15 @@
         "noLongerMatches": "Ya no coincide",
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
-        "notInstalledList_one": "No instalada: {{versions}}",
-        "notInstalledList_other": "No instaladas: {{versions}}",
-        "notInstalledHint": "Solo se buscan vulnerabilidades de las versiones instaladas en un servidor o declaradas por una aplicación.",
+        "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
+        "noIdentifier": "No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.",
+        "addIdentifier": "Añadir uno",
+        "cveOrgNotRead": "La lista de CVE.org aún no se ha leído.",
+        "retired": "Tecnología retirada: no se buscan vulnerabilidades.",
+        "unusedVersions": "Versiones sin uso",
+        "unusedVersionsHint": "Vulnerabilidades publicadas de las versiones que ningún servidor ni aplicación usa. No generan ninguna alerta.",
+        "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
+        "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
           "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
           "total": "Total"
@@ -2622,6 +2632,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "En {{from}}: {{links}}. El catálogo tiene {{to}}.",
+        "servers_one": "{{count}} servidor",
+        "servers_other": "{{count}} servidores",
+        "applications_one": "{{count}} aplicación",
+        "applications_other": "{{count}} aplicaciones",
+        "hidden": "Las aplicaciones que usted no puede leer se quedan en {{from}}.",
+        "move": "Mover a {{to}}"
+      },
+      "suggestion": {
+        "line": "Esta tecnología se parece a {{name}} ({{editor}}) en el catálogo.",
+        "attach": "Vincular",
+        "hint": "Añade sus identificadores, versiones y fechas de soporte. El nombre queda tal como usted lo escribió."
+      },
       "loading": "Cargando la tecnología…",
       "notFound": "Tecnología no encontrada.",
       "untitled": "Tecnología sin nombre",

@@ -225,6 +225,10 @@
       "empty": "Aucun actif pour l'instant."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Sans identifiant",
+        "some": "Avec un identifiant"
+      },
       "title": "Technologies",
       "newTechnology": "Nouvelle technologie",
       "empty": "Aucune technologie pour l'instant.",
@@ -596,9 +600,15 @@
         "noLongerMatches": "Ne correspond plus",
         "see": "Voir",
         "seeAll": "Tout voir dans la page Vulnérabilités",
-        "notInstalledList_one": "Non installée : {{versions}}",
-        "notInstalledList_other": "Non installées : {{versions}}",
-        "notInstalledHint": "Les vulnérabilités ne sont recherchées que pour les versions installées sur un serveur ou déclarées par une application.",
+        "unused": "Aucun serveur ni aucune application n'utilise encore cette technologie.",
+        "noIdentifier": "Aucune vulnérabilité ne peut être recherchée : cette technologie n'a pas d'identifiant.",
+        "addIdentifier": "En ajouter un",
+        "cveOrgNotRead": "La liste de CVE.org n'a pas encore été lue.",
+        "retired": "Technologie retirée : les vulnérabilités ne sont pas recherchées.",
+        "unusedVersions": "Versions non utilisées",
+        "unusedVersionsHint": "Vulnérabilités publiées des versions qu'aucun serveur ni aucune application n'utilise. Elles ne déclenchent aucune alerte.",
+        "publishedLoading": "Lecture des vulnérabilités publiées…",
+        "publishedFailed": "Les vulnérabilités publiées n'ont pas pu être chargées.",
         "columns": {
           "openHint": "{{severity}} : CVE encore à traiter. Le total compte tous les états.",
           "total": "Total"
@@ -2622,6 +2632,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "Sur {{from}} : {{links}}. Le catalogue propose {{to}}.",
+        "servers_one": "{{count}} serveur",
+        "servers_other": "{{count}} serveurs",
+        "applications_one": "{{count}} application",
+        "applications_other": "{{count}} applications",
+        "hidden": "Les applications que vous ne pouvez pas lire restent sur {{from}}.",
+        "move": "Déplacer vers {{to}}"
+      },
+      "suggestion": {
+        "line": "Cette technologie ressemble à {{name}} ({{editor}}) dans le catalogue.",
+        "attach": "Rattacher",
+        "hint": "Ajoute ses identifiants, ses versions et ses dates de support. Le nom reste celui que vous avez saisi."
+      },
       "loading": "Chargement de la technologie…",
       "notFound": "Technologie introuvable.",
       "untitled": "Technologie sans nom",

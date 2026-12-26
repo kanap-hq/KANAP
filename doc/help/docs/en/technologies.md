@@ -31,7 +31,7 @@ One technology covers a product as a whole. "SQL Server" stands for every SQL Se
 
 Navigate to **IT Landscape > Technologies** and click **New technology**.
 
-The window opens on the **Catalog**: a list of common products with a short description, their publisher, family and hosting type. Search it by name or publisher, then click an entry. Kadratis creates the technology at once with its publisher, family, hosting type, CPE product identifiers, CVE.org names, its versions with their end of support dates, and the short description in your language, then opens it. An entry stays offered when a technology of the same name was typed by hand. Adding it completes that technology, and the entry says so (Completes TEC-10). A search that matches a catalog entry you already adopted lists it under **Already in your technologies**, with the reference of your technology, and a click opens that technology; while the search is empty, that section stays hidden.
+The window opens on the **Catalog**: a list of common products with a short description, their publisher, family and hosting type. Search it by name or publisher, then click an entry. Kadratis creates the technology at once with its publisher, family, hosting type, CPE product identifiers, CVE.org names, its versions with their end of support dates, and the short description in your language, then opens it. An entry stays offered when a technology of the same name was typed by hand. Adding it completes that technology, and the entry says so (Completes TEC-10). For one typed under another name, see [Versions from the catalog](#versions-from-the-catalog). A search that matches a catalog entry you already adopted lists it under **Already in your technologies**, with the reference of your technology, and a click opens that technology; while the search is empty, that section stays hidden.
 
 A technology adopted from the catalog stays up to date: when the publisher releases a new version or changes a date, Kadratis adds the version and moves the date (see [Versions from the catalog](#versions-from-the-catalog)).
 
@@ -70,7 +70,7 @@ The catalog's operating systems come with CPE product identifiers, and Kadratis 
 
 Linux distributions publish their vulnerabilities per package. Kadratis tracks the support of each version and matches the vulnerabilities that the publisher assigns to the version. It does not know which packages a server has installed, or at which level. For the Linux distributions of the catalog, the versions table links to the distributor's security tracker, where you can check each package. See [Versions from the catalog](#versions-from-the-catalog).
 
-Operating systems are excluded from vulnerability alerts by default. Kadratis does not know the patch level of a server, so an operating system would raise a very large number of vulnerabilities, most of them already patched. This applies to a technology of the **Operating system** family and to an operating system adopted from the catalog, whatever its family. An existing technology that you adopt from the catalog as an operating system becomes excluded too. You can include it again: see [Vulnerability alerts](#vulnerability-alerts).
+Operating systems are excluded from vulnerability alerts by default. Kadratis does not know the patch level of a server, so an operating system would raise a very large number of vulnerabilities, most of them already patched. This applies to a technology of the **Operating system** family and to an operating system adopted from the catalog, whatever its family. An existing technology that you complete from the catalog as an operating system becomes excluded too. You can include it again: see [Vulnerability alerts](#vulnerability-alerts).
 
 Installations upgraded from an earlier version keep their data: the operating systems the servers used, and the entries added to the former operating systems list of the settings, became technologies with their versions and dates.
 
@@ -91,13 +91,13 @@ Each row is one technology. Click a row to open it.
 | **Servers** | Assets in service it is installed on. Clusters are not counted, nor the virtual machines of a host that carries it. The **Servers** badge of the record and the [End of support](end-of-support.md) report give the same number |
 | **Applications** | Applications that declare it or are hosted on a server that carries it |
 | **Next end of support** | The nearest end of support to come among the versions in use: the standard one, or the extended one when the standard ends have passed. Hover the date to see which. Shown in orange when it falls within the next 12 months. When a version in use has no support left, the date its support ended shows instead, in red: hover it to see the version and the next end to come |
-| **Vulnerabilities to review** | The known vulnerabilities still to review on the versions in use that are in the alerts. Shown in orange with the count of critical or high ones (`3 · 1 critical or high`). Click it to open the [Vulnerabilities](vulnerabilities.md) page on this technology. Present when vulnerabilities are followed |
+| **Vulnerabilities to review** | The known vulnerabilities still to review on the versions in use that are in the alerts. Shown in orange with the count of critical or high ones (`3 · 1 critical or high`). Click it to open the [Vulnerabilities](vulnerabilities.md) page on this technology. **No identifier** shows instead when the technology has neither a CPE identifier nor a CVE.org name: Kadratis looks nothing up for it. Present when vulnerabilities are followed |
 
 **Additional columns** (through the column chooser): **Lifecycle**, **Versions in use**, **IT owner**.
 
 When vulnerabilities are followed, the **Publisher** column also opens the Vulnerabilities page on that publisher's products. See [Vulnerabilities](vulnerabilities.md) for when they are followed.
 
-**Filtering**: **Family**, **Publisher** and **Lifecycle** offer checkbox filters. The search box matches the name, the publisher and the reference.
+**Filtering**: **Family**, **Publisher** and **Lifecycle** offer checkbox filters. When vulnerabilities are followed, the filter of their column keeps the technologies with **No identifier** or **With an identifier**. The search box matches the name, the publisher and the reference.
 
 **Actions**:
 
@@ -184,6 +184,11 @@ For some products, the catalog has no support dates, because the publisher gives
 A Linux distribution from the catalog shows a line under the table: "This distributor publishes vulnerabilities per package". The line links to the distributor's security tracker, for example the Debian security tracker or Red Hat security updates. There you can see which packages a vulnerability affects and which updates fix it. See [Operating systems](#operating-systems).
 
 The check adds the new versions, CPE product identifiers and CVE.org names of the product, and updates the end of support dates, identifiers and names the catalog changed. It never overwrites a value you changed, and never brings back a version, an identifier or a name you deleted. A version you typed before the catalog knew it is attached to the catalog when the labels match, and its empty dates are filled.
+
+Two lines of the **Overview** tab connect what you typed by hand to the catalog. They show with the Member level on infrastructure:
+
+- **A technology that looks like a catalog entry**: above the versions, for example "This looks like VMware vSphere (Broadcom) in the catalog." **Attach** adds the identifiers and the versions it lacks, with their dates, and the publisher and the description when they are empty. The technology keeps its name, family, hosting type and links. When several entries could fit, no line shows.
+- **Links on a typed version that the catalog has under a close label**: under the versions, for example "On 22.04: 3 servers. The catalog has 22.04 LTS." **Move to 22.04 LTS** moves them with their notes. A server or an application already linked to the catalog version keeps that link, and the one on the typed version is removed. The link kept takes over the notes when it has none, and the operating system mark. The typed version stays in the table, and the applications you cannot read stay on it. The history shows the move.
 
 #### Vulnerability identifiers
 
@@ -274,7 +279,7 @@ Below them, when vulnerabilities are followed, the **Vulnerabilities** section s
 
 #### Vulnerabilities
 
-A summary of the vulnerabilities, one line per installed version of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities, every state.
+A summary of the vulnerabilities, one line per version in use of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities, every state.
 
 | Column | What it shows |
 |---|---|
@@ -285,11 +290,20 @@ A summary of the vulnerabilities, one line per installed version of the technolo
 
 **See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the version: on its vulnerabilities to review when it has some, on every state otherwise. **See everything on the Vulnerabilities page**, under the table, opens the page on the whole technology, every state.
 
-The versions that no server and no application uses get no line. They are named together under the table, for example "Not installed: 2016, 2017". Kadratis only looks for vulnerabilities of versions installed on a server or declared by an application.
+The versions that no server and no application uses come last, under **Versions nothing uses**, with their published vulnerabilities by severity. They are there for information: they raise no alert, have no state to review and count nowhere, including next to the title.
 
 When the technology or some of its versions are out of the alerts, a line at the top of the section says so: **Excluded from alerts**, **Excluded from alerts, except 2 versions** or **3 versions excluded from alerts**. With the Member level on infrastructure, **Change** next to it opens the versions table of the Overview tab, where the switches are. See [Vulnerability alerts](#vulnerability-alerts).
 
-Kadratis matches the technology again as soon as its identifiers, CVE.org names, versions, servers or applications change. After a new CPE product identifier, the section says "Searching for vulnerabilities…" while Kadratis reads that product from the NVD. When that read cannot be completed, the section says so. **Refresh** (`infrastructure:member`) runs the comparison by hand.
+Kadratis matches the technology again as soon as its identifiers, CVE.org names, versions, servers or applications change. **Refresh** (`infrastructure:member`) runs the comparison by hand.
+
+"No known vulnerability concerns this technology." shows only after a search that succeeded. Otherwise, the section says what is missing:
+
+- "No vulnerability can be looked up: this technology has no identifier." With the Member level on infrastructure, **Add one** opens the [identifiers](#vulnerability-identifiers).
+- "Searching for vulnerabilities…": Kadratis is reading a new CPE product identifier from the NVD.
+- "The search for vulnerabilities could not be completed."
+- "The CVE.org feed has not been read yet."
+- "No server or application uses this technology yet."
+- "Retired technology: vulnerabilities are not looked up."
 
 ### Relations
 
@@ -398,12 +412,14 @@ A record created as an application may really be a technology, for example a dat
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the technologies with the same rights as this page, including the files attached to one (name, type, size and the date it was added). Ask, for example: "Who is responsible for TEC-3?", "Which web links does PostgreSQL have?", "Which files are attached to TEC-3?", "Are vulnerability alerts on for TEC-3?" or "Which technologies are out of support?"
+[Kad](ai-assistant.md) reads the technologies with the same rights as this page, including the files attached to one (name, type, size and the date it was added). Ask, for example: "Who is responsible for TEC-3?", "Which web links does PostgreSQL have?", "Which files are attached to TEC-3?", "Are vulnerability alerts on for TEC-3?" or "Which technologies are out of support?" It also reads the two proposals of [Versions from the catalog](#versions-from-the-catalog) and, when vulnerabilities are followed, what was searched for a technology and the published vulnerabilities of the versions nothing uses.
 
 With the Member level on infrastructure, Kad also writes, and every change comes as a preview that you approve:
 
-- Adopt a catalog entry, complete a technology of the same name typed by hand, or create a technology the catalog does not know. When only CVE.org knows the product, Kad finds its published name and creates the technology with it, so its vulnerabilities are followed at once. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it.
+- Adopt a catalog entry, complete a technology of the same name typed by hand, attach one to the entry its page proposes, or create a technology the catalog does not know. When only CVE.org knows the product, Kad finds its published name and creates the technology with it, so its vulnerabilities are followed at once. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it.
 - Change the fields of the technology.
+- Link it to servers and applications, or remove these links. An operating system is recorded on the server's page.
+- Move the links of a typed version to the catalog version, as the **Move to** button of this page does, for an operating system too. The preview names both versions and counts the servers and applications. A move cannot be undone.
 - Add versions and change their labels, dates and notes.
 - Add or remove IT owners, business owners and support contacts.
 - Add, change or remove web links.

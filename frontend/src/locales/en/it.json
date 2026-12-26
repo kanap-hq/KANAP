@@ -225,6 +225,10 @@
       "empty": "No assets yet."
     },
     "technologies": {
+      "identifiers": {
+        "none": "No identifier",
+        "some": "With an identifier"
+      },
       "title": "Technologies",
       "newTechnology": "New technology",
       "empty": "No technologies yet.",
@@ -596,9 +600,15 @@
         "noLongerMatches": "No longer matches",
         "see": "See",
         "seeAll": "See everything on the Vulnerabilities page",
-        "notInstalledList_one": "Not installed: {{versions}}",
-        "notInstalledList_other": "Not installed: {{versions}}",
-        "notInstalledHint": "Vulnerabilities are only looked up for versions installed on a server or declared by an application.",
+        "unused": "No server or application uses this technology yet.",
+        "noIdentifier": "No vulnerability can be looked up: this technology has no identifier.",
+        "addIdentifier": "Add one",
+        "cveOrgNotRead": "The CVE.org feed has not been read yet.",
+        "retired": "Retired technology: vulnerabilities are not looked up.",
+        "unusedVersions": "Versions nothing uses",
+        "unusedVersionsHint": "Published vulnerabilities of the versions no server or application uses. They raise no alert.",
+        "publishedLoading": "Reading published vulnerabilities…",
+        "publishedFailed": "Published vulnerabilities could not be loaded.",
         "columns": {
           "openHint": "{{severity}}: CVE still to review. Total counts every state.",
           "total": "Total"
@@ -2622,6 +2632,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "On {{from}}: {{links}}. The catalog has {{to}}.",
+        "servers_one": "{{count}} server",
+        "servers_other": "{{count}} servers",
+        "applications_one": "{{count}} application",
+        "applications_other": "{{count}} applications",
+        "hidden": "Applications you cannot read stay on {{from}}.",
+        "move": "Move to {{to}}"
+      },
+      "suggestion": {
+        "line": "This looks like {{name}} ({{editor}}) in the catalog.",
+        "attach": "Attach",
+        "hint": "Adds its identifiers, versions and support dates. The name stays as you wrote it."
+      },
       "loading": "Loading technology…",
       "notFound": "Technology not found.",
       "untitled": "Untitled technology",

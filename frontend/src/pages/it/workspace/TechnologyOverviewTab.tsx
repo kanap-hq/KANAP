@@ -42,6 +42,8 @@ import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
+import TechnologyVersionMoves from './TechnologyVersionMoves';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
@@ -1030,6 +1032,12 @@ function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveN
     t('workspace.technology.identifiers.cpeCount', { count: cpeCount }),
     ...(cveNamesShown ? [t('workspace.technology.identifiers.cveNameCount', { count: cveNameCount })] : []),
   ].join(' · ');
+  // A link from the Compliance tab ("Add one") lands here.
+  React.useEffect(() => {
+    if (window.location.hash !== `#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`) return;
+    document.getElementById(TECHNOLOGY_IDENTIFIERS_ANCHOR)?.scrollIntoView({ block: 'start' });
+  }, []);
+
   return (
     <Box id={TECHNOLOGY_IDENTIFIERS_ANCHOR} sx={{ scrollMarginTop: 16 }}>
       <Typography component="h2" sx={{ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>
@@ -1126,12 +1134,23 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
           placeholder={t('workspace.technology.placeholders.description')}
         />
       </Box>
+      {canManage && !technology.catalog_key && technology.lifecycle !== 'retired' && (
+        <TechnologyCatalogSuggestion technology={technology} onAttached={onVersionsChanged} onError={onError} />
+      )}
       <VersionsTable
         technology={technology}
         canManage={canManage}
         onChanged={onVersionsChanged}
         onError={onError}
       />
+      {canManage && technology.versions.some((version) => version.catalog_key) && technology.versions.some((version) => !version.catalog_key) && (
+        <TechnologyVersionMoves
+          technologyId={technology.id}
+          versionKey={technology.versions.map((version) => `${version.id}:${version.label}`).join('|')}
+          onMoved={onVersionsChanged}
+          onError={onError}
+        />
+      )}
       <VulnerabilityIdentifiers
         open={identifiersOpen}
         onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}

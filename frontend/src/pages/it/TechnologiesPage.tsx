@@ -46,14 +46,21 @@ export type TechnologyRow = {
   /** CVE still to review, and those critical or high (null while the vulnerability feed is off). */
   vulnerabilities_to_review?: number | null;
   vulnerabilities_severe?: number | null;
+  cpe_products?: string[];
+  cve_names?: unknown[];
 };
 
 /**
  * The CVE still to review of a technology, the critical or high ones in orange: a link to the
- * Vulnerabilities page filtered on the technology.
+ * Vulnerabilities page filtered on the technology. Without any identifier nothing was looked up:
+ * the cell says so instead of staying blank.
  */
 function VulnerabilitiesCell({ data }: ICellRendererParams<TechnologyRow, any>) {
+  const { t } = useTranslation(['it']);
   if (!data) return null;
+  if (!data.vulnerabilities_to_review && data.cpe_products?.length === 0 && data.cve_names?.length === 0) {
+    return <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('pages.technologies.identifiers.none')}</Box>;
+  }
   return (
     <VulnerabilityCountCell
       count={data.vulnerabilities_to_review}
@@ -201,6 +208,11 @@ export default function TechnologiesPage() {
   const hostingTypeValues = useCallback(async () => (byField.hostingType || [])
     .map((option) => ({ value: option.code, label: labelFor('hostingType', option.code) })), [byField.hostingType, labelFor]);
 
+  const identifierValues = useCallback(async () => [
+    { value: 'none', label: t('pages.technologies.identifiers.none') },
+    { value: 'some', label: t('pages.technologies.identifiers.some') },
+  ], [t]);
+
   const columns: EnhancedColDef<TechnologyRow>[] = useMemo(() => [
     {
       headerName: t('pages.technologies.columns.reference'),
@@ -276,9 +288,20 @@ export default function TechnologiesPage() {
     },
     { headerName: t('pages.technologies.columns.nextSupportEndShort'), field: 'next_support_end', width: 130, headerTooltip: t('pages.technologies.columns.nextSupportEnd'), sortable: false, filter: false, cellRenderer: SupportEndCell },
     ...(vulnerabilityFeed
-      ? [{ headerName: t('pages.technologies.columns.vulnerabilitiesShort'), field: 'vulnerabilities_to_review' as const, width: 140, headerTooltip: t('pages.technologies.columns.vulnerabilities'), sortable: false, filter: false, cellRenderer: VulnerabilitiesCell }]
+      // The filter is on whether anything can be looked up at all ("No identifier").
+      ? [{
+        headerName: t('pages.technologies.columns.vulnerabilitiesShort'),
+        field: 'vulnerabilities_to_review' as const,
+        width: 140,
+        headerTooltip: t('pages.technologies.columns.vulnerabilities'),
+        sortable: false,
+        filter: CheckboxSetFilter,
+        floatingFilterComponent: CheckboxSetFloatingFilter,
+        filterParams: { getValues: identifierValues, searchable: false },
+        cellRenderer: VulnerabilitiesCell,
+      }]
       : []),
-  ], [LinkCell, SupportEndCell, editorValues, familyValues, hostingTypeValues, labelFor, lifecycleValues, t, vulnerabilityFeed]);
+  ], [LinkCell, SupportEndCell, editorValues, familyValues, hostingTypeValues, identifierValues, labelFor, lifecycleValues, t, vulnerabilityFeed]);
 
   if (!hasLevel('infrastructure', 'reader')) {
     return <ForbiddenPage resource="infrastructure" level="reader" />;

@@ -872,6 +872,60 @@ export function technologyVersionEditCardText(
 }
 
 /**
+ * The card of a move to a catalog version: the two versions, what moves, the applications that stay
+ * because the person cannot read them, and that there is no undo.
+ */
+export function technologyVersionMoveCard(
+  language: AiWriteLanguage,
+  move: { from: { label: string }; to: { label: string }; servers: number; applications: number; applications_hidden: boolean },
+): Record<string, { label: string; from: string | null; to: string }> {
+  const count = (n: number, [one, many]: readonly [string, string]) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
+  const servers = ({
+    en: ['server', 'servers'], fr: ['serveur', 'serveurs'], de: ['Server', 'Server'], es: ['servidor', 'servidores'],
+  } as const)[language];
+  const applications = ({
+    en: ['application', 'applications'], fr: ['application', 'applications'],
+    de: ['Anwendung', 'Anwendungen'], es: ['aplicación', 'aplicaciones'],
+  } as const)[language];
+  const moved = [count(move.servers, servers), count(move.applications, applications)].filter(Boolean).join(', ');
+  const card: Record<string, { label: string; from: string | null; to: string }> = {
+    technology_version_move: {
+      label: { en: 'Version', fr: 'Version', de: 'Version', es: 'Versión' }[language],
+      from: move.from.label,
+      to: move.to.label,
+    },
+    technology_links_moved: {
+      label: { en: 'Links moved', fr: 'Liens déplacés', de: 'Verschobene Verknüpfungen', es: 'Vínculos movidos' }[language],
+      from: null,
+      to: moved,
+    },
+  };
+  if (move.applications_hidden) {
+    card.technology_applications_kept = {
+      label: { en: 'Applications that stay', fr: 'Applications qui restent', de: 'Verbleibende Anwendungen', es: 'Aplicaciones que se quedan' }[language],
+      from: null,
+      to: {
+        en: `Some applications stay on ${move.from.label}: you cannot read them.`,
+        fr: `Certaines applications restent sur ${move.from.label} : vous n’y avez pas accès.`,
+        de: `Einige Anwendungen bleiben auf ${move.from.label}: Sie haben keinen Lesezugriff darauf.`,
+        es: `Algunas aplicaciones se quedan en ${move.from.label}: no tiene acceso a ellas.`,
+      }[language],
+    };
+  }
+  card.technology_move_undo = {
+    label: { en: 'Undo', fr: 'Annulation', de: 'Rückgängig', es: 'Anulación' }[language],
+    from: null,
+    to: {
+      en: 'This move cannot be undone.',
+      fr: 'Ce déplacement ne peut pas être annulé.',
+      de: 'Diese Verschiebung kann nicht rückgängig gemacht werden.',
+      es: 'Este traslado no se puede anular.',
+    }[language],
+  };
+  return card;
+}
+
+/**
  * The markdown block of the applications or the servers of a technology: what the approval adds
  * and removes, then what it leaves as it is. A server that already has the technology is listed as
  * equipped, not as linked. French and Spanish headings agree with the subject (`applications`

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { TechnologyCpeEvents } from './technology-cpe-events';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
@@ -18,6 +18,8 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
+import { matchVersionLabel } from './version-label-match';
+import { versionOrderSql } from './version-order';
 import { readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
 
 export type LinkOpts = {
@@ -860,6 +862,141 @@ export class TechnologyLinksService {
     }
     if (changed) await this.linksChanged(mg, tenantId, technologyId);
     return { ok: true, link_id: row.id, created: !before, changed };
+  }
+
+  // ==================== VERSION MOVES ====================
+
+  /**
+   * The versions typed by hand that the catalog holds under another writing ("22.04" beside
+   * "22.04 LTS", `matchVersionLabel`), with what is linked to each: what a person may move to the
+   * catalog version, and nothing moves without that gesture. `applications`: the declarations within
+   * the caller's reach; `applications_hidden` says that others exist, which stay where they are.
+   */
+  async versionMoves(idOrRef: string, opts: LinkOpts, applications: ApplicationsReach) {
+    const tech = await readTechnology(opts.manager, opts.tenantId, idOrRef);
+    return { moves: await this.pendingVersionMoves(opts.manager, opts.tenantId, tech.id, applications) };
+  }
+
+  /**
+   * Moves the links of one typed version to its catalog version. Each link keeps its provenance, so
+   * an import or NetBox goes on managing it. A server or an application already linked to the catalog
+   * version keeps that link, which takes the notes it lacks and the operating system mark. Each link
+   * is audited with both labels (the record history names them), and the technology is matched again.
+   */
+  async moveToVersion(idOrRef: string, body: { from_version_id?: unknown; to_version_id?: unknown }, opts: LinkOpts, applications: ApplicationsReach) {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const move = (await this.pendingVersionMoves(mg, tenantId, tech.id, applications))
+      .find((item) => item.from.id === body?.from_version_id && item.to.id === body?.to_version_id);
+    if (!move) throw new ConflictException('This move no longer applies. Reload the page.');
+    const servers = await this.moveSide('asset', tech.id, move, opts, null);
+    const declared = applications ? await this.moveSide('application', tech.id, move, opts, applications) : 0;
+    if (servers + declared > 0) await this.linksChanged(mg, tenantId, tech.id);
+    return { ok: true, servers, applications: declared };
+  }
+
+  private async pendingVersionMoves(mg: EntityManager, tenantId: string, technologyId: string, applications: ApplicationsReach) {
+    const versions: Array<{ id: string; label: string; catalog_key: string | null }> = await mg.query(
+      `SELECT v.id, v.label, v.catalog_key FROM technology_versions v
+        WHERE v.tenant_id = $1 AND v.technology_id = $2 ORDER BY ${versionOrderSql('v.label')}`,
+      [tenantId, technologyId],
+    );
+    const catalog = versions.filter((version) => version.catalog_key);
+    const pairs = versions.filter((version) => !version.catalog_key).flatMap((from) => {
+      const match = matchVersionLabel(catalog, from.label);
+      return match.kind === 'none' ? [] : [{ from: { id: from.id, label: from.label }, to: { id: match.row.id, label: match.row.label } }];
+    });
+    if (pairs.length === 0) return [];
+    const fromIds = pairs.map((pair) => pair.from.id);
+    const installedRows: Array<{ technology_version_id: string; n: number }> = await mg.query(
+      `SELECT technology_version_id, count(*)::int AS n FROM asset_technologies
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])
+        GROUP BY technology_version_id`,
+      [tenantId, technologyId, fromIds],
+    );
+    const declaredRows: Array<{ technology_version_id: string; application_id: string }> = await mg.query(
+      `SELECT technology_version_id, application_id::text AS application_id FROM application_technologies
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])`,
+      [tenantId, technologyId, fromIds],
+    );
+    const visible = applications
+      ? await this.visibleApplicationIds(mg, tenantId, declaredRows.map((row) => row.application_id), applications.scope)
+      : new Set<string>();
+    const servers = new Map(installedRows.map((row) => [row.technology_version_id, Number(row.n)]));
+    return pairs.map((pair) => {
+      const declared = declaredRows.filter((row) => row.technology_version_id === pair.from.id);
+      const shown = declared.filter((row) => visible.has(row.application_id)).length;
+      return { ...pair, servers: servers.get(pair.from.id) ?? 0, applications: shown, applications_hidden: declared.length > shown };
+    }).filter((move) => move.servers + move.applications > 0);
+  }
+
+  /** The links of one side moved; the number of subjects. */
+  private async moveSide(
+    side: 'asset' | 'application',
+    technologyId: string,
+    move: { from: { id: string; label: string }; to: { id: string; label: string } },
+    opts: LinkOpts,
+    applications: ApplicationsReach,
+  ): Promise<number> {
+    const { manager: mg, tenantId } = opts;
+    const table = `${side}_technologies`;
+    const os = side === 'asset';
+    type Row = {
+      id: string; subject_id: string; notes: string | null; source: string; os: boolean;
+      target_id: string | null; target_notes: string | null; target_source: string | null; target_os: boolean | null;
+    };
+    const all: Row[] = await mg.query(
+      `SELECT s.id, s.${side}_id::text AS subject_id, s.notes, s.source, ${os ? 's.is_operating_system' : 'false'} AS os,
+              t.id AS target_id, t.notes AS target_notes, t.source AS target_source, ${os ? 't.is_operating_system' : 'false'} AS target_os
+         FROM ${table} s
+         LEFT JOIN ${table} t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
+          AND t.technology_id = s.technology_id AND t.technology_version_id = $4
+        WHERE s.tenant_id = $1 AND s.technology_id = $2 AND s.technology_version_id = $3
+        ORDER BY s.id
+          FOR UPDATE OF s`,
+      [tenantId, technologyId, move.from.id, move.to.id],
+    );
+    const visible = applications
+      ? await this.visibleApplicationIds(mg, tenantId, all.map((row) => row.subject_id), applications.scope)
+      : null;
+    const rows = visible ? all.filter((row) => visible.has(row.subject_id)) : all;
+    if (rows.length === 0) return 0;
+    const moved = rows.filter((row) => !row.target_id);
+    const merged = rows.filter((row) => row.target_id);
+    if (moved.length > 0) {
+      await mg.query(
+        `UPDATE ${table} SET technology_version_id = $3, updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+        [tenantId, moved.map((row) => row.id), move.to.id],
+      );
+    }
+    if (merged.length > 0) {
+      // The old links go first: a server holds one operating system mark at a time.
+      await mg.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, merged.map((row) => row.id)]);
+    }
+    const snapshot = (id: string, row: Row, version: { id: string; label: string }, notes: string | null, source: string | null, mark: boolean) => ({
+      id, [`${side}_id`]: row.subject_id, technology_version_id: version.id, version_label: version.label, notes, source,
+      ...(os ? { is_operating_system: mark } : {}),
+    });
+    const log = (action: 'update' | 'delete', before: unknown, after: unknown) => this.audit.log(this.auditEntry(
+      { table, recordId: technologyId, action, before, after, userId: opts.userId ?? null }, opts,
+    ), { manager: mg });
+    for (const row of moved) {
+      await log('update', snapshot(row.id, row, move.from, row.notes, row.source, row.os), snapshot(row.id, row, move.to, row.notes, row.source, row.os));
+    }
+    for (const row of merged) {
+      await log('delete', snapshot(row.id, row, move.from, row.notes, row.source, row.os), null);
+      const notes = row.target_notes ?? row.notes;
+      const mark = row.target_os === true || row.os;
+      if (notes === row.target_notes && mark === (row.target_os === true)) continue;
+      await mg.query(
+        `UPDATE ${table} SET notes = $3${os ? ', is_operating_system = $4' : ''}, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
+        os ? [tenantId, row.target_id, notes, mark] : [tenantId, row.target_id, notes],
+      );
+      await log('update',
+        snapshot(row.target_id!, row, move.to, row.target_notes, row.target_source, row.target_os === true),
+        snapshot(row.target_id!, row, move.to, notes, row.target_source, mark));
+    }
+    return rows.length;
   }
 
   private async updateLink(side: LinkSide, idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {

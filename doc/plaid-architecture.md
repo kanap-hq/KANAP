@@ -525,6 +525,11 @@ creation refuses (409, nothing written) when a technology of the same name
 appeared between the preview and the approval, in words rather than the
 service's duplicate-name error.
 
+`catalog_entry` attaches a technology typed by hand to the entry proposed on
+its page (`catalog-suggestion.ts`), whatever its name: `name` is its current
+name, which stays. Only today's proposal is accepted. The preview is a
+completion of that record, and the execution calls `adopt` with `into`.
+
 An update changes the same fields, checks the name and the replacement at the
 preparation, compares every changed field with the live record before writing
 (409, nothing written), and is undoable through the generic reverse path: the
@@ -564,6 +569,13 @@ names a technology the tenant does not have, the model prepares one
 `target_ref` from the created `TEC-n`, so the second step resolves it; a version
 the catalog holds is adopted with its dates and found by the link, otherwise
 the link creates it as in lot 3.
+
+`move_to_catalog_version` (`from`, optional `to`), on its own, is the technology
+page's **Move to**: `TechnologyLinksService.versionMoves` and `moveToVersion`,
+with the same rights and reach on applications, for every family, operating
+systems included. The card names both versions, counts what moves and says when
+applications stay because the person cannot read them. Approval refuses a move
+that no longer exists or whose links changed. It has no undo.
 
 ### Technology people, web links and vulnerability alerts (write)
 

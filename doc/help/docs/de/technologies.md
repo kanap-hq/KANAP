@@ -31,7 +31,7 @@ Eine Technologie umfasst ein Produkt als Ganzes. „SQL Server" steht für alle 
 
 Navigieren Sie zu **IT-Landschaft > Technologien** und klicken Sie auf **Neue Technologie**.
 
-Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach Name oder Hersteller und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
+Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach Name oder Hersteller und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Für eine unter einem anderen Namen erfasste Technologie siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
 
 Eine aus dem Katalog übernommene Technologie bleibt aktuell: Wenn der Hersteller eine neue Version veröffentlicht oder ein Datum ändert, fügt Kadratis die Version hinzu und verschiebt das Datum (siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog)).
 
@@ -70,7 +70,7 @@ Die Betriebssysteme des Katalogs haben CPE-Produktkennungen, und Kadratis gleich
 
 Linux-Distributionen veröffentlichen ihre Schwachstellen pro Paket. Kadratis verfolgt den Support jeder Version und gleicht die Schwachstellen ab, die der Hersteller der Version zuordnet. Kadratis weiß nicht, welche Pakete ein Server installiert hat und auf welchem Stand. Für die Linux-Distributionen des Katalogs führt die Versionstabelle zum Sicherheitstracker des Anbieters, in dem Sie jedes Paket prüfen können. Siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog).
 
-Betriebssysteme sind standardmäßig von den Warnungen zu Schwachstellen ausgeschlossen. Kadratis kennt den Patchstand eines Servers nicht, daher würde ein Betriebssystem sehr viele Schwachstellen melden, die meisten davon bereits gepatcht. Das gilt für eine Technologie der Familie **Betriebssystem** und für ein aus dem Katalog übernommenes Betriebssystem, unabhängig von seiner Familie. Eine bestehende Technologie, die Sie als Betriebssystem aus dem Katalog übernehmen, wird ebenfalls ausgeschlossen. Sie können sie wieder einschließen: siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
+Betriebssysteme sind standardmäßig von den Warnungen zu Schwachstellen ausgeschlossen. Kadratis kennt den Patchstand eines Servers nicht, daher würde ein Betriebssystem sehr viele Schwachstellen melden, die meisten davon bereits gepatcht. Das gilt für eine Technologie der Familie **Betriebssystem** und für ein aus dem Katalog übernommenes Betriebssystem, unabhängig von seiner Familie. Eine bestehende Technologie, die Sie als Betriebssystem aus dem Katalog ergänzen, wird ebenfalls ausgeschlossen. Sie können sie wieder einschließen: siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
 
 Installationen, die von einer früheren Version aktualisiert wurden, behalten ihre Daten: Die von den Servern genutzten Betriebssysteme und die Einträge, die der früheren Betriebssystemliste der Einstellungen hinzugefügt wurden, sind zu Technologien geworden, mit ihren Versionen und Daten.
 
@@ -91,13 +91,13 @@ Jede Zeile ist eine Technologie. Klicken Sie auf eine Zeile, um sie zu öffnen.
 | **Server** | Assets in Betrieb, auf denen sie installiert ist. Cluster werden nicht gezählt, ebenso wenig die virtuellen Maschinen eines Hosts, der sie trägt. Das Badge **Server** des Datensatzes und der Bericht [Supportende](end-of-support.md) zeigen dieselbe Zahl |
 | **Anwendungen** | Anwendungen, die sie deklarieren oder auf einem Server gehostet werden, der sie trägt |
 | **Nächstes Supportende** | Das nächste kommende Supportende unter den Versionen im Einsatz: das Standardende oder, wenn die Standardenden verstrichen sind, das erweiterte Ende. Fahren Sie über das Datum, um zu sehen, welches es ist. Orange, wenn es in die nächsten 12 Monate fällt. Hat eine Version im Einsatz keinen Support mehr, steht stattdessen in Rot das Datum, an dem er endete: Fahren Sie darüber, um die Version und das nächste kommende Ende zu sehen |
-| **Zu prüfende Schwachstellen** | Die bekannten Schwachstellen, die auf den Versionen im Einsatz in den Warnungen noch zu prüfen sind. Orange mit der Anzahl der kritischen oder hohen (`3 · 1 kritisch oder hoch`). Ein Klick öffnet die Seite [Schwachstellen](vulnerabilities.md) für diese Technologie. Vorhanden, wenn Schwachstellen verfolgt werden |
+| **Zu prüfende Schwachstellen** | Die bekannten Schwachstellen, die auf den Versionen im Einsatz in den Warnungen noch zu prüfen sind. Orange mit der Anzahl der kritischen oder hohen (`3 · 1 kritisch oder hoch`). Ein Klick öffnet die Seite [Schwachstellen](vulnerabilities.md) für diese Technologie. **Ohne Kennung** steht stattdessen dort, wenn die Technologie weder eine CPE-Kennung noch einen CVE.org-Namen hat: Kadratis sucht dann nichts für sie. Vorhanden, wenn Schwachstellen verfolgt werden |
 
 **Weitere Spalten** (über die Spaltenauswahl): **Lebenszyklus**, **Versionen im Einsatz**, **IT-Verantwortlicher**.
 
 Wenn Schwachstellen verfolgt werden, öffnet die Spalte **Hersteller** auch die Seite Schwachstellen für die Produkte dieses Herstellers. Wann sie verfolgt werden, steht unter [Schwachstellen](vulnerabilities.md).
 
-**Filter**: **Familie**, **Hersteller** und **Lebenszyklus** bieten Kontrollkästchen-Filter. Das Suchfeld durchsucht Name, Hersteller und Referenz.
+**Filter**: **Familie**, **Hersteller** und **Lebenszyklus** bieten Kontrollkästchen-Filter. Wenn Schwachstellen verfolgt werden, behält der Filter ihrer Spalte die Technologien **Ohne Kennung** oder **Mit Kennung**. Das Suchfeld durchsucht Name, Hersteller und Referenz.
 
 **Aktionen**:
 
@@ -184,6 +184,11 @@ Für einige Produkte enthält der Katalog keine Supportdaten, weil der Herstelle
 Eine Linux-Distribution aus dem Katalog zeigt eine Zeile unter der Tabelle: „Dieser Anbieter veröffentlicht Schwachstellen pro Paket“. Die Zeile führt zum Sicherheitstracker des Anbieters, zum Beispiel zum Debian-Sicherheitstracker oder zu den Red Hat Sicherheitsupdates. Dort sehen Sie, welche Pakete eine Schwachstelle betrifft und welche Updates sie beheben. Siehe [Betriebssysteme](#betriebssysteme).
 
 Die Prüfung fügt die neuen Versionen, CPE-Produktkennungen und CVE.org-Namen des Produkts hinzu und aktualisiert die Supportende-Daten, Kennungen und Namen, die der Katalog geändert hat. Sie überschreibt nie einen Wert, den Sie geändert haben, und stellt nie eine Version, Kennung oder einen Namen wieder her, die Sie gelöscht haben. Eine Version, die Sie erfasst haben, bevor der Katalog sie kannte, wird ihm bei gleicher Bezeichnung zugeordnet, und ihre leeren Daten werden ergänzt.
+
+Zwei Zeilen im Tab **Übersicht** verbinden mit dem Katalog, was Sie von Hand erfasst haben. Sie erscheinen mit der Stufe Mitglied für die Infrastruktur:
+
+- **Eine Technologie, die einem Katalogeintrag ähnelt**: über den Versionen, zum Beispiel „Diese Technologie ähnelt VMware vSphere (Broadcom) im Katalog.“ **Zuordnen** fügt die fehlenden Kennungen und Versionen mit ihren Daten hinzu sowie Hersteller und Beschreibung, wenn diese leer sind. Die Technologie behält ihren Namen, ihre Familie, ihren Hosting-Typ und ihre Verknüpfungen. Kommen mehrere Einträge infrage, erscheint keine Zeile.
+- **Verknüpfungen auf einer erfassten Version, die der Katalog unter einer ähnlichen Bezeichnung führt**: unter den Versionen, zum Beispiel „Auf 22.04: 3 Server. Der Katalog enthält 22.04 LTS.“ **Auf 22.04 LTS verschieben** verschiebt sie samt Notizen. Ein Server oder eine Anwendung, die schon mit der Katalogversion verknüpft sind, behalten diese Verknüpfung, und die auf der erfassten Version wird entfernt. Die behaltene Verknüpfung übernimmt die Notizen, wenn sie keine hat, und die Kennzeichnung als Betriebssystem. Die erfasste Version bleibt in der Tabelle, und Anwendungen, die Sie nicht lesen dürfen, bleiben auf ihr. Der Verlauf zeigt die Verschiebung.
 
 #### Schwachstellenkennungen
 
@@ -274,7 +279,7 @@ Darunter fasst der Abschnitt **Schwachstellen** die bekannten Schwachstellen jed
 
 #### Schwachstellen
 
-Eine Zusammenfassung der Schwachstellen, eine Zeile pro installierter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, alle Status zusammen.
+Eine Zusammenfassung der Schwachstellen, eine Zeile pro eingesetzter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, alle Status zusammen.
 
 | Spalte | Was sie zeigt |
 |---|---|
@@ -285,11 +290,20 @@ Eine Zusammenfassung der Schwachstellen, eine Zeile pro installierter Version de
 
 **Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Version: auf ihre zu prüfenden Schwachstellen, wenn sie welche hat, sonst auf alle Status. **Alles auf der Seite Schwachstellen ansehen** unter der Tabelle öffnet die Seite für die ganze Technologie, alle Status zusammen.
 
-Versionen, die kein Server und keine Anwendung nutzt, erhalten keine Zeile. Sie werden unter der Tabelle zusammen genannt, zum Beispiel „Nicht installiert: 2016, 2017“. Kadratis sucht nur nach Schwachstellen von Versionen, die auf einem Server installiert oder von einer Anwendung deklariert sind.
+Versionen, die kein Server und keine Anwendung nutzt, stehen am Ende unter **Nicht verwendete Versionen**, mit ihren veröffentlichten Schwachstellen nach Schweregrad. Sie dienen der Information: Sie lösen keine Warnung aus, haben keinen zu prüfenden Status und zählen nirgends mit, auch nicht neben dem Titel.
 
 Sind die Technologie oder einige ihrer Versionen außerhalb der Warnungen, sagt es eine Zeile oben im Abschnitt: **Von den Warnungen ausgeschlossen**, **Von den Warnungen ausgeschlossen, außer 2 Versionen** oder **3 Versionen von den Warnungen ausgeschlossen**. Mit der Stufe Mitglied für die Infrastruktur öffnet **Ändern** daneben die Versionstabelle im Reiter Übersicht, wo die Schalter sind. Siehe [Warnungen zu Schwachstellen](#warnungen-zu-schwachstellen).
 
-Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-Namen, Versionen, Server oder Anwendungen ändern. Nach einer neuen CPE-Produktkennung zeigt der Abschnitt „Suche nach Schwachstellen läuft…“, während Kadratis dieses Produkt aus der NVD liest. Wenn dieses Lesen nicht abgeschlossen werden kann, sagt der Abschnitt das. **Aktualisieren** (`infrastructure:member`) startet den Vergleich von Hand.
+Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-Namen, Versionen, Server oder Anwendungen ändern. **Aktualisieren** (`infrastructure:member`) startet den Vergleich von Hand.
+
+„Keine bekannte Schwachstelle betrifft diese Technologie.“ erscheint nur nach einer erfolgreichen Suche. Andernfalls sagt der Abschnitt, was fehlt:
+
+- „Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Kennung hinzufügen** die [Kennungen](#schwachstellenkennungen).
+- „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
+- „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
+- „Die CVE.org-Liste wurde noch nicht gelesen.“
+- „Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.“
+- „Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
 
 ### Beziehungen
 
@@ -398,12 +412,14 @@ Ein als Anwendung angelegter Eintrag kann in Wirklichkeit eine Technologie sein,
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest die Technologien mit denselben Rechten wie diese Seite, einschließlich der Dateien, die an einer Technologie hängen (Name, Typ, Größe und Datum des Hinzufügens). Fragen Sie zum Beispiel: „Wer ist für TEC-3 verantwortlich?“, „Welche Weblinks hat PostgreSQL?“, „Welche Dateien sind an TEC-3 angehängt?“, „Sind die Schwachstellenwarnungen für TEC-3 eingeschaltet?“ oder „Welche Technologien haben keinen Support mehr?“
+[Kad](ai-assistant.md) liest die Technologien mit denselben Rechten wie diese Seite, einschließlich der Dateien, die an einer Technologie hängen (Name, Typ, Größe und Datum des Hinzufügens). Fragen Sie zum Beispiel: „Wer ist für TEC-3 verantwortlich?“, „Welche Weblinks hat PostgreSQL?“, „Welche Dateien sind an TEC-3 angehängt?“, „Sind die Schwachstellenwarnungen für TEC-3 eingeschaltet?“ oder „Welche Technologien haben keinen Support mehr?“ Es liest auch die beiden Vorschläge unter [Versionen aus dem Katalog](#versionen-aus-dem-katalog) und, wenn Schwachstellen verfolgt werden, was für eine Technologie gesucht wurde, sowie die veröffentlichten Schwachstellen der nicht verwendeten Versionen.
 
 Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änderung kommt als Vorschau, die Sie genehmigen:
 
-- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen oder eine Technologie anlegen, die der Katalog nicht kennt. Wenn nur CVE.org das Produkt kennt, findet Kad seinen veröffentlichten Namen und legt die Technologie damit an, sodass ihre Schwachstellen sofort verfolgt werden. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
+- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen, eine Technologie dem Eintrag zuordnen, den ihre Seite vorschlägt, oder eine Technologie anlegen, die der Katalog nicht kennt. Wenn nur CVE.org das Produkt kennt, findet Kad seinen veröffentlichten Namen und legt die Technologie damit an, sodass ihre Schwachstellen sofort verfolgt werden. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
 - Die Felder der Technologie ändern.
+- Sie mit Servern und Anwendungen verknüpfen oder diese Verknüpfungen entfernen. Ein Betriebssystem wird auf der Seite des Servers erfasst.
+- Die Verknüpfungen einer erfassten Version auf die Katalogversion verschieben, wie die Schaltfläche **Auf … verschieben** dieser Seite, auch für ein Betriebssystem. Die Vorschau nennt beide Versionen und zählt die Server und Anwendungen. Eine Verschiebung lässt sich nicht rückgängig machen.
 - Versionen hinzufügen und ihre Bezeichnungen, Daten und Notizen ändern.
 - IT-Verantwortliche, Business-Verantwortliche und Support-Kontakte hinzufügen oder entfernen.
 - Weblinks hinzufügen, ändern oder entfernen.
