@@ -459,7 +459,7 @@ export default function RequestsPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
   ], [clickableCellRenderer, enabledCriteria.ids, enabledCriteria.pending, enabledCriteria.unavailable, getRequestFilterValues, locale, renderStatusCell, statusLabelMap, t]);
 

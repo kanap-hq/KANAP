@@ -407,6 +407,17 @@ async function testRestore(t: DraftTenant) {
   const stored = await storedDocument(t, unpublished.id);
   assert.equal(stored.content_markdown, '# Later');
   assert.equal(stored.content_plain, 'Later', 'with its search text');
+  const [entry] = await auditEntries(t, unpublished.id);
+  assert.equal(entry.action, 'update', 'a restored text is in the history');
+  assert.equal(entry.user_id, t.people.writer);
+  assert.deepEqual([entry.before_json.content_markdown, entry.after_json.content_markdown], ['Published body', '# Later']);
+}
+
+function auditEntries(t: DraftTenant, id: string): Promise<any[]> {
+  return request(t.tenantId, ({ manager }) => manager.query(
+    `SELECT action, user_id, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND record_id = $2 ORDER BY created_at DESC, id DESC`,
+    [t.tenantId, id],
+  ));
 }
 
 type ReviewAct = { as: Person; run: (r: any, id: string, userId: string) => Promise<any> };
@@ -822,6 +833,17 @@ async function testManagedDocumentsHaveNoDraft(t: DraftTenant) {
     [t.tenantId, doc.id],
   ));
   assert.deepEqual((await versions(t, doc.id)).map((version) => version.version_number), [2, 1], 'its versions are listed by number');
+  // Its record was renamed since version 1.
+  await request(t.tenantId, ({ manager }) => manager.query(
+    `UPDATE documents SET title = 'Renamed - Purpose' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, doc.id],
+  ));
+  const { lock_token: token } = await request(t.tenantId, ({ knowledge, manager }) => knowledge.acquireLock(doc.id, t.people.writer, { manager }));
+  const restored: any = await request(t.tenantId, ({ knowledge, manager }) => knowledge.revert(doc.id, 1, t.people.writer, token, { manager }));
+  await request(t.tenantId, ({ knowledge, manager }) => knowledge.releaseLock(doc.id, t.people.writer, token, { manager }));
+  assert.equal(restored.content_markdown, 'Published body');
+  assert.equal(restored.title, 'Renamed - Purpose', 'a restored managed document keeps the name of its record');
+  const [entry] = await auditEntries(t, doc.id);
+  assert.deepEqual([entry.before_json.content_markdown, entry.after_json.content_markdown], ['Direct four', 'Published body']);
   await request(t.tenantId, async ({ manager }) => {
     await manager.query('DELETE FROM integrated_document_bindings WHERE tenant_id = $1', [t.tenantId]);
     await manager.query('DELETE FROM portfolio_projects WHERE tenant_id = $1', [t.tenantId]);
