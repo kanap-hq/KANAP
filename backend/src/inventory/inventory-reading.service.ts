@@ -49,6 +49,12 @@ export const auditedServer = ({ name, state, asset_id, proposal: { asset, by, no
   name, state: state === 'applied' ? 'ready' : state, decision_maker: by, decision_note: note ?? null, asset_id, kind: asset?.kind ?? null, environment: asset?.environment ?? null, location_id: asset?.location_id ?? null,
 });
 
+/** A software in the audit log: the record it becomes by its id, a product nobody has a record of yet by its name. */
+export const auditedSoftware = ({ name, publisher, state, target, decided_as, decision_note }: { name: string; publisher: string | null; state: string; target: SoftwareTarget | null; decided_as: string | null; decision_note: string | null }) => ({
+  name, publisher, state: state === 'applied' ? 'ready' : state, decision_maker: decided_as ?? 'rule', decision_note,
+  technology_id: target?.kind === 'technology' ? target.id : null, application_id: target?.kind === 'application' ? target.id : null, product: target && 'name' in target ? target.name : null,
+});
+
 const HOSTS_PER_BATCH = 100;
 
 /** Readings, decisions and applications of one tenant run one after the other. */
@@ -235,7 +241,10 @@ export class InventoryReadingService {
            FROM jsonb_to_recordset($2::jsonb) AS i(key text, publisher text, name text, package_format text, component text)`,
         [tenantId, JSON.stringify(added)],
       );
-      rows = [...rows, ...(await read()).filter((row) => !known.has(row.software_key))];
+      const news = (await read()).filter((row) => !known.has(row.software_key));
+      rows = [...rows, ...news];
+      // Recognised at once: a reading that stops half way leaves no question the rules answer.
+      await this.recognizeAgain(mg, tenantId, news.map(({ id }) => id));
     }
     // A program for a machine at least: the mark never comes back, or two machines would write it in turn.
     const programs = new Set(identities.filter((item) => !item.component).map((item) => item.key));
@@ -276,6 +285,8 @@ export class InventoryReadingService {
         const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted' || (!!row && row.proposal.by !== 'rule');
         const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row) }, candidates: found.candidates, asset_id: null };
         if (lost) Object.assign(reading, { state: 'ambiguous', proposal: { by: 'rule', reason: 'asset_deleted', ...leftToPerson(row) } });
+        // The record refused what was asked for it: the question and its reason stay, unless the rules now find the record.
+        else if (row?.proposal.reason === 'refused' && found.state !== 'ready') Object.assign(reading, { state: 'ambiguous', proposal: withoutMissing(row.proposal) });
         readings.set(externalId, reading);
         claim(found.assetId, externalId);
       }
@@ -369,9 +380,9 @@ export class InventoryReadingService {
    * target deleted since is a question again, until a person answers it.
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
-    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; lost: boolean }> = await mg.query(
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
       `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target,
-              ((target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted') IS TRUE AS lost
+              CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
           AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
@@ -383,7 +394,8 @@ export class InventoryReadingService {
     const names = await this.names.load(mg, tenantId, rows);
     const changed = rows.flatMap((row) => {
       const found = recognize(row, names);
-      const next = row.lost ? { ...found, state: 'to_decide' as const, reason: 'target_deleted' as const, target: null } : found;
+      // What was deleted, or refused by its record, is a person's to say, whatever the rules find.
+      const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
       return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) }];

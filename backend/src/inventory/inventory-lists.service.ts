@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { assetNameKey } from '../assets/asset-rules';
 import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { writeAuditLogs } from '../audit/audit.service';
 import { moduleRightRequired } from '../auth/module-right-required';
@@ -16,7 +17,7 @@ import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import type { Difference } from './inventory-apply.service';
 import { LET_GO, pendingSql } from './inventory-plan';
-import { auditedServer, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
+import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
 } from './inventory.types';
@@ -58,7 +59,7 @@ const SERVER_STATE = `CASE WHEN h.state = 'missing' THEN 'missing' WHEN h.state 
 /** The record a machine had, or was to take, was deleted since the last reading. */
 const SERVER_REASON = `CASE WHEN ${SERVER_STATE} = 'to_decide' AND h.proposal->>'action' IS NOT NULL THEN 'asset_deleted' ELSE h.proposal->>'reason' END`;
 /** Questions the rules leave on a machine that Kad never answers: linking it would merge two servers, or undo what a person did. */
-const SERVER_FOR_PERSON: readonly string[] = ['record_taken', 'record_differs', 'record_retired', 'asset_deleted'];
+const SERVER_FOR_PERSON: readonly string[] = ['record_taken', 'record_differs', 'record_retired', 'asset_deleted', 'refused'];
 /** The machines of the inventories, with the record each has or would take. Netbox's have no `observed`. */
 const SERVERS = `asset_external_links h
     LEFT JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = CASE WHEN h.state IN ('linked', 'missing') THEN h.asset_id WHEN h.proposal->>'action' = 'link' THEN (h.proposal->>'asset_id')::uuid END
@@ -270,34 +271,56 @@ export class InventoryListsService {
     const at = new Date().toISOString();
     const note = noteOf(body.note);
     const taken = new Set<string>();
+    const named = decision.action === 'create' ? await this.takenNames(rows, opts) : new Set<string>();
     const changes: Array<{ row: ServerRow; proposal: Proposal }> = [];
     for (const row of rows) {
       const by = { by: 'person' as const, reason: 'person', at, ...(note ? { note } : {}) };
       if (decision.action === 'set_aside') changes.push({ row, proposal: { ...by, action: 'set_aside' } });
-      else if (decision.action === 'create') changes.push({ row, proposal: { ...by, action: 'create', asset: asset! } });
-      else {
+      else if (decision.action === 'create') {
+        // Refused now, when the person can still answer something else.
+        const names = [`|${assetNameKey(row.name)}`, `${row.source}|${assetNameKey(row.name)}`];
+        const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : null;
+        if (refusal && ids.length === 1) {
+          throw new ConflictException({ statusCode: 409, code: refusal, message: refusal === 'already_linked' ? 'This server already has its record.' : `An asset already has the name ${row.name}.` });
+        }
+        if (refusal) { skipped.push({ id: row.id, reason: refusal }); continue; }
+        named.add(names[1]);
+        changes.push({ row, proposal: { ...by, action: 'create', asset: asset! } });
+      } else {
         const assetId = decision.action === 'link' ? decision.asset_id : row.candidate_asset_ids[0];
-        const refusal = !assetId ? 'no_candidate' : taken.has(assetId) ? 'record_taken' : await this.recordRefusal(assetId, row, opts);
+        const refusal = !assetId ? 'no_candidate' : taken.has(`${row.source}|${assetId}`) ? 'record_taken' : await this.recordRefusal(assetId, row, opts);
         if (refusal && decision.action === 'link') {
           if (refusal === 'asset_not_found') throw new NotFoundException('Asset not found');
           throw new ConflictException({ statusCode: 409, code: refusal, message: refusal === 'record_taken' ? 'Another server of this inventory already has this record.' : 'A cluster is several servers: choose one of them.' });
         }
         if (refusal) { skipped.push({ id: row.id, reason: refusal }); continue; }
-        taken.add(assetId);
+        taken.add(`${row.source}|${assetId}`);
         changes.push({ row, proposal: { ...by, action: 'link', asset_id: assetId } });
       }
     }
-    return this.serversChanged(changes, skipped, opts, await this.displaced(changes.map(({ proposal }) => proposal.asset_id), ids, rows[0]?.source, opts));
+    return this.serversChanged(changes, skipped, opts, await this.displaced(changes, opts));
+  }
+
+  /** The names no new record can take: those of the assets, and, for a machine of the same source, those of the records it already asks for (`<source>|<name>`). */
+  private async takenNames(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<Set<string>> {
+    const held: Array<{ key: string }> = await mg.query(
+      `SELECT '|' || lower(btrim(name)) AS key FROM assets WHERE tenant_id = $1 AND lower(btrim(name)) = ANY($2::text[])
+       UNION ALL
+       SELECT source || '|' || lower(btrim(external_name)) FROM asset_external_links
+        WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND proposal->>'action' = 'create' AND lower(btrim(external_name)) = ANY($2::text[]) AND NOT id = ANY($3::uuid[])`,
+      [tenantId, rows.map((row) => assetNameKey(row.name)), rows.map(({ id }) => id)],
+    );
+    return new Set(held.map(({ key }) => key));
   }
 
   /** The machines the rules or Kad gave a record that a person now gives another one: questions again. */
-  private async displaced(assetIds: ReadonlyArray<string | undefined>, ids: readonly string[], source: string | undefined, opts: InventoryOpts) {
-    const taken = assetIds.flatMap((id) => id ?? []);
-    if (taken.length === 0 || !source) return [];
+  private async displaced(changes: readonly ServerChange[], opts: InventoryOpts) {
+    const taken = changes.filter(({ proposal }) => proposal.asset_id);
+    if (taken.length === 0) return [];
     const found: Array<{ id: string }> = await opts.manager.query(
-      `SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND observed IS NOT NULL AND state = 'ambiguous' AND proposal->>'by' <> 'person'
-          AND proposal->>'asset_id' = ANY($3::text[]) AND NOT id = ANY($4::uuid[])`,
-      [opts.tenantId, source, taken, ids],
+      `SELECT id FROM asset_external_links WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND proposal->>'by' <> 'person'
+          AND (source, proposal->>'asset_id') IN (SELECT * FROM unnest($2::text[], $3::text[])) AND NOT id = ANY($4::uuid[])`,
+      [opts.tenantId, taken.map(({ row }) => row.source), taken.map(({ proposal }) => proposal.asset_id), taken.map(({ row }) => row.id)],
     );
     return (await this.servers(opts, found.map(({ id }) => id))).map((row) => ({
       row, proposal: { by: 'rule' as const, reason: 'record_taken', ...(row.proposal.for_person ? { for_person: true as const } : {}) }, candidates: [row.proposal.asset_id!],
@@ -446,7 +469,7 @@ export class InventoryListsService {
       `WITH seen AS (${SEEN})
        SELECT s.id, s.publisher, s.name, s.package_format, ${SOFTWARE_STATE} AS state, ${SOFTWARE_REASON} AS reason, s.candidates,
               CASE WHEN ${LOST} THEN NULL ELSE s.target END AS target, s.decided_at, s.decided_as, ${PERSON} AS decided_by_name, s.decision_note,
-              (s.for_person OR s.decided_as IS NOT DISTINCT FROM 'person' OR ${LOST} IS TRUE OR s.reason = 'target_deleted') AS for_person,
+              (s.for_person OR s.decided_as IS NOT DISTINCT FROM 'person' OR ${LOST} IS TRUE OR s.reason IN ('target_deleted', 'refused')) AS for_person,
               COALESCE(seen.servers, 0) AS servers, COALESCE(seen.pending, 0) AS pending, COALESCE(seen.written, 0) AS written
          FROM inventory_software s ${filter.ids ? 'LEFT JOIN' : 'JOIN'} seen ON seen.software_id = s.id
          LEFT JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.decided_by
@@ -703,14 +726,9 @@ export class InventoryListsService {
 
   private async softwareChanged(before: readonly SoftwareRow[], ids: readonly string[], skipped: Array<{ id: string; reason: string }>, opts: InventoryOpts, rights: ApplicationRights) {
     const rows = ids.length > 0 ? await this.software(opts, { ids }) : [];
-    // As the audit log page reads it: the record by its id, a product nobody has a record of yet by its name.
-    const said = ({ name, publisher, state, target, decided_as, decision_note }: SoftwareRow) => ({
-      name, publisher, state: state === 'applied' ? 'ready' : state, decision_maker: decided_as ?? 'rule', decision_note,
-      technology_id: target?.kind === 'technology' ? target.id : null, application_id: target?.kind === 'application' ? target.id : null, product: target && 'name' in target ? target.name : null,
-    });
     const old = new Map(before.map((row) => [row.id, row]));
     await writeAuditLogs(opts.manager, rows.map((row) => ({
-      table: 'inventory_software', recordId: row.id, action: 'update', before: said(old.get(row.id)!), after: said(row), userId: opts.userId ?? null, ...opts.audit,
+      table: 'inventory_software', recordId: row.id, action: 'update', before: auditedSoftware(old.get(row.id)!), after: auditedSoftware(row), userId: opts.userId ?? null, ...opts.audit,
     })));
     return { updated: rows.length, skipped, items: await this.showSoftware(rows, opts, rights) };
   }
@@ -802,10 +820,10 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, technologies, versions, links, operating_systems, applications, waiting, differences }: Record<string, any>) => ({
+const countsOf = ({ servers, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
   servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0,
-  waiting: waiting?.installations ?? 0, differences: differences ?? 0,
+  waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });
 
 type Named = { applications: { assigned: number; items: Array<{ application: { kind: 'application'; id: string }; server: { id: string; name: string } }> } };

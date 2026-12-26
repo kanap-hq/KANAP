@@ -58,14 +58,14 @@ export type SoftwareTarget =
   | { kind: 'application'; id: string };
 
 export const SOFTWARE_REASONS = [
-  'several_candidates', 'publisher_missing', 'publisher_differs', 'name_close', 'also_application', 'agent', 'client', 'unknown', 'target_deleted',
+  'several_candidates', 'publisher_missing', 'publisher_differs', 'name_close', 'also_application', 'agent', 'client', 'unknown', 'target_deleted', 'refused',
   'rule', 'technology_name', 'catalog_name', 'cve_name', 'kad', 'person',
   'system_component', 'built_in_app', 'update', 'library', 'distribution_package', 'operating_system',
 ] as const;
 export type SoftwareReason = (typeof SOFTWARE_REASONS)[number];
 
 export const SERVER_REASONS = [
-  'unknown_server', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted',
+  'unknown_server', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted', 'refused',
   'serial', 'fqdn', 'name', 'kad', 'person', 'workstation',
 ] as const;
 export type ServerReason = (typeof SERVER_REASONS)[number];
