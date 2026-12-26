@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
+import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
 import { openPromise } from 'yauzl';
 import { EventLoopShare } from '../../common/event-loop-share';
 
@@ -33,31 +35,65 @@ export type FileMark = { etag?: string; modified?: string };
 
 export type Downloaded = { status: 'same' } | { status: 'new'; mark: FileMark; bytes: number };
 
+/** Where a public file is read. */
+export type FilePlace = {
+  /** Its published address without the scheme: how the messages name it, a mirror's own address may hold a secret. */
+  name: string;
+  at: { url: string } | { path: string };
+};
+
+/**
+ * The place of a published file: its own address, or on a mirror the same file under its host and its
+ * path (`deb.debian.org/debian/dists/…`), as `wget -x` lays them out. A mirror is an http(s) address, a
+ * `file://` address or an absolute path.
+ */
+export function placeOf(address: string, mirror: string | null, variable: string): FilePlace {
+  const published = address.replace(/^https?:\/\//, '');
+  if (!mirror) return { name: published, at: { url: address } };
+  const name = `${published} (${variable})`;
+  if (/^https?:\/\//i.test(mirror)) return { name, at: { url: `${mirror.replace(/\/+$/, '')}/${published}` } };
+  const folder = mirror.startsWith('file://') ? fileURLToPath(mirror) : mirror;
+  if (!path.isAbsolute(folder)) throw new Error(`${variable} must be an http(s) address or an absolute path`);
+  return { name, at: { path: path.join(folder, ...published.split('/').map(decodeURIComponent)) } };
+}
+
+/** A file of a folder is read where it is, when its size or its date changed. */
+export async function checkFile(place: { name: string; path: string }, mark: FileMark | undefined, limits: FileLimits = DEFAULT_FILE_LIMITS): Promise<Downloaded> {
+  const found = await stat(place.path).catch(() => null);
+  if (!found?.isFile()) throw new Error(`${place.name} is not in the folder`);
+  if (found.size > limits.maxDownload) throw new Error(`${place.name} is larger than ${Math.round(limits.maxDownload / MIB)} MB: refused`);
+  const etag = `file:${found.size}:${Math.round(found.mtimeMs)}`;
+  return mark?.etag === etag ? { status: 'same' } : { status: 'new', mark: { etag }, bytes: found.size };
+}
+
 export async function downloadFile(
-  fetchFile: typeof fetch, url: string, target: string, mark: FileMark | undefined, userAgent: string, limits: FileLimits = DEFAULT_FILE_LIMITS,
+  fetchFile: typeof fetch, { name, url }: { name: string; url: string }, target: string, mark: FileMark | undefined, userAgent: string, limits: FileLimits = DEFAULT_FILE_LIMITS,
 ): Promise<Downloaded> {
   const controller = new AbortController();
   const stop = (reason: string) => controller.abort(new Error(reason));
-  const total = setTimeout(() => stop(`${url} took more than ${Math.round(limits.totalMs / 60_000)} minutes`), limits.totalMs);
-  let idle = setTimeout(() => stop(`${url} sent nothing for ${Math.round(limits.idleMs / 1000)} seconds`), limits.idleMs);
+  const total = setTimeout(() => stop(`${name} took more than ${Math.round(limits.totalMs / 60_000)} minutes`), limits.totalMs);
+  let idle = setTimeout(() => stop(`${name} sent nothing for ${Math.round(limits.idleMs / 1000)} seconds`), limits.idleMs);
   const heard = () => {
     clearTimeout(idle);
-    idle = setTimeout(() => stop(`${url} sent nothing for ${Math.round(limits.idleMs / 1000)} seconds`), limits.idleMs);
+    idle = setTimeout(() => stop(`${name} sent nothing for ${Math.round(limits.idleMs / 1000)} seconds`), limits.idleMs);
   };
   try {
     const headers: Record<string, string> = { 'User-Agent': userAgent, Accept: 'application/octet-stream', 'Accept-Encoding': 'identity' };
     if (mark?.etag) headers['If-None-Match'] = mark.etag;
     if (mark?.modified) headers['If-Modified-Since'] = mark.modified;
-    const response = await fetchFile(url, { headers, redirect: 'follow', signal: controller.signal });
+    // The address stays out of the message, which the administrators and the log read.
+    const response = await fetchFile(url, { headers, redirect: 'follow', signal: controller.signal }).catch((error) => {
+      throw new Error(`${name} cannot be reached${error?.cause?.code ? ` (${error.cause.code})` : ''}`);
+    });
     if (response.status === 304) {
       await response.body?.cancel().catch(() => undefined);
       return { status: 'same' };
     }
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
-      throw new Error(`${url} answered HTTP ${response.status}`);
+      throw new Error(`${name} answered HTTP ${response.status}`);
     }
-    const tooLarge = () => new Error(`${url} is larger than ${Math.round(limits.maxDownload / MIB)} MB: refused`);
+    const tooLarge = () => new Error(`${name} is larger than ${Math.round(limits.maxDownload / MIB)} MB: refused`);
     if (Number(response.headers.get('content-length') ?? 0) > limits.maxDownload) {
       await response.body.cancel().catch(() => undefined);
       throw tooLarge();

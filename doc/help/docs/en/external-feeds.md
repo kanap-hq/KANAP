@@ -43,7 +43,7 @@ See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the e
 
 - **What it reads**: the security advisories of Ubuntu, Debian, Red Hat and AlmaLinux and, for the first two, the lists of their packages. Only the distributions your servers run are read, once a day at most, and only when the file changed.
 - **What is sent**: nothing about your servers. Kadratis downloads the public files whole, and compares them with your packages on its own server.
-- **Without internet access**: nothing is read, and the record of each server says that its packages are not examined.
+- **Without internet access**: on-premise, `LINUX_PACKAGES_FEED_URL` names a mirror or a folder where you copy the files (see [Linux packages from a mirror](on-premise/configuration.md#linux-packages-mirror)). Without it nothing is read, and the record of each server says that its packages are not examined.
 - **Licenses**: each line names the publisher of the data and its license.
 
 See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your vulnerabilities.

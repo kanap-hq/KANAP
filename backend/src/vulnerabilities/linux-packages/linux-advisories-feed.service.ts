@@ -9,7 +9,7 @@ import { APP_VERSION } from '../../config/version';
 import { DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from './advisory-collector';
 import { LINUX_RELEASES, linuxReleaseOf, type AdvisorySource, type LinuxRelease } from './linux-releases';
 import { readPackageIndex, type IndexedSource } from './package-index';
-import { DEFAULT_FILE_LIMITS, downloadFile, readTar, readZip, unpackXz, type FileLimits, type FileMark } from './public-files';
+import { checkFile, DEFAULT_FILE_LIMITS, downloadFile, placeOf, readTar, readZip, unpackXz, type FileLimits, type FileMark } from './public-files';
 
 const OSV = 'https://osv-vulnerabilities.storage.googleapis.com';
 
@@ -32,17 +32,27 @@ const DAY_MS = 22 * 60 * 60_000;
 const ERROR_LIMIT = 300;
 const BATCH = 500;
 
-export type LinuxFeedRuntime = { fetch: typeof fetch; now: () => number; tmpDir: string; userAgent: string; limits: FileLimits };
+/** The mirror of all these files, for a server that cannot reach their publishers. */
+const MIRROR_VARIABLE = 'LINUX_PACKAGES_FEED_URL';
+
+export type LinuxFeedRuntime = {
+  fetch: typeof fetch; now: () => number; tmpDir: string; userAgent: string; limits: FileLimits;
+  /** An http(s) address or a folder that holds each file under its host and its path. Null reads the publishers. */
+  mirror: string | null;
+};
 
 export function defaultLinuxFeedRuntime(): LinuxFeedRuntime {
-  return { fetch: (input, init) => fetch(input, init), now: () => Date.now(), tmpDir: tmpdir(), userAgent: `${PRODUCT_NAME}/${APP_VERSION}`, limits: DEFAULT_FILE_LIMITS };
+  return {
+    fetch: (input, init) => fetch(input, init), now: () => Date.now(), tmpDir: tmpdir(), userAgent: `${PRODUCT_NAME}/${APP_VERSION}`, limits: DEFAULT_FILE_LIMITS,
+    mirror: (process.env.LINUX_PACKAGES_FEED_URL ?? '').trim() || null,
+  };
 }
 
 /** What the servers of all the workspaces run, without saying whose: the releases, and the kernels of Ubuntu by image (`6.8.0-generic`). */
 export type LinuxEstate = { releases: Set<string>; kernels: Set<string> };
 
 type FileState = FileMark & { read_at?: string };
-/** `vulnerability_feed_sources.cursor`: each file read, and the kernels the advisories were read for. */
+/** `vulnerability_feed_sources.cursor`: each file read, by its published address wherever it was read, and the kernels the advisories were read for. */
 export type LinuxCursor = { files?: Record<string, FileState>; kernels?: string[] };
 
 export type LinuxFeedSummary = { source: AdvisorySource; status: 'updated' | 'not_modified' | 'failed'; packages: number; error?: string };
@@ -79,8 +89,9 @@ export async function readableReleases(mg: Pick<EntityManager, 'query'>): Promis
  * the distributions at least one server runs; what a server lists never leaves. The vulnerability feed's
  * run reads them before the servers are judged (`NvdFeedService.run`), under the same switch.
  *
- * Each address is read once a day at most, and downloaded only when it changed. A file is read as a
- * stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
+ * Each address is read once a day at most, and downloaded only when it changed. A mirror
+ * (`LINUX_PACKAGES_FEED_URL`) gives the same files; in a folder they are read where they are, as soon as
+ * they change. A file is read as a stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
  * that fails, or is cut, leaves the data held, and its cause on `vulnerability_feed_sources`.
  */
 @Injectable()
@@ -149,9 +160,11 @@ export class LinuxAdvisoriesFeedService {
     read: (file: string) => Promise<{ origin: string; releases: string[]; rows: AsyncIterable<PublishedRow> }>,
   ): Promise<number> {
     const { source, address, state, runtime } = p;
-    if (state?.read_at && runtime.now() - Date.parse(state.read_at) < DAY_MS) return 0;
-    const file = path.join(p.directory, 'file');
-    const found = await downloadFile(runtime.fetch, address, file, state, runtime.userAgent, runtime.limits);
+    const { name, at } = placeOf(address, runtime.mirror, MIRROR_VARIABLE);
+    if ('url' in at && state?.read_at && runtime.now() - Date.parse(state.read_at) < DAY_MS) return 0;
+    const file = 'path' in at ? at.path : path.join(p.directory, 'file');
+    const found = 'path' in at ? await checkFile({ name, path: file }, state, runtime.limits)
+      : await downloadFile(runtime.fetch, { name, url: at.url }, file, state, runtime.userAgent, runtime.limits);
     const readAt = new Date(runtime.now()).toISOString();
     if (found.status === 'same') {
       await this.remember(this.dataSource, source, address, { ...state, read_at: readAt });
@@ -179,12 +192,12 @@ export class LinuxAdvisoriesFeedService {
           if (batch.length >= BATCH) await write();
         }
         await write();
-        if (count === 0) throw new Error(`${address} says nothing of ${releases.join(', ')}: refused`);
+        if (count === 0) throw new Error(`${name} says nothing of ${releases.join(', ')}: refused`);
         await this.remember(mg, source, address, { ...found.mark, read_at: readAt }, p.kernels);
         return count;
       });
     } finally {
-      await rm(file, { force: true }).catch(() => undefined);
+      if ('url' in at) await rm(file, { force: true }).catch(() => undefined);
     }
   }
 

@@ -144,6 +144,7 @@ SMTP solo funciona en single-tenant y tiene prioridad sobre Resend cuando ambos 
 | `EPSS_FEED_URL` | Dirección de una réplica de las puntuaciones EPSS del día. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Dirección de una réplica de la base de datos europea de vulnerabilidades de la ENISA. | `https://euvdservices.enisa.europa.eu` |
 | `KADRATIS_FEED_URL` | Dirección de una réplica de los avisos de Kadratis: la carpeta que sirve feed.json.gz y feed.json.gz.sig. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
+| `LINUX_PACKAGES_FEED_URL` | Réplica de los avisos y las listas de paquetes de las distribuciones Linux: una dirección http(s) o la ruta de una carpeta en el contenedor api. |  |
 | `CVE_LIST_FEED_ENABLED` | Lee la lista CVE.org con las demás fuentes. false la desactiva solo a ella. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Fuentes externas**. | el valor guardado para la instalación; si no, el de las vulnerabilidades |
 | `CVE_LIST_EXPORT_URL` | Réplica de la exportación completa de la lista CVE.org: una dirección http(s) o la ruta de un archivo en el contenedor api. |  |
 | `CVE_LIST_RELEASES_URL` | Dirección de la API de releases de GitHub de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |

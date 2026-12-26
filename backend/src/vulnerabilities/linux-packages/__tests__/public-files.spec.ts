@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { tarEntry, xz, zip } from './linux-advisories.fixtures';
-import { DEFAULT_FILE_LIMITS, downloadFile, readLines, readTar, readZip, unpackXz } from '../public-files';
+import { checkFile, DEFAULT_FILE_LIMITS, downloadFile, placeOf, readLines, readTar, readZip, unpackXz } from '../public-files';
 
 // The public files of the distributions: what is cut, too large, silent or unchanged never replaces the
 // data held, and what is read goes entry by entry.
@@ -23,7 +23,7 @@ async function main() {
     // ---- the download
     const asked: Array<Record<string, string>> = [];
     const answer = (response: () => Response) => (async (_: unknown, init?: RequestInit) => { asked.push(init?.headers as Record<string, string>); return response(); }) as typeof fetch;
-    const get = (response: () => Response, limits = {}, mark?: { etag?: string; modified?: string }) => downloadFile(answer(response), 'https://example.org/f', file, mark, 'Spec/1', { ...DEFAULT_FILE_LIMITS, ...limits });
+    const get = (response: () => Response, limits = {}, mark?: { etag?: string; modified?: string }) => downloadFile(answer(response), { name: 'example.org/f', url: 'https://example.org/f?token=hidden' }, file, mark, 'Spec/1', { ...DEFAULT_FILE_LIMITS, ...limits });
     assert.deepEqual(await get(() => new Response('hello', { headers: { etag: '"1"', 'last-modified': 'Mon' } })), { status: 'new', mark: { etag: '"1"', modified: 'Mon' }, bytes: 5 });
     assert.equal(readFileSync(file, 'utf8'), 'hello');
     assert.deepEqual(await get(() => new Response(null, { status: 304 }), {}, { etag: '"1"', modified: 'Mon' }), { status: 'same' });
@@ -33,6 +33,25 @@ async function main() {
     await assert.rejects(get(() => new Response('x'.repeat(500)), { maxDownload: 100 }), /larger than/, 'a server that does not say its size is stopped too');
     await assert.rejects(get(() => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(3)) })), { idleMs: 50 }), /sent nothing/);
     assert.equal(existsSync(file), false, 'a download that failed leaves no file');
+    const lost = (async () => { throw Object.assign(new TypeError('Failed to parse https://example.org/f?token=hidden'), { cause: { code: 'ENOTFOUND' } }); }) as unknown as typeof fetch;
+    await assert.rejects(downloadFile(lost, { name: 'example.org/f', url: 'https://example.org/f?token=hidden' }, file, undefined, 'Spec/1'), { message: 'example.org/f cannot be reached (ENOTFOUND)' }, 'and its cause does not say the address');
+
+    // ---- a mirror, or a folder: the same files under their host and their path
+    const address = 'https://osv.example.org/Red%20Hat/all.zip';
+    const at = (mirror: string | null) => placeOf(address, mirror, 'MIRROR');
+    assert.deepEqual(at(null), { name: 'osv.example.org/Red%20Hat/all.zip', at: { url: address } });
+    assert.deepEqual(at('http://mirror.lan/linux/'), { name: 'osv.example.org/Red%20Hat/all.zip (MIRROR)', at: { url: 'http://mirror.lan/linux/osv.example.org/Red%20Hat/all.zip' } });
+    assert.deepEqual([at('/data/linux').at, at('file:///data/linux').at], Array(2).fill({ path: '/data/linux/osv.example.org/Red Hat/all.zip' }));
+    assert.throws(() => at('data/linux'), /MIRROR must be an http\(s\) address or an absolute path/);
+    writeFileSync(file, 'hello');
+    const found = await checkFile({ name: 'f', path: file }, undefined);
+    assert.ok(found.status === 'new' && found.bytes === 5);
+    assert.deepEqual(await checkFile({ name: 'f', path: file }, found.mark), { status: 'same' });
+    writeFileSync(file, 'hello again');
+    assert.equal((await checkFile({ name: 'f', path: file }, found.mark)).status, 'new');
+    await assert.rejects(checkFile({ name: 'f', path: file }, undefined, { ...DEFAULT_FILE_LIMITS, maxDownload: 3 }), /larger than/);
+    await assert.rejects(checkFile({ name: 'f (MIRROR)', path: `${file}-2` }, undefined), /f \(MIRROR\) is not in the folder/);
+    rmSync(file);
 
     // ---- the tar of Ubuntu's advisories
     const archive = Buffer.concat([tarEntry('osv/cve/a.json', 'A'.repeat(900)), tarEntry('osv/usn/b.json', 'B'), tarEntry('osv/cve/c.json', 'C'), Buffer.alloc(1024)]);

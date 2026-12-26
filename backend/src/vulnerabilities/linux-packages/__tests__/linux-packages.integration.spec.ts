@@ -1,6 +1,8 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import type { DataSource } from 'typeorm';
 import { application, apply, asset, decideServer, host, read, runInventorySpec, software, technology, type World } from '../../../inventory/__tests__/inventory.fixtures';
 import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
@@ -39,7 +41,7 @@ function published(): Map<string, Buffer> {
 
 type Host = { files: Map<string, Buffer>; asked: string[]; etag: string };
 const runtimeOf = (from: Host, now = Date.now()): LinuxFeedRuntime => ({
-  now: () => now, tmpDir: tmpdir(), userAgent: 'spec', limits: DEFAULT_FILE_LIMITS,
+  now: () => now, tmpDir: tmpdir(), userAgent: 'spec', limits: DEFAULT_FILE_LIMITS, mirror: null,
   fetch: (async (url: string, init?: RequestInit) => {
     from.asked.push(String(url));
     const bytes = from.files.get(String(url));
@@ -123,6 +125,32 @@ async function testReadingOnceADay(world: World) {
   s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([]));
   assert.match((await s.feed.collect(used, runtimeOf(s.host, now + 4 * DAY)))[0].error!, /says nothing/);
   assert.equal(await rows(), held);
+}
+
+/** A server without internet: the files copied to a folder are read there, as soon as they change. */
+async function testReadingFromAFolder(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const folder = mkdtempSync(path.join(tmpdir(), 'linux-packages-mirror-'));
+  const place = (address: string) => path.join(folder, decodeURIComponent(address.replace('https://', '')));
+  const copy = (address: string, bytes: Buffer) => { mkdirSync(path.dirname(place(address)), { recursive: true }); writeFileSync(place(address), bytes); };
+  const run = async () => (await s.feed.collect(used, { ...runtimeOf(s.host), mirror: folder }))[0];
+  try {
+    for (const [address, bytes] of s.host.files) if (address !== ADVISORY_FILES.ubuntu) copy(address, bytes);
+    assert.match((await run()).error!, /osv-all\.tar\.xz \(LINUX_PACKAGES_FEED_URL\) is not in the folder/, 'a missing file is named');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 0, 'and the packages are not examined');
+    copy(ADVISORY_FILES.ubuntu, s.host.files.get(ADVISORY_FILES.ubuntu)!);
+    assert.equal((await run()).status, 'updated');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 3);
+    assert.equal((await run()).status, 'not_modified');
+    copy(ADVISORY_FILES.ubuntu, tarXz([ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3.4'] }])]));
+    assert.equal((await run()).status, 'updated', 'without waiting for the next day');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 1);
+    assert.ok(existsSync(place(ADVISORY_FILES.ubuntu)), 'the file of the person stays');
+    assert.deepEqual(s.host.asked, [], 'no publisher was asked');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 async function testServer(world: World) {
@@ -306,4 +334,4 @@ async function testRedHat(world: World) {
   ], 'the kernel that runs is not known: the newest installed, to be confirmed');
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testReadingFromAFolder, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);
