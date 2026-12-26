@@ -64,6 +64,11 @@ async function testRefusals(world: World) {
   // The cells of a server stand on any of its rows.
   const spread = await load(world, uploaded(Buffer.from('server,fqdn,software\nbrest-1,,Tool\nBrest-1,brest-1.example.test,Tool two\nbrest-1,,Tool three')));
   assert.deepEqual([spread.reading.servers, spread.reading.installations], [1, 3]);
+  // The first cell filled counts, whichever row says the identifier; a name of two identifiers is two servers.
+  const said = await load(world, uploaded(Buffer.from('server,server id,serial,software\nredon,,SN-1,Tool\nREDON,77,SN-2,Tool\nredon,78,,Tool\nredon,,,Tool two')), { dryRun: 'false' });
+  assert.deepEqual([said.total, said.reading.servers, said.reading.installations], [4, 2, 3]);
+  const redon = (await world.h.controller.servers({ q: 'redon', limit: 50 }, world.ctx)).items.map((row) => [row.external_id, row.name, row.serial]).sort();
+  assert.deepEqual(redon, [['77', 'redon', 'SN-1'], ['78', 'redon', null]]);
   // More rows than the other lists take; formulas and markup stay text.
   const many = Array.from({ length: 20_500 }, (_, index) => `srv-${index % 50},=HYPERLINK("x") ${index} <b>`);
   const large = await load(world, uploaded(Buffer.from(['server,software', ...many.map((row) => row.replace(/"/g, ''))].join('\n'))), { dryRun: 'false' });

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { cellOf, readMasterDataFile, rowError, rowProblemErrors, type CsvLanguage, type ImportReportError } from '../common/csv-sheet';
+import { cellOf, readMasterDataFile, rowError, rowProblemErrors, type CsvDataRow, type CsvLanguage, type ImportReportError } from '../common/csv-sheet';
 import { ListExportFile, writeListExport } from '../common/csv/list-export';
 import { ATTACHMENT_MAX_BYTES, csvImportMulterOptions, fixMulterFilename, uploadedBytes } from '../common/upload';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { InventoryReadingService, noReading, type ReadingCounts } from './inventory-reading.service';
-import { boundedText, INVENTORY_LIMITS, type InventoryHost, type InventoryOpts, type SoftwareComponent } from './inventory.types';
+import { boundedText, INVENTORY_LIMITS, type InventoryHost, type InventoryOpts, type InventorySoftware, type SoftwareComponent } from './inventory.types';
 
 /** One row per software and server: 500 servers with 300 software fit in one file. */
 export const INVENTORY_FILE_ROWS = 200_000;
@@ -53,6 +53,77 @@ export interface InventoryFileResult {
   reading: ReadingCounts;
 }
 
+/**
+ * The servers a file lists, built as its rows are read: a file of 150,000 rows is never held as rows, and
+ * a software in one version is kept once for all the servers that have it.
+ */
+class ServersOfFile {
+  readonly errors: ImportReportError[] = [];
+  total = 0;
+  private readonly byId = new Map<string, InventoryHost>();
+  /** Servers whose rows gave only the name so far: another row may still give the identifier. */
+  private readonly byName = new Map<string, InventoryHost>();
+  private readonly ids = new Map<string, string>();
+  private readonly software = new Map<string, InventorySoftware>();
+
+  readonly take = (row: CsvDataRow): void => {
+    this.total += 1;
+    if (this.errors.length >= ERRORS_SHOWN) return;
+    this.errors.push(...rowProblemErrors(row));
+    const cell = (column: Column) => cellOf(row, column);
+    const name = boundedText(cell('server'), INVENTORY_LIMITS.host);
+    if (!name) { this.errors.push(rowError(row.line, 'server', 'CSV_SERVER_REQUIRED', 'Name the server.')); return; }
+    const host = this.hostOf(name, (boundedText(cell('server_id'), INVENTORY_LIMITS.externalId) ?? boundedText(cell('fqdn'), INVENTORY_LIMITS.externalId))?.toLowerCase());
+    // A server's own cells may stand on any of its rows: the first one filled counts.
+    complete(host, { host: { external_id: '', name, fqdn: cell('fqdn'), serial: cell('serial'), kind: cell('server_type') }, os: { name: cell('operating_system'), version: cell('os_version'), build: cell('os_build') }, software: [] });
+    const software = cell('software');
+    if (!software) return;
+    const said = cell('component').trim().toLowerCase();
+    const component = said ? (Object.keys(COMPONENTS) as SoftwareComponent[]).find((key) => COMPONENTS[key].includes(said)) : null;
+    if (component === undefined) {
+      this.errors.push(rowError(row.line, 'component', 'CSV_COMPONENT_UNKNOWN', `"${said.slice(0, 50)}" is not one of: system, built_in, update.`, { value: said.slice(0, 50) }));
+      return;
+    }
+    const item: InventorySoftware = { publisher: cell('publisher'), name: software, version: cell('version'), package_format: cell('package_format'), component };
+    const key = JSON.stringify(Object.values(item));
+    const known = this.software.get(key);
+    if (!known) this.software.set(key, item);
+    host.software.push(known ?? item);
+  };
+
+  /** A server is its identifier, else its full name, else its name; a row that gives only the name follows the other rows of that name. */
+  private hostOf(name: string, own: string | undefined): InventoryHost {
+    const key = name.toLowerCase();
+    if (own && !this.ids.has(key)) this.ids.set(key, own);
+    const id = own ?? this.ids.get(key);
+    const [list, listed] = id ? [this.byId, id] : [this.byName, key];
+    const host = list.get(listed) ?? { host: { external_id: listed, name }, os: {}, software: [] };
+    list.set(listed, host);
+    return host;
+  }
+
+  hosts(): InventoryHost[] {
+    for (const [name, host] of this.byName) {
+      const id = this.ids.get(name) ?? name;
+      const known = this.byId.get(id);
+      if (known) { complete(host, known); for (const item of known.software) host.software.push(item); }
+      host.host.external_id = id;
+      this.byId.set(id, host);
+    }
+    return Array.from(this.byId.values());
+  }
+}
+
+/** Fills what a server's rows have not said yet. */
+function complete({ host, os }: InventoryHost, more: InventoryHost): void {
+  host.fqdn ||= more.host.fqdn;
+  host.serial ||= more.host.serial;
+  host.kind ||= more.host.kind;
+  os!.name ||= more.os!.name;
+  os!.version ||= more.os!.version;
+  os!.build ||= more.os!.build;
+}
+
 /** An inventory in a file, CSV or Excel: the same reading as any other source (`InventoryReadingService`). */
 @Injectable()
 export class InventoryFileService {
@@ -68,55 +139,20 @@ export class InventoryFileService {
 
   /** Checks a file, and loads it unless `dryRun`: the check is the same work, undone. */
   async import(request: { file: Express.Multer.File; dryRun: boolean; complete: boolean; language: CsvLanguage }, opts: InventoryOpts): Promise<InventoryFileResult> {
+    const servers = new ServersOfFile();
     const read = await readMasterDataFile({
-      file: uploadedBytes(request.file), fields: COLUMNS, fieldLabels: INVENTORY_FILE_COLUMNS, keys: [['server']], language: request.language, maxRows: INVENTORY_FILE_ROWS,
+      file: uploadedBytes(request.file), fields: COLUMNS, fieldLabels: INVENTORY_FILE_COLUMNS, keys: [['server']], language: request.language, maxRows: INVENTORY_FILE_ROWS, onRow: servers.take,
     });
     const report = (errors: ImportReportError[], reading: ReadingCounts = noReading()): InventoryFileResult => ({
-      ok: errors.length === 0, dryRun: request.dryRun, total: read.rows.length,
+      ok: errors.length === 0, dryRun: request.dryRun, total: read.headerError ? 0 : servers.total,
       inserted: reading.added, updated: reading.updated, unchanged: Math.max(0, reading.installations - reading.added - reading.updated),
       errors: errors.slice(0, ERRORS_SHOWN), warnings: [], ignoredColumns: read.ignoredColumns, reading,
     });
     if (read.headerError) return report([read.headerError]);
+    if (servers.errors.length > 0) return report(servers.errors);
 
-    const errors: ImportReportError[] = [];
-    const hosts = new Map<string, InventoryHost>();
-    // A server is its identifier, else its full name, else its name; a row that gives only the name follows the other rows of that name.
-    type Row = (typeof read.rows)[number];
-    const nameOf = (row: Row) => boundedText(cellOf(row, 'server'), INVENTORY_LIMITS.host);
-    const idOf = (row: Row) => (boundedText(cellOf(row, 'server_id'), INVENTORY_LIMITS.externalId) ?? boundedText(cellOf(row, 'fqdn'), INVENTORY_LIMITS.externalId))?.toLowerCase();
-    const byName = new Map<string, string>();
-    for (const row of read.rows) {
-      const [name, id] = [nameOf(row)?.toLowerCase(), idOf(row)];
-      if (name && id && !byName.has(name)) byName.set(name, id);
-    }
-    for (const row of read.rows) {
-      errors.push(...rowProblemErrors(row));
-      const cell = (column: Column) => cellOf(row, column);
-      const name = nameOf(row);
-      if (!name) { errors.push(rowError(row.line, 'server', 'CSV_SERVER_REQUIRED', 'Name the server.')); continue; }
-      const id = idOf(row) ?? byName.get(name.toLowerCase()) ?? name.toLowerCase();
-      const host = hosts.get(id) ?? { host: { external_id: id, name }, os: {}, software: [] };
-      hosts.set(id, host);
-      // A server's own cells may stand on any of its rows: the first one filled counts.
-      host.host.fqdn ||= cell('fqdn');
-      host.host.serial ||= cell('serial');
-      host.host.kind ||= cell('server_type');
-      host.os!.name ||= cell('operating_system');
-      host.os!.version ||= cell('os_version');
-      host.os!.build ||= cell('os_build');
-      const software = cell('software');
-      if (!software) continue;
-      const said = cell('component').trim().toLowerCase();
-      const component = said ? (Object.keys(COMPONENTS) as SoftwareComponent[]).find((key) => COMPONENTS[key].includes(said)) : null;
-      if (component === undefined) {
-        errors.push(rowError(row.line, 'component', 'CSV_COMPONENT_UNKNOWN', `"${said.slice(0, 50)}" is not one of: system, built_in, update.`, { value: said.slice(0, 50) }));
-        continue;
-      }
-      host.software.push({ publisher: cell('publisher'), name: software, version: cell('version'), package_format: cell('package_format'), component });
-    }
-    if (errors.length > 0) return report(errors);
-
-    const load = () => this.reading.read('file', Array.from(hosts.values()), opts, { complete: request.complete, filename: fixMulterFilename(request.file.originalname) });
+    const hosts = servers.hosts();
+    const load = () => this.reading.read('file', hosts, opts, { complete: request.complete, filename: fixMulterFilename(request.file.originalname) });
     if (!request.dryRun) return report([], await load());
     await opts.manager.query('SAVEPOINT inventory_check');
     try {
