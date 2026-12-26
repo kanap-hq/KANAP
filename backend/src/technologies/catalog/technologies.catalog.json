@@ -21276,6 +21276,11 @@
           "vendor": "Fortinet",
           "product": "FortiOS",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Fortinet FortiOS",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/fortios",
