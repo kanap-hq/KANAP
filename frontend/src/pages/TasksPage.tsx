@@ -457,7 +457,7 @@ export default function TasksPage() {
       minWidth: 180,
       filter: 'agTextColumnFilter',
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'phase_name',
@@ -472,7 +472,7 @@ export default function TasksPage() {
       },
       valueFormatter: (params) => params.value || t('tasks.values.projectLevel'),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'status',
@@ -506,7 +506,7 @@ export default function TasksPage() {
         searchable: false,
       },
       cellRenderer: renderPriorityCell,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'priority_score',
@@ -570,7 +570,7 @@ export default function TasksPage() {
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: getTaskFilterValues('creator_name') },
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'due_date',
@@ -579,7 +579,7 @@ export default function TasksPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params) => formatShortDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'created_at',
@@ -588,7 +588,7 @@ export default function TasksPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'updated_at',
@@ -597,7 +597,7 @@ export default function TasksPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'description',
@@ -606,7 +606,7 @@ export default function TasksPage() {
       minWidth: 200,
       filter: 'agTextColumnFilter',
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     // Classification columns (hidden by default)
     {
@@ -619,7 +619,7 @@ export default function TasksPage() {
         getValues: getTaskFilterValues('source_name'),
       },
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
     {
       field: 'category_name',
@@ -653,7 +653,7 @@ export default function TasksPage() {
         getValues: getTaskFilterValues('company_name'),
       },
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
   ], [clickableCellRenderer, contextLabelMap, getTaskFilterValues, locale, priorityLabelMap, renderPriorityCell, renderStatusCell, renderTypeCell, statusLabelMap, t, taskTypeLabelMap, typeLabel]);
 
