@@ -16,7 +16,8 @@ import { gridTextClause, gridTextModel } from '../technologies/technologies.serv
 import { TechnologyReachService } from '../technologies/technology-reach.service';
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
-import { probesOf, productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
+import { probesOf } from './cve-affected-rules';
+import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
 import { severityOf, VULNERABILITY_STATES, type MatchBasis, type VulnerabilityState } from './vulnerability-rules';
@@ -1724,6 +1725,7 @@ export class VulnerabilitiesService {
     const headers = ['CVE', 'Severity', 'Score', 'Published', 'Technology reference', 'Technology', 'Publisher', 'Version', 'Match', 'Source', 'State', 'Note', 'Servers', 'Applications', 'Exploited', 'KEV added', 'Ransomware', 'EPSS', 'EPSS percentile', 'EUVD', 'Alerts'];
     const basisLabel: Record<MatchBasis, string> = {
       version_in_range: 'Version in range',
+      sources_disagree: 'To confirm: the sources disagree',
       version_not_comparable: 'Version not comparable',
       version_unknown: 'Version unknown',
     };
