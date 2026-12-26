@@ -490,7 +490,8 @@
         "exploitedNo": "No",
         "epss": "EPSS (%)",
         "editor": "Publisher",
-        "note": "Note"
+        "note": "Note",
+        "match": "Match"
       },
       "severities": {
         "critical": "Critical",
@@ -749,6 +750,28 @@
       "estateFilter": {
         "label": "In use in the estate",
         "hint": "Technology installed on an asset in service or declared by an application in service."
+      },
+      "verdict": {
+        "values": {
+          "version_in_range": "Concerned",
+          "sources_disagree": "To confirm: the sources disagree",
+          "version_not_comparable": "To confirm: version not comparable",
+          "version_unknown": "Potentially concerned"
+        },
+        "toConfirm": "To confirm",
+        "ruledOutShort": "Ruled out",
+        "sources": {
+          "nvd": "the NVD",
+          "cve_org": "CVE.org"
+        },
+        "concerned": "Concerned according to {{source}}, since {{date}}",
+        "concernedFixed": "Concerned according to {{source}}, since {{date}}: fixed in {{version}}",
+        "disagree": "To confirm since {{date}}: concerned according to {{source}}, the other source says it is not",
+        "notComparable": "To confirm since {{date}}: this version cannot be compared with what {{source}} publishes",
+        "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
+        "ruledOut": "Ruled out by {{source}} on {{date}}",
+        "ruledOutFixed": "Ruled out by {{source}} on {{date}}: fixed in {{version}}",
+        "noLongerMatches": "No longer matches since {{date}}"
       }
     },
     "interfaces": {
