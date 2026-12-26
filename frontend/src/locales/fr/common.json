@@ -1104,6 +1104,21 @@
         "version": "Version",
         "installed_version": "Version exacte",
         "notes": "Notes"
+      },
+      "inventory_file": {
+        "server": "Serveur",
+        "server_id": "Identifiant du serveur",
+        "fqdn": "Nom complet (FQDN)",
+        "serial": "Numéro de série",
+        "server_type": "Type de machine",
+        "operating_system": "Système d'exploitation",
+        "os_version": "Version du système",
+        "os_build": "Build du système",
+        "publisher": "Éditeur",
+        "software": "Logiciel",
+        "version": "Version",
+        "package_format": "Format du paquet",
+        "component": "Composant"
       }
     }
   },

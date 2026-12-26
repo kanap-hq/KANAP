@@ -24,7 +24,7 @@ Kadratis ist um eine einfache Struktur herum organisiert. Die obere Leiste zeigt
 |---------|----------------|
 | **Dashboard** | Ihr persönlicher Hub. Klicken Sie auf das Kadratis-Logo oder navigieren Sie zu `/` |
 | **Portfolio** | Aufgaben, Anfragen, Projekte, Planung, Berichte, Mitwirkende |
-| **IT-Landschaft** | Anwendungen, Schnittstellen, Schnittstellenkarte, Assets, Verbindungen, Verbindungskarte, Administrationszonen, Standorte, Technologien, Vorfälle, Supportende, Schwachstellen, Einstellungen (Listen und Netbox) |
+| **IT-Landschaft** | Anwendungen, Schnittstellen, Schnittstellenkarte, Assets, Inventarimport, Verbindungen, Verbindungskarte, Administrationszonen, Standorte, Technologien, Vorfälle, Supportende, Schwachstellen, Einstellungen (Listen und Netbox) |
 | **Wissen** | Dokumente und Vorlagen mit Review-Workflows |
 | **Budget** | OPEX, CAPEX, Verträge, Berichte, Administration (Währungen, Budgetspalten, Vorgänge zum Einfrieren und Kopieren) |
 | **Stammdaten** | Unternehmen, Abteilungen, Kostenstellen, Lieferanten, Kontakte, Kontenpläne, Arbeitstagekalender, Analysedimensionen, Geschäftsprozesse |

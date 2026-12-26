@@ -96,6 +96,24 @@ export async function installedVersionKept(
   return version && installedVersionFollows(installed, fromUnknown, version) ? installed : null;
 }
 
+/**
+ * The labels the history entry of a link carries, before and after, when its version changes (null: an
+ * unknown version); nothing when it stays. The record history names both versions from them.
+ */
+export async function versionChangeLabels(
+  mg: Pick<EntityManager, 'query'>,
+  tenantId: string,
+  before: string | null,
+  after: string | null,
+): Promise<Array<{ version_label?: string | null }>> {
+  if (before === after) return [{}, {}];
+  const rows: Array<{ id: string; label: string }> = await mg.query(
+    `SELECT id, label FROM technology_versions WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    [tenantId, [before, after].filter((id) => id !== null)],
+  );
+  return [before, after].map((id) => ({ version_label: rows.find((row) => row.id === id)?.label ?? null }));
+}
+
 /** The exact number of each asset's operating system, in one query; an asset without one is absent. */
 export async function operatingSystemNumbersOf(
   mg: Pick<EntityManager, 'query'>,

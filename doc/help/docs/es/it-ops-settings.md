@@ -21,9 +21,9 @@ La página tiene tres pestañas. Cada una tiene su propia dirección, así que u
 
 - **Listas** (`/it/settings/lists`) contiene los valores desplegables descritos en esta página.
 - **Vulnerabilidades** (`/it/settings/vulnerabilities`) dice qué sistemas operativos cuentan y qué correos se envían. Aparece cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) contiene la sincronización con su inventario de Netbox. Consulte [Sincronización con Netbox](netbox.md).
+- **Netbox** (`/it/settings/netbox`) muestra la última sincronización e indica qué roles, sitios, sistemas operativos y clústeres de Netbox corresponden a los suyos. Los objetos se revisan y se aplican en [Importación del inventario](inventory-import.md#netbox). Consulte [Sincronización con Netbox](netbox.md).
 
-`/it/settings` abre la primera pestaña que usted puede ver. Las direcciones anteriores `/it/settings?tab=netbox` y `/it/netbox` abren la pestaña **Netbox**.
+`/it/settings` abre la primera pestaña que usted puede ver. La dirección anterior `/it/settings?tab=netbox` abre la pestaña **Netbox**. `/it/netbox` abre la revisión, en **Importación del inventario**.
 
 Los cambios se guardan solos. Un único indicador en el encabezado de la página dice si se están guardando, si están guardados o si no se han guardado. Cuando se rechaza una lista, el motivo aparece bajo esa lista y la lista vuelve a sus valores guardados.
 

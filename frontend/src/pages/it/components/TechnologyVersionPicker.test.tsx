@@ -146,19 +146,33 @@ describe('TechnologyVersionPicker exact number', () => {
     expect(screen.queryByText(OTHER)).toBeNull();
     type('17.2');
     expect(screen.getByText(OTHER)).toBeTruthy();
-    // Against the version pointed at, then the one typed, before the one the link has.
+    // Against the version typed, before the one the link has.
     type('13.3.1');
-    expect(screen.getByText(OTHER)).toBeTruthy();
-    const option = screen.getByRole('option', { name: '13.3' });
-    fireEvent.mouseEnter(option);
-    expect(screen.queryByText(OTHER)).toBeNull();
-    fireEvent.mouseLeave(option);
     expect(screen.getByText(OTHER)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '13.3' } });
     expect(screen.queryByText(OTHER)).toBeNull();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onNumber).toHaveBeenCalledWith({ installed_version: '13.3.1' });
+  });
+
+  // A line that came or went under the mouse moved the panel, and the click took the next version.
+  it('changes nothing when a version is pointed at', () => {
+    const { type } = open('13.2.9');
+    const panel = () => (document.querySelector('.MuiPopover-paper') as HTMLElement).textContent;
+    for (const number of ['13.3.1', '13.2.7']) {
+      type(number);
+      const before = panel();
+      for (const name of ['13.3', '13.2']) {
+        const option = screen.getByRole('option', { name });
+        fireEvent.mouseEnter(option);
+        expect(panel()).toBe(before);
+        fireEvent.focus(option);
+        expect(panel()).toBe(before);
+        fireEvent.blur(option);
+        fireEvent.mouseLeave(option);
+      }
+    }
   });
 
   it('says nothing while no version is known', () => {

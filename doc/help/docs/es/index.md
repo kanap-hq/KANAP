@@ -52,6 +52,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 **Infraestructura**
 
 - [Activos](assets.md): Gestión del inventario de infraestructura (servidores, VMs, contenedores, instancias en la nube)
+- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, revisarlo y aplicarlo
 - [Conexiones](connections.md): Seguimiento de conexiones de red y sistemas
 - [Mapa de conexiones](connection-map.md): Visualización de la topología de conexiones
 - [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
@@ -70,7 +71,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 **Configuración**
 
 - [Configuración del Panorama IT](it-ops-settings.md): Configuración de valores desplegables y catálogos
-- [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, desde la pestaña **Netbox** de la configuración
+- [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, con la revisión en **Importación del inventario**
 
 ### Conocimiento
 
