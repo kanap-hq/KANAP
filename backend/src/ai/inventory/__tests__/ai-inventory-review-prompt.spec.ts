@@ -14,8 +14,8 @@ function softwareAnswer(name: string, candidates: Known[], answer: string, kind?
   return read({ kind: 'software', items: [item] }, answer, kind);
 }
 
-function serverAnswer(fqdn: string, answer: string): string | null {
-  const item = { id: 'one', name: fqdn, fqdn, os: null, candidates: [{ choice: 'key-1', name: 'bdx-erp' }], choices: ['key-1', ASK_PERSON] } as unknown as ServerQuestion;
+function serverAnswer(name: string, answer: string, fqdn: string | null = name): string | null {
+  const item = { id: 'one', name, fqdn, os: null, candidates: [{ choice: 'key-1', name: 'bdx-erp' }], choices: ['key-1', ASK_PERSON] } as unknown as ServerQuestion;
   return read({ kind: 'servers', items: [item] }, answer);
 }
 
@@ -57,7 +57,12 @@ function testWhatIsSetAside() {
 
 function testAServerOfAnotherEnvironment() {
   assert.equal(serverAnswer('bdx-erp.corp.example.com', 'c1'), 'key-1');
-  for (const fqdn of ['bdx-erp.dev.example.com', 'bdx-erp.QA2.example.com', 'bdx-erp.corp.preprod.example.com']) assert.equal(serverAnswer(fqdn, 'c1'), ASK_PERSON, fqdn);
+  for (const fqdn of ['bdx-erp.dev.example.com', 'bdx-erp.QA2.example.com', 'bdx-erp.corp.preprod.example.com']) {
+    assert.equal(serverAnswer(fqdn, 'c1'), ASK_PERSON, fqdn);
+    assert.equal(serverAnswer(fqdn, 'c1', null), ASK_PERSON, `${fqdn}, given as its name`);
+  }
+  // The extension of the domain says nothing.
+  assert.equal(serverAnswer('bdx-erp.example.test', 'c1'), 'key-1');
   // A machine is never set aside by him.
   assert.equal(serverAnswer('bdx-erp.corp.example.com', 'aside'), ASK_PERSON);
 }

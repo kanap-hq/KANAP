@@ -83,7 +83,7 @@ export const serverPrompt = (language: SeedLanguage): string => `You review the 
 ${DATA_RULE}
 
 The answer is one of:
-- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, the rest of its full name names no environment (dev, test, qa), one record only fits, and their systems do not contradict each other;
+- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, the rest of its full name names no environment (dev, test, qa; its last label, as in "example.test", does not count), one record only fits, upper and lower case are the same, and their systems do not contradict each other;
 - "${PERSON}" in every other case.
 
 Giving a machine the record of another one merges two servers: it is much worse than a question left to a person. Answer "${PERSON}" when the names differ by a number, a letter, an environment (prod, test, old, new, bak) or a site; when two records fit; when the systems are of different families; when only a part of the name is alike.
@@ -163,6 +163,6 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   // A name without its publisher identifies nothing.
   const doubt = 'versions' in item
     ? !item.publisher || (isAClient(item) ? !/\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) !== rolesOf(candidate.name))
-    : (item.fqdn ?? '').split('.').slice(1).some((label) => ENVIRONMENT.test(label));
+    : (item.fqdn ?? item.name).split('.').slice(1, -1).some((label) => ENVIRONMENT.test(label));
   return doubt ? ASK_PERSON : candidate.choice;
 }
