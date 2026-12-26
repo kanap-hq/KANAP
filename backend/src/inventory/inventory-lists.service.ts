@@ -32,14 +32,17 @@ const VERSIONS_SHOWN = 5;
 const PLATFORMS_SHOWN = 5;
 const HISTORY = 50;
 
+/** A machine that has its record, or gets one on Apply; the others are to decide. */
+const PLACED = `(h.state = 'linked' AND a.id IS NOT NULL OR h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR h.proposal->>'action' = 'link' AND a.id IS NOT NULL))`;
 /**
  * The software of the machines that count, neither set aside nor missing: how many machines, how many
- * installations are not written, and how many of these Apply would write now: on a machine that has its
+ * installations are not written, how many machines to decide hold them back, and how many of these Apply would write now: on a machine that has its
  * record or gets one, and for an application, with the only deployment of the environment or already there.
  */
 const SEEN = `SELECT i.software_id, count(DISTINCT i.host_id)::int AS servers, count(*) FILTER (WHERE ${pendingSql('i')})::int AS pending,
          count(*) FILTER (WHERE i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL)::int AS written,
-         count(*) FILTER (WHERE ${pendingSql('i')} AND (h.state = 'linked' AND a.id IS NOT NULL OR h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR h.proposal->>'action' = 'link' AND a.id IS NOT NULL))
+         count(DISTINCT i.host_id) FILTER (WHERE ${pendingSql('i')} AND ${PLACED} IS NOT TRUE)::int AS servers_to_decide,
+         count(*) FILTER (WHERE ${pendingSql('i')} AND ${PLACED}
            AND (p.id IS NULL
              OR EXISTS (SELECT 1 FROM app_asset_assignments aa WHERE aa.tenant_id = i.tenant_id AND aa.asset_id = a.id
                           AND aa.app_instance_id IN (SELECT d.id FROM app_instances d WHERE d.tenant_id = i.tenant_id AND d.application_id = p.application_id))
@@ -56,6 +59,8 @@ const SOFTWARE_REASON = `CASE WHEN ${LOST} THEN 'target_deleted' ELSE s.reason E
 const SOFTWARE_STATE = `CASE WHEN s.state = 'set_aside' THEN 'set_aside' WHEN s.state = 'to_decide' OR ${LOST} THEN 'to_decide' WHEN seen.writable > 0 THEN 'ready' ELSE 'applied' END`;
 const SERVER_STATE = `CASE WHEN h.state = 'missing' THEN 'missing' WHEN h.state = 'ignored' THEN 'set_aside' WHEN h.state = 'linked' AND a.id IS NOT NULL THEN 'applied'
     WHEN h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR (h.proposal->>'action' = 'link' AND a.id IS NOT NULL)) THEN 'ready' ELSE 'to_decide' END`;
+/** Recognised, with nothing written yet, for want of a decision on its servers: Apply has nothing to do for it. */
+const WAITING = `(${SOFTWARE_STATE} = 'applied' AND seen.written = 0 AND seen.servers_to_decide > 0)`;
 /** The record a machine had, or was to take, was deleted since the last reading. */
 const SERVER_REASON = `CASE WHEN ${SERVER_STATE} = 'to_decide' AND h.proposal->>'action' IS NOT NULL THEN 'asset_deleted' ELSE h.proposal->>'reason' END`;
 /** Questions the rules leave on a machine that Kad never answers: linking it would merge two servers, or undo what a person did. */
@@ -83,7 +88,7 @@ const noteOf = (value: unknown): string | null => boundedText(value, INVENTORY_L
 
 type SoftwareRow = {
   id: string; publisher: string | null; name: string; package_format: string | null; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null;
-  decided_at: Date | null; decided_as: 'kad' | 'person' | null; decided_by_name: string | null; decision_note: string | null; for_person: boolean; servers: number; pending: number; written: number;
+  decided_at: Date | null; decided_as: 'kad' | 'person' | null; decided_by_name: string | null; decision_note: string | null; for_person: boolean; servers: number; pending: number; written: number; servers_to_decide: number;
 };
 type ServerRow = {
   id: string; source: string; external_id: string; name: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[]; state: string; reason: string;
@@ -124,8 +129,8 @@ export class InventoryListsService {
 
   async summary({ manager: mg, tenantId }: InventoryOpts) {
     type Count = { state: string; reason: string; count: number };
-    const software = await withoutNestedLoops<Count[]>(mg,
-      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, null],
+    const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
+      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, null],
     );
     const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, null]);
     const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null }>>(mg,
@@ -143,16 +148,17 @@ export class InventoryListsService {
     const counts = <T extends string>(rows: readonly Count[], states: readonly T[]) =>
       Object.fromEntries(states.map((state) => [state, rows.reduce((sum, row) => sum + (row.state === state ? row.count : 0), 0)])) as Record<T, number>;
     const asideFor = (rows: readonly Count[]): Record<string, number> => Object.fromEntries(rows.filter((row) => row.state === 'set_aside').map(({ reason, count }) => [reason, count]));
-    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad };
+    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad };
   }
 
   async listSoftware(query: Record<string, unknown>, opts: InventoryOpts, rights: ApplicationRights): Promise<Page<Awaited<ReturnType<InventoryListsService['showSoftware']>>[number]>> {
-    const state = oneOf(query.state, INVENTORY_STATES, 'state') ?? 'to_decide';
+    const waiting = oneOf(query.waiting == null ? null : String(query.waiting), ['true', 'false'], 'waiting') === 'true';
+    const state = oneOf(query.state, INVENTORY_STATES, 'state') ?? (waiting ? 'applied' : 'to_decide');
     const sort = oneOf(query.sort, ['vulnerabilities', 'servers', 'name'], 'sort') ?? 'vulnerabilities';
     const descending = (oneOf(query.direction, ['asc', 'desc'], 'direction') ?? (sort === 'name' ? 'asc' : 'desc')) === 'desc';
     const { page, limit } = pageOf(query);
     const rows = await this.software(opts, {
-      state, reason: oneOf(query.reason, SOFTWARE_REASONS, 'reason'), source: oneOf(query.source, INVENTORY_SOURCES, 'source'), q: boundedText(query.q, 100), decidedBy: oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'),
+      state, reason: oneOf(query.reason, SOFTWARE_REASONS, 'reason'), source: oneOf(query.source, INVENTORY_SOURCES, 'source'), q: boundedText(query.q, 100), decidedBy: oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), waiting,
     });
     // Set aside software has no product to count for.
     const cves = sort === 'vulnerabilities' && state !== 'set_aside' ? await this.knownCves(opts, rows.flatMap((row) => leadOf(row) ?? [])) : new Map<string, CveCount>();
@@ -464,18 +470,18 @@ export class InventoryListsService {
 
   // ==================== INSIDE ====================
 
-  private software({ manager: mg, tenantId }: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null }): Promise<SoftwareRow[]> {
+  private software({ manager: mg, tenantId }: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null; waiting?: boolean }): Promise<SoftwareRow[]> {
     return withoutNestedLoops(mg,
       `WITH seen AS (${SEEN})
        SELECT s.id, s.publisher, s.name, s.package_format, ${SOFTWARE_STATE} AS state, ${SOFTWARE_REASON} AS reason, s.candidates,
               CASE WHEN ${LOST} THEN NULL ELSE s.target END AS target, s.decided_at, s.decided_as, ${PERSON} AS decided_by_name, s.decision_note,
               (s.for_person OR s.decided_as IS NOT DISTINCT FROM 'person' OR ${LOST} IS TRUE OR s.reason IN ('target_deleted', 'refused')) AS for_person,
-              COALESCE(seen.servers, 0) AS servers, COALESCE(seen.pending, 0) AS pending, COALESCE(seen.written, 0) AS written
+              COALESCE(seen.servers, 0) AS servers, COALESCE(seen.pending, 0) AS pending, COALESCE(seen.written, 0) AS written, COALESCE(seen.servers_to_decide, 0) AS servers_to_decide
          FROM inventory_software s ${filter.ids ? 'LEFT JOIN' : 'JOIN'} seen ON seen.software_id = s.id
          LEFT JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.decided_by
         WHERE s.tenant_id = $1 AND ($3::text IS NULL OR ${SOFTWARE_STATE} = $3) AND ($4::text IS NULL OR s.name ILIKE $4 OR s.publisher ILIKE $4)
           AND ($5::uuid[] IS NULL OR s.id = ANY($5::uuid[])) AND ($6::text IS NULL OR COALESCE(s.decided_as, 'rule') = $6)
-          AND ($7::text IS NULL OR ${SOFTWARE_REASON} = $7)`,
+          AND ($7::text IS NULL OR ${SOFTWARE_REASON} = $7)${filter.waiting ? ` AND ${WAITING}` : ''}`,
       [tenantId, filter.source ?? null, filter.state ?? null, filter.q ? `%${escapeLikePattern(filter.q)}%` : null, filter.ids ?? null, filter.decidedBy ?? null, filter.reason ?? null],
     );
   }
@@ -534,7 +540,7 @@ export class InventoryListsService {
         id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden ? null : row.decision_note, for_person: row.for_person, target,
         candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: seen.get(row.id)?.versions ?? [], versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
-        pending: row.pending, written: row.written, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
+        pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
       };
     });
   }

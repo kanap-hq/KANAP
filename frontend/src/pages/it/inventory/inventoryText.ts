@@ -46,6 +46,8 @@ export function reasonText(t: TFunction, row: InventorySoftware | InventoryServe
   if (row.reason === 'person') {
     return row.decided_by_name ? t(`${K}reasons.person`, { name: row.decided_by_name }) : t(`${K}reasons.personUnknown`);
   }
+  // The serial number is one record's, the name another's.
+  if (row.reason === 'record_differs' && row.candidates.length > 1) return t(`${K}reasons.record_differs_two`);
   return byCode(t, 'reasons', row.reason);
 }
 
@@ -53,7 +55,8 @@ export function reasonText(t: TFunction, row: InventorySoftware | InventoryServe
 export function yoursText(t: TFunction, reason: string): string {
   const why = reason === 'record_taken' || reason === 'record_differs' ? 'merge'
     : reason === 'record_retired' ? 'retired'
-      : reason === 'target_deleted' || reason === 'asset_deleted' ? 'deleted' : 'person';
+      : reason === 'refused' ? 'refused'
+        : reason === 'target_deleted' || reason === 'asset_deleted' ? 'deleted' : 'person';
   return t(`${K}kad.yours.${why}`);
 }
 
