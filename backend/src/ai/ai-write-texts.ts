@@ -1,5 +1,6 @@
 import { BULK_LIST_CHANGED_MESSAGE } from '../common/bulk-edit/bulk-edit';
 import type { EntityManager } from 'typeorm';
+import type { ActionType } from '../technologies/reports/deadline-actions';
 import { PRODUCT_NAME } from '../config/product';
 import { expectedUnitsInWords } from '../accounts/account-expected-units';
 
@@ -437,18 +438,24 @@ export const writeActionText = {
       case 'es': return `modificación de las alertas de vulnerabilidades de ${subject}`;
     }
   },
-  /** A project attached to an end of support deadline, or detached from it. */
-  updateEndOfSupportProjects(language: AiTranslatedWriteLanguage, p: { attach: boolean; project: string; subject: string }): string {
+  /** A project, a request or a task attached to an end of support deadline, or detached from it. */
+  updateEndOfSupportActions(language: AiTranslatedWriteLanguage, p: { attach: boolean; type: ActionType; item: string; subject: string }): string {
     switch (language) {
-      case 'fr': return p.attach
-        ? `rattachement du projet ${p.project} à l'échéance de fin de support de ${p.subject}`
-        : `détachement du projet ${p.project} de l'échéance de fin de support de ${p.subject}`;
+      case 'fr': {
+        const of = { project: 'du projet', request: 'de la demande', task: 'de la tâche' }[p.type];
+        return p.attach
+          ? `rattachement ${of} ${p.item} à l'échéance de fin de support de ${p.subject}`
+          : `détachement ${of} ${p.item} de l'échéance de fin de support de ${p.subject}`;
+      }
       case 'de': return p.attach
-        ? `Projekt ${p.project} der Supportende-Frist von ${p.subject} zuordnen`
-        : `Zuordnung des Projekts ${p.project} zur Supportende-Frist von ${p.subject} aufheben`;
-      case 'es': return p.attach
-        ? `asignación del proyecto ${p.project} al vencimiento de fin de soporte de ${p.subject}`
-        : `retirada del proyecto ${p.project} del vencimiento de fin de soporte de ${p.subject}`;
+        ? `${{ project: 'Projekt', request: 'Anfrage', task: 'Aufgabe' }[p.type]} ${p.item} der Supportende-Frist von ${p.subject} zuordnen`
+        : `Zuordnung ${{ project: 'des Projekts', request: 'der Anfrage', task: 'der Aufgabe' }[p.type]} ${p.item} zur Supportende-Frist von ${p.subject} aufheben`;
+      case 'es': {
+        const of = { project: 'del proyecto', request: 'de la solicitud', task: 'de la tarea' }[p.type];
+        return p.attach
+          ? `asignación ${of} ${p.item} al vencimiento de fin de soporte de ${p.subject}`
+          : `retirada ${of} ${p.item} del vencimiento de fin de soporte de ${p.subject}`;
+      }
     }
   },
   /** A journal note on an incident: the journal only takes additions. */
@@ -1079,42 +1086,53 @@ export function technologyWebLinkCardText(language: AiWriteLanguage, group: Tech
   return blocks.length ? blocks.join('\n\n') : null;
 }
 
+/** The words of an action of an end of support deadline: attached, detached, its date, and its link with the record. */
+const DEADLINE_ACTION_WORDS: Record<AiWriteLanguage, Record<ActionType, { attached: string; detached: string; end: string; linked: string; kept: string }>> = {
+  en: {
+    project: { attached: 'Project attached', detached: 'Project detached', end: 'planned end', linked: 'The project is also linked to the record in its relations, if it is not yet.', kept: 'The link between the project and the record stays in its relations.' },
+    request: { attached: 'Request attached', detached: 'Request detached', end: 'target delivery date', linked: 'The request is also linked to the record in its relations, if it is not yet.', kept: 'The link between the request and the record stays in its relations.' },
+    task: { attached: 'Task attached', detached: 'Task detached', end: 'due date', linked: 'The task is also linked to the record in its relations, if it is not yet.', kept: 'The link between the task and the record stays in its relations.' },
+  },
+  fr: {
+    project: { attached: 'Projet rattaché', detached: 'Projet détaché', end: 'fin prévue', linked: "Le projet est aussi lié à la fiche dans ses relations, s'il ne l'est pas déjà.", kept: 'Le lien entre le projet et la fiche reste dans ses relations.' },
+    request: { attached: 'Demande rattachée', detached: 'Demande détachée', end: 'date de livraison cible', linked: "La demande est aussi liée à la fiche dans ses relations, si elle ne l'est pas déjà.", kept: 'Le lien entre la demande et la fiche reste dans ses relations.' },
+    task: { attached: 'Tâche rattachée', detached: 'Tâche détachée', end: 'échéance', linked: "La tâche est aussi liée à la fiche dans ses relations, si elle ne l'est pas déjà.", kept: 'Le lien entre la tâche et la fiche reste dans ses relations.' },
+  },
+  de: {
+    project: { attached: 'Zugeordnetes Projekt', detached: 'Nicht mehr zugeordnetes Projekt', end: 'geplantes Ende', linked: 'Das Projekt wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Projekt und Datensatz bleibt in den Beziehungen bestehen.' },
+    request: { attached: 'Zugeordnete Anfrage', detached: 'Nicht mehr zugeordnete Anfrage', end: 'Ziellieferdatum', linked: 'Die Anfrage wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Anfrage und Datensatz bleibt in den Beziehungen bestehen.' },
+    task: { attached: 'Zugeordnete Aufgabe', detached: 'Nicht mehr zugeordnete Aufgabe', end: 'Fälligkeitsdatum', linked: 'Die Aufgabe wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Aufgabe und Datensatz bleibt in den Beziehungen bestehen.' },
+  },
+  es: {
+    project: { attached: 'Proyecto asignado', detached: 'Proyecto retirado', end: 'fin planificado', linked: 'El proyecto también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre el proyecto y la ficha se mantiene en sus relaciones.' },
+    request: { attached: 'Solicitud asignada', detached: 'Solicitud retirada', end: 'fecha de entrega objetivo', linked: 'La solicitud también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre la solicitud y la ficha se mantiene en sus relaciones.' },
+    task: { attached: 'Tarea asignada', detached: 'Tarea retirada', end: 'fecha de vencimiento', linked: 'La tarea también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre la tarea y la ficha se mantiene en sus relaciones.' },
+  },
+};
+
 /**
- * The card of a project attached to an end of support deadline, or detached from it: the deadline
- * with its date, the project with its planned end (and whether it is too late), and what becomes of
- * the link between the project and the record.
+ * The card of a project, a request or a task attached to an end of support deadline, or detached from
+ * it: the deadline with its date, the item with its end (and whether it is too late), and what becomes
+ * of its link with the record (`linked`: a request and a task have none with a technology).
  */
-export function endOfSupportProjectCardText(
+export function endOfSupportActionCardText(
   language: AiWriteLanguage,
-  card: { attach: boolean; project: string; plannedEnd: string | null; late: boolean; date: string | null; milestone: string | null },
+  card: { attach: boolean; type: ActionType; item: string; end: string | null; late: boolean; linked: boolean; date: string | null; milestone: string | null },
 ): string {
   const words = {
-    en: { deadline: 'Deadline', end_of_life: 'End of life', support_contract: 'Support contract', attached: 'Project attached', detached: 'Project detached', planned: 'planned end', late: 'ends too late' },
-    fr: { deadline: 'Échéance', end_of_life: 'Fin de vie', support_contract: 'Contrat de support', attached: 'Projet rattaché', detached: 'Projet détaché', planned: 'fin prévue', late: 'finit trop tard' },
-    de: { deadline: 'Frist', end_of_life: 'Lebensende', support_contract: 'Supportvertrag', attached: 'Zugeordnetes Projekt', detached: 'Zuordnung aufgehoben', planned: 'geplantes Ende', late: 'endet zu spät' },
-    es: { deadline: 'Vencimiento', end_of_life: 'Fin de vida', support_contract: 'Contrato de soporte', attached: 'Proyecto asignado', detached: 'Proyecto retirado', planned: 'fin planificado', late: 'termina demasiado tarde' },
+    en: { deadline: 'Deadline', end_of_life: 'End of life', support_contract: 'Support contract', late: 'ends too late' },
+    fr: { deadline: 'Échéance', end_of_life: 'Fin de vie', support_contract: 'Contrat de support', late: 'finit trop tard' },
+    de: { deadline: 'Frist', end_of_life: 'Lebensende', support_contract: 'Supportvertrag', late: 'endet zu spät' },
+    es: { deadline: 'Vencimiento', end_of_life: 'Fin de vida', support_contract: 'Contrato de soporte', late: 'termina demasiado tarde' },
   }[language];
+  const own = DEADLINE_ACTION_WORDS[language][card.type];
   const colon = language === 'fr' ? ' : ' : ': ';
   const milestone = card.milestone === 'end_of_life' || card.milestone === 'support_contract' ? words[card.milestone] : null;
-  const planned = card.plannedEnd ? ` (${words.planned} ${card.plannedEnd}${card.attach && card.late ? `, ${words.late}` : ''})` : '';
-  const link = card.attach
-    ? {
-      en: 'The project is also linked to the record in its relations, if it is not yet.',
-      fr: "Le projet est aussi lié à la fiche dans ses relations, s'il ne l'est pas déjà.",
-      de: 'Das Projekt wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.',
-      es: 'El proyecto también se vincula a la ficha en sus relaciones, si aún no lo está.',
-    }[language]
-    : {
-      en: 'The link between the project and the record stays in its relations.',
-      fr: 'Le lien entre le projet et la fiche reste dans ses relations.',
-      de: 'Die Verknüpfung zwischen Projekt und Datensatz bleibt in den Beziehungen bestehen.',
-      es: 'El vínculo entre el proyecto y la ficha se mantiene en sus relaciones.',
-    }[language];
+  const end = card.end ? ` (${own.end} ${card.end}${card.attach && card.late ? `, ${words.late}` : ''})` : '';
   return [
     `- ${words.deadline}${colon}${[milestone, card.date].filter(Boolean).join(', ')}`,
-    `- ${card.attach ? words.attached : words.detached}${colon}${escapeMarkdownLabel(card.project)}${planned}`,
-    '',
-    link,
+    `- ${card.attach ? own.attached : own.detached}${colon}${escapeMarkdownLabel(card.item)}${end}`,
+    ...(card.linked ? ['', card.attach ? own.linked : own.kept] : []),
   ].join('\n');
 }
 

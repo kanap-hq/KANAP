@@ -47,6 +47,8 @@ export const portfolioRequestsRecord = {
     // The costs (`portfolio-cost-writes.service.ts`): `record_id` is the request.
     portfolio_cost_shares: 'cost_share',
     portfolio_cost_items: 'cost_item',
+    // Written with the item in `record_id` and the request as parent (`deadline-action-links.service.ts`).
+    end_of_support_actions: 'end_of_support_action',
   },
   childReads: {
     portfolio_request_business_processes: 'record',
@@ -67,7 +69,7 @@ export const portfolioRequestsRecord = {
     portfolio_cost_shares: { resource: 'portfolio_costs', level: 'reader' },
     portfolio_cost_items: { resource: 'portfolio_costs', level: 'reader' },
   },
-  explicitParentLabels: [],
+  explicitParentLabels: ['end_of_support_actions'],
   exclusions: [],
 } as const satisfies RecordHistoryRecord;
 

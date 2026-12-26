@@ -34,12 +34,14 @@ export const tasksRecord = {
     // `record_id` is the task: the link sets of its applications and assets.
     task_applications: 'application',
     task_assets: 'asset',
+    // Written with the item in `record_id` and the task as parent (`deadline-action-links.service.ts`).
+    end_of_support_actions: 'end_of_support_action',
   },
   childReads: {
     task_applications: 'record',
     task_assets: 'record',
   },
-  explicitParentLabels: [],
+  explicitParentLabels: ['end_of_support_actions'],
   exclusions: [
     {
       table: 'portfolio_activities',

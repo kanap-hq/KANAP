@@ -10,6 +10,7 @@ import type { BudgetColumnsSettings } from '../budget-columns/budget-columns.uti
 import { formatAllocationMethodLabel } from '../spend/allocation-utils';
 import type { BudgetColumn } from '../spend/amounts-write.util';
 import { CHARGEBACK_EXPORT_LABELS } from '../spend/chargeback-report.export';
+import { ACTION_STATES, type ActionType } from '../technologies/reports/deadline-actions';
 import { END_OF_SUPPORT_EXPORT_LABELS } from '../technologies/reports/end-of-support-export-labels';
 import { aiScreenLanguage } from './ai-unread-families';
 import { BUDGET_LINE_CHECK_LABEL_KEYS, BUDGET_LINE_CHECK_LABELS } from './query/ai-line-check-names';
@@ -497,8 +498,8 @@ export const AI_CODE_LISTS = {
     prefixed('state_', ['out_of_support', 'extended_support', 'upcoming']))),
   endOfSupportMilestone: fixed('it:pages.endOfSupport.milestones', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
     prefixed('milestone_', ['end_of_life', 'support_contract']))),
-  endOfSupportProject: fixed('it:pages.endOfSupport.projectStates', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
-    prefixed('project_', ['none', 'late', 'linked']))),
+  endOfSupportAction: fixed('it:pages.endOfSupport.actionStates', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
+    prefixed('action_', ACTION_STATES))),
   supportGap: fixed('it:pages.endOfSupport.gaps', fromExport(END_OF_SUPPORT_EXPORT_LABELS, prefixed('gap_', [
     'application_without_server', 'vm_without_host', 'technology_not_installed', 'technology_without_hosting_type',
     'database_server_without_dbms', 'sso_application_without_identity', 'link_without_version', 'version_without_end_date',
@@ -741,7 +742,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     state: one(L.endOfSupportState),
     subject_type: one(L.endOfSupportType),
     milestone: one(L.endOfSupportMilestone),
-    project_state: one(L.endOfSupportProject),
+    action_state: one(L.endOfSupportAction),
   },
   support_gaps: {
     // A gap row's `status` is its gap.
@@ -755,6 +756,13 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     status: one(L.rateSource),
     source: one(L.rateSource),
   },
+};
+
+/** The named fields of what deals with an end of support deadline, by its type. */
+const ACTION_NAMED_FIELDS: Readonly<Record<ActionType, Readonly<Record<string, AiCodeField>>>> = {
+  project: { status: one(L.projectStatus) },
+  request: { status: one(L.requestStatus) },
+  task: { status: one(L.taskStatus) },
 };
 
 /**
@@ -1109,7 +1117,11 @@ function nameSummary(item: Json, namer: AiCodeNamer): Json {
   if (!fields) return item;
   const top = fields.status ? withNames(item, { status: fields.status }, namer) : item;
   if (!isObject(top.metadata)) return top;
-  const metadata = withNames(top.metadata, fields, namer);
+  let metadata = withNames(top.metadata, fields, namer);
+  // What deals with a deadline: each action's status, in the words of its own family.
+  if (item.type === 'support_deadlines' && Array.isArray(metadata.actions)) {
+    metadata = { ...metadata, actions: metadata.actions.map((action) => (isObject(action) ? withNames(action, ACTION_NAMED_FIELDS[action.type as ActionType] ?? {}, namer) : action)) };
+  }
   return metadata === top.metadata ? top : { ...top, metadata };
 }
 

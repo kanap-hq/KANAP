@@ -60,7 +60,7 @@
     "departments",
     "document_attachments",
     "documents",
-    "end_of_support_projects",
+    "end_of_support_actions",
     "incident_applications",
     "incident_assets",
     "incident_attachments",
@@ -8598,7 +8598,7 @@
     "contract_tasks.owner_ids",
     "contract_tasks.related_object_id",
     "contracts.renewal_task",
-    "end_of_support_projects.technology_version_id",
+    "end_of_support_actions.technology_version_id",
     "interface_bindings.interface_leg_id",
     "interface_bindings.job_runner_instance_id",
     "interface_bindings.source_instance_id",
@@ -8823,6 +8823,11 @@
       "person",
       "type"
     ],
+    "handling": [
+      "none",
+      "requested",
+      "late"
+    ],
     "hiddenCategories": null,
     "horizon_months": null,
     "id": null,
@@ -8910,10 +8915,6 @@
     ],
     "percentageIncrease": null,
     "preset": null,
-    "project": [
-      "none",
-      "late"
-    ],
     "projectIds": null,
     "q": null,
     "q_tables": null,
@@ -9618,7 +9619,7 @@
     "document_libraries",
     "document_types",
     "documents",
-    "end_of_support_projects",
+    "end_of_support_actions",
     "freeze_states",
     "incident_applications",
     "incident_assets",
@@ -9889,7 +9890,7 @@
     "document_workflow_participants",
     "document_workflows",
     "documents",
-    "end_of_support_projects",
+    "end_of_support_actions",
     "freeze_states",
     "incident_applications",
     "incident_assets",

@@ -319,6 +319,8 @@ const ENUM_GROUPS: Record<string, string> = {
   // never read as the project's), the scheduling mode and the effort allocation modes.
   phase_status: 'portfolio:statuses.phase',
   milestone_status: 'portfolio:statuses.milestone',
+  // The date of a piece of hardware an end of support names, as the report names it.
+  asset_milestone: 'it:pages.endOfSupport.milestones',
   scheduling_mode: 'portfolio:workspace.project.schedulingModes',
   it_effort_allocation_mode: 'auditLogs.values.allocationMode',
   business_effort_allocation_mode: 'auditLogs.values.allocationMode',
@@ -1956,7 +1958,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   showUnused: 'portfolio:contributors.matrix.showUnused',
   hiddenCategories: 'auditLogs.exportParams.hiddenCategories',
   horizon_months: 'it:pages.endOfSupport.filters.horizon',
-  project: 'it:pages.endOfSupport.filters.project',
+  handling: 'it:pages.endOfSupport.filters.handling',
   entities: 'auditLogs.exportParams.entities',
   view: 'ops:reports.costPerFte.show',
   split: 'auditLogs.exportParams.split',
@@ -2112,9 +2114,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     application: 'it:pages.endOfSupport.types.application',
     hardware: 'it:pages.endOfSupport.types.hardware',
   },
-  project: {
-    none: 'it:pages.endOfSupport.projectStates.none',
-    late: 'it:pages.endOfSupport.projectStates.late',
+  handling: {
+    none: 'it:pages.endOfSupport.actionStates.none',
+    requested: 'it:pages.endOfSupport.actionStates.requested',
+    late: 'it:pages.endOfSupport.actionStates.late',
   },
   // A portfolio list's status scope: every status.
   status: {

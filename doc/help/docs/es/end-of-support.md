@@ -1,8 +1,8 @@
 # Fin de soporte
 
-El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos que se ocupan de cada vencimiento, y permite asignar o crear uno. Una segunda vista lista los datos que faltan y que impiden al informe responder.
+El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos, las solicitudes y las tareas que se ocupan de cada vencimiento, y permite asignarlos o crearlos. Una segunda vista lista los datos que faltan y que impiden al informe responder.
 
-Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Operaciones**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Los proyectos requieren el derecho de leer todos los proyectos (consulte [Proyectos](#proyectos)).
+Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Operaciones**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
 
 ## Vencimientos
 
@@ -23,9 +23,9 @@ Quedan fuera los activos retirados, las aplicaciones desactivadas y las versione
 
 - **Tipo**: marque uno o varios de los cuatro tipos. **Todos los tipos** quita el filtro.
 - **Horizonte**: 6, 12, 24 o 36 meses. 12 meses por defecto.
-- **Proyecto**: marque **Sin proyecto**, **Termina demasiado tarde** o ambos. **Todos** quita el filtro.
+- **Gestionado por**: marque uno o varios de los valores **Nada previsto**, **Solicitud en curso** y **Termina demasiado tarde**. **Todos** quita el filtro.
 
-**Columnas**: **Tipo**, **Elemento** (abre la ficha), **Versión**, **Fecha de fin**, **Estado**, **Proyecto**, **Servidores** y **Aplicaciones** (cuántos afecta cada elemento).
+**Columnas**: **Tipo**, **Elemento** (abre la ficha), **Versión**, **Fecha de fin**, **Estado**, **Gestionado por**, **Servidores** y **Aplicaciones** (cuántos afecta cada elemento).
 
 **Estado**:
 
@@ -33,7 +33,7 @@ Quedan fuera los activos retirados, las aplicaciones desactivadas y las versione
 - **Soporte extendido**: el soporte estándar ha terminado, el soporte extendido sigue vigente. **Fecha de fin** indica el fin del soporte estándar, y el estado dice hasta cuándo sigue el soporte extendido.
 - **Termina pronto**: el soporte termina dentro del horizonte.
 
-**Lo que afecta un elemento**: haga clic en una fila para desplegar los servidores y las aplicaciones que hay detrás de sus contadores, así como sus proyectos. Cada nombre abre su ficha.
+**Lo que afecta un elemento**: haga clic en una fila para desplegar los servidores y las aplicaciones que hay detrás de sus contadores, así como los proyectos, las solicitudes y las tareas que se ocupan de ella. Cada nombre abre su ficha.
 
 - Una versión de tecnología afecta a los servidores en los que está instalada, y a las aplicaciones que la declaran o están alojadas en un servidor que la lleva (incluidas las máquinas virtuales de dicho servidor).
 - Un sistema operativo afecta a los servidores que usan esa versión, a las aplicaciones desplegadas en ellos y en lo que contienen, y a las aplicaciones que lo declaran en su pestaña **Operaciones**. Su fila abre la tecnología.
@@ -42,38 +42,53 @@ Quedan fuera los activos retirados, las aplicaciones desactivadas y las versione
 
 Los servidores de una tecnología o de un sistema operativo se cuentan como en la columna **Servidores** de la [lista de tecnologías](technologies.md): los servidores en servicio en los que está instalada la versión, sin los clústeres. Los servidores de un hardware son los activos que lleva, sin los clústeres. Las aplicaciones de un clúster siguen contando.
 
-### Proyectos
+### Gestionado por
 
-La columna **Proyecto** muestra los proyectos abiertos asignados a cada vencimiento: los que se ocupan de él. Usted mismo los asigna, porque un proyecto vinculado a una tecnología no dice por qué está vinculado ni a qué versión se refiere. Un proyecto está abierto mientras su estado no sea **Completado** o **Cancelado**: un proyecto **En pausa** sigue contando.
+La columna **Gestionado por** muestra lo que se ocupa de cada vencimiento: proyectos, solicitudes y tareas. Usted mismo los asigna, porque un proyecto vinculado a una tecnología no dice por qué está vinculado ni a qué versión se refiere.
 
-**Asignar un proyecto**: haga clic en **+** en la columna **Proyecto** y, después, haga una de estas dos cosas:
+Qué elegir:
 
-- elija un proyecto abierto de la lista, por su nombre o su referencia;
-- o elija **Crear el proyecto**, la última línea de la lista. Kadratis propone un nombre, por ejemplo «Fin de soporte: PostgreSQL 14». Escriba otro si lo prefiere. El proyecto toma sus valores predeterminados de clasificación, y la fecha de fin de la fila como fecha límite cuando esa fecha aún no ha llegado. Durante el soporte extendido, la fecha límite es el fin del soporte extendido.
+- **Una tarea**: para un trabajo sencillo.
+- **Una solicitud**: cuando el trabajo debe pasar por la aprobación y la hoja de ruta.
+- **Un proyecto**: cuando el trabajo ya está decidido.
 
-Asigne tantos proyectos como necesite: por ejemplo, uno para los servidores de producción y otro para los demás. La asignación vale solo para este vencimiento: otra versión de la misma tecnología, o la otra fecha del mismo hardware, conserva sus propios proyectos. El proyecto también aparece en la pestaña **Relaciones** del elemento.
+**Asignar**: haga clic en **+** en la columna y, después, haga una de estas dos cosas:
 
-**Quitar un proyecto**: despliegue la fila y haga clic en la cruz al final de la línea del proyecto. El proyecto sigue vinculado al elemento. Del mismo modo, quitar el vínculo en la pestaña **Relaciones** no quita el proyecto del vencimiento.
+- busque entre los proyectos, las solicitudes y las tareas abiertos, por nombre o referencia, y elija uno;
+- o elija **Nueva tarea**, **Nueva solicitud** o **Nuevo proyecto** debajo de la lista. El nombre es, por ejemplo, «Fin de soporte: PostgreSQL 14», o el texto que haya escrito.
 
-Lo que dice la columna:
+Lo que usted crea toma la fecha del vencimiento cuando aún no ha llegado: la fecha de vencimiento de una tarea, la fecha de entrega objetivo de una solicitud, la fecha límite de un proyecto. Durante el soporte extendido, es el fin del soporte extendido.
 
-- **Un solo proyecto**: su referencia y su nombre. Haga clic en él para abrir el proyecto.
-- **Varios proyectos**: su número, por ejemplo «3 proyectos».
-- **Sin proyecto**: no hay ningún proyecto abierto asignado. Un vencimiento cuyos proyectos están todos completados o cancelados vuelve aquí mientras el elemento siga en uso.
-- **Termina demasiado tarde**: al menos un proyecto asignado tiene un fin planificado posterior al fin de soporte. El vencimiento se cumple cuando todos los proyectos han terminado, así que cuenta el último en terminar. Mientras el soporte extendido sigue vigente, la fecha comparada es el fin del soporte extendido. Pase el cursor sobre la mención para leer los fines planificados. Un elemento que ya está sin soporte nunca lleva esta mención.
+Asigne tantos como necesite, de cualquier tipo: por ejemplo, un proyecto para los servidores de producción y una tarea para el último servidor de pruebas. La asignación vale solo para este vencimiento: otra versión de la misma tecnología, o la otra fecha del mismo hardware, conserva las suyas.
 
-Kadratis no sabe qué servidores cubre cada proyecto. Para una tecnología o un sistema operativo, la columna **Servidores** muestra el avance: baja a medida que los servidores dejan la versión.
+**Las conversiones se siguen por usted**: cuando una solicitud asignada se aprueba y se [convierte en proyecto](portfolio-requests.md#convertir-una-solicitud-en-proyecto), el proyecto la sustituye en el informe, con la mención «Procede de REQ-12». Si la solicitud está vinculada a varios proyectos, aparecen todos. Una tarea [convertida en solicitud](tasks.md#convertir-una-tarea-en-solicitud) se sigue de la misma manera. No tiene que asignar nada de nuevo.
 
-Despliegue la fila para ver:
+**Lo que dice la columna**:
 
-- **Proyectos asignados**: cada proyecto con su estado y su fin planificado.
-- **Otros proyectos vinculados**: los proyectos abiertos vinculados al elemento sin estar asignados a este vencimiento. Para una tecnología o un sistema operativo, la lista incluye los vinculados a los servidores contados en la fila, y dice a cuántos, por ejemplo «4 de 6 servidores». No cuentan en la columna **Proyecto**. Si uno de ellos se ocupa del vencimiento, haga clic en **Asignar** en su línea.
+- **Nada previsto**: nada abierto se ocupa del vencimiento.
+- **Solicitud en curso**: solo se ocupan de él solicitudes, y ninguna se ha convertido todavía.
+- **Termina demasiado tarde**: al menos uno de ellos termina después del fin de soporte. La fecha que se lee es el fin planificado de un proyecto, la fecha de entrega objetivo de una solicitud o la fecha de vencimiento de una tarea. Cuenta el último en terminar. Mientras el soporte extendido sigue vigente, la fecha comparada es el fin del soporte extendido. Un elemento que ya está sin soporte nunca lleva esta mención.
+- **Previsto**: un proyecto o una tarea se ocupa de él, y ninguna fecha es demasiado tardía.
 
-El presupuesto se lee en el proyecto, en su pestaña [Costes](portfolio-projects.md#costs).
+Un proyecto o una tarea que se ha completado o cancelado ya no cuenta, ni tampoco una solicitud rechazada. Si esa solicitud procedía de una tarea aún abierta, la tarea vuelve a contar. Cuando no queda nada más abierto, la fila vuelve a **Nada previsto** mientras el elemento siga en uso.
 
-La columna, el filtro y la lista de proyectos requieren `portfolio_projects:reader`. Un Business Contributor, que solo lee los proyectos en los que participa, no los ve. Para asignar o quitar un proyecto, también necesita `infrastructure:member`, o `applications:member` para una aplicación. Para crear uno desde la fila, necesita además `portfolio_projects:member`.
+Kadratis no sabe qué servidores cubre cada proyecto, solicitud o tarea. Para una tecnología o un sistema operativo, la columna **Servidores** muestra el avance: baja a medida que los servidores dejan la versión.
 
-Cada cambio aparece en el historial del elemento y en el del proyecto.
+**Despliegue la fila** para ver:
+
+- **Gestionado por**: cada proyecto, solicitud o tarea con su estado y su fecha. La cruz al final de la línea lo quita. Para un proyecto que procede de una solicitud, la cruz quita la solicitud.
+- **Otros proyectos y solicitudes vinculados**: los vinculados al elemento, o a los servidores contados en la fila, por otra razón. En el caso de los servidores, la línea dice a cuántos, por ejemplo «4 de 6 servidores». No cuentan en la columna. Si uno de ellos se ocupa del vencimiento, haga clic en **Asignar** en su línea.
+
+**Vínculos con el elemento**: asignar también vincula el proyecto, la solicitud o la tarea a la aplicación o al activo. Para una tecnología o un sistema operativo, solo un proyecto se vincula a la tecnología. Al quitar la asignación, ese vínculo se mantiene. Quitar el vínculo en la pestaña **Relaciones** no quita nada del vencimiento.
+
+**Derechos**:
+
+- Para ver aquí los proyectos, las solicitudes o las tareas, necesita el derecho de leerlos todos, cada tipo por separado: `portfolio_projects:reader`, `portfolio_requests:reader` o `tasks:reader`. Un Business Contributor, que solo lee aquello en lo que participa, no lo tiene.
+- Lo que no puede leer se cuenta sin su nombre, por ejemplo «2 elementos a los que no tiene acceso». El estado de la fila se basa entonces en lo que puede leer. Si no puede leer nada de lo asignado, es **No visible para usted**.
+- Si no puede leer ninguno de los tres tipos, la columna y su filtro no aparecen.
+- Para asignar o quitar, también necesita `infrastructure:member`, o `applications:member` para una aplicación. Para crear desde la fila, necesita además el derecho de crear ese tipo de ficha.
+
+Asignar y quitar aparecen en el historial del elemento y en el del proyecto, la solicitud o la tarea.
 
 ## Datos que faltan
 
@@ -94,22 +109,22 @@ Las filas sobre aplicaciones requieren el derecho de leer las aplicaciones.
 
 ## Exportación e impresión
 
-**Exportar la tabla** descarga la lista en pantalla como archivo CSV o Excel: los vencimientos con el horizonte, el tipo y el filtro de proyecto actuales, o los datos que faltan. Los encabezados siguen el idioma de su pantalla, y en el archivo Excel las fechas son fechas reales y se añade una hoja **Parámetros**. Si ve la columna **Proyecto**, los vencimientos terminan con cuatro columnas más: **Referencias de proyectos**, **Nombres de proyectos**, **Último fin planificado** y **Estado del proyecto** (**Sin proyecto**, **Termina demasiado tarde** o **Proyecto asignado**). Contienen los proyectos asignados. Consulte [Informes](reports.md#export-options). **Imprimir / Guardar como PDF** imprime el informe.
+**Exportar la tabla** descarga la lista en pantalla como archivo CSV o Excel: los vencimientos con el horizonte y los filtros **Tipo** y **Gestionado por** actuales, o los datos que faltan. Los encabezados siguen el idioma de su pantalla, y en el archivo Excel las fechas son fechas reales y se añade una hoja **Parámetros**. Si ve la columna **Gestionado por**, los vencimientos terminan con cinco columnas más: **Gestionado por: referencias**, **Gestionado por: nombres**, **No visible para usted** (cuántos más no puede leer), **Último fin planificado** (la fecha más tardía) y **Gestión** (el estado). Consulte [Informes](reports.md#export-options). **Imprimir / Guardar como PDF** imprime el informe.
 
 ## Preguntar al asistente
 
 [Kad](ai-assistant.md) lee las dos vistas, **Vencimientos** y **Datos que faltan**, con los mismos derechos que el informe. Nombra cada elemento por su referencia (`APP-4`, `AST-12`, `TEC-3`) y lee un horizonte a la vez: 6, 12, 24 o 36 meses. Kad lista los vencimientos 30 a la vez y puede leer las páginas siguientes; sus recuentos y totales cubren todos los vencimientos. Cuando usted no puede leer las aplicaciones, Kad dice que dejó fuera las filas de las aplicaciones.
 
-Kad también lee los proyectos abiertos asignados a cada vencimiento: su número, sus referencias y sus nombres, y si no hay ninguno o si alguno termina demasiado tarde. Nombra aparte los otros proyectos vinculados. Puede filtrar y contar los vencimientos según ese criterio. Lee el estado y el fin planificado en el propio proyecto. Cuando usted no puede leer todos los proyectos, Kad dice que no conoce los proyectos de los vencimientos.
+Kad también lee lo que se ocupa de cada vencimiento: los proyectos, las solicitudes y las tareas, sus referencias y sus nombres, y el estado del vencimiento. Nombra aparte los otros proyectos y solicitudes vinculados. Puede filtrar y contar los vencimientos según ese criterio. Avisa cuando algunos quedan fuera de sus derechos.
 
-Con su aprobación, Kad asigna un proyecto a un vencimiento o lo quita, con los mismos derechos que en la página.
+Con su aprobación, Kad asigna un proyecto, una solicitud o una tarea a un vencimiento o los quita, con los mismos derechos que en la página.
 
 Kad también puede añadir versiones de tecnología y corregir sus fechas de soporte, con su aprobación. El fin de soporte de una aplicación es un campo de la aplicación: Kad lo cambia como cambia la aplicación, con los derechos de la página [Aplicaciones](applications.md).
 
-Pregunte, por ejemplo: «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?», «Vencimientos de fin de soporte de los próximos doce meses por tipo», «¿Qué vencimientos de fin de soporte de los próximos 24 meses no tienen proyecto?», «Asigna PRJ-12 al fin de soporte de PostgreSQL 14», «¿Qué fichas hay que completar para el informe de fin de soporte?», «La versión 16 de PostgreSQL termina su soporte el 31/12/2028» o «Borra la fecha de fin del soporte extendido de la versión 14 de TEC-3».
+Pregunte, por ejemplo: «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?», «Vencimientos de fin de soporte de los próximos doce meses por tipo», «¿Qué fines de soporte no tienen nada previsto?», «Asigna PRJ-12 al fin de soporte de PostgreSQL 14», «¿Qué fichas hay que completar para el informe de fin de soporte?», «La versión 16 de PostgreSQL termina su soporte el 31/12/2028» o «Borra la fecha de fin del soporte extendido de la versión 14 de TEC-3».
 
 ## Consejos
 
 - **Resuelva primero los datos que faltan**: un servidor sin sus tecnologías, o una versión sin fecha, nunca aparece en los vencimientos.
-- **Mire a 24 meses**: ponga **Horizonte** en 24 meses y **Proyecto** en **Sin proyecto**. La lista muestra los elementos que aún necesitan un proyecto, a tiempo para prever su presupuesto. Créelo desde la fila.
+- **Mire a 24 meses**: ponga **Horizonte** en 24 meses y **Gestionado por** en **Nada previsto**. La lista muestra los elementos que aún necesitan una decisión, a tiempo para prever un presupuesto. Cree la tarea, la solicitud o el proyecto desde la fila.
 - **Use el catálogo**: las tecnologías añadidas desde el catálogo llegan con sus fechas de fin de soporte. Proceden de endoflife.date o, para los productos que mantiene Kadratis, de las páginas oficiales del editor (consulte [Versiones del catálogo](technologies.md#versiones-del-catalogo)).

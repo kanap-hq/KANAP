@@ -48,6 +48,12 @@ type Props = {
    * calls `onChoose` with the trimmed text; the caller closes the picker.
    */
   action?: { label: (text: string, options: RelationOption[]) => string | null; onChoose: (text: string) => void };
+  /**
+   * Several last rows, when the record looked for can be created as one kind or another: `title`
+   * names once, above them, what each would create for the trimmed text. Same timing as `action`;
+   * Enter in the field with no match goes to the first of them, and chooses none.
+   */
+  creations?: { title: (text: string) => string; items: Array<{ key: string; label: string; onChoose: (text: string) => void }> };
 };
 
 /** One row of a dense picker list (32 px): this picker's, and the contact picker's list. */
@@ -61,7 +67,7 @@ const itemSx = pickerItemSx;
  * footer button links them). Arrow down moves into the list, Enter in the field takes the first
  * match, Escape closes.
  */
-export default function RelationAddPicker({ anchorEl, searchKey, search, excludeIds, placeholder, ariaLabel, onPick, onClose, multiple, action, emptyList, readError }: Props) {
+export default function RelationAddPicker({ anchorEl, searchKey, search, excludeIds, placeholder, ariaLabel, onPick, onClose, multiple, action, creations, emptyList, readError }: Props) {
   const { t } = useTranslation('common');
   const [text, setText] = React.useState('');
   const [ticked, setTicked] = React.useState<Map<string, RelationOption>>(() => new Map());
@@ -107,6 +113,7 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
   }, [linkedMeanwhile, onClose, emptyList, q, data]);
   const settled = !isFetching && q === text.trim();
   const actionLabel = action && settled && !failed ? action.label(q, options) : null;
+  const createRows = creations && settled && !failed ? creations.items : [];
 
   const focusFirst = () => {
     const first = listRef.current?.querySelector<HTMLElement>('[role="option"]');
@@ -134,6 +141,7 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
           if (event.key === 'ArrowDown') { event.preventDefault(); focusFirst(); }
           if (event.key === 'Enter' && options[0]) { event.preventDefault(); choose(options[0]); }
           else if (event.key === 'Enter' && actionLabel !== null) { event.preventDefault(); action?.onChoose(q); }
+          else if (event.key === 'Enter' && createRows.length > 0) { event.preventDefault(); focusFirst(); }
         }}
         inputProps={{ 'aria-label': ariaLabel, role: 'combobox', 'aria-expanded': true }}
         InputProps={{ endAdornment: isFetching ? <CircularProgress color="inherit" size={14} /> : null }}
@@ -146,14 +154,14 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
           '& input': { fontSize: 13, py: 0.25 },
         })]}
       />
-      <Box sx={{ maxHeight: 300, overflowY: 'auto' }}>
+      <Box sx={{ maxHeight: creations ? 440 : 300, overflowY: 'auto' }}>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} /></Box>
         ) : failed ? (
           <Typography role="alert" sx={{ p: 1, fontSize: 13, color: 'kanap.danger' }}>{readError(error)}</Typography>
         ) : emptyList && settled && !q && data?.length === 0 ? (
           emptyList
-        ) : options.length === 0 && actionLabel === null ? (
+        ) : options.length === 0 && actionLabel === null && createRows.length === 0 ? (
           <Typography sx={{ px: 1, py: 1.25, fontSize: 13, color: 'kanap.text.secondary' }}>{t('filters.noResults')}</Typography>
         ) : (
           <MenuList ref={listRef} role="listbox" aria-label={ariaLabel} dense disablePadding sx={{ py: 0.25 }}>
@@ -180,6 +188,20 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
                 {actionLabel}
               </MenuItem>
             )}
+            {createRows.length > 0 && (
+              <Box
+                component="li"
+                role="presentation"
+                sx={{ px: 2, pt: 1, pb: 0.25, mt: options.length > 0 ? 0.5 : 0, borderTop: options.length > 0 ? 1 : 0, borderColor: 'kanap.border.soft', fontSize: 12, color: 'kanap.text.tertiary', overflowWrap: 'anywhere' }}
+              >
+                {creations?.title(q)}
+              </Box>
+            )}
+            {createRows.map((row) => (
+              <MenuItem key={`__create__${row.key}`} role="option" aria-selected={false} onClick={() => row.onChoose(q)} sx={itemSx}>
+                {row.label}
+              </MenuItem>
+            ))}
           </MenuList>
         )}
       </Box>

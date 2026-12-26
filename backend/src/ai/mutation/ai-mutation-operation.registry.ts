@@ -22,7 +22,7 @@ import { UpdateTechnologyLinksAiMutationOperation } from './operations/update-te
 import { UpdateTechnologyPeopleAiMutationOperation } from './operations/update-technology-people.ai-mutation-operation';
 import { UpdateTechnologyWebLinksAiMutationOperation } from './operations/update-technology-web-links.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './operations/set-technology-vulnerability-alerts.ai-mutation-operation';
-import { UpdateEndOfSupportProjectsAiMutationOperation } from './operations/update-end-of-support-projects.ai-mutation-operation';
+import { UpdateEndOfSupportActionsAiMutationOperation } from './operations/update-end-of-support-actions.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from './operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from './operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceJobsAiMutationOperation } from './operations/change-interface-jobs.ai-mutation-operation';
@@ -69,7 +69,7 @@ export class AiMutationOperationRegistry {
     updateTechnologyPeople: UpdateTechnologyPeopleAiMutationOperation,
     updateTechnologyWebLinks: UpdateTechnologyWebLinksAiMutationOperation,
     setTechnologyVulnerabilityAlerts: SetTechnologyVulnerabilityAlertsAiMutationOperation,
-    updateEndOfSupportProjects: UpdateEndOfSupportProjectsAiMutationOperation,
+    updateEndOfSupportActions: UpdateEndOfSupportActionsAiMutationOperation,
     changeVulnerabilityState: ChangeVulnerabilityStateAiMutationOperation,
     changeInterfaceInstances: ChangeInterfaceInstancesAiMutationOperation,
     changeInterfaceJobs: ChangeInterfaceJobsAiMutationOperation,
@@ -117,7 +117,7 @@ export class AiMutationOperationRegistry {
       updateTechnologyPeople,
       updateTechnologyWebLinks,
       setTechnologyVulnerabilityAlerts,
-      updateEndOfSupportProjects,
+      updateEndOfSupportActions,
       changeVulnerabilityState,
       changeInterfaceInstances,
       changeInterfaceJobs,
