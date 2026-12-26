@@ -305,6 +305,9 @@ const LINUX: ReadonlyArray<readonly [RegExp, string, number]> = [
   [/^amazon linux\b/i, 'Amazon Linux', 1], [/^alpine linux\b/i, 'Alpine Linux', 2],
 ];
 
+/** The development branch of Alpine, named after a release to come (`3.20.0_alpha20240329`): it is none. */
+export const ALPINE_EDGE = /_alpha|\bedge\b/i;
+
 /**
  * The operating system of a machine as Kadratis names it, and its exact number: `Ubuntu 24.04.4 LTS`
  * is `Ubuntu 24.04`, 24.04.4; a Windows build (`26200.9711`) is written whole (`10.0.26200.9711`).
@@ -328,7 +331,7 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
     return { label: `Windows Server${release ? ` ${release.toUpperCase()}` : ''}`, installed_version: build ? `10.0.${build}` : null };
   }
   // The service pack is a part of the version: `15 SP5`, which its number writes `15.5`.
-  if (/^(?:suse linux enterprise server|sles)\b/i.test(name)) {
+  if (/^(?:suse linux enterprise server|sles(?:_sap)?)\b/i.test(name)) {
     const [, named, namedPack] = /\b(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(name) ?? [];
     const [, major = named, pack] = /^(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(version) ?? [];
     const service = namedPack ?? (!named || named === major ? pack : undefined);
@@ -343,6 +346,7 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
   }
   const linux = LINUX.find(([pattern]) => pattern.test(name));
   const number = /\d+(?:\.\d+)*/.exec(version)?.[0] ?? /\d+(?:\.\d+)*/.exec(name)?.[0] ?? null;
+  if (linux?.[1] === 'Alpine Linux' && ALPINE_EDGE.test(`${name} ${os.version ?? ''}`)) return { label: 'Alpine Linux edge', installed_version: null };
   if (linux && number) {
     const release = number.split('.').slice(0, linux[2]).join('.');
     return { label: `${linux[1]} ${release}`, installed_version: number === release ? null : number };

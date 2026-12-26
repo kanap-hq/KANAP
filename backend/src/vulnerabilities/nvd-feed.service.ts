@@ -5,6 +5,8 @@ import { TechnologyCpeEvents, type CpeProductsAdded } from '../technologies/tech
 import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.service';
 import { withTenant } from '../common/tenant-runner';
+import type { LinuxFeedSummary } from './linux-packages/linux-advisories-feed.service';
+import { LinuxPackagesService } from './linux-packages/linux-packages.service';
 import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { KadratisFeedService, type KadratisSummary } from './kadratis-feed.service';
@@ -170,6 +172,8 @@ export type FeedSummary = {
   cve_org?: CveListSummary;
   /** The Kadratis advisories feed read by this run. Absent when no key is shipped. */
   kadratis?: KadratisSummary;
+  /** What the Linux distributions at least one server runs publish of their packages. */
+  linux?: LinuxFeedSummary[];
   /** The feed was turned off during the collection: the products left were not asked for. */
   turned_off?: true;
 };
@@ -208,6 +212,9 @@ class HttpError extends Error {
 function serviceFailure(error: unknown): boolean {
   return !(error instanceof HttpError) || [403, 408, 429].includes(error.status) || error.status >= 500;
 }
+
+/** Stands for a technology in the queue: the packages of the servers of a workspace. */
+const PACKAGES = 'packages';
 
 /**
  * A technology to match at `at`, for every change that asked for it since `since`. `products`: the CPE
@@ -281,6 +288,8 @@ export class NvdFeedService implements OnModuleInit {
    * for the moment between the two.
    */
   private readonly rematchActive = new Set<string>();
+  /** Workspaces whose servers wait for the first reading of a distribution. */
+  private readonly packagesWaiting = new Set<string>();
   private draining = false;
   /** Starts the queue again after a failure, when nothing else is waiting. */
   private wake: NodeJS.Timeout | undefined;
@@ -309,6 +318,8 @@ export class NvdFeedService implements OnModuleInit {
     @Optional() private readonly installationSettings?: InstallationSettingsService,
     /** The Kadratis advisories feed. Specs that build the service by hand leave it out. */
     @Optional() private readonly kadratisFeed?: KadratisFeedService,
+    /** The packages of the Linux servers, and what their distributions publish. Specs that build the service by hand leave it out. */
+    @Optional() private readonly linuxPackages?: LinuxPackagesService,
   ) {}
 
   /**
@@ -321,6 +332,7 @@ export class NvdFeedService implements OnModuleInit {
 
   onModuleInit() {
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
+    this.cpeEvents?.subscribePackages(({ manager, tenantId }) => this.onCpeProductsAdded({ manager, tenantId, technologyId: PACKAGES, products: [] }));
     this.signals?.onNewlyExploited((cveIds) => this.announceExploited(cveIds));
     this.scheduledTasks.register({
       name: NVD_FEED_TASK_NAME,
@@ -416,9 +428,21 @@ export class NvdFeedService implements OnModuleInit {
       summary.kadratis = kadratis;
       if (kadratis.error) summary.errors.push(`Kadratis: ${kadratis.error}`);
     }
+    // Before the matching too: the packages of a server replace links it would read. It never throws.
+    const linux = await this.linuxPackages?.collect(() => this.tenantIds());
+    if (linux && linux.length > 0) {
+      summary.linux = linux;
+      for (const { source, error } of linux) if (error) summary.errors.push(`${source}: ${error}`);
+    }
     const notified = await this.notifiedTenantIds();
     const matched: string[] = [];
     for (const tenantId of await this.tenantIds()) {
+      try {
+        const judged = await withTenant(this.dataSource, tenantId, async (mg) => this.linuxPackages?.judge(mg, tenantId));
+        this.keepRaised(judged?.raised ?? []);
+      } catch (error: any) {
+        summary.errors.push(`Packages of tenant ${tenantId}: ${error?.message ?? error}`);
+      }
       try {
         const result = await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId));
         summary.tenants_matched += 1;
@@ -434,6 +458,7 @@ export class NvdFeedService implements OnModuleInit {
     // downloaded, before the mails read them. A new medium CVE already exploited is announced
     // at this run, not left to the signals task.
     await this.applyKnownSignals();
+    await this.recountPackages(await this.tenantIds());
     const raised = Array.from(this.raisedCves.values());
     let unsent = false;
     for (const tenantId of matched) {
@@ -562,6 +587,15 @@ export class NvdFeedService implements OnModuleInit {
    * always: the queue only holds a technology between a change and the match that follows it.
    */
   pendingTechnologyIds(tenantId: string): string[] {
+    return this.pending(tenantId).filter((id) => id !== PACKAGES);
+  }
+
+  /** The packages of the servers of this tenant wait to be judged, or for the first reading of their distribution. */
+  packagesPending(tenantId: string): boolean {
+    return this.pending(tenantId).includes(PACKAGES) || this.packagesWaiting.has(tenantId);
+  }
+
+  private pending(tenantId: string): string[] {
     const ids = new Set<string>();
     for (const item of this.afterCommit) {
       if (item.tenantId === tenantId) ids.add(item.technologyId);
@@ -583,7 +617,7 @@ export class NvdFeedService implements OnModuleInit {
   /** Resolves once the after-commit queue and the collections it started are finished (for the specs). */
   async whenIdle(timeoutMs = 15_000): Promise<void> {
     const until = Date.now() + timeoutMs;
-    while ((this.draining || this.afterCommit.length > 0 || this.due.size > 0 || this.demandPending > 0) && Date.now() < until) {
+    while ((this.draining || this.afterCommit.length > 0 || this.due.size > 0 || this.demandPending > 0 || this.packagesWaiting.size > 0) && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 25));
     }
   }
@@ -674,6 +708,7 @@ export class NvdFeedService implements OnModuleInit {
     this.matchingNow = item;
     this.due.delete(`${item.tenantId}|${item.technologyId}`);
     try {
+      if (item.technologyId === PACKAGES) return await this.judgePackages(item.tenantId);
       // A link or a version change names no product. The technology's own products still
       // need their first collection: the match above ran against a cache that does not have
       // them yet, and the record stays pending until that collection and its match finish.
@@ -697,6 +732,48 @@ export class NvdFeedService implements OnModuleInit {
     } finally {
       this.matchingNow = null;
     }
+  }
+
+  /**
+   * Judges the packages of a workspace, then matches the technologies whose links changed of judge. A
+   * server of a distribution nobody had until now waits for its first reading, made in the background; a
+   * reading that fails is tried again by the scheduled run.
+   */
+  private async judgePackages(tenantId: string): Promise<void> {
+    const judged = await withTenant(this.dataSource, tenantId, async (mg) => this.linuxPackages?.judge(mg, tenantId));
+    if (!judged) return;
+    for (const technologyId of judged.technologies) this.addDue({ tenantId, technologyId, products: [] }, Date.now());
+    if (judged.updates > 0) {
+      await this.applyKnownSignals();
+      await this.recountPackages([tenantId]);
+    }
+    if (judged.waiting && !this.packagesWaiting.has(tenantId)) void this.readDistributions(tenantId);
+  }
+
+  /** What the packages count was added up when they were judged: their exploited flaws are known since. */
+  private async recountPackages(tenantIds: string[]): Promise<void> {
+    if (!this.linuxPackages) return;
+    for (const tenantId of tenantIds) {
+      try {
+        await withTenant(this.dataSource, tenantId, (mg) => this.linuxPackages!.writeCounts(mg, tenantId));
+      } catch (error: any) {
+        this.logger.warn(`[${NVD_FEED_TASK_NAME}] packages of tenant ${tenantId}: ${String(error?.message ?? error).slice(0, 300)}`);
+      }
+    }
+  }
+
+  @NeverRejects()
+  private async readDistributions(tenantId: string): Promise<void> {
+    this.packagesWaiting.add(tenantId);
+    try {
+      // The judgement takes its time: the feed may have been turned off since it began.
+      if (!(await this.feedOn())) return;
+      const read = await this.linuxPackages!.collect(() => this.tenantIds());
+      if (read.some(({ status }) => status === 'updated')) this.addDue({ tenantId, technologyId: PACKAGES, products: [] }, Date.now());
+    } finally {
+      this.packagesWaiting.delete(tenantId);
+    }
+    void this.drain();
   }
 
   /** Of `products`, those the feed never collected (no success yet), in lower case. */
@@ -914,6 +991,7 @@ export class NvdFeedService implements OnModuleInit {
    */
   async announceExploited(cveIds: string[]): Promise<number> {
     if (cveIds.length === 0) return 0;
+    await this.recountPackages(await this.tenantIds());
     const notified = await this.notifiedTenantIds();
     let claimed = 0;
     for (const tenantId of await this.tenantIds()) {

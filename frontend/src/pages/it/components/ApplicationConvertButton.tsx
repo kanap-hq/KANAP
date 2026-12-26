@@ -32,7 +32,7 @@ const MOVE_KEYS = ['owners', 'support_contacts', 'contracts', 'budget_lines', 'p
 const UNLINKED_KEYS = ['managed_documents'];
 const LOSS_KEYS = [
   'instances', 'disabled_instance_servers', 'suites', 'predecessor', 'successors', 'data_residency',
-  'audience', 'links_without_url', 'knowledge_links', 'tasks', 'requests', 'business_processes', 'technologies',
+  'audience', 'links_without_url', 'knowledge_links', 'tasks', 'requests', 'business_processes', 'containers', 'technologies',
 ];
 
 /**

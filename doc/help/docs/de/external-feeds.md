@@ -25,11 +25,23 @@ Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort d
 
 Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bestätigung, weil ihre Seiten, Spalten und Warnungen aus allen Arbeitsbereichen verschwinden. **Abbrechen** oder **Escape** lässt sie eingeschaltet. Die bereits abgerufenen Daten bleiben erhalten.
 
+### Linux-Pakete { #linux-packages }
+
+**Linux-Pakete** erscheint unter der CVE.org-Liste, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest. Es gibt dafür keinen eigenen Schalter: Der Abruf erfolgt mit den Schwachstellen.
+
+- **Was abgerufen wird**: die Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux und Alpine und, für Ubuntu, Debian und Alpine, die Listen ihrer Pakete. Nur die Distributionen Ihrer Server und Container werden abgerufen, höchstens einmal am Tag und nur, wenn sich die Datei geändert hat. Die Datei von Ubuntu wird sofort erneut abgerufen, wenn ein Server eine Art von Kernel nutzt, die kein anderer Server hatte.
+- **Wenn eine Datei fehlerhaft ist**: Eine abgeschnittene Datei, oder eine, die eine von Ihren Servern genutzte Version einer Distribution nicht mehr nennt, ersetzt nie den letzten Abruf. Die Zeile der Distribution sagt es auf dieser Seite. Ein Fehler bei einer Version lässt die anderen aktuell.
+- **Was gesendet wird**: nichts über Ihre Server oder Container. Kadratis lädt die öffentlichen Dateien vollständig herunter und vergleicht sie auf dem eigenen Server mit Ihren Paketen.
+- **Ohne Internetzugang**: On-Premise nennt `LINUX_PACKAGES_FEED_URL` einen Spiegel oder einen Ordner, in den Sie die Dateien kopieren (siehe [Linux-Pakete von einem Spiegel](on-premise/configuration.md#linux-packages-mirror)). Ohne diese Angabe wird nichts abgerufen, und der Datensatz jedes Servers oder jeder Anwendung sagt, dass die Pakete nicht untersucht werden.
+- **Lizenzen**: Jede Zeile nennt den Herausgeber der Daten und ihre Lizenz.
+
+Die Wirkung auf Ihre Schwachstellen steht unter [Linux-Pakete](vulnerabilities.md#linux-packages).
+
 ### Stand der Abrufe
 
 Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreichen Abrufs, oder **Noch nicht abgerufen**. Wenn ein späterer Abruf fehlgeschlagen ist, nennt eine zweite Zeile sein Datum und seine Ursache. Während ein Abruf läuft, steht in der Zeile **Abruf läuft…**. Die Zeilen werden alle 30 Sekunden aktualisiert.
 
-Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste hat keine eigene Aufgabe; sie wird von der Aufgabe `vulnerability-feed` abgerufen.
+Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste und die Linux-Pakete haben keine eigene Aufgabe; sie werden von der Aufgabe `vulnerability-feed` abgerufen.
 
 ## NVD-Schlüssel
 
@@ -54,6 +66,7 @@ Eine eingeschaltete Quelle braucht ausgehendes HTTPS, Port 443, von der API zu d
 |--------|----------|
 | Schwachstellen | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org-Liste | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Linux-Pakete | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Technologiekatalog | `endoflife.date` |
 
 Die vollständige Liste steht unter [Firewall-Regeln](on-premise/configuration.md#firewall-regeln).

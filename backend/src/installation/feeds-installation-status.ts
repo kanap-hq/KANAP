@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { distributionReadings, type DistributionReading } from '../vulnerabilities/linux-packages/linux-advisories-feed.service';
 import { KADRATIS_SOURCE, KADRATIS_STALE_AFTER_MS, kadratisFeedShipped, kadratisGeneratedAt } from '../vulnerabilities/vendor-fixes';
 
 /** The task of each feed in Scheduled tasks. The CVE.org list has none of its own: it runs in the vulnerability feed's. */
@@ -28,6 +29,8 @@ export type FeedReadStates = {
   cve_list: FeedReadState;
   /** Absent while this version ships no key to check the feed: the source does not exist then. */
   kadratis?: KadratisReadState;
+  /** The Linux distributions whose advisories were read: those of at least one server whose packages are known. */
+  distributions: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & Pick<DistributionReading, 'source'>>;
   technology_catalog: FeedReadState;
 };
 
@@ -89,6 +92,7 @@ export async function feedReadStates(manager: Pick<EntityManager, 'query'>): Pro
         },
       }
       : {}),
+    distributions: (await distributionReadings(manager)).map((row) => ({ source: row.source, last_success_at: row.last_success_at, ...failure(row) })),
     technology_catalog: {
       last_success_at: catalogSuccess,
       ...catalogFailed,

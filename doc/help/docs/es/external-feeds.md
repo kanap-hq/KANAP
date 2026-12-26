@@ -25,11 +25,23 @@ Activar las vulnerabilidades o el catálogo de tecnologías inicia al momento la
 
 En el servicio alojado, desactivar las vulnerabilidades pide primero una confirmación, porque sus páginas, columnas y alertas desaparecen de todos los espacios de trabajo. **Cancelar** o **Escape** las deja activadas. Los datos ya leídos se conservan.
 
+### Paquetes Linux { #linux-packages }
+
+**Paquetes Linux** aparece bajo la lista CVE.org en cuanto un servidor cuyo inventario incluye sus paquetes, o un [contenedor](vulnerabilities.md#containers) de una aplicación, usa una distribución que Kadratis lee. No tiene interruptor propio: se lee con las vulnerabilidades.
+
+- **Qué lee**: los avisos de seguridad de Ubuntu, Debian, Red Hat, AlmaLinux y Alpine y, para Ubuntu, Debian y Alpine, las listas de sus paquetes. Solo se leen las distribuciones de sus servidores y contenedores, una vez al día como máximo, y solo cuando el archivo ha cambiado. El archivo de Ubuntu se vuelve a leer de inmediato cuando un servidor ejecuta un tipo de kernel que ningún otro servidor tenía.
+- **Cuando un archivo es incorrecto**: un archivo cortado, o que ya no nombra una versión de una distribución que usan sus servidores, nunca sustituye a la última lectura. La línea de la distribución lo indica en esta página. Un fallo en una versión deja las demás al día.
+- **Qué se envía**: nada sobre sus servidores ni sus contenedores. Kadratis descarga enteros los archivos públicos y los compara con sus paquetes en su propio servidor.
+- **Sin acceso a internet**: en una instalación local, `LINUX_PACKAGES_FEED_URL` indica una réplica o una carpeta donde usted copia los archivos (consulte [Paquetes Linux desde una réplica](on-premise/configuration.md#linux-packages-mirror)). Sin ella no se lee nada, y la ficha de cada servidor o aplicación dice que los paquetes no se examinan.
+- **Licencias**: cada línea nombra al editor de los datos y su licencia.
+
+Consulte [Paquetes Linux](vulnerabilities.md#linux-packages) para el efecto en sus vulnerabilidades.
+
 ### Estado de las lecturas
 
 Bajo cada interruptor, una línea da la fecha y la hora de la última lectura correcta, o **Aún no leído**. Cuando una lectura posterior ha fallado, una segunda línea da su fecha y su causa. Mientras una lectura está en marcha, la línea indica **Lectura en curso…**. Las líneas se actualizan cada 30 segundos.
 
-Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org no tiene tarea propia; la lee la tarea `vulnerability-feed`.
+Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org y los paquetes Linux no tienen tarea propia; los lee la tarea `vulnerability-feed`.
 
 ## Clave de la NVD
 
@@ -54,6 +66,7 @@ Una fuente activada necesita HTTPS saliente, puerto 443, desde la API hacia esta
 |--------|-------------|
 | Vulnerabilidades | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | Lista CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Paquetes Linux | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Catálogo de tecnologías | `endoflife.date` |
 
 Consulte [Reglas de cortafuegos](on-premise/configuration.md#reglas-de-cortafuegos) para la lista completa.

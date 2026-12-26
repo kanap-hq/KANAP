@@ -37,7 +37,7 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
 
-type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis'>;
+type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis' | 'distributions'>;
 
 /** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
 const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: FeedSwitchKeyReading; firstReading: boolean }> = [
@@ -76,6 +76,25 @@ function KadratisReading({ reading }: { reading: KadratisReadState }) {
           {t(reading.stale ? 'feedsSettings.reading.fileStale' : 'feedsSettings.reading.fileWritten', when(reading.generated_at))}
         </Typography>
       ) : null}
+    </Box>
+  );
+}
+
+/** The advisories of the Linux distributions the servers run, read with the vulnerabilities: one line each, with their licence. */
+function DistributionReadings({ readings }: { readings: NonNullable<FeedReadStates['distributions']> }) {
+  const { t } = useTranslation(['admin']);
+  return (
+    <Box data-testid="distribution-readings" sx={{ mb: 1.5 }}>
+      <Typography component="div" sx={{ fontSize: 13, pl: 4.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        {t('feedsSettings.distributions.title')}
+        <InfoHint text={t('feedsSettings.distributions.hint')} />
+      </Typography>
+      {readings.map((reading) => (
+        <Box key={reading.source} sx={{ mb: 0.5 }}>
+          <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t(`feedsSettings.distributions.${reading.source}`)}</Typography>
+          <ReadingLines reading={{ ...reading, running: false, task_enabled: true }} scheduledTask={false} />
+        </Box>
+      ))}
     </Box>
   );
 }
@@ -386,6 +405,7 @@ export default function InstallationFeedsPage() {
                     <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
                   </FeedSwitch>
                   {kadratis ? <KadratisReading reading={kadratis} /> : null}
+                  {key === 'cve_list_feed_enabled' && vulnerabilitiesOn && status.data?.distributions?.length ? <DistributionReadings readings={status.data.distributions} /> : null}
                 </React.Fragment>
               );
             })}

@@ -217,7 +217,7 @@ async function testPreviewAndConvert() {
     assert.deepEqual(
       { ...preview.losses },
       { instances: 3, disabled_instance_servers: 1, suites: 1, predecessor: 1, successors: 1, data_residency: 1, audience: 3,
-        links_without_url: 1, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, technologies: 0 },
+        links_without_url: 1, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, containers: 0, technologies: 0 },
     );
 
     const { technology, files } = await svc.convert(seeded.app, { family: 'hypervisor' }, opts);

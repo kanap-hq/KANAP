@@ -288,6 +288,8 @@ export type AiQueryResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  /** Vulnerabilities: what these rows leave out, the packages of the Linux servers. */
+  linux_packages?: string;
   /** Vulnerabilities filtered on technologies: what was searched on each (`vulnerability_search`). */
   technology_search?: AiTechnologySearch[];
   page: number;
@@ -484,6 +486,8 @@ export type AiAggregateResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  /** Vulnerabilities: what these rows leave out, the packages of the Linux servers. */
+  linux_packages?: string;
   technology_search?: AiTechnologySearch[];
   returned: number;
   truncated: boolean;

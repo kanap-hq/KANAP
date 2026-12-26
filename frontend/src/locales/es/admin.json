@@ -721,6 +721,9 @@
       "mime_type": "Tipo de archivo",
       "origin": "Origen",
       "original_filename": "Nombre del archivo",
+      "generated_at": "Generado el",
+      "packages": "Paquetes",
+      "others": "Otros componentes",
       "period": "Periodo",
       "planned": "Presupuesto",
       "ppe_type": "Tipo de PPE",
@@ -1536,6 +1539,10 @@
           "added": "Sububicación añadida: {{label}}",
           "removed": "Sububicación eliminada: {{label}}"
         },
+        "container": {
+          "added": "Contenedor añadido: {{label}}",
+          "removed": "Contenedor eliminado: {{label}}"
+        },
         "person": {
           "added": "Persona añadida: {{label}}",
           "removed": "Persona eliminada: {{label}}"
@@ -1700,6 +1707,7 @@
         "owner": "un responsable",
         "vulnerability": "una vulnerabilidad",
         "sub_item": "una sububicación",
+        "container": "un contenedor",
         "leg": "un flujo",
         "set": "un conjunto",
         "binding": "un flujo",
@@ -1768,6 +1776,7 @@
         "owner": "un responsable eliminado",
         "vulnerability": "una vulnerabilidad eliminada",
         "sub_item": "una sububicación eliminada",
+        "container": "un contenedor eliminado",
         "leg": "un flujo eliminado",
         "set": "un conjunto eliminado",
         "binding": "un flujo eliminado",
@@ -1802,6 +1811,7 @@
       "hopCreated": "Salto {{index}} añadido",
       "hopDeleted": "Salto {{index}} eliminado",
       "subItem": "Sububicación {{name}}",
+      "container": "Contenedor {{name}}",
       "binding": "Flujo {{environment}}",
       "legCreated": "Flujo {{index}} añadido",
       "legDeleted": "Flujo {{index}} eliminado",
@@ -1945,6 +1955,7 @@
       "app_instances": "Despliegues",
       "app_instance_companies": "Empresas de despliegues",
       "application_attachments": "Adjuntos de aplicación",
+      "application_sboms": "Contenedores de una aplicación",
       "application_business_processes": "Procesos de negocio de aplicaciones",
       "application_capex_items": "Líneas CAPEX de aplicación",
       "application_companies": "Empresas de aplicación",
@@ -2091,6 +2102,8 @@
       "onboarding": "Primeros pasos",
       "onboarding_dismissals": "Primeros pasos ocultados",
       "onboarding_steps": "Primeros pasos",
+      "package_updates": "Paquetes por actualizar",
+      "package_update_counts": "Recuentos de los paquetes por actualizar",
       "password_reset_tokens": "Enlaces de restablecimiento de contraseña",
       "platform_ai_config": "Configuración de IA de la plataforma",
       "platform_ai_plan_limits": "Mensajes de IA incluidos",
@@ -4177,6 +4190,15 @@
     "vulnerabilities": "Vulnerabilidades (NVD, CISA, EPSS, ENISA)",
     "cveList": "Lista publicada de CVE (CVE.org)",
     "kadratis": "Correcciones anunciadas por los editores (Kadratis)",
+    "distributions": {
+      "title": "Paquetes Linux",
+      "hint": "Se leen para las distribuciones de los servidores cuyo inventario incluye sus paquetes, y de los contenedores de las aplicaciones. Estas listas de paquetes permanecen en esta instalación.",
+      "ubuntu": "Ubuntu, de Canonical (CC BY-SA 4.0)",
+      "debian": "Debian, a través de OSV.dev (CC BY 4.0)",
+      "redhat": "Red Hat, a través de OSV.dev (CC BY 4.0)",
+      "almalinux": "AlmaLinux (MIT)",
+      "alpine": "Alpine, a través de OSV.dev (CC BY-SA 4.0)"
+    },
     "technologyCatalog": "Catálogo de tecnologías (endoflife.date)",
     "cveListNeedsVulnerabilities": "La lista de CVE.org se lee con las vulnerabilidades: actívelas primero.",
     "firstReadingStarted": "La primera lectura ha comenzado. Puede tardar varios minutos.",

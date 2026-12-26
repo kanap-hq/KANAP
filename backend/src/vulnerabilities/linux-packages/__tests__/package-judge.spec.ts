@@ -1,0 +1,160 @@
+import * as assert from 'node:assert/strict';
+import { ReleaseJudge, type InstalledPackage, type JudgedPackage } from '../package-judge';
+import type { IndexedSource } from '../package-index';
+import { apk, debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+
+// What is said of one package of a server. A fix the distribution carried back to its own version counts;
+// what cannot be proven is to be confirmed or not recognised, and never fixed.
+
+const pkg = (name: string, version: string, publisher: string | null = null): InstalledPackage => ({ name, version, publisher });
+const said = (found: JudgedPackage) => (found.kind === 'judged' ? found.verdict : assert.fail(`judged, and not ${found.kind}`));
+const source = (name: string, versions: string[], packages = [name], other: IndexedSource['other'] = []): IndexedSource => ({ source: name, versions, packages, other });
+
+async function main() {
+  // ---- Ubuntu
+  const U = 'Ubuntu:24.04:LTS'; const PRO = 'Ubuntu:Pro:24.04:LTS';
+  const noble = new ReleaseJudge(release('Ubuntu 24.04'), await ubuntu(['Ubuntu 24.04'], ['6.8.0-generic', '6.11.0-generic'], [
+    ubuntuRecord('CVE-2026-0001', [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5' }]),
+    ubuntuRecord('CVE-2026-0002', [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.18' }]),
+    ubuntuRecord('CVE-2026-0003', [{ name: 'openssl', ecosystem: U }]),
+    ubuntuRecord('CVE-2026-0004', [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1' }]),
+    // The main repository moved to another version, while Pro patches the first one.
+    ubuntuRecord('CVE-2026-0005', [{ name: 'tomcat10', ecosystem: U, fixed: '10.1.25-1ubuntu1' }, { name: 'tomcat10', ecosystem: PRO, fixed: '10.1.16-1ubuntu0.1~esm1' }]),
+    ubuntuRecord('CVE-2026-0006', [
+      { name: 'linux', ecosystem: U, fixed: '6.8.0-90.91', binaries: ['linux-image-6.8.0-90-generic'] },
+      { name: 'linux-hwe-6.11', ecosystem: U, fixed: '6.11.0-29.29~24.04.1', binaries: ['linux-image-6.11.0-29-generic'] },
+    ]),
+    ubuntuRecord('CVE-2026-0007', [{ name: 'samba', ecosystem: U, fixed: '2:4.19.5+dfsg-4ubuntu9.4' }]),
+  ]));
+  noble.addIndex([
+    source('openssl', ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.18'], ['openssl', 'libssl3t64']), source('tomcat9', ['9.0.70-2ubuntu0.1']), source('tomcat10', ['10.1.16-1', '10.1.16-1ubuntu0.1']),
+    source('samba', ['2:4.19.5+dfsg-4ubuntu9'], ['samba', 'libldb2'], [['libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9', '2:4.19.5+dfsg-4ubuntu9']]), source('curl', ['8.5.0-2ubuntu10']),
+    source('linux', ['6.8.0-31.31'], ['linux-tools-common']), source('gcc-14', ['14-20240412-0ubuntu1'], ['libgcc-s1']), source('gcc-15', ['15-20250404-0ubuntu1'], ['libgcc-s1']),
+  ]);
+  assert.deepEqual(noble.judge(pkg('libssl3t64', '3.0.13-0ubuntu3.5')), {
+    kind: 'judged', source: 'openssl', version: '3.0.13-0ubuntu3.5',
+    verdict: { target: '3.0.13-0ubuntu3.18', cves: ['CVE-2026-0002'], doubtful: [], reserved: [], reservedTarget: null, unfixed: ['CVE-2026-0003'], reasons: [] },
+  }, 'the flaw of the version it already holds is gone, one without a fix is apart');
+  assert.deepEqual(said(noble.judge(pkg('openssl', '3.0.13-0ubuntu3'))).cves, ['CVE-2026-0001', 'CVE-2026-0002']);
+  assert.deepEqual(said(noble.judge(pkg('openssl', '3.0.13-0ubuntu3.18'))).cves, [], 'up to date');
+  assert.deepEqual(said(noble.judge(pkg('curl', '8.5.0-2ubuntu10'))), { target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] }, 'the distribution\'s, with no flaw known');
+  // Another repository, or a package built elsewhere, even under a name the distribution has.
+  for (const other of [pkg('openssl', '3.4.0-1~noble'), pkg('nginx-plus', '1.0-1ubuntu1'), pkg('openssl', '3.0.13-0ubuntu99'), pkg('openssl', '')]) {
+    assert.deepEqual(noble.judge(other), { kind: 'unrecognised' }, `${other.name} ${other.version}`);
+  }
+  // Written like the distribution's and never listed: to be confirmed under a fix.
+  assert.deepEqual([said(noble.judge(pkg('openssl', '3.0.13-0ubuntu3.4'))).doubtful, said(noble.judge(pkg('openssl', '3.0.13-0ubuntu3.4'))).reasons], [['CVE-2026-0001', 'CVE-2026-0002'], ['version_unknown']]);
+  // A package with a version of its own answers for its source's.
+  assert.deepEqual(said(noble.judge(pkg('libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9'))).cves, ['CVE-2026-0007']);
+  assert.deepEqual(said(noble.judge(pkg('libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9.1'))).reasons, ['source_version']);
+  // A package that changed of source: the one that has the version.
+  assert.equal((noble.judge(pkg('libgcc-s1', '14-20240412-0ubuntu1')) as any).source, 'gcc-14');
+  // Ubuntu Pro
+  const pro = said(noble.judge(pkg('tomcat9', '9.0.70-2ubuntu0.1')));
+  assert.deepEqual([pro.cves, pro.reserved, pro.reservedTarget, pro.target], [[], ['CVE-2026-0004'], '9.0.70-2ubuntu0.1+esm1', null]);
+  assert.deepEqual(said(noble.judge(pkg('tomcat9', '9.0.70-2ubuntu0.1+esm1'))).reserved, [], 'a subscriber has the fix');
+  assert.deepEqual(said(noble.judge(pkg('tomcat10', '10.1.16-1ubuntu0.1'))).cves, ['CVE-2026-0005'], 'above the number of Pro\'s fix, without holding it');
+  assert.deepEqual(said(noble.judge(pkg('tomcat10', '10.1.16-1ubuntu0.1~esm1'))).cves, []);
+
+  // The running kernel alone
+  const [old, hwe] = [pkg('linux-image-6.8.0-31-generic', '6.8.0-31.31'), pkg('linux-image-6.11.0-29-generic', '6.11.0-29.29~24.04.1')];
+  for (const part of [old, pkg('linux-headers-6.8.0-31', '6.8.0-31.31'), pkg('linux-tools-common', '6.8.0-31.31')]) assert.equal(noble.judge(part).kind, 'kernel_part', part.name);
+  const running = noble.judgeKernel('6.8.0-31-generic', [hwe, old])!;
+  assert.deepEqual([running.name, running.source, running.version, running.verdict.cves, running.verdict.target], ['linux-image-6.8.0-31-generic', 'linux', '6.8.0-31.31', ['CVE-2026-0006'], '6.8.0-90.91']);
+  assert.deepEqual(noble.judgeKernel('6.11.0-29-generic', [hwe, old])!.verdict.cves, [], 'the old image installed beside it says nothing');
+  assert.equal(noble.judgeKernel('6.8.0-55-generic', [hwe, old]), null, 'a kernel that runs and is not installed is not judged');
+  assert.equal(noble.judgeKernel('6.8.0-31-generic', []), null);
+  const guessed = noble.judgeKernel(null, [old])!;
+  assert.deepEqual([guessed.verdict.cves, guessed.verdict.doubtful, guessed.verdict.reasons], [[], ['CVE-2026-0006'], ['kernel_unknown']], 'the newest installed, to be confirmed');
+  assert.equal(noble.judgeKernel(null, [old, hwe])!.name, hwe.name);
+  assert.equal(noble.judgeKernel('6.8.0-31-custom', [pkg('linux-image-6.8.0-31-custom', '6.8.0-31.31custom1')]), null, 'a kernel built elsewhere');
+
+  // A series Canonical replaced: what stays open in it is closed by the next one of the same flavour.
+  const rolling = new ReleaseJudge(release('Ubuntu 24.04'), await ubuntu(['Ubuntu 24.04'], ['6.8.0-generic', '6.14.0-generic', '7.0.0-generic'], [
+    ubuntuRecord('CVE-2026-0061', [
+      { name: 'linux', ecosystem: U, binaries: ['linux-image-6.8.0-90-generic'] }, { name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] },
+      { name: 'linux-hwe-6.17', ecosystem: U, fixed: '6.17.0-20.20~24.04.1', binaries: ['linux-image-6.17.0-20-generic'] },
+      { name: 'linux-hwe-7.0', ecosystem: U, fixed: '7.0.0-34.34~24.04.1', binaries: ['linux-image-7.0.0-34-generic'] }, { name: 'linux-aws-7.0', ecosystem: U, fixed: '7.0.0-1999.1~24.04.1', binaries: ['linux-image-7.0.0-1999-aws'] },
+    ]),
+    ubuntuRecord('CVE-2026-0062', [{ name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, binaries: ['linux-image-7.0.0-34-generic'] }]),
+    ubuntuRecord('CVE-2026-0063', [{ name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }]),
+    ubuntuRecord('CVE-2026-0064', [{ name: 'linux-hwe-6.14', ecosystem: U, fixed: '6.14.0-37.37~24.04.1', binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, binaries: ['linux-image-7.0.0-34-generic'] }]),
+    ubuntuRecord('CVE-2026-0065', [{ name: 'linux-hwe-6.14', ecosystem: U, fixed: '6.14.0-37.37~24.04.1', binaries: ['linux-image-6.14.0-37-generic'] }]),
+  ]));
+  const [ga, abandoned, latest] = [pkg('linux-image-6.8.0-31-generic', '6.8.0-31.31'), pkg('linux-image-6.14.0-24-generic', '6.14.0-24.24~24.04.3'), pkg('linux-image-7.0.0-34-generic', '7.0.0-34.34~24.04.1')];
+  const replaced = rolling.judgeKernel('6.14.0-24-generic', [ga, abandoned])!;
+  assert.deepEqual([replaced.source, replaced.verdict.cves, replaced.verdict.target], ['linux-hwe-6.14', ['CVE-2026-0065', 'CVE-2026-0061'], '7.0.0-34.34~24.04.1'], 'the newest series of the same flavour');
+  assert.deepEqual(replaced.verdict.unfixed, ['CVE-2026-0062', 'CVE-2026-0063', 'CVE-2026-0064'], 'what the next series does not correct, or does not name, is not said to be closed by it');
+  assert.deepEqual([rolling.judgeKernel('6.8.0-31-generic', [ga])!.verdict.cves, rolling.judgeKernel('6.8.0-31-generic', [ga])!.verdict.unfixed], [[], ['CVE-2026-0061']], 'the kernel the release came with is corrected to its end: no other is proposed');
+  assert.deepEqual([rolling.judgeKernel('7.0.0-34-generic', [abandoned, latest])!.verdict.cves, rolling.judgeKernel(null, [abandoned])!.verdict.doubtful], [[], ['CVE-2026-0065', 'CVE-2026-0061']]);
+
+  // The corrected kernel is installed and does not run yet: there is nothing to install.
+  assert.deepEqual([rolling.judgeKernel('6.14.0-24-generic', [abandoned, latest])!.verdict.reasons, rolling.judgeKernel('6.14.0-24-generic', [abandoned, latest])!.verdict.cves.length, replaced.verdict.reasons], [['restart'], 2, []]);
+  const waits = (images: InstalledPackage[]) => noble.judgeKernel('6.8.0-31-generic', images)!.verdict;
+  assert.deepEqual([waits([old, pkg('linux-image-6.8.0-90-generic', '6.8.0-90.91')]).reasons, waits([old, pkg('linux-image-6.8.0-90-generic', '6.8.0-90.91')]).target], [['restart'], '6.8.0-90.91']);
+  assert.deepEqual([waits([old, pkg('linux-image-6.8.0-60-generic', '6.8.0-60.63')]).reasons, waits([old, hwe]).reasons], [[], []], 'a later one without the fix, or of another series, changes nothing');
+
+  // ---- Debian
+  const bookworm = new ReleaseJudge(release('Debian 12'), await debian(['Debian 12'], [
+    record('DEBIAN-CVE-2026-0010', ['CVE-2026-0010'], [{ name: 'curl', ecosystem: 'Debian:12', fixed: '7.88.1-10+deb12u9' }]),
+    record('DEBIAN-CVE-2026-0011', ['CVE-2026-0011'], [{ name: 'linux', ecosystem: 'Debian:12', fixed: '6.1.119-1' }]),
+  ]));
+  bookworm.addIndex([source('curl', ['7.88.1-10+deb12u8', '7.88.1-10+deb12u9'])]);
+  assert.deepEqual(said(bookworm.judge(pkg('curl', '7.88.1-10+deb12u8+b1'))).cves, ['CVE-2026-0010'], 'rebuilt without a change of its source');
+  assert.deepEqual(bookworm.judge(pkg('curl', '8.11.0-1~bpo12+1')), { kind: 'unrecognised' }, 'a backport');
+  assert.deepEqual(bookworm.judgeKernel('6.1.0-27-amd64', [pkg('linux-image-6.1.0-27-amd64', '6.1.115-1')])!.verdict.cves, ['CVE-2026-0011']);
+
+  // ---- Red Hat
+  const E = 'Red Hat:enterprise_linux:9::appstream';
+  const el9 = new ReleaseJudge(release('Red Hat Enterprise Linux 9'), await rpm(['Red Hat Enterprise Linux 9'], [
+    record('RHSA-1', ['CVE-2026-0020'], [{ name: 'openssl', ecosystem: E, fixed: '1:3.0.7-28.el9_4' }, { name: 'openssl', ecosystem: 'Red Hat:rhel_eus:9.2::baseos', fixed: '1:3.0.7-18.el9_2' }]),
+    record('RHSA-2', ['CVE-2026-0021'], [{ name: 'nodejs', ecosystem: E, fixed: '1:18.20.4-1.module+el9.4.0+22195+c221878e' }]),
+    record('RHSA-3', ['CVE-2026-0022'], [{ name: 'bind', ecosystem: E, fixed: '32:9.16.23-18.el9_4.6' }, { name: 'bind', ecosystem: 'Red Hat:rhel_eus:9.2::appstream', fixed: '9.16.23-11.el9_2.5' }]),
+    record('RHSA-4', ['CVE-2026-0023'], [{ name: 'kernel-core', ecosystem: E, fixed: '5.14.0-503.11.1.el9_5' }, { name: 'perf', ecosystem: E, fixed: '5.14.0-503.11.1.el9_5' }]),
+    record('RHSA-5', ['CVE-2026-0024'], [{ name: 'sudo', ecosystem: 'Red Hat:rhel_eus:9.4::baseos', fixed: '1.9.5p2-10.el9_4' }]),
+  ]));
+  const redhat = (name: string, version: string) => said(el9.judge(pkg(name, version, 'Red Hat, Inc.')));
+  assert.deepEqual([redhat('openssl', '3.0.7-27.el9').cves, redhat('openssl', '3.0.7-27.el9').target], [['CVE-2026-0020'], '3.0.7-28.el9_4']);
+  assert.deepEqual(redhat('openssl', '3.0.7-28.el9_4').cves, []);
+  assert.deepEqual([redhat('openssl', '3.0.7-18.el9_2').doubtful, redhat('openssl', '3.0.7-18.el9_2').reasons], [['CVE-2026-0020'], ['extended_support']], 'fixed in its extended stream, which the inventory does not name');
+  assert.deepEqual(redhat('sudo', '1.9.5p2-9.el9').reasons, ['extended_support'], 'fixed there alone');
+  assert.deepEqual([redhat('nodejs', '18.20.2-1.module+el9.4.0+21742+692df1ea').doubtful, redhat('nodejs', '18.20.2-1.module+el9.4.0+21742+692df1ea').reasons], [['CVE-2026-0021'], ['module']]);
+  assert.deepEqual(['a1b2c3d4', '409a293e'].map((mark) => redhat('nodejs', `18.20.4-1.module+el9.4.0+22195+${mark}`).doubtful), [[], []], 'the same build of the module, for another context');
+  assert.deepEqual(redhat('nodejs', '16.20.2-8.el9_4').cves, [], 'the package outside the module is not the one the advisory speaks of');
+  assert.deepEqual(redhat('bind', '9.16.23-14.el9_3').reasons, ['epoch'], 'the numbering changed, and the inventory does not give it');
+  // Who built it
+  for (const [name, version, publisher] of [['openssl', '3.0.7-27.el9', 'Example Corp'], ['nginx', '1.24.0-1.el9.ngx', null], ['htop', '3.3.0-1.el9', null], ['openssl', '1.1.1k-14.el8_10', 'Red Hat, Inc.']] as const) {
+    assert.deepEqual(el9.judge(pkg(name, version, publisher)), { kind: 'unrecognised' }, `${name} ${version} ${publisher}`);
+  }
+  for (const other of ['Ubuntu Developers', 'Debian OpenSSL Team', 'Rocky Enterprise Software Foundation', 'CentOS', 'Oracle America', 'SUSE LLC <https://www.suse.com/>', 'Fedora Project', 'Amazon Linux']) {
+    assert.deepEqual(said(el9.judge(pkg('openssl', '3.0.7-27.el9', other))).cves, ['CVE-2026-0020'], `${other}: the publisher another server of the workspace gave the same name`);
+  }
+  assert.deepEqual(said(el9.judge(pkg('htop', '3.3.0-1.el9', 'Red Hat, Inc.'))).cves, [], 'Red Hat\'s, and in no advisory');
+  assert.equal(el9.judge(pkg('gpg-pubkey', 'fd431d51-4ae0493b')).kind, 'kernel_part', 'the key of a repository is no package');
+  const kernel = el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-503.11.1.el9_5'), pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!;
+  assert.deepEqual([kernel.source, kernel.version, kernel.verdict.cves], ['kernel', '5.14.0-427.13.1.el9_4', ['CVE-2026-0023']]);
+
+  const installed = pkg('kernel-core', '5.14.0-503.11.1.el9_5');
+  assert.deepEqual([el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [installed, pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons, el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons], [['restart'], []]);
+
+  // ---- Alpine
+  const v320 = new ReleaseJudge(release('Alpine Linux 3.20'), await apk(['Alpine Linux 3.20'], [
+    record('ALPINE-CVE-2026-0030', ['CVE-2026-0030'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', from: '3.3.2', fixed: '3.3.6-r0' }]),
+    record('ALPINE-CVE-2026-0031', ['CVE-2026-0031'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', fixed: '3.3.5-r1' }]),
+    record('ALPINE-CVE-2026-0032', ['CVE-2026-0032'], [{ name: 'nginx', ecosystem: 'Alpine:v3.20', fixed: '1.26.3-r0' }]),
+    record('ALPINE-CVE-2026-0033', ['CVE-2026-0033'], [{ name: 'musl', ecosystem: 'Alpine:v3.20', fixed: ['1.2.4-r3', '1.2.5-r2'] }]),
+    record('ALPINE-CVE-2026-0034', ['CVE-2026-0034'], [{ name: 'linux-lts', ecosystem: 'Alpine:v3.20', fixed: '6.6.1-r0' }]),
+  ]));
+  v320.addIndex([source('openssl', ['3.3.6-r0'], ['openssl', 'libssl3']), source('nginx', ['1.26.3-r0']), source('musl', ['1.2.5-r2']), source('linux-lts', ['6.6.142-r0'], ['linux-lts', 'linux-virt'])]);
+  const alpine = (name: string, version: string) => said(v320.judge(pkg(name, version)));
+  assert.deepEqual([alpine('libssl3', '3.3.3-r0').cves, alpine('libssl3', '3.3.3-r0').target], [['CVE-2026-0030', 'CVE-2026-0031'], '3.3.6-r0'], 'judged by its source');
+  assert.deepEqual([alpine('openssl', '3.3.5-r1').cves, alpine('openssl', '3.3.6-r0')], [['CVE-2026-0030'], { target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] }]);
+  assert.deepEqual([alpine('openssl', '3.3.1-r0').cves, alpine('openssl', '3.3.1-r0').doubtful, alpine('openssl', '3.3.1-r0').reasons], [['CVE-2026-0031'], ['CVE-2026-0030'], ['later_versions']], 'under the first version named, it is never said to be free of the flaw');
+  assert.deepEqual([alpine('musl', '1.2.4-r5').doubtful, alpine('musl', '1.2.4-r5').reasons], [['CVE-2026-0033'], ['several_fixes']]);
+  // The image of nginx carries the package of its publisher, later than Alpine's: that Alpine fixed a flaw says nothing of it.
+  for (const [name, version] of [['nginx', '1.27.3-r1'], ['nginx', '1.26.1'], ['nodejs-current', '22.1.0-r0']] as const) assert.deepEqual(v320.judge(pkg(name, version)), { kind: 'unrecognised' }, `${name} ${version}`);
+  assert.equal(v320.judge(pkg('linux-virt', '6.6.0-r0')).kind, 'kernel_part');
+  assert.equal(v320.judgeKernel('6.6.0-0-virt', [pkg('linux-virt', '6.6.0-r0')]), null, 'Alpine says next to nothing of its kernel');
+  console.log('package-judge.spec: OK');
+}
+void main().catch((error) => { console.error(error); process.exit(1); });

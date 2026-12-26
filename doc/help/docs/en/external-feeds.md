@@ -25,11 +25,23 @@ Turning on the vulnerabilities or the technology catalog starts the first readin
 
 On the hosted service, turning the vulnerabilities off asks for a confirmation first, because their pages, columns and alerts disappear from every workspace. **Cancel** or **Escape** keeps them on. The data already read is kept.
 
+### Linux packages { #linux-packages }
+
+**Linux packages** shows under the CVE.org list once a server whose inventory lists its packages, or a [container](vulnerabilities.md#containers) of an application, runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
+
+- **What it reads**: the security advisories of Ubuntu, Debian, Red Hat, AlmaLinux and Alpine and, for Ubuntu, Debian and Alpine, the lists of their packages. Only the distributions your servers and containers run are read, once a day at most, and only when the file changed. Ubuntu's file is read again at once when a server runs a kind of kernel no other server had.
+- **When a file is wrong**: a file that is cut, or that no longer names a version of a distribution your servers run, never replaces the last reading. The line of the distribution says so on this page. A failure on one version leaves the others up to date.
+- **What is sent**: nothing about your servers or containers. Kadratis downloads the public files whole, and compares them with your packages on its own server.
+- **Without internet access**: on-premise, `LINUX_PACKAGES_FEED_URL` names a mirror or a folder where you copy the files (see [Linux packages from a mirror](on-premise/configuration.md#linux-packages-mirror)). Without it nothing is read, and the record of each server or application says that the packages are not examined.
+- **Licenses**: each line names the publisher of the data and its license.
+
+See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your vulnerabilities.
+
 ### State of the readings
 
 Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
 
-When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list has no task of its own; it is read by the `vulnerability-feed` task.
+When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list and the Linux packages have no task of their own; they are read by the `vulnerability-feed` task.
 
 ## NVD key
 
@@ -54,6 +66,7 @@ A source that is on needs outbound HTTPS, port 443, from the API to these addres
 |--------|-----------|
 | Vulnerabilities | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org list | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Linux packages | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
 | Technology catalog | `endoflife.date` |
 
 See [Firewall rules](on-premise/configuration.md#firewall-rules) for the full list.

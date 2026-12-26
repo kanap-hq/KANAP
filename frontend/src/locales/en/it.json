@@ -801,7 +801,31 @@
           "staleEpss_one": "EPSS has not been read for {{count}} day",
           "staleEpss_other": "EPSS has not been read for {{count}} days",
           "staleEuvd_one": "EUVD has not been read for {{count}} day",
-          "staleEuvd_other": "EUVD has not been read for {{count}} days"
+          "staleEuvd_other": "EUVD has not been read for {{count}} days",
+          "ubuntu": "Ubuntu",
+          "failingUbuntu": "The last read of the Ubuntu advisories failed",
+          "staleUbuntu_one": "The Ubuntu advisories have not been read for {{count}} day",
+          "staleUbuntu_other": "The Ubuntu advisories have not been read for {{count}} days",
+          "debian": "Debian",
+          "failingDebian": "The last read of the Debian advisories failed",
+          "staleDebian_one": "The Debian advisories have not been read for {{count}} day",
+          "staleDebian_other": "The Debian advisories have not been read for {{count}} days",
+          "redhat": "Red Hat",
+          "failingRedHat": "The last read of the Red Hat advisories failed",
+          "staleRedHat_one": "The Red Hat advisories have not been read for {{count}} day",
+          "staleRedHat_other": "The Red Hat advisories have not been read for {{count}} days",
+          "almalinux": "AlmaLinux",
+          "failingAlmaLinux": "The last read of the AlmaLinux advisories failed",
+          "staleAlmaLinux_one": "The AlmaLinux advisories have not been read for {{count}} day",
+          "staleAlmaLinux_other": "The AlmaLinux advisories have not been read for {{count}} days",
+          "suse": "SUSE",
+          "failingSuse": "The last read of the SUSE advisories failed",
+          "staleSuse_one": "The SUSE advisories have not been read for {{count}} day",
+          "staleSuse_other": "The SUSE advisories have not been read for {{count}} days",
+          "alpine": "Alpine",
+          "failingAlpine": "The last read of the Alpine advisories failed",
+          "staleAlpine_one": "The Alpine advisories have not been read for {{count}} day",
+          "staleAlpine_other": "The Alpine advisories have not been read for {{count}} days"
         }
       },
       "reach": {
@@ -876,6 +900,7 @@
         "total_one": "Total: {{count, count}} update ({{closed, count}} of {{cves, count}} CVE closed)",
         "total_other": "Total: {{count, count}} updates ({{closed, count}} of {{cves, count}} CVE closed)",
         "columns": {
+          "subject": "Technology or package",
           "installed": "Installed",
           "target": "Update to",
           "supportEnd": "End of support",
@@ -886,7 +911,9 @@
         },
         "reasons": {
           "no_fix": "No fix named",
-          "version_unknown": "Version not recorded"
+          "version_unknown": "Version not recorded",
+          "reserved": "Fixed by Ubuntu Pro only",
+          "reservedLtss": "Fixed by SUSE LTSS only"
         },
         "otherVersion": "Another version: the sources name no fix in {{version}}",
         "targetHint": "Vulnerabilities known only in the new version are not counted.",
@@ -918,6 +945,124 @@
           "left": "Left open ({{count, count}})",
           "firstOnly": "The first {{shown, count}} of {{count, count}}, exploited then most severe first.",
           "failed": "The update could not be loaded. Try again."
+        }
+      },
+      "packages": {
+        "title": "Linux packages",
+        "toUpdate": "Linux packages to update",
+        "more_one": "{{count, count}} more package",
+        "more_other": "{{count, count}} more packages",
+        "columns": {
+          "package": "Package",
+          "severe": "Crit. or high",
+          "toConfirm": "To confirm",
+          "carriers": "Servers and containers"
+        },
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers",
+        "containers_one": "{{count, count}} container",
+        "containers_other": "{{count, count}} containers",
+        "inContainers_one": "In {{count, count}} container",
+        "inContainers_other": "In {{count, count}} containers",
+        "installed": "{{release}}, installed as {{packages}}",
+        "outcome": {
+          "closed": "update to {{version}}",
+          "restart": "restart, {{version}} or a later one is installed",
+          "to_confirm": "to confirm, update to {{version}}",
+          "reserved": "fixed by Ubuntu Pro only, in {{version}}",
+          "reservedLtss": "fixed by SUSE LTSS only, in {{version}}"
+        },
+        "restart": "Restart",
+        "restartHint": "Kernel {{version}}, or a later one, is installed: restart to run it.",
+        "reserved_one": "{{count, count}} vulnerability fixed for Ubuntu Pro subscribers only",
+        "reserved_other": "{{count, count}} vulnerabilities fixed for Ubuntu Pro subscribers only",
+        "reservedIn_one": "{{count, count}} vulnerability fixed for Ubuntu Pro subscribers only, in {{version}}",
+        "reservedIn_other": "{{count, count}} vulnerabilities fixed for Ubuntu Pro subscribers only, in {{version}}",
+        "reservedList": "Fixed by Ubuntu Pro only ({{count, count}})",
+        "reservedLtss_one": "{{count, count}} vulnerability fixed for SUSE LTSS subscribers only",
+        "reservedLtss_other": "{{count, count}} vulnerabilities fixed for SUSE LTSS subscribers only",
+        "reservedLtssIn_one": "{{count, count}} vulnerability fixed for SUSE LTSS subscribers only, in {{version}}",
+        "reservedLtssIn_other": "{{count, count}} vulnerabilities fixed for SUSE LTSS subscribers only, in {{version}}",
+        "reservedLtssList": "Fixed by SUSE LTSS only ({{count, count}})",
+        "inUpdates_one": "{{count, count}} more vulnerability on Linux packages, listed by package to update",
+        "inUpdates_other": "{{count, count}} more vulnerabilities on Linux packages, listed by package to update",
+        "seeUpdates": "See the updates",
+        "noneElse": "No vulnerability to review on a technology.",
+        "notExamined_one": "The packages of {{count, count}} server are not examined: its record says why.",
+        "notExamined_other": "The packages of {{count, count}} servers are not examined: the record of each says why.",
+        "containersNotExamined_one": "The packages of {{count, count}} container are not examined: the record of its application says why.",
+        "containersNotExamined_other": "The packages of {{count, count}} containers are not examined: the record of each application says why.",
+        "serversNotExamined_one": "The packages of {{count, count}} server are not examined: {{names}}",
+        "serversNotExamined_other": "The packages of {{count, count}} servers are not examined: {{names}}",
+        "container": {
+          "title": "Containers",
+          "hint": "The component list of an image, in CycloneDX JSON format (from Syft or Trivy): the packages of its Linux distribution are examined, the other components are counted. The list stays on this installation, and for an image already there you choose to replace it or to keep both.",
+          "add": "Add a CycloneDX file",
+          "adding": "Adding…",
+          "empty": "No container yet: add the CycloneDX file of an image to examine its packages.",
+          "failed": "The file could not be saved. Try again.",
+          "remove": "Delete {{name}}",
+          "confirmRemove": "Delete the container {{name}} and what was found in it?",
+          "same": {
+            "title": "Same image",
+            "replaces": "{{file}} replaces {{name}}, of {{date}}. You can also keep both.",
+            "older": "{{file}}, of {{fileDate}}, is older than {{name}}, of {{date}}, that it replaces. You can also keep both.",
+            "replace": "Replace",
+            "keep": "Keep both"
+          },
+          "columns": {
+            "container": "Container",
+            "examined": "Packages",
+            "added": "Added"
+          },
+          "waiting": "Packages being examined.",
+          "others": "Not examined: {{list}}",
+          "otherKind": "other components"
+        },
+        "source": {
+          "ubuntu": "Source: Ubuntu security notices, Canonical (CC BY-SA 4.0)",
+          "debian": "Source: Debian security tracker, through OSV.dev (CC BY 4.0)",
+          "redhat": "Source: Red Hat security advisories, through OSV.dev (CC BY 4.0)",
+          "almalinux": "Source: AlmaLinux errata (MIT)",
+          "suse": "Source: SUSE security updates, through OSV.dev (CC BY 4.0)",
+          "alpine": "Source: Alpine security tracker, through OSV.dev (CC BY-SA 4.0)"
+        },
+        "doubt": {
+          "module": "The distribution publishes this software in several modules, and the inventory does not say which one is installed.",
+          "extended_support": "The fix is published for Red Hat's extended support releases.",
+          "epoch": "The numbering of this package changed, and the inventory does not say which one its version follows.",
+          "several_fixes": "The distribution published several fixes, and the installed version is between them.",
+          "later_versions": "The distribution names this vulnerability for later versions only: whether the installed one has it is not said.",
+          "version_unknown": "The distribution never listed the installed version.",
+          "source_version": "The installed version does not say which source version it was built from.",
+          "kernel_unknown": "The inventory does not say which kernel runs: the newest one installed is examined."
+        },
+        "check": {
+          "examined_one": "{{count, count}} package examined",
+          "examined_other": "{{count, count}} packages examined",
+          "unrecognised_one": "{{count, count}} not recognised",
+          "unrecognised_other": "{{count, count}} not recognised",
+          "unrecognisedHint": "Not the distribution's own packages, so not examined: {{names}}",
+          "moreNames_one": "and {{count, count}} more",
+          "moreNames_other": "and {{count, count}} more",
+          "unfixed_one": "{{count, count}} known vulnerability with no published fix, or not assessed yet",
+          "unfixed_other": "{{count, count}} known vulnerabilities with no published fix, or not assessed yet",
+          "unfixedKernel_one": "{{count, count}} known vulnerability with no published fix, or not assessed yet, in the kernel",
+          "unfixedKernel_other": "{{count, count}} known vulnerabilities with no published fix, or not assessed yet, of which {{kernel, count}} in the kernel",
+          "fixedOnly": "only fixed vulnerabilities are published by this distribution",
+          "partial": "Packages not examined: the inventory lists only part of the packages of this server.",
+          "partial_container": "Packages not examined: the file lists only part of the packages of this image.",
+          "failed": "Packages not examined: the examination of this container failed. Add a new file of its image.",
+          "no_system": "Packages not examined: the file does not name a Linux distribution.",
+          "not_examined": "Packages not examined: the advisories of {{release}} are not read in this version.",
+          "not_read": "Packages not examined yet: the advisories of {{release}} are to be read.",
+          "kernelMissing": {
+            "foreign": "Kernel not examined: it is not one of the distribution's.",
+            "not_listed": "Kernel {{name}} not examined: the inventory does not list its package.",
+            "not_read": "Kernel {{name}} not examined yet: its advisories are to be read.",
+            "not_published": "Kernel not examined: this distribution publishes almost nothing about its kernel."
+          },
+          "kernelUnknown": "The inventory does not say which kernel runs: the newest one installed is examined ({{version}})."
         }
       }
     },
@@ -2803,6 +2948,7 @@
           "tasks": "Linked tasks",
           "requests": "Linked requests",
           "business_processes": "Business processes",
+          "containers": "Containers and their packages",
           "technologies": "Technologies it depends on"
         },
         "confirm": "Convert",

@@ -144,6 +144,7 @@ SMTP funktioniert nur bei Single-Tenant und hat Vorrang vor Resend, wenn beide g
 | `EPSS_FEED_URL` | Adresse eines Spiegels der täglichen EPSS-Werte. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse eines Spiegels der europäischen Schwachstellendatenbank der ENISA. | `https://euvdservices.enisa.europa.eu` |
 | `KADRATIS_FEED_URL` | Reserviert für eine Schwachstellenquelle, die diese Version nicht liest. Setzen Sie sie nicht. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
+| `LINUX_PACKAGES_FEED_URL` | Spiegel der Hinweise und Paketlisten der Linux-Distributionen: eine http(s)-Adresse oder der Pfad eines Ordners im Container api. |  |
 | `CVE_LIST_FEED_ENABLED` | Liest die CVE.org-Liste mit den anderen Quellen. false schaltet nur sie aus. Ein auf der Seite gesetzter Wert gilt sofort. Auch auf der Seite **Administration > Installation > Externe Datenquellen** einstellbar. | der für die Installation gespeicherte Wert, sonst der der Schwachstellen |
 | `CVE_LIST_EXPORT_URL` | Spiegel des vollständigen Exports der CVE.org-Liste: eine http(s)-Adresse oder der Pfad einer Datei im Container api. |  |
 | `CVE_LIST_RELEASES_URL` | Adresse der GitHub-Releases-API der CVE.org-Liste. Ändern Sie sie nur hinter einem Proxy, der sie umschreibt. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |

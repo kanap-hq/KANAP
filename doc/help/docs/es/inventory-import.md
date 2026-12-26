@@ -42,9 +42,9 @@ Escriba una fila por software y servidor. Solo la columna **Servidor** es obliga
 | **Nombre completo (FQDN)** | Por ejemplo, `srv-app-01.example.com`. Permite reconocer el servidor cuando no hay identificador. |
 | **Número de serie** | La forma más segura de encontrar el servidor entre sus activos. |
 | **Tipo de máquina** | Por ejemplo, `servidor` o `portátil`. Distingue los equipos de usuario. |
-| **Sistema operativo**, **Versión del sistema**, **Compilación del sistema** | El sistema operativo del servidor, con su número exacto. |
+| **Sistema operativo**, **Versión del sistema**, **Compilación del sistema** | El sistema operativo del servidor, con su número exacto. En Linux, la compilación es el kernel en ejecución, tal como lo da `uname -r`. |
 | **Editor**, **Software (nombre)**, **Versión** | Lo que está instalado, tal como lo escribe su herramienta. Indique el número de versión completo: con él se comparan las vulnerabilidades. Un texto como `latest` o `installed` no es un número de versión: vea [Versiones sin número](#versiones-sin-numero). |
-| **Formato del paquete** | Para un paquete de Linux: `deb`, `rpm` o `apk`. |
+| **Formato del paquete** | Para un paquete de Linux: `deb`, `rpm` o `apk`. Con él, y si el archivo contiene todos los paquetes del servidor, los [paquetes Linux](vulnerabilities.md#linux-packages) se examinan uno por uno. |
 | **Componente** | `sistema`, `integrada` o `actualización` para una parte del sistema operativo. Deje la celda vacía para un programa. |
 
 Los títulos se aceptan en inglés, francés, alemán y español, con o sin mayúsculas, acentos y espacios. Lo que describe el servidor puede figurar en cualquiera de sus filas.
@@ -140,7 +140,7 @@ Los equipos de usuario no se importan. Solo se leen los que ya tienen una ficha 
 
 La columna **Vulnerabilidades** le ayuda a empezar por lo más importante. Cuenta las vulnerabilidades publicadas para el producto, sea cual sea la versión, e indica cuántas se sabe que se explotan. Después de **Aplicar**, la página [Vulnerabilidades](vulnerabilities.md) compara la versión exacta de cada servidor y conserva las que le afectan.
 
-- **Por confirmar**: el software es un paquete de una distribución de Linux. La distribución añade correcciones a sus paquetes sin cambiar el número del editor, así que la versión por sí sola no resuelve la cuestión.
+- **Por confirmar**: el software es un paquete de una distribución de Linux. La distribución añade correcciones a sus paquetes sin cambiar el número del editor, así que la versión por sí sola no resuelve la cuestión. Después de **Aplicar**, un servidor que incluye todos sus paquetes se compara con los avisos de la propia distribución: consulte [Paquetes Linux](vulnerabilities.md#linux-packages).
 - **Sin contar**: todavía no hay ningún producto para el que contarlas.
 
 La columna aparece cuando su espacio de trabajo sigue la lista CVE.org.

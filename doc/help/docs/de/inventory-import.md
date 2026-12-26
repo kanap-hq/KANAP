@@ -42,9 +42,9 @@ Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist 
 | **Vollständiger Name (FQDN)** | Zum Beispiel `srv-app-01.example.com`. An ihm wird der Server erkannt, wenn es keine Kennung gibt. |
 | **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
 | **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. |
-| **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. |
+| **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. Bei Linux ist der Build der laufende Kernel, wie `uname -r` ihn ausgibt. |
 | **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. Ein Text wie `latest` oder `installed` ist keine Versionsnummer: siehe [Versionen ohne Nummer](#versionen-ohne-nummer). |
-| **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. |
+| **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. Ist es angegeben und enthält die Datei alle Pakete des Servers, werden die [Linux-Pakete](vulnerabilities.md#linux-packages) einzeln untersucht. |
 | **Komponente** | `System`, `integriert` oder `Aktualisierung` für einen Teil des Betriebssystems. Lassen Sie die Zelle bei einem Programm leer. |
 
 Die Titel werden auf Englisch, Französisch, Deutsch und Spanisch angenommen, mit oder ohne Großbuchstaben, Akzente und Leerzeichen. Die Angaben zum Server können in jeder seiner Zeilen stehen.
@@ -140,7 +140,7 @@ Arbeitsplatzrechner werden nicht importiert. Gelesen werden nur die, die bereits
 
 Die Spalte **Schwachstellen** hilft Ihnen, mit dem Wichtigsten anzufangen. Sie zählt die für das Produkt veröffentlichten Schwachstellen, unabhängig von der Version, und zeigt, wie viele bekanntermaßen ausgenutzt werden. Nach dem **Anwenden** vergleicht die Seite [Schwachstellen](vulnerabilities.md) die genaue Version jedes Servers und behält die, die ihn betreffen.
 
-- **Zu bestätigen**: Die Software ist ein Paket einer Linux-Distribution. Die Distribution ergänzt Korrekturen in ihren Paketen, ohne die Nummer des Herstellers zu ändern. Die Version allein klärt die Frage daher nicht.
+- **Zu bestätigen**: Die Software ist ein Paket einer Linux-Distribution. Die Distribution ergänzt Korrekturen in ihren Paketen, ohne die Nummer des Herstellers zu ändern. Die Version allein klärt die Frage daher nicht. Nach dem **Anwenden** wird ein Server, der alle seine Pakete aufführt, mit den Hinweisen der Distribution selbst verglichen: siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
 - **Nicht gezählt**: Es gibt noch kein Produkt, für das sie gezählt werden können.
 
 Die Spalte erscheint, wenn Ihr Arbeitsbereich die CVE.org-Liste verfolgt.

@@ -73,6 +73,7 @@ export type RecordHistoryChildKind =
   | 'round_input'
   | 'link'
   | 'attachment'
+  | 'container'
   | 'contact'
   | 'application'
   | 'technology'

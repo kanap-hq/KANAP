@@ -42,9 +42,9 @@ Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte un
 | **Nom complet (FQDN)** | Par exemple `srv-app-01.example.com`. Il permet de reconnaître le serveur quand il n'y a pas d'identifiant. |
 | **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
 | **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
-| **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. |
+| **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. Pour Linux, le build est le noyau qui tourne, tel que `uname -r` le donne. |
 | **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. Un texte comme `latest` ou `installed` n'est pas un numéro de version : voir [Versions sans numéro](#versions-sans-numero). |
-| **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. |
+| **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. Avec lui, et si le fichier contient tous les paquets du serveur, les [paquets Linux](vulnerabilities.md#linux-packages) sont examinés un par un. |
 | **Composant** | `système`, `intégrée` ou `mise à jour` pour une partie du système d'exploitation. Laissez la cellule vide pour un programme. |
 
 Les titres sont acceptés en anglais, en français, en allemand et en espagnol, avec ou sans majuscules, accents et espaces. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
@@ -140,7 +140,7 @@ Les postes de travail ne sont pas importés. Seuls sont lus ceux qui ont déjà 
 
 La colonne **Vulnérabilités** vous aide à commencer par le plus important. Elle compte les vulnérabilités publiées pour le produit, toutes versions confondues, et dit combien sont connues comme exploitées. Après **Appliquer**, la page [Vulnérabilités](vulnerabilities.md) compare la version exacte de chaque serveur et garde celles qui le concernent.
 
-- **À confirmer** : le logiciel est un paquet d'une distribution Linux. La distribution ajoute des correctifs à ses paquets sans changer le numéro de l'éditeur, donc la version seule ne suffit pas à trancher.
+- **À confirmer** : le logiciel est un paquet d'une distribution Linux. La distribution ajoute des correctifs à ses paquets sans changer le numéro de l'éditeur, donc la version seule ne suffit pas à trancher. Après **Appliquer**, un serveur qui liste tous ses paquets est comparé aux avis de la distribution elle-même : voir [Paquets Linux](vulnerabilities.md#linux-packages).
 - **Non comptées** : il n'y a pas encore de produit pour lequel les compter.
 
 La colonne s'affiche quand votre espace de travail suit la liste CVE.org.

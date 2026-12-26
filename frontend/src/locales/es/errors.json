@@ -911,5 +911,15 @@
   "glpi_inventory_interrupted": "La lectura se ha interrumpido. Inicie una nueva.",
   "glpi_inventory_too_large": "El inventario de GLPI supera lo que admite una lectura (300.000 filas por tabla, 200 MB). No se ha escrito nada. Limite lo que ve la cuenta de GLPI.",
   "glpi_inventory_too_long": "GLPI ha tardado más de 20 minutos en dar su inventario. No se ha escrito nada. Inténtelo de nuevo más tarde.",
-  "glpi_inventory_failed": "No se ha podido leer el inventario de GLPI. Compruebe la conexión con GLPI e inténtelo de nuevo."
+  "glpi_inventory_failed": "No se ha podido leer el inventario de GLPI. Compruebe la conexión con GLPI e inténtelo de nuevo.",
+  "CONTAINER_LIST_NOT_JSON": "Este archivo no es JSON. Elija un archivo CycloneDX en formato JSON.",
+  "CONTAINER_LIST_NOT_CYCLONEDX": "Este archivo no es una lista de componentes CycloneDX.",
+  "CONTAINER_LIST_SPDX": "Este archivo está en formato SPDX. Exporte la lista en formato CycloneDX JSON.",
+  "CONTAINER_LIST_TOO_LARGE": "Este archivo es demasiado grande. El límite es de 20 MB.",
+  "CONTAINER_LIST_TOO_DEEP": "Los componentes de este archivo tienen demasiados niveles de anidamiento.",
+  "CONTAINER_LIST_TOO_MANY": "Este archivo tiene más de 50.000 componentes.",
+  "CONTAINER_LIST_NO_COMPONENT": "Este archivo no contiene ningún paquete.",
+  "CONTAINER_LIST_SAME_IMAGE": "Esta aplicación ya tiene un contenedor de esta imagen. Elija sustituirlo o conservar ambos.",
+  "CONTAINER_LIST_CHOICE": "Elija sustituir el contenedor de esta imagen o conservar ambos.",
+  "CONTAINER_LIST_TOO_MANY_CONTAINERS": "Una aplicación contiene como máximo {{max}} contenedores."
 }

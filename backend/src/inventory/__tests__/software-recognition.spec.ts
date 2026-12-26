@@ -52,6 +52,7 @@ assert.equal(identity({ publisher: 'Ubuntu', name: 'semaphore', version: '2.10.2
 
 // Names come from outside: bounded, without control characters, kept as text.
 assert.equal(boundedText('  a\u0000b\u202e c ', 10), 'a b c');
+assert.equal(boundedText('a\ud800b', 10), 'a\ufffdb', 'half a character, which PostgreSQL refuses');
 assert.equal(identity({ name: 'x'.repeat(5000) }).name.length, 300);
 assert.equal(identity({ name: "<img src=x onerror=alert(1)>'; DROP TABLE x" }).name, "<img src=x onerror=alert(1)>'; DROP TABLE x");
 assert.equal(softwareIdentity({ name: ' \t ' }), null);

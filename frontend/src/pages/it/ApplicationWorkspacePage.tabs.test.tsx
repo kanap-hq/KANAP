@@ -286,16 +286,18 @@ describe('Operations tab vulnerabilities', () => {
     client.setQueryData(VULNERABILITIES_KEY, vulnerabilities);
     render(
       <QueryClientProvider client={client}>
-        <ThemeProvider theme={createAppTheme('light')}>
-          <MemoryRouter>
-            <OperationsTab
-              app={{ id: 'app-1', sequential_id: 'APP-1', access_methods: [], external_facing: false, etl_enabled: false, is_suite: false } as never}
-              canManage
-              onPatch={async () => undefined}
-              vulnerabilities={vulnerabilities}
-            />
-          </MemoryRouter>
-        </ThemeProvider>
+        <KanapDialogProvider>
+          <ThemeProvider theme={createAppTheme('light')}>
+            <MemoryRouter>
+              <OperationsTab
+                app={{ id: 'app-1', sequential_id: 'APP-1', access_methods: [], external_facing: false, etl_enabled: false, is_suite: false } as never}
+                canManage
+                onPatch={async () => undefined}
+                vulnerabilities={vulnerabilities}
+              />
+            </MemoryRouter>
+          </ThemeProvider>
+        </KanapDialogProvider>
       </QueryClientProvider>,
     );
     return client;
