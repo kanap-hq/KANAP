@@ -41,6 +41,7 @@ const PAGE_EXCLUSIONS: Record<string, string> = {
   'pages/admin/AdminStandardAccountWorkspacePage.tsx': 'Platform administrator only, already guarded by the /admin prefix.',
   'pages/budget/BudgetLinePage.tsx': 'Rendered by BudgetLineRoute, which holds the /ops/budget address.',
   'pages/budget/LegacyBudgetLineRedirect.tsx': 'Redirects /ops/opex/new and /ops/capex/new to /ops/budget/new.',
+  'pages/it/inventory/ChoiceDialog.tsx': "`key === 'new'` is the choice of a record that Apply creates, not a page.",
   'pages/it/workspace/TechnologyOverviewTab.tsx': "`editing === 'new'` adds a version row, not a page.",
   'pages/portfolio/workspace/CostItemsSection.tsx': "`editing === 'new'` opens the window of an entered cost, not a page.",
 };
