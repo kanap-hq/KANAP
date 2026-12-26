@@ -341,7 +341,8 @@ on the technology and read through `EXISTS`, never a column of `technologies`:
 `get_entity_detail` adds the versions (end dates, support state and its date,
 whether in use, servers in service per version, and its CVE to review: `open_vulnerabilities`
 in the alerts, `excluded_vulnerabilities` out of them, the figures of the technology page, null
-while the vulnerability feed is off), the owners by name, the attachments
+while the vulnerability feed is off, and instead of a zero when nothing was looked up, as for a
+version nothing uses), the owners by name, the attachments
 (file name, type, size and upload date, never a storage path) and the number of contracts (null for
 a user who cannot read contracts, as on the technology page). `get_entity_context` lists the servers the technology
 is installed on (version, operating system or not), and, for a user who reads

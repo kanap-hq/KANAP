@@ -4571,6 +4571,10 @@ export class AiQueryExecutor {
     const attachments: any[] = await this.technologies.listAttachments(record.id, opts).catch(() => []);
     const search = (await this.vulnerabilitySearches(context, [record.id])).get(record.id) ?? null;
     const summary = this.mapTechnology(row, search);
+    // Nothing is searched for a version nothing uses: its flaws are in `unused_versions_published_vulnerabilities`.
+    const versionCount = (id: string, count: 'open_vulnerabilities' | 'excluded_vulnerabilities') => (
+      searchedCount(figures.get(id)?.in_use ? search : 'unused', figures.get(id)?.[count])
+    );
     // What the record offers beside its fields, as its Overview tab does.
     const suggestion = this.technologyCatalog ? (await catalogSuggestionFor(this.technologyCatalog, record.id, opts)).suggestion : null;
     const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
@@ -4632,8 +4636,8 @@ export class AiQueryExecutor {
         server_count: figures.get(version.id)?.servers ?? 0,
         vulnerability_alerts: version.vulnerability_alerts == null ? null : version.vulnerability_alerts === true,
         vulnerability_alerts_effective: version.vulnerability_alerts_effective === true,
-        open_vulnerabilities: searchedCount(search, figures.get(version.id)?.open_vulnerabilities),
-        excluded_vulnerabilities: searchedCount(search, figures.get(version.id)?.excluded_vulnerabilities),
+        open_vulnerabilities: versionCount(version.id, 'open_vulnerabilities'),
+        excluded_vulnerabilities: versionCount(version.id, 'excluded_vulnerabilities'),
       })),
       business_owners: owners('business'),
       it_owners: owners('it'),
