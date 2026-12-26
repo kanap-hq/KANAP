@@ -838,6 +838,55 @@
         "ruledOut": "Ruled out by {{source}} on {{date}}",
         "ruledOutFixed": "Ruled out by {{source}} on {{date}}: fixed in {{version}}",
         "noLongerMatches": "No longer matches since {{date}}"
+      },
+      "updates": {
+        "view": "View",
+        "listTab": "Vulnerabilities",
+        "tab": "To update",
+        "total_one": "Total: {{count, count}} update ({{closed, count}} of {{cves, count}} CVE closed)",
+        "total_other": "Total: {{count, count}} updates ({{closed, count}} of {{cves, count}} CVE closed)",
+        "columns": {
+          "installed": "Installed",
+          "target": "Update to",
+          "supportEnd": "End of support",
+          "closed": "Closed",
+          "severe": "Critical or high",
+          "toConfirm": "To confirm",
+          "left": "Left open"
+        },
+        "reasons": {
+          "no_fix": "No known fix",
+          "version_unknown": "Version not recorded"
+        },
+        "otherVersion": "Another version: no fix is known in {{version}}",
+        "exploitedHint": "Exploited vulnerabilities this update closes",
+        "severeHint": "Critical or high vulnerabilities this update closes",
+        "toConfirmHint": "The sources do not say clearly whether the update fixes these vulnerabilities. They are not counted as closed.",
+        "applicationsHidden_one": "{{count, count}} more application you cannot view",
+        "applicationsHidden_other": "{{count, count}} more applications you cannot view",
+        "otherFilters": "Also filtered by: {{columns}}",
+        "empty": {
+          "none": "Nothing to update: no vulnerability is to review in the alerts.",
+          "filtered": "Nothing to update with these filters.",
+          "notSearched_one": "No update to show yet: the vulnerabilities of {{count, count}} technology have not all been looked up.",
+          "notSearched_other": "No update to show yet: the vulnerabilities of {{count, count}} technologies have not all been looked up."
+        },
+        "detail": {
+          "moveTo": "Update to {{version}}",
+          "closes_one": "Closes {{count, count}} vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "closes_other": "Closes {{count, count}} vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "open_one": "{{count, count}} open vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "open_other": "{{count, count}} open vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "next_one": "{{version}} would close {{count, count}} more",
+          "next_other": "{{version}} would close {{count, count}} more",
+          "supportEnd": "End of support of {{version}}: {{date}}",
+          "technology": "Open the technology",
+          "closed": "Closed ({{count, count}})",
+          "toConfirm": "To confirm ({{count, count}})",
+          "left": "Left open ({{count, count}})",
+          "firstOnly": "The first {{shown, count}} of {{count, count}}, exploited then most severe first.",
+          "failed": "The update could not be loaded. Try again."
+        }
       }
     },
     "interfaces": {
