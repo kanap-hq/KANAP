@@ -135,13 +135,15 @@ export type RelatedTechnology = {
   declared: boolean;
   hosted: boolean;
   versions: string[];
+  /** The exact numbers of its declarations and of the servers that bring it, each once. */
+  installed_versions: string[];
   version_unknown: boolean;
   standard_support_end: string | null;
   extended_support_end: string | null;
   support_end: string | null;
   support_state: VersionSupport['state'] | null;
   via: Array<{ asset_id: string; asset_name: string | null; asset_reference: string | null; host_name: string | null }>;
-  declarations: Array<{ link_id: string; technology_version_id: string | null; version_label: string | null }>;
+  declarations: Array<{ link_id: string; technology_version_id: string | null; version_label: string | null; installed_version: string | null }>;
 };
 export type RelatedProcess = { id: string; name: string; path: string; status: string | null; owner_name: string | null };
 export type ApplicationRelations = {
@@ -288,8 +290,8 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
    * badge does not count these rows.
    */
   private async listTechnologies(mg: EntityManager, tenantId: string, appId: string, linkOpts: { manager: EntityManager; tenantId: string; userId: string | null }) {
-    const declared: Array<{ id: string; technology_id: string; technology_version_id: string | null; name: string; item_number: number | null; family: string | null; version_label: string | null }> = await mg.query(
-      `SELECT d.id, d.technology_id, d.technology_version_id, t.name, t.item_number, t.family, v.label AS version_label
+    const declared: Array<{ id: string; technology_id: string; technology_version_id: string | null; name: string; item_number: number | null; family: string | null; version_label: string | null; installed_version: string | null }> = await mg.query(
+      `SELECT d.id, d.technology_id, d.technology_version_id, t.name, t.item_number, t.family, v.label AS version_label, d.installed_version
          FROM application_technologies d
          JOIN technologies t ON t.id = d.technology_id AND t.tenant_id = d.tenant_id
          LEFT JOIN technology_versions v ON v.id = d.technology_version_id AND v.tenant_id = d.tenant_id
@@ -303,6 +305,7 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
         technology_id: row.technology_id, technology_name: row.name, technology_reference: technologyReference(row.item_number), family: row.family,
         kind: 'declared', version_label: row.version_label,
         asset_id: null, asset_name: null, via_asset_name: null, link_id: row.id, technology_version_id: row.technology_version_id,
+        installed_version: row.installed_version,
       })),
       ...hosted,
     ], support);
@@ -683,7 +686,7 @@ type ReachingRow = Awaited<ReturnType<TechnologyLinksService['technologiesOfAppl
 type TechnologyMergeRow = Pick<ReachingRow,
   'technology_id' | 'technology_name' | 'technology_reference' | 'family' | 'kind' | 'version_label' | 'asset_id' | 'asset_name' | 'via_asset_name'>
   & { asset_reference?: string | null }
-  & { link_id?: string | null; technology_version_id?: string | null };
+  & { link_id?: string | null; technology_version_id?: string | null; installed_version?: string | null };
 
 /**
  * One row per technology from the rows of `technologiesOfApplication` (one per declaration, and
@@ -692,15 +695,15 @@ type TechnologyMergeRow = Pick<ReachingRow,
  * `versionSupportOf`). Sorted by name.
  */
 export function mergeTechnologies(rows: TechnologyMergeRow[], support: Map<string, VersionSupport> = new Map()): RelatedTechnology[] {
-  const byId = new Map<string, RelatedTechnology & { versionSet: Set<string>; viaSet: Set<string>; supports: VersionSupport[] }>();
+  const byId = new Map<string, RelatedTechnology & { versionSet: Set<string>; viaSet: Set<string>; numberSet: Set<string>; supports: VersionSupport[] }>();
   for (const row of rows) {
     let tech = byId.get(row.technology_id);
     if (!tech) {
       tech = {
         id: row.technology_id, reference: row.technology_reference ?? null, name: row.technology_name, family: row.family,
-        declared: false, hosted: false, versions: [], version_unknown: false,
+        declared: false, hosted: false, versions: [], installed_versions: [], version_unknown: false,
         standard_support_end: null, extended_support_end: null, support_end: null, support_state: null, via: [], declarations: [],
-        versionSet: new Set(), viaSet: new Set(), supports: [],
+        versionSet: new Set(), viaSet: new Set(), numberSet: new Set(), supports: [],
       };
       byId.set(row.technology_id, tech);
     }
@@ -708,10 +711,11 @@ export function mergeTechnologies(rows: TechnologyMergeRow[], support: Map<strin
     if (versionSupport) tech.supports.push(versionSupport);
     if (row.kind === 'declared') {
       tech.declared = true;
-      if (row.link_id) tech.declarations.push({ link_id: row.link_id, technology_version_id: row.technology_version_id ?? null, version_label: row.version_label });
+      if (row.link_id) tech.declarations.push({ link_id: row.link_id, technology_version_id: row.technology_version_id ?? null, version_label: row.version_label, installed_version: row.installed_version ?? null });
     } else tech.hosted = true;
     if (row.version_label) tech.versionSet.add(row.version_label);
     else tech.version_unknown = true;
+    if (row.installed_version) tech.numberSet.add(row.installed_version);
     if (row.kind !== 'declared' && row.asset_id && !tech.viaSet.has(row.asset_id)) {
       tech.viaSet.add(row.asset_id);
       tech.via.push({ asset_id: row.asset_id, asset_name: row.asset_name, asset_reference: row.asset_reference ?? null, host_name: row.via_asset_name });
@@ -719,7 +723,7 @@ export function mergeTechnologies(rows: TechnologyMergeRow[], support: Map<strin
   }
   const byName = (a: string | null, b: string | null) => String(a ?? '').localeCompare(String(b ?? ''), 'en', { sensitivity: 'base' });
   return [...byId.values()]
-    .map(({ versionSet, viaSet: _viaSet, supports, ...tech }) => {
+    .map(({ versionSet, viaSet: _viaSet, numberSet, supports, ...tech }) => {
       const pressing = mostPressingSupport(supports);
       return {
         ...tech,
@@ -728,6 +732,7 @@ export function mergeTechnologies(rows: TechnologyMergeRow[], support: Map<strin
         support_end: pressing?.date ?? null,
         support_state: pressing?.state ?? null,
         versions: [...versionSet].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
+        installed_versions: [...numberSet].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
         via: tech.via.sort((a, b) => byName(a.asset_name, b.asset_name)),
         declarations: tech.declarations.sort((a, b) => String(a.version_label ?? '').localeCompare(String(b.version_label ?? ''), 'en', { numeric: true })),
       };

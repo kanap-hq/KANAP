@@ -641,6 +641,7 @@
         },
         "alerts": {
           "excluded": "Von den Warnungen ausgeschlossen",
+          "knownServers": "In den Warnungen für die Server, deren genaue Version bekannt ist",
           "excludedExcept_one": "Von den Warnungen ausgeschlossen, außer {{count}} Version",
           "excludedExcept_other": "Von den Warnungen ausgeschlossen, außer {{count}} Versionen",
           "versionsExcluded_one": "{{count}} Version von den Warnungen ausgeschlossen",
@@ -1172,6 +1173,18 @@
       "tabs": {
         "lists": "Listen",
         "netbox": "Netbox"
+      },
+      "vulnerabilities": {
+        "loadFailed": "Die Einstellungen zu Schwachstellen konnten nicht geladen werden.",
+        "operatingSystemsHint": "Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden",
+        "operatingSystemsOptions": {
+          "when_known": "Wenn die genaue Version bekannt ist",
+          "always": "Immer",
+          "never": "Nie"
+        },
+        "mailMinSeverityHint": "Der niedrigste Schweregrad, der gesendet wird. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
+        "mailToConfirm": "Zu bestätigende Schwachstellen",
+        "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet"
       },
       "loadFailed": "Fehler beim Laden der IT-Landschaft-Einstellungen.",
       "updateFailed": "Fehler beim Aktualisieren der Einstellungen",
@@ -2818,6 +2831,7 @@
         "alertsColumn": "Warnungen",
         "alertsColumnHint": "Nimmt diese Version in die Schwachstellenwarnungen auf: die Seite Schwachstellen, die Zähler und die E-Mail mit der Zusammenfassung. Jede Version folgt der Einstellung der Technologie, außer ein Punkt kennzeichnet eine eigene Einstellung.",
         "includeInAlerts": "In Schwachstellenwarnungen aufnehmen",
+        "includeKnownServersInAlerts": "Server, deren genaue Version bekannt ist, in Schwachstellenwarnungen aufnehmen",
         "alertsFor": "Warnungen zu Schwachstellen für {{label}}",
         "alertsServicePacks_one": "Umfasst das Service Pack {{from}}",
         "alertsServicePacks_other": "Umfasst die Service Packs {{from}} bis {{to}}",
@@ -2904,7 +2918,10 @@
         "search": "Version wählen",
         "placeholder": "z. B. 2022",
         "unknown": "Version unbekannt",
-        "create": "Version „{{label}}“ hinzufügen"
+        "create": "Version „{{label}}“ hinzufügen",
+        "exact": "Genaue Version",
+        "exactPlaceholder": "z. B. 13.2.9",
+        "exactOther": "Diese Nummer scheint nicht zur Version {{version}} zu gehören."
       },
       "messages": {
         "saveFailed": "Die Technologie konnte nicht gespeichert werden.",

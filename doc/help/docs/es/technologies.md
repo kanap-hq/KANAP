@@ -70,7 +70,7 @@ Los sistemas operativos del catálogo tienen identificadores CPE de producto, y 
 
 Las distribuciones Linux publican sus vulnerabilidades por paquete. Kadratis sigue el soporte de cada versión y cruza las vulnerabilidades que el editor asigna a la versión. No sabe qué paquetes tiene instalados un servidor, ni en qué nivel. Para las distribuciones Linux del catálogo, la tabla de versiones lleva al seguimiento de seguridad del distribuidor, donde puede comprobar cada paquete. Consulte [Versiones del catálogo](#versiones-del-catalogo).
 
-Los sistemas operativos quedan excluidos de las alertas de vulnerabilidad por defecto. Kadratis no conoce el nivel de parches de un servidor, así que un sistema operativo generaría un número muy grande de vulnerabilidades, la mayoría ya corregidas. Esto se aplica a una tecnología de la familia **Sistema operativo** y a un sistema operativo adoptado desde el catálogo, sea cual sea su familia. Una tecnología existente que usted completa desde el catálogo como sistema operativo queda excluida también. Puede volver a incluirla: consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
+Los sistemas operativos quedan excluidos de las alertas de vulnerabilidad por defecto. Sin la versión exacta de un servidor, un sistema operativo generaría un número muy grande de vulnerabilidades, la mayoría ya corregidas. Esto se aplica a una tecnología de la familia **Sistema operativo** y a un sistema operativo adoptado desde el catálogo, sea cual sea su familia. Una tecnología existente que usted completa desde el catálogo como sistema operativo queda excluida también. Los servidores cuya [versión exacta](#exact-version) se conoce pueden contar de todos modos: consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers). Puede volver a incluirla: consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
 
 Las instalaciones actualizadas desde una versión anterior conservan sus datos: los sistemas operativos que usaban los servidores, y las entradas añadidas a la antigua lista de sistemas operativos de la configuración, se han convertido en tecnologías, con sus versiones y fechas.
 
@@ -169,6 +169,8 @@ Las nuevas tecnologías están en las alertas, con dos excepciones:
 - **Sistemas operativos**: consulte [Sistemas operativos](#sistemas-operativos).
 - **Servicios en la nube gestionados por un proveedor**: una tecnología cuyo [tipo de alojamiento](#tipo-de-alojamiento) está en la nube, como **Cloud público** o **SaaS**, y una entrada del catálogo que el proveedor ejecuta, como Entra ID. El proveedor corrige un servicio en línea, así que sus vulnerabilidades no le piden ninguna acción. Una tecnología en un **Cloud privado** sigue en las alertas.
 
+En un sistema operativo cuyo ajuste nadie ha cambiado, el interruptor de la tecnología está activado y se llama **Incluir en las alertas de vulnerabilidad los servidores cuya versión exacta se conoce**. Desactívelo para dejar fuera todos los servidores, sea cual sea su versión exacta. Actívelo de nuevo para incluir todos los servidores. Kadratis sigue entonces su elección. Este comportamiento por defecto viene de la [Configuración del panorama IT](it-ops-settings.md#vulnerabilities), donde su espacio de trabajo puede cambiarlo.
+
 Cambiar más tarde la familia o el tipo de alojamiento de una tecnología deja su ajuste como está. Los interruptores requieren el nivel Miembro en la infraestructura.
 
 #### Versiones del catálogo
@@ -219,13 +221,13 @@ Los servidores que llevan la tecnología, una fila por servidor y versión:
 |---|---|
 | **Ref.**, **Servidor** | El servidor. Un clúster muestra un icono delante de su nombre. Haga clic en la fila para abrirlo |
 | **Entorno**, **Sistema operativo** | Tomados del servidor |
-| **Versión** | La versión instalada. Un guion indica que la versión es desconocida |
+| **Versión** | La versión instalada, seguida en gris de su [versión exacta](#exact-version) cuando está registrada. Un guion indica que la versión es desconocida |
 | **Vía** | Para un servidor que lleva la tecnología a través de otro: los activos en los que está instalada. La columna solo aparece si la pestaña tiene una fila así |
 | **Notas** | Texto libre sobre esta instalación, por ejemplo «nodo del clúster» |
 
 Una tecnología llega a un servidor de dos maneras:
 
-- **Instalada**: alguien vinculó la tecnología a este servidor. Puede cambiar la versión y las notas en el sitio, o quitar la fila.
+- **Instalada**: alguien vinculó la tecnología a este servidor. Puede cambiar la versión, la versión exacta y las notas en el sitio, o quitar la fila.
 - **A través de otro servidor**: para un clúster, la tecnología está instalada en sus miembros. Por ejemplo, SQL Server instalado en los nodos de un clúster aparece en el clúster en una fila por versión, con los nodos que lo llevan en **Vía**. Sigue a la instalación: cámbiela o quítela en esos servidores.
 
 Los servidores que se ejecutan dentro de un host que lleva la tecnología, como las máquinas virtuales de un host ESXi, se agrupan bajo una línea cerrada al final de la tabla, **Activos alojados (n)**. Haga clic en ella para mostrarlos, con su host en **Vía**.
@@ -245,7 +247,7 @@ Las aplicaciones que usan la tecnología, una fila por aplicación, despliegue, 
 | **Criticidad** | La criticidad de negocio de la aplicación |
 | **Externa** | «Sí» cuando la aplicación está expuesta al exterior |
 | **Servidor** | El servidor que lleva la tecnología para este despliegue, con su host cuando se ejecuta dentro de otro servidor. **Declarada** para una fila añadida a mano |
-| **Versión** | La versión usada. Un guion indica que la versión es desconocida |
+| **Versión** | La versión usada, seguida en gris de su versión exacta cuando está registrada. Un guion indica que la versión es desconocida |
 | **Responsable de TI** | Los responsables de TI de la aplicación |
 
 Una aplicación aparece de dos maneras:
@@ -253,7 +255,7 @@ Una aplicación aparece de dos maneras:
 - **Alojada**: uno de sus despliegues se ejecuta en un servidor que lleva la tecnología. Kadratis deduce la fila de los servidores; cambie el servidor o el despliegue para modificarla.
 - **Declarada**: la aplicación depende de la tecnología sin ejecutarse a su lado, por ejemplo una aplicación cuyos usuarios inician sesión con Entra ID. Cambie la versión en el sitio, o quite la declaración. Quitarla retira todas las versiones declaradas de esa aplicación.
 
-**Añadir** (`infrastructure:member`) abre una búsqueda en la que puede marcar varias aplicaciones y luego pide su versión: elija una, escriba una nueva o elija **Versión desconocida**. Todas se declaran con esa versión. Haga clic en la versión de una fila declarada para cambiarla. Las aplicaciones y los despliegues desactivados no cuentan.
+**Añadir** (`infrastructure:member`) abre una búsqueda en la que puede marcar varias aplicaciones y luego pide su versión: elija una, escriba una nueva o elija **Versión desconocida**. Todas se declaran con esa versión, y con la misma versión exacta si escribe una. Una aplicación ya declarada con esa versión toma la versión exacta que escribió. Haga clic en la versión de una fila declarada para cambiarla. Las aplicaciones y los despliegues desactivados no cuentan.
 
 **Exportar** descarga las filas como archivo CSV o Excel, en el idioma de su pantalla.
 
@@ -292,7 +294,7 @@ Un resumen de las vulnerabilidades, una fila por versión en uso de la tecnolog�
 
 Las versiones que ningún servidor ni ninguna aplicación usa aparecen al final, bajo **Versiones sin uso**, con sus vulnerabilidades publicadas por gravedad. Están ahí a título informativo: no generan ninguna alerta, no tienen estado por revisar y no cuentan en ninguna parte, tampoco junto al título.
 
-Cuando la tecnología o algunas de sus versiones están fuera de las alertas, una línea al principio de la sección lo indica: **Excluida de las alertas**, **Excluida de las alertas, excepto 2 versiones** o **3 versiones excluidas de las alertas**. Con el nivel Miembro en la infraestructura, **Cambiar** junto a ella abre la tabla de versiones de la pestaña Resumen, donde están los interruptores. Consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
+Cuando la tecnología o algunas de sus versiones están fuera de las alertas, una línea al principio de la sección lo indica: **Excluida de las alertas**, **Excluida de las alertas, excepto 2 versiones** o **3 versiones excluidas de las alertas**. En un sistema operativo cuyo ajuste nadie ha cambiado, la línea indica **En las alertas para los servidores cuya versión exacta se conoce**. Con el nivel Miembro en la infraestructura, **Cambiar** junto a ella abre la tabla de versiones de la pestaña Resumen, donde están los interruptores. Consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
 
 Kadratis vuelve a cotejar la tecnología en cuanto cambian sus identificadores, nombres CVE.org, versiones, servidores o aplicaciones. **Actualizar** (`infrastructure:member`) lanza la comparación a mano.
 
@@ -341,6 +343,18 @@ En las dos últimas reglas, las palabras que siguen a la etiqueta más corta no 
 
 Cuando no responde ninguna versión, o responden varias, la etiqueta se crea como una versión nueva. `22.04.3 LTS` se crea tal como está escrita. Una importación lista cada asociación de las dos últimas reglas con sus demás asociaciones, y **Deshacer** crea la versión tal como está escrita. Vea [Nombres de registros](csv-files.md#names-of-records).
 
+### Versión exacta { #exact-version }
+
+Una versión como 13.2 designa una rama, y las correcciones salen con un número más largo, como 13.2.9. El vínculo entre una tecnología y un servidor o una aplicación puede llevar ese número: su versión exacta. Es opcional, y Kadratis evalúa entonces las vulnerabilidades con ella. Consulte [Versión exacta](vulnerabilities.md#exact-version).
+
+- **A mano**: abra el selector de versión del vínculo, en la tecnología, el servidor o la aplicación. Escriba el número en **Versión exacta**, bajo la lista de versiones, y pulse Intro o haga clic fuera del selector. Escape no cambia nada. Vacíe el campo para borrar el número. Cuando añada un vínculo, escriba el número antes de elegir la versión.
+- **Por archivo**: use la columna `installed_version` de los [archivos de vínculos](#importar-y-exportar-vinculos). Para el sistema operativo de un servidor, el [archivo de activos](assets.md#importacionexportacion-csv) tiene la columna `operating_system_installed_version`. Una celda vacía conserva el número guardado, y `-` lo borra.
+- **Con Kad**: pida, por ejemplo, «Pon la versión exacta de PostgreSQL en AST-12 a 16.4». El cambio llega como una vista previa que usted aprueba.
+
+Cuando cambia la versión de un vínculo, su versión exacta se queda si pertenece a la nueva versión. Si no, Kadratis la borra: 13.2.9 desaparece cuando el vínculo pasa a la versión 14.1. También desaparece con **Versión desconocida**. Un número que escribe junto con la nueva versión se conserva. También se conserva uno registrado antes de conocer la versión, salvo si pertenece a otra versión.
+
+Cuando un número no parece ser de la versión, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
+
 ---
 
 ## Importar y exportar vínculos
@@ -366,6 +380,7 @@ Haga clic en **Importar vínculos** o **Exportar vínculos** en la barra de herr
 | `application_reference`, `application_name` | La aplicación (archivo de aplicaciones), primero por su referencia (`APP-4`), luego por su nombre |
 | `technology_reference`, `technology_name` | La tecnología, primero por su referencia (`TEC-3`), luego por su nombre |
 | `version` | La etiqueta de la versión. Una celda vacía significa que la versión es desconocida |
+| `installed_version` | La [versión exacta](#exact-version) instalada, como `13.2.9`, 100 caracteres como máximo. Una celda vacía conserva la guardada, y `-` la borra. El informe le avisa cuando el número parece ser de otra versión |
 | `operating_system` | Solo en el archivo de servidores. Indica si la tecnología es el sistema operativo del servidor: vea más abajo |
 | `notes` | Texto libre sobre el vínculo |
 | `source` | De dónde viene el vínculo: entrada manual, importación, asistente, agente o Netbox. La exportación la escribe; la importación la ignora |
@@ -386,7 +401,7 @@ La importación nunca quita la marca de sistema operativo de un vínculo.
 
 - Un vínculo es un servidor o una aplicación, una tecnología y una versión: una fila con otra versión añade un segundo vínculo. El mismo vínculo dos veces en un archivo es un error.
 - Cada fila añade un vínculo o actualiza uno existente. Los vínculos que faltan en el archivo se quedan como están: la importación nunca elimina un vínculo.
-- Un vínculo existente conserva su origen. Sus notas cambian cuando la celda `notes` contiene un texto distinto, una celda vacía las deja como están, y `-` las borra. `-` en cualquier otra columna rechaza la fila. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing).
+- Un vínculo existente conserva su origen, salvo si el archivo cambia la versión exacta de un vínculo que nadie registró a mano. Sus notas y su versión exacta cambian cuando su celda contiene un texto distinto, una celda vacía las deja como están, y `-` las borra. `-` en cualquier otra columna rechaza la fila. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing).
 - Un vínculo nuevo se marca como procedente de una importación, con el nombre del archivo.
 - La tecnología debe figurar ya en su lista. Adóptela desde el catálogo o créela primero.
 - El servidor, la aplicación y la tecnología se encuentran por su nombre como describe [Nombres de registros](csv-files.md#names-of-records). Un nombre que comparten varios registros es un error.
@@ -424,6 +439,7 @@ Con el nivel Miembro en la infraestructura, Kad también escribe, y cada cambio 
 - Añadir versiones y cambiar sus etiquetas, fechas y notas.
 - Añadir o quitar responsables de TI, responsables de negocio y contactos de soporte.
 - Añadir, cambiar o quitar enlaces web.
+- Registrar, cambiar o borrar la versión exacta de la tecnología en un servidor o una aplicación. Para el sistema operativo de un servidor, Kad la cambia en la ficha del servidor.
 - Activar o desactivar las alertas de vulnerabilidad, para la tecnología o para una versión.
 
 Kad nombra la familia, el ciclo de vida y los demás valores de lista en su idioma, y rechaza un valor que coincide con varios. Rechaza un nombre que llevan dos usuarios o dos contactos, y dos enlaces con la misma dirección. Pregunte, por ejemplo: «Adopta PostgreSQL del catálogo de Kadratis», «Añade la versión 17 a TEC-3», «Añade a Camille Roux como responsable de negocio de PostgreSQL», «Añade el contacto Oracle Support al soporte de TEC-3», «Añade a PostgreSQL el enlace de las notas de versión https://www.postgresql.org/docs/release/» o «Excluye la versión 14 de TEC-3 de las alertas».

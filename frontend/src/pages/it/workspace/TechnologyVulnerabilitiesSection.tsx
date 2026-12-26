@@ -21,7 +21,7 @@ const OPEN_KEYS = [...SEVERITIES, 'unknown'] as const;
 export type TechnologyVulnerabilityVersion = {
   version_id: string | null;
   label: string | null;
-  /** Effective setting: the version's own, or the technology's when it has none. */
+  /** In the alerts: the version's own setting, the technology's when it has none, or a server whose exact version is known. */
   alerts: boolean;
   /** In use: on a server in service, or declared by an application in service. */
   installed: boolean;
@@ -48,6 +48,8 @@ type Row =
 type VulnerabilitySectionData = {
   technology: { id: string; name?: string; reference: string | null };
   technology_alerts?: boolean;
+  /** An operating system nobody decided on: which of its servers are in the alerts (`TechnologyDetail.system_alerts`). */
+  system_alerts?: 'when_known' | 'always' | null;
   versions_excluded?: number;
   versions_included?: number;
   /** True while a CPE product of the technology has never been collected. */
@@ -64,6 +66,8 @@ function alertsBanner(data: VulnerabilitySectionData | undefined, t: TFunction):
   if (!data) return null;
   const includedVersions = data.versions_included ?? 0;
   const excludedVersions = data.versions_excluded ?? 0;
+  if (data.system_alerts === 'when_known') return t('pages.vulnerabilities.section.alerts.knownServers');
+  if (data.system_alerts === 'always') return null;
   if (data.technology_alerts === false && includedVersions === 0) return t('pages.vulnerabilities.section.alerts.excluded');
   if (data.technology_alerts === false && includedVersions > 0) return t('pages.vulnerabilities.section.alerts.excludedExcept', { count: includedVersions });
   if (data.technology_alerts !== false && excludedVersions > 0) return t('pages.vulnerabilities.section.alerts.versionsExcluded', { count: excludedVersions });

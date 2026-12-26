@@ -1017,8 +1017,8 @@ export class ApplicationsController {
    * tasks, technologies); the caller must read its module, and edit it for processes and
    * technologies (contribute to it for incidents: the link is written in the incident's journal,
    * and a closed incident refuses it).
-   * A technology also takes its version (`technology_version_id` or `version_label`, none: unknown)
-   * and the deployment servers to record it on (`asset_ids`).
+   * A technology also takes its version (`technology_version_id` or `version_label`, none: unknown),
+   * its exact number (`installed_version`) and the deployment servers to record it on (`asset_ids`).
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
@@ -1026,12 +1026,12 @@ export class ApplicationsController {
   async linkRelation(
     @Param('id') id: string,
     @Param('kind') kind: string,
-    @Body() body: { id?: string; technology_version_id?: string | null; version_label?: string; asset_ids?: string[] },
+    @Body() body: { id?: string; technology_version_id?: string | null; version_label?: string; installed_version?: string; asset_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
     const relationKind = relationKindOrThrow(kind);
     const link = relationKind === 'technologies'
-      ? { technology_version_id: body?.technology_version_id, version_label: body?.version_label, asset_ids: body?.asset_ids }
+      ? { technology_version_id: body?.technology_version_id, version_label: body?.version_label, installed_version: body?.installed_version, asset_ids: body?.asset_ids }
       : {};
     return this.relations.setLink(relationKind, id, String(body?.id ?? ''), true, await this.relationsContext(ctx), link);
   }

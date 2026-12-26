@@ -24,7 +24,7 @@ Cada tecnología se compara así:
 - **Versiones**: solo cuentan las versiones en uso: instaladas en un servidor en servicio, o usadas por una aplicación en servicio. Las vulnerabilidades publicadas de las demás versiones aparecen solo en la tecnología, a título informativo (consulte [Tecnologías](technologies.md#vulnerabilidades)).
 - **Números de versión**: las versiones se comparan por sus números, parte por parte. `2016 SP3` cuenta como 2016 y `19c` como 19. Una versión de menos de tres números vale por toda su rama: `9.0` abarca todas las `9.0.x`. Una versión que Kadratis no puede comparar, como una etiqueta sin número, cuenta como afectada.
 - **Versiones de las fichas del editor**: las mismas reglas se aplican a las versiones que lista una ficha CVE.org. Una versión que Kadratis no puede comparar con las del editor cuenta como afectada, y su columna **Coincidencia** indica «Por confirmar: versión no comparable». Ocurre cuando su versión lleva el nombre de un año y el editor numera sus componentes, por ejemplo `2021` frente a `106`. Compruebe entonces en la ficha del editor si su versión está afectada.
-- **Sistemas operativos**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server y CentOS se comparan por su versión principal, y Ubuntu por su año y mes, tal como los publica la NVD: `9.4` recibe las vulnerabilidades de `9`, y `22.04.3 LTS` las de `22.04`. IBM AIX, IBM i y Oracle Solaris se comparan por sus dos primeros números: `7.3.2` recibe las vulnerabilidades de `7.3`. Windows Server se compara solo por su año, porque Kadratis no sabe qué actualizaciones tiene un servidor: una versión `2019` está afectada por todas las vulnerabilidades de Windows Server 2019, incluidas las que una actualización ya corrigió. 2012 y 2012 R2 se distinguen por su etiqueta, igual que 2008 y 2008 R2.
+- **Sistemas operativos**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server y CentOS se comparan por su versión principal, y Ubuntu por su año y mes, tal como los publica la NVD: `9.4` recibe las vulnerabilidades de `9`, y `22.04.3 LTS` las de `22.04`. IBM AIX, IBM i y Oracle Solaris se comparan por sus dos primeros números: `7.3.2` recibe las vulnerabilidades de `7.3`. Sin [versión exacta](#exact-version), Windows Server se compara solo por su año: una versión `2019` está afectada por todas las vulnerabilidades de Windows Server 2019, incluidas las que una actualización ya corrigió. Con ella, por ejemplo `10.0.17763.5329`, Kadratis tiene en cuenta las actualizaciones instaladas. 2012 y 2012 R2 se distinguen por su etiqueta, igual que 2008 y 2008 R2.
 - **Versión desconocida**: un servidor o una aplicación que no indica ninguna versión está potencialmente afectado por todas las vulnerabilidades del producto. Su fila muestra **Sin registrar** en la columna **Versión**.
 - **Distribuciones Linux**: una distribución publica sus vulnerabilidades por paquete. Kadratis ve las vulnerabilidades que el editor asigna a una versión de la distribución. No ve los paquetes instalados en un servidor, ni su nivel de actualización. Para saber si un servidor está expuesto, compruebe el paquete en el seguimiento de seguridad del distribuidor: la tecnología lleva a él, bajo su tabla de versiones (consulte [Tecnologías](technologies.md#versiones-del-catalogo)).
 
@@ -40,16 +40,25 @@ La columna **Fuente** de la lista indica qué fuentes la cotejaron. Cuando la NV
 
 Los cambios cuentan de inmediato. Cuando añade una tecnología o un identificador de producto CPE, Kadratis busca enseguida ese producto en la NVD; la sección **Vulnerabilidades** de la tecnología indica «Búsqueda de vulnerabilidades en curso…» hasta que termina la búsqueda. Cuando la búsqueda no se pudo completar, o cuando no se buscó nada, la sección dice por qué. Cuando cambia un nombre CVE.org, una versión, un servidor o una aplicación de una tecnología, Kadratis vuelve a cotejar la tecnología en cuanto se guarda el cambio. **Actualizar**, en la sección **Vulnerabilidades** de la tecnología, hace lo mismo a mano.
 
+### Versión exacta { #exact-version }
+
+Un servidor o una aplicación puede llevar la versión exacta instalada, por ejemplo 13.2.9 en la versión 13.2 (consulte [Tecnologías](technologies.md#exact-version)). Kadratis compara entonces ese número:
+
+- **Vulnerabilidades corregidas**: una vulnerabilidad corregida en 13.2.9 deja de contar para el servidor con 13.2.9. Sigue contando para un servidor con 13.2.1, y para un servidor con 13.2 sin versión exacta.
+- **La fila**: se queda mientras un servidor o una aplicación esté afectado. Sus recuentos, sus filtros y su panel lateral dejan fuera a los demás. Cuando ya no queda ningún servidor ni ninguna aplicación afectados, la fila indica **Descartada** o **Ya no coincide**.
+- **Casos dudosos**: la NVD nombra a veces de otra manera las actualizaciones de una versión, como la Update 3c de ESXi 8.0. Cuando ninguna fuente muestra una corrección para su número, la fila se queda e indica «Por confirmar: versión no comparable».
+- **Distribuciones Linux, IBM AIX, IBM i y Oracle Solaris**: una versión exacta no cambia nada, porque sus editores entregan correcciones sin cambiar ese número.
+
 ## Alertas
 
 Cada tecnología y cada versión está en las alertas de vulnerabilidad o fuera de ellas. Usted elige en la tecnología, en su tabla de versiones: el interruptor **Incluir en las alertas de vulnerabilidad** ajusta la tecnología, y la columna **Alertas** tiene un interruptor por versión. Consulte [Alertas de vulnerabilidad](technologies.md#alertas-de-vulnerabilidad). Una versión sigue el ajuste de su tecnología, salvo si tiene uno propio. Un servidor o una aplicación que no indica ninguna versión sigue a la tecnología.
 
 Dos tipos de tecnologías están fuera de las alertas por defecto:
 
-- **Sistemas operativos**: Kadratis no conoce el nivel de parches de un servidor, así que un sistema operativo generaría un número muy grande de vulnerabilidades. La lista CVE.org añade muchas más: los editores de sistemas operativos listan la versión entera como afectada.
+- **Sistemas operativos**: sin la versión exacta de un servidor, un sistema operativo generaría un número muy grande de vulnerabilidades. Los [servidores cuya versión exacta se conoce](#known-servers) pueden contar de todos modos. La lista CVE.org añade muchas más: los editores de sistemas operativos listan la versión entera como afectada.
 - **Servicios en la nube gestionados por un proveedor**: una tecnología alojada en cloud público o como SaaS, o una entrada del catálogo que el proveedor ejecuta. El proveedor corrige un servicio en línea, así que sus vulnerabilidades no le piden ninguna acción. Una tecnología en un cloud privado sigue en las alertas.
 
-Puede volver a incluirlas en la tecnología. Para seguir una sola versión de un sistema operativo, por ejemplo la de sus servidores más expuestos, active su interruptor en la columna **Alertas** de la tabla de versiones. Las demás versiones siguen fuera de las alertas.
+Puede volver a incluirlas en la tecnología. Para seguir una sola versión de un sistema operativo, por ejemplo la de sus servidores más expuestos, desactive primero el interruptor de la tecnología y active después el de esa versión en la columna **Alertas**. Las demás versiones siguen fuera de las alertas.
 
 En SUSE Linux Enterprise Server, cambiar el interruptor de una versión base cambia igual los interruptores de sus service packs, y un service pack puede cambiarse después por separado.
 
@@ -58,6 +67,16 @@ Una versión fuera de las alertas se sigue cotejando con las vulnerabilidades. S
 - Esta página solo muestra por defecto las filas en las alertas.
 - Los correos solo anuncian las filas en las alertas.
 - Las columnas **Vulnerabilidades por revisar** de las listas de tecnologías, activos y aplicaciones solo cuentan las filas en las alertas, igual que las fichas, las insignias y el mosaico del panel de control.
+
+### Servidores cuya versión exacta se conoce { #known-servers }
+
+Por defecto, las vulnerabilidades de un sistema operativo cuentan y se envían por correo para los servidores cuya versión exacta se conoce, y solo para ellos:
+
+- **Qué números**: la versión exacta debe ser lo bastante completa para saber qué correcciones están instaladas, y poder compararse con lo que publican las fuentes. Es el caso de Windows Server, con cuatro números: `10.0.17763.5329` indica la actualización instalada, mientras que `10.0.17763` es igual en todos los Windows Server 2019. Los demás sistemas necesitan tres. Las distribuciones Linux, IBM AIX, IBM i y Oracle Solaris siguen fuera de las alertas.
+- **Ningún correo por el pasado**: cuando un servidor entra en las alertas, las vulnerabilidades ya encontradas en él aparecen en esta página y no se anuncian.
+- **Su elección va primero**: un sistema operativo o una versión que alguien excluyó sigue fuera, con o sin versión exacta. Lo que alguien incluyó cuenta para todos sus servidores.
+
+La opción **Sistemas operativos** lo extiende a todos los servidores, o a ninguno. Consulte [Configuración del panorama IT](it-ops-settings.md#vulnerabilities).
 
 ## Lo que Kadratis cuenta { #what-kanap-counts }
 
@@ -69,7 +88,7 @@ Una vulnerabilidad alcanza un servidor o una aplicación solo por vínculos dire
 
 Los recuentos por servidor y por aplicación, en las listas, en las fichas, en el panel de control y en Kad, siguen las mismas reglas:
 
-- **Qué vulnerabilidades**: las que siguen **Por revisar** y cuya tecnología o versión está en las alertas. Cada vulnerabilidad cuenta una vez, aunque afecte a varias versiones.
+- **Qué vulnerabilidades**: las que siguen **Por revisar** y cuya tecnología o versión está en las alertas. Cada vulnerabilidad cuenta una vez, aunque afecte a varias versiones. Una vulnerabilidad que no afecta a la versión exacta de un servidor o de una aplicación no cuenta en ellos.
 - **Gravedad**: la de la NVD, o la del editor (CVE.org) cuando la NVD aún no ha evaluado la vulnerabilidad. **Grave** significa crítica o alta.
 - **Fuera de servicio**: un servidor retirado o una aplicación desactivada no cuenta nada. Su celda queda vacía.
 
@@ -174,7 +193,7 @@ El panel lateral muestra también el identificador **EUVD** cuando la correspond
 
 La lista se abre con las vulnerabilidades explotadas activamente, y después las más graves. **Solo explotadas**, encima de la cuadrícula, conserva esas filas (`?exploited=1`). **Restablecer filtros** lo desactiva. La exportación y un cambio de estado en bloque lo siguen.
 
-El correo a los responsables de TI anuncia una vulnerabilidad explotada de cualquier gravedad, en las versiones en las alertas, con las mismas reglas que una crítica o alta: publicada en los últimos 30 días, sobre un producto con el que la tecnología ya se comparaba, aún por revisar. Una vulnerabilidad ya detectada que entra después en un catálogo se anuncia una vez, como ahora explotada, si está en las alertas.
+El correo a los responsables de TI anuncia una vulnerabilidad explotada de cualquier gravedad, en las versiones en las alertas, con las mismas reglas que las demás: publicada en los últimos 30 días, sobre un producto con el que la tecnología ya se comparaba, aún por revisar. Una vulnerabilidad ya detectada que entra después en un catálogo se anuncia una vez, como ahora explotada, si está en las alertas.
 
 ## Exportación
 
@@ -182,10 +201,10 @@ El correo a los responsables de TI anuncia una vulnerabilidad explotada de cualq
 
 ## Notificaciones por correo electrónico
 
-Tras cada comprobación, los responsables de TI de una tecnología reciben un correo sobre sus nuevas vulnerabilidades aún por revisar, en las versiones en las alertas. El correo incluye una vulnerabilidad crítica o alta, o con explotación conocida de cualquier gravedad:
+Tras cada comprobación, los responsables de TI de una tecnología reciben un correo sobre sus nuevas vulnerabilidades aún por revisar, en las versiones en las alertas. El correo incluye una vulnerabilidad a partir de la gravedad elegida en la [Configuración del panorama IT](it-ops-settings.md#vulnerabilities) (**Alta** por defecto), o con explotación conocida de cualquier gravedad:
 
-- **Qué se anuncia**: una vulnerabilidad publicada en los últimos 30 días sobre un producto con el que la tecnología ya se comparaba, cuando es crítica, alta o está incluida como explotada, o una vulnerabilidad conocida que acaba de pasar a crítica o alta. Lo mismo vale para una vulnerabilidad que empieza a coincidir con una de sus versiones porque una fuente corrigió sus datos o Kadratis la compara mejor.
-- **Qué no**: la primera comparación de una tecnología, o de un identificador CPE o un nombre CVE.org que acaba de añadir, es silenciosa. También lo es la primera comparación de una tecnología con la lista CVE.org. Sus resultados esperan en esta página.
+- **Qué se anuncia**: una vulnerabilidad publicada en los últimos 30 días sobre un producto con el que la tecnología ya se comparaba, cuando alcanza esa gravedad o está incluida como explotada, o una vulnerabilidad conocida que acaba de subir a esa gravedad. Lo mismo vale para una vulnerabilidad que empieza a coincidir con una de sus versiones porque una fuente corrigió sus datos o Kadratis la compara mejor.
+- **Qué no**: la primera comparación de una tecnología, o de un identificador CPE o un nombre CVE.org que acaba de añadir, es silenciosa. También lo es la primera comparación de una tecnología con la lista CVE.org. Sus resultados esperan en esta página. Su espacio de trabajo también puede dejar fuera las vulnerabilidades por confirmar, salvo las que tienen explotación conocida.
 - **Cuánto**: 25 líneas como máximo, una por tecnología y vulnerabilidad, y después un enlace a la página, filtrada en las vulnerabilidades publicadas en los últimos 30 días.
 - **Cuántas veces**: cada persona recibe aviso de una vulnerabilidad en una tecnología una sola vez. Una vulnerabilidad no anunciada en su comprobación no se anuncia nunca más tarde. Una fila descartada que vuelve a coincidir no se anuncia por segunda vez. Si entretanto se supo que la vulnerabilidad se explota, un correo lo dice.
 

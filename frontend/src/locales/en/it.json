@@ -641,6 +641,7 @@
         },
         "alerts": {
           "excluded": "Excluded from alerts",
+          "knownServers": "In alerts for the servers whose exact version is known",
           "excludedExcept_one": "Excluded from alerts, except {{count}} version",
           "excludedExcept_other": "Excluded from alerts, except {{count}} versions",
           "versionsExcluded_one": "{{count}} version excluded from alerts",
@@ -1172,6 +1173,18 @@
       "tabs": {
         "lists": "Lists",
         "netbox": "Netbox"
+      },
+      "vulnerabilities": {
+        "loadFailed": "The vulnerability settings could not be loaded.",
+        "operatingSystemsHint": "When the vulnerabilities of a server's operating system are counted and sent by email",
+        "operatingSystemsOptions": {
+          "when_known": "When the exact version is known",
+          "always": "Always",
+          "never": "Never"
+        },
+        "mailMinSeverityHint": "The lowest severity sent. A vulnerability known to be exploited is always sent",
+        "mailToConfirm": "Vulnerabilities to confirm",
+        "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent"
       },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",
@@ -2818,6 +2831,7 @@
         "alertsColumn": "Alerts",
         "alertsColumnHint": "Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the technology setting unless a dot marks its own setting.",
         "includeInAlerts": "Include in vulnerability alerts",
+        "includeKnownServersInAlerts": "Include the servers whose exact version is known in vulnerability alerts",
         "alertsFor": "Vulnerability alerts for {{label}}",
         "alertsServicePacks_one": "Includes the service pack {{from}}",
         "alertsServicePacks_other": "Includes the service packs {{from}} to {{to}}",
@@ -2904,7 +2918,10 @@
         "search": "Choose a version",
         "placeholder": "e.g., 2022",
         "unknown": "Version unknown",
-        "create": "Add version \"{{label}}\""
+        "create": "Add version \"{{label}}\"",
+        "exact": "Exact version",
+        "exactPlaceholder": "e.g., 13.2.9",
+        "exactOther": "This number does not look like one of version {{version}}."
       },
       "messages": {
         "saveFailed": "The technology could not be saved.",

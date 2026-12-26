@@ -866,8 +866,10 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
         if (kept.length) result.dates_kept.push(`${product.key} ${row.label}`);
         for (const field of kept) newMemo[field] = current[field];
         state.versions[version.key] = newMemo;
-        if (!FIELDS.some((field) => target[field] !== current[field])) continue;
-        updates.push({ id: row.id, catalog_key: row.catalog_key, ...target, attach: false, seen: { ...current, catalog_key: row.catalog_key } });
+        // Prefixes the catalog names now, on a version that has none; the tenant's own stay.
+        const prefixes = row.build_prefixes.length === 0 && version.build_prefixes?.length ? version.build_prefixes : undefined;
+        if (!prefixes && !FIELDS.some((field) => target[field] !== current[field])) continue;
+        updates.push({ id: row.id, catalog_key: row.catalog_key, ...target, attach: false, build_prefixes: prefixes, seen: { ...current, catalog_key: row.catalog_key } });
       }
       // An empty description the catalog never filled receives the catalog's, in the tenant's
       // language. One the catalog wrote follows a new text in the language it was written in

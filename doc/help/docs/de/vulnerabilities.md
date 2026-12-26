@@ -24,7 +24,7 @@ Jede Technologie wird so verglichen:
 - **Versionen**: Nur die Versionen im Einsatz zählen: installiert auf einem Server in Betrieb oder genutzt von einer Anwendung in Betrieb. Die veröffentlichten Schwachstellen der anderen Versionen erscheinen nur bei der Technologie, zur Information (siehe [Technologien](technologies.md#schwachstellen)).
 - **Versionsnummern**: Versionen werden über ihre Zahlen verglichen, Teil für Teil. `2016 SP3` zählt als 2016 und `19c` als 19. Eine Version mit weniger als drei Zahlen steht für ihren ganzen Zweig: `9.0` umfasst alle `9.0.x`. Eine Version, die Kadratis nicht vergleichen kann, etwa eine Bezeichnung ohne Zahl, gilt als betroffen.
 - **Versionen in Herstellereinträgen**: Dieselben Regeln gelten für die Versionen, die ein CVE.org-Eintrag nennt. Eine Version, die Kadratis nicht mit denen des Herstellers vergleichen kann, gilt als betroffen, und ihre Spalte **Abgleich** zeigt „Zu bestätigen: Version nicht vergleichbar“. Das geschieht, wenn Ihre Version nach einem Jahr benannt ist und der Hersteller seine Komponenten nummeriert, zum Beispiel `2021` gegenüber `106`. Prüfen Sie dann im Eintrag des Herstellers, ob Ihre Version betroffen ist.
-- **Betriebssysteme**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server und CentOS werden über ihre Hauptversion verglichen, Ubuntu über Jahr und Monat, so wie die NVD sie veröffentlicht: `9.4` erhält die Schwachstellen von `9`, und `22.04.3 LTS` die von `22.04`. IBM AIX, IBM i und Oracle Solaris werden über ihre ersten beiden Zahlen verglichen: `7.3.2` erhält die Schwachstellen von `7.3`. Windows Server wird nur über sein Jahr verglichen, da Kadratis nicht weiß, welche Updates ein Server hat: Eine Version `2019` ist von jeder Schwachstelle von Windows Server 2019 betroffen, auch von denen, die ein Update bereits behoben hat. 2012 und 2012 R2 werden über ihre Bezeichnung unterschieden, ebenso 2008 und 2008 R2.
+- **Betriebssysteme**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server und CentOS werden über ihre Hauptversion verglichen, Ubuntu über Jahr und Monat, so wie die NVD sie veröffentlicht: `9.4` erhält die Schwachstellen von `9`, und `22.04.3 LTS` die von `22.04`. IBM AIX, IBM i und Oracle Solaris werden über ihre ersten beiden Zahlen verglichen: `7.3.2` erhält die Schwachstellen von `7.3`. Ohne [genaue Version](#exact-version) wird Windows Server nur über sein Jahr verglichen: Eine Version `2019` ist von jeder Schwachstelle von Windows Server 2019 betroffen, auch von denen, die ein Update bereits behoben hat. Mit ihr, etwa `10.0.17763.5329`, berücksichtigt Kadratis die installierten Updates. 2012 und 2012 R2 werden über ihre Bezeichnung unterschieden, ebenso 2008 und 2008 R2.
 - **Unbekannte Version**: Ein Server oder eine Anwendung ohne Version ist potenziell von jeder Schwachstelle des Produkts betroffen. Die Zeile zeigt in der Spalte **Version** **Nicht erfasst**.
 - **Linux-Distributionen**: Eine Distribution veröffentlicht ihre Schwachstellen pro Paket. Kadratis sieht die Schwachstellen, die der Hersteller einer Version der Distribution zuordnet. Kadratis sieht weder die auf einem Server installierten Pakete noch ihren Updatestand. Ob ein Server betroffen ist, prüfen Sie am Paket im Sicherheitstracker des Anbieters: Die Technologie führt dorthin, unter ihrer Versionstabelle (siehe [Technologien](technologies.md#versionen-aus-dem-katalog)).
 
@@ -40,16 +40,25 @@ Die Spalte **Quelle** der Liste zeigt, welche Quellen sie abgeglichen haben. Hat
 
 Änderungen zählen sofort. Wenn Sie eine Technologie oder eine CPE-Produktkennung hinzufügen, sucht Kadratis dieses Produkt sofort in der NVD; der Abschnitt **Schwachstellen** der Technologie zeigt „Suche nach Schwachstellen läuft…“, bis die Suche endet. Wenn die Suche nicht abgeschlossen werden konnte oder nichts gesucht wurde, nennt der Abschnitt den Grund. Wenn sich ein CVE.org-Name, eine Version, ein Server oder eine Anwendung einer Technologie ändert, gleicht Kadratis die Technologie erneut ab, sobald die Änderung gespeichert ist. **Aktualisieren** im Abschnitt **Schwachstellen** der Technologie tut dasselbe von Hand.
 
+### Genaue Version { #exact-version }
+
+Ein Server oder eine Anwendung kann die genaue installierte Version tragen, zum Beispiel 13.2.9 bei Version 13.2 (siehe [Technologien](technologies.md#exact-version)). Kadratis vergleicht dann diese Nummer:
+
+- **Behobene Schwachstellen**: Eine in 13.2.9 behobene Schwachstelle zählt nicht mehr für den Server mit 13.2.9. Sie zählt weiter für einen Server mit 13.2.1 und für einen Server mit 13.2 ohne genaue Version.
+- **Die Zeile**: Sie bleibt, solange ein Server oder eine Anwendung betroffen ist. Ihre Zähler, ihre Filter und ihr Seitenbereich lassen die anderen weg. Ist kein Server und keine Anwendung mehr betroffen, zeigt die Zeile **Widerlegt** oder **Trifft nicht mehr zu**.
+- **Unklare Fälle**: Die NVD benennt die Updates einer Version manchmal anders, etwa Update 3c von ESXi 8.0. Zeigt keine Quelle eine Korrektur für Ihre Nummer, bleibt die Zeile und zeigt „Zu bestätigen: Version nicht vergleichbar“.
+- **Linux-Distributionen, IBM AIX, IBM i und Oracle Solaris**: Eine genaue Version ändert hier nichts, denn ihre Hersteller liefern Korrekturen, ohne diese Nummer zu ändern.
+
 ## Warnungen
 
 Jede Technologie und jede Version ist in den Warnungen zu Schwachstellen oder außerhalb davon. Sie wählen das bei der Technologie, in ihrer Versionstabelle: Der Schalter **In Schwachstellenwarnungen aufnehmen** stellt die Technologie ein, und die Spalte **Warnungen** enthält einen Schalter pro Version. Siehe [Warnungen zu Schwachstellen](technologies.md#warnungen-zu-schwachstellen). Eine Version folgt der Einstellung ihrer Technologie, außer sie hat eine eigene. Ein Server oder eine Anwendung ohne Version folgt der Technologie.
 
 Zwei Arten von Technologien sind standardmäßig außerhalb der Warnungen:
 
-- **Betriebssysteme**: Kadratis kennt den Patchstand eines Servers nicht, daher würde ein Betriebssystem sehr viele Schwachstellen melden. Die CVE.org-Liste fügt viele weitere hinzu: Die Hersteller von Betriebssystemen führen die ganze Version als betroffen.
+- **Betriebssysteme**: Ohne die genaue Version eines Servers würde ein Betriebssystem sehr viele Schwachstellen melden. Die [Server, deren genaue Version bekannt ist](#known-servers), können trotzdem zählen. Die CVE.org-Liste fügt viele weitere hinzu: Die Hersteller von Betriebssystemen führen die ganze Version als betroffen.
 - **Von einem Anbieter betriebene Cloud-Dienste**: eine Technologie in der Public Cloud oder als SaaS, oder ein Katalogeintrag, den der Anbieter betreibt. Der Anbieter patcht einen Online-Dienst, daher verlangen seine Schwachstellen keine Maßnahme von Ihnen. Eine Technologie in einer Private Cloud bleibt in den Warnungen.
 
-Sie können sie bei der Technologie wieder aufnehmen. Um eine einzelne Version eines Betriebssystems zu verfolgen, etwa die Ihrer am stärksten exponierten Server, schalten Sie ihren Schalter in der Spalte **Warnungen** der Versionstabelle ein. Die anderen Versionen bleiben außerhalb der Warnungen.
+Sie können sie bei der Technologie wieder aufnehmen. Um eine einzelne Version eines Betriebssystems zu verfolgen, etwa die Ihrer am stärksten exponierten Server, schalten Sie zuerst den Schalter der Technologie aus und dann den dieser Version in der Spalte **Warnungen** ein. Die anderen Versionen bleiben außerhalb der Warnungen.
 
 Bei SUSE Linux Enterprise Server schaltet der Schalter einer Basisversion auch die Schalter ihrer Service Packs auf dieselbe Weise, und ein Service Pack kann danach einzeln geändert werden.
 
@@ -58,6 +67,16 @@ Eine Version außerhalb der Warnungen wird weiter mit den Schwachstellen abgegli
 - Diese Seite zeigt standardmäßig nur die Zeilen in den Warnungen.
 - Die E-Mails melden nur die Zeilen in den Warnungen.
 - Die Spalten **Zu prüfende Schwachstellen** der Listen der Technologien, Assets und Anwendungen zählen nur die Zeilen in den Warnungen, ebenso die Datensätze, die Badges und die Dashboard-Kachel.
+
+### Server, deren genaue Version bekannt ist { #known-servers }
+
+Standardmäßig zählen die Schwachstellen eines Betriebssystems für die Server, deren genaue Version bekannt ist, und nur für diese. Für sie gehen auch E-Mails hinaus:
+
+- **Welche Nummern**: Die genaue Version muss vollständig genug sein, um die installierten Korrekturen zu erkennen, und sich mit den Angaben der Quellen vergleichen lassen. Das ist bei Windows Server mit vier Zahlen der Fall: `10.0.17763.5329` nennt das installierte Update, während `10.0.17763` auf jedem Windows Server 2019 gleich ist. Andere Systeme brauchen drei Zahlen. Linux-Distributionen, IBM AIX, IBM i und Oracle Solaris bleiben außerhalb der Warnungen.
+- **Keine E-Mail für die Vergangenheit**: Kommt ein Server in die Warnungen, erscheinen die bereits auf ihm gefundenen Schwachstellen auf dieser Seite und werden nicht gemeldet.
+- **Ihre Wahl geht vor**: Ein Betriebssystem oder eine Version, die jemand ausgeschlossen hat, bleibt außerhalb der Warnungen, mit oder ohne genaue Version. Was jemand aufgenommen hat, zählt für alle seine Server.
+
+Die Einstellung **Betriebssysteme** weitet dies auf alle Server aus, oder auf keinen. Siehe [IT-Landschaft Einstellungen](it-ops-settings.md#vulnerabilities).
 
 ## Was Kadratis zählt { #what-kanap-counts }
 
@@ -69,7 +88,7 @@ Eine Schwachstelle erreicht einen Server oder eine Anwendung nur über direkte V
 
 Die Zählungen pro Server und pro Anwendung, in den Listen, auf den Datensätzen, im Dashboard und in Kad, folgen denselben Regeln:
 
-- **Welche Schwachstellen**: die noch im Status **Zu prüfen**, deren Technologie oder Version in den Warnungen ist. Jede Schwachstelle zählt einmal, auch wenn sie mehrere Versionen betrifft.
+- **Welche Schwachstellen**: die noch im Status **Zu prüfen**, deren Technologie oder Version in den Warnungen ist. Jede Schwachstelle zählt einmal, auch wenn sie mehrere Versionen betrifft. Eine Schwachstelle, die die genaue Version eines Servers oder einer Anwendung nicht betrifft, zählt dort nicht.
 - **Schweregrad**: der der NVD, oder der des Herstellers (CVE.org), wenn die NVD die Schwachstelle noch nicht bewertet hat. **Schwerwiegend** heißt kritisch oder hoch.
 - **Außer Betrieb**: Ein außer Betrieb genommener Server oder eine deaktivierte Anwendung zählt nichts. Die Zelle bleibt leer.
 
@@ -174,7 +193,7 @@ Der Seitenbereich zeigt auch die Kennung **EUVD**, wenn die europäische Zuordnu
 
 Die Liste öffnet sich mit den aktiv ausgenutzten Schwachstellen, danach den schwersten. **Nur ausgenutzte** über dem Raster behält diese Zeilen (`?exploited=1`). **Filter zurücksetzen** schaltet es aus. Der Export und eine Statusänderung für mehrere Zeilen folgen ihm.
 
-Die E-Mail an die IT-Verantwortlichen meldet eine ausgenutzte Schwachstelle jeden Schweregrads, auf den Versionen in den Warnungen, nach denselben Regeln wie eine kritische oder hohe: in den letzten 30 Tagen veröffentlicht, zu einem Produkt, mit dem die Technologie bereits verglichen wurde, noch zu prüfen. Eine bereits erkannte Schwachstelle, die später in einen Katalog aufgenommen wird, wird einmal als jetzt bekannt ausgenutzt gemeldet, wenn sie in den Warnungen ist.
+Die E-Mail an die IT-Verantwortlichen meldet eine ausgenutzte Schwachstelle jeden Schweregrads, auf den Versionen in den Warnungen, nach denselben Regeln wie die anderen: in den letzten 30 Tagen veröffentlicht, zu einem Produkt, mit dem die Technologie bereits verglichen wurde, noch zu prüfen. Eine bereits erkannte Schwachstelle, die später in einen Katalog aufgenommen wird, wird einmal als jetzt bekannt ausgenutzt gemeldet, wenn sie in den Warnungen ist.
 
 ## Export
 
@@ -182,10 +201,10 @@ Die E-Mail an die IT-Verantwortlichen meldet eine ausgenutzte Schwachstelle jede
 
 ## E-Mail-Benachrichtigungen
 
-Nach jeder Prüfung erhalten die IT-Verantwortlichen einer Technologie eine E-Mail über ihre neuen Schwachstellen, die noch zu prüfen sind, auf den Versionen in den Warnungen. Die E-Mail umfasst eine kritische oder hohe Schwachstelle, oder eine bekanntermaßen ausgenutzte Schwachstelle jeden Schweregrads:
+Nach jeder Prüfung erhalten die IT-Verantwortlichen einer Technologie eine E-Mail über ihre neuen Schwachstellen, die noch zu prüfen sind, auf den Versionen in den Warnungen. Die E-Mail umfasst eine Schwachstelle ab dem Schweregrad, der in den [IT-Landschaft Einstellungen](it-ops-settings.md#vulnerabilities) gewählt ist (standardmäßig **Hoch**), oder eine bekanntermaßen ausgenutzte Schwachstelle jeden Schweregrads:
 
-- **Was gemeldet wird**: eine Schwachstelle, die in den letzten 30 Tagen veröffentlicht wurde, zu einem Produkt, mit dem die Technologie bereits verglichen wurde, wenn sie kritisch, hoch oder als ausgenutzt geführt ist, oder eine bekannte Schwachstelle, die gerade kritisch oder hoch geworden ist. Dasselbe gilt für eine Schwachstelle, die neu auf eine Ihrer Versionen zutrifft, weil eine Quelle ihre Daten korrigiert hat oder Kadratis sie besser vergleicht.
-- **Was nicht**: Der erste Vergleich einer Technologie, oder einer gerade hinzugefügten CPE-Kennung oder eines gerade hinzugefügten CVE.org-Namens, bleibt still. Ebenso der erste Vergleich einer Technologie mit der CVE.org-Liste. Ihre Ergebnisse warten auf dieser Seite.
+- **Was gemeldet wird**: eine Schwachstelle, die in den letzten 30 Tagen veröffentlicht wurde, zu einem Produkt, mit dem die Technologie bereits verglichen wurde, wenn sie diesen Schweregrad erreicht oder als ausgenutzt geführt ist, oder eine bekannte Schwachstelle, die gerade auf diesen Schweregrad gestiegen ist. Dasselbe gilt für eine Schwachstelle, die neu auf eine Ihrer Versionen zutrifft, weil eine Quelle ihre Daten korrigiert hat oder Kadratis sie besser vergleicht.
+- **Was nicht**: Der erste Vergleich einer Technologie, oder einer gerade hinzugefügten CPE-Kennung oder eines gerade hinzugefügten CVE.org-Namens, bleibt still. Ebenso der erste Vergleich einer Technologie mit der CVE.org-Liste. Ihre Ergebnisse warten auf dieser Seite. Ihr Arbeitsbereich kann auch die zu bestätigenden Schwachstellen weglassen, außer den bekanntermaßen ausgenutzten.
 - **Wie viel**: höchstens 25 Zeilen, eine pro Technologie und Schwachstelle, dann ein Link zur Seite, gefiltert auf die in den letzten 30 Tagen veröffentlichten Schwachstellen.
 - **Wie oft**: Jede Person erfährt von einer Schwachstelle einer Technologie einmal. Eine Schwachstelle, die bei ihrer Prüfung nicht gemeldet wurde, wird auch später nicht gemeldet. Eine widerlegte Zeile, die wieder zutrifft, wird kein zweites Mal gemeldet. Ist inzwischen bekannt, dass die Schwachstelle ausgenutzt wird, sagt es eine E-Mail.
 

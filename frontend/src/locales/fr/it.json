@@ -641,6 +641,7 @@
         },
         "alerts": {
           "excluded": "Exclue des alertes",
+          "knownServers": "Dans les alertes pour les serveurs dont la version exacte est connue",
           "excludedExcept_one": "Exclue des alertes, sauf {{count}} version",
           "excludedExcept_other": "Exclue des alertes, sauf {{count}} versions",
           "versionsExcluded_one": "{{count}} version exclue des alertes",
@@ -1172,6 +1173,18 @@
       "tabs": {
         "lists": "Listes",
         "netbox": "Netbox"
+      },
+      "vulnerabilities": {
+        "loadFailed": "Les paramètres des vulnérabilités n'ont pas pu être chargés.",
+        "operatingSystemsHint": "Quand les vulnérabilités du système d'exploitation d'un serveur sont comptées et envoyées par e-mail",
+        "operatingSystemsOptions": {
+          "when_known": "Quand la version exacte est connue",
+          "always": "Toujours",
+          "never": "Jamais"
+        },
+        "mailMinSeverityHint": "La sévérité la plus basse envoyée. Une vulnérabilité connue comme exploitée est toujours envoyée",
+        "mailToConfirm": "Vulnérabilités à confirmer",
+        "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée"
       },
       "loadFailed": "Échec du chargement des paramètres de la cartographie.",
       "updateFailed": "Échec de la mise à jour des paramètres",
@@ -2818,6 +2831,7 @@
         "alertsColumn": "Alertes",
         "alertsColumnHint": "Inclut cette version dans les alertes de vulnérabilité : la page Vulnérabilités, les compteurs et le courriel récapitulatif. Chaque version suit le réglage de la technologie, sauf si un point signale un réglage propre.",
         "includeInAlerts": "Inclure dans les alertes de vulnérabilité",
+        "includeKnownServersInAlerts": "Inclure les serveurs dont la version exacte est connue dans les alertes de vulnérabilité",
         "alertsFor": "Alertes de vulnérabilité pour {{label}}",
         "alertsServicePacks_one": "Inclut le service pack {{from}}",
         "alertsServicePacks_other": "Inclut les service packs {{from}} à {{to}}",
@@ -2904,7 +2918,10 @@
         "search": "Choisir une version",
         "placeholder": "ex. 2022",
         "unknown": "Version inconnue",
-        "create": "Ajouter la version « {{label}} »"
+        "create": "Ajouter la version « {{label}} »",
+        "exact": "Version exacte",
+        "exactPlaceholder": "ex. 13.2.9",
+        "exactOther": "Ce numéro ne semble pas être un numéro de la version {{version}}."
       },
       "messages": {
         "saveFailed": "La technologie n’a pas pu être enregistrée.",

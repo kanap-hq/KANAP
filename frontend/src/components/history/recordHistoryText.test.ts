@@ -286,6 +286,14 @@ describe('history lines', () => {
     ]), context)).toEqual([{ label: 'Standard support end', before: '30 Jun 27', after: '30 Jun 28' }]);
   });
 
+  it('names the record a link number belongs to', () => {
+    const on = { kind: 'asset', id: ID, label: 'srv-db-01', reference: 'AST-12' };
+    expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '13.2.7', after: '13.2.9', on }]), context))
+      .toEqual([{ label: 'Exact version, srv-db-01 (AST-12)', before: '13.2.7', after: '13.2.9' }]);
+    expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '10.10', after: null, on: { hidden: true, kind: 'application' } }]), context))
+      .toEqual([{ label: 'Exact version, an application', before: '10.10', after: '—' }]);
+  });
+
   it('reads the technology enumerations in the reader language', () => {
     expect(historyValueText('public_cloud', 'hosting_type', context)).toBe('Public cloud');
     expect(historyValueText('database', 'family', context)).toBe('Database');

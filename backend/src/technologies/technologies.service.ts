@@ -17,7 +17,8 @@ import { sortVersions } from './version-order';
 import { DEFAULT_TECHNOLOGY_HOSTING_TYPE, isCloudHostingType, resolveHostingType } from './hosting-type';
 import { normalizeCveNames, sortCveNames } from '../vulnerabilities/cve-affected-rules';
 import { assertWebLinkUrl } from '../common/web-link-url';
-import { defaultVulnerabilityAlerts } from '../vulnerabilities/vulnerability-alerts';
+import { defaultVulnerabilityAlerts, undecidedSystem } from '../vulnerabilities/vulnerability-alerts';
+import { systemAlertsOf } from '../vulnerabilities/vulnerability-settings.service';
 import { SERVICE_PACK_PRODUCTS, servicePackAlertTargets } from '../vulnerabilities/vulnerability-rules';
 import { countingRowSql, rowJoinsSql, severeSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
 import { withoutIdentifierSql } from '../vulnerabilities/vulnerability-search-state';
@@ -336,11 +337,14 @@ export class TechnologiesService {
     const row = await readTechnology(mg, tenantId, idOrRef);
     const versions = await this.listVersionsOf(mg, tenantId, row.id);
     const owners = await this.listOwnersOf(mg, tenantId, row.id);
+    const systemAlerts = await systemAlertsOf(mg, tenantId, row);
     const replacedBy: Array<{ id: string; name: string; item_number: number }> = row.replaced_by_id
       ? await mg.query(`SELECT id, name, item_number FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, row.replaced_by_id])
       : [];
     return {
       ...this.present(row),
+      /** An operating system nobody decided on: which of its servers are in the alerts all the same. */
+      system_alerts: systemAlerts,
       versions,
       owners,
       replaced_by: replacedBy[0] ? { id: replacedBy[0].id, name: replacedBy[0].name, reference: technologyReference(replacedBy[0].item_number) } : null,
@@ -369,6 +373,7 @@ export class TechnologiesService {
         throw new BadRequestException('vulnerability_alerts must be true or false.');
       }
       values.vulnerability_alerts = body.vulnerability_alerts;
+      values.vulnerability_alerts_chosen = true;
     } else {
       values.vulnerability_alerts = defaultVulnerabilityAlerts({
         family: typeof values.family === 'string' ? values.family : 'other',
@@ -417,9 +422,12 @@ export class TechnologiesService {
    * Sets whether the technology raises vulnerability alerts, and clears every version exception
    * in the same transaction (the technology row is locked first, then the versions that have
    * their own setting). A version created later follows the technology again.
+   * The setting is then a person's choice: on an operating system nobody had decided on, a "no" is
+   * written as such, and keeps out the servers whose exact version is known. `chosen` false gives such
+   * a system back to the workspace's setting (the undo of the assistant).
    * `dryRun` writes nothing and returns only how many exceptions would be cleared.
    */
-  async setVulnerabilityAlerts(idOrRef: string, enabled: unknown, opts: Opts, dryRun = false) {
+  async setVulnerabilityAlerts(idOrRef: string, enabled: unknown, opts: Opts, dryRun = false, chosen = true) {
     if (enabled !== true && enabled !== false) throw new BadRequestException('enabled must be true or false.');
     const { manager: mg, tenantId } = opts;
     if (dryRun) {
@@ -442,16 +450,21 @@ export class TechnologiesService {
         FOR NO KEY UPDATE OF v`,
       [tenantId, before.id],
     );
-    if (before.vulnerability_alerts !== enabled) {
+    const undecided = undecidedSystem(before);
+    if (before.vulnerability_alerts !== enabled || undecided || !chosen) {
       await mg.query(
-        `UPDATE technologies SET vulnerability_alerts = $3 WHERE tenant_id = $1 AND id = $2`,
-        [tenantId, before.id, enabled],
+        `UPDATE technologies SET vulnerability_alerts = $3, vulnerability_alerts_chosen = $4 WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, before.id, enabled, chosen],
       );
       const after = await readTechnology(mg, tenantId, before.id);
+      // The history says "none" for a system nobody decided on, so that a chosen "no" shows as a change.
+      const said = (row: TechnologyRow) => (undecidedSystem(row) ? { ...row, vulnerability_alerts: null } : row);
       await this.audit.log(
-        { table: 'technologies', recordId: before.id, action: 'update', before, after, userId: opts.userId ?? null, ...opts.audit },
+        { table: 'technologies', recordId: before.id, action: 'update', before: said(before), after: said(after), userId: opts.userId ?? null, ...opts.audit },
         { manager: mg },
       );
+      // The numbers of its servers count, or no longer do: the matching writes them on each row.
+      if (undecided !== undecidedSystem(after)) await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: before.id, products: [] });
     }
     if (exceptions.length) {
       const ids = exceptions.map((row) => row.id);
@@ -765,8 +778,8 @@ export class TechnologiesService {
   /**
    * Delete a version: the links that named it become "version unknown". A link whose asset or
    * application already names the technology with an unknown version is removed instead (the pair
-   * would repeat), and counted. When the removed link was the server's operating system, the mark
-   * moves to the remaining link, so the server keeps its operating system.
+   * would repeat), and counted. What it says moves to the remaining link: the exact number, when that
+   * one has none, and the mark of the server's operating system.
    */
   async deleteVersion(idOrRef: string, versionId: string, opts: Opts) {
     const { manager: mg, tenantId } = opts;
@@ -777,21 +790,31 @@ export class TechnologiesService {
     let merged = 0;
     for (const side of ['asset', 'application'] as const) {
       const marked = side === 'asset' ? 'l.is_operating_system' : 'false';
-      const [{ n, os_assets }] = await mg.query(
+      const [{ n, owners, os_assets }]: Array<{ n: number; owners: Array<{ id: string; number: string }>; os_assets: string[] }> = await mg.query(
         `WITH d AS (
            DELETE FROM ${side}_technologies l
             WHERE l.tenant_id = $1 AND l.technology_id = $2 AND l.technology_version_id = $3
               AND EXISTS (SELECT 1 FROM ${side}_technologies o
                            WHERE o.tenant_id = l.tenant_id AND o.${side}_id = l.${side}_id
                              AND o.technology_id = l.technology_id AND o.technology_version_id IS NULL)
-            RETURNING l.${side}_id AS owner_id, ${marked} AS marked)
+            RETURNING l.${side}_id AS owner_id, l.installed_version, ${marked} AS marked)
          SELECT count(*)::int AS n,
+                COALESCE(jsonb_agg(jsonb_build_object('id', owner_id, 'number', installed_version)) FILTER (WHERE installed_version IS NOT NULL), '[]') AS owners,
                 COALESCE(array_agg(owner_id) FILTER (WHERE marked), '{}') AS os_assets
            FROM d`,
         [tenantId, tech.id, before.id],
       );
       merged += Number(n) || 0;
-      if (side === 'asset' && Array.isArray(os_assets) && os_assets.length > 0) {
+      if (owners.length > 0) {
+        await mg.query(
+          `UPDATE ${side}_technologies l SET installed_version = o.number, updated_at = now()
+             FROM jsonb_to_recordset($3::jsonb) AS o(id uuid, number text)
+            WHERE l.tenant_id = $1 AND l.technology_id = $2 AND l.technology_version_id IS NULL
+              AND l.${side}_id = o.id AND l.installed_version IS NULL`,
+          [tenantId, tech.id, JSON.stringify(owners)],
+        );
+      }
+      if (side === 'asset' && os_assets.length > 0) {
         await mg.query(
           `UPDATE asset_technologies SET is_operating_system = true, updated_at = now()
             WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id IS NULL

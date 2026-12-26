@@ -92,6 +92,14 @@ function findChange(page: RecordHistoryPage, field: string, event?: 'added' | 'r
   return null;
 }
 
+/** The exact numbers a history tells, with the record at the other end of the link. */
+function numbersOf(page: RecordHistoryPage) {
+  return page.items.flatMap((item) => item.changes)
+    .filter((change) => change.field === 'installed_version')
+    .map((change) => ({ before: change.before, after: change.after, on: (change.on as any)?.label }))
+    .sort((a, b) => String(a.before ?? '').localeCompare(String(b.before ?? '')));
+}
+
 function assertNoRawId(page: RecordHistoryPage, id: string) {
   assert.equal(JSON.stringify(page).includes(id), false, `the raw id ${id} never reaches the answer`);
 }
@@ -271,7 +279,16 @@ async function seedFamily(runner: QueryRunner, data: HistorySeed): Promise<Seede
   };
   await audit(runner, {
     table: 'asset_technologies', recordId: data.technology, action: 'create', userId: allReader.id,
-    after: installedLink,
+    after: { ...installedLink, installed_version: '2.1.4' },
+  });
+  await audit(runner, {
+    table: 'asset_technologies', recordId: data.technology, action: 'update', userId: allReader.id,
+    before: { ...installedLink, installed_version: '2.1.4' }, after: { ...installedLink, installed_version: '2.1.7' },
+  });
+  await audit(runner, {
+    table: 'application_technologies', recordId: data.technology, action: 'update', userId: allReader.id,
+    before: { application_id: data.application, technology_version_id: version, installed_version: '2.1.3', notes: null },
+    after: { application_id: data.application, technology_version_id: null, installed_version: null, notes: null },
   });
   await audit(runner, {
     table: 'asset_technologies', recordId: data.technology, action: 'delete', userId: allReader.id,
@@ -535,6 +552,10 @@ async function testAssetEntries(seeded: Seeded) {
   assert.equal((technology.change.after as any).label, 'Postgres');
   assert.equal((technology.change.after as any).reference, 'TEC-9');
   assert.ok(findChange(page, 'operating_system', 'removed'), 'the installed operating system is removed');
+  assert.deepEqual(numbersOf(page), [
+    { before: undefined, after: '2.1.4', on: 'Postgres' },
+    { before: '2.1.4', after: '2.1.7', on: 'Postgres' },
+  ], 'the exact number of the link, with its technology');
 
   const linkedContract = findChange(page, 'contract', 'added');
   assert.ok(linkedContract, 'the contract link is added');
@@ -556,6 +577,7 @@ async function testAssetEntries(seeded: Seeded) {
   assert.deepEqual(narrowContract?.change.after, { hidden: true, kind: 'contract' }, 'a contract is hidden without its module');
   const narrowLine = findChange(narrow, 'budget_line', 'added');
   assert.deepEqual(narrowLine?.change.after, { hidden: true, kind: 'budget_line' }, 'a budget line is hidden without its module');
+  assert.equal(findChange(narrow, 'installed_version')?.change.after, '2.1.7', 'the exact number is read with infrastructure');
   const narrowTechnology = findChange(narrow, 'operating_system', 'added');
   assert.equal((narrowTechnology?.change.after as any).label, 'Postgres', 'the technology is named with infrastructure');
   const narrowSubLocation = narrow.items
@@ -614,6 +636,11 @@ async function testTechnologyEntries(seeded: Seeded) {
   assert.ok(asset, 'the asset link is added');
   assert.equal((asset.change.after as any).label, 'Server One');
   assert.ok(findChange(page, 'asset', 'removed'), 'the asset link is removed');
+  assert.deepEqual(numbersOf(page), [
+    { before: undefined, after: '2.1.4', on: 'Server One' },
+    { before: '2.1.3', after: null, on: 'Ledger App' },
+    { before: '2.1.4', after: '2.1.7', on: 'Server One' },
+  ], 'the exact numbers, each with the server or the application it is on');
   const deletedAsset = page.items.flatMap((item) => item.changes)
     .find((change) => change.field === 'asset' && change.event === 'removed'
       && (change.before as any)?.deleted === true);

@@ -132,6 +132,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('budget.metrics-copy', OPERATION),
   { page: 'contracts.decision-window', sources: [{ label: 'tenants', keys: ['contracts'] }] },
   { page: 'it.settings-lists', sources: [{ label: 'tenants', keys: IT_LANDSCAPE_LISTS }] },
+  { page: 'it.settings-vulnerabilities', sources: [{ label: 'tenants', keys: ['vulnerabilities'] }] },
   { page: 'it.settings-netbox', sources: [{ label: 'ai_adapter_configs', keys: NETBOX_MAPPINGS }] },
   { page: 'portfolio.settings-criteria', sources: [{ label: 'portfolio_criteria', keys: ['name', 'enabled', 'inverted', 'weight', 'display_order', 'values'], names: NAME }] },
   { page: 'portfolio.settings-skills', sources: [{ label: 'portfolio_skills', keys: ['category', 'name', 'enabled', 'display_order'], names: ['category', 'name'] }] },

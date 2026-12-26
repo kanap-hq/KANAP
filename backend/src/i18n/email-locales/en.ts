@@ -171,8 +171,8 @@ export const en = {
       subjectOne: '1 new vulnerability on your technologies',
       subject: '{{count}} new vulnerabilities on your technologies',
       heading: 'New vulnerabilities on your technologies',
-      introOne: '1 new vulnerability concerns technologies you own for IT: critical, high or known to be exploited. Review it and set its state.',
-      intro: '{{count}} new vulnerabilities concern technologies you own for IT: critical, high or known to be exploited. Review them and set their state.',
+      introOne: '1 new vulnerability concerns technologies you own for IT. Review it and set its state.',
+      intro: '{{count}} new vulnerabilities concern technologies you own for IT. Review them and set their state.',
       severities: {
         critical: 'Critical',
         high: 'High',

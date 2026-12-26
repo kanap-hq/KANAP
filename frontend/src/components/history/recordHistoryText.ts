@@ -66,6 +66,8 @@ export type RecordHistoryChange = {
   /** The data access node of a person a change names (`data_access_node`), and its level. */
   node?: RecordHistoryAccessNode;
   access?: string;
+  /** The other end of a technology link whose exact number changed (`installed_version`). */
+  on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
 };
 export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
@@ -993,6 +995,14 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
     if (people) return people;
   }
   if (change.field === 'dimension') return dimensionLine(change, context);
+  // The exact number of a link, with the server, the application or the technology it belongs to.
+  if (change.field === 'installed_version' && (isReference(change.on) || isHiddenReference(change.on))) {
+    return {
+      label: `${auditFieldLabel(change.field, context.t, context.table)}, ${namedValue(change.on, 'record', context.t)}`,
+      ...(has(change, 'before') ? { before: historyValueText(change.before, change.field, context) } : {}),
+      after: historyValueText(change.after, change.field, context),
+    };
+  }
   if (change.field === 'criterion') return criterionLine(change, context);
   if (change.field === 'link') return linkChangedLine(change, context);
   if (change.field === 'link_version') return linkVersionLine(change, context);

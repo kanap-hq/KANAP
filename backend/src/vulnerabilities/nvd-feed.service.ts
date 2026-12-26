@@ -8,7 +8,7 @@ import { withTenant } from '../common/tenant-runner';
 import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
-import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
+import { ANNOUNCED_WITHIN_DAYS, severityRankSql, VulnerabilityNotificationsService, type RaisedCve } from './vulnerability-notifications.service';
 import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
 import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
@@ -207,6 +207,12 @@ function serviceFailure(error: unknown): boolean {
 }
 
 /**
+ * A technology to match at `at`, for every change that asked for it since `since`. `products`: the CPE
+ * products the changes brought, empty for all those of the technology. `failures`: matchings that failed in a row.
+ */
+type DueMatch = { tenantId: string; technologyId: string; products: string[]; since: number; at: number; failures: number };
+
+/**
  * The NVD feed (lot T6a): fills the platform cache (`vulnerability_cves`,
  * `vulnerability_cve_matches`) for the CPE products the tenants follow, then matches every tenant.
  *
@@ -234,8 +240,8 @@ function serviceFailure(error: unknown): boolean {
 export class NvdFeedService implements OnModuleInit {
   private readonly logger = new Logger(NvdFeedService.name);
   private lastRequestAt = 0;
-  /** The CVE of the current run whose severity rose to critical or high (`store`), for the notifications. */
-  private raisedCves = new Set<string>();
+  /** The CVE of the current run whose severity rose (`store`) and the severity each had before it, for the notifications. */
+  private raisedCves = new Map<string, string | null>();
   /** The collections on demand of this process, one after the other. */
   private onDemand: Promise<void> = Promise.resolve();
   /** `collectNew` calls not finished yet, their rematch included (the specs wait for them). */
@@ -249,11 +255,13 @@ export class NvdFeedService implements OnModuleInit {
   private readonly rematchProducts = new Set<string>();
   /** Technologies to match once the transaction that changed them has committed (`txid`). */
   private afterCommit: Array<{ tenantId: string; technologyId: string; products: string[]; txid: string; queuedAt: number }> = [];
+  /** Technologies whose changes are committed, each once, with the time of its matching (`addDue`). */
+  private readonly due = new Map<string, DueMatch>();
   /**
-   * Technologies taken out of `afterCommit` whose match has not finished. A record still says the
-   * match is running for them: the rows are written only when the match commits.
+   * The technology taken out of `due` whose match has not finished. A record still says the match
+   * is running for it: the rows are written only when the match commits.
    */
-  private readonly matchingNow = new Map<string, Set<string>>();
+  private matchingNow: DueMatch | null = null;
   /**
    * Products whose on-demand collection has not finished. A record that carries one stays pending
    * through that collection, including a retry of a product whose previous attempt failed.
@@ -271,8 +279,18 @@ export class NvdFeedService implements OnModuleInit {
    */
   private readonly rematchActive = new Set<string>();
   private draining = false;
+  /** Starts the queue again after a failure, when nothing else is waiting. */
+  private wake: NodeJS.Timeout | undefined;
+  /** Reads of the transactions' status that failed in a row, and when the next one is tried. */
+  private failedReads = 0;
+  private nextReadAt = 0;
   /** How long the queue waits between two reads of the transactions' status. */
   drainDelayMs = 200;
+  /** A technology is matched once its writes have paused this long, or `longestWaitMs` after the first. */
+  quietMs = 1_000;
+  longestWaitMs = 60_000;
+  /** The wait after a first failure. It doubles each time, up to ten minutes. */
+  retryMs = 5_000;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -354,7 +372,7 @@ export class NvdFeedService implements OnModuleInit {
 
   /** The scheduled run: collect the NVD, then CVE.org, match every tenant, stamp the signals, then tell the owners what is new. */
   async run(runtime: FeedRuntime = defaultRuntime()): Promise<FeedSummary> {
-    this.raisedCves = new Set();
+    this.raisedCves = new Map();
     try {
       return await this.runOnce(runtime);
     } finally {
@@ -385,7 +403,7 @@ export class NvdFeedService implements OnModuleInit {
     } catch (error: any) {
       summary.errors.push(`CVE.org: ${String(error?.message ?? error).slice(0, 300)}`);
     }
-    const raised = Array.from(this.raisedCves);
+    const raised = Array.from(this.raisedCves, ([cveId, before]) => ({ cveId, before }));
     const notified = await this.notifiedTenantIds();
     const matched: string[] = [];
     for (const tenantId of await this.tenantIds()) {
@@ -475,15 +493,18 @@ export class NvdFeedService implements OnModuleInit {
    * technology with the transaction's id (`txid_current()`), and a queue outside any request
    * transaction reads that transaction's status (`txid_status`): once `committed`, the technology is
    * matched with the cache from the committed state, then the products the feed never collected are
-   * collected in the background. Once that queue is idle, every workspace that carries a product
-   * whose first collection succeeded is matched (`flushRematch`), so a product collected after the
-   * first is in the cache by then. `aborted`, nothing happens. These matches send no email: the
-   * first match of a technology, and of a CPE product just added to one already matched, stays a
-   * silent baseline (`vulnerability-notifications.service.ts`). Nothing while the feed is off.
+   * collected in the background. The matching waits for the writes on this technology to pause
+   * (`quietMs`): the edit of two hundred links, each in its own transaction, makes one. Once the
+   * collections are done, every workspace that carries a product whose first collection succeeded is
+   * matched (`flushRematch`), so a product collected after the first is in the cache by then.
+   * `aborted`, nothing happens. These matches send no email: the first match of a technology, and of
+   * a CPE product just added to one already matched, stays a silent baseline (`vulnerability-notifications.service.ts`). Nothing while the feed is off.
    */
   async onCpeProductsAdded(event: CpeProductsAdded): Promise<void> {
     if (!Features.VULNERABILITY_FEED_ENABLED) return;
     const [row]: Array<{ txid: string }> = await event.manager.query(`SELECT txid_current()::text AS txid`);
+    // The database answers: a queue that waits after a failure goes on now.
+    this.nextReadAt = 0;
     const same = this.afterCommit.find((item) => item.txid === row.txid && item.tenantId === event.tenantId && item.technologyId === event.technologyId);
     if (same) same.products = Array.from(new Set([...same.products, ...event.products]));
     else this.afterCommit.push({ tenantId: event.tenantId, technologyId: event.technologyId, products: [...event.products], txid: row.txid, queuedAt: Date.now() });
@@ -500,7 +521,8 @@ export class NvdFeedService implements OnModuleInit {
     for (const item of this.afterCommit) {
       if (item.tenantId === tenantId) ids.add(item.technologyId);
     }
-    for (const id of this.matchingNow.get(tenantId) ?? []) ids.add(id);
+    for (const item of this.due.values()) if (item.tenantId === tenantId) ids.add(item.technologyId);
+    if (this.matchingNow?.tenantId === tenantId) ids.add(this.matchingNow.technologyId);
     return Array.from(ids);
   }
 
@@ -513,78 +535,123 @@ export class NvdFeedService implements OnModuleInit {
     return Array.from(new Set([...this.demandOpen, ...this.scheduledOpen, ...this.rematchProducts, ...this.rematchActive]));
   }
 
-  /** Keeps a technology visible as pending from the moment it leaves the queue until its match ends. */
-  private markMatching(tenantId: string, technologyId: string): void {
-    const ids = this.matchingNow.get(tenantId) ?? new Set<string>();
-    ids.add(technologyId);
-    this.matchingNow.set(tenantId, ids);
-  }
-
-  private unmarkMatching(tenantId: string, technologyId: string): void {
-    const ids = this.matchingNow.get(tenantId);
-    if (!ids) return;
-    ids.delete(technologyId);
-    if (ids.size === 0) this.matchingNow.delete(tenantId);
-  }
-
   /** Resolves once the after-commit queue and the collections it started are finished (for the specs). */
   async whenIdle(timeoutMs = 15_000): Promise<void> {
     const until = Date.now() + timeoutMs;
-    while ((this.draining || this.afterCommit.length > 0 || this.demandPending > 0) && Date.now() < until) {
+    while ((this.draining || this.afterCommit.length > 0 || this.due.size > 0 || this.demandPending > 0) && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 25));
     }
   }
 
-  /** Works through the after-commit queue; an item waits while its transaction is in progress (10 minutes at most). */
+  /**
+   * Works through the queue: the changes whose transaction has committed (10 minutes of waiting at
+   * most) join `due`, and each technology is matched in its turn. What fails stays in the queue and
+   * is tried again later (`wake`): a stop of the server waits for the work in hand, not for that.
+   */
   @NeverRejects()
   async drain(): Promise<void> {
     if (this.draining) return;
     this.draining = true;
+    clearTimeout(this.wake);
+    let wait = 0;
     try {
-      while (this.afterCommit.length > 0) {
-        const txids = Array.from(new Set(this.afterCommit.map((item) => item.txid)));
-        const rows: Array<{ txid: string; status: string | null }> = await this.dataSource.query(
-          `SELECT t AS txid, txid_status(t::bigint) AS status FROM unnest($1::text[]) AS t`,
-          [txids],
-        );
-        const status = new Map(rows.map((r) => [r.txid, r.status]));
-        // Only the items whose status was read: one queued during the read waits for the next turn.
-        const asked = new Set(txids);
-        const ready = this.afterCommit.filter((item) => asked.has(item.txid) && status.get(item.txid) === 'committed');
-        // Mark every ready technology before the first match: the ones waiting behind it stay pending too.
-        for (const item of ready) this.markMatching(item.tenantId, item.technologyId);
-        this.afterCommit = this.afterCommit.filter((item) => !asked.has(item.txid)
-          || (status.get(item.txid) === 'in progress' && Date.now() - item.queuedAt < 10 * 60_000));
-        for (const item of ready) {
-          try {
-            // A link or a version change names no product. The technology's own products still
-            // need their first collection: the match above ran against a cache that does not have
-            // them yet, and the record stays pending until that collection and its match finish.
-            let products = item.products;
-            await withTenant(this.dataSource, item.tenantId, async (mg) => {
-              await this.matcher.matchTenant(mg, item.tenantId, item.technologyId);
-              if (products.length === 0) {
-                const [row]: Array<{ cpe_products: string[] | null }> = await mg.query(
-                  `SELECT cpe_products FROM technologies WHERE tenant_id = $1 AND id = $2`,
-                  [item.tenantId, item.technologyId],
-                );
-                products = Array.isArray(row?.cpe_products) ? row.cpe_products : [];
-              }
-            });
-            const fresh = await this.neverCollected(products);
-            if (fresh.length > 0) void this.collectNew(item.tenantId, fresh);
-          } catch (error: any) {
-            this.logger.warn(`[${NVD_FEED_TASK_NAME}] matching of technology ${item.technologyId} after a change: ${String(error?.message ?? error).slice(0, 300)}`);
-          } finally {
-            this.unmarkMatching(item.tenantId, item.technologyId);
-          }
+      while (this.afterCommit.length > 0 || this.due.size > 0) {
+        await this.readCommits();
+        const [next] = Array.from(this.due.values()).sort((a, b) => a.at - b.at);
+        if (next && next.at <= Date.now()) {
+          await this.matchDue(next);
+          continue;
         }
-        if (this.afterCommit.length > 0 && ready.length === 0) await new Promise((r) => setTimeout(r, this.drainDelayMs));
+        const read = Math.max(this.nextReadAt - Date.now(), this.drainDelayMs);
+        wait = Math.min(next ? next.at - Date.now() : Infinity, this.afterCommit.length > 0 ? read : Infinity);
+        if (wait > this.quietMs) break;
+        await new Promise((r) => setTimeout(r, Math.min(Math.max(wait, 1), this.drainDelayMs)));
       }
     } finally {
       this.draining = false;
     }
-    if (this.afterCommit.length > 0) void this.drain();
+    if (this.afterCommit.length === 0 && this.due.size === 0) return;
+    this.wake = setTimeout(() => void this.drain(), wait);
+    this.wake.unref();
+  }
+
+  /** Moves the changes whose transaction has committed to `due`. A failed read keeps them all. */
+  private async readCommits(): Promise<void> {
+    if (this.afterCommit.length === 0 || Date.now() < this.nextReadAt) return;
+    const txids = Array.from(new Set(this.afterCommit.map((item) => item.txid)));
+    let status: Map<string, string | null>;
+    try {
+      const rows: Array<{ txid: string; status: string | null }> = await this.dataSource.query(
+        `SELECT t AS txid, txid_status(t::bigint) AS status FROM unnest($1::text[]) AS t`,
+        [txids],
+      );
+      status = new Map(rows.map((r) => [r.txid, r.status]));
+      this.failedReads = 0;
+    } catch (error: any) {
+      this.failedReads += 1;
+      this.nextReadAt = Date.now() + this.retryDelay(this.failedReads);
+      this.logger.warn(`[${NVD_FEED_TASK_NAME}] the changes of the technologies wait: ${String(error?.message ?? error).slice(0, 300)}`);
+      return;
+    }
+    // Only the items whose status was read: one queued during the read waits for the next turn.
+    const asked = new Set(txids);
+    for (const item of this.afterCommit) {
+      if (status.get(item.txid) === 'committed') this.addDue(item, Date.now() + this.quietMs);
+    }
+    this.afterCommit = this.afterCommit.filter((item) => !asked.has(item.txid)
+      || (status.get(item.txid) === 'in progress' && Date.now() - item.queuedAt < 10 * 60_000));
+  }
+
+  /** Adds a change to the matching of its technology, at `at`, or `longestWaitMs` after the first change waiting. */
+  private addDue(change: { tenantId: string; technologyId: string; products: string[] }, at: number, failures = 0): void {
+    const key = `${change.tenantId}|${change.technologyId}`;
+    const waiting = this.due.get(key);
+    const since = failures > 0 ? at : waiting?.since ?? Date.now();
+    this.due.set(key, {
+      tenantId: change.tenantId,
+      technologyId: change.technologyId,
+      // A change that names no product stands for all those of the technology (`matchDue`).
+      products: waiting && (waiting.products.length === 0 || change.products.length === 0)
+        ? []
+        : Array.from(new Set([...(waiting?.products ?? []), ...change.products])),
+      since,
+      at: Math.min(at, since + this.longestWaitMs),
+      failures: Math.max(failures, waiting?.failures ?? 0),
+    });
+  }
+
+  private retryDelay(failures: number): number {
+    return Math.min(this.retryMs * 2 ** (failures - 1), 10 * 60_000);
+  }
+
+  /** Matches one technology from the committed state. A failure puts it back in the queue. */
+  private async matchDue(item: DueMatch): Promise<void> {
+    this.matchingNow = item;
+    this.due.delete(`${item.tenantId}|${item.technologyId}`);
+    try {
+      // A link or a version change names no product. The technology's own products still
+      // need their first collection: the match above ran against a cache that does not have
+      // them yet, and the record stays pending until that collection and its match finish.
+      let products = item.products;
+      await withTenant(this.dataSource, item.tenantId, async (mg) => {
+        await this.matcher.matchTenant(mg, item.tenantId, item.technologyId);
+        if (products.length === 0) {
+          const [row]: Array<{ cpe_products: string[] | null }> = await mg.query(
+            `SELECT cpe_products FROM technologies WHERE tenant_id = $1 AND id = $2`,
+            [item.tenantId, item.technologyId],
+          );
+          products = Array.isArray(row?.cpe_products) ? row.cpe_products : [];
+        }
+      });
+      const fresh = await this.neverCollected(products);
+      if (fresh.length > 0) void this.collectNew(item.tenantId, fresh);
+    } catch (error: any) {
+      const failures = item.failures + 1;
+      this.logger.warn(`[${NVD_FEED_TASK_NAME}] matching of technology ${item.technologyId} after a change, failure ${failures}: ${String(error?.message ?? error).slice(0, 300)}`);
+      this.addDue(item, Date.now() + this.retryDelay(failures), failures);
+    } finally {
+      this.matchingNow = null;
+    }
   }
 
   /** Of `products`, those the feed never collected (no success yet), in lower case. */
@@ -925,7 +992,7 @@ export class NvdFeedService implements OnModuleInit {
       const parsed = items.map((item) => parseNvdCve(item?.cve)).filter((c): c is ParsedCve => !!c);
       if (parsed.length > 0) {
         const raised = await this.dataSource.transaction((mg) => this.store(mg, parsed));
-        for (const cveId of raised) this.raisedCves.add(cveId);
+        for (const { cveId, before } of raised) if (!this.raisedCves.has(cveId)) this.raisedCves.set(cveId, before);
         summary.cves += parsed.length;
       }
       const total = Number(page?.totalResults ?? 0);
@@ -970,17 +1037,18 @@ export class NvdFeedService implements OnModuleInit {
 
   /**
    * Upserts the CVE of one page and replaces their criteria, in one transaction. Returns the CVE
-   * already in the cache whose severity rose to critical or high (lot T6b: announced once).
+   * already in the cache whose severity rose, with the severity before it: each workspace is told
+   * of those that reach its own severity (lot T6b: announced once).
    * A row CVE.org wrote (`nvd_status` null) counts only when the CVE was published within
    * `ANNOUNCED_WITHIN_DAYS`. A row the NVD already wrote keeps the rule at any age.
    */
-  async store(mg: EntityManager, cves: ParsedCve[]): Promise<string[]> {
+  async store(mg: EntityManager, cves: ParsedCve[]): Promise<RaisedCve[]> {
     // In cve_id order: the upsert locks its rows in the order the signals task locks them
     // (vulnerability-signals.service.ts, writeOrdered), so the two never deadlock.
     const unique = Array.from(new Map(cves.map((c) => [c.cve_id, c])).values())
       .sort((a, b) => (a.cve_id < b.cve_id ? -1 : a.cve_id > b.cve_id ? 1 : 0));
     // Every step of the statement reads the same snapshot: `old` holds the severities before the upsert.
-    const raised: Array<{ cve_id: string }> = await mg.query(
+    const raised: Array<{ cve_id: string; before: string | null }> = await mg.query(
       `WITH old AS (
          SELECT cve_id, severity, nvd_status, published_at FROM vulnerability_cves
           WHERE cve_id IN (SELECT i.cve_id FROM jsonb_to_recordset($1::jsonb) AS i(cve_id text))
@@ -1001,8 +1069,8 @@ export class NvdFeedService implements OnModuleInit {
          reference_urls = EXCLUDED.reference_urls, fetched_at = now()
        RETURNING c.cve_id, c.severity, c.published_at
        )
-       SELECT up.cve_id FROM up JOIN old ON old.cve_id = up.cve_id
-        WHERE up.severity IN ('critical', 'high') AND (old.severity IS NULL OR old.severity NOT IN ('critical', 'high'))
+       SELECT up.cve_id, old.severity AS before FROM up JOIN old ON old.cve_id = up.cve_id
+        WHERE ${severityRankSql('up.severity')} > ${severityRankSql('old.severity')}
           AND (old.nvd_status IS NOT NULL
                OR COALESCE(up.published_at, old.published_at) >= now() - make_interval(days => $2::int))`,
       [JSON.stringify(unique.map(({ matches: _matches, ...cve }) => ({
@@ -1023,6 +1091,6 @@ export class NvdFeedService implements OnModuleInit {
         [JSON.stringify(matches)],
       );
     }
-    return raised.map((r) => r.cve_id);
+    return raised.map((r) => ({ cveId: r.cve_id, before: r.before }));
   }
 }

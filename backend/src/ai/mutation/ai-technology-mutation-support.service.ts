@@ -47,6 +47,9 @@ export type AiTechnologyVersion = {
   created: boolean;
   standard_support_end: string | null;
   extended_support_end: string | null;
+  /** What an exact number is compared with (`ofAnotherVersion`). */
+  cpe_version?: string | null;
+  build_prefixes?: string[];
 };
 
 /** A link row as the drift check and the undo read it. */
@@ -55,6 +58,7 @@ export type AiTechnologyLinkRow = {
   subject_id: string;
   version_id: string | null;
   version_label: string | null;
+  installed_version: string | null;
   notes: string | null;
   /** The preview that wrote the row (`ai`), null for a manual row: the undo requires its own. */
   source_ref: string | null;
@@ -290,8 +294,8 @@ export class AiTechnologyMutationSupportService {
 
   /** The version row of this technology (the id comes from the link service's resolution). */
   async versionRow(mg: EntityManager, tenantId: string, technologyId: string, versionId: string): Promise<AiTechnologyVersion> {
-    const rows: Array<{ id: string; label: string; standard_support_end: string | null; extended_support_end: string | null }> = await mg.query(
-      `SELECT v.id, v.label,
+    const rows: Array<{ id: string; label: string; cpe_version: string | null; build_prefixes: string[]; standard_support_end: string | null; extended_support_end: string | null }> = await mg.query(
+      `SELECT v.id, v.label, v.cpe_version, v.build_prefixes,
               to_char(v.standard_support_end, 'YYYY-MM-DD') AS standard_support_end,
               to_char(v.extended_support_end, 'YYYY-MM-DD') AS extended_support_end
          FROM technology_versions v
@@ -305,6 +309,8 @@ export class AiTechnologyMutationSupportService {
       created: false,
       standard_support_end: rows[0].standard_support_end ?? null,
       extended_support_end: rows[0].extended_support_end ?? null,
+      cpe_version: rows[0].cpe_version,
+      build_prefixes: rows[0].build_prefixes,
     };
   }
 
@@ -312,9 +318,9 @@ export class AiTechnologyMutationSupportService {
   async applicationLinks(context: AiExecutionContextWithManager, technologyId: string, applicationId?: string): Promise<AiTechnologyLinkRow[]> {
     const params: unknown[] = [context.tenantId, technologyId];
     if (applicationId) params.push(applicationId);
-    const rows: Array<{ link_id: string; subject_id: string; version_id: string | null; version_label: string | null; notes: string | null; source_ref: string | null }> = await context.manager.query(
+    const rows: Array<{ link_id: string; subject_id: string; version_id: string | null; version_label: string | null; installed_version: string | null; notes: string | null; source_ref: string | null }> = await context.manager.query(
       `SELECT l.id AS link_id, l.application_id AS subject_id, l.technology_version_id AS version_id,
-              v.label AS version_label, l.notes, l.source_ref
+              v.label AS version_label, l.installed_version, l.notes, l.source_ref
          FROM application_technologies l
          LEFT JOIN technology_versions v ON v.tenant_id = l.tenant_id AND v.id = l.technology_version_id
         WHERE l.tenant_id = $1 AND l.technology_id = $2
@@ -327,6 +333,7 @@ export class AiTechnologyMutationSupportService {
       subject_id: String(row.subject_id),
       version_id: row.version_id ? String(row.version_id) : null,
       version_label: row.version_label ? String(row.version_label) : null,
+      installed_version: row.installed_version ?? null,
       notes: row.notes ?? null,
       source_ref: row.source_ref ?? null,
     }));
@@ -336,9 +343,9 @@ export class AiTechnologyMutationSupportService {
   async assetLinks(context: AiExecutionContextWithManager, technologyId: string, assetId?: string): Promise<AiTechnologyLinkRow[]> {
     const params: unknown[] = [context.tenantId, technologyId];
     if (assetId) params.push(assetId);
-    const rows: Array<{ link_id: string; subject_id: string; version_id: string | null; version_label: string | null; notes: string | null; source_ref: string | null }> = await context.manager.query(
+    const rows: Array<{ link_id: string; subject_id: string; version_id: string | null; version_label: string | null; installed_version: string | null; notes: string | null; source_ref: string | null }> = await context.manager.query(
       `SELECT l.id AS link_id, l.asset_id AS subject_id, l.technology_version_id AS version_id,
-              v.label AS version_label, l.notes, l.source_ref
+              v.label AS version_label, l.installed_version, l.notes, l.source_ref
          FROM asset_technologies l
          LEFT JOIN technology_versions v ON v.tenant_id = l.tenant_id AND v.id = l.technology_version_id
         WHERE l.tenant_id = $1 AND l.technology_id = $2
@@ -351,6 +358,7 @@ export class AiTechnologyMutationSupportService {
       subject_id: String(row.subject_id),
       version_id: row.version_id ? String(row.version_id) : null,
       version_label: row.version_label ? String(row.version_label) : null,
+      installed_version: row.installed_version ?? null,
       notes: row.notes ?? null,
       source_ref: row.source_ref ?? null,
     }));

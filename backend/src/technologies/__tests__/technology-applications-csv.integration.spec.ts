@@ -31,22 +31,22 @@ async function testEnglishAndFrench() {
     assertCsvGolden('technology-applications.en', en.content);
     assert.match(en.filename, /^TEC-\d+_applications\.csv$/);
     const enRows = cells(en.content, 'en');
-    assert.deepEqual(enRows[0], ['Reference', 'Application', 'Link', 'Environment', 'Server', 'Installed on', 'Version', 'Criticality', 'External', 'IT owners', 'Notes']);
+    assert.deepEqual(enRows[0], ['Reference', 'Application', 'Link', 'Environment', 'Server', 'Installed on', 'Version', 'Exact version', 'Criticality', 'External', 'IT owners', 'Notes']);
     const enErp = enRows.filter((row) => row[1].startsWith('ERP'));
     assert.deepEqual(new Set(enErp.map((row) => row[3])), new Set(['Prod', 'Pre-prod']), 'environments are named, not coded');
-    assert.ok(enErp.every((row) => row[2] === 'Hosted' && row[7] === 'Critical' && row[8] === 'Yes'));
+    assert.ok(enErp.every((row) => row[2] === 'Hosted' && row[8] === 'Critical' && row[9] === 'Yes'));
     const enPortal = enRows.find((row) => row[1].startsWith('Portal'))!;
-    assert.deepEqual([enPortal[2], enPortal[6], enPortal[7], enPortal[8]], ['Declared', 'Version unknown', '', 'No']);
+    assert.deepEqual([enPortal[2], enPortal[6], enPortal[8], enPortal[9]], ['Declared', 'Version unknown', '', 'No']);
 
     const fr = await links.applicationsCsv(g.tech.sql, 'fr', opts, {});
     assertCsvGolden('technology-applications.fr', fr.content);
     const frRows = cells(fr.content, 'fr');
-    assert.deepEqual(frRows[0], ['Référence', 'Application', 'Lien', 'Environnement', 'Serveur', 'Installée sur', 'Version', 'Criticité', 'Externe', 'Responsables IT', 'Notes']);
+    assert.deepEqual(frRows[0], ['Référence', 'Application', 'Lien', 'Environnement', 'Serveur', 'Installée sur', 'Version', 'Version exacte', 'Criticité', 'Externe', 'Responsables IT', 'Notes']);
     const frErp = frRows.filter((row) => row[1].startsWith('ERP'));
     assert.deepEqual(new Set(frErp.map((row) => row[3])), new Set(['Prod', 'Pré-prod']));
-    assert.ok(frErp.every((row) => row[2] === 'Hébergée' && row[7] === 'Critique' && row[8] === 'Oui'), 'the shipped level in French');
+    assert.ok(frErp.every((row) => row[2] === 'Hébergée' && row[8] === 'Critique' && row[9] === 'Oui'), 'the shipped level in French');
     const frPortal = frRows.find((row) => row[1].startsWith('Portal'))!;
-    assert.deepEqual([frPortal[2], frPortal[6], frPortal[8]], ['Déclarée', 'Version inconnue', 'Non']);
+    assert.deepEqual([frPortal[2], frPortal[6], frPortal[9]], ['Déclarée', 'Version inconnue', 'Non']);
     assert.ok(!fr.content.includes('business_critical') && !fr.content.includes('pre_prod'), 'no raw code');
 
     // The workbook: the same text cells, one sheet named in the language.
@@ -56,7 +56,7 @@ async function testEnglishAndFrench() {
     assert.equal(xlsxSheetName(book.content), 'Applications');
     const x = xlsxCells(book.content);
     assert.deepEqual(x.A1, ['text', 'Référence']);
-    assert.deepEqual(x.I2, ['text', frRows[1][8]], 'yes or no as the CSV writes it');
+    assert.deepEqual(x.J2, ['text', frRows[1][9]], 'yes or no as the CSV writes it');
   });
 }
 
@@ -73,7 +73,7 @@ async function testTenantCatalog() {
     const opts = { manager: runner.manager, tenantId: g.tenantId };
     const label = async (language: 'en' | 'fr') => {
       const file = await links.applicationsCsv(g.tech.sql, language, opts, {});
-      return cells(file.content, language).find((row) => row[1].startsWith('ERP'))![7];
+      return cells(file.content, language).find((row) => row[1].startsWith('ERP'))![8];
     };
     assert.equal(await label('fr'), 'Vitale', "the tenant's translation");
     assert.equal(await label('en'), 'Vital', "the tenant's label");

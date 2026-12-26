@@ -86,6 +86,8 @@ export type RecordHistoryChange = {
   access?: string;
   /** The covered member whose rate row a `covered_rate` change names. */
   member?: unknown;
+  /** What an `installed_version` change is the exact number of: the technology, the asset or the application of the link. */
+  on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -1085,6 +1087,18 @@ function linkVersionChange(
   return [{ field: 'link_version', dimension, before: from, after: to }];
 }
 
+/**
+ * The exact number a technology link gained, changed or lost, with the record at the other end of
+ * the link: a technology has as many numbers as it has servers. A link removed says nothing of it.
+ */
+function installedVersionChanges(row: AuditRow, on: RecordHistoryChange['on']): RecordHistoryChange[] {
+  if (row.after_json === null || row.after_json === undefined) return [];
+  const before = isPlainObject(row.before_json) ? row.before_json.installed_version ?? null : null;
+  const after = isPlainObject(row.after_json) ? row.after_json.installed_version ?? null : null;
+  if (before === after) return [];
+  return [{ field: 'installed_version', ...(isPlainObject(row.before_json) ? { before } : {}), after, on }];
+}
+
 /** The technology an `asset_technologies` row installs on this asset, from `record_id`. */
 function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<string, unknown> | null): RecordHistoryChange[] {
   const technologyId = isUuid(row.record_id) ? row.record_id : payload && isUuid(payload.technology_id) ? payload.technology_id : null;
@@ -1098,9 +1112,10 @@ function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<st
     event: added ? 'added' : 'removed',
     ...(added ? { after: referenceValue(ctx, 'technology', technologyId) } : { before: referenceValue(ctx, 'technology', technologyId) }),
   });
-  if (row.before_json === null || row.before_json === undefined) return [event(true)];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'technology', technologyId));
+  if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes = linkVersionChange(before, after, referenceValue(ctx, 'technology', technologyId));
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'technology', technologyId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1127,9 +1142,10 @@ function installedAsset(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
     event: added ? 'added' : 'removed',
     ...(added ? { after: referenceValue(ctx, 'asset', assetId) } : { before: referenceValue(ctx, 'asset', assetId) }),
   });
-  if (row.before_json === null || row.before_json === undefined) return [event(true)];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'asset', assetId));
+  if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes = linkVersionChange(before, after, referenceValue(ctx, 'asset', assetId));
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'asset', assetId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1163,13 +1179,14 @@ function applicationLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryC
     ? after.application_id
     : before && isUuid(before.application_id) ? before.application_id : null;
   if (!applicationId) return [];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'application', applicationId));
   if (row.before_json === null || row.before_json === undefined) {
-    return [{ field: 'application', event: 'added', after: referenceValue(ctx, 'application', applicationId) }];
+    return [{ field: 'application', event: 'added', after: referenceValue(ctx, 'application', applicationId) }, ...numbers];
   }
   if (row.after_json === null || row.after_json === undefined) {
     return [{ field: 'application', event: 'removed', before: referenceValue(ctx, 'application', applicationId) }];
   }
-  const changes = linkVersionChange(before, after, referenceValue(ctx, 'application', applicationId));
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'application', applicationId)), ...numbers];
   if (before && after && !deepEqual(before.notes, after.notes)) {
     changes.push({ field: 'notes', before: before.notes ?? null, after: after.notes ?? null });
   }

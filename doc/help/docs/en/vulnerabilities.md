@@ -24,7 +24,7 @@ Each technology is compared as follows:
 - **Versions**: only the versions in use count: installed on a server in service, or used by an application in service. The published vulnerabilities of the other versions show on the technology only, for information (see [Technologies](technologies.md#vulnerabilities)).
 - **Version numbers**: versions compare on their numbers, part by part. `2016 SP3` counts as 2016 and `19c` as 19. A version with fewer than three numbers stands for its whole branch: `9.0` covers every `9.0.x`. A version Kadratis cannot compare, such as a label without a number, counts as concerned.
 - **Versions in publisher records**: the same rules apply to the versions a CVE.org record lists. A version Kadratis cannot compare with the publisher's counts as concerned, and its **Match** column says "To confirm: version not comparable". This happens when your version is named by a year and the publisher numbers its components, for example `2021` against `106`. Check the publisher's record to decide whether your version is concerned.
-- **Operating systems**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server and CentOS compare on their major version, and Ubuntu on its year and month, as the NVD publishes them: `9.4` gets the vulnerabilities of `9`, and `22.04.3 LTS` those of `22.04`. IBM AIX, IBM i and Oracle Solaris compare on their first two numbers: `7.3.2` gets the vulnerabilities of `7.3`. Windows Server compares on its year only, as Kadratis does not know which updates a server has: a `2019` version is concerned by every vulnerability of Windows Server 2019, including those an update already fixed. 2012 and 2012 R2 are told apart by their label, as are 2008 and 2008 R2.
+- **Operating systems**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server and CentOS compare on their major version, and Ubuntu on its year and month, as the NVD publishes them: `9.4` gets the vulnerabilities of `9`, and `22.04.3 LTS` those of `22.04`. IBM AIX, IBM i and Oracle Solaris compare on their first two numbers: `7.3.2` gets the vulnerabilities of `7.3`. Without an [exact version](#exact-version), Windows Server compares on its year only: a `2019` version is concerned by every vulnerability of Windows Server 2019, including those an update already fixed. With one, such as `10.0.17763.5329`, Kadratis takes the installed updates into account. 2012 and 2012 R2 are told apart by their label, as are 2008 and 2008 R2.
 - **Unknown version**: a server or an application that names no version is potentially concerned by every vulnerability of the product. Its row shows **Not recorded** in the **Version** column.
 - **Linux distributions**: a distribution publishes its vulnerabilities per package. Kadratis sees the vulnerabilities that the publisher assigns to a version of the distribution. It does not see the packages installed on a server, or their level of updates. To know whether a server is exposed, check the package in the distributor's security tracker: the technology links to it, under its versions table (see [Technologies](technologies.md#versions-from-the-catalog)).
 
@@ -40,16 +40,25 @@ The **Source** column of the list says which sources matched it. When the NVD ha
 
 Changes count at once. When you add a technology or a CPE product identifier, Kadratis searches the NVD for that product right away; the technology's **Vulnerabilities** section says "Searching for vulnerabilities…" until the search ends. When the search could not be completed, or when nothing was looked up, the section says why. When a CVE.org name, a version, a server or an application of a technology changes, Kadratis matches the technology again as soon as the change is saved. **Refresh**, in the technology's **Vulnerabilities** section, does the same by hand.
 
+### Exact version { #exact-version }
+
+A server or an application can record the exact version installed, for example 13.2.9 on version 13.2 (see [Technologies](technologies.md#exact-version)). Kadratis then compares that number:
+
+- **Fixed vulnerabilities**: a vulnerability fixed in 13.2.9 no longer counts for the server that runs 13.2.9. It still counts for a server on 13.2.1, and for a server on 13.2 without an exact version.
+- **The row**: it stays while one server or application is concerned. Its counts, its filters and its side panel leave the others out. When no server and no application is concerned any more, the row says **Ruled out** or **No longer matches**.
+- **Unclear cases**: the NVD sometimes names the updates of a version in another way, such as Update 3c of ESXi 8.0. When no source shows a fix for your number, the row stays and says "To confirm: version not comparable".
+- **Linux distributions, IBM AIX, IBM i and Oracle Solaris**: an exact version changes nothing, as their publishers deliver fixes without changing this number.
+
 ## Alerts
 
 Each technology and each version is in the vulnerability alerts or out of them. You choose on the technology, in its versions table: the **Include in vulnerability alerts** switch sets the technology, and the **Alerts** column holds a switch per version. See [Vulnerability alerts](technologies.md#vulnerability-alerts). A version follows the setting of its technology unless it has its own. A server or an application that names no version follows the technology.
 
 Two kinds of technologies are out of the alerts by default:
 
-- **Operating systems**: Kadratis does not know the patch level of a server, so an operating system would raise a very large number of vulnerabilities. The CVE.org list adds many more: the publishers of operating systems list the whole version as concerned.
+- **Operating systems**: without the exact version of a server, an operating system would raise a very large number of vulnerabilities. The [servers whose exact version is known](#known-servers) can count all the same. The CVE.org list adds many more: the publishers of operating systems list the whole version as concerned.
 - **Cloud services run by a provider**: a technology hosted in the public cloud or as SaaS, or a catalog entry the provider runs. The provider patches an online service, so its vulnerabilities call for no action on your side. A technology in a private cloud stays in the alerts.
 
-You can include them again on the technology. To follow a single version of an operating system, for example the one your most exposed servers run, turn on its switch in the **Alerts** column of the versions table. The other versions stay out of the alerts.
+You can include them again on the technology. To follow a single version of an operating system, for example the one your most exposed servers run, first turn off the switch of the technology, then turn on the one of that version in the **Alerts** column. The other versions stay out of the alerts.
 
 On SUSE Linux Enterprise Server, turning the switch of a base version also turns the switches of its service packs the same way, and a service pack can then be changed on its own.
 
@@ -58,6 +67,16 @@ A version out of the alerts is still matched with the vulnerabilities. It stays 
 - This page shows only the rows in the alerts by default.
 - The emails announce only the rows in the alerts.
 - The **Vulnerabilities to review** columns of the technologies, assets and applications lists count only the rows in the alerts, as do the records, the badges and the dashboard tile.
+
+### Servers whose exact version is known { #known-servers }
+
+By default, the vulnerabilities of an operating system count and go out by email for the servers whose exact version is known, and for these servers only:
+
+- **Which numbers**: the exact version must be complete enough to tell which fixes are installed, and comparable with what the sources publish. Windows Server is in this case, with four numbers: `10.0.17763.5329` tells the installed update, while `10.0.17763` is the same on every Windows Server 2019. Other systems need three. Linux distributions, IBM AIX, IBM i and Oracle Solaris stay out of the alerts.
+- **No email for the past**: when a server enters the alerts, the vulnerabilities already found on it show on this page and are not announced.
+- **Your choice comes first**: an operating system or a version that someone excluded stays out, with or without an exact version. One that someone included counts for all its servers.
+
+The **Operating systems** setting extends this to every server, or to none. See [IT landscape settings](it-ops-settings.md#vulnerabilities).
 
 ## What Kadratis counts { #what-kanap-counts }
 
@@ -69,7 +88,7 @@ A vulnerability reaches a server or an application through direct links only, ev
 
 The counts per server and per application, in the lists, on the records, on the dashboard and in Kad, follow the same rules:
 
-- **Which vulnerabilities**: those still **To review** whose technology or version is in the alerts. Each vulnerability counts once, even when it concerns several versions.
+- **Which vulnerabilities**: those still **To review** whose technology or version is in the alerts. Each vulnerability counts once, even when it concerns several versions. A vulnerability that does not concern the exact version of a server or an application does not count there.
 - **Severity**: the NVD's, or the publisher's (CVE.org) when the NVD has not scored the vulnerability yet. **Severe** means critical or high.
 - **Out of service**: a retired server or a disabled application counts nothing. Its cell stays empty.
 
@@ -174,7 +193,7 @@ The side panel also shows the **EUVD** identifier when the European mapping has 
 
 The list opens with actively exploited vulnerabilities first, then the most severe. **Exploited only**, above the grid, keeps those rows (`?exploited=1`). **Reset filters** turns it off. The export and a change of state in bulk keep it.
 
-The email to the IT owners announces an exploited vulnerability of any severity, on the versions in the alerts, under the same rules as a critical or high one: published within the last 30 days, on a product the technology was already compared on, still to review. A vulnerability already detected that later joins an exploitation catalog is announced once, as now known to be exploited, when it is in the alerts.
+The email to the IT owners announces an exploited vulnerability of any severity, on the versions in the alerts, under the same rules as the others: published within the last 30 days, on a product the technology was already compared on, still to review. A vulnerability already detected that later joins an exploitation catalog is announced once, as now known to be exploited, when it is in the alerts.
 
 ## Export
 
@@ -182,10 +201,10 @@ The email to the IT owners announces an exploited vulnerability of any severity,
 
 ## Email notifications
 
-After each check, the IT owners of a technology receive one email about its new vulnerabilities still to review, on the versions in the alerts. The email includes a vulnerability that is critical or high, or known to be exploited at any severity:
+After each check, the IT owners of a technology receive one email about its new vulnerabilities still to review, on the versions in the alerts. The email includes a vulnerability from the severity chosen in the [IT landscape settings](it-ops-settings.md#vulnerabilities) (**High** by default), or known to be exploited at any severity:
 
-- **What is announced**: a vulnerability published within the last 30 days on a product the technology was already compared on, when it is critical, high or listed as exploited, or a known vulnerability that has just become critical or high. The same applies to a vulnerability that starts to match one of your versions because a source corrected its data or Kadratis compares it better.
-- **What is not**: the first comparison of a technology, or of a CPE identifier or a CVE.org name you just added, is silent. So is the first comparison of a technology with the CVE.org list. Their results wait on this page.
+- **What is announced**: a vulnerability published within the last 30 days on a product the technology was already compared on, when it reaches that severity or is listed as exploited, or a known vulnerability that has just risen to that severity. The same applies to a vulnerability that starts to match one of your versions because a source corrected its data or Kadratis compares it better.
+- **What is not**: the first comparison of a technology, or of a CPE identifier or a CVE.org name you just added, is silent. So is the first comparison of a technology with the CVE.org list. Their results wait on this page. Your workspace can also leave out the vulnerabilities to confirm, except those known to be exploited.
 - **How much**: 25 lines at most, one per technology and vulnerability, then a link to the page, filtered on the vulnerabilities published within the last 30 days.
 - **How often**: each person hears about a vulnerability on a technology once. A vulnerability not announced at its check is never announced later. A ruled-out row that matches again is not announced a second time. If the vulnerability became known to be exploited in the meantime, one email says so.
 

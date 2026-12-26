@@ -350,6 +350,29 @@ describe('TechnologyOverviewTab', () => {
     expect(onVersionsChanged).toHaveBeenCalledTimes(2);
   });
 
+  it('shows an operating system nobody decided on as included for its known servers, so that a person can say no', async () => {
+    vi.mocked(api.put).mockReset();
+    vi.mocked(api.put).mockResolvedValue({ data: { versions_reset: 0 } });
+    vi.mocked(api.patch).mockReset();
+    vi.mocked(api.patch).mockResolvedValue({ data: {} });
+    renderTab({
+      ...TECHNOLOGY,
+      family: 'operating_system',
+      vulnerability_alerts: false,
+      system_alerts: 'when_known',
+      versions: [{ ...VERSION, id: 'v-follow', label: '2019', standard_support_end: null, catalog_key: null, vulnerability_alerts: null, vulnerability_alerts_effective: false }],
+    } as TechnologyDetail);
+    const known = 'Include the servers whose exact version is known in vulnerability alerts';
+    expect(screen.getByRole('switch', { name: known })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Vulnerability alerts for 2019' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Vulnerability alerts for 2019' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/technologies/tech-1/versions/v-follow', { vulnerability_alerts: false }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: known })).toBeEnabled());
+    fireEvent.click(screen.getByRole('switch', { name: known }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/technologies/tech-1/vulnerability-alerts', { enabled: false }));
+  });
+
   it('keeps the alert switches disabled for a reader and still marks an own setting', () => {
     renderTab({
       ...TECHNOLOGY,

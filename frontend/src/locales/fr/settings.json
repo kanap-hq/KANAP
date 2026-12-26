@@ -85,7 +85,7 @@
     },
     "technologies": {
       "title": "Notifications des technologies",
-      "vulnerabilities": "Vulnérabilités trouvées sur les technologies dont je suis responsable IT : critiques ou élevées, ou connues comme exploitées"
+      "vulnerabilities": "Vulnérabilités trouvées sur les technologies dont je suis responsable IT : à partir de la sévérité choisie pour l'espace de travail, ou connues comme exploitées"
     },
     "weeklyReview": {
       "title": "E-mail de revue hebdomadaire",

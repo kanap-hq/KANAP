@@ -14,7 +14,7 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import { HelpTip } from '../components/HelpTip';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 import { applicationRelationsKey, type ApplicationRelationsData, type TechnologyRow } from './ApplicationRelationsTab';
 import TechnologyServersProposal from './TechnologyServersProposal';
 
@@ -108,7 +108,7 @@ export default function ApplicationTechnologiesSection({
     await refresh();
   }, [failed, id, refresh]);
 
-  const changeVersion = React.useCallback(async (row: TechnologyRow, declaration: Declaration, choice: VersionChoice) => {
+  const changeVersion = React.useCallback(async (row: TechnologyRow, declaration: Declaration, choice: VersionChoice | NumberChange) => {
     setError(null);
     try {
       await api.patch(`/technologies/${row.id}/application-links/${declaration.link_id}`, choice);
@@ -199,23 +199,31 @@ export default function ApplicationTechnologiesSection({
     { key: 'name', header: t('workspace.application.relations.columns.name'), render: (row) => <TextTooltip title={row.name ?? undefined}>{row.name ?? dash}</TextTooltip> },
     { key: 'family', header: t('workspace.application.relations.columns.family'), width: 150, hideOrder: 3, render: (row) => familyLabel(row.family) },
     {
-      key: 'version', header: t('workspace.application.relations.columns.version'), width: 72,
+      key: 'version', header: t('workspace.application.relations.columns.version'), width: rows.some((row) => row.installed_versions?.length) ? 112 : 72,
       render: (row) => {
         const declarations = canEdit ? row.declarations ?? [] : [];
         if (declarations.length === 0) {
-          return row.versions.length > 0
-            ? <TextTooltip title={row.versions.join(', ')}>{row.versions.join(', ')}</TextTooltip>
+          const numbers = (row.installed_versions ?? []).join(', ');
+          return row.versions.length > 0 || numbers
+            ? (
+              <TextTooltip title={[row.versions.join(', '), numbers].filter(Boolean).join(' · ')}>
+                {row.versions.length > 0 ? row.versions.join(', ') : dash}
+                <InstalledNumber value={numbers} />
+              </TextTooltip>
+            )
             : <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
         }
         // The declared versions change from here; the versions the servers carry change on their page.
         const declared = new Set(declarations.map((d) => d.version_label).filter(Boolean));
         const hostedOnly = row.versions.filter((label) => !declared.has(label));
+        const declaredNumbers = new Set(declarations.map((d) => d.installed_version).filter(Boolean));
+        const hostedNumbers = (row.installed_versions ?? []).filter((number) => !declaredNumbers.has(number)).join(', ');
         return (
           <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {declarations.map((declaration, index) => (
               <React.Fragment key={declaration.link_id}>
                 {index > 0 && ', '}
-                <TextTooltip asChild title={declaration.version_label ?? t('workspace.application.relations.versionUnknown')}>
+                <TextTooltip asChild title={[declaration.version_label, declaration.installed_version].filter(Boolean).join(' · ') || t('workspace.application.relations.versionUnknown')}>
                   <Box
                     component="button"
                     type="button"
@@ -227,11 +235,13 @@ export default function ApplicationTechnologiesSection({
                     sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
                   >
                     {declaration.version_label ?? dash}
+                    <InstalledNumber value={declaration.installed_version} />
                   </Box>
                 </TextTooltip>
               </React.Fragment>
             ))}
             {hostedOnly.length > 0 && <TextTooltip title={hostedOnly.join(', ')}>{`, ${hostedOnly.join(', ')}`}</TextTooltip>}
+            {hostedNumbers && <TextTooltip title={hostedNumbers}><InstalledNumber value={hostedNumbers} /></TextTooltip>}
           </Box>
         );
       },
@@ -344,6 +354,8 @@ export default function ApplicationTechnologiesSection({
             align="right"
             versions={versions}
             current={versionEdit.declaration.technology_version_id}
+            installed={versionEdit.declaration.installed_version}
+            onNumber={(change) => { const { row, declaration } = versionEdit; setVersionEdit(null); void changeVersion(row, declaration, change); }}
             onPick={(choice) => { const { row, declaration } = versionEdit; setVersionEdit(null); void changeVersion(row, declaration, choice); }}
             onClose={() => setVersionEdit(null)}
           />
@@ -377,7 +389,7 @@ export default function ApplicationTechnologiesSection({
                         step: 'servers',
                         anchor: event.currentTarget,
                         technology: { id: row.id, label: row.name ?? row.reference ?? '' },
-                        choice: { technology_version_id: declaration.technology_version_id },
+                        choice: { technology_version_id: declaration.technology_version_id, ...(declaration.installed_version ? { installed_version: declaration.installed_version } : {}) },
                         version: declaration.version_label,
                         mode: 'record',
                       })}

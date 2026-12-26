@@ -15,13 +15,15 @@ import {
   vulnerabilityFeedSources,
   vulnerabilitySubjectIds,
 } from '../../vulnerabilities/vulnerabilities.service';
-import { vulnerabilityAlertsSql } from '../../vulnerabilities/vulnerability-alerts';
+import { rowAlertsSql } from '../../vulnerabilities/vulnerability-alerts';
 import {
   applicationLinksSql,
   assetLinksSql,
+  countedNumbersSql,
   EFFECTIVE_SCORE,
   EFFECTIVE_SEVERITY,
   exploitedSql,
+  linkCountedSql,
   linkNamesRowSql,
   rowJoinsSql,
   rowOnApplicationsSql,
@@ -29,6 +31,8 @@ import {
   ruledOutRowSql,
   technologyInEstateSql,
   vulnerabilityCountsEnabled,
+  type AlertMode,
+  type LinkTest,
 } from '../../vulnerabilities/vulnerability-reach-counts';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
@@ -46,7 +50,8 @@ import type { AiApplicationsReach } from './ai-technologies.query';
  * source, effective severity (`vulnerability-reach-counts.ts`). The reach is by direct links only,
  * as the page's Servers and Applications columns (`vulnerability-reach-counts.ts`):
  * - `servers_reached`: the assets in service whose own `asset_technologies` row names the row's
- *   technology and version; nothing is carried through a host or a cluster.
+ *   technology and version, with an exact number the row concerns; nothing is carried through a host
+ *   or a cluster. On an operating system nobody decided on, those whose number alerts only.
  * - `applications_reached`: the applications in service that declare the technology and version,
  *   or whose server (instance in service) carries it directly, within the caller's read scope (a
  *   Business Contributor's own); null for a caller who cannot read applications.
@@ -79,23 +84,33 @@ export const VULNERABILITY_ROW_JOINS = rowJoinsSql();
 
 /**
  * The reach of the rows of the tenant `tenant` (among `ids` when given), rows first: one row
- * `(id, n)` per row that reaches something, the tenant's links read once, counted per technology
- * and version, and joined to its rows
+ * `(id, n)` per row that reaches something, the tenant's links read once, counted per technology,
+ * version and numbers the row counts (`linkCountedSql`, as the page), and joined to its rows
  * (lot 5b, performance: a subquery per row cost 0.8 to 2.4 s on 13,500 rows when a sort, a filter
  * or a sum read every row). A row missing here reaches nothing. Joined by id
  * (`LEFT JOIN (...) vsr ON vsr.id = tv.id`), never per row.
  */
 function reachByRowSql(links: string, tenant: string, ids?: string): string {
-  // The subjects counted per technology and version first: a row names exactly one of them.
-  return `SELECT vrr.id, vrk.n
-            FROM technology_vulnerabilities vrr
-            JOIN (SELECT vrl.tenant_id, vrl.technology_id, vrl.technology_version_id, count(DISTINCT vrl.subject_id)::int AS n
-                    FROM (${links}) vrl
-                   GROUP BY vrl.tenant_id, vrl.technology_id, vrl.technology_version_id) vrk ON ${linkNamesRowSql('vrk', 'vrr')}
-           WHERE vrr.tenant_id = ${tenant}${ids ? ` AND vrr.id = ANY(${ids}::uuid[])` : ''}`;
+  // The subjects counted per set of rows that count the same links first: a version has few of them,
+  // the numbers on each side of a fix.
+  const a = { row: 'vrt', technology: 'vrtt', version: 'vrtv' };
+  return `WITH vrr AS MATERIALIZED (
+            SELECT vrt.id, vrt.tenant_id, vrt.technology_id, vrt.technology_version_id, vrt.cleared_versions AS cleared, ${countedNumbersSql(a)} AS counted
+              FROM technology_vulnerabilities vrt
+              JOIN technologies vrtt ON vrtt.tenant_id = vrt.tenant_id AND vrtt.id = vrt.technology_id
+              LEFT JOIN technology_versions vrtv ON vrtv.tenant_id = vrt.tenant_id AND vrtv.id = vrt.technology_version_id
+             WHERE vrt.tenant_id = ${tenant}${ids ? ` AND vrt.id = ANY(${ids}::uuid[])` : ''}),
+          vrk AS MATERIALIZED (
+            SELECT vrs.tenant_id, vrs.technology_id, vrs.technology_version_id, vrs.cleared, vrs.counted, count(DISTINCT vrl.subject_id)::int AS n
+              FROM (SELECT DISTINCT tenant_id, technology_id, technology_version_id, cleared, counted FROM vrr) vrs
+              JOIN (${links}) vrl ON ${linkNamesRowSql('vrl', 'vrs')} AND ${linkCountedSql('vrl.installed_version', 'vrs.cleared', 'vrs.counted')}
+             GROUP BY vrs.tenant_id, vrs.technology_id, vrs.technology_version_id, vrs.cleared, vrs.counted)
+          SELECT vrr.id, vrk.n
+            FROM vrr
+            JOIN vrk ON ${linkNamesRowSql('vrk', 'vrr')} AND vrk.cleared = vrr.cleared AND vrk.counted IS NOT DISTINCT FROM vrr.counted`;
 }
 
-/** Per row: the assets in service whose direct links name it (same technology and version). */
+/** Per row: the assets in service whose direct links it counts (same technology and version, by their number). */
 export function vulnerabilityServersReachedByRowSql(tenant: string, ids?: string): string {
   return reachByRowSql(assetLinksSql({ tenant }), tenant, ids);
 }
@@ -217,8 +232,25 @@ async function subjectFilterIds(
   return out;
 }
 
+/** The rows the filter on `alerts` keeps, as `DEFAULT_ROWS` without one; null when it matches nothing. */
+function alertModeOf(models: Record<string, any>): AlertMode | null {
+  if (!Object.prototype.hasOwnProperty.call(models, 'alerts')) return 'included';
+  const values = setModel('alerts', models.alerts).values.map((value) => value.toLowerCase());
+  const [yes, no] = [values.includes('true'), values.includes('false')];
+  return values.includes(ALL) || (yes && no) ? 'all' : yes ? 'included' : no ? 'excluded' : null;
+}
+
+/** What a link of a filtered asset or application must meet, on the columns of `x` (`linkTestOf`, as the page). */
+function subjectLink(mode: AlertMode | null): LinkTest {
+  const alerts = (number: string) => `(x.alerts AND ${linkCountedSql(number, 'x.cleared_versions', 'x.counted_versions')})`;
+  return (number) => `COALESCE(${number}, '') <> ALL(x.cleared_versions)${
+    mode === 'included' ? ` AND ${alerts(number)}` : mode === 'excluded' ? ` AND NOT ${alerts(number)}` : ''}`;
+}
+
 /** One grid filter model on a column of `x`, or a 400 for a model this list cannot take. */
-function filterClause(column: string, model: any, bind: (value: unknown) => string, applications: AiApplicationsReach, subjects: SubjectFilterIds): string | null {
+function filterClause(
+  column: string, model: any, bind: (value: unknown) => string, applications: AiApplicationsReach, subjects: SubjectFilterIds, link: LinkTest,
+): string | null {
   const expr = `x.${column}`;
   if (SET_COLUMNS[column]) {
     const { values, blank } = setModel(column, model);
@@ -261,14 +293,14 @@ function filterClause(column: string, model: any, bind: (value: unknown) => stri
     // Direct links only, as the page (`rowOnAssetsSql`); an unknown asset matches nothing.
     setModel(column, model);
     const ids = subjects.asset ?? [];
-    return ids.length ? rowOnAssetsSql({ tenant: '$1', ids: bind(ids) }, 'x') : 'false';
+    return ids.length ? rowOnAssetsSql({ tenant: '$1', ids: bind(ids) }, 'x', link) : 'false';
   }
   if (column === 'application') {
     // Declared or hosted on a server's direct link (`rowOnApplicationsSql`), within what the caller
     // reads; an unknown application, or one out of that scope, matches nothing.
     setModel(column, model);
     const ids = applications ? subjects.application ?? [] : [];
-    return ids.length ? rowOnApplicationsSql({ tenant: '$1', ids: bind(ids) }, 'x') : 'false';
+    return ids.length ? rowOnApplicationsSql({ tenant: '$1', ids: bind(ids) }, 'x', link) : 'false';
   }
   if (TEXT_COLUMNS.has(column)) {
     if (model?.filterType !== 'text') throw new BadRequestException(`Unsupported filter on ${column}.`);
@@ -286,7 +318,7 @@ function filterClause(column: string, model: any, bind: (value: unknown) => stri
   if (DATE_COLUMNS.has(column)) {
     if (model?.filterType !== 'date') throw new BadRequestException(`Unsupported filter on ${column}.`);
     if (model.operator && Array.isArray(model.conditions)) {
-      const parts = model.conditions.map((condition: any) => filterClause(column, { filterType: 'date', ...condition }, bind, applications, subjects)).filter(Boolean);
+      const parts = model.conditions.map((condition: any) => filterClause(column, { filterType: 'date', ...condition }, bind, applications, subjects, link)).filter(Boolean);
       return parts.length ? `(${parts.join(model.operator === 'OR' ? ' OR ' : ' AND ')})` : null;
     }
     if (model.type === 'blank') return `${expr} IS NULL`;
@@ -386,8 +418,12 @@ export async function listAiVulnerabilities(
   const where: string[] = [];
   const models = filterModels(query.filters);
   const subjects = await subjectFilterIds(mg, tenantId, models, applications);
+  // On an asset or an application, its own links say what alerts: the rows' setting is not asked again.
+  const mode = alertModeOf(models);
+  const onSubjects = subjects.asset !== undefined || subjects.application !== undefined;
   for (const [column, model] of Object.entries(models)) {
-    const clause = filterClause(column, model, bind, applications, subjects);
+    if (column === 'alerts' && onSubjects && mode) continue;
+    const clause = filterClause(column, model, bind, applications, subjects, subjectLink(mode));
     if (clause) where.push(clause);
   }
   // The page's default, on a list or an aggregate; a read by id or by CVE (the detail) keeps every row.
@@ -433,7 +469,8 @@ export async function listAiVulnerabilities(
               ${EFFECTIVE_SUMMARY} AS summary, ${EFFECTIVE_SEVERITY} AS severity, ${EFFECTIVE_SCORE} AS cvss_score,
               ${SCORE_SOURCE_SQL} AS score_source, ${exploitedSql('c')} AS exploited, c.epss,
               tv.state, tv.note, ('TEC-' || t.item_number) AS technology, t.name AS technology_name, v.label AS version,
-              tv.match_sources, ${vulnerabilityAlertsSql('v', 't')} AS alerts,
+              tv.match_sources, ${rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })} AS alerts,
+              tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
               tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version,
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,

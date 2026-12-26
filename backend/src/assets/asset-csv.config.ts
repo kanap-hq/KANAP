@@ -21,6 +21,7 @@ import { AuditService } from '../audit/audit.service';
 import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService, type OperatingSystemPreview } from '../technologies/operating-system.service';
+import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, operatingSystemNumbersOf, type VersionPrefixes } from '../technologies/installed-version';
 import { hasLevel } from '../common/relations/relations-access';
 import { accentFreeKey, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
@@ -57,6 +58,9 @@ function catalogList(settings: ItOpsSettings, list: string): CatalogOptionLike[]
  * The same object goes from the hook to the save, so a WeakMap holds the text across that.
  */
 const pendingOperatingSystems = new WeakMap<object, string | null>();
+
+/** The exact number of the operating system, held the same way: null for a `-`, which clears it. */
+const pendingInstalledVersions = new WeakMap<object, string | null>();
 
 /** The resolver, built on the import's manager. `labelsOf` needs none of the collaborators. */
 function operatingSystemWriter(context: CsvImportContext): OperatingSystemService {
@@ -497,6 +501,62 @@ async function previewOperatingSystems(rows: ImportRow[], context: CsvImportCont
   }
 }
 
+/** The text of a row's Operating system exact version cell, null when the row gives none. */
+function installedVersionCell(row: ImportRow): string | null {
+  const text = hasCell(row, 'operating_system_installed_version') ? String(row.parsed.operating_system_installed_version ?? '').trim() : '';
+  return text || null;
+}
+
+/**
+ * The exact number of the operating system, at the check as at the load. Row errors: a number too
+ * long, or on a server that has no operating system, neither stored nor in the row. Said, and written:
+ * a new number that reads as one of another version than the system's.
+ */
+async function checkInstalledVersions(rows: ImportRow[], context: CsvImportContext): Promise<void> {
+  const naming = rows.filter((row) => isWritten(row, context) && installedVersionCell(row) !== null);
+  if (naming.length === 0) return;
+  const os = operatingSystemWriter(context);
+  const ids = naming.flatMap((row) => (row.existingEntity?.id ? [String(row.existingEntity.id)] : []));
+  const stored = await os.labelsOf(context.manager, context.tenantId, ids);
+  const numbers = await operatingSystemNumbersOf(context.manager, context.tenantId, ids);
+  const versions = new Map<string, VersionPrefixes | null>();
+  const versionOf = async (label: string, exactVersion: boolean) => {
+    const key = `${exactVersion}|${label.toLowerCase()}`;
+    if (!versions.has(key)) versions.set(key, await os.versionFound(context.manager, context.tenantId, label, { exactVersion }));
+    return versions.get(key) ?? null;
+  };
+  for (const row of naming) {
+    const column = 'operating_system_installed_version';
+    if (installedVersionCell(row)!.length > INSTALLED_VERSION_MAX) {
+      row.errors.push({
+        row: row.rowNumber, column, code: 'CSV_VERSION_TOO_LONG',
+        message: `Version is longer than ${INSTALLED_VERSION_MAX} characters.`, params: { max: INSTALLED_VERSION_MAX },
+      });
+      continue;
+    }
+    const system = importCell(row.raw, 'operating_system');
+    const id = String(row.existingEntity?.id ?? '');
+    const kept = system.kind === 'blank' ? stored.get(id) : undefined;
+    if (system.kind === 'value' || kept) {
+      const number = installedVersionOf(installedVersionCell(row))!;
+      if (number === numbers.get(id)) continue;
+      const label = kept ?? String(row.parsed.operating_system ?? '').trim().replace(/\s+/g, ' ');
+      const version = await versionOf(label, !!kept || !!undoneMatch(context.params.unmatched, 'operating_system', label));
+      if (version && ofAnotherVersion(number, version)) {
+        row.warnings.push({
+          row: row.rowNumber, column, code: 'CSV_EXACT_VERSION_OF_ANOTHER',
+          message: `"${number}" does not look like a number of version ${version.label}. It is saved as written.`, params: { value: number, version: version.label },
+        });
+      }
+      continue;
+    }
+    row.errors.push({
+      row: row.rowNumber, column, code: 'CSV_EXACT_VERSION_WITHOUT_SYSTEM',
+      message: 'The exact version of the operating system needs an operating system.',
+    });
+  }
+}
+
 /**
  * Kad's proposals for the servers' type (D31 of 26.11.9): a value of the file the type catalog does
  * not read (a hosting word, "Cloud") and the type the person named in the conversation. Taken when it
@@ -870,7 +930,7 @@ async function recheckClusterRulesAtWrite(entities: any[], context: CsvImportCon
  *
  * Column order: id, reference (AST-n, export only), name, then AssetWorkspacePage.tsx tab by tab:
  * - Overview: description (notes), properties (kind to end of life), cluster membership, companies served (export only)
- * - Operations: operating system, vulnerabilities
+ * - Operations: operating system and its exact version, vulnerabilities
  * - Network: hostname, domain, aliases, IP addresses
  *
  * Note: fqdn is computed from hostname + domain, so not included in CSV
@@ -897,6 +957,10 @@ const ASSET_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
   cluster: { en: 'Cluster membership', fr: 'Appartenance au cluster', de: 'Cluster-Mitgliedschaft', es: 'Pertenencia al clúster' },
   served_companies: { en: 'Companies served', fr: 'Sociétés servies', de: 'Bediente Unternehmen', es: 'Empresas atendidas' },
   operating_system: { en: 'Operating system', fr: 'Système d’exploitation', de: 'Betriebssystem', es: 'Sistema operativo' },
+  operating_system_installed_version: {
+    en: 'Operating system exact version', fr: 'Version exacte du système d’exploitation',
+    de: 'Genaue Version des Betriebssystems', es: 'Versión exacta del sistema operativo',
+  },
   hostname: { en: 'Hostname', fr: 'Nom d’hôte', de: 'Hostname', es: 'Nombre de host' },
   domain: { en: 'Domain', fr: 'Domaine', de: 'Domäne', es: 'Dominio' },
   aliases: { en: 'Aliases', fr: 'Alias', de: 'Aliase', es: 'Alias' },
@@ -1086,6 +1150,16 @@ export const assetCsvConfig: CsvEntityConfig = {
       label: 'Operating System',
       group: 'Technical',
     },
+    {
+      // The exact number of the operating system (`installed-version.ts`): a `-` clears it.
+      csvColumn: 'operating_system_installed_version',
+      entityProperty: 'operating_system_installed_version',
+      type: CsvFieldType.STRING,
+      required: false,
+      defaultExport: true,
+      label: 'Operating System Exact Version',
+      group: 'Technical',
+    },
     ...vulnerabilityCsvFields('Vulnerabilities'),
 
     // === NETWORK TAB ===
@@ -1248,7 +1322,7 @@ export const assetCsvConfig: CsvEntityConfig = {
         'id', 'name', 'location_reference', 'kind', 'is_cluster', 'status',
         'go_live_date', 'end_of_life_date', 'notes',
         'environment', 'hostname', 'domain', 'admin_zone', 'aliases',
-        'operating_system', 'cluster',
+        'operating_system', 'operating_system_installed_version', 'cluster',
         'ip_1_type', 'ip_1_address', 'ip_1_subnet_cidr',
         'ip_2_type', 'ip_2_address', 'ip_2_subnet_cidr',
         'ip_3_type', 'ip_3_address', 'ip_3_subnet_cidr',
@@ -1268,6 +1342,7 @@ export const assetCsvConfig: CsvEntityConfig = {
     await checkClusterSwitchAndOs(rows, context);
     await checkClusterMemberships(rows, context);
     await previewOperatingSystems(rows, context);
+    await checkInstalledVersions(rows, context);
   },
 
   /**
@@ -1299,6 +1374,7 @@ export const assetCsvConfig: CsvEntityConfig = {
     const labels = ids.length
       ? await operatingSystemWriter(context).labelsOf(context.manager, context.tenantId, ids)
       : new Map<string, string>();
+    const numbers = await operatingSystemNumbersOf(context.manager, context.tenantId, ids);
     const naming = rows.filter((row) => row.existingEntity?.id && clusterCell(row).kind !== 'keep');
     const memberships = naming.length
       ? await clusterMembershipsOf(context.manager, context.tenantId, naming.map((row) => String(row.existingEntity.id)))
@@ -1309,6 +1385,7 @@ export const assetCsvConfig: CsvEntityConfig = {
     };
     for (const row of rows) {
       if (importCell(row.raw, 'operating_system').kind === 'clear' && currentOs(row.existingEntity).trim()) noteCleared(row, 1);
+      if (importCell(row.raw, 'operating_system_installed_version').kind === 'clear' && numbers.has(String(row.existingEntity?.id ?? ''))) noteCleared(row, 1);
     }
     return rows.map((row) => {
       const stored = row.existingEntity;
@@ -1317,6 +1394,7 @@ export const assetCsvConfig: CsvEntityConfig = {
       const hasOs = Object.prototype.hasOwnProperty.call(next, 'operating_system');
       const osRaw = next.operating_system;
       delete next.operating_system;
+      delete next.operating_system_installed_version;
       delete next.cluster;
       try {
         resolveAssetCatalogs(next, settings);
@@ -1328,6 +1406,11 @@ export const assetCsvConfig: CsvEntityConfig = {
       const clusters = memberships.get(String(stored.id ?? '')) ?? [];
       if (!sameClusters(row, clusters, context)) {
         noteChange(row, 'cluster', clusters.map((cluster) => cluster.name).join('; '));
+        same = false;
+      }
+      const number = numbers.get(String(stored.id ?? '')) ?? null;
+      if (hasCell(row, 'operating_system_installed_version') && installedVersionCell(row) !== number) {
+        noteChange(row, 'operating_system_installed_version', number ?? '');
         same = false;
       }
       if (!hasOs) return same;
@@ -1388,6 +1471,10 @@ export const assetCsvConfig: CsvEntityConfig = {
         pendingOperatingSystems.set(entity, text || null);
         delete entity.operating_system;
       }
+      if (Object.prototype.hasOwnProperty.call(entity, 'operating_system_installed_version')) {
+        pendingInstalledVersions.set(entity, installedVersionOf(entity.operating_system_installed_version));
+        delete entity.operating_system_installed_version;
+      }
       // A matched row carries the stored legacy text: the cell is the one the check kept.
       // A name the check found beyond case, or by Kad's proposal, is written as the cluster's own name.
       const cells = clusterCells.get(context);
@@ -1404,20 +1491,31 @@ export const assetCsvConfig: CsvEntityConfig = {
   },
 
   /**
-   * Write the marked link once the asset row has its id (an absent key leaves the link alone), then
-   * the memberships: a cluster's operating system cleared by the file is gone first.
+   * Write the marked link once the asset row has its id (an absent key leaves the link alone), with
+   * its exact number. A cell that repeats the stored number says nothing new: when the row changes
+   * the version, the number follows the rule of the screen (cleared when it is of another version).
+   * Then the memberships: a cluster's operating system cleared by the file is gone first.
    */
   afterCommit: async (entities: any[], context: CsvImportContext) => {
-    const pending = entities.filter((entity) => pendingOperatingSystems.has(entity));
+    const pending = entities.filter((entity) => pendingOperatingSystems.has(entity) || pendingInstalledVersions.has(entity));
     const operatingSystems = pending.length > 0 ? operatingSystemWriter(context) : null;
+    const numbers = await operatingSystemNumbersOf(context.manager, context.tenantId, pending.flatMap((entity) => (entity.id ? [String(entity.id)] : [])));
     for (const entity of pending) {
+      const namesSystem = pendingOperatingSystems.has(entity);
       const label = pendingOperatingSystems.get(entity) ?? null;
+      const cell = pendingInstalledVersions.get(entity);
       pendingOperatingSystems.delete(entity);
+      pendingInstalledVersions.delete(entity);
       if (!entity.id || !operatingSystems) continue;
+      const number = cell === (numbers.get(String(entity.id)) ?? null) ? undefined : cell;
+      if (!namesSystem) {
+        if (number !== undefined) await operatingSystems.setInstalledVersion(context.manager, context.tenantId, entity.id, number, 'import', context.userId, context.audit);
+        continue;
+      }
       // A version match the person undid (named as the check lists it, spaces collapsed): the version is created as written.
       const exactVersion = !!label && undoneMatch(context.params.unmatched, 'operating_system', label.replace(/\s+/g, ' '));
       const resolved = await operatingSystems.resolve(context.manager, context.tenantId, label, { create: true, exactVersion, userId: context.userId, audit: context.audit });
-      await operatingSystems.setOperatingSystem(context.manager, context.tenantId, entity.id, resolved, 'import', context.userId, context.audit);
+      await operatingSystems.setOperatingSystem(context.manager, context.tenantId, entity.id, resolved && { ...resolved, installed_version: number }, 'import', context.userId, context.audit);
     }
     await writeClusterMemberships(entities, context);
   },

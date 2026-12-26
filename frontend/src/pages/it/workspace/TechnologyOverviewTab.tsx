@@ -107,6 +107,11 @@ export type TechnologyDetail = {
   versions: TechnologyVersion[];
   /** Whether the technology raises vulnerability alerts. Versions without their own setting follow it. */
   vulnerability_alerts?: boolean;
+  /**
+   * An operating system whose alerts nobody set, as the IT settings decide: the servers whose exact
+   * version is known are in the alerts, or all of them. Null for any other technology.
+   */
+  system_alerts?: 'when_known' | 'always' | null;
   owners: TechnologyOwner[];
   cyber_criticality?: string | null;
   recovery_wave?: string | null;
@@ -661,9 +666,11 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
   const [removing, setRemoving] = React.useState(false);
   const [alertsBusy, setAlertsBusy] = React.useState(false);
   const alertsBusyRef = React.useRef(false);
-  const technologyAlerts = technology.vulnerability_alerts === true;
+  // An operating system nobody decided on is in the alerts by default, for the servers the settings name.
+  const systemAlerts = technology.system_alerts ?? null;
+  const technologyAlerts = technology.vulnerability_alerts === true || systemAlerts !== null;
   // The answer of the switch lists every version it wrote. Shown until the record is read again.
-  const versionAlertStamp = `${String(technology.vulnerability_alerts)}|${technology.versions.map((version) => `${version.id}:${String(version.vulnerability_alerts)}:${String(version.vulnerability_alerts_effective)}`).join(',')}`;
+  const versionAlertStamp = `${String(technology.vulnerability_alerts)}|${String(systemAlerts)}|${technology.versions.map((version) => `${version.id}:${String(version.vulnerability_alerts)}:${String(version.vulnerability_alerts_effective)}`).join(',')}`;
   const [alertOverrides, setAlertOverrides] = React.useState<Record<string, { vulnerability_alerts: boolean | null; vulnerability_alerts_effective: boolean }>>({});
   React.useEffect(() => { setAlertOverrides({}); }, [versionAlertStamp]);
   const shownVersions = technology.versions.map((version) => {
@@ -825,7 +832,9 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
     </TableRow>
   );
 
-  const includeLabel = t('workspace.technology.versions.includeInAlerts');
+  const includeLabel = t(systemAlerts === 'when_known'
+    ? 'workspace.technology.versions.includeKnownServersInAlerts'
+    : 'workspace.technology.versions.includeInAlerts');
   const technologySwitch = showAlerts ? (
     <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 13, color: 'kanap.text.secondary' }}>
       <AlertSwitch
@@ -946,7 +955,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
                 {showAlerts && (
                   <AlertsCell>
                     <AlertSwitch
-                      checked={version.vulnerability_alerts_effective ?? technologyAlerts}
+                      checked={version.vulnerability_alerts ?? (systemAlerts ? true : version.vulnerability_alerts_effective ?? technologyAlerts)}
                       disabled={!canManage || alertsBusy}
                       label={t('workspace.technology.versions.alertsFor', { label: version.label })}
                       tooltip={servicePackTooltip(technology.cpe_products, technology.versions, version.label, t)}

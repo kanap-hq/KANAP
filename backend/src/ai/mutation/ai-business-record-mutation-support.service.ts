@@ -20,6 +20,7 @@ import { TechnologyCatalogService } from '../../technologies/catalog/technology-
 import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
 import { cveNamePairKey, CveNamesService, type CveNameTechnology } from '../../vulnerabilities/cve-names.service';
 import { publisherOf, sameProduct } from '../../vulnerabilities/cve-product-name';
+import { INSTALLED_VERSION_MAX, ofAnotherVersion } from '../../technologies/installed-version';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { catalogValueRefusal, findCatalogOption, resolveOfferedCatalogCodes, type CatalogRefusalDetail } from '../../it-ops-settings/catalog-resolve';
@@ -86,6 +87,7 @@ import {
   INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE,
   INTERFACE_ROUTE_FIELDS_MESSAGE,
   PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE,
+  exactVersionWarning,
   incidentClosureWarning,
   incidentAccessWarning,
   previewSummaryText,
@@ -346,6 +348,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       cluster: { label: 'Cluster', kind: 'text', nullable: true },
       is_cluster: { label: 'Cluster Asset', kind: 'boolean' },
       operating_system: { label: 'Operating System', kind: 'text', nullable: true },
+      // The exact number installed (10.0.20348.2700), beside the operating system and its version.
+      operating_system_installed_version: { label: 'Operating System Exact Version', kind: 'text', nullable: true, maxLength: INSTALLED_VERSION_MAX },
       // Every asset has a site: required at creation, and an update cannot clear it.
       location_id: { label: 'Location', kind: 'relation', requiredOnCreate: true, relationTarget: 'locations' as RelationTarget, aliases: ['location'] },
       sub_location_id: { label: 'Sub-location', kind: 'relation', nullable: true, relationTarget: 'location_sub_items' as RelationTarget, aliases: ['sub_location'] },
@@ -1961,6 +1965,20 @@ export class AiBusinessRecordMutationSupportService {
     };
   }
 
+  /** What the card says beside the changes: an incident's (`incidentWriteWarnings`), a server's exact number of another version. */
+  private async writeWarnings(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    existing: Record<string, unknown> | null,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | undefined> {
+    const number = entityType === 'assets' ? textOrNull(fields.operating_system_installed_version) : null;
+    if (!number || !this.operatingSystems) return this.incidentWriteWarnings(context, entityType, existing, fields);
+    const system = String(('operating_system' in fields ? fields.operating_system : existing?.operating_system) ?? '');
+    const version = await this.operatingSystems.versionFound(context.manager, context.tenantId, system);
+    return version && ofAnotherVersion(number, version) ? { exact_version: { number, version: version.label } } : undefined;
+  }
+
   async prepareCreatePreview(
     context: AiExecutionContextWithManager,
     input: AiCreateBusinessRecordInput,
@@ -1995,7 +2013,7 @@ export class AiBusinessRecordMutationSupportService {
       ? this.applicationClassificationPreviewState(normalized.fields, null)
       : null;
     const title = this.titleForPendingCreate(entityType, normalized.fields);
-    const warnings = await this.incidentWriteWarnings(context, entityType, null, normalized.fields);
+    const warnings = await this.writeWarnings(context, entityType, null, normalized.fields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, normalized.fields, normalized.displayValues, null)
       : null;
@@ -2297,6 +2315,23 @@ export class AiBusinessRecordMutationSupportService {
     });
   }
 
+  /**
+   * Another operating system or version clears the server's exact number when it is not one of the
+   * new version, as the screen does: the card says it, and the undo puts the number back.
+   */
+  private async withClearedNumber(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    target: ResolvedReference,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (entityType !== 'assets' || !this.operatingSystems || !target.row.operating_system_installed_version) return fields;
+    if (!('operating_system' in fields) || 'operating_system_installed_version' in fields) return fields;
+    const label = String(fields.operating_system ?? '');
+    if (await this.operatingSystems.keepsInstalledVersion(context.manager, context.tenantId, target.id, label)) return fields;
+    return { ...fields, operating_system_installed_version: null };
+  }
+
   private async prepareUpdatePreviewForTarget(
     context: AiExecutionContextWithManager,
     entityType: AiBusinessRecordEntityType,
@@ -2307,7 +2342,7 @@ export class AiBusinessRecordMutationSupportService {
     if (entityType === 'incidents' && isFrozenIncidentStatus(String(target.row.status ?? ''))) {
       throw incidentLocked();
     }
-    const normalized = await this.normalizeFields(context, entityType, rawFields, 'update', target.row);
+    const normalized = await this.normalizeFields(context, entityType, await this.withClearedNumber(context, entityType, target, rawFields), 'update', target.row);
     if (entityType === 'technologies') {
       await this.assertTechnologyUpdateRules(context, target.id, normalized.fields);
     }
@@ -2336,7 +2371,7 @@ export class AiBusinessRecordMutationSupportService {
     const classification = entityType === 'applications'
       ? this.applicationClassificationPreviewState(nextFields, target.row)
       : null;
-    const warnings = await this.incidentWriteWarnings(context, entityType, target.row, nextFields);
+    const warnings = await this.writeWarnings(context, entityType, target.row, nextFields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, nextFields, nextDisplayValues, target.row)
       : null;
@@ -2625,6 +2660,10 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (warnings?.lose_access) {
       changes.access_warning = { label: 'Access', from: null, to: incidentAccessWarning(language), format: 'text' };
+    }
+    const exact = warnings?.exact_version as { number: string; version: string } | undefined;
+    if (exact) {
+      changes.exact_version_warning = { label: 'Operating System Exact Version', from: null, to: exactVersionWarning(language, exact.number, exact.version), format: 'text' };
     }
     // A budget line's linked fields: those the write fills, and those that keep another value.
     const linked = mutation.linked_values && typeof mutation.linked_values === 'object'

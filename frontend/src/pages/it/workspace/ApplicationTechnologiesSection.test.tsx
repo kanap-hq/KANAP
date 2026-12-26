@@ -361,6 +361,26 @@ describe('ApplicationTechnologiesSection', () => {
     expect(screen.getByTestId('location').textContent).toBe('/it/applications/app-1/operations');
   });
 
+  it('shows the exact numbers, declared or on the servers, and changes the declared one', async () => {
+    mocked.patch.mockResolvedValue({ data: { ok: true } } as never);
+    const data = relations();
+    renderSection({
+      ...data,
+      technologies: data.technologies!.map((row) => (row.id === 'tec-3'
+        ? { ...row, versions: ['9.0'], installed_versions: ['9.0.80', '9.0.91'], declarations: [{ link_id: 'lnk-3', technology_version_id: 'v-9', version_label: '9.0', installed_version: '9.0.80' }] }
+        : row.id === 'tec-1' ? { ...row, installed_versions: ['15.0.4430'] } : row)),
+    });
+    const change = await screen.findByRole('button', { name: 'workspace.application.relations.technologyServers.changeVersion(name=Tomcat)' });
+    expect(change.textContent).toBe('9.0 9.0.80');
+    expect(change.closest('td')?.textContent).toBe('9.0 9.0.80 9.0.91');
+    expect(screen.getByText('15.0.4430').closest('td')?.textContent).toBe('2019 15.0.4430');
+    fireEvent.click(change);
+    const field = await screen.findByLabelText('workspace.technology.versionPicker.exact');
+    fireEvent.change(field, { target: { value: '9.0.91' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tec-3/application-links/lnk-3', { installed_version: '9.0.91' }));
+  });
+
   it('records a declaration on a server when no server of the application carries it', async () => {
     mocked.post.mockResolvedValue({ data: { ok: true, changed: true, servers: { added: 1, skipped: 0 } } } as never);
     renderSection(relations({ deployment_servers: servers }));

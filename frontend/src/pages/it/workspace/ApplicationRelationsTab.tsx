@@ -42,6 +42,8 @@ export type TechnologyRow = {
   declared: boolean;
   hosted: boolean;
   versions: string[];
+  /** The exact numbers installed (13.2.9), declared or on its servers, beside the versions. */
+  installed_versions?: string[];
   version_unknown: boolean;
   /**
    * The support of the most pressing version, on the End of support report's rule: `support_end` the
@@ -54,7 +56,7 @@ export type TechnologyRow = {
   support_state?: 'out_of_support' | 'extended_support' | 'supported' | null;
   via: Array<{ asset_id: string; asset_name: string | null; asset_reference?: string | null; host_name: string | null }>;
   /** The application's own links of the technology, one per version declared. */
-  declarations?: Array<{ link_id: string; technology_version_id: string | null; version_label: string | null }>;
+  declarations?: Array<{ link_id: string; technology_version_id: string | null; version_label: string | null; installed_version?: string | null }>;
 };
 /** A server the application is deployed on, in service, with the environments and roles it has there. */
 export type DeploymentServer = {

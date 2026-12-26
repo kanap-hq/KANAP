@@ -82,7 +82,7 @@ export const assetsRegistry: AiEntityFilterRegistry = {
       ai: 'os',
       grid: 'operating_system',
       type: 'set',
-      description: 'Operating system.',
+      description: 'Operating system, its name and its version. Each row also gives os_exact_version, the exact number installed when someone recorded it.',
       dynamic: true,
       discoverable: true,
       sortable: true,

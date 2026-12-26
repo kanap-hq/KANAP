@@ -13,7 +13,7 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from './technologyLinkQueries';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from './TechnologyVersionPicker';
+import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from './TechnologyVersionPicker';
 
 /** One row of `GET /assets/:id/technologies` (doc/api-reference.md, "From the asset's side"). */
 export type AssetTechnologyRow = {
@@ -26,6 +26,8 @@ export type AssetTechnologyRow = {
   family: string | null;
   technology_version_id: string | null;
   version_label: string | null;
+  /** The exact number installed (13.2.9) beside the version (13.2); null when nobody gave it. */
+  installed_version?: string | null;
   via_asset_id: string | null;
   via_asset_name: string | null;
   /** Every asset that carries the line (a host, the members of a cluster), by name: one line per technology and version. */
@@ -97,7 +99,7 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
     await refresh();
   };
 
-  const changeVersion = async (row: AssetTechnologyRow, choice: VersionChoice) => {
+  const changeVersion = async (row: AssetTechnologyRow, choice: VersionChoice | NumberChange) => {
     if (!row.link_id) return;
     setError(null);
     try {
@@ -172,11 +174,14 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           extendedEnd ? t('workspace.asset.technical.extendedSupportEnds', { date: formatSupportDate(extendedEnd, locale) }) : '',
         ].filter(Boolean).join(' / ');
         // The label leads the hint, so a clipped version stays readable on hover.
-        const title = [row.version_label, hint].filter(Boolean).join(' · ')
+        const title = [row.version_label, row.installed_version, hint].filter(Boolean).join(' · ')
           || t('workspace.technology.versionPicker.unknown');
-        const label = row.version_label
-          ? row.version_label
-          : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box>;
+        const label = (
+          <>
+            {row.version_label ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box>}
+            <InstalledNumber value={row.installed_version} />
+          </>
+        );
         const clip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
         const editable = canManage && row.kind === 'installed' && !!row.link_id;
         if (!editable) {
@@ -253,6 +258,8 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
             align="right"
             versions={versions}
             current={versionEdit.row.technology_version_id}
+            installed={versionEdit.row.installed_version}
+            onNumber={(change) => { const row = versionEdit.row; setVersionEdit(null); void changeVersion(row, change); }}
             onPick={(choice) => { const row = versionEdit.row; setVersionEdit(null); void changeVersion(row, choice); }}
             onClose={() => setVersionEdit(null)}
           />
