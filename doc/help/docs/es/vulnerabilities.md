@@ -178,7 +178,7 @@ El correo a los responsables de TI anuncia una vulnerabilidad explotada de cualq
 
 ## Exportación
 
-**Exportar** descarga las vulnerabilidades que cumplen los filtros como archivo CSV o Excel, una fila por fila de la cuadrícula, en su orden, en el idioma de su pantalla. En el archivo Excel, las puntuaciones, el EPSS y las fechas son valores que Excel puede ordenar y filtrar. Su columna **Match** da `Version in range`, `To confirm: the sources disagree`, `Version not comparable`, `Version unknown`, `Ruled out` o `No longer matches`. La columna **Source**, a continuación, da `NVD`, `CVE.org` o `NVD, CVE.org`. Por encima de 10 000 vulnerabilidades, acote primero los filtros.
+**Exportar** descarga las vulnerabilidades que cumplen los filtros como archivo CSV o Excel, una fila por fila de la cuadrícula, en su orden. El separador del archivo CSV y el nombre de la hoja siguen el idioma de su pantalla. Los títulos de las columnas y los valores fijos están en inglés en todos los idiomas. En el archivo Excel, las puntuaciones, el EPSS y las fechas son valores que Excel puede ordenar y filtrar. Su columna **Match** da `Version in range` (**Afectada** en pantalla), `To confirm: the sources disagree` (**Por confirmar: las fuentes discrepan**), `Version not comparable` (**Por confirmar: versión no comparable**), `Version unknown` (**Potencialmente afectada**), `Ruled out` (**Descartada**) o `No longer matches` (**Ya no coincide**). Su columna **State** da `To review` (**Por revisar**), `Handled` (**Tratada**) o `Not affected` (**No afectada**). La columna **Source** da `NVD`, `CVE.org` o `NVD, CVE.org`. Por encima de 10 000 vulnerabilidades, acote primero los filtros.
 
 ## Notificaciones por correo electrónico
 

@@ -178,7 +178,7 @@ The email to the IT owners announces an exploited vulnerability of any severity,
 
 ## Export
 
-**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order, in the language of your screen. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range`, `To confirm: the sources disagree`, `Version not comparable`, `Version unknown`, `Ruled out` or `No longer matches`. The **Source** column, after it, gives `NVD`, `CVE.org` or `NVD, CVE.org`. Above 10,000 vulnerabilities, narrow the filters first.
+**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order. The separator of the CSV file and the name of the sheet follow the language of your screen. The column titles and the fixed values are in English in every language. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range` (**Concerned** on screen), `To confirm: the sources disagree`, `Version not comparable` (**To confirm: version not comparable**), `Version unknown` (**Potentially concerned**), `Ruled out` or `No longer matches`. Its **State** column gives `To review`, `Handled` or `Not affected`. The **Source** column gives `NVD`, `CVE.org` or `NVD, CVE.org`. Above 10,000 vulnerabilities, narrow the filters first.
 
 ## Email notifications
 
