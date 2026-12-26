@@ -10,7 +10,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 |----------|-------------|------------|-----|
 | Home | 1 | 1 | 0 |
 | Budget Management | 7 | 7 | 0 |
-| IT Landscape | 14 | 14 | 0 |
+| IT Landscape | 15 | 15 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
 | Admin & Settings | 22 | 22 | 0 |
@@ -18,7 +18,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
 | Portfolio | 10 | 10 | 0 |
-| **TOTAL** | **74** | **74** | **0** |
+| **TOTAL** | **75** | **75** | **0** |
 
 _Note: Supplemental Fast Track guides are excluded from these route-based counts. All tenant-facing routes have a manual. The classic product (through the 2026-05-10 sweep) is available in en/fr/de/es; the AI Agents section (added 2026-07-05) is also available in en/fr/de/es. The two AI model registry pages (added 2026-08-10) are available in en/fr/de/es._
 
@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-12-26 | `inventory-import.md` (new), `netbox.md`, `it-ops-settings.md`, `ai-settings.md` (en, fr, de, es) | Explain the inventory import: load a file, decide, apply, next imports. The Netbox review moves to that page, the settings keep the matches. |
 | 2026-12-13 | `portfolio-planning.md`, `portfolio-requests.md` (en, fr, de, es) | Explain how to simulate a request, adjust its effort and check the delivery week before conversion. |
 | 2026-12-13 | `portfolio-planning.md` (en, fr, de, es) | Explain how to explore a plan, compare settings, restore removed projects and validate a roadmap, including who can update dates and which dates change. |
 | 2026-12-13 | `portfolio-planning.md`, `portfolio-projects.md`, getting started and indexes (en, fr, de, es) | Document weekly workload exports from the roadmap and retire the former generator. |
@@ -194,7 +195,8 @@ _Note: `/ops/opex`, `/ops/capex` and their line addresses (`/ops/opex/:id`, `/op
 | `/it/connections` | ConnectionsPage + ConnectionWorkspacePage | **DOCUMENTED** | `connections.md` |
 | `/it/connection-map` | ConnectionMapPage | **DOCUMENTED** | `connection-map.md` |
 | `/it/administration-view` | AdministrationViewPage | **DOCUMENTED** | `administration-view.md` |
-| `/it/netbox` | NetboxSyncPage | **DOCUMENTED** | `netbox.md` |
+| `/it/inventory` | InventoryPage | **DOCUMENTED** | `inventory-import.md` |
+| `/it/settings/netbox` | NetboxSyncPage | **DOCUMENTED** | `netbox.md` |
 
 **Applications**
 

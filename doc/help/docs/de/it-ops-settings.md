@@ -21,9 +21,9 @@ Die Seite hat drei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ei
 
 - **Listen** (`/it/settings/lists`) enthält die Dropdown-Werte, die auf dieser Seite beschrieben sind.
 - **Schwachstellen** (`/it/settings/vulnerabilities`) legt fest, welche Betriebssysteme zählen und welche E-Mails hinausgehen. Der Tab erscheint, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) enthält die Synchronisierung mit Ihrem Netbox-Inventar. Siehe [Netbox-Synchronisierung](netbox.md).
+- **Netbox** (`/it/settings/netbox`) zeigt die letzte Synchronisierung und legt fest, welche Rollen, Standorte, Betriebssysteme und Cluster aus Netbox Ihren entsprechen. Prüfen und anwenden können Sie die Objekte im [Inventarimport](inventory-import.md#netbox). Siehe [Netbox-Synchronisierung](netbox.md).
 
-`/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die früheren Adressen `/it/settings?tab=netbox` und `/it/netbox` öffnen den Tab **Netbox**.
+`/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die frühere Adresse `/it/settings?tab=netbox` öffnet den Tab **Netbox**. `/it/netbox` öffnet die Prüfung im **Inventarimport**.
 
 Änderungen werden von selbst gespeichert. Eine einzige Anzeige in der Kopfzeile der Seite zeigt, ob sie gerade gespeichert werden, gespeichert oder nicht gespeichert sind. Wird eine Liste abgelehnt, erscheint der Grund unter dieser Liste, und die Liste kehrt zu ihren gespeicherten Werten zurück.
 

@@ -1,0 +1,165 @@
+# Inventarimport
+
+Der Inventarimport bringt die Software Ihrer Server mit den genauen Versionen in Ihre Datensätze. Ihre Schwachstellen werden dann mit dem verglichen, was wirklich auf jedem Server läuft: Eine auf einem Server bereits behobene Schwachstelle zählt dort nicht mehr.
+
+Sie laden, was ein Inventar gesehen hat. Kadratis erkennt die meiste Software selbst und fragt Sie nach dem Rest. Jede Frage kommt nur einmal: Ihre Antwort gilt auch für die nächsten Importe und die nächsten Versionen.
+
+Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Die einzige Ausnahme ist **Jetzt stilllegen** bei einem Netbox-Objekt.
+
+## Wo Sie ihn finden
+
+- Pfad: **IT-Landschaft > Inventarimport**, in der Gruppe **Infrastruktur**, unter **Assets**
+- Route: `/it/inventory`
+- Berechtigung: `infrastructure:admin`, um die Seite zu sehen und für alles, was sie bietet. Um Software mit einer Ihrer Anwendungen zu verknüpfen, brauchen Sie außerdem `applications:member`.
+
+Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, die Sie nicht sehen können“. Um diese Zeile kümmert sich jemand, der sie sehen kann.
+
+## Die Quellen
+
+- **Datei**: eine CSV- oder Excel-Datei, aus einem beliebigen Inventarwerkzeug exportiert oder von Hand ausgefüllt. Sie nennt die Server und ihre Software.
+- **Netbox**: die Geräte und virtuellen Maschinen eines verbundenen Netbox. Siehe [Netbox](#netbox) weiter unten.
+
+Wenn Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen **Server und Software** und **Netbox**. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Installationen.
+
+## Eine Datei laden
+
+1. Klicken Sie auf **Datei laden**.
+2. Klicken Sie auf **Vorlage herunterladen**, um eine leere Datei mit den richtigen Spaltentiteln zu erhalten, und füllen Sie sie aus.
+3. Legen Sie Ihre Datei im Fenster ab. **Vorabprüfung** liest sie und zeigt, was sie findet, ohne etwas zu laden.
+4. Laden Sie die Datei. Die Listen der Seite füllen sich.
+
+Eine Datei enthält höchstens 20 MB und 200.000 Zeilen. Wenn eine Zeile einen Fehler hat, wird nichts geladen, und das Fenster nennt die Zeile.
+
+### Spalten
+
+Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist Pflicht. Eine Zeile ohne Software fügt nur den Server hinzu.
+
+| Spalte | Was Sie eingeben |
+|--------|---------------|
+| **Server** | Der Name des Servers. |
+| **Server-ID** | Seine Kennung in Ihrem Inventarwerkzeug. An ihr wird der Server von einer Datei zur nächsten erkannt, auch nach einer Umbenennung. |
+| **Vollständiger Name (FQDN)** | Zum Beispiel `srv-app-01.example.com`. An ihm wird der Server erkannt, wenn es keine Kennung gibt. |
+| **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
+| **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. |
+| **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. |
+| **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. |
+| **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. |
+| **Komponente** | `System`, `integriert` oder `Aktualisierung` für einen Teil des Betriebssystems. Lassen Sie die Zelle bei einem Programm leer. |
+
+Die Titel werden auf Englisch, Französisch, Deutsch und Spanisch angenommen. Die Angaben zum Server können in jeder seiner Zeilen stehen.
+
+### Die Datei enthält alle Server
+
+Setzen Sie das Häkchen bei **Die Datei enthält alle Server**, wenn die Datei Ihren gesamten Bestand abdeckt. Server, die darin fehlen, werden dann als fehlend angezeigt. Lassen Sie das Feld bei einer unvollständigen Datei leer: Die Server, die sie nicht nennt, bleiben unverändert.
+
+In beiden Fällen nennen die Zeilen eines Servers seine gesamte Software. Was eine neue Datei für diesen Server nicht mehr nennt, erscheint unter **Abweichungen**.
+
+## Die Listen
+
+### Zu entscheiden
+
+**Zu entscheiden** enthält alles, wobei Kadratis nicht sicher ist. Zuerst kommen die Server, dann die Software, die mit den meisten Schwachstellen zuerst. Jede Zeile zeigt, was die Quelle gesehen hat, einen Vorschlag und den Grund der Frage, zum Beispiel „Gleicher Name, anderer Hersteller.“ oder „Kein Datensatz mit diesem Namen.“
+
+Klicken Sie auf den Namen einer Zeile, um ihre Server, ihre Versionen und die bisherigen Entscheidungen zu sehen.
+
+### Bereit
+
+**Bereit** enthält, was das nächste **Anwenden** schreibt: was Kadratis sicher erkannt hat und was Sie angenommen haben. Sie können alles noch ändern.
+
+### Warten auf einen Server
+
+Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadratis auf Servern erkannt hat, über die Sie noch nicht entschieden haben. **Anwenden** schreibt für sie nichts und zählt sie nicht mit. Ein Link führt zu den Servern, über die zu entscheiden ist.
+
+### Aussortiert
+
+**Aussortiert** enthält, was nicht geschrieben wird, gruppiert nach Grund. Klicken Sie auf eine Gruppe, um sie zu öffnen. Kadratis sortiert von selbst aus: Komponenten des Systems, mitgelieferte Anwendungen, Updates, Bibliotheken, die üblichen Pakete der Linux-Distributionen und Arbeitsplatzrechner.
+
+### Abweichungen
+
+**Abweichungen** erscheint, wenn das Inventar und Ihre Datensätze nicht übereinstimmen. **Anwenden** ändert daran nichts. Öffnen Sie den Server oder die Technologie aus der Zeile und berichtigen Sie den Datensatz, wenn das Inventar recht hat.
+
+| Abweichung | Was es bedeutet |
+|------------|---------------|
+| **Andere Version** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung nennt eine andere Version. |
+| **Anderes Betriebssystem** | Der Datensatz des Servers nennt ein anderes Betriebssystem. |
+| **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software nicht mehr auf dem Server. Das Datum zeigt, seit wann. |
+| **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
+| **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
+| **Server nicht mehr gelesen** | Eine Datei, die alle Server enthält, nennt diesen nicht mehr. |
+| **Keine Bereitstellung für diesen Server** | Die Software ist eine Ihrer Anwendungen und hat keine Bereitstellung in der Umgebung des Servers. |
+| **Mehrere Bereitstellungen möglich** | Die Anwendung hat mehrere Bereitstellungen in dieser Umgebung. Wählen Sie eine in der Anwendung aus. |
+
+## Entscheiden
+
+| Aktion | Taste | Was sie bewirkt |
+|---------|-----|--------------|
+| **Annehmen** | `A` | Übernimmt den angezeigten Vorschlag. |
+| **Etwas anderes wählen** | `C` | Öffnet die anderen Vorschläge und eine Suche in Ihren Technologien, Ihren Anwendungen, dem Katalog und den Namen auf CVE.org. Sie können auch eine neue Technologie anlegen. |
+| **Aussortieren** | `E` | Lässt die Zeile weg, jetzt und bei den nächsten Importen. |
+| **Rückgängig** | `Z` | Nimmt die letzte Entscheidung zurück, dann die davor. |
+| **Aufheben** | | Hebt eine Entscheidung unter **Bereit** oder **Aussortiert** auf. Die Zeile kehrt zu dem zurück, was Kadratis gefunden hatte. Bei einer Zeile, die Kadratis selbst aussortiert hat, wählen Sie, worum es sich handelt. |
+
+Mit den Pfeiltasten nach oben und unten gehen Sie von Zeile zu Zeile. Wählen Sie mehrere Zeilen aus, um sie zusammen anzunehmen, auszusortieren oder mit einer Technologie zu verknüpfen.
+
+Ihre Entscheidungen werden sofort gespeichert. Sie können die Seite verlassen und später zurückkommen. **Rückgängig** funktioniert, bis Sie anwenden, eine Datei laden oder die Seite verlassen. Danach verwenden Sie **Aufheben**.
+
+### Server
+
+Kadratis sucht jeden Server unter Ihren Assets nach der Seriennummer, dann nach dem vollständigen Namen, dann nach dem Namen. Findet es einen ohne Widerspruch, ist der Server bereit. Bei einem Zweifel, etwa einer anderen Seriennummer oder einem Datensatz außer Betrieb, fragt es Sie.
+
+Ein Server wird nur angelegt, wenn Sie es verlangen. Nehmen Sie einen Server ohne Datensatz an und geben Sie dann seinen Typ, seine Umgebung und seinen Standort an. Wenn Sie mehrere annehmen, gilt die Antwort für alle.
+
+### Arbeitsplatzrechner
+
+Arbeitsplatzrechner werden nicht importiert. Gelesen werden nur die, die bereits einen Datensatz in Ihren Assets haben. Die anderen stehen unter **Aussortiert**, in der Gruppe **Arbeitsplatzrechner**.
+
+## Die Spalte Schwachstellen
+
+Die Spalte **Schwachstellen** hilft Ihnen, mit dem Wichtigsten anzufangen. Sie zählt die für das Produkt veröffentlichten Schwachstellen, unabhängig von der Version, und zeigt, wie viele bekanntermaßen ausgenutzt werden. Nach dem **Anwenden** vergleicht die Seite [Schwachstellen](vulnerabilities.md) die genaue Version jedes Servers und behält die, die ihn betreffen.
+
+- **Zu bestätigen**: Die Software ist ein Paket einer Linux-Distribution. Die Distribution ergänzt Korrekturen in ihren Paketen, ohne die Nummer des Herstellers zu ändern. Die Version allein klärt die Frage daher nicht.
+- **Nicht gezählt**: Es gibt noch kein Produkt, für das sie gezählt werden können.
+
+Die Spalte erscheint, wenn Ihr Arbeitsbereich die CVE.org-Liste verfolgt.
+
+Was ein Inventar zum ersten Mal bringt, löst keine E-Mail aus. Eine später veröffentlichte Schwachstelle wird wie gewohnt gemeldet.
+
+## Anwenden
+
+1. Klicken Sie auf **Anwenden**. Das Fenster **Was sich ändert** listet die Server, Technologien, Versionen und Verknüpfungen auf, die geschrieben werden, mit ihren Namen. Noch ist nichts geschrieben.
+2. Klicken Sie im Fenster auf **Anwenden**, um sie zu schreiben.
+3. Der **Importbericht** zeigt, was geschrieben wurde.
+
+Wenn sich das Inventar während des Lesens geändert hat, wird nichts geschrieben: Das Fenster zeigt die neue Liste, und Sie bestätigen erneut.
+
+Was noch auf eine Entscheidung wartet, bleibt für das nächste Mal. Sie können so oft anwenden, wie Sie möchten.
+
+### Abgelehnte Zeilen
+
+Ein Datensatz kann eine Änderung ablehnen, zum Beispiel weil sein Standort gelöscht wurde oder sein Name bereits vergeben ist. Der Rest wird trotzdem geschrieben. Der Bericht nennt jede abgelehnte Zeile mit dem Grund, und die Zeile kehrt zu **Zu entscheiden** zurück. Ein abgelehntes Betriebssystem wird beim nächsten **Anwenden** erneut versucht.
+
+### Berichte
+
+**Berichte** bewahrt den Verlauf der geladenen Dateien und der angewendeten Änderungen auf, mit Datum und Person.
+
+## Der nächste Import
+
+Laden Sie eine neue Datei, wann immer Sie aktuelle Versionen möchten. Nur das Neue verlangt Ihre Aufmerksamkeit.
+
+- **Aktualisierte Software**: Sie wechselt zu **Bereit**, und **Anwenden** schreibt die neue Version auf den Server.
+- **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. Sie entscheiden, ob Sie sie entfernen.
+- **Von einer Person erfasste Verknüpfungen**: Ein Import ändert sie nie. Weicht die Version ab, erscheint sie unter **Abweichungen**.
+- **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück.
+- **Was Sie aussortiert haben**: Es bleibt aussortiert.
+
+## Netbox
+
+Die Ansicht **Netbox** enthält die Geräte und virtuellen Maschinen Ihres Netbox. Sie funktioniert genauso, mit einigen Unterschieden:
+
+- **Verknüpft** ersetzt **Abweichungen**: Die Liste zeigt die Objekte, die bereits mit einem Asset verbunden sind.
+- **Netbox neu lesen** aktualisiert die Listen. **Zuordnungen** öffnet die Einstellungen, die festlegen, welche Rollen und Standorte importiert werden.
+- Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Wenn Sie den Tab schließen, gehen sie verloren.
+- **Jetzt stilllegen** setzt ein Asset, das nicht mehr in Netbox ist, auf „Außer Betrieb“. Sie werden um eine Bestätigung gebeten, dann wird sofort geschrieben, ohne auf **Anwenden** zu warten.
+- Wenn die automatische Synchronisierung eingeschaltet ist, wendet der stündliche Lauf an, was keine Frage aufwirft. Was eine Entscheidung braucht, wartet hier auf Sie.
+
+Die Abgleichsregeln und die Felder, die Netbox ausfüllt, stehen unter [Netbox-Synchronisierung](netbox.md).

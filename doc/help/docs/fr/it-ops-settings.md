@@ -21,9 +21,9 @@ La page compte trois onglets. Chacun a sa propre adresse : un lien ou un favori 
 
 - **Listes** (`/it/settings/lists`) contient les valeurs des listes déroulantes décrites sur cette page.
 - **Vulnérabilités** (`/it/settings/vulnerabilities`) dit quels systèmes d'exploitation comptent et quels e-mails partent. Il s'affiche quand les vulnérabilités sont suivies. Voir [Vulnérabilités](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) contient la synchronisation avec votre inventaire Netbox. Voir [Synchronisation Netbox](netbox.md).
+- **Netbox** (`/it/settings/netbox`) montre la dernière synchronisation et dit quels rôles, sites, systèmes d'exploitation et clusters Netbox correspondent aux vôtres. Vous vérifiez et appliquez les objets dans [Import de l'inventaire](inventory-import.md#netbox). Voir [Synchronisation Netbox](netbox.md).
 
-`/it/settings` ouvre le premier onglet que vous pouvez voir. Les anciennes adresses `/it/settings?tab=netbox` et `/it/netbox` ouvrent l'onglet **Netbox**.
+`/it/settings` ouvre le premier onglet que vous pouvez voir. L'ancienne adresse `/it/settings?tab=netbox` ouvre l'onglet **Netbox**. `/it/netbox` ouvre la vérification, dans **Import de l'inventaire**.
 
 Les modifications s'enregistrent d'elles-mêmes. Un seul indicateur, dans l'en-tête de la page, dit si elles sont en cours d'enregistrement, enregistrées ou non enregistrées. Quand une liste est refusée, la raison s'affiche sous cette liste et la liste revient à ses valeurs enregistrées.
 

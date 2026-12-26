@@ -198,6 +198,10 @@ external-feeds.md	backend/src/installation/feeds-installation-status.ts
 external-feeds.md	backend/src/vulnerabilities/nvd-key-test.ts
 scheduled-tasks.md	frontend/src/pages/admin/ScheduledTasksPage.tsx
 netbox.md	frontend/src/pages/it/NetboxSyncPage.tsx
+netbox.md	frontend/src/pages/it/netbox/**/*.tsx
+inventory-import.md	frontend/src/pages/it/InventoryPage.tsx
+inventory-import.md	frontend/src/pages/it/inventory/**/*.tsx
+inventory-import.md	backend/src/inventory/**/*.ts
 netbox.md	frontend/src/components/admin/NetboxIntegrationCard.tsx
 netbox.md	frontend/src/pages/workspace/tiles/NetboxSyncTile.tsx
 netbox.md	backend/src/netbox/**/*.ts

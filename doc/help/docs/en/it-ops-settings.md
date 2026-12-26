@@ -21,9 +21,9 @@ The page has three tabs, each with its own address, so a link or a bookmark open
 
 - **Lists** (`/it/settings/lists`) holds the dropdown values described on this page.
 - **Vulnerabilities** (`/it/settings/vulnerabilities`) says which operating systems count and which emails go out. It shows when vulnerabilities are followed. See [Vulnerabilities](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) holds the synchronisation with your Netbox inventory. See [Netbox synchronisation](netbox.md).
+- **Netbox** (`/it/settings/netbox`) shows the last synchronisation and says which Netbox roles, sites, operating systems and clusters match yours. You review and apply the objects on [Inventory import](inventory-import.md#netbox). See [Netbox synchronisation](netbox.md).
 
-`/it/settings` opens the first tab you may see. The former addresses `/it/settings?tab=netbox` and `/it/netbox` open the **Netbox** tab.
+`/it/settings` opens the first tab you may see. The former address `/it/settings?tab=netbox` opens the **Netbox** tab. `/it/netbox` opens the review, on **Inventory import**.
 
 Changes save on their own. One indicator in the page header says whether they are saving, saved or not saved. When a list is refused, the reason shows under that list and the list goes back to its saved values.
 
