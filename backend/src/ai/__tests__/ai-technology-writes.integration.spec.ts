@@ -888,6 +888,16 @@ async function testVersionMoveKeepsNotesAndProvenance(harness: Harness) {
       'A move to a catalog version cannot be undone.',
     );
   });
+
+  // Two notes of one server too long together: said before any card.
+  await withSeededTransaction(harness, async (runner, seed) => {
+    await seedTypedOsVersion(runner, seed);
+    await runner.query(`UPDATE asset_technologies SET notes = repeat(technology_version_id::text, 40) WHERE tenant_id = $1 AND asset_id = $2`, [seed.tenantId, seed.servers.web]);
+    await expectRejects(
+      () => executeToolPreview(harness, context(seed, runner, 'move-long-notes'), 'update_technology_links', MOVE_LINUX),
+      /are longer than 2000 characters together/,
+    );
+  });
 }
 
 async function testVersionMoveLeavesHiddenApplications(harness: Harness) {

@@ -153,6 +153,12 @@ function notesOf(value: unknown): string | null {
   return text || null;
 }
 
+/** The notes of two links that become one: the kept link's, then the moved one's, the same text once. */
+function mergedNotes(kept: string | null, moved: string | null): string | null {
+  const texts = [kept, moved].map((text) => text?.trim()).filter((text): text is string => !!text);
+  return Array.from(new Set(texts)).join('\n') || null;
+}
+
 function uuidOrThrow(value: unknown, message: string): string {
   const id = String(value ?? '').trim().toLowerCase();
   if (!UUID_RE.test(id)) throw new BadRequestException(message);
@@ -880,8 +886,9 @@ export class TechnologyLinksService {
   /**
    * Moves the links of one typed version to its catalog version. Each link keeps its provenance, so
    * an import or NetBox goes on managing it. A server or an application already linked to the catalog
-   * version keeps that link, which takes the notes it lacks and the operating system mark. Each link
-   * is audited with both labels (the record history names them), and the technology is matched again.
+   * version keeps that link, which then holds both notes and takes the operating system mark. Each
+   * link is audited as moved, with both labels (the record history names them), and the technology is
+   * matched again.
    */
   async moveToVersion(idOrRef: string, body: { from_version_id?: unknown; to_version_id?: unknown }, opts: LinkOpts, applications: ApplicationsReach) {
     const { manager: mg, tenantId } = opts;
@@ -889,10 +896,52 @@ export class TechnologyLinksService {
     const move = (await this.pendingVersionMoves(mg, tenantId, tech.id, applications))
       .find((item) => item.from.id === body?.from_version_id && item.to.id === body?.to_version_id);
     if (!move) throw new ConflictException('This move no longer applies. Reload the page.');
+    await this.assertMergedNotesFit(tech.id, move, opts, applications);
     const servers = await this.moveSide('asset', tech.id, move, opts, null);
     const declared = applications ? await this.moveSide('application', tech.id, move, opts, applications) : 0;
     if (servers + declared > 0) await this.linksChanged(mg, tenantId, tech.id);
     return { ok: true, servers, applications: declared };
+  }
+
+  /**
+   * A server or an application linked to both versions keeps one link with both notes: a move whose
+   * two notes are too long together for the field is refused, naming where, before anything is
+   * written. Declarations out of the caller's applications reach do not move and are not read.
+   */
+  async assertMergedNotesFit(
+    technologyId: string,
+    move: { from: { id: string }; to: { id: string } },
+    opts: LinkOpts,
+    applications: ApplicationsReach,
+  ) {
+    const { manager: mg, tenantId } = opts;
+    const long: string[] = [];
+    for (const [side, subjects] of [['asset', 'assets'], ['application', 'applications']] as const) {
+      if (side === 'application' && !applications) continue;
+      const rows: Array<{ subject_id: string; name: string; notes: string; target_notes: string }> = await mg.query(
+        `SELECT s.${side}_id::text AS subject_id, x.name, s.notes, t.notes AS target_notes
+           FROM ${side}_technologies s
+           JOIN ${side}_technologies t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
+            AND t.technology_id = s.technology_id AND t.technology_version_id = $4
+           JOIN ${subjects} x ON x.tenant_id = s.tenant_id AND x.id = s.${side}_id
+          WHERE s.tenant_id = $1 AND s.technology_id = $2 AND s.technology_version_id = $3
+            AND s.notes IS NOT NULL AND t.notes IS NOT NULL
+          ORDER BY x.name`,
+        [tenantId, technologyId, move.from.id, move.to.id],
+      );
+      const visible = side === 'application' && applications
+        ? await this.visibleApplicationIds(mg, tenantId, rows.map((row) => row.subject_id), applications.scope)
+        : null;
+      for (const row of rows) {
+        if (visible && !visible.has(row.subject_id)) continue;
+        if (mergedNotes(row.target_notes, row.notes)!.length > NOTES_MAX) long.push(row.name);
+      }
+    }
+    if (long.length > 0) {
+      throw new BadRequestException(
+        `The two notes of ${long.join(', ')} are longer than ${NOTES_MAX} characters together. Shorten one of them, then move.`,
+      );
+    }
   }
 
   private async pendingVersionMoves(mg: EntityManager, tenantId: string, technologyId: string, applications: ApplicationsReach) {
@@ -977,22 +1026,22 @@ export class TechnologyLinksService {
       id, [`${side}_id`]: row.subject_id, technology_version_id: version.id, version_label: version.label, notes, source,
       ...(os ? { is_operating_system: mark } : {}),
     });
-    const log = (action: 'update' | 'delete', before: unknown, after: unknown) => this.audit.log(this.auditEntry(
-      { table, recordId: technologyId, action, before, after, userId: opts.userId ?? null }, opts,
+    const log = (before: unknown, after: unknown) => this.audit.log(this.auditEntry(
+      { table, recordId: technologyId, action: 'update', before, after, userId: opts.userId ?? null }, opts,
     ), { manager: mg });
-    for (const row of moved) {
-      await log('update', snapshot(row.id, row, move.from, row.notes, row.source, row.os), snapshot(row.id, row, move.to, row.notes, row.source, row.os));
+    // A link merged into the one on the catalog version is said as moved too: nothing was removed.
+    for (const row of [...moved, ...merged]) {
+      await log(snapshot(row.id, row, move.from, row.notes, row.source, row.os), snapshot(row.id, row, move.to, row.notes, row.source, row.os));
     }
     for (const row of merged) {
-      await log('delete', snapshot(row.id, row, move.from, row.notes, row.source, row.os), null);
-      const notes = row.target_notes ?? row.notes;
+      const notes = mergedNotes(row.target_notes, row.notes);
       const mark = row.target_os === true || row.os;
       if (notes === row.target_notes && mark === (row.target_os === true)) continue;
       await mg.query(
         `UPDATE ${table} SET notes = $3${os ? ', is_operating_system = $4' : ''}, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
         os ? [tenantId, row.target_id, notes, mark] : [tenantId, row.target_id, notes],
       );
-      await log('update',
+      await log(
         snapshot(row.target_id!, row, move.to, row.target_notes, row.target_source, row.target_os === true),
         snapshot(row.target_id!, row, move.to, notes, row.target_source, mark));
     }
