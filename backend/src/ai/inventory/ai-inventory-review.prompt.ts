@@ -23,6 +23,12 @@ export const ASIDE_KINDS = {
   bundled_part: 'a technical part that another product installs with itself and that has no use alone',
 } as const;
 type AsideKind = keyof typeof ASIDE_KINDS;
+const wordsOf = (name: string): string[] => name.toLowerCase().replace(/\((?:r|tm|c)\)|[®™©]/g, ' ').match(/[\p{L}\p{N}+#]+/gu) ?? [];
+/** Its whole name is in the one of a known product, whoever publishes it: it is that product or its namesake, never a component. */
+const namesAProduct = (name: string, candidate: string): boolean => {
+  const words = wordsOf(name);
+  return words.length > 0 && words.every((word) => wordsOf(candidate).includes(word));
+};
 /** With a product of the same publisher among the candidates, the name may only be an edition of it: these kinds say what it is beyond doubt. */
 const CERTAIN_KINDS: readonly AsideKind[] = ['driver', 'update', 'language_pack', 'library'];
 
@@ -153,9 +159,10 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   if (said === PERSON) return ASK_PERSON;
   if (said === ASIDE) {
     if (!item.choices.includes(SET_ASIDE)) return ASK_PERSON;
+    if (item.candidates.some((candidate) => namesAProduct(item.name, candidate.name))) return ASK_PERSON;
     const known = 'versions' in item ? item.candidates.filter(({ same_publisher }) => same_publisher === true) : [];
     const as = (kind ?? '').trim() as AsideKind;
-    const certain = known.length > 0 ? CERTAIN_KINDS.includes(as) && !known.some(({ exact_name }) => exact_name) : Object.keys(ASIDE_KINDS).includes(as);
+    const certain = known.length > 0 ? CERTAIN_KINDS.includes(as) : Object.keys(ASIDE_KINDS).includes(as);
     return certain ? SET_ASIDE : ASK_PERSON;
   }
   const candidate = item.candidates[Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1];

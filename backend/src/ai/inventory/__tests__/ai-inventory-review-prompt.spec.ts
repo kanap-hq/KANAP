@@ -49,6 +49,8 @@ function testWhatIsSetAside() {
   // It could be an edition of the product of the same publisher.
   for (const kind of ['plugin', 'installer', 'bundled_part', 'other', undefined]) assert.equal(softwareAnswer('Fabrikam Database 2008R2Plus SSL', product, 'aside', kind), ASK_PERSON, kind);
   assert.equal(softwareAnswer('Fabrikam Database', [{ name: 'Fabrikam Database', exact_name: true }], 'aside', 'library'), ASK_PERSON);
+  // The very name of a product, whoever publishes it: Java, bought since.
+  assert.equal(softwareAnswer('Java(TM)', [{ name: 'Fabrikam Java', same_publisher: false }], 'aside', 'library'), ASK_PERSON);
   assert.equal(softwareAnswer('Fabrikam Shim', [{ name: 'Shim', same_publisher: false }], 'aside', 'bundled_part'), SET_ASIDE);
   // No candidate is no reason: a component is named.
   assert.equal(softwareAnswer('Fabrikam Shim', [], 'aside'), ASK_PERSON);
