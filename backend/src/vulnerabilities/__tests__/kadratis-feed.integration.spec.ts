@@ -814,17 +814,37 @@ async function testHandledWithoutNumbers() {
   });
 }
 
-/** A row handled before the numbers were kept does not come back by the update itself. */
+/**
+ * A row handled before its numbers were kept: the first matching after the update brings back the one a
+ * server joined since the decision, with its number. The links the person had seen bring nothing back,
+ * a number typed on them included, nor does a server without a number.
+ */
 async function testHandledBeforeTheUpdate() {
   await inRolledBackTransaction(async (runner) => {
     await nvd(runner, NEW, '13.2.9');
-    const s = await seed(runner, 'mail-legacy', '13.2');
-    await setNumber(runner, s.tenantId, '13.2.1');
-    await matcher.matchTenant(runner.manager, s.tenantId);
-    await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', state_changed_at = now() - interval '9 days', concerned_versions = NULL, newly_concerned_at = '-infinity' WHERE tenant_id = $1`, [s.tenantId]);
-    assert.deepEqual(await run(runner, s.tenantId, null), []);
-    const [row] = await runner.query(`SELECT state, concerned_versions FROM technology_vulnerabilities WHERE tenant_id = $1`, [s.tenantId]);
-    assert.deepEqual(row, { state: 'handled', concerned_versions: ['13.2.1'] });
+    for (const [name, late, expected] of [
+      ['mail-legacy', undefined, ['handled', ['13.2.1'], [], []]],
+      ['mail-legacy-unnumbered', null, ['handled', ['', '13.2.1'], [], []]],
+      ['mail-legacy-late', '13.2.3', ['to_review', ['13.2.1', '13.2.3'], ['13.2.3'], [`${NEW}: 13.2.3`]]],
+      // A server on a number with the fix is no risk.
+      ['mail-legacy-fixed', '13.2.9', ['handled', ['13.2.1'], [], []]],
+    ] as Array<[string, string | null | undefined, unknown[]]>) {
+      const s = await seed(runner, name, '13.2');
+      await matcher.matchTenant(runner.manager, s.tenantId);
+      await runner.query(`UPDATE asset_technologies SET created_at = now() - interval '30 days' WHERE tenant_id = $1`, [s.tenantId]);
+      await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', state_changed_at = now() - interval '9 days', concerned_versions = NULL, newly_concerned_at = '-infinity' WHERE tenant_id = $1`, [s.tenantId]);
+      await setNumber(runner, s.tenantId, '13.2.1');
+      if (late !== undefined) {
+        const asset2 = await asset(runner, s.tenantId, 'SRV late');
+        await installed(runner, s.tenantId, asset2, s.tech, s.v);
+        await runner.query(`UPDATE asset_technologies SET installed_version = $3 WHERE tenant_id = $1 AND asset_id = $2`, [s.tenantId, asset2, late]);
+      }
+      const mails = await run(runner, s.tenantId, null);
+      const [row] = await runner.query(`SELECT state, concerned_versions, newly_concerned_versions FROM technology_vulnerabilities WHERE tenant_id = $1`, [s.tenantId]);
+      assert.deepEqual([row.state, row.concerned_versions, row.newly_concerned_versions, mails], expected, name);
+      // Once: the matching that follows finds nothing new.
+      assert.deepEqual(await run(runner, s.tenantId, null), [], name);
+    }
   });
 }
 
