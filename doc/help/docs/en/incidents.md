@@ -122,7 +122,7 @@ The panel stays visible on every tab and saves as you edit.
 
 - **Started**: when the incident actually began
 - **Detected**: when it was noticed (required)
-- **Resolved**: filled in automatically when you set the status to Resolved, and editable while the incident is open, so you can correct it to the real restoration time
+- **Resolved**: filled in automatically when you set the status to Resolved, and editable while the incident is open, so you can correct it to the real restoration time. It cannot come before the detection
 - **Closed**: read-only, stamped when the incident is closed
 
 **People**: **Reporter** (who logged it) and **Owner** (who handles it).

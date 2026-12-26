@@ -86,6 +86,17 @@ async function run() {
     await importCsv(runner, tenantId, HEAD, 'srv;Ubuntu 26.04;26.04.1');
     assert.equal(await stored(runner, tenantId), 'Ubuntu 26.04 LTS|26.04.1');
 
+    // A number of another version is said, and written. One the server holds is not said again.
+    const said = async (row: string) => (await importCsv(runner, tenantId, HEAD, row)).warnings
+      .filter((warning) => warning.code === 'CSV_EXACT_VERSION_OF_ANOTHER').map((warning) => [warning.column, warning.params]);
+    const other = [['operating_system_installed_version', { value: '24.04.9', version: '26.04 LTS' }]];
+    assert.deepEqual(await said('srv;;24.04.9'), other);
+    assert.equal(await stored(runner, tenantId), 'Ubuntu 26.04 LTS|24.04.9');
+    assert.deepEqual(await said('srv;Ubuntu 26.04;24.04.9'), []);
+    assert.deepEqual(await said('srv;Ubuntu 22.04;22.04.1'), []);
+    assert.deepEqual(await said('srv;Ubuntu 26.04;24.04.9'), other);
+    assert.deepEqual(await said('srv;;26.04.1'), []);
+
     const codes = (result: CsvImportResult) => result.errors.map((error) => [error.column, error.code]);
     const column = 'operating_system_installed_version';
     assert.deepEqual(codes(await importCsv(runner, tenantId, HEAD, `srv;;${'1'.repeat(101)}`)), [[column, 'CSV_VERSION_TOO_LONG']]);

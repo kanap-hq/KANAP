@@ -277,6 +277,23 @@ async function testTypedVersionIsAttached() {
   });
 }
 
+/** A version there before the catalog named its builds receives them, once; the tenant's own stay. */
+async function testBuildPrefixesFilled() {
+  await inRolledBackTransaction(async (runner) => {
+    const { catalog, sync } = syncService();
+    const tenantId = await seedTenant(runner, 'cat-sync-builds');
+    const { technology } = await catalog.adopt('windows-server', { manager: runner.manager, tenantId });
+    await runner.query(`UPDATE technology_versions SET build_prefixes = CASE label WHEN '2022' THEN '{10.0.99999}'::text[] ELSE '{}' END WHERE technology_id = $1`, [technology.id]);
+    const products = new Map([['windows-server', catalog.shippedProduct('windows-server')!]]);
+    const first = await sync.syncTenant(runner.manager, tenantId, products);
+    const stored = Object.fromEntries((await runner.query(`SELECT label, build_prefixes FROM technology_versions WHERE technology_id = $1`, [technology.id]))
+      .map((row: { label: string; build_prefixes: string[] }) => [row.label, row.build_prefixes]));
+    assert.deepEqual([stored['2019'], stored['2012 R2'], stored['2022']], [['10.0.17763'], ['6.3'], ['10.0.99999']]);
+    assert.equal(first.versions_updated, Object.keys(stored).length - 1);
+    assert.equal((await sync.syncTenant(runner.manager, tenantId, products)).versions_updated, 0);
+  });
+}
+
 /** C4 review, finding 9: a SQL Server release added by the living catalog brings its CPE product. */
 async function testReleaseProduct() {
   await inRolledBackTransaction(async (runner) => {
@@ -1375,6 +1392,7 @@ async function main() {
       ['empty cpe_version completed', testEmptyCpeVersion],
       ['withdrawn and contradicting dates', testWithdrawnAndContradictingDates],
       ['version typed before the catalog had it', testTypedVersionIsAttached],
+      ['build prefixes filled on versions already there', testBuildPrefixesFilled],
       ['a SQL Server release brings its CPE product', testReleaseProduct],
       ['empty description filled once', testDescriptionFilled],
       ['shipped identifier withdrawn and matched again', testShippedIdentifierWithdrawn],

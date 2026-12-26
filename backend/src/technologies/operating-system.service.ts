@@ -8,7 +8,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { resolveHostingType } from './hosting-type';
 import { TechnologyCatalogService, type CatalogProduct, type CatalogVersion } from './catalog/technology-catalog.service';
 import { TechnologyCpeEvents } from './technology-cpe-events';
-import { installedVersionFits, installedVersionKept, installedVersionNeedsSystem, installedVersionOf, type VersionPrefixes } from './installed-version';
+import { installedVersionFollows, installedVersionKept, installedVersionNeedsSystem, installedVersionOf, type VersionPrefixes } from './installed-version';
 import {
   operatingSystemLabel,
   shippedOperatingSystemCode,
@@ -232,6 +232,15 @@ export class OperatingSystemService {
     label: string | null | undefined,
     opts: { exactVersion?: boolean } = {},
   ): Promise<OperatingSystemPreview | null> {
+    return (await this.find(mg, tenantId, label, opts))?.preview ?? null;
+  }
+
+  /** The version the label finds, as an exact number is compared with it (`ofAnotherVersion`); null when it names none. */
+  async versionFound(mg: EntityManager, tenantId: string, label: string, opts: { exactVersion?: boolean } = {}): Promise<VersionPrefixes | null> {
+    return (await this.find(mg, tenantId, label, opts))?.version ?? null;
+  }
+
+  private async find(mg: EntityManager, tenantId: string, label: string | null | undefined, opts: { exactVersion?: boolean }): Promise<Found | null> {
     const text = String(label ?? '').trim().replace(/\s+/g, ' ');
     if (!text) return null;
     const prefix = !opts.exactVersion;
@@ -249,7 +258,7 @@ export class OperatingSystemService {
       `SELECT name FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) LIMIT 1`,
       [tenantId, text],
     );
-    if (exact[0]) return { label: exact[0].name, technology: 'tenant', written: null, version: null };
+    if (exact[0]) return previewVersion({ name: exact[0].name, technology: 'tenant', versions: [] }, null, prefix);
 
     const prefixed = await this.prefixTechnology(mg, tenantId, text);
     const fromCatalog = this.prefixProduct(text);
@@ -258,7 +267,6 @@ export class OperatingSystemService {
     }
     if (fromCatalog) {
       const adopted = await this.adoptedProduct(mg, tenantId, fromCatalog.product);
-      if (!fromCatalog.remainder) return { label: adopted.name, technology: adopted.technology, written: null, version: null };
       return previewVersion(adopted, fromCatalog.remainder, prefix);
     }
 
@@ -279,13 +287,13 @@ export class OperatingSystemService {
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, product.name],
     );
-    if (!existing[0]) return { name: product.name, technology: 'catalog', versions: product.versions.map((item) => ({ label: item.label })) };
+    if (!existing[0]) return { name: product.name, technology: 'catalog', versions: product.versions };
     return { name: existing[0].name, technology: 'tenant', versions: await this.versionLabels(mg, tenantId, existing[0].id) };
   }
 
-  private async versionLabels(mg: EntityManager, tenantId: string, technologyId: string): Promise<Array<{ label: string }>> {
+  private async versionLabels(mg: EntityManager, tenantId: string, technologyId: string): Promise<VersionPrefixes[]> {
     return mg.query(
-      `SELECT label FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 ORDER BY lower(label), id`,
+      `SELECT label, cpe_version, build_prefixes FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 ORDER BY lower(label), id`,
       [tenantId, technologyId],
     );
   }
@@ -374,7 +382,7 @@ export class OperatingSystemService {
     const previous = blank?.installed_version ?? (marked?.technology_id === resolved.technology_id ? marked.installed_version : null);
     const installedVersion = given !== undefined
       ? given
-      : same?.installed_version ?? await installedVersionKept(mg, tenantId, previous, versionId);
+      : same?.installed_version ?? await installedVersionKept(mg, tenantId, previous, versionId, !!blank?.installed_version || marked?.technology_version_id === null);
     if (marked && marked.id !== target?.id) await this.deleteLink(mg, tenantId, marked, userId, audit);
 
     if (target) {
@@ -526,8 +534,8 @@ export class OperatingSystemService {
   async keepsInstalledVersion(mg: EntityManager, tenantId: string, assetId: string, label: string): Promise<boolean> {
     const next = await this.preview(mg, tenantId, label);
     if (!next) return false;
-    const versions: Array<VersionPrefixes & { name: string; installed_version: string }> = await mg.query(
-      `SELECT t.name, v.label, v.cpe_version, v.build_prefixes, at.installed_version
+    const versions: Array<VersionPrefixes & { name: string; installed_version: string; from_unknown: boolean }> = await mg.query(
+      `SELECT t.name, at.technology_version_id IS NULL AS from_unknown, v.label, v.cpe_version, v.build_prefixes, at.installed_version
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
          JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.technology_id = at.technology_id
@@ -535,7 +543,7 @@ export class OperatingSystemService {
       [tenantId, assetId],
     );
     return versions.some((version) => operatingSystemLabel(version.name, version.label) === next.label
-      && installedVersionFits(version.installed_version, version));
+      && installedVersionFollows(version.installed_version, version.from_unknown, version));
   }
 
   /**
@@ -913,13 +921,17 @@ type LinkRow = {
 };
 
 /** A technology as `preview` sees it: its name, where it comes from, the version labels it has (or would have). */
-type PreviewTechnology = { name: string; technology: OperatingSystemPreview['technology']; versions: Array<{ label: string }> };
+type PreviewTechnology = { name: string; technology: OperatingSystemPreview['technology']; versions: VersionPrefixes[] };
+type Found = { preview: OperatingSystemPreview; version: VersionPrefixes | null };
 
 /** The preview of a technology and the version `written` against the labels it has (or would have). */
-function previewVersion(tech: PreviewTechnology, written: string | null, prefix: boolean): OperatingSystemPreview {
+function previewVersion(tech: PreviewTechnology, written: string | null, prefix: boolean): Found {
   const text = written?.trim() ?? '';
-  if (!text) return { label: tech.name, technology: tech.technology, written: null, version: null };
+  if (!text) return { preview: { label: tech.name, technology: tech.technology, written: null, version: null }, version: null };
   const found = matchVersionLabel(tech.versions, text, { prefix });
   const version = found.kind === 'none' ? { how: 'created' as const, label: text } : { how: found.kind, label: found.row.label };
-  return { label: operatingSystemLabel(tech.name, version.label), technology: tech.technology, written: text, version };
+  return {
+    preview: { label: operatingSystemLabel(tech.name, version.label), technology: tech.technology, written: text, version },
+    version: found.kind === 'none' ? { label: text, cpe_version: null, build_prefixes: null } : found.row,
+  };
 }

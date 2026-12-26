@@ -225,6 +225,10 @@
       "empty": "Todavía no hay activos."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Sin identificador",
+        "some": "Con identificador"
+      },
       "title": "Tecnologías",
       "newTechnology": "Nueva tecnología",
       "empty": "Todavía no hay tecnologías.",
@@ -364,7 +368,9 @@
         "allTypes": "Todos los tipos",
         "horizon": "Horizonte",
         "months_one": "{{count}} mes",
-        "months_other": "{{count}} meses"
+        "months_other": "{{count}} meses",
+        "handling": "Gestionado por",
+        "allHandling": "Todos"
       },
       "types": {
         "technology": "Tecnología",
@@ -374,7 +380,7 @@
       },
       "typesShort": {
         "technology": "Tecnología",
-        "operating_system": "Sistema operativo",
+        "operating_system": "SO",
         "application": "Aplicación",
         "hardware": "Hardware"
       },
@@ -382,6 +388,13 @@
         "out_of_support": "Sin soporte",
         "extended_support": "Soporte extendido",
         "upcoming": "Termina pronto"
+      },
+      "actionStates": {
+        "none": "Nada previsto",
+        "requested": "Solicitud en curso",
+        "late": "Termina demasiado tarde",
+        "planned": "Previsto",
+        "hidden": "No visible para usted"
       },
       "extendedUntil": "hasta el {{date}}",
       "milestones": {
@@ -394,6 +407,7 @@
         "version": "Versión",
         "date": "Fecha de fin",
         "state": "Estado",
+        "handling": "Gestionado por",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "missing": "Dato que falta",
@@ -402,7 +416,20 @@
       },
       "detail": {
         "servers": "Servidores",
-        "applications": "Aplicaciones"
+        "applications": "Aplicaciones",
+        "actions": "Gestionado por",
+        "linkedServers_one": "{{linked}} de {{count}} servidor",
+        "linkedServers_other": "{{linked}} de {{count}} servidores",
+        "plannedEnd": "Fin planificado {{date}}",
+        "noPlannedEnd": "Sin fin planificado",
+        "otherActions": "Otros proyectos y solicitudes vinculados",
+        "from": "Procede de {{reference}}",
+        "fromRequest": "Procede de una solicitud",
+        "fromTask": "Procede de una tarea",
+        "due": "Vence el {{date}}",
+        "noDue": "Sin fecha de vencimiento",
+        "target": "Deseado para el {{date}}",
+        "noTarget": "Sin fecha deseada"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -416,8 +443,36 @@
       },
       "empty": {
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
-        "gaps": "No faltan datos."
-      }
+        "gaps": "No faltan datos.",
+        "filtered": "Ningún vencimiento coincide con este filtro."
+      },
+      "actions": {
+        "attach": "Asignar un proyecto, una solicitud o una tarea",
+        "attachThis": "Asignar",
+        "attachNamed": "Asignar {{name}} a este vencimiento",
+        "detach": "Quitar {{name}}",
+        "createTitle": "Crear «{{name}}»",
+        "create": {
+          "task": "Nueva tarea",
+          "request": "Nueva solicitud",
+          "project": "Nuevo proyecto"
+        },
+        "newName": "Fin de soporte: {{name}}",
+        "search": "Buscar por nombre o referencia",
+        "attachFailed": "No se ha podido asignar.",
+        "detachFailed": "No se ha podido quitar.",
+        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar."
+      },
+      "actionCount": {
+        "project_one": "{{count}} proyecto",
+        "project_other": "{{count}} proyectos",
+        "request_one": "{{count}} solicitud",
+        "request_other": "{{count}} solicitudes",
+        "task_one": "{{count}} tarea",
+        "task_other": "{{count}} tareas"
+      },
+      "hiddenCount_one": "{{count}} elemento al que no tiene acceso",
+      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso"
     },
     "vulnerabilities": {
       "title": "Vulnerabilidades",
@@ -567,15 +622,26 @@
         "rematchFailed": "No se pudo realizar el cotejo. Inténtelo de nuevo.",
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
-        "notInstalledList_one": "No instalada: {{versions}}",
-        "notInstalledList_other": "No instaladas: {{versions}}",
-        "notInstalledHint": "Solo se buscan vulnerabilidades de las versiones instaladas en un servidor o declaradas por una aplicación.",
+        "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
+        "noVersion": "Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.",
+        "addVersion": "Añadir una versión",
+        "noIdentifier": "No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.",
+        "addIdentifier": "Añadir uno",
+        "cveOrgNotRead": "La lista de CVE.org aún no se ha leído.",
+        "retired": "Tecnología retirada: no se buscan vulnerabilidades.",
+        "unusedVersions": "Versiones sin uso",
+        "unusedVersionsHint": "Vulnerabilidades publicadas de las versiones que ningún servidor ni aplicación usa. No generan ninguna alerta.",
+        "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
+        "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
           "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHintPublished": "{{severity}}: CVE publicadas, a título informativo.",
+          "openHintBoth": "{{severity}}: CVE aún por revisar en una versión en uso, todas las CVE publicadas en una versión sin uso.",
           "total": "Total"
         },
         "alerts": {
           "excluded": "Excluida de las alertas",
+          "knownServers": "En las alertas para los servidores cuya versión exacta se conoce",
           "excludedExcept_one": "Excluida de las alertas, excepto {{count}} versión",
           "excludedExcept_other": "Excluida de las alertas, excepto {{count}} versiones",
           "versionsExcluded_one": "{{count}} versión excluida de las alertas",
@@ -1107,6 +1173,18 @@
       "tabs": {
         "lists": "Listas",
         "netbox": "Netbox"
+      },
+      "vulnerabilities": {
+        "loadFailed": "No se pudo cargar la configuración de las vulnerabilidades.",
+        "operatingSystemsHint": "Cuándo se cuentan y se envían por correo electrónico las vulnerabilidades del sistema operativo de un servidor",
+        "operatingSystemsOptions": {
+          "when_known": "Cuando se conoce la versión exacta",
+          "always": "Siempre",
+          "never": "Nunca"
+        },
+        "mailMinSeverityHint": "La gravedad más baja que se envía. Una vulnerabilidad con explotación conocida se envía siempre",
+        "mailToConfirm": "Vulnerabilidades por confirmar",
+        "mailToConfirmHint": "Las que la versión conocida o las fuentes no permiten resolver. Una vulnerabilidad con explotación conocida se envía siempre"
       },
       "loadFailed": "Error al cargar la configuración del panorama IT.",
       "updateFailed": "Error al actualizar la configuración",
@@ -2615,6 +2693,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "En {{from}}: {{links}}. El catálogo tiene {{to}}.",
+        "servers_one": "{{count}} servidor",
+        "servers_other": "{{count}} servidores",
+        "applications_one": "{{count}} aplicación",
+        "applications_other": "{{count}} aplicaciones",
+        "hidden": "Las aplicaciones que usted no puede leer se quedan en {{from}}.",
+        "move": "Mover a {{to}}"
+      },
+      "suggestion": {
+        "line": "Esta tecnología se parece a {{name}} ({{editor}}) en el catálogo.",
+        "attach": "Vincular",
+        "hint": "Añade sus identificadores, versiones y fechas de soporte. El nombre queda tal como usted lo escribió."
+      },
       "loading": "Cargando la tecnología…",
       "notFound": "Tecnología no encontrada.",
       "untitled": "Tecnología sin nombre",
@@ -2739,6 +2831,7 @@
         "alertsColumn": "Alertas",
         "alertsColumnHint": "Incluye esta versión en las alertas de vulnerabilidad: la página Vulnerabilidades, los contadores y el correo de resumen. Cada versión sigue el ajuste de la tecnología, salvo que un punto señale un ajuste propio.",
         "includeInAlerts": "Incluir en las alertas de vulnerabilidad",
+        "includeKnownServersInAlerts": "Incluir en las alertas de vulnerabilidad los servidores cuya versión exacta se conoce",
         "alertsFor": "Alertas de vulnerabilidad de {{label}}",
         "alertsServicePacks_one": "Incluye el service pack {{from}}",
         "alertsServicePacks_other": "Incluye los service packs {{from}} a {{to}}",
@@ -2825,7 +2918,10 @@
         "search": "Elegir una versión",
         "placeholder": "p. ej., 2022",
         "unknown": "Versión desconocida",
-        "create": "Añadir la versión «{{label}}»"
+        "create": "Añadir la versión «{{label}}»",
+        "exact": "Versión exacta",
+        "exactPlaceholder": "p. ej., 13.2.9",
+        "exactOther": "Este número no parece ser de la versión {{version}}."
       },
       "messages": {
         "saveFailed": "No se pudo guardar la tecnología.",

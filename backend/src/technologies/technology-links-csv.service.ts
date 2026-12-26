@@ -46,7 +46,7 @@ import {
   type ImportProposals,
   type ImportRefusedProposal,
 } from '../common/name-matching';
-import { INSTALLED_VERSION_MAX, installedVersionOf } from './installed-version';
+import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, type VersionPrefixes } from './installed-version';
 import { matchVersionLabel, type VersionLabelMatch } from './version-label-match';
 
 export const ASSET_LINK_CSV_HEADERS = [
@@ -154,6 +154,7 @@ type SubjectRow = Subject & { name: string; name_key: string; reference_key: str
 type Subjects = { all: SubjectRow[]; byReference: Map<string, SubjectRow> };
 type TechRow = { id: string; name: string; item_number: number; family: string };
 type Technologies = { byItem: Map<number, TechRow>; all: TechRow[] };
+type VersionRow = VersionPrefixes & { id: string };
 type StoredLink = { id: string; subject_id: string; notes: string | null; installed_version: string | null; is_operating_system: boolean };
 
 type PlannedLink = {
@@ -536,6 +537,12 @@ export class TechnologyLinksCsvService {
       const notesChange = link != null && ((notes !== '' && notes !== (link.notes ?? '')) || clearNotes);
       const clearInstalledVersion = link != null && clearsCell(row, 'installed_version', mode) && link.installed_version !== null;
       const numberChange = link != null && ((installedVersion !== null && installedVersion !== link.installed_version) || clearInstalledVersion);
+      // Said, and written: on the version found, or on the one the row creates.
+      const version = versionMatch && versionMatch.kind !== 'none' ? versionMatch.row : { label: versionLabel, cpe_version: null, build_prefixes: null };
+      if (installedVersion && versionLabel && (!link || numberChange) && ofAnotherVersion(installedVersion, version)) {
+        warnings.push(rowError(line, 'installed_version', 'CSV_EXACT_VERSION_OF_ANOTHER',
+          `"${installedVersion}" does not look like a number of version ${version.label}. It is saved as written.`, { value: installedVersion, version: version.label }));
+      }
       const valuesChange = notesChange || numberChange;
       planned.push({
         subjectId: subject.id,
@@ -581,9 +588,9 @@ export class TechnologyLinksCsvService {
     line: number,
     tech: TechRow,
     label: string,
-    versions: Array<{ id: string; label: string }>,
+    versions: VersionRow[],
     { request, state }: NameLookup,
-  ): (VersionLabelMatch<{ id: string; label: string }> & { proposed?: boolean }) {
+  ): (VersionLabelMatch<VersionRow> & { proposed?: boolean }) {
     const undone = undoneMatch(request.unmatched, 'version', label);
     const proposal = undone ? undefined : proposalFor(request.proposals, 'version', label);
     if (proposal !== undefined) {
@@ -691,17 +698,17 @@ export class TechnologyLinksCsvService {
   }
 
   /** The versions of each technology, by technology id (the version rule reads them all). */
-  private async versionsOf(ctx: TechnologyLinksCsvContext, technologyIds: string[]): Promise<Map<string, Array<{ id: string; label: string }>>> {
+  private async versionsOf(ctx: TechnologyLinksCsvContext, technologyIds: string[]): Promise<Map<string, VersionRow[]>> {
     const wanted = unique(technologyIds);
-    const rows: Array<{ id: string; technology_id: string; label: string }> = wanted.length
+    const rows: Array<VersionRow & { technology_id: string }> = wanted.length
       ? await ctx.manager.query(
-        `SELECT id::text AS id, technology_id::text AS technology_id, label
+        `SELECT id::text AS id, technology_id::text AS technology_id, label, cpe_version, build_prefixes
            FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[])
           ORDER BY lower(label), id`,
         [ctx.tenantId, wanted],
       )
       : [];
-    const byTechnology = new Map<string, Array<{ id: string; label: string }>>();
+    const byTechnology = new Map<string, VersionRow[]>();
     for (const row of rows) byTechnology.set(row.technology_id, [...(byTechnology.get(row.technology_id) ?? []), row]);
     return byTechnology;
   }

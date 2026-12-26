@@ -249,6 +249,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   cost_baseline: 'cost_baseline',
   interface_instance: 'interface_instance',
   interface_job: 'interface_job',
+  end_of_support_action: 'end_of_support_action',
 };
 
 /** The kinds whose row is one link to another record, named by a key of its payload. */
@@ -1070,6 +1071,23 @@ function ownerChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
 }
 
 /**
+ * A link moved from one version of the technology to another (the writer stored both labels,
+ * `TechnologyLinksService.moveToVersion`), named after the record at the other end of the link, as
+ * this reader sees it.
+ */
+function linkVersionChange(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  other: RecordHistoryReference | RecordHistoryHiddenReference | null,
+): RecordHistoryChange[] {
+  const from = before?.version_label;
+  const to = after?.version_label;
+  if (typeof from !== 'string' || typeof to !== 'string' || from === to) return [];
+  const dimension = other && 'hidden' in other ? other : other?.label ?? null;
+  return [{ field: 'link_version', dimension, before: from, after: to }];
+}
+
+/**
  * The exact number a technology link gained, changed or lost, with the record at the other end of
  * the link: a technology has as many numbers as it has servers. A link removed says nothing of it.
  */
@@ -1097,7 +1115,7 @@ function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<st
   const numbers = installedVersionChanges(row, referenceValue(ctx, 'technology', technologyId));
   if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [...numbers];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'technology', technologyId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1127,7 +1145,7 @@ function installedAsset(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
   const numbers = installedVersionChanges(row, referenceValue(ctx, 'asset', assetId));
   if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [...numbers];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'asset', assetId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1168,10 +1186,11 @@ function applicationLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryC
   if (row.after_json === null || row.after_json === undefined) {
     return [{ field: 'application', event: 'removed', before: referenceValue(ctx, 'application', applicationId) }];
   }
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'application', applicationId)), ...numbers];
   if (before && after && !deepEqual(before.notes, after.notes)) {
-    return [...numbers, { field: 'notes', before: before.notes ?? null, after: after.notes ?? null }];
+    changes.push({ field: 'notes', before: before.notes ?? null, after: after.notes ?? null });
   }
-  return numbers;
+  return changes;
 }
 
 /**
@@ -2034,6 +2053,24 @@ function processLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryChang
   return [];
 }
 
+/**
+ * A project, a request or a task attached to a deadline of the End of support report, or detached.
+ * On the item's page the event names that record; on the record's page, the item. The entry's title
+ * says which version, or which date of the hardware (its code, worded by the screen).
+ */
+function deadlineActionChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const added = isPlainObject(row.after_json);
+  const payload = added ? row.after_json as Record<string, unknown> : isPlainObject(row.before_json) ? row.before_json : null;
+  if (!payload) return [];
+  const present = (families: readonly ('project' | 'request' | 'task' | 'technology' | 'application' | 'asset')[]) => families.find((family) => payload[`${family}_id`]);
+  const onAction = ['portfolio_projects', 'portfolio_requests', 'tasks'].includes(ctx.entry.table);
+  const family = present(onAction ? ['technology', 'application', 'asset'] : ['project', 'request', 'task']);
+  if (!family) return [];
+  const id = payload[`${family}_id`];
+  const named = referenceValue(ctx, family, id) ?? { hidden: true as const, kind: family };
+  return [added ? { field: family, event: 'added', after: named } : { field: family, event: 'removed', before: named }];
+}
+
 /** The interface's middleware applications: a save that changes them writes both id lists. */
 function middlewareChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const idsOf = (value: unknown): string[] => (
@@ -2628,6 +2665,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
       return costItemChanges(row, ctx);
     case 'cost_baseline':
       return costBaselineChanges(row);
+    case 'end_of_support_action':
+      return deadlineActionChanges(row, ctx);
     default:
       return [];
   }
@@ -2813,6 +2852,9 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
     }
     case 'cost_item':
       return labelOf(row, ['label']);
+    case 'end_of_support_action':
+      // On the page of a project, a request or a task: a version says something of a technology the reader may not read.
+      return ctx.readable.technology ? labelOf(row, ['version', 'asset_milestone']) : labelOf(row, ['asset_milestone']);
     case 'phase':
     case 'milestone':
       // A creation or a removal names it in its event line; an update in its title.

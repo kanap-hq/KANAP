@@ -1,5 +1,6 @@
 import { BULK_LIST_CHANGED_MESSAGE } from '../common/bulk-edit/bulk-edit';
 import type { EntityManager } from 'typeorm';
+import type { ActionType } from '../technologies/reports/deadline-actions';
 import { PRODUCT_NAME } from '../config/product';
 import { expectedUnitsInWords } from '../accounts/account-expected-units';
 
@@ -437,6 +438,26 @@ export const writeActionText = {
       case 'es': return `modificación de las alertas de vulnerabilidades de ${subject}`;
     }
   },
+  /** A project, a request or a task attached to an end of support deadline, or detached from it. */
+  updateEndOfSupportActions(language: AiTranslatedWriteLanguage, p: { attach: boolean; type: ActionType; item: string; subject: string }): string {
+    switch (language) {
+      case 'fr': {
+        const of = { project: 'du projet', request: 'de la demande', task: 'de la tâche' }[p.type];
+        return p.attach
+          ? `rattachement ${of} ${p.item} à l'échéance de fin de support de ${p.subject}`
+          : `détachement ${of} ${p.item} de l'échéance de fin de support de ${p.subject}`;
+      }
+      case 'de': return p.attach
+        ? `${{ project: 'Projekt', request: 'Anfrage', task: 'Aufgabe' }[p.type]} ${p.item} der Supportende-Frist von ${p.subject} zuordnen`
+        : `Zuordnung ${{ project: 'des Projekts', request: 'der Anfrage', task: 'der Aufgabe' }[p.type]} ${p.item} zur Supportende-Frist von ${p.subject} aufheben`;
+      case 'es': {
+        const of = { project: 'del proyecto', request: 'de la solicitud', task: 'de la tarea' }[p.type];
+        return p.attach
+          ? `asignación ${of} ${p.item} al vencimiento de fin de soporte de ${p.subject}`
+          : `retirada ${of} ${p.item} del vencimiento de fin de soporte de ${p.subject}`;
+      }
+    }
+  },
   /** A journal note on an incident: the journal only takes additions. */
   addIncidentNote(language: AiTranslatedWriteLanguage, subject: string): string {
     switch (language) {
@@ -736,14 +757,14 @@ export type TechnologyAdoptionCard = {
   support_from: string | null;
   support_to: string | null;
   /** The hand-typed record the adoption completes, when the catalog entry has one of its name. */
-  completes?: { reference: string; missing_versions: string[]; fills_description: boolean } | null;
+  completes?: { reference: string; missing_versions: string[]; typed_versions?: string[]; fills_description: boolean } | null;
 };
 
 /**
  * The catalog block of an adoption preview: the versions it brings, with the range of their
  * end-of-support dates. A completion under an existing hand-typed record says so and lists what
  * the adoption adds (the catalog key, the missing versions, the description when the record has
- * none). The family is a field of its own on the card, named from the tenant's list on the
+ * none) and which typed versions it completes. The family is a field of its own on the card, named from the tenant's list on the
  * frontend, in the person's language. The fields the person added are listed apart from this block.
  */
 export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: TechnologyAdoptionCard): string {
@@ -787,6 +808,15 @@ export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: 
     const lines = [`- ${keyLabel}${separator}${escapeMarkdownLabel(String(adoption.catalog_key ?? ''))}`];
     if (adoption.completes.missing_versions.length) {
       lines.push(`- ${adoption.completes.missing_versions.length} ${missingLabel}${separator}${adoption.completes.missing_versions.join(', ')}`);
+    }
+    if (adoption.completes.typed_versions?.length) {
+      const typedLabel = {
+        en: 'Versions already there, completed from the catalog (dates already entered stay)',
+        fr: 'Versions déjà présentes, complétées par le catalogue (les dates saisies restent)',
+        de: 'Vorhandene Versionen, aus dem Katalog ergänzt (eingegebene Daten bleiben)',
+        es: 'Versiones ya presentes, completadas con el catálogo (las fechas indicadas se mantienen)',
+      }[language];
+      lines.push(`- ${typedLabel}${separator}${adoption.completes.typed_versions.join(', ')}`);
     }
     if (adoption.completes.fills_description) lines.push(`- ${description}`);
     lines.push(`- ${versions}, ${range}`);
@@ -860,6 +890,60 @@ export function technologyVersionEditCardText(
 }
 
 /**
+ * The card of a move to a catalog version: the two versions, what moves, the applications that stay
+ * because the person cannot read them, and that there is no undo.
+ */
+export function technologyVersionMoveCard(
+  language: AiWriteLanguage,
+  move: { from: { label: string }; to: { label: string }; servers: number; applications: number; applications_hidden: boolean },
+): Record<string, { label: string; from: string | null; to: string }> {
+  const count = (n: number, [one, many]: readonly [string, string]) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
+  const servers = ({
+    en: ['server', 'servers'], fr: ['serveur', 'serveurs'], de: ['Server', 'Server'], es: ['servidor', 'servidores'],
+  } as const)[language];
+  const applications = ({
+    en: ['application', 'applications'], fr: ['application', 'applications'],
+    de: ['Anwendung', 'Anwendungen'], es: ['aplicación', 'aplicaciones'],
+  } as const)[language];
+  const moved = [count(move.servers, servers), count(move.applications, applications)].filter(Boolean).join(', ');
+  const card: Record<string, { label: string; from: string | null; to: string }> = {
+    technology_version_move: {
+      label: { en: 'Version', fr: 'Version', de: 'Version', es: 'Versión' }[language],
+      from: move.from.label,
+      to: move.to.label,
+    },
+    technology_links_moved: {
+      label: { en: 'Links moved', fr: 'Liens déplacés', de: 'Verschobene Verknüpfungen', es: 'Vínculos movidos' }[language],
+      from: null,
+      to: moved,
+    },
+  };
+  if (move.applications_hidden) {
+    card.technology_applications_kept = {
+      label: { en: 'Applications that stay', fr: 'Applications qui restent', de: 'Verbleibende Anwendungen', es: 'Aplicaciones que se quedan' }[language],
+      from: null,
+      to: {
+        en: `Some applications stay on ${move.from.label}: you cannot read them.`,
+        fr: `Certaines applications restent sur ${move.from.label} : vous n’y avez pas accès.`,
+        de: `Einige Anwendungen bleiben auf ${move.from.label}: Sie haben keinen Lesezugriff darauf.`,
+        es: `Algunas aplicaciones se quedan en ${move.from.label}: no tiene acceso a ellas.`,
+      }[language],
+    };
+  }
+  card.technology_move_undo = {
+    label: { en: 'Undo', fr: 'Annulation', de: 'Rückgängig', es: 'Anulación' }[language],
+    from: null,
+    to: {
+      en: 'This move cannot be undone.',
+      fr: 'Ce déplacement ne peut pas être annulé.',
+      de: 'Diese Verschiebung kann nicht rückgängig gemacht werden.',
+      es: 'Este traslado no se puede anular.',
+    }[language],
+  };
+  return card;
+}
+
+/**
  * The markdown block of the applications or the servers of a technology: what the approval adds
  * and removes, then what it leaves as it is. A server that already has the technology is listed as
  * equipped, not as linked. French and Spanish headings agree with the subject (`applications`
@@ -897,9 +981,25 @@ export function technologyLinkCardText(
 }
 
 /** A version of the technology card with the exact number the link gets (`exact version 13.2.9`), when it gets one. */
-export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined): string {
+export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined, ofAnother = false): string {
   if (!installedVersion) return version;
-  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}`;
+  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}${ofAnother ? otherVersionNumberText(language) : ''}`;
+}
+
+/** Beside an exact number that reads as one of another version. */
+export function otherVersionNumberText(language: AiWriteLanguage): string {
+  return {
+    en: ' (does not look like one of this version)', fr: ' (ne semble pas être un numéro de cette version)',
+    de: ' (scheint keine Nummer dieser Version zu sein)', es: ' (no parece ser un número de esta versión)',
+  }[language];
+}
+
+/** The line of a server's card, for such a number of its operating system. */
+export function exactVersionWarning(language: AiWriteLanguage, number: string, version: string): string {
+  return {
+    en: `${number} does not look like a number of version ${version}.`, fr: `${number} ne semble pas être un numéro de la version ${version}.`,
+    de: `${number} scheint keine Nummer der Version ${version} zu sein.`, es: `${number} no parece ser un número de la versión ${version}.`,
+  }[language];
 }
 
 /**
@@ -1072,6 +1172,56 @@ export function technologyWebLinkCardText(language: AiWriteLanguage, group: Tech
     blocks.push([`**${headings[key]}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
   }
   return blocks.length ? blocks.join('\n\n') : null;
+}
+
+/** The words of an action of an end of support deadline: attached, detached, its date, and its link with the record. */
+const DEADLINE_ACTION_WORDS: Record<AiWriteLanguage, Record<ActionType, { attached: string; detached: string; end: string; linked: string; kept: string }>> = {
+  en: {
+    project: { attached: 'Project attached', detached: 'Project detached', end: 'planned end', linked: 'The project is also linked to the record in its relations, if it is not yet.', kept: 'The link between the project and the record stays in its relations.' },
+    request: { attached: 'Request attached', detached: 'Request detached', end: 'target delivery date', linked: 'The request is also linked to the record in its relations, if it is not yet.', kept: 'The link between the request and the record stays in its relations.' },
+    task: { attached: 'Task attached', detached: 'Task detached', end: 'due date', linked: 'The task is also linked to the record in its relations, if it is not yet.', kept: 'The link between the task and the record stays in its relations.' },
+  },
+  fr: {
+    project: { attached: 'Projet rattaché', detached: 'Projet détaché', end: 'fin prévue', linked: "Le projet est aussi lié à la fiche dans ses relations, s'il ne l'est pas déjà.", kept: 'Le lien entre le projet et la fiche reste dans ses relations.' },
+    request: { attached: 'Demande rattachée', detached: 'Demande détachée', end: 'date de livraison cible', linked: "La demande est aussi liée à la fiche dans ses relations, si elle ne l'est pas déjà.", kept: 'Le lien entre la demande et la fiche reste dans ses relations.' },
+    task: { attached: 'Tâche rattachée', detached: 'Tâche détachée', end: 'échéance', linked: "La tâche est aussi liée à la fiche dans ses relations, si elle ne l'est pas déjà.", kept: 'Le lien entre la tâche et la fiche reste dans ses relations.' },
+  },
+  de: {
+    project: { attached: 'Zugeordnetes Projekt', detached: 'Nicht mehr zugeordnetes Projekt', end: 'geplantes Ende', linked: 'Das Projekt wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Projekt und Datensatz bleibt in den Beziehungen bestehen.' },
+    request: { attached: 'Zugeordnete Anfrage', detached: 'Nicht mehr zugeordnete Anfrage', end: 'Ziellieferdatum', linked: 'Die Anfrage wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Anfrage und Datensatz bleibt in den Beziehungen bestehen.' },
+    task: { attached: 'Zugeordnete Aufgabe', detached: 'Nicht mehr zugeordnete Aufgabe', end: 'Fälligkeitsdatum', linked: 'Die Aufgabe wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.', kept: 'Die Verknüpfung zwischen Aufgabe und Datensatz bleibt in den Beziehungen bestehen.' },
+  },
+  es: {
+    project: { attached: 'Proyecto asignado', detached: 'Proyecto retirado', end: 'fin planificado', linked: 'El proyecto también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre el proyecto y la ficha se mantiene en sus relaciones.' },
+    request: { attached: 'Solicitud asignada', detached: 'Solicitud retirada', end: 'fecha de entrega objetivo', linked: 'La solicitud también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre la solicitud y la ficha se mantiene en sus relaciones.' },
+    task: { attached: 'Tarea asignada', detached: 'Tarea retirada', end: 'fecha de vencimiento', linked: 'La tarea también se vincula a la ficha en sus relaciones, si aún no lo está.', kept: 'El vínculo entre la tarea y la ficha se mantiene en sus relaciones.' },
+  },
+};
+
+/**
+ * The card of a project, a request or a task attached to an end of support deadline, or detached from
+ * it: the deadline with its date, the item with its end (and whether it is too late), and what becomes
+ * of its link with the record (`linked`: a request and a task have none with a technology).
+ */
+export function endOfSupportActionCardText(
+  language: AiWriteLanguage,
+  card: { attach: boolean; type: ActionType; item: string; end: string | null; late: boolean; linked: boolean; date: string | null; milestone: string | null },
+): string {
+  const words = {
+    en: { deadline: 'Deadline', end_of_life: 'End of life', support_contract: 'Support contract', late: 'ends too late' },
+    fr: { deadline: 'Échéance', end_of_life: 'Fin de vie', support_contract: 'Contrat de support', late: 'finit trop tard' },
+    de: { deadline: 'Frist', end_of_life: 'Lebensende', support_contract: 'Supportvertrag', late: 'endet zu spät' },
+    es: { deadline: 'Vencimiento', end_of_life: 'Fin de vida', support_contract: 'Contrato de soporte', late: 'termina demasiado tarde' },
+  }[language];
+  const own = DEADLINE_ACTION_WORDS[language][card.type];
+  const colon = language === 'fr' ? ' : ' : ': ';
+  const milestone = card.milestone === 'end_of_life' || card.milestone === 'support_contract' ? words[card.milestone] : null;
+  const end = card.end ? ` (${own.end} ${card.end}${card.attach && card.late ? `, ${words.late}` : ''})` : '';
+  return [
+    `- ${words.deadline}${colon}${[milestone, card.date].filter(Boolean).join(', ')}`,
+    `- ${card.attach ? own.attached : own.detached}${colon}${escapeMarkdownLabel(card.item)}${end}`,
+    ...(card.linked ? ['', card.attach ? own.linked : own.kept] : []),
+  ].join('\n');
 }
 
 /** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology. */

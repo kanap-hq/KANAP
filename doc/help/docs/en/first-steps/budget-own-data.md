@@ -42,7 +42,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **Budget > Reporting > Top lines**
 
-**What to do.** Check that the filters follow your entries: **Year**, OPEX or CAPEX, **Top count**. Add more lines to enrich the reports.
+**What to do.** Check that the filters follow your entries: **Year**, OPEX or CAPEX, **Lines shown**. Add more lines to enrich the reports.
 
 **What you see.** Your largest lines of the year with their share of the total. A click on a line opens it.
 

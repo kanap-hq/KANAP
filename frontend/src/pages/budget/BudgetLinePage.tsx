@@ -88,7 +88,6 @@ import { firstFill, useFillOnce, useLookupLabelMatch, useOnlyCompany, useOnlyLoo
 import { useCurrencyOptions } from '../../i18n/currencies';
 import { accountDisplayText } from '../../utils/accountDisplay';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
 
 /** The list this workspace belongs to (its saved list contexts). */
 
@@ -1410,7 +1409,6 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     if (incompleteLineId) setFieldDrawerRequest((n) => n + 1);
   }, [incompleteLineId]);
 
-  useRecordTitle(!isCreate && !stale && reference && data?.product_name ? `${reference} · ${data.product_name}` : null);
   const { addToRecent } = useRecentlyViewed();
   React.useEffect(() => {
     if (!isCreate && !stale && data?.id && data?.product_name) addToRecent(config.taskType, data.id, data.product_name, reference || undefined);

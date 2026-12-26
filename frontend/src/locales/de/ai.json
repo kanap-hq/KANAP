@@ -293,6 +293,7 @@
       "technology_support_contacts": "Supportkontakte",
       "technology_web_links": "Weblinks",
       "technology_vulnerability_alerts": "Sicherheitswarnungen",
+      "end_of_support_actions": "Bearbeitung eines Supportendes",
       "turnover": "Umsatz",
       "typical_data": "Typische Daten",
       "users_year": "Benutzerjahr",
@@ -490,6 +491,8 @@
     "remaining_other": "Noch {{count}} Nachrichten in diesem Monat"
   },
   "workspace": {
+    "showConversations": "Unterhaltungen anzeigen",
+    "hideConversations": "Unterhaltungen ausblenden",
     "empty": {
       "subtitle": "Stellen Sie eine Frage zu Ihren Aufgaben, Projekten, Assets oder Dokumenten.",
       "suggestionsTitle": "Versuchen Sie",

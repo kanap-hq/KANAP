@@ -182,6 +182,7 @@ function DueDateChip({ dueDate, readOnly, onPatch }: { dueDate: string | null; r
           valueYmd={toYmdOnly(dueDate)}
           onChangeYmd={(v) => { onPatch({ due_date: v || null }); setAnchor(null); }}
           size="small"
+          autoFocus
         />
       </Popover>
     </>

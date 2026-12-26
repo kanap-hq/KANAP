@@ -10,8 +10,9 @@ import type { ApplicationsReach } from '../technology-links.service';
 import { assetInServiceSql, inServiceSql, TechnologyReachService } from '../technology-reach.service';
 import { onPremHostingTypes } from '../hosting-type';
 import { technologyReference } from '../technology-rows';
+import { ACTION_TYPES, actionStateOf, actionStatesOf, deadlineActionsOf, readsSomeAction, type ActionReach, type ActionState, type DeadlineAction, type OtherAction } from './deadline-actions';
 import { versionInUseSql, versionSupportSql } from './version-support';
-import { END_OF_SUPPORT_EXPORT_LABELS } from './end-of-support-export-labels';
+import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './end-of-support-export-labels';
 
 /**
  * The "End of support" report (lot T4 of planning/cartographie-technologies): what reaches or has
@@ -29,6 +30,11 @@ import { END_OF_SUPPORT_EXPORT_LABELS } from './end-of-support-export-labels';
  * reads a batch (`= ANY($n)`), never a query per row. Applications show only to a caller who reads
  * them, a Business Contributor's own only (`ApplicationsReach`): otherwise the application columns
  * are `null`, and the application rows and gaps are left out.
+ *
+ * What deals with a deadline (the projects, requests and tasks attached to it), and the other open
+ * projects and requests linked to its item or its servers (`deadline-actions.ts`), show only to a
+ * caller who reads one of these families at least: otherwise `actions`, `hidden_actions`,
+ * `other_actions` and `action_state` are `null`, which is not "nothing planned".
  */
 
 export const HORIZONS = [6, 12, 24, 36] as const;
@@ -74,6 +80,13 @@ export type DeadlineRow = {
   servers: ServerRef[];
   application_count: number | null;
   applications: ApplicationRef[] | null;
+  /** The open projects, requests and tasks that deal with this deadline; null when the caller reads none of these families. */
+  actions: DeadlineAction[] | null;
+  /** How many more deal with it, which the caller may not read. */
+  hidden_actions: number | null;
+  /** The other open projects and requests, linked to the item or to the servers of a version: they do not count in `action_state`. */
+  other_actions: OtherAction[] | null;
+  action_state: ActionState | null;
 };
 
 export type GapRow = {
@@ -100,7 +113,7 @@ export function shownEndDate(row: Pick<DeadlineRow, 'state' | 'date' | 'standard
 }
 
 /** One deadline before its servers and applications are named. */
-type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications'> & {
+type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications' | 'actions' | 'hidden_actions' | 'other_actions' | 'action_state'> & {
   serverIds: string[];
   applicationIds: string[];
   /** An operating system: the assets it reaches (installed or carried), whose applications it touches. */
@@ -152,10 +165,15 @@ export class EndOfSupportService {
     return row;
   }
 
-  /** The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of `type`. */
-  async deadlines(query: { horizon_months?: unknown; type?: unknown }, opts: ReportOpts, applications: ApplicationsReach) {
+  /**
+   * The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of
+   * `type` and in the action states of `handling`. `reach`: the families of actions the caller reads.
+   */
+  async deadlines(query: { horizon_months?: unknown; type?: unknown; handling?: unknown }, opts: ReportOpts, applications: ApplicationsReach, reach: ActionReach | null = null) {
     const horizon = horizonOf(query.horizon_months);
     const types = typesOf(query.type);
+    const actionsVisible = readsSomeAction(reach);
+    const actionStates = actionStatesOf(query.handling, actionsVisible);
     const { manager: mg, tenantId } = opts;
     const window = await this.window(mg, horizon);
     const wants = (t: DeadlineType) => types.length === 0 || types.includes(t);
@@ -203,17 +221,30 @@ export class EndOfSupportService {
     const servers = await this.assetNames(mg, tenantId, candidates.flatMap((c) => c.serverIds));
     const apps = applications ? await this.visibleApplications(mg, tenantId, candidates.flatMap((c) => c.applicationIds), applications) : null;
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
-    const items: DeadlineRow[] = candidates.map(({ serverIds, applicationIds, touchedIds: _touched, ...row }) => {
+    const touching = candidates.map(({ serverIds, applicationIds, touchedIds: _touched, ...row }) => {
       const counts = (id: string) => row.type === 'application' || (!servers.get(id)!.is_cluster && id !== row.item_id);
       const serverRefs = Array.from(new Set(serverIds)).flatMap((id) => (servers.has(id) && counts(id) ? [{ id, name: servers.get(id)!.name, reference: servers.get(id)!.reference }] : [])).sort(byName);
       const appRefs = apps ? Array.from(new Set(applicationIds)).flatMap((id) => (apps.has(id) ? [apps.get(id)!] : [])).sort(byName) : null;
       return { ...row, server_count: serverRefs.length, servers: serverRefs, application_count: appRefs ? appRefs.length : null, applications: appRefs };
     });
+    const linked = readsSomeAction(reach) ? await deadlineActionsOf(mg, tenantId, touching, reach) : null;
+    const items: DeadlineRow[] = touching
+      .map((row) => {
+        const own = linked?.get(row.key) ?? null;
+        return {
+          ...row,
+          actions: own?.actions ?? null,
+          hidden_actions: own?.hidden_actions ?? null,
+          other_actions: own?.other_actions ?? null,
+          action_state: own ? actionStateOf(row, own.actions, own.hidden_actions) : null,
+        };
+      })
+      .filter((row) => actionStates.length === 0 || (row.action_state !== null && actionStates.includes(row.action_state)));
     items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
       || DEADLINE_TYPES.indexOf(a.type) - DEADLINE_TYPES.indexOf(b.type)
       || a.item_name.localeCompare(b.item_name, 'en', { sensitivity: 'base' })
       || String(a.version ?? '').localeCompare(String(b.version ?? '')));
-    return { horizon_months: horizon, today: window.today, until: window.until, applications_visible: !!applications, items };
+    return { horizon_months: horizon, today: window.today, until: window.until, applications_visible: !!applications, action_types: ACTION_TYPES.filter((type) => reach?.reads[type]), items };
   }
 
   /** The missing data, one row per record to complete. */
@@ -370,20 +401,22 @@ export class EndOfSupportService {
   /**
    * One of the two lists as a report table export (`list`: deadlines or gaps; common/report-export), in
    * the screen's words and order: the columns the CSV always had, the end date a date, the counts numbers,
-   * and the application columns only for a caller who reads applications. `horizon_months` and `type`
-   * belong to the deadlines.
+   * and the application columns only for a caller who reads applications, the columns of what deals
+   * with a deadline and the `handling` parameter for one who reads some of it (`reach`).
+   * `horizon_months`, `type` and `handling` belong to the deadlines.
    */
   async exportTable(
-    query: { list?: unknown; horizon_months?: unknown; type?: unknown },
+    query: { list?: unknown; horizon_months?: unknown; type?: unknown; handling?: unknown },
     language: CsvLanguage,
     opts: ReportOpts,
     applications: ApplicationsReach,
+    reach: ActionReach | null = null,
   ): Promise<ReportExport> {
     const labels = END_OF_SUPPORT_EXPORT_LABELS[language];
     const list = query.list === undefined || query.list === '' ? 'deadlines' : String(query.list);
     if (list === 'gaps') {
-      if ((query.horizon_months ?? '') !== '' || (query.type ?? '') !== '') {
-        throw new BadRequestException('horizon_months and type apply to the deadlines list only.');
+      if ((query.horizon_months ?? '') !== '' || (query.type ?? '') !== '' || (query.handling ?? '') !== '') {
+        throw new BadRequestException('horizon_months, type and handling apply to the deadlines list only.');
       }
       const { items } = await this.gaps(opts, applications);
       const record = { application: labels.type_application, asset: labels.record_asset, technology: labels.type_technology };
@@ -409,8 +442,10 @@ export class EndOfSupportService {
       };
     }
     if (list !== 'deadlines') throw new BadRequestException('list must be deadlines or gaps.');
-    const report = await this.deadlines(query, opts, applications);
+    const report = await this.deadlines(query, opts, applications, reach);
+    const actionsVisible = readsSomeAction(reach);
     const types = typesOf(query.type);
+    const actionStates = actionStatesOf(query.handling, actionsVisible);
     const months = fillLabel(report.horizon_months === 1 ? labels.monthsOne : labels.monthsOther, 'count', String(report.horizon_months));
     const count = (value: number | null): ReportCell => ({ kind: 'number', value: value ?? 0 });
     return {
@@ -420,6 +455,7 @@ export class EndOfSupportService {
         [labels.view, labels.deadlinesSheet],
         [labels.horizon, months],
         [labels.typeFilter, types.length > 0 ? types.map((type) => labels[`type_${type}`]).join(', ') : labels.allTypes],
+        ...(actionsVisible ? [[labels.actionFilter, actionStates.length > 0 ? actionStates.map((state) => labels[`action_${state}`]).join(', ') : labels.allActions] as [string, string]] : []),
       ],
       tables: [{
         key: 'deadlines',
@@ -436,6 +472,13 @@ export class EndOfSupportService {
           { header: labels.serverNames, kind: 'text' },
           ...(applications ? [{ header: labels.applicationNames, kind: 'text' as const }] : []),
           { header: labels.extendedEnd, kind: 'date' },
+          ...(actionsVisible ? [
+            { header: labels.actionReferences, kind: 'text' as const },
+            { header: labels.actionNames, kind: 'text' as const },
+            { header: labels.action_hidden, kind: 'number' as const },
+            { header: labels.latestEnd, kind: 'date' as const },
+            { header: labels.actionState, kind: 'text' as const },
+          ] : []),
         ],
         rows: report.items.map((r): ReportCell[] => [
           labels[`type_${r.type}`],
@@ -449,9 +492,23 @@ export class EndOfSupportService {
           r.servers.map((s) => s.name).join(', '),
           ...(applications ? [(r.applications ?? []).map((a) => a.name).join(', ')] : []),
           r.state === 'extended_support' && r.extended_support_end ? { kind: 'date', iso: r.extended_support_end } : null,
+          ...(actionsVisible ? this.actionCells(r, labels) : []),
         ]),
       }],
     };
+  }
+
+  /** The cells of what deals with an exported deadline: references, names, how many more the reader may not read, the last of their ends, the state. */
+  private actionCells(row: DeadlineRow, labels: EndOfSupportExportLabels): ReportCell[] {
+    const actions = row.actions ?? [];
+    const latest = actions.reduce<string | null>((max, { end }) => (end && (!max || end > max) ? end : max), null);
+    return [
+      actions.map((action) => action.reference).join(', '),
+      actions.map((action) => action.name).join(', '),
+      row.hidden_actions ? { kind: 'number', value: row.hidden_actions } : null,
+      latest ? { kind: 'date', iso: latest } : null,
+      row.action_state ? labels[`action_${row.action_state}`] : null,
+    ];
   }
 
   /**

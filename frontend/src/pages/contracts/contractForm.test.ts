@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { formatAmount, parseAmount, parseMonths } from './contractForm';
 
 describe('contract form values', () => {
-  it('reads amounts typed with either decimal mark and thousands separators', () => {
-    expect(parseAmount('350000')).toBe(350000);
-    expect(parseAmount('350 000,50')).toBe(350000.5);
-    expect(parseAmount('350 000,5')).toBe(350000.5);
-    expect(parseAmount('350,000.25')).toBe(350000.25);
-    expect(parseAmount('350.000,25')).toBe(350000.25);
-    expect(parseAmount('1,000')).toBe(1000);
-    expect(parseAmount('12.5')).toBe(12.5);
-    expect(parseAmount('12.345,678')).toBeNull();
-    expect(parseAmount('abc')).toBeNull();
-    expect(parseAmount('')).toBeNull();
+  it('reads an amount with the marks of the language', () => {
+    expect(parseAmount('350000', 'en')).toBe(350000);
+    expect(parseAmount('350,000.25', 'en')).toBe(350000.25);
+    expect(parseAmount('1,000', 'en')).toBe(1000);
+    expect(parseAmount('350 000,50', 'fr')).toBe(350000.5);
+    expect(parseAmount('1.250.000', 'fr')).toBe(1250000);
+    expect(parseAmount('350.000,25', 'de')).toBe(350000.25);
+    expect(parseAmount('12.5', 'fr')).toBe(12.5);
+  });
+
+  it('refuses what is not an amount, or holds more than two decimals', () => {
+    for (const text of ['12.345,678', '12k', 'abc', '-300', '']) expect(parseAmount(text, 'fr')).toBeNull();
+    expect(parseAmount('12,500', 'fr')).toBeNull();
   });
 
   it('reads whole months only', () => {

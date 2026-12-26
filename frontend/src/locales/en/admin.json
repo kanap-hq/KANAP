@@ -843,6 +843,7 @@
       "note": "Note",
       "vulnerability_state": "State",
       "asset_id": "Asset",
+      "asset_milestone": "Hardware date",
       "related_asset_id": "Related asset",
       "relation_type": "Relation type",
       "erp_supplier_id": "ERP supplier ID",
@@ -1836,6 +1837,8 @@
       "wholeLine": "Whole line",
       "costItemCreated": "{{title}} added",
       "costItemDeleted": "{{title}} deleted",
+      "endOfSupport": "End of support",
+      "endOfSupportNamed": "End of support: {{name}}",
       "costBaseline": "Budget",
       "costBaselineTotal": "Total",
       "costBaselineKinds": {
@@ -1846,7 +1849,8 @@
       "deployment": "{{deployment}} deployment",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} added",
-      "interfaceJobDeleted": "Job {{name}} deleted"
+      "interfaceJobDeleted": "Job {{name}} deleted",
+      "hours": "{{hours}} h"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -2151,6 +2155,7 @@
       "technology_contracts": "Technology contracts",
       "technology_links": "Technology web links",
       "technology_owners": "Technology owners",
+      "end_of_support_actions": "What deals with an end of support",
       "technology_projects": "Technology projects",
       "technology_spend_items": "Technology budget lines",
       "technology_support_contacts": "Technology support contacts",

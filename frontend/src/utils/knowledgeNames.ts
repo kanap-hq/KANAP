@@ -67,3 +67,25 @@ export function localizeKnowledgeFolderTree<T extends FolderTreeNode>(t: TFuncti
     ...(Array.isArray(node.children) ? { children: localizeKnowledgeFolderTree(t, node.children) } : {}),
   }));
 }
+
+/** The document types of the managed documents (`integrated-document.constants.ts`), by stored name. */
+const SHIPPED_DOCUMENT_TYPES: Record<string, string> = {
+  'Application Overview': 'applicationOverview',
+  'Request Purpose': 'requestPurpose',
+  'Request Risks & Mitigations': 'requestRisks',
+  'Project Purpose': 'projectPurpose',
+  'Interface Specification': 'interfaceSpecification',
+  'Incident review': 'incidentReview',
+};
+
+/** A document type as it shows: a shipped one in the reader's language, a tenant's own type by its name. */
+export function knowledgeDocumentTypeName(t: TFunction, name: string | null | undefined): string {
+  const stored = String(name ?? '').trim();
+  const key = SHIPPED_DOCUMENT_TYPES[stored];
+  return key ? String(t(`knowledge:systemNames.types.${key}`, { defaultValue: stored })) : stored;
+}
+
+/** The labels of the document type filter, whose values are the stored names. */
+export function knowledgeDocumentTypeLabels(t: TFunction): Record<string, string> {
+  return Object.fromEntries(Object.keys(SHIPPED_DOCUMENT_TYPES).map((name) => [name, knowledgeDocumentTypeName(t, name)]));
+}

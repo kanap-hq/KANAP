@@ -30,6 +30,7 @@ export const TENANT_PURGE_TABLES = [
   'portfolio_project_business_processes',
   'application_projects',
   'technology_projects',
+  'end_of_support_actions',
   'asset_projects',
   'portfolio_request_projects',
   'portfolio_request_opex',

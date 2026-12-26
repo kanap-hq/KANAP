@@ -225,6 +225,10 @@
       "empty": "No assets yet."
     },
     "technologies": {
+      "identifiers": {
+        "none": "No identifier",
+        "some": "With an identifier"
+      },
       "title": "Technologies",
       "newTechnology": "New technology",
       "empty": "No technologies yet.",
@@ -364,7 +368,9 @@
         "allTypes": "All types",
         "horizon": "Horizon",
         "months_one": "{{count}} month",
-        "months_other": "{{count}} months"
+        "months_other": "{{count}} months",
+        "handling": "Handled by",
+        "allHandling": "All"
       },
       "types": {
         "technology": "Technology",
@@ -383,6 +389,13 @@
         "extended_support": "Extended support",
         "upcoming": "Ends soon"
       },
+      "actionStates": {
+        "none": "Nothing planned",
+        "requested": "Requested",
+        "late": "Ends too late",
+        "planned": "Planned",
+        "hidden": "Not visible to you"
+      },
       "extendedUntil": "until {{date}}",
       "milestones": {
         "end_of_life": "End of life",
@@ -394,6 +407,7 @@
         "version": "Version",
         "date": "End date",
         "state": "State",
+        "handling": "Handled by",
         "servers": "Servers",
         "applications": "Applications",
         "missing": "Missing data",
@@ -402,7 +416,20 @@
       },
       "detail": {
         "servers": "Servers",
-        "applications": "Applications"
+        "applications": "Applications",
+        "actions": "Handled by",
+        "linkedServers_one": "{{linked}} of {{count}} server",
+        "linkedServers_other": "{{linked}} of {{count}} servers",
+        "plannedEnd": "Planned end {{date}}",
+        "noPlannedEnd": "No planned end",
+        "otherActions": "Other linked projects and requests",
+        "from": "From {{reference}}",
+        "fromRequest": "From a request",
+        "fromTask": "From a task",
+        "due": "Due {{date}}",
+        "noDue": "No due date",
+        "target": "Wanted by {{date}}",
+        "noTarget": "No target date"
       },
       "gaps": {
         "application_without_server": "Hosted application without a server",
@@ -416,8 +443,36 @@
       },
       "empty": {
         "deadlines": "Nothing reaches its end of support within this horizon.",
-        "gaps": "No missing data."
-      }
+        "gaps": "No missing data.",
+        "filtered": "No deadline matches this filter."
+      },
+      "actions": {
+        "attach": "Attach a project, a request or a task",
+        "attachThis": "Attach",
+        "attachNamed": "Attach {{name}} to this deadline",
+        "detach": "Detach {{name}}",
+        "createTitle": "Create \"{{name}}\"",
+        "create": {
+          "task": "New task",
+          "request": "New request",
+          "project": "New project"
+        },
+        "newName": "End of support: {{name}}",
+        "search": "Search by name or reference",
+        "attachFailed": "The link could not be made.",
+        "detachFailed": "The link could not be removed.",
+        "createdNotAttached": "{{name}} was created but could not be attached."
+      },
+      "actionCount": {
+        "project_one": "{{count}} project",
+        "project_other": "{{count}} projects",
+        "request_one": "{{count}} request",
+        "request_other": "{{count}} requests",
+        "task_one": "{{count}} task",
+        "task_other": "{{count}} tasks"
+      },
+      "hiddenCount_one": "{{count}} item you do not have access to",
+      "hiddenCount_other": "{{count}} items you do not have access to"
     },
     "vulnerabilities": {
       "title": "Vulnerabilities",
@@ -567,11 +622,21 @@
         "rematchFailed": "The match could not run. Try again.",
         "see": "See",
         "seeAll": "See everything on the Vulnerabilities page",
-        "notInstalledList_one": "Not installed: {{versions}}",
-        "notInstalledList_other": "Not installed: {{versions}}",
-        "notInstalledHint": "Vulnerabilities are only looked up for versions installed on a server or declared by an application.",
+        "unused": "No server or application uses this technology yet.",
+        "noVersion": "Vulnerabilities are looked up by version, and this technology has none yet.",
+        "addVersion": "Add a version",
+        "noIdentifier": "No vulnerability can be looked up: this technology has no identifier.",
+        "addIdentifier": "Add one",
+        "cveOrgNotRead": "The CVE.org feed has not been read yet.",
+        "retired": "Retired technology: vulnerabilities are not looked up.",
+        "unusedVersions": "Versions nothing uses",
+        "unusedVersionsHint": "Published vulnerabilities of the versions no server or application uses. They raise no alert.",
+        "publishedLoading": "Reading published vulnerabilities…",
+        "publishedFailed": "Published vulnerabilities could not be loaded.",
         "columns": {
           "openHint": "{{severity}}: CVE still to review. Total counts every state.",
+          "openHintPublished": "{{severity}}: published CVE, for information.",
+          "openHintBoth": "{{severity}}: CVE still to review on a version in use, every published CVE on a version nothing uses.",
           "total": "Total"
         },
         "alerts": {
@@ -2628,6 +2693,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "On {{from}}: {{links}}. The catalog has {{to}}.",
+        "servers_one": "{{count}} server",
+        "servers_other": "{{count}} servers",
+        "applications_one": "{{count}} application",
+        "applications_other": "{{count}} applications",
+        "hidden": "Applications you cannot read stay on {{from}}.",
+        "move": "Move to {{to}}"
+      },
+      "suggestion": {
+        "line": "This looks like {{name}} ({{editor}}) in the catalog.",
+        "attach": "Attach",
+        "hint": "Adds its identifiers, versions and support dates. The name stays as you wrote it."
+      },
       "loading": "Loading technology…",
       "notFound": "Technology not found.",
       "untitled": "Untitled technology",
@@ -2841,7 +2920,8 @@
         "unknown": "Version unknown",
         "create": "Add version \"{{label}}\"",
         "exact": "Exact version",
-        "exactPlaceholder": "e.g., 13.2.9"
+        "exactPlaceholder": "e.g., 13.2.9",
+        "exactOther": "This number does not look like one of version {{version}}."
       },
       "messages": {
         "saveFailed": "The technology could not be saved.",

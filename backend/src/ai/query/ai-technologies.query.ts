@@ -6,10 +6,12 @@ import { gridTextClause } from '../../technologies/technologies.service';
 import { catalogEntryName, catalogKeysNameContaining } from '../../technologies/catalog/technology-catalog.service';
 import { versionInUseSql, versionSupportSql } from '../../technologies/reports/version-support';
 import { countingRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
+import { withoutIdentifierSql } from '../../vulnerabilities/vulnerability-search-state';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
+import type { ActionReach } from '../../technologies/reports/deadline-actions';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
-import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
+import { resolveAiIncidentViewer, resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
  * The technologies as the assistant and the MCP server read them (`query_entities`,
@@ -181,6 +183,24 @@ export async function resolveAiApplicationsReach(
   return pending;
 }
 
+/**
+ * The families of actions the caller reads whole, as the End of support report asks (`actionReach` of
+ * its controller): not one without its read, nor for a Business Contributor, whose missing records
+ * would read as "none". The viewer keeps the tasks of a confidential incident from who may not read it.
+ */
+export async function resolveAiActionReach(
+  context: AiExecutionContextWithManager,
+  policy?: { canReadEntityType(context: AiExecutionContextWithManager, entityType: AiSearchEntityType | AiContextEntityType, manager: EntityManager): Promise<boolean> },
+): Promise<ActionReach> {
+  const reads = async (family: 'projects' | 'requests' | 'tasks') => !!policy
+    && (await policy.canReadEntityType(context, family, context.manager))
+    && !(await resolveAiParticipationAccessScope(context, family));
+  return {
+    reads: { project: await reads('projects'), request: await reads('requests'), task: await reads('tasks') },
+    viewer: await resolveAiIncidentViewer(context),
+  };
+}
+
 /** Set columns (registry `grid`), compared without case where `ci`. */
 const SET_COLUMNS: Record<string, { ci: boolean }> = {
   reference: { ci: true },
@@ -190,6 +210,7 @@ const SET_COLUMNS: Record<string, { ci: boolean }> = {
   lifecycle: { ci: false },
   admin_zone: { ci: false },
   support_status: { ci: false },
+  has_identifier: { ci: false },
 };
 const TEXT_COLUMNS = new Set(['name']);
 const NUMBER_COLUMNS = new Set(['server_count', 'application_count', 'open_vulnerabilities']);
@@ -405,7 +426,8 @@ export async function listAiTechnologies(
               ${technologySupportStatusSql('t')} AS support_status,
               ${technologyEndOfStandardSupportSql('t')} AS end_of_standard_support,
               ${technologyEndOfSupportSql('t')} AS end_of_support,
-              ${technologyOpenVulnerabilitiesSql('t')} AS open_vulnerabilities
+              ${technologyOpenVulnerabilitiesSql('t')} AS open_vulnerabilities,
+              CASE WHEN ${withoutIdentifierSql('t')} THEN 'false' ELSE 'true' END AS has_identifier
               ${opts.idsOnly ? '' : `, ${technologyVersionsInUseSql('t', 'tsf.version_servers')} AS versions_in_use`}
          FROM technologies t
          ${technologyServerFiguresJoin('t')}

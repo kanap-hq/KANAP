@@ -8,13 +8,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
 import { downloadBlob } from '../../utils/downloadBlob';
-import EndOfSupportReportPage, { type DeadlineRow, type GapRow } from './EndOfSupportReportPage';
+import EndOfSupportReportPage, { type DeadlineRow, type GapRow, type ActionRef } from './EndOfSupportReportPage';
 
-vi.mock('../../api', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
-const auth = vi.hoisted(() => ({ allowed: true }));
+const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: () => auth.allowed }),
+  useAuth: () => ({ profile: { id: 'me' }, hasLevel: (resource: string, level: string) => auth.allowed && !(level === 'member' && auth.denied.includes(resource)) }),
 }));
 vi.mock('../ForbiddenPage', () => ({ default: () => <div>Forbidden</div> }));
 vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
@@ -23,8 +23,12 @@ vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
 }));
 
 const getMock = vi.mocked(api.get);
+const postMock = vi.mocked(api.post);
+const deleteMock = vi.mocked(api.delete);
 
+const UNREAD = { actions: null, hidden_actions: null, other_actions: null, action_state: null };
 const SQL: DeadlineRow = {
+  ...UNREAD,
   key: 'technology:v16',
   type: 'technology',
   item_id: 'tech-1',
@@ -42,6 +46,7 @@ const SQL: DeadlineRow = {
   applications: [{ id: 'app-1', name: 'ERP', reference: 'APP-3' }],
 };
 const HARDWARE: DeadlineRow = {
+  ...UNREAD,
   key: 'hardware:end_of_life:asset-9',
   type: 'hardware',
   item_id: 'asset-9',
@@ -59,6 +64,7 @@ const HARDWARE: DeadlineRow = {
   applications: [{ id: 'app-2', name: 'CRM', reference: 'APP-5' }],
 };
 const APPLICATION: DeadlineRow = {
+  ...UNREAD,
   key: 'application:app-7',
   type: 'application',
   item_id: 'app-7',
@@ -76,6 +82,7 @@ const APPLICATION: DeadlineRow = {
   applications: [{ id: 'app-7', name: 'Legacy HR', reference: 'APP-7' }],
 };
 const OS: DeadlineRow = {
+  ...UNREAD,
   key: 'operating_system:win2012',
   type: 'operating_system',
   item_id: 'tech-os',
@@ -117,6 +124,44 @@ const GAP: GapRow = {
   version: null,
 };
 
+const project = (number: number, name: string, over: Partial<ActionRef> = {}): ActionRef => ({
+  type: 'project', id: `project-${number}`, name, reference: `PRJ-${number}`, status: 'in_progress', end: '2027-06-30', source: null, ...over,
+});
+/** The rows as a reader of every project, request and task gets them. */
+const WITH_ACTIONS: DeadlineRow[] = [
+  {
+    ...SQL, server_count: 6, action_state: 'planned', hidden_actions: 0,
+    actions: [
+      project(4, 'Database upgrade', { status: 'on_hold', end: null }),
+      project(5, 'Data move', { source: { type: 'request', id: 'request-2', reference: 'REQ-2' } }),
+      { type: 'task', id: 'task-3', name: 'Check backups', reference: 'T-3', status: 'open', end: '2027-03-31', source: null },
+    ],
+    other_actions: [{ ...project(6, 'Server renewal'), server_count: 4 }, { ...project(7, 'Audit'), type: 'request', reference: 'REQ-7', status: 'candidate', server_count: null }],
+  },
+  { ...HARDWARE, action_state: 'late', hidden_actions: 0, actions: [project(8, 'Host replacement')], other_actions: [] },
+  { ...OS, action_state: 'none', hidden_actions: 0, actions: [], other_actions: [] },
+  {
+    ...APPLICATION, action_state: 'requested', hidden_actions: 1, other_actions: [],
+    actions: [{ type: 'request', id: 'request-9', name: 'HR rewrite', reference: 'REQ-9', status: 'approved', end: '2027-02-28', source: null }],
+  },
+];
+
+function respondWithActions(types = ['project', 'request', 'task']) {
+  respond();
+  const base = getMock.getMockImplementation()!;
+  getMock.mockImplementation(async (url: string, config?: any) => {
+    const answer: any = await base(url, config);
+    if (url === '/portfolio/team-members/me') return { data: { default_category_id: 'category-1' } } as any;
+    if (url === '/portfolio/classification/task-types') return { data: [{ id: 'type-bug', code: 'bug', is_active: true }, { id: 'type-task', code: 'task', is_active: true }] } as any;
+    if (url === '/portfolio/projects') return { data: { items: [{ id: 'project-4', name: 'Database upgrade', item_number: 4 }, { id: 'project-20', name: 'Other work', item_number: 20 }] } } as any;
+    if (url === '/portfolio/requests') return { data: { items: [{ id: 'request-2', name: 'Move the data', item_number: 2 }, { id: 'request-21', name: 'Ask for it', item_number: 21 }] } } as any;
+    if (url === '/tasks') return { data: { items: [{ id: 'task-22', title: 'Do it', item_number: 22 }] } } as any;
+    return url === '/technologies/reports/end-of-support'
+      ? { data: { ...answer.data, action_types: types, items: WITH_ACTIONS } } as any
+      : answer;
+  });
+}
+
 function respond({ applicationsVisible = true } = {}) {
   getMock.mockImplementation(async (url: string, config?: any) => {
     if (url.endsWith('/export')) return { data: new Blob(['a;b']), headers: { 'content-disposition': 'attachment; filename="eos.csv"' } } as any;
@@ -124,7 +169,7 @@ function respond({ applicationsVisible = true } = {}) {
     const rows = applicationsVisible
       ? [SQL, HARDWARE, APPLICATION, OS]
       : [SQL, HARDWARE, OS].map((row) => ({ ...row, application_count: null, applications: null }));
-    return { data: { horizon_months: config?.params?.horizon_months ?? 12, today: '2026-10-16', until: '2027-10-16', applications_visible: applicationsVisible, items: rows } } as any;
+    return { data: { horizon_months: config?.params?.horizon_months ?? 12, today: '2026-10-16', until: '2027-10-16', applications_visible: applicationsVisible, action_types: [], items: rows } } as any;
   });
 }
 
@@ -160,7 +205,10 @@ describe('EndOfSupportReportPage', () => {
   beforeEach(() => {
     getMock.mockReset();
     vi.mocked(downloadBlob).mockReset();
+    postMock.mockReset().mockResolvedValue({ data: { id: 'new' } } as any);
+    deleteMock.mockReset().mockResolvedValue({ data: {} } as any);
     auth.allowed = true;
+    auth.denied = [];
   });
 
   it('lists the deadlines with their state, and filters by type', async () => {
@@ -361,6 +409,227 @@ describe('EndOfSupportReportPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
       params: { list: 'gaps', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  const ATTACH = 'Attach a project, a request or a task';
+
+  it('names what deals with each deadline, and what its state adds', async () => {
+    respondWithActions();
+    renderPage();
+    const row = async (name: RegExp) => (await screen.findByRole('link', { name })).closest('tr')!;
+    const cell = (tr: HTMLElement) => {
+      const headers = Array.from(tr.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent);
+      return tr.querySelectorAll('td')[headers.indexOf('Handled by')] as HTMLElement;
+    };
+    const hardware = cell(await row(/ESX-09/));
+    expect(within(hardware).getByRole('link', { name: /Host replacement/ }).getAttribute('href')).toBe('/portfolio/projects/PRJ-8');
+    expect(within(hardware).getByText('Ends too late').getAttribute('aria-description')).toBe('Planned end 30 Jun 27');
+    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects, 1 task');
+    expect(cell(await row(/Windows Server/)).textContent).toBe('Nothing planned');
+    const application = cell(await row(/Legacy HR/));
+    expect(within(application).getByRole('link', { name: /HR rewrite/ }).getAttribute('href')).toBe('/portfolio/requests/REQ-9');
+    expect(within(application).getByText('Requested').getAttribute('aria-description')).toBe('Wanted by 28 Feb 27');
+    expect(within(application).getByText('1 item you do not have access to')).toBeTruthy();
+  });
+
+  it('lists what deals with an open row, where it comes from, and what is only linked', async () => {
+    respondWithActions();
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    fireEvent.click(sql);
+    const detail = sql.nextElementSibling as HTMLElement;
+    const linesUnder = (title: string) => within(within(detail).getByText(title).parentElement!).getAllByRole('listitem').map((line) => line.textContent);
+    expect(linesUnder('Handled by')).toEqual([
+      'PRJ-4 Database upgradeOn holdNo planned end', 'PRJ-5 Data moveIn progressPlanned end 30 Jun 27From REQ-2', 'T-3 Check backupsOpenDue 31 Mar 27',
+    ]);
+    expect(linesUnder('Other linked projects and requests')).toEqual([
+      'PRJ-6 Server renewalIn progressPlanned end 30 Jun 274 of 6 serversAttach', 'REQ-7 AuditCandidateWanted by 30 Jun 27Attach',
+    ]);
+    // Neither a server nor another application, but a request: the row opens too.
+    const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
+    expect(application.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(application);
+    expect(within(application.nextElementSibling as HTMLElement).getByRole('link', { name: /HR rewrite/ })).toBeTruthy();
+  });
+
+  const SQL_ACTIONS = '/technologies/reports/end-of-support/technology%3Av16/actions';
+  const HOST_ACTIONS = '/technologies/reports/end-of-support/hardware%3Aend_of_life%3Aasset-9/actions';
+  const pick = async (name: RegExp) => {
+    const row = (await screen.findByRole('link', { name })).closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: ATTACH }));
+    // Its own button: the row stays closed.
+    expect(row.getAttribute('aria-expanded')).not.toBe('true');
+    return screen.findByRole('listbox', { name: ATTACH });
+  };
+  const reads = () => getMock.mock.calls.filter(([url]) => url === '/technologies/reports/end-of-support').length;
+
+  it('attaches one of the open records of the three families, without those already attached', async () => {
+    respondWithActions();
+    renderPage();
+    const listbox = await pick(/SQL Server/);
+    await within(listbox).findByRole('option', { name: /Other work/ });
+    // PRJ-4 is attached, and so is REQ-2, whose project the row shows.
+    expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['PRJ-20Other work', 'REQ-21Ask for it', 'T-22Do it', 'New task', 'New request', 'New project']);
+    const statuses = (list: string) => JSON.parse((getMock.mock.calls.find(([url]) => url === list)![1] as any).params.filters).status.values;
+    expect(statuses('/portfolio/projects')).toEqual(['waiting_list', 'planned', 'in_progress', 'in_testing', 'on_hold']);
+    expect(statuses('/portfolio/requests')).toEqual(['pending_review', 'candidate', 'approved', 'on_hold']);
+    expect(statuses('/tasks')).toEqual(['open', 'in_progress', 'pending', 'in_testing']);
+    // Three attached: as many more are asked, so that they take no place in the list.
+    expect((getMock.mock.calls.find(([url]) => url === '/tasks')![1] as any).params.limit).toBe(6);
+    const before = reads();
+    fireEvent.click(within(listbox).getByRole('option', { name: /Ask for it/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'request', id: 'request-21' }));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('attaches a linked record, and detaches the request a project came out of', async () => {
+    respondWithActions();
+    renderPage();
+    fireEvent.click((await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach PRJ-6 to this deadline' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'project', id: 'project-6' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Detach REQ-2' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Detach REQ-2' }));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(`${SQL_ACTIONS}/request/request-2`));
+    expect(screen.queryByRole('button', { name: 'Detach PRJ-5' })).toBeNull();
+  });
+
+  it('creates a task, a request or a project named after the item and due on its date, unless the date is past', async () => {
+    respondWithActions();
+    renderPage();
+    const create = async (row: RegExp, kind: string) => {
+      const listbox = await pick(row);
+      const option = await within(listbox).findByRole('option', { name: kind });
+      expect(within(listbox).getByText(/^Create "End of support: /)).toBeTruthy();
+      fireEvent.click(option);
+    };
+    const free = () => waitFor(() => expect(screen.getAllByRole('button', { name: ATTACH }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true));
+    await create(/ESX-09/, 'New project');
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(HOST_ACTIONS, { type: 'project', id: 'new' }));
+    expect(postMock).toHaveBeenCalledWith('/portfolio/projects', expect.objectContaining({ origin: 'fast_track', name: 'End of support: ESX-09', deadline: '2027-01-31', category_id: 'category-1' }));
+    await free();
+    await create(/ESX-09/, 'New request');
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(HOST_ACTIONS, { type: 'request', id: 'new' }));
+    expect(postMock).toHaveBeenCalledWith('/portfolio/requests', expect.objectContaining({ name: 'End of support: ESX-09', target_delivery_date: '2027-01-31', category_id: 'category-1' }));
+    await free();
+    await create(/SQL Server/, 'New task');
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'task', id: 'new' }));
+    const [, body] = postMock.mock.calls.find(([url]) => url === '/tasks/standalone')!;
+    expect(body).toMatchObject({ title: 'End of support: SQL Server 2016', assignee_user_id: 'me', task_type_id: 'type-task', category_id: 'category-1' });
+    expect(body).not.toHaveProperty('due_date');
+  });
+
+  it('waits for a creation before another, then searches again', async () => {
+    respondWithActions();
+    let created!: () => void;
+    postMock.mockImplementation((url: string) => (url === '/portfolio/projects'
+      ? new Promise((resolve) => { created = () => resolve({ data: { id: 'new' } } as any); })
+      : Promise.resolve({ data: {} } as any)));
+    renderPage();
+    const searches = () => getMock.mock.calls.filter(([url]) => url === '/portfolio/projects').length;
+    const listbox = await pick(/ESX-09/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: 'New project' }));
+    const buttons = () => screen.getAllByRole('button', { name: ATTACH }) as HTMLButtonElement[];
+    await waitFor(() => expect(buttons().every((button) => button.disabled)).toBe(true));
+    await waitFor(() => expect(created).toBeTruthy());
+    created();
+    await waitFor(() => expect(buttons().every((button) => !button.disabled)).toBe(true));
+    const before = searches();
+    await pick(/SQL Server/);
+    await waitFor(() => expect(searches()).toBe(before + 1));
+  });
+
+  it('keeps the refusal on the page when its row is gone', async () => {
+    respondWithActions();
+    renderPage('/it/technologies/end-of-support?type=hardware');
+    const listbox = await pick(/ESX-09/);
+    const option = await within(listbox).findByRole('option', { name: /Other work/ });
+    postMock.mockRejectedValue(new Error('gone'));
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      const answer: any = await base(url, config);
+      return url === '/technologies/reports/end-of-support' ? { data: { ...answer.data, items: [] } } as any : answer;
+    });
+    fireEvent.click(option);
+    expect(await screen.findByText('Nothing reaches its end of support within this horizon.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('The link could not be made.');
+  });
+
+  it('says that the record was created when only the attachment failed', async () => {
+    respondWithActions();
+    postMock.mockImplementation(async (url: string) => {
+      if (url === '/tasks/standalone') return { data: { id: 'new' } } as any;
+      throw new Error('refused');
+    });
+    renderPage();
+    const listbox = await pick(/ESX-09/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: 'New task' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('End of support: ESX-09 was created but could not be attached.');
+  });
+
+  it('offers only what the person may do', async () => {
+    auth.denied = ['infrastructure', 'portfolio_projects'];
+    respondWithActions(['project', 'task']);
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    expect(within(sql).queryByRole('button', { name: ATTACH })).toBeNull();
+    fireEvent.click(sql);
+    expect(screen.queryByRole('button', { name: /^(Attach PRJ|Detach)/ })).toBeNull();
+    // An application follows its own right. The families read are searched, those edited are created.
+    const listbox = await pick(/Legacy HR/);
+    expect(await within(listbox).findByRole('option', { name: /Other work/ })).toBeTruthy();
+    expect(getMock.mock.calls.some(([url]) => url === '/portfolio/requests')).toBe(false);
+    expect(within(listbox).getAllByRole('option', { name: /^New/ }).map((option) => option.textContent)).toEqual(['New task']);
+  });
+
+  it('filters by state, in the address and in the export', async () => {
+    respondWithActions();
+    renderPage('/it/technologies/end-of-support?handling=late');
+    expect(await screen.findByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('SQL Server')).toBeNull();
+    const field = screen.getByRole('combobox', { name: 'Handled by' });
+    expect(field.textContent).toContain('Ends too late');
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Nothing planned' }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Requested' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?handling=none%2Crequested%2Clate'));
+    expect(screen.getByText('Windows Server')).toBeTruthy();
+    expect(screen.getByText('Legacy HR')).toBeTruthy();
+    expect(screen.queryByText('SQL Server')).toBeNull();
+    // All three ticked is not every deadline: the field names them.
+    expect(field.textContent).not.toContain('All');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Ends too late' }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Requested' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?handling=none'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export table', hidden: true }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, handling: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  it('says that no deadline matches the filter', async () => {
+    respondWithActions();
+    renderPage('/it/technologies/end-of-support?type=application&handling=none');
+    expect(await screen.findByText('No deadline matches this filter.')).toBeTruthy();
+  });
+
+  it('has no such column, filter or export parameter for a reader of none of the three families', async () => {
+    respond();
+    renderPage('/it/technologies/end-of-support?handling=none');
+    expect(await screen.findByText('SQL Server')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Handled by' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Handled by' })).toBeNull();
+    expect(screen.queryByText('Nothing planned')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, format: 'csv', language: 'en', tz: expect.any(String) },
       responseType: 'blob',
     }));
   });

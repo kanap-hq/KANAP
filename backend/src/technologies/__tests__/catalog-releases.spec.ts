@@ -344,6 +344,15 @@ function testOperatingSystemCpe() {
   assert.equal(releaseProduct('windows-server', '2000'), null);
   assert.equal(releaseProduct('windows-server', '2012 R2'), 'o:microsoft:windows_server_2012');
   assert.equal(releaseProduct('windows-server', '2028'), 'o:microsoft:windows_server_2028');
+  // The build of each release, by which an exact number is known as one of it; a release to come has none.
+  const builds = (versions: Array<{ label: string; build_prefixes: string[] }>) => Object.fromEntries(versions.map((v) => [v.label, v.build_prefixes]));
+  assert.deepEqual(builds(windows.versions), {
+    2025: ['10.0.26100'], 2022: ['10.0.20348'], 2019: ['10.0.17763'], 2016: ['10.0.14393'], '2012 R2': ['6.3'], 2012: ['6.2'],
+    '2008 R2': ['6.1'], 2008: ['6.0'], 2003: ['5.2'], 2000: ['5.0'],
+  });
+  assert.deepEqual(builds(versionsOfReleases([
+    { name: '2028', label: 'Windows Server 2028', releaseDate: '2026-10-01' }, { name: '2025', label: 'Windows Server 2025', releaseDate: '2024-11-01' },
+  ], '2026-12-01', 'windows-server')), { 2028: [], 2025: ['10.0.26100'] }, 'the same from endoflife.date');
 
   const live = versionsOfReleases(
     [{ name: '2028', label: 'Windows Server 2028 (LTSC)', releaseDate: '2027-11-01', eoasFrom: '2032-11-01', eolFrom: '2037-11-01' }],

@@ -77,7 +77,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline' | 'interface_instance' | 'interface_job';
+    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_action';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
@@ -236,6 +236,10 @@ export function historyValueText(value: unknown, field: string, context: History
   if (isHiddenReference(value)) return value.deleted ? deletedRecord(value.kind, context.t) : unnamedRecord(value.kind, context.t);
   if (isReference(value)) return referenceText(value, context.t, context.table);
   if (typeof value === 'string' && UUID_PATTERN.test(value.trim())) return unnamedRecord('record', context.t);
+  // A time entry counts hours: the number alone would not say so.
+  if (field === 'hours' && value !== null && value !== '' && Number.isFinite(Number(value))) {
+    return context.t('auditLogs.history.hours', { hours: decimalText(value, context.locale) });
+  }
   // A list of records reads by their names; a flow by the application it leaves from, as its line has arrows of its own.
   if (Array.isArray(value) && value.length && value.every((item) => isReference(item) || isHiddenReference(item))) {
     const names = value.map((item) => historyValueText(isReference(item) && item.ends?.length ? item.ends[0] : item, field, context));
@@ -338,6 +342,12 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   }
   // A photo of a project's costs: its budget.
   if (subject.kind === 'cost_baseline') return t('auditLogs.history.costBaseline');
+  // A project, a request or a task attached to a deadline of the End of support report: the version, or the date of the hardware.
+  if (subject.kind === 'end_of_support_action') {
+    if (!subject.label) return t('auditLogs.history.endOfSupport');
+    const milestone = subject.label === 'end_of_life' || subject.label === 'support_contract';
+    return t('auditLogs.history.endOfSupportNamed', { name: milestone ? t(`it:pages.endOfSupport.milestones.${subject.label}`) : subject.label });
+  }
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label
@@ -671,6 +681,20 @@ function effortAllocationLine(change: RecordHistoryChange, context: HistoryTextC
   };
 }
 
+/** A link of a technology moved to another version, under the other end's name: "ubuntu-01: 22.04 → 22.04 LTS". */
+function linkVersionLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
+  const name = typeof change.dimension === 'string' && change.dimension.trim()
+    ? change.dimension.trim()
+    : isHiddenReference(change.dimension)
+      ? (change.dimension.deleted ? deletedRecord : unnamedRecord)(change.dimension.kind, context.t)
+      : unnamedRecord('record', context.t);
+  return {
+    label: name,
+    ...(has(change, 'before') ? { before: historyValueText(change.before, 'version', context) } : {}),
+    ...(has(change, 'after') ? { after: historyValueText(change.after, 'version', context) } : {}),
+  };
+}
+
 /** A link whose address alone changed, under its label: "Link Specification changed: old → new". */
 function linkChangedLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
   const name = typeof change.dimension === 'string' ? change.dimension.trim() : '';
@@ -981,6 +1005,7 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   }
   if (change.field === 'criterion') return criterionLine(change, context);
   if (change.field === 'link') return linkChangedLine(change, context);
+  if (change.field === 'link_version') return linkVersionLine(change, context);
   if (change.field === 'effort_allocation_it' || change.field === 'effort_allocation_business') {
     return effortAllocationLine(change, context);
   }

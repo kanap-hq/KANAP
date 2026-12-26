@@ -37,7 +37,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ![Un rapport](images/budget-example-3.webp)
 
-**Le geste.** Passez de l'OPEX au CAPEX, changez l'**Année**, la **Métrique** ou le **Nombre de premiers**. Cliquez sur une ligne des résultats pour l'ouvrir.
+**Le geste.** Passez de l'OPEX au CAPEX, changez l'**Année**, la **Métrique** ou le **Nombre de lignes affichées**. Cliquez sur une ligne des résultats pour l'ouvrir.
 
 **Ce que vous lisez.** Les plus grosses lignes de l'année avec leur part du total, en graphique et en tableau. Exportez le tableau, enregistrez le graphique en PNG ou imprimez le rapport.
 

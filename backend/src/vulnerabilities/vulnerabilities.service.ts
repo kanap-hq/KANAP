@@ -18,9 +18,11 @@ import { TechnologyReachService } from '../technologies/technology-reach.service
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
-import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
+import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
+import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
+import { publishedCounts } from './vulnerability-published';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
@@ -1412,15 +1414,20 @@ export class VulnerabilitiesService {
    * the version, as every count (`vulnerability-reach-counts.ts`); an asset the graph carries the
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
    * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
-   * A row to review that a source ruled out is in none of them.
+   * A row to review that a source ruled out is in none of them. A version in the alerts counts the CVE
+   * in the alerts, as its list opens: on an operating system nobody decided on, not those that only
+   * concern servers without a known number. One out of the alerts counts every CVE to review.
    * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
    * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
+   * `search`: what was looked up (`vulnerability-search-state.ts`), so that the screen never reads an
+   * empty list as "none".
    */
   async summary(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef);
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     const products = await this.productStates(mg, tech.cpe_products);
+    const search = (await vulnerabilitySearchStates(mg, tenantId, [tech.id])).get(tech.id) as VulnerabilitySearchState;
     // One statement: the direct links ($1 tenant, $2 this technology) and the rows ($3). A technology
     // with no version and no link still returns `cves` through the left join (the pad row has a null
     // `installed`). The servers are the assets in service, clusters excluded, whose direct link names the version
@@ -1456,24 +1463,32 @@ export class VulnerabilitiesService {
                  ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
        ),
        agg AS (
-         SELECT tv.technology_version_id,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
-                count(DISTINCT tv.cve_id)::int AS total,
-                bool_or(${openRowSql('tv')} AND cardinality(tv.alerting_versions) > 0) AS by_number
-           FROM technology_vulnerabilities tv
-           LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
-           LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
-          WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
-          GROUP BY tv.technology_version_id
+         SELECT x.technology_version_id,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'critical')::int AS critical,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'high')::int AS high,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'medium')::int AS medium,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'low')::int AS low,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'none')::int AS none,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity IS NULL)::int AS unknown,
+                count(DISTINCT x.cve_id)::int AS total,
+                bool_or(x.alerts) AS alerts
+           FROM (
+             SELECT o.*, o.open AND (o.alerts OR NOT bool_or(o.alerts) OVER (PARTITION BY o.technology_version_id)) AS counted
+               FROM (
+                 SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
+                   FROM technology_vulnerabilities tv
+                   JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+                   LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
+                   LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
+                   LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
+                  WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
+               ) o
+           ) x
+          GROUP BY x.technology_version_id
        ),
        versions AS (
          SELECT v.id AS technology_version_id, v.label,
-                COALESCE(v.vulnerability_alerts, t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
+                (${vulnerabilityAlertsSql('v', 't')} OR COALESCE(ag.alerts, false)) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id = v.id) AS installed
            FROM technology_versions v
            JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
@@ -1481,7 +1496,7 @@ export class VulnerabilitiesService {
           WHERE v.tenant_id = $1 AND v.technology_id = $3
        ),
        unknown AS (
-         SELECT (t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
+         SELECT (t.vulnerability_alerts OR COALESCE(ag.alerts, false)) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id IS NULL) AS installed
            FROM technologies t
            LEFT JOIN agg ag ON ag.technology_version_id IS NULL
@@ -1553,6 +1568,7 @@ export class VulnerabilitiesService {
       ...counts,
       collecting: products.some((product) => product.status === 'pending'),
       products,
+      search,
       cves: Number(rows[0]?.cves ?? 0),
       versions: rows.filter((row) => row.installed != null).map((row) => ({
         version_id: row.technology_version_id,
@@ -1563,6 +1579,43 @@ export class VulnerabilitiesService {
         open: openOf(row),
         total: Number(row.total),
       })),
+    };
+  }
+
+  /**
+   * The published vulnerabilities of the versions nothing uses (no server in service, no application
+   * in service), by severity: the matching rule asked about them at read time (`wantedRows`), no row
+   * written, no state, no counter and no alert. Every declared version nothing uses gets a line,
+   * in the versions order; a retired technology and one with no identifier get none. Kept apart from
+   * `summary`, which stays as fast as it is; judged in slices and kept in memory
+   * (`vulnerability-published.ts`).
+   */
+  async publishedForUnused(idOrRef: string, opts: VulnOpts) {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const identifiers = { id: tech.id, products: productsOf(tech.cpe_products), names: readCveNames(tech.cve_names) };
+    if (tech.lifecycle === 'retired' || (identifiers.products.length === 0 && identifiers.names.length === 0)) return { versions: [] };
+    const unused: Array<JudgedVersion & { id: string }> = await mg.query(
+      `WITH in_use AS MATERIALIZED (
+         SELECT DISTINCT l.technology_version_id
+           FROM (${assetLinksSql({ tenant: '$1', technologies: '$2' })}
+                 UNION ALL
+                 ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
+       )
+       SELECT v.id, v.label, v.cpe_version
+         FROM technology_versions v
+        WHERE v.tenant_id = $1 AND v.technology_id = $3
+          AND NOT EXISTS (SELECT 1 FROM in_use u WHERE u.technology_version_id = v.id)
+        ORDER BY ${versionOrderSql('v.label')}`,
+      [tenantId, [tech.id], tech.id],
+    );
+    if (unused.length === 0) return { versions: [] };
+    const counts = await publishedCounts(this.matcher, mg, identifiers, unused as Array<JudgedVersion & { id: string }>);
+    return {
+      versions: unused.map((version, index) => {
+        const { total, ...open } = counts[index];
+        return { version_id: version.id, label: version.label, open, total };
+      }),
     };
   }
 

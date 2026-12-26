@@ -28,6 +28,7 @@ Patrones típicos:
 - Use la biblioteca **Documentos gestionados** para documentos que se originan en otro espacio de trabajo y siguen estando parcialmente controlados allí.
 
 Consecuencias de la elección de la biblioteca:
+- Conocimiento se abre en **Todas las bibliotecas**.
 - La biblioteca o la carpeta elegida en el árbol de la izquierda determina qué documentos ve y dónde se crean los documentos nuevos.
 - En una biblioteca normal, los documentos se comportan como artículos de conocimiento estándar.
 - En **Plantillas**, los documentos publicados se convierten en puntos de partida reutilizables para nuevos artículos y se agrupan por tipo de documento en el selector de plantillas.

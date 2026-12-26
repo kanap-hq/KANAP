@@ -29,6 +29,7 @@ function testVersionNumber() {
   assert.deepEqual(versionNumber('1.0.2zf'), [1, 0, 2]);
   assert.deepEqual(versionNumber(' v3.1 '), [3, 1]);
   assert.equal(versionNumber('LTS'), null);
+  assert.deepEqual(versionNumber('1:2.4.57-2'), [2, 4, 57], 'without the epoch of a package');
   assert.equal(versionNumber(''), null);
   assert.equal(versionNumber('99999999999999999999'), null);
 }

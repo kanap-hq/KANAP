@@ -138,6 +138,7 @@ const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'update_technology_people',
   'update_technology_web_links',
   'set_technology_vulnerability_alerts',
+  'update_end_of_support_actions',
   'change_vulnerability_state',
   'change_interface_instances',
   'change_interface_jobs',
@@ -199,6 +200,7 @@ const RELATION_WRITE_TOOLS: AiToolName[] = [
   'update_incident_links',
   'update_technology_links',
   'update_technology_web_links',
+  'update_end_of_support_actions',
   'undo_preview',
 ];
 
@@ -963,6 +965,32 @@ function hasMainContactRelationWrite(rawText: string, text: string): boolean {
   return /^(?!a\b|an\b|the\b|me\b|us\b)\S[\s\S]*?\bthe\s+main\s+contacts?\s+of\b/.test(rest);
 }
 
+/** What a deadline of the End of support report is called, accents removed; "échéance" and "deadline" alone are also a task's. */
+const END_OF_SUPPORT_WORDS = String.raw`(?:fins? de (?:support|vie)|end[- ]of[- ](?:support|life)|contrats? de support|support contracts?)`;
+/** "à la fin de support", "to the end of support": the item is put on the deadline itself, or taken off it. */
+const ON_END_OF_SUPPORT_RE = new RegExp(String.raw`\b(?:(?:a|de|to|from) (?:la |l['’]|cette |the |this )|(?:to|from|du|au) )(?:(?:echeances?|deadlines?) (?:de |of )?(?:la |the )?)?${END_OF_SUPPORT_WORDS}\b`);
+
+/**
+ * "Rattache PRJ-12 à l'échéance de fin de support de TEC-3", "Detach the Slow move project from the end
+ * of support of APP-3": a project, a request or a task and a deadline of the End of support report. The
+ * verb comes first, after a polite turn: "Peux-tu détacher ... ?" writes, "Comment détacher ... ?" reads.
+ *
+ * "Échéance" is also a date of a task or a request, and "Ajoute une tâche pour la fin de support de ..."
+ * creates one: a sentence that names either says "à la fin de support", and with "ajoute" or "affecte"
+ * gives the reference of the item right after the verb.
+ */
+function hasEndOfSupportActionWrite(rawText: string, text: string): boolean {
+  const verb = /^(rattache|detache|associe|retire|enleve|attach|detach|link|unlink|remove|(affecte|assigne|ajoute|assign|add))(?:r|z)?$/
+    .exec(normalizeText(directiveFirstWord(rawText) ?? ''));
+  if (!verb) return false;
+  if (/\b(?:demandes?|requests?|req-\d+|taches?|tasks?|t-\d+)\b/.test(text)) {
+    return ON_END_OF_SUPPORT_RE.test(text)
+      && (!verb[2] || /\b(?:affecte|assigne|ajoute|assign|add)[rz]?\s+(?:(?:la|the)\s+)?(?:(?:demande|request|tache|task)\s+)?(?:req|t)-\d+\b/.test(text));
+  }
+  return /\b(?:prj-\d+|projets?|projects?)\b/.test(text)
+    && (new RegExp(String.raw`\b${END_OF_SUPPORT_WORDS}\b`).test(text) || /\b(?:echeances?|deadlines?)\b/.test(text));
+}
+
 /**
  * The states of a vulnerability row as the person says them, accents removed. "Résolue" and
  * "resolved" are task and incident words: they never name a vulnerability state.
@@ -1281,11 +1309,12 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const hasBudgetLineCancellationIntent = hasBudgetLineCancellation(raw, text, referencedTypes);
   const hasInstalledDeclaration = declaresTechnologyInstalled(raw, text);
   const hasMainContactRelation = hasMainContactRelationWrite(raw, text);
+  const hasEndOfSupportActionIntent = hasEndOfSupportActionWrite(raw, text);
   const isWrite = hasTechnologyPeopleIntent || hasTechnologyWebLinkIntent || hasTaskFieldStateWriteIntent
     || hasUserAdministrationIntent || hasAccessAdministrationIntent || hasVulnerabilityStateIntent || hasBudgetLineBulkEditIntent
     || hasApplicationBulkEditIntent || hasRecordCostWriteIntent
     || hasApplicationRetirement || hasContractCancellationIntent || hasBudgetLineCancellationIntent
-    || hasInstalledDeclaration || hasMainContactRelation || isTicketImport
+    || hasInstalledDeclaration || hasMainContactRelation || hasEndOfSupportActionIntent || isTicketImport
     || containsAny(writeText, [
     // "Set up :" names the subject of the question that follows. "Set" and "Set up Redis" still write.
     /\b(create|creer|cree|add|ajoute|ajouter|change|changer|update|mets? a jour|mettre a jour|modifie|modifier|delete|supprime|(?:re)?assign(?:e|er|es|ez|ed|ing|s)?|link|lier|lie|lies|relie|relier|unlink|delier|delie|delies|delier|detache|detaches|detacher|retire|retires|retirer|enleve|enleves|enlever|associe|associes|rattache|rattaches|convert|convertir|passe|passer|publish|publier|mark|set(?!\s+up\s*:))\b/,
@@ -1344,6 +1373,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     // The state of vulnerability rows: "Traite toutes les failles critiques de TEC-3".
     if (hasVulnerabilityStateIntent) {
       return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
+    }
+    // An item and a deadline of the End of support report, before "échéance" reads as a task's.
+    if (hasEndOfSupportActionIntent) {
+      return { profile: withWebCapability(PROFILES.write_relation, needsWeb), explicitIntent: true };
     }
     // One field on many budget lines: "Passe les lignes du fournisseur X sur le centre de coûts Y".
     if (hasBudgetLineBulkEditIntent) {
