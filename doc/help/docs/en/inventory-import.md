@@ -53,9 +53,11 @@ You can load the export of another tool as it is. Only its column of server name
 
 ### Versions without a number
 
-A tool sometimes writes `latest`, `installed` or `unknown` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**. The version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+A tool sometimes writes a word such as `latest` or `installed` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**: "latest: not a version number, ignored". `n/a`, `unknown`, `none` and the like count as an empty cell, and the row shows no version.
 
-When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name.
+In both cases, the version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+
+When a version of your technology has a name without a digit, such as `XP`, a server is given it by that name. A server whose record already has a version number keeps that number.
 
 ### The file lists every server
 
