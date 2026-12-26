@@ -76,7 +76,7 @@ export type GroupPlan = {
   unchanged: number;
 };
 
-export type NumberFill = { link_id: string; from: string | null; number: string; installations: string[] };
+export type NumberFill = { link_id: string; /** The version the number is of. */ version_id: string | null; from: string | null; number: string; installations: string[] };
 
 /** Nothing written yet for this version, or another version since. */
 export function isPending(row: Pick<PlanInstallation, 'version' | 'link_id' | 'applied_version'>): boolean {
@@ -113,7 +113,7 @@ export function planGroup(group: PlanGroup): GroupPlan {
       const answer = numberFor(group, link, said);
       const own = new Set(said.filter((item) => item.own).map(({ id }) => id));
       if (own.size === 0 || !answer) continue;
-      if ('number' in answer) plan.fills.push({ link_id: link.id, from: link.installed_version, number: answer.number, installations: Array.from(own) });
+      if ('number' in answer) plan.fills.push({ link_id: link.id, version_id: link.technology_version_id, from: link.installed_version, number: answer.number, installations: Array.from(own) });
       else for (const item of plan.held) if (own.has(item.installation_id)) Object.assign(item, 'numbers' in answer ? answer : { differs: true });
     }
     return plan;

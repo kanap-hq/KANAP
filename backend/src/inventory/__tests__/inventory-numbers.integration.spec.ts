@@ -87,6 +87,14 @@ async function testReadyAgain(world: World) {
   try { await world.h.controller.apply({}, world.ctx); } finally { applying.writeNumbers = writeNumbers; }
   assert.deepEqual((await linksOf(world, srv)).map(({ number, source }) => [number, source]), [['13.2.7', 'manual'], ['22.04.3', 'manual']]);
   await world.runner.query('ROLLBACK TO SAVEPOINT typed_meanwhile');
+  // A link moved to another version meanwhile does not take the number of the one it left.
+  applying.writeNumbers = async function (...args: unknown[]) {
+    await world.mg.query(`UPDATE asset_technologies SET technology_version_id = NULL WHERE asset_id = $1`, [srv]);
+    return writeNumbers.apply(this, args);
+  };
+  try { await world.h.controller.apply({}, world.ctx); } finally { applying.writeNumbers = writeNumbers; }
+  assert.deepEqual(await numbers(world, srv), [null, null]);
+  await world.runner.query('ROLLBACK TO SAVEPOINT typed_meanwhile');
   await decide(world, 'Grafana', { action: 'set_aside' });
   assert.deepEqual(await names(world, 'set_aside'), ['Grafana']);
   await decideServer(world, 'vitre-1', { action: 'set_aside' });

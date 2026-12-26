@@ -58,7 +58,7 @@ for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agen
   assert.deepEqual([same.writes, same.held], [[], [{ installation_id: 'i', link_id: 'l', differs: false }]], source);
   assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.2', '2.2.1', source, ref)]).held[0].differs, true);
   // The branch alone agrees; the number a person's link does not have is said, and an inventory of another source's is not.
-  assert.deepEqual((({ held, fills }) => [held, fills])(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)])), [[{ installation_id: 'i', link_id: 'l', differs: false }], source === 'agent' ? [] : [{ link_id: 'l', from: null, number: '2.4.58', installations: ['i'] }]]);
+  assert.deepEqual((({ held, fills }) => [held, fills])(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)])), [[{ installation_id: 'i', link_id: 'l', differs: false }], source === 'agent' ? [] : [{ link_id: 'l', version_id: '2.4', from: null, number: '2.4.58', installations: ['i'] }]]);
   assert.deepEqual(plan([seen('i', '2.4')], [link('l', '2.4', null, source, ref)]).held, [{ installation_id: 'i', link_id: 'l', differs: false }], 'nothing more to say');
 }
 const typed = (label: string, number: string) => plan([seen('i', number)], [link('l', label, null, 'manual', null)], [version(label)]).held[0].differs;

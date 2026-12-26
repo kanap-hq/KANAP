@@ -49,7 +49,7 @@ type System = { host: HostRow; label: string; installed_version: string | null; 
 /** The operating system a record has. `id`: its link, absent for one this application writes. */
 type Mark = { asset_id: string; id?: string; technology_id?: string; technology_version_id?: string | null; label: string; technology: string; version: string | null; installed_version: string | null; source: string; source_ref: string | null; filled?: string | null };
 /** An exact number to write on the link of somebody else, if it still is what it was. */
-type NumberWrite = { host: HostRow; link_id: string; from: string | null; number: string };
+type NumberWrite = { host: HostRow; link_id: string; version_id: string | null; from: string | null; number: string };
 type SoftwareGroup = { host: HostRow; target: SoftwareTarget; installations: InstallationRow[] };
 type Assignment = { host: HostRow; application_id: string; rows: InstallationRow[]; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string; /** Nothing new to keep of a removal. */ settled?: boolean; /** The one another source writes for the same record. */ same_as?: Assignment };
 /** What GLPI fills on a record it knows alone, and where the two do not say the same. */
@@ -894,18 +894,18 @@ export class InventoryApplyService {
   /** Writes the exact numbers alone, on the links that still are what they were: the version, the notes and the author stay. Gives the technologies they are of. */
   private async writeNumbers(state: State, { manager: mg, tenantId, userId = null, audit }: InventoryOpts): Promise<Set<string>> {
     const wanted: NumberWrite[] = [
-      ...state.groups.flatMap(({ host, plan }) => plan.fills.map(({ link_id, from, number }) => ({ host, link_id, from, number }))),
-      ...state.systems.filter((system) => system.state === 'fill').map(({ host, current, installed_version }) => ({ host, link_id: current!.id!, from: current!.installed_version, number: installed_version! })),
+      ...state.groups.flatMap(({ host, plan }) => plan.fills.map(({ link_id, version_id, from, number }) => ({ host, link_id, version_id, from, number }))),
+      ...state.systems.filter((system) => system.state === 'fill').map(({ host, current, installed_version }) => ({ host, link_id: current!.id!, version_id: current!.technology_version_id ?? null, from: current!.installed_version, number: installed_version! })),
     ];
     if (wanted.length === 0) return new Set();
     const written: Array<{ id: string; asset_id: string; technology_id: string; technology_version_id: string | null; source: string }> = await mg.query(
       `WITH filled AS (
          UPDATE asset_technologies at SET installed_version = w.number, source_ref = w.source_ref, observed_at = now()
-           FROM jsonb_to_recordset($2::jsonb) AS w(link_id uuid, "from" text, number text, source_ref text)
-          WHERE at.tenant_id = $1 AND at.id = w.link_id AND at.source <> '${INVENTORY_LINK_SOURCE}' AND at.installed_version IS NOT DISTINCT FROM w."from" AND (w."from" IS NULL OR ${numberFromInventorySql('at')})
+           FROM jsonb_to_recordset($2::jsonb) AS w(link_id uuid, version_id uuid, "from" text, number text, source_ref text)
+          WHERE at.tenant_id = $1 AND at.id = w.link_id AND at.source <> '${INVENTORY_LINK_SOURCE}' AND at.technology_version_id IS NOT DISTINCT FROM w.version_id AND at.installed_version IS NOT DISTINCT FROM w."from" AND (w."from" IS NULL OR ${numberFromInventorySql('at')})
          RETURNING at.id, at.asset_id, at.technology_id, at.technology_version_id, at.source)
        SELECT * FROM filled ORDER BY id`,
-      [tenantId, JSON.stringify(wanted.map(({ host, link_id, from, number }) => ({ link_id, from, number, source_ref: host.source })))],
+      [tenantId, JSON.stringify(wanted.map(({ host, link_id, version_id, from, number }) => ({ link_id, version_id, from, number, source_ref: host.source })))],
     );
     const links = new Map(written.map((row) => [row.id, row]));
     const done = wanted.filter(({ link_id }) => links.has(link_id));
