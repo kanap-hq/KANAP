@@ -1289,6 +1289,8 @@
       "verdict_fixed_version": "Fixed version",
       "newly_concerned_at": "Newly concerned on",
       "newly_concerned_versions": "Newly concerned versions",
+      "concerned_versions": "Concerned versions",
+      "reopened_at": "Back to review on",
       "verdict_source": "Matching decided by",
       "smtp_host": "SMTP server address",
       "smtp_port": "SMTP port",
