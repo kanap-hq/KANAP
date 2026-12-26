@@ -1,5 +1,5 @@
 import { EventLoopShare } from '../../common/event-loop-share';
-import { operatingSystemOf } from '../../inventory/inventory-plan';
+import { ALPINE_EDGE, operatingSystemOf } from '../../inventory/inventory-plan';
 import { boundedText, INVENTORY_LIMITS } from '../../inventory/inventory.types';
 import { JsonBytes, JsonBytesError } from './json-bytes';
 import { linuxReleaseOf } from './linux-releases';
@@ -34,7 +34,7 @@ export class ContainerListError extends Error {
   }
 }
 
-export const CONTAINER_LIST_LIMITS = { bytes: 20 * 1024 * 1024, components: 50_000, nesting: 20, kinds: 50 } as const;
+export const CONTAINER_LIST_LIMITS = { bytes: 20 * 1024 * 1024, components: 50_000, nesting: 20, kinds: 50, versions: 20 } as const;
 /** The length of a value that is read: an address, a name, who published it. */
 const VALUE_BYTES = 16 * 1024;
 
@@ -73,15 +73,17 @@ function readPurl(value: unknown): Purl | null {
 function systemOf(name: unknown, version: unknown): string | null {
   const called = text(name, 100);
   if (!called) return null;
-  const number = /\d+(?:\.\d+)*/.exec(typeof version === 'string' ? version : '')?.[0];
+  const said = typeof version === 'string' ? version : '';
+  const number = /\d+(?:\.\d+)*/.exec(said)?.[0];
   const known = SYSTEMS.get(called.toLowerCase());
+  if (known?.[0] === 'Alpine Linux' && ALPINE_EDGE.test(said)) return `${known[0]} edge`;
   if (!known) return operatingSystemOf({ name: called, version: number ?? null, build: null })?.label ?? null;
   return known[1] === 0 || !number ? known[0] : `${known[0]} ${number.split('.').slice(0, known[1]).join('.')}`;
 }
 
 /** The release the package itself names (`distro=alpine-3.20.3`); null without a number, as with `bookworm`. */
 function releaseOfPackage(purl: Purl): string | null {
-  const [, name, version] = /^([a-z][a-z]*)-(\d[\d.]*)/i.exec(purl.qualifiers.get('distro') ?? '') ?? [];
+  const [, name, version] = /^([a-z][a-z]*)-(\d[\w.]*)/i.exec(purl.qualifiers.get('distro') ?? '') ?? [];
   return name && SYSTEMS.has(name.toLowerCase()) ? systemOf(name, version) : null;
 }
 
@@ -111,7 +113,7 @@ class Components {
 
   add(component: Component): void {
     if (component.type === 'operating-system') this.system ??= systemOf(component.name, component.version);
-    if (NOT_SOFTWARE.has(String(component.type))) return;
+    if (typeof component.type === 'string' && NOT_SOFTWARE.has(component.type)) return;
     const purl = readPurl(component.purl);
     // Without an address, a component says what it is by its version alone: a lock file or a folder has none.
     if (!purl && !text(component.version, 100)) return;
@@ -141,12 +143,19 @@ class Components {
     const system = this.system ?? (named.size === 1 ? [...named][0] : null);
     const read = linuxReleaseOf(system);
     const packages = new Map<string, ContainerPackage>();
+    const versions = new Map<string, number>();
     for (const { family, name, version, namespace, release, publisher } of this.found) {
       const built = SYSTEMS.get(namespace);
       // A package of another system, or that no system could have written, is not compared with this one's.
       if ((read && family !== read.family) || (system && release && release !== system) || (system && built && !system.startsWith(built[0]))
         || !printable(name, INVENTORY_LIMITS.name) || !printable(version, INVENTORY_LIMITS.version)) this.other(family);
-      else packages.set(`${name}|${version}`, publisher ? [name, version, publisher] : [name, version]);
+      else if (!packages.has(`${name}|${version}`)) {
+        // A system holds a package once, a kernel a few times: past that, the file is no image's and the rest is not compared.
+        const held = (versions.get(name) ?? 0) + 1;
+        versions.set(name, held);
+        if (held > CONTAINER_LIST_LIMITS.versions) this.other(family);
+        else packages.set(`${name}|${version}`, publisher ? [name, version, publisher] : [name, version]);
+      }
     }
     if (packages.size === 0 && this.others.size === 0) throw new ContainerListError('no_component');
     return {

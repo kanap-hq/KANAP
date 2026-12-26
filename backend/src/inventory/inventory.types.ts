@@ -87,6 +87,7 @@ export const INVENTORY_LIMITS = { publisher: 200, name: 300, version: 90, host: 
 
 /** A text from outside: control characters out, spaces folded, bounded; null when nothing is left. */
 export function boundedText(value: unknown, max: number): string | null {
-  const text = String(value ?? '').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  // Half a character, cut by who wrote it, is refused by PostgreSQL.
+  const text = String(value ?? '').replace(/\p{Cs}/gu, '\ufffd').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim();
   return text ? Array.from(text).slice(0, max).join('').trim() : null;
 }
