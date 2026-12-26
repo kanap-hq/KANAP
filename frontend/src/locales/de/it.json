@@ -1989,7 +1989,6 @@
           "ambiguous": "Zu entscheiden ({{n}})",
           "missing": "Fehlt in Netbox ({{n}})",
           "warnings": "Warnungen",
-          "decided": "Von Ihnen geklärt ({{n}})",
           "subLocations": "Unterstandorte ({{n}})"
         },
         "subLocations": {

@@ -1989,7 +1989,6 @@
           "ambiguous": "Por decidir ({{n}})",
           "missing": "Ausentes de Netbox ({{n}})",
           "warnings": "Avisos",
-          "decided": "Resueltos por usted ({{n}})",
           "subLocations": "Sub-ubicaciones ({{n}})"
         },
         "subLocations": {

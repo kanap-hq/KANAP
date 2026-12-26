@@ -1078,6 +1078,7 @@
       },
       "versions": {
         "unknown": "Version not given",
+        "unreadable": "{{versions}}: not a version number, ignored",
         "more_one": "{{count, count}} other version",
         "more_other": "{{count, count}} other versions"
       },
@@ -1229,12 +1230,20 @@
         "serversAdded_one": "new server",
         "serversAdded_other": "new servers",
         "serversMissing_one": "server no longer read",
-        "serversMissing_other": "servers no longer read"
+        "serversMissing_other": "servers no longer read",
+        "noChange": "no change"
       },
       "file": {
         "title": "Load an inventory file",
         "complete": "The file lists every server",
-        "completeHint": "The servers it leaves out are then shown as missing"
+        "completeHint": "The servers it leaves out are then shown as missing",
+        "tooLarge": "This file is larger than {{max}} MB. Split it into several files, and leave \"The file lists every server\" unchecked.",
+        "checked_one": "Preflight OK: {{count, count}} row. You can now load.",
+        "checked_other": "Preflight OK: {{count, count}} rows. You can now load.",
+        "loaded_one": "{{count, count}} row loaded.",
+        "loaded_other": "{{count, count}} rows loaded.",
+        "known_one": "{{count, count}} installation already known.",
+        "known_other": "{{count, count}} installations already known."
       },
       "differences": {
         "kindLabel": "Difference",
@@ -1248,6 +1257,7 @@
         "empty": "No difference of this kind.",
         "kinds": {
           "version_differs": "Another version",
+          "number_missing": "Exact version missing in Kadratis",
           "operating_system_differs": "Another operating system",
           "software_missing": "No longer read",
           "link_removed": "Link deleted by a person",
@@ -1989,7 +1999,6 @@
           "ambiguous": "Needs a decision ({{n}})",
           "missing": "Missing from Netbox ({{n}})",
           "warnings": "Warnings",
-          "decided": "Settled by you ({{n}})",
           "subLocations": "Sub-locations ({{n}})"
         },
         "subLocations": {
@@ -2201,6 +2210,7 @@
         "errors": "Could not be saved ({{n}})",
         "retriedNext": "Tried again on the next Apply.",
         "gone": "No longer in Netbox ({{n}})",
+        "leftNext": "Left aside from the next Apply ({{n}})",
         "goneNext": "Apply notes it. You then retire the asset, or set it aside.",
         "retried_one": "Including {{count}} object that could not be saved last time.",
         "retried_other": "Including {{count}} objects that could not be saved last time.",

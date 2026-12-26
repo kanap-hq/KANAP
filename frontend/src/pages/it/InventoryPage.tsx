@@ -49,6 +49,8 @@ import NetboxReview from './netbox/NetboxReview';
 import { useNetboxStatus } from './netbox/useNetboxStatus';
 
 const LIMIT = 50;
+/** What the server takes (`ATTACHMENT_MAX_BYTES`). */
+const FILE_MAX_MB = 20;
 const KAD_POLL_MS = 3000;
 const LIST_KEY = [...INVENTORY_KEY, 'list'] as const;
 
@@ -719,6 +721,11 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
             <InfoHint text={t(`${K}file.completeHint`)} />
           </Box>
         )}
+        maxSize={{ bytes: FILE_MAX_MB * 1024 * 1024, message: t(`${K}file.tooLarge`, { max: FILE_MAX_MB }) }}
+        summary={(report) => [
+          t(`${K}file.${report.dryRun ? 'checked' : 'loaded'}`, { count: report.total }),
+          (report.unchanged ?? 0) > 0 && t(`${K}file.known`, { count: report.unchanged }),
+        ].filter(Boolean).join(' ')}
         onImported={() => { forget(); void refresh(true); }}
       />
     </Box>
