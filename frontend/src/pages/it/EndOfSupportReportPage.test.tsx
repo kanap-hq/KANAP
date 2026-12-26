@@ -455,6 +455,11 @@ describe('EndOfSupportReportPage', () => {
     const listbox = await pick(/SQL Server/);
     const option = await within(listbox).findByRole('option', { name: /Other work/ });
     expect(within(listbox).queryByRole('option', { name: /Database upgrade/ })).toBeNull();
+    const [, search] = getMock.mock.calls.find(([url]) => url === '/portfolio/projects')!;
+    const statuses = JSON.parse((search as any).params.filters).status.values;
+    expect(statuses).toContain('on_hold');
+    expect(statuses).not.toContain('done');
+    expect(statuses).not.toContain('cancelled');
     const before = reads();
     fireEvent.click(option);
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_PROJECTS, { id: 'project-20' }));

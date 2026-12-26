@@ -420,11 +420,12 @@ const WIDTHS_WITH_PROJECT = { type: 100, version: 120, date: 84, state: 'clamp(1
 /** Projects offered at once: few enough for the creation row to stay in sight under them. */
 const PROJECT_OPTIONS = 7;
 const PICKER_KEY = 'end-of-support-projects';
+/** The statuses of an open project: a project done or cancelled is attached to nothing. */
+const OPEN_STATUSES = Object.keys(PROJECT_STATUS_COLORS).filter((status) => status !== 'done' && status !== 'cancelled');
 
 async function searchOpenProjects(q: string, signal?: AbortSignal): Promise<RelationOption[]> {
-  // The list leaves out the projects done or cancelled unless asked for.
   const { data } = await api.get<{ items: Array<{ id: string; name: string; item_number: number }> }>('/portfolio/projects', {
-    params: { page: 1, limit: PROJECT_OPTIONS, sort: 'updated_at:DESC', ...(q ? { q } : {}) }, signal,
+    params: { page: 1, limit: PROJECT_OPTIONS, sort: 'updated_at:DESC', filters: JSON.stringify({ status: { filterType: 'set', values: OPEN_STATUSES } }), ...(q ? { q } : {}) }, signal,
   });
   return data.items.map((project) => ({ id: project.id, label: project.name, ref: formatItemRef('project', project.item_number) }));
 }

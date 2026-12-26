@@ -176,7 +176,7 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
               </MenuItem>
             ))}
             {actionLabel !== null && (
-              <MenuItem key="__action__" role="option" aria-selected={false} onClick={() => action?.onChoose(q)} sx={itemSx}>
+              <MenuItem key="__action__" role="option" aria-selected={false} onClick={() => action?.onChoose(q)} sx={{ ...itemSx, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                 {actionLabel}
               </MenuItem>
             )}
