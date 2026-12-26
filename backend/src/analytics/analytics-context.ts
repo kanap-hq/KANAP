@@ -60,9 +60,9 @@ export function normalizeAnalyticsDescription(raw: unknown): string | null {
   return text === '' ? null : text;
 }
 
-/** Status and end of validity of a body, resolved against the stored end of validity. */
+/** Status and end of validity of a body, resolved against the stored end of validity (undefined: a new record). */
 export function resolveAnalyticsLifecycle(
-  currentDisabledAt: Date | null,
+  currentDisabledAt: Date | null | undefined,
   body: { status?: unknown; disabled_at?: unknown } | undefined,
 ): { status: StatusState; disabled_at: Date | null } {
   let nextDisabledAt: Date | null | undefined;
