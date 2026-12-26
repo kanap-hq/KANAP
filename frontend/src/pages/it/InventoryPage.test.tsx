@@ -93,6 +93,7 @@ describe('Inventory import', () => {
     access.infrastructure = 'reader';
     show();
     expect(server.calls).toEqual([]);
+    expect(screen.getByText(/You need the “Admin” right on “Infrastructure”/)).toBeInTheDocument();
     expect(screen.queryByText('Inventory import')).not.toBeInTheDocument();
   });
 
