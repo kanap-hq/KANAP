@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager, Repository } from 'typeorm';
 import { resolveAssetId } from '../asset-identifier';
+import { assetBadRequest } from '../asset-rules';
 import { Asset } from '../asset.entity';
 import { AuditSourceOptions } from '../../audit/audit.service';
 import type { LinkSource } from '../../common/link-provenance';
@@ -129,7 +130,7 @@ export abstract class AssetsBaseService {
       [normalized, tenantId],
     );
     if (!rows || rows.length === 0) {
-      throw new BadRequestException('Invalid location_id');
+      throw assetBadRequest('asset_location_unknown', 'This location no longer exists.');
     }
     return normalized;
   }
