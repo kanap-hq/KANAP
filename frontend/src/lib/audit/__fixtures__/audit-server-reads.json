@@ -1920,6 +1920,7 @@
       "match_basis": null,
       "match_sources": null,
       "matching": null,
+      "newly_concerned_at": null,
       "note": null,
       "state": null,
       "state_changed_at": null,
@@ -8414,6 +8415,9 @@
       "matching": {
         "kind": "boolean"
       },
+      "newly_concerned_at": {
+        "kind": "date"
+      },
       "note": {
         "kind": "text"
       },
@@ -8455,6 +8459,7 @@
         "kind": "code",
         "values": [
           "cve_org",
+          "kadratis",
           "nvd"
         ]
       }

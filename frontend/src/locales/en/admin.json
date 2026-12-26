@@ -1287,6 +1287,7 @@
       "match_sources": "Match sources",
       "verdict_at": "Matching decided on",
       "verdict_fixed_version": "Fixed version",
+      "newly_concerned_at": "Newly concerned on",
       "verdict_source": "Matching decided by",
       "smtp_host": "SMTP server address",
       "smtp_port": "SMTP port",
