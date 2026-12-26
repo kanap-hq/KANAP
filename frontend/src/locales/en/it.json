@@ -649,6 +649,11 @@
           "toggleOf": "Why this row: {{version}}",
           "separator": "; ",
           "withVersions": "{{subject}}: {{versions}}",
+          "line": "{{source}}: {{text}}",
+          "sourceName": {
+            "nvd": "NVD",
+            "cve_org": "CVE.org"
+          },
           "cpe": "CPE identifier {{cpe}}",
           "exact": "version {{version}}",
           "every": "all versions",
@@ -760,13 +765,18 @@
           "ruled_out": "Ruled out",
           "no_longer_matches": "No longer matches"
         },
+        "short": {
+          "sources_disagree": "Sources disagree",
+          "version_not_comparable": "To confirm",
+          "version_unknown": "Potential"
+        },
         "sources": {
           "nvd": "the NVD",
           "cve_org": "CVE.org"
         },
         "concerned": "Concerned according to {{source}}, since {{date}}",
         "concernedFixed": "Concerned according to {{source}}, since {{date}}: fixed in {{version}}",
-        "disagree": "To confirm since {{date}}: concerned according to {{source}}, the other source says it is not",
+        "disagree": "To confirm since {{date}}: concerned according to {{source}}, {{other}} says it is not",
         "notComparable": "To confirm since {{date}}: this version cannot be compared with what {{source}} publishes",
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
         "ruledOut": "Ruled out by {{source}} on {{date}}",
