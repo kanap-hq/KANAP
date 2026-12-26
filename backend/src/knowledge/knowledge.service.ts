@@ -6391,7 +6391,8 @@ export class KnowledgeService {
     const version = await this.findVersion(documentId, versionRef, true, manager);
     const versionName = version.version_number === null ? 'an automatic version' : `version ${version.version_number}`;
 
-    if (!(await this.getIntegratedBinding(documentId, manager))) {
+    const managed = await this.getIntegratedBinding(documentId, manager);
+    if (!managed) {
       const draft = await this.getDraft(documentId, manager);
       await this.keepAutomaticVersion(doc, draft, 'Before restore', manager);
       await this.markTextWritten(lock, manager);
@@ -6401,7 +6402,9 @@ export class KnowledgeService {
       }
     }
 
-    doc.title = version.title;
+    const before = { ...doc };
+    // A managed document is named after its record, which may have been renamed since.
+    if (!managed) doc.title = version.title;
     doc.summary = version.summary;
     doc.content_markdown = version.content_markdown;
     doc.content_plain = version.content_plain;
@@ -6424,6 +6427,7 @@ export class KnowledgeService {
         },
       }),
     );
+    await this.auditDocumentChange('update', saved.id, before, saved, userId, manager);
 
     return this.get(saved.id, { manager, userId, ...(opts ?? {}) });
   }

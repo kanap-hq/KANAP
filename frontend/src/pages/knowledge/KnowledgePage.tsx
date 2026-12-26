@@ -603,7 +603,8 @@ export default function KnowledgePage() {
         getValues: getDocFilterValues('template_name', { emptyLabel: t('shared.none') }),
       },
       cellRenderer: ClickableCell,
-      hide: true,
+      // Not `hide`, which would hide it again each time the page hands its columns to the grid.
+      defaultHidden: true,
     });
     const libraryKeyLabels = knowledgeLibraryKeyLabels(t, storedLibraries);
     nextColumns.push({

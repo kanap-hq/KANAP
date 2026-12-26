@@ -476,7 +476,7 @@ export default function ProjectsPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
   ], [clickableCellRenderer, getProjectFilterValues, locale, originLabelMap, renderStatusCell, statusLabelMap, t]);
 
