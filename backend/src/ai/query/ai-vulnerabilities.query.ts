@@ -26,6 +26,7 @@ import {
   rowJoinsSql,
   rowOnApplicationsSql,
   rowOnAssetsSql,
+  ruledOutRowSql,
   technologyInEstateSql,
   vulnerabilityCountsEnabled,
 } from '../../vulnerabilities/vulnerability-reach-counts';
@@ -52,8 +53,9 @@ import type { AiApplicationsReach } from './ai-technologies.query';
  * `estate`: the row's technology is in use in the estate, as the page's "In use in the estate"
  * filter (`technologyInEstateSql`: installed on an asset in service or declared by an application
  * in service, whatever the version). A boolean on the technology, read over every application as
- * the page does: it names none. `matching`: the matching still finds the row (`false`: no longer
- * matches, as the page's marker).
+ * the page does: it names none. `matching`: the matching still finds the row. A row to review that
+ * no longer matches (a source ruled it out after an e-mail announced it) is left out unless a
+ * filter names `matching`, as the page leaves it out unless its Match filter asks for it.
  * A list, and the id list of the aggregates, also count the distinct CVE among every row they keep
  * (`distinct_total`, beyond the page and the ids cap), as the page's total ("117 rows (112 CVE)").
  * The `asset` and `application` filters keep the rows in those direct links
@@ -119,9 +121,17 @@ export const VULNERABILITY_SEVERITIES = ['critical', 'high', 'medium', 'low', 'n
 export const VULNERABILITY_ROW_STATES = ['to_review', 'handled', 'not_affected'] as const;
 export const VULNERABILITY_SOURCES = ['nvd', 'cve_org'] as const;
 
+/** The values of `match_basis` on a row that no longer matches, as the page's Match filter. */
+export const VULNERABILITY_UNMATCHED_BASES = ['ruled_out', 'no_longer_matches'] as const;
+const UNMATCHED_BASES: ReadonlySet<unknown> = new Set(VULNERABILITY_UNMATCHED_BASES);
+
+/** Why the row matches (`MATCH_BASES`), or that it no longer does, ruled out by a source or not. */
+export const VULNERABILITY_MATCH_BASIS_SQL = `(CASE WHEN tv.matching THEN tv.match_basis WHEN tv.verdict_source IS NOT NULL THEN 'ruled_out' ELSE 'no_longer_matches' END)`;
+
 /** The vulnerabilities page, filtered on the row: its CVE, technology and version, every state and alert setting. */
-export function vulnerabilityPageUrl(row: { cve_id: string; technology: string; version: string | null }): string {
+export function vulnerabilityPageUrl(row: { cve_id: string; technology: string; version: string | null; match_basis?: string }): string {
   const params = new URLSearchParams({ q: row.cve_id, technology: row.technology, version: row.version ?? 'none', state: 'all', alerts: 'all' });
+  if (UNMATCHED_BASES.has(row.match_basis ?? '')) params.set('match', row.match_basis!);
   return `/it/vulnerabilities?${params.toString()}`;
 }
 
@@ -131,12 +141,17 @@ export const ALL = 'all';
 /**
  * The page's default (`VulnerabilitiesPage.tsx`, `vulnerabilities.service.ts`): without a filter on
  * the state or on the alert setting, the list and the aggregates keep the rows to review and the
- * rows that alert. `all` lifts either default.
+ * rows that alert. `all` lifts either default. The rows ruled out since an e-mail announced them
+ * come back with a filter on `matching`, or on `match_basis` when it asks for them.
  */
 const DEFAULT_ROWS: Record<string, string> = {
   state: `x.state = 'to_review'`,
   alerts: 'x.alerts',
+  matching: `NOT ${ruledOutRowSql('x')}`,
 };
+
+/** The columns whose `all` lifts their default. */
+const ALL_COLUMNS = new Set(['state', 'alerts']);
 
 /** Set columns, by how they compare. */
 const SET_COLUMNS: Record<string, 'text' | 'boolean'> = {
@@ -147,6 +162,7 @@ const SET_COLUMNS: Record<string, 'text' | 'boolean'> = {
   alerts: 'boolean',
   estate: 'boolean',
   matching: 'boolean',
+  match_basis: 'text',
 };
 const TEXT_COLUMNS = new Set(['cve_id', 'summary', 'note']);
 const NUMBER_COLUMNS = new Set(['cvss_score', 'epss', 'servers_reached', 'applications_reached']);
@@ -207,7 +223,7 @@ function filterClause(column: string, model: any, bind: (value: unknown) => stri
   if (SET_COLUMNS[column]) {
     const { values, blank } = setModel(column, model);
     // `all` on the state or the alert setting lifts the page's default (`DEFAULT_ROWS`).
-    if (DEFAULT_ROWS[column] && values.includes(ALL)) return null;
+    if (ALL_COLUMNS.has(column) && values.includes(ALL)) return null;
     if (SET_COLUMNS[column] === 'boolean') {
       const yes = values.some((v) => v.toLowerCase() === 'true');
       const no = values.some((v) => v.toLowerCase() === 'false');
@@ -306,6 +322,12 @@ export type AiVulnerabilityRow = {
   estate: boolean;
   /** The matching still finds the row; false: no longer matches. */
   matching: boolean;
+  /** Why the row matches (`MATCH_BASES`), or `ruled_out` / `no_longer_matches` (`VULNERABILITY_MATCH_BASIS_SQL`). */
+  match_basis: string;
+  /** The matching's last verdict: the source that decided, the day, and the fix it names. */
+  verdict_source: string | null;
+  verdict_at: string | null;
+  fixed_version: string | null;
   published_at: string | null;
   detected_at: string | null;
   /** The first detection, to the second: the item's created_at. */
@@ -370,7 +392,9 @@ export async function listAiVulnerabilities(
   }
   // The page's default, on a list or an aggregate; a read by id or by CVE (the detail) keeps every row.
   if (!opts.ids && !opts.cveIds) {
+    const asksUnmatched = Array.isArray(models.match_basis?.values) && models.match_basis.values.some((value: unknown) => UNMATCHED_BASES.has(value));
     for (const [column, clause] of Object.entries(DEFAULT_ROWS)) {
+      if (column === 'matching' && asksUnmatched) continue;
       if (!Object.prototype.hasOwnProperty.call(models, column)) where.push(clause);
     }
   }
@@ -410,7 +434,8 @@ export async function listAiVulnerabilities(
               ${SCORE_SOURCE_SQL} AS score_source, ${exploitedSql('c')} AS exploited, c.epss,
               tv.state, tv.note, ('TEC-' || t.item_number) AS technology, t.name AS technology_name, v.label AS version,
               tv.match_sources, ${vulnerabilityAlertsSql('v', 't')} AS alerts,
-              ${technologyInEstateSql('tv')} AS estate, tv.matching,
+              ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
+              tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version,
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,
               -- As text too: the driver would read a date at local midnight.
               to_char(c.published_at::date, 'YYYY-MM-DD') AS published_day, to_char(tv.detected_at::date, 'YYYY-MM-DD') AS detected_day,
@@ -453,6 +478,10 @@ export async function listAiVulnerabilities(
       alerts: row.alerts === true,
       estate: row.estate === true,
       matching: row.matching === true,
+      match_basis: row.match_basis,
+      verdict_source: row.verdict_source ?? null,
+      verdict_at: row.verdict_at ?? null,
+      fixed_version: row.verdict_fixed_version ?? null,
       published_at: row.published_day ?? null,
       detected_at: row.detected_day ?? null,
       created_at: row.created_at ?? null,

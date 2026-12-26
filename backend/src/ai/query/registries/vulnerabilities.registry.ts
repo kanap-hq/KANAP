@@ -3,12 +3,15 @@ import { SCORE_SOURCE_SQL } from '../../../vulnerabilities/vulnerabilities.servi
 import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-counts';
 import { vulnerabilityAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
+import { MATCH_BASES } from '../../../vulnerabilities/vulnerability-rules';
 import {
   ALL,
+  VULNERABILITY_MATCH_BASIS_SQL,
   VULNERABILITY_ROW_JOINS,
   VULNERABILITY_ROW_STATES,
   VULNERABILITY_SEVERITIES,
   VULNERABILITY_SOURCES,
+  VULNERABILITY_UNMATCHED_BASES,
   vulnerabilityServersReachedByRowSql,
 } from '../ai-vulnerabilities.query';
 
@@ -167,11 +170,21 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'matching',
       grid: 'matching',
       type: 'set',
-      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version; the row was kept for its review state (handled or not_affected), and the page marks it as no longer matching. A row that no longer matches and is to review (put back there since) disappears at the next matching; the others stay with matching false. To list them, add a state filter (all, handled or not_affected): the default keeps the rows to review only.',
+      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version. Such a row stays as a trace when a person reviewed it (handled or not_affected), or when an email announced it before a source ruled it out (to_review). Without a matching filter, the ruled-out rows still to_review are left out of the list, the aggregates and every count, whatever the state filter; ask matching false, or match_basis ruled_out or no_longer_matches (with state all for the reviewed ones too), to list them. Each item says who decided (verdict_source: nvd or cve_org; null when no source did, for example a version no longer in use), since when (verdict_at) and the version that source says fixes the CVE (fixed_version).',
       values: ['true', 'false'],
       discoverable: true,
       sortable: false,
       groupable: false,
+    },
+    match_basis: {
+      ai: 'match_basis',
+      grid: 'match_basis',
+      type: 'set',
+      description: 'Why the row matches. version_in_range: the version is in the affected range. sources_disagree: the NVD and CVE.org contradict each other on this version, one of them says it is fixed; the row is kept, to confirm. version_not_comparable: the version cannot be compared with what is published, to confirm too. version_unknown: no version recorded. ruled_out: a source ruled the version out since. no_longer_matches: the row no longer matches and no source ruled it out, for example its version is no longer in use. Asking for either of these two lists such rows, those still to_review included.',
+      values: [...MATCH_BASES, ...VULNERABILITY_UNMATCHED_BASES],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
     },
     published_at: {
       ai: 'published_at',
@@ -267,6 +280,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
         expression: `(CASE WHEN tv.technology_version_id IS NULL THEN t.name || ' (no version recorded)' ELSE t.name || ' ' || v.label END)`,
         joins,
       },
+      match_basis: { expression: VULNERABILITY_MATCH_BASIS_SQL },
       estate: { expression: asText(technologyInEstateSql('tv')) },
       alerts: { expression: asText(vulnerabilityAlertsSql('v', 't')), joins },
     },

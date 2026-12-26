@@ -1453,10 +1453,10 @@ export class NotificationsService {
     await manager.query(
       `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
        SELECT $1::uuid, 'vulnerability_notifications', r.technology_id, 'create',
-              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id),
+              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id, 'exploited', r.exploited),
               'system', 'vulnerability-feed'
-         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[]) AS r(key, user_id, technology_id, cve_id)`,
-      [tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId)],
+         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[], $6::boolean[]) AS r(key, user_id, technology_id, cve_id, exploited)`,
+      [tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId), fresh.map((c) => c.item.exploited)],
     );
 
     const digests = new Map<string, VulnerabilityDigest>();

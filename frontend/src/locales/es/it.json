@@ -524,7 +524,8 @@
         "exploitedNo": "No",
         "epss": "EPSS (%)",
         "editor": "Editor",
-        "note": "Nota"
+        "note": "Nota",
+        "match": "Coincidencia"
       },
       "severities": {
         "critical": "Crítica",
@@ -597,7 +598,6 @@
         "rematch": "Actualizar",
         "rematched": "Cotejo rehecho: {{added}} nuevas, {{removed}} retiradas.",
         "rematchFailed": "No se pudo realizar el cotejo. Inténtelo de nuevo.",
-        "noLongerMatches": "Ya no coincide",
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
         "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
@@ -789,6 +789,28 @@
       "estateFilter": {
         "label": "En uso en el parque",
         "hint": "Tecnología instalada en un activo en servicio o declarada por una aplicación en servicio."
+      },
+      "verdict": {
+        "values": {
+          "version_in_range": "Afectada",
+          "sources_disagree": "Por confirmar: las fuentes discrepan",
+          "version_not_comparable": "Por confirmar: versión no comparable",
+          "version_unknown": "Potencialmente afectada",
+          "ruled_out": "Descartada",
+          "no_longer_matches": "Ya no coincide"
+        },
+        "sources": {
+          "nvd": "la NVD",
+          "cve_org": "CVE.org"
+        },
+        "concerned": "Afectada según {{source}}, desde el {{date}}",
+        "concernedFixed": "Afectada según {{source}}, desde el {{date}}: corregida en {{version}}",
+        "disagree": "Por confirmar desde el {{date}}: afectada según {{source}}, la otra fuente dice que no",
+        "notComparable": "Por confirmar desde el {{date}}: esta versión no se puede comparar con lo que publica {{source}}",
+        "versionUnknown": "Potencialmente afectada según {{source}}, desde el {{date}}: ninguna versión registrada",
+        "ruledOut": "Descartada por {{source}} el {{date}}",
+        "ruledOutFixed": "Descartada por {{source}} el {{date}}: corregida en {{version}}",
+        "noLongerMatches": "Ya no coincide desde el {{date}}"
       }
     },
     "interfaces": {

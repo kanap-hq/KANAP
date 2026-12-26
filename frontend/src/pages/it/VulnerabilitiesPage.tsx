@@ -40,6 +40,8 @@ import {
   ScoreSourceMark,
   SeverityCell,
   formatCvssScore,
+  MATCH_VALUES,
+  MatchCell,
   SourceBadges,
   VULNERABILITY_STATES,
   VulnerabilityStateCell,
@@ -51,6 +53,7 @@ import {
   hasExploitationData,
   groupApplications,
   isDirectServer,
+  verdictText,
   versionText,
   type VulnerabilityDetail,
   type VulnerabilityGridRow,
@@ -72,7 +75,8 @@ export type VulnerabilityRow = VulnerabilityGridRow;
 /**
  * The grid's filter model from the address: "to review" unless `state` says otherwise (`all`: every
  * state); `editor`, `technology` (`TEC-n`), `version` (a label, `none`: not recorded) and `severity`
- * as set filters; `q` on the CVE id; `period` (days) on the publication date; `asset` (`AST-n` or id)
+ * as set filters, as `match` (`MATCH_VALUES`: `ruled_out` and `no_longer_matches` for a row that no
+ * longer matches, which the assistant links to); `q` on the CVE id; `period` (days) on the publication date; `asset` (`AST-n` or id)
  * and `application` (`APP-n` or id) on the Servers and Applications columns. These are the entries
  * from the technologies, assets and applications lists, the records, the home tile and the emails.
  */
@@ -90,6 +94,8 @@ export function filterModelFromSearch(search: string): Record<string, unknown> {
   if (version) model.version = set([version === 'none' ? null : version]);
   const severity = params.get('severity');
   if (severity && (SEVERITIES as readonly string[]).includes(severity)) model.severity = set([severity]);
+  const match = params.get('match');
+  if (match && (MATCH_VALUES as readonly string[]).includes(match)) model.match = set([match]);
   for (const kind of SUBJECT_KINDS) {
     const subject = subjectValue(params.get(kind));
     if (subject) model[kind] = set([subject]);
@@ -405,8 +411,9 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setNote(version.note ?? ''); }, [version.note]);
   const label = versionText(version, t);
-  // A version out of the alerts reads quieter, as its servers and applications below.
-  const quiet = version.alerts === false;
+  // A version out of the alerts reads quieter, as its servers and applications below; so does one that no longer matches.
+  const excluded = version.alerts === false;
+  const quiet = excluded || version.matching === false;
   const save = async (body: { state?: VulnerabilityState; note?: string | null }) => {
     setFailed(false);
     try {
@@ -418,7 +425,7 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   };
   return (
     <Box component="li" sx={versionRowSx}>
-      <TextTooltip asChild title={quiet ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}>
+      <TextTooltip asChild title={excluded ? `${label} · ${t('pages.vulnerabilities.section.alerts.excluded')}` : label}>
         <Box
           sx={{
             ...versionCellSx,
@@ -473,21 +480,28 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
 }
 
 /**
- * Under a version: the feeds that matched it, and "Why this row", closed by default, which lists
- * each CPE once, with its distinct bounds. Nothing on an answer that names no feed.
+ * Under a version: the feeds that matched it, who decided and since when, and "Why this row", which
+ * lists each CPE once, with its distinct bounds: closed by default, open when the sources disagree
+ * (both readings are what the person has to compare). Nothing on an answer that names no feed.
  */
 function VersionMatches({ version, label }: { version: VulnerabilityVersion; label: string }) {
   const { t } = useTranslation('it');
-  const [open, setOpen] = useState(false);
-  const sources = version.match_sources ?? [];
+  const locale = useLocale();
+  const [open, setOpen] = useState(version.matching !== false && version.match_basis === 'sources_disagree');
+  // The feeds that matched a row which no longer does say nothing of today.
+  const sources = version.matching === false ? [] : version.match_sources ?? [];
   const matches = version.matches ?? [];
-  if (sources.length === 0 && matches.length === 0) return null;
+  const verdict = verdictText(version, t, locale);
+  if (sources.length === 0 && matches.length === 0 && !verdict) return null;
   const shown = groupMatchesByCpe(matches);
   const listId = `why-${version.id}`;
   return (
     <Box sx={{ gridColumn: '1 / -1', minWidth: 0, mt: '-2px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: '2px', minWidth: 0 }}>
         <SourceBadges sources={sources} />
+        {verdict && (
+          <Typography data-testid="vulnerability-verdict" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{verdict}</Typography>
+        )}
         {matches.length > 0 && (
           <MLink
             component="button"
@@ -1245,6 +1259,10 @@ export default function VulnerabilitiesPage() {
     { value: 'cve_org', label: t('pages.vulnerabilities.feeds.badge.cve_org') },
     { value: 'both', label: t('pages.vulnerabilities.feeds.filter.both') },
   ], [t]);
+  const matchValues = useCallback(async () => MATCH_VALUES.map((value) => ({
+    value,
+    label: t(`pages.vulnerabilities.verdict.values.${value}`),
+  })), [t]);
   const stateValues = useCallback(async () => VULNERABILITY_STATES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.states.${s}`) })), [t]);
   const editorValues = useCallback(async () => {
     const res = await api.get<{ editor?: Array<string | null> }>('/technologies/filter-values', { params: { fields: 'editor' } });
@@ -1395,6 +1413,18 @@ export default function VulnerabilitiesPage() {
       filterParams: { getValues: sourceValues, searchable: false },
       cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <SourceBadges sources={p.data.match_sources} /> : null),
     },
+    // The rows that no longer match show under this filter only: the list leaves them out otherwise.
+    {
+      headerName: t('pages.vulnerabilities.columns.match'),
+      colId: 'match',
+      field: 'match_basis',
+      width: 130,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: matchValues, searchable: false },
+      cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <MatchCell row={p.data} /> : null),
+    },
     {
       headerName: t('pages.vulnerabilities.columns.editor'),
       field: 'editor',
@@ -1450,7 +1480,7 @@ export default function VulnerabilitiesPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale) : ''),
     },
-  ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, locale, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
+  ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, locale, matchValues, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
 
   // One write, so resetting the alerts, the publication window and the shortcut cannot overwrite each other.
   // `subject: null` drops the address's asset and application, read once into their column filters.
@@ -1482,8 +1512,9 @@ export default function VulnerabilitiesPage() {
   const setAlerts = (next: AlertsFilter) => writeSearch({ alerts: next });
 
   // Muted rows inform only when both kinds are listed: under "Excluded" every row would be muted.
+  // A row that no longer matches is always muted: it concerns nothing any more.
   const getRowClass = useCallback(
-    ({ data }: { data?: VulnerabilityRow }) => (alerts === 'all' && data?.alerts === false ? 'vulnerability-row-muted' : undefined),
+    ({ data }: { data?: VulnerabilityRow }) => (data?.matching === false || (alerts === 'all' && data?.alerts === false) ? 'vulnerability-row-muted' : undefined),
     [alerts],
   );
 

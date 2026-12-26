@@ -1509,6 +1509,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'application_links.purpose': 'auditLogs.values.linkPurpose',
   'technology_vulnerabilities.state': 'auditLogs.values.vulnerabilityState',
   'technology_vulnerabilities.match_basis': 'auditLogs.values.matchBasis',
+  'technology_vulnerabilities.verdict_source': 'it:pages.vulnerabilities.feeds.badge',
   'users.data_access_mode': { all: 'auditLogs.dataAccess.allData', limited: 'auditLogs.dataAccess.limitedTo' },
   'ai_api_keys.credential_kind': 'admin:aiAdmin.keys.kinds',
   'ai_api_keys.mcp_max_effect': 'auditLogs.values.mcpMaxEffect',

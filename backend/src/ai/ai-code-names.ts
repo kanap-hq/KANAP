@@ -348,6 +348,16 @@ export const VULNERABILITY_FEED_LABELS = codeLabels({
   cve_org: ['Publisher', 'Éditeur', 'Hersteller', 'Editor'],
 });
 
+/** Why a vulnerability row matches or no longer does, as the Match column of the page names it. */
+export const VULNERABILITY_MATCH_LABELS = codeLabels({
+  version_in_range: ['Concerned', 'Concernée', 'Betroffen', 'Afectada'],
+  sources_disagree: ['To confirm: the sources disagree', 'À confirmer : les sources divergent', 'Zu bestätigen: Quellen widersprechen sich', 'Por confirmar: las fuentes discrepan'],
+  version_not_comparable: ['To confirm: version not comparable', 'À confirmer : version non comparable', 'Zu bestätigen: Version nicht vergleichbar', 'Por confirmar: versión no comparable'],
+  version_unknown: ['Potentially concerned', 'Potentiellement concernée', 'Potenziell betroffen', 'Potencialmente afectada'],
+  ruled_out: ['Ruled out', 'Écartée', 'Widerlegt', 'Descartada'],
+  no_longer_matches: ['No longer matches', 'Ne correspond plus', 'Trifft nicht mehr zu', 'Ya no coincide'],
+});
+
 /**
  * Where an exchange rate comes from, as the Currencies page names it: the source of a year's set
  * under its year, the estimate mark and the manual footnote. The reporting currency's own rate
@@ -521,6 +531,7 @@ export const AI_CODE_LISTS = {
   }),
   vulnerabilitySeverity: fixed('it:pages.vulnerabilities.severities', VULNERABILITY_SEVERITY_LABELS),
   vulnerabilityFeed: fixed('it:pages.vulnerabilities.feeds.badge', VULNERABILITY_FEED_LABELS),
+  vulnerabilityMatch: fixed('it:pages.vulnerabilities.verdict.values', VULNERABILITY_MATCH_LABELS),
   budgetColumn: { kind: 'budgetColumn', aliases: { review: 'revision', actual: 'follow_up' } },
   // A budget line's checks (`to_check`), as the budget list's "To check" column names them.
   budgetLineCheck: fixed('ops:', BUDGET_LINE_CHECK_LABELS, { keys: BUDGET_LINE_CHECK_LABEL_KEYS }),
@@ -720,6 +731,8 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     severity: one(L.vulnerabilitySeverity),
     score_source: one(L.vulnerabilityFeed),
     sources: many(L.vulnerabilityFeed),
+    match_basis: one(L.vulnerabilityMatch),
+    verdict_source: one(L.vulnerabilityFeed),
   },
   data_access: {
     // A data access row's `status` is its level.

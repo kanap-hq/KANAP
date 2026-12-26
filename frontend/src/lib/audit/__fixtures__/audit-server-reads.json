@@ -1923,7 +1923,10 @@
       "technology_id": "technology",
       "technology_version_id": null,
       "tenant_id": null,
-      "updated_at": null
+      "updated_at": null,
+      "verdict_at": null,
+      "verdict_fixed_version": null,
+      "verdict_source": null
     },
     "users": {
       "business_phone": null,
@@ -8380,6 +8383,7 @@
       "match_basis": {
         "kind": "code",
         "values": [
+          "sources_disagree",
           "version_in_range",
           "version_not_comparable",
           "version_unknown"
@@ -8421,6 +8425,19 @@
       },
       "updated_at": {
         "kind": "date"
+      },
+      "verdict_at": {
+        "kind": "date"
+      },
+      "verdict_fixed_version": {
+        "kind": "text"
+      },
+      "verdict_source": {
+        "kind": "code",
+        "values": [
+          "cve_org",
+          "nvd"
+        ]
       }
     },
     "users": {
