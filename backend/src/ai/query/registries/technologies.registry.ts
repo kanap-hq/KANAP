@@ -187,7 +187,7 @@ export const technologiesRegistry: AiEntityFilterRegistry = {
       ai: 'open_vulnerabilities',
       grid: 'open_vulnerabilities',
       type: 'number',
-      description: 'Number of CVE still to review that alert: a version follows its technology unless that version has its own setting, and a row with no version follows the technology. Operating systems start excluded when created; the workspace can include them. null when the vulnerability feed is off. Each item\'s vulnerability_search says what was searched: searched, unused (no server or application uses it), no_identifier, collecting (first collection in progress), failed, cve_org_not_read or retired. 0 means none only when it is searched; in the other states an item without a count shows null, though a filter on 0 keeps it.',
+      description: 'Number of CVE still to review that alert: a version follows its technology unless that version has its own setting, and a row with no version follows the technology. Operating systems start excluded when created; the workspace can include them. null when the vulnerability feed is off. Each item\'s vulnerability_search says what was searched: searched, unused (no server or application uses it), no_version (nothing uses it and no version is recorded: vulnerabilities are looked up by version), no_identifier, collecting (first collection in progress), failed, cve_org_not_read or retired. 0 means none only when it is searched; in the other states an item without a count shows null, though a filter on 0 keeps it.',
       sortable: true,
       groupable: false,
       aggregable: true,

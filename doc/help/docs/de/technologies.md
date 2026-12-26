@@ -300,6 +300,7 @@ Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-
 - „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
 - „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
 - „Die CVE.org-Liste wurde noch nicht gelesen.“
+- „Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle.
 - „Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.“
 - „Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
 

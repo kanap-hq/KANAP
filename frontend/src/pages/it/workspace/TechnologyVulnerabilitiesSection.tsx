@@ -34,7 +34,7 @@ export type TechnologyVulnerabilityVersion = {
 
 /** What was looked up (`vulnerability-search-state.ts`): only `searched` lets an empty list mean "none known". */
 export type VulnerabilitySearchState =
-  | 'searched' | 'unused' | 'no_identifier' | 'collecting' | 'failed' | 'cve_org_not_read' | 'retired';
+  | 'searched' | 'unused' | 'no_version' | 'no_identifier' | 'collecting' | 'failed' | 'cve_org_not_read' | 'retired';
 
 /** One version nothing uses, of `GET /technologies/:id/vulnerabilities/published`. */
 export type PublishedVersion = { version_id: string; label: string; open: VulnerabilityOpenCounts; total: number };
@@ -73,6 +73,7 @@ function alertsBanner(data: VulnerabilitySectionData | undefined, t: TFunction):
 /** The one sentence of a state where nothing, or not everything, was looked up. */
 const STATE_SENTENCES: Record<Exclude<VulnerabilitySearchState, 'searched'>, string> = {
   unused: 'pages.vulnerabilities.section.unused',
+  no_version: 'pages.vulnerabilities.section.noVersion',
   no_identifier: 'pages.vulnerabilities.section.noIdentifier',
   collecting: 'pages.vulnerabilities.section.searching',
   failed: 'pages.vulnerabilities.section.searchFailed',
@@ -174,6 +175,8 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     ...(unused.length > 0 ? [{ kind: 'title' as const }] : []),
     ...unused.map((version) => ({ kind: 'unused' as const, version })),
   ];
+  // One header serves both kinds of lines: it says what its figures count.
+  const openHint = unused.length === 0 ? 'openHint' : showInstalled ? 'openHintBoth' : 'openHintPublished';
   const columns: Array<RelationsColumn<Row>> = [
     {
       key: 'version',
@@ -208,12 +211,12 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       align: 'right',
       render: (row) => row.kind === 'installed' ? <Box component="span" sx={numberSx}>{row.version.servers}</Box> : null,
     },
-    // The CVE still to review, by severity: the header's hint says so, apart from Total.
+    // The CVE by severity: still to review for a version in use, published for one nothing uses.
     ...openSeverityColumns<Row>(
       (row) => (row as Exclude<Row, { kind: 'title' }>).version.open,
       t,
       mode,
-      (severity) => t('pages.vulnerabilities.section.columns.openHint', { severity }),
+      (severity) => t(`pages.vulnerabilities.section.columns.${openHint}`, { severity }),
     ),
     {
       key: 'total',
@@ -278,6 +281,14 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           >
             {t(STATE_SENTENCES[search])}
           </span>
+          {search === 'no_version' && canEdit && (
+            <>
+              {' '}
+              <Link component={RouterLink} to={settingsHref} underline="hover">
+                {t('pages.vulnerabilities.section.addVersion')}
+              </Link>
+            </>
+          )}
           {search === 'no_identifier' && canEdit && (
             <>
               {' '}

@@ -300,6 +300,7 @@ Kadratis vuelve a cotejar la tecnología en cuanto cambian sus identificadores, 
 - «Búsqueda de vulnerabilidades en curso…»: Kadratis está leyendo un nuevo identificador de producto CPE en la NVD.
 - «La búsqueda de vulnerabilidades no se ha podido completar.»
 - «La lista de CVE.org aún no se ha leído.»
+- «Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.» Con el nivel Miembro en infraestructura, **Añadir una versión** abre la tabla de versiones.
 - «Ningún servidor ni aplicación usa todavía esta tecnología.»
 - «Tecnología retirada: no se buscan vulnerabilidades.»
 
