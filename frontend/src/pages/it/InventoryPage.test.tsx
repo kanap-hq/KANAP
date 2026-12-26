@@ -647,7 +647,7 @@ describe('Inventory import', () => {
     }, {
       kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
     }, {
-      kind: 'number_missing', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13' }, since: null,
+      kind: 'numbers_differ', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13, 10.11.14' }, since: null,
     }, {
       kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
     }];
@@ -658,7 +658,7 @@ describe('Inventory import', () => {
     expect(row.getByText('8.3.1')).toBeInTheDocument();
     expect(row.getByText('8.3.6')).toBeInTheDocument();
     const number = within(screen.getByRole('link', { name: 'MariaDB' }).closest('tr')!);
-    expect([number.getByText('Exact version missing in Kadratis'), number.getByText('10.11'), number.getByText('10.11.13')]).toHaveLength(3);
+    expect([number.getByText('Several exact numbers read'), number.getByText('10.11'), number.getByText('10.11.13, 10.11.14')]).toHaveLength(3);
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
@@ -836,6 +836,21 @@ describe('Inventory import', () => {
     show();
     fireEvent.click(await tab(/Ready/));
     expect(within(await rowOf('Redis')).getByText('latest: not a version number, ignored')).toBeInTheDocument();
+  });
+
+  it('says the exact number Apply fills on a link of a person, for a software and for an operating system', async () => {
+    const target = { kind: 'technology' as const, id: 't1', reference: 'TEC-1', name: 'Grafana', editor: null };
+    server = new FakeInventory([
+      aSoftware('s1', 'Grafana', { state: 'ready', target, fills: { items: [{ number: '13.2.9', servers: 1 }], total: 1 } }),
+      aSoftware('s2', 'MariaDB', { state: 'ready', target, fills: { items: [{ number: '10.11.13', servers: 3 }, { number: '10.11.9', servers: 1 }], total: 4 } }),
+    ], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } },
+    })]);
+    show('/it/inventory?list=ready');
+    expect(await rowOf('Grafana')).toHaveTextContent('Exact number to fill: 13.2.9');
+    expect(await rowOf('MariaDB')).toHaveTextContent('Exact number to fill: 10.11.13, 10.11.9 · 2 other versions');
+    expect(await rowOf('SRV-DB-01')).toHaveTextContent('Ubuntu 22.04 LTS, exact number to fill: 22.04.5');
   });
 
   it('says a failed reading and tries again', async () => {

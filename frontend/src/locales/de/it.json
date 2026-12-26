@@ -1257,7 +1257,6 @@
         "empty": "Keine Abweichung dieser Art.",
         "kinds": {
           "version_differs": "Andere Version",
-          "number_missing": "Genaue Version fehlt in Kadratis",
           "operating_system_differs": "Anderes Betriebssystem",
           "software_missing": "Nicht mehr gelesen",
           "link_left": "Wird nicht mehr aktualisiert",

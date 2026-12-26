@@ -8,7 +8,7 @@ import { businessProcessDescendantsSql, businessProcessPathSql } from '../busine
 import { languageOf, type CsvLanguage } from '../common/csv-sheet';
 import { writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
-import { MANUAL_PROVENANCE, provenanceParams, type LinkProvenance } from '../common/link-provenance';
+import { MANUAL_PROVENANCE, numberFromInventory, provenanceParams, type LinkProvenance } from '../common/link-provenance';
 import { textSortKey } from '../common/list-sort';
 import { withSavepoint } from '../common/savepoint.util';
 import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
@@ -930,7 +930,7 @@ export class TechnologyLinksService {
     // INSERT … ON CONFLICT returns rows directly. A bare UPDATE would come back as [rows, count].
     const set = (column: 'notes' | 'installed_version', clear?: boolean) => (clear ? `${column} = NULL` : `${column} = COALESCE(EXCLUDED.${column}, ${table}.${column})`);
     const numbered = !!before && !unchanged(before.installed_version, values.installedVersion, write.clearInstalledVersion);
-    const keepProvenance = keep && !(numbered && before.source !== 'manual');
+    const keepProvenance = keep && !(numbered && (before.source !== 'manual' || numberFromInventory(before)));
     const valuesSet = `${set('notes', write.clearNotes)}, ${set('installed_version', write.clearInstalledVersion)}`;
     const assignments = keepProvenance
       ? `${valuesSet}, updated_at = now()`
@@ -1233,11 +1233,11 @@ export class TechnologyLinksService {
     const id = uuidOrThrow(linkId, 'Link not found.');
     const table = `${side}_technologies`;
     const rows: Array<{ id: string; [key: string]: unknown }> = await mg.query(
-      `SELECT id, ${side}_id, technology_version_id, installed_version, notes, source FROM ${table} WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
+      `SELECT id, ${side}_id, technology_version_id, installed_version, notes, source, source_ref FROM ${table} WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
       [tenantId, tech.id, id],
     );
     if (!rows[0]) throw new NotFoundException('Link not found');
-    const before = rows[0];
+    const { source_ref, ...before } = rows[0];
     const subjectId = before[`${side}_id`] as string;
     const versionGiven = body && ('technology_version_id' in body || 'version_label' in body);
     const versionId = versionGiven ? await versionOfInput(mg, tenantId, tech.id, body, this.versionAudit(opts)) : before.technology_version_id as string | null;
@@ -1246,11 +1246,13 @@ export class TechnologyLinksService {
       ? installedVersionOf(body.installed_version)
       : versionId === before.technology_version_id ? stored : await installedVersionKept(mg, tenantId, stored, versionId, before.technology_version_id === null);
     const notes = body && 'notes' in body ? notesOf(body.notes) : before.notes;
+    // A number an inventory filled stays its own as long as the person writes neither it nor the version.
+    const kept = versionId === before.technology_version_id && installedVersion === stored && numberFromInventory({ source: String(before.source), source_ref: source_ref as string | null });
     try {
       await withSavepoint(mg, () => mg.query(
-        `UPDATE ${table} SET technology_version_id = $4, notes = $5, installed_version = $6, source = 'manual', source_ref = NULL, observed_at = NULL, updated_at = now()
+        `UPDATE ${table} SET technology_version_id = $4, notes = $5, installed_version = $6, source = 'manual', source_ref = CASE WHEN $7 THEN source_ref END, observed_at = CASE WHEN $7 THEN observed_at END, updated_at = now()
           WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
-        [tenantId, tech.id, id, versionId, notes, installedVersion],
+        [tenantId, tech.id, id, versionId, notes, installedVersion, kept],
       ));
     } catch (error: any) {
       if ((error?.code ?? error?.driverError?.code) === '23505') throw new BadRequestException('This version is already linked.');

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
-import { branchOf, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
+import { branchOf, filledNumber, filledNumbers, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion, withoutNumber } from '../inventory-plan';
 import { isWorkstation, recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
 
 // What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
@@ -37,11 +37,11 @@ assert.deepEqual(plan([seen('a', '2.4.58'), seen('b', '2.4.52')]).writes.map((wr
 assert.equal(plan([seen('a', '2:2.4+93ubuntu2'), seen('b', '2.4.58-1ubuntu8.21')]).writes[0].installed_version, '2.4.58-1ubuntu8.21', 'a number that says more is kept');
 assert.deepEqual(plan([seen('i', '')]).writes.map(({ label, installed_version }) => [label, installed_version]), [[null, null]]);
 const settled = seen('i', '2.4.58', { link_id: 'l', applied_version: '2.4.58' });
-assert.deepEqual(plan([settled], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], removed: [], unchanged: 1 }, 'nothing to write twice');
+assert.deepEqual(plan([settled], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], fills: [], removed: [], unchanged: 1 }, 'nothing to write twice');
 assert.deepEqual(plan([{ ...settled, version: '2.4.60' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, installed_version }) => [link_id, installed_version]), [['l', '2.4.60']], 'the link follows the version');
 assert.deepEqual(plan([{ ...settled, version: '2.2.9' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, label }) => [link_id, label]), [['l', '2.2']], 'and the branch');
 const removed = { removed: true };
-assert.deepEqual(plan([{ ...settled, link_id: null }, seen('new', '2.2.1')], [], undefined, removed), { writes: [], held: [], removed: ['i', 'new'], unchanged: 0 }, 'a link a person deleted is not written again, for another version neither');
+assert.deepEqual(plan([{ ...settled, link_id: null }, seen('new', '2.2.1')], [], undefined, removed), { writes: [], held: [], fills: [], removed: ['i', 'new'], unchanged: 0 }, 'a link a person deleted is not written again, for another version neither');
 assert.deepEqual(plan([{ ...settled, version: '2.4.60' }, seen('gone', '2.2.1', { applied_version: '2.2.1' })], [link('l', '2.4', '2.4.58')], undefined, removed).writes.map(({ link_id, installations }) => [link_id, installations]), [['l', ['i']]], 'the link that stays follows its version');
 
 // A connection takes over what a file wrote, a file never what a connection wrote.
@@ -58,7 +58,7 @@ for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agen
   assert.deepEqual([same.writes, same.held], [[], [{ installation_id: 'i', link_id: 'l', differs: false }]], source);
   assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.2', '2.2.1', source, ref)]).held[0].differs, true);
   // The branch alone agrees; the number a person's link does not have is said, and an inventory of another source's is not.
-  assert.deepEqual(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)]).held, [{ installation_id: 'i', link_id: 'l', differs: false, ...(source === 'agent' ? {} : { number: '2.4.58' }) }]);
+  assert.deepEqual((({ held, fills }) => [held, fills])(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)])), [[{ installation_id: 'i', link_id: 'l', differs: false }], source === 'agent' ? [] : [{ link_id: 'l', from: null, number: '2.4.58', installations: ['i'] }]]);
   assert.deepEqual(plan([seen('i', '2.4')], [link('l', '2.4', null, source, ref)]).held, [{ installation_id: 'i', link_id: 'l', differs: false }], 'nothing more to say');
 }
 const typed = (label: string, number: string) => plan([seen('i', number)], [link('l', label, null, 'manual', null)], [version(label)]).held[0].differs;
@@ -74,7 +74,7 @@ for (const text of ['latest', 'installed', 'unknown', 'n/a', 'Enterprise', '']) 
   assert.deepEqual(plan([seen('i', text)]).writes.map((write) => [write.link_id, write.label, write.installed_version]), [[null, null, null]], 'a new link: the technology, version unknown');
   assert.deepEqual(on(link('l', '2.4', '2.4.58')), [['l', '2.4', '2.4', '2.4.58']], 'the version and the number of the record stay');
   assert.deepEqual(on(link('l', '2.4', '2.4.58'), { link_id: null, applied_version: null }), [['l', '2.4', '2.4', '2.4.58']], 'on a link this row did not write either');
-  assert.deepEqual(plan([{ ...settled, version: text, applied_version: text }], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], removed: [], unchanged: 1 }, 'and nothing is left to write');
+  assert.deepEqual(plan([{ ...settled, version: text, applied_version: text }], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], fills: [], removed: [], unchanged: 1 }, 'and nothing is left to write');
   assert.deepEqual(plan([seen('i', text)], [link('l', '2.4', '2.4.58', 'manual', null)]).held, [{ installation_id: 'i', link_id: 'l', differs: false }], 'no difference with what a person wrote');
   // The release its name gives is a version; the number of the record stays with it.
   const named = plan([{ ...settled, version: text, software_name: 'Server 2019' }], [link('l', '2019', '15.0.4123')], [version('2019')]).writes[0];
@@ -100,6 +100,28 @@ assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: 'lat
 assert.deepEqual([written(seen('i', 'latest'), []), written(seen('i', '13.2.4', { link_id: 'l', applied_version: 'latest' }), [link('l', 'latest', null)])], [[[null, 'latest', null]], [['l', '13.2', '13.2.4']]], 'a new link takes the name, and a number takes its place');
 // The release its name gives is no reason to empty a number either.
 assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: '10.1.4', software_name: 'Reader 11' })], [link('l', '10.1', '10.1.4')], [version('10.1'), version('11')]).writes.map((write) => [write.link_id, write.label, write.installed_version]), [['l', '10.1', '10.1.4']]);
+
+// ---- The exact number of a link somebody else wrote ----------------------------------------------------
+/** Its number: what is written, `differs`, or the several numbers read. */
+const number = (stored: string | null, filled: string | null, mark: string | null, numbers: string[], more: Partial<PlanGroup> = {}, author = 'manual') => {
+  const { writes, held, fills } = plan(numbers.map((text, index) => seen(`i${index}`, text)), [{ ...link('l', '13.2', stored, author, mark), filled }], [version('13.2'), version('12.4')], more);
+  assert.deepEqual(writes, []);
+  return fills[0]?.number ?? held.find((item) => item.numbers)?.numbers ?? (held.some(({ differs }) => differs) ? 'differs' : null);
+};
+const glpi = { source: 'glpi' };
+assert.deepEqual([number(null, null, null, ['13.2.9']), number(null, null, null, ['13.2']), number(null, null, null, ['latest']), number(null, null, null, ['12.4.1'])], ['13.2.9', null, null, 'differs']);
+assert.deepEqual(['import', 'ai', 'netbox', 'agent'].map((author) => number(null, null, author === 'agent' ? 'glpi' : 'servers.csv', ['13.2.9'], {}, author)), ['13.2.9', '13.2.9', '13.2.9', null], 'another inventory keeps its own link');
+assert.equal(number(null, null, null, ['13.2.9'], { decided: true }), null, 'a person applies the first one');
+// Filled, it follows its inventory, and a connection when a file filled it.
+assert.deepEqual([number('13.2.9', '13.2.9', 'file', ['13.2.10']), number('13.2.9', '13.2.9', 'file', ['13.2.9']), number('13.2.9', '13.2.9', 'file', ['12.4.1']), number('13.2.9', '13.2.9', 'file', ['13.2'])], ['13.2.10', null, 'differs', null]);
+assert.deepEqual([number('13.2.9', '13.2.9', 'glpi', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'file', ['13.2.10'], glpi), number('13.2.9', '13.2.9', 'file', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'glpi', ['13.2.10'])], ['13.2.10', '13.2.10', null, 'differs']);
+// A person wrote on it since: another number is a difference, the same one is nothing to say.
+assert.deepEqual([number('13.2.8', '13.2.9', null, ['13.2.9']), number('13.2.8', null, null, ['13.2.9']), number(null, '13.2.9', null, ['13.2.9']), number(null, '13.2.9', null, ['13.2.10'])], ['differs', 'differs', null, 'differs']);
+assert.equal(number('13.2.8', null, 'glpi', ['13.2.9'], glpi, 'import'), 'differs', 'a file named as an inventory filled nothing');
+// Several numbers for one link: none, whichever inventory reads the other. Two versions are two links.
+assert.deepEqual([number(null, null, null, ['13.2.10', '13.2.9']), number(null, null, null, ['13.2.9'], { beside: [seen('o', '13.2.10')] }), number('13.2.9', '13.2.9', 'file', ['13.2.10', '13.2.11'])], [['13.2.9', '13.2.10'], ['13.2.9', '13.2.10'], ['13.2.10', '13.2.11']]);
+assert.deepEqual([number(null, null, null, ['13.2.9', '13.2.9', '13.2']), number(null, null, null, ['13.2.9'], { beside: [seen('o', '12.4.1')] })], ['13.2.9', '13.2.9']);
+assert.deepEqual([Array.from(filledNumbers(['hostname', filledNumber('a', '1:2.4 (deb)'), filledNumber('a', '3')])), withoutNumber(['hostname', filledNumber('a', '1'), filledNumber('b', '2')], 'a')], [[['a', '3']], ['hostname', 'number:b:2']]);
 
 // ---- Operating systems -------------------------------------------------------------------------------
 const os = (name: string, number: string | null = null, build: string | null = null) => { const found = operatingSystemOf({ name, version: number, build }); return found && [found.label, found.installed_version]; };

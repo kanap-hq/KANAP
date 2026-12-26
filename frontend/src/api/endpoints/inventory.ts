@@ -57,6 +57,8 @@ export type InventorySoftware = {
   servers: number;
   versions: Array<{ version: string | null; servers: number; /** A text that is no version (`latest`): Apply ignores it. */ unreadable?: true }>;
   versions_total: number;
+  /** The exact numbers Apply fills on links it did not write, the first ones. */
+  fills?: { items: Array<{ number: string; servers: number }>; total: number };
   platforms: string[];
   /** Its installations not written yet, and those that are. */
   pending: number;
@@ -108,7 +110,7 @@ export type InventoryServer = {
   /** Whether Netbox has it too; null when Netbox is not there to know. */
   netbox?: 'seen' | 'missing' | 'unknown' | null;
   /** What Apply changes on its record, beside its software. Asked for with `updates`. */
-  updates?: { operating_system?: { from: string | null; to: string }; fields?: Array<{ field: string; to: string }> } | null;
+  updates?: { operating_system?: { from: string | null; to: string; /** The exact number alone. */ number?: string }; fields?: Array<{ field: string; to: string }> } | null;
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
@@ -209,7 +211,7 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'number_missing', 'operating_system_differs', 'software_missing', 'link_left', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'numbers_differ', 'operating_system_differs', 'software_missing', 'link_left', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
   'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
 ] as const;
 export type InventoryDifference = {

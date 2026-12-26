@@ -1257,7 +1257,6 @@
         "empty": "Ninguna diferencia de este tipo.",
         "kinds": {
           "version_differs": "Otra versión",
-          "number_missing": "Falta la versión exacta en Kadratis",
           "operating_system_differs": "Otro sistema operativo",
           "software_missing": "Ya no se lee",
           "link_left": "Ya no se actualiza",

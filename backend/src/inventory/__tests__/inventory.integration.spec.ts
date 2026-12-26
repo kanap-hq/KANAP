@@ -275,28 +275,6 @@ async function testUnreadableVersions(world: World) {
   assert.deepEqual([await linksOf(old), await linksOf(fresh)], [before, [{ name: 'Grafana', label: 'Rolling', number: null }, { name: 'Ubuntu', label: 'Rolling', number: null }]]);
 }
 
-/** A link of a person on the version read, without its number: the number is said, and not written. */
-async function testMissingNumber(world: World) {
-  const srv = await asset(world, 'guerande-1');
-  const mariadb = await technology(world, 'MariaDB', 'MariaDB Foundation', ['10.11']);
-  const debian = await technology(world, 'Debian', 'Debian', ['12']);
-  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [debian.id]);
-  for (const { id: technologyId, versions, system } of [{ ...mariadb, system: false }, { ...debian, system: true }]) {
-    await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, is_operating_system, source) VALUES ($1, $2, $3, $4, $5, 'manual')`, [world.tenantId, srv, technologyId, versions[0], system]);
-  }
-  const mark = async () => JSON.stringify(await world.mg.query(`SELECT ctid, * FROM asset_technologies WHERE tenant_id = $1 ORDER BY id`, [world.tenantId]));
-  const before = await mark();
-  await read(world, [host('guerande-1', [software('MariaDB Foundation', 'MariaDB', '10.11.13')], {}, { name: 'Debian GNU/Linux 12 (bookworm)', version: '12.5' })]);
-  const said = async () => (await world.h.controller.differences({ kind: 'number_missing' }, world.ctx)).items.map(({ technology: of, recorded, read: found }) => [of?.name ?? null, recorded, found]);
-  const wanted = [['MariaDB', { version: '10.11', installed_version: null, source: 'manual' }, { version: '10.11.13' }], [null, { version: 'Debian 12', installed_version: null, source: 'manual' }, { version: '12.5' }]];
-  assert.deepEqual(await said(), wanted);
-  assert.equal((await world.h.controller.preview({}, world.ctx)).differences, 2);
-  await apply(world);
-  assert.deepEqual([await mark(), await said()], [before, wanted], 'nothing is written, and it is still said');
-  await world.mg.query(`UPDATE asset_technologies SET installed_version = CASE WHEN is_operating_system THEN '12.5' ELSE '10.11.13' END WHERE tenant_id = $1`, [world.tenantId]);
-  assert.deepEqual(await difference(world), []);
-}
-
 /** `Ubuntu 22.04`, typed by hand, beside the `22.04 LTS` of the catalog: one system, whoever says which. */
 async function testOneSystemTwoLabels(world: World) {
   const ubuntu = await technology(world, 'Ubuntu', 'Canonical', ['22.04', '22.04 LTS', '24.04 LTS']);
@@ -858,7 +836,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testMissingNumber, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

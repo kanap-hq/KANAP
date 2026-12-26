@@ -91,13 +91,13 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 ### Differences
 
-**Differences** appears when the inventory and your records disagree. **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
+**Differences** appears when the inventory and your records disagree. A missing exact number is no difference: it goes to **Ready** (see [Exact numbers](#exact-numbers)). **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
 
 | Difference | What it means |
 |------------|---------------|
-| **Another version** | A link entered by a person, or by another source, names another version. |
-| **Exact version missing in Kadratis** | A link entered by a person, or by another source, has the right version without its exact number. The row gives the number read: enter it on the server to compare the vulnerabilities precisely. |
-| **Another operating system** | The record of the server names another operating system. |
+| **Another version** | A link entered by a person, or by another source, names another version, or has another exact number. |
+| **Several exact numbers read** | A link has the right version without its exact number, and the inventory reads several for it on the same server. The row gives them, and none is written: enter the right one on the server. |
+| **Another operating system** | The record of the server names another operating system, or a person entered another exact number for it. |
 | **No longer read** | The inventory had written this link, and no longer sees the software, or that version of it, on the server. The date says since when the software is gone. |
 | **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. Remove it from the server if it is wrong. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
@@ -120,7 +120,7 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 The up and down arrows move from row to row. Tick several rows to accept them, set them aside or link them to one technology together.
 
-Taking back, setting aside or changing a row already applied removes nothing from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before.
+Taking back, setting aside or changing a row already applied removes nothing from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before. An exact number an import had filled on a link entered by a person is emptied again.
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
@@ -155,6 +155,16 @@ If the inventory changed while you were reading, nothing is written: the window 
 
 What still waits for a decision is left for the next time. You can apply as often as you like.
 
+### Exact numbers
+
+You entered Grafana 13.2 on a server, without its exact number, and the inventory reads 13.2.9. The row is under **Ready** and says "Exact number to fill: 13.2.9". For an operating system, it is in **Servers to update**. You can set it aside like any other row.
+
+- **Apply** writes the number and nothing else. The version, the note and the author of the link stay, and the history of the server says which import filled the number.
+- The next imports keep the number up to date, through **Ready** and **Apply**. They never remove the link, and never change its version.
+- As soon as you change or empty the number, it is yours. An import no longer writes it, and another number read shows under **Differences**.
+- When you take back the software or the server, a number filled by an import is emptied again. One you entered stays.
+- The automatic update of GLPI waits for your first **Apply** on a link you entered. After that, it keeps the number up to date by itself.
+
 ### Refused rows
 
 A record can refuse a change, for example because its location was deleted or its name is already used. The rest is written all the same. The report names each refused row with the reason, and the row goes back to **To decide**. A refused operating system is tried again at the next **Apply**.
@@ -170,7 +180,7 @@ Load a new file, or read GLPI again, whenever you want fresh versions. Only what
 - **Updated operating system**: the server shows under **Ready**, in **Servers to update**, and **Apply** writes the new version.
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
 - **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
-- **Links entered by a person**: an import never changes them. If the version differs, it shows under **Differences**.
+- **Links entered by a person**: an import only fills their [exact number](#exact-numbers) when it is empty, once you apply it. If the version differs, it shows under **Differences**.
 - **Technologies you removed from a server**: they do not come back on that server.
 - **What you set aside**: it stays aside.
 
@@ -207,7 +217,7 @@ Each one gives what it knows best:
 | Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
 | Operating system and its version | GLPI | GLPI |
 | Software | GLPI | GLPI |
-| What a person entered | Kept | Kept |
+| What a person entered | Kept (an empty exact number is filled) | Kept (an empty exact number is filled) |
 
 - A server Netbox does not have shows **Netbox does not know it.**
 - When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.
