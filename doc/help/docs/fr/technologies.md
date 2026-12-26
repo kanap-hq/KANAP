@@ -336,7 +336,7 @@ Une version comme 13.2 désigne une branche, et les correctifs sortent sous un n
 
 Quand vous changez la version d'un lien, sa version exacte reste si elle appartient à la nouvelle version. Sinon, Kadratis l'efface : 13.2.9 disparaît quand le lien passe à la version 14.1. Elle disparaît aussi avec **Version inconnue**. Un numéro que vous tapez en même temps que la nouvelle version est gardé. Un numéro enregistré avant que vous connaissiez la version l'est aussi, sauf s'il appartient à une autre version.
 
-Quand un numéro ne semble pas être un numéro de la version, comme 17.2 sur la version 16, une ligne le dit sous le champ. Kadratis l'enregistre quand même. L'import de fichier et l'aperçu de Kad le disent aussi.
+Quand un numéro ne semble pas être un numéro de la version déjà enregistrée, ou de celle que vous saisissez, comme 17.2 sur la version 16, une ligne le dit sous le champ. Kadratis l'enregistre quand même. L'import de fichier et l'aperçu de Kad le disent aussi.
 
 ---
 

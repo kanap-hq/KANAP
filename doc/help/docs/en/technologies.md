@@ -336,7 +336,7 @@ A version such as 13.2 names a branch, and fixes come out under a longer number,
 
 When you change the version of a link, its exact version stays if it belongs to the new version. Otherwise Kadratis clears it: 13.2.9 goes away when the link moves to version 14.1. It also goes away with **Version unknown**. A number you type along with the new version is kept, and so is one recorded before you knew the version, unless it belongs to another version.
 
-When a number does not look like one of the version, such as 17.2 on version 16, one line says so under the field. Kadratis saves it all the same. The file import and Kad's preview say it too.
+When a number does not look like one of the version already recorded, or of the version you type, such as 17.2 on version 16, one line says so under the field. Kadratis saves it all the same. The file import and Kad's preview say it too.
 
 ---
 

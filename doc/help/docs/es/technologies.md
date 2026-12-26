@@ -336,7 +336,7 @@ Una versión como 13.2 designa una rama, y las correcciones salen con un número
 
 Cuando cambia la versión de un vínculo, su versión exacta se queda si pertenece a la nueva versión. Si no, Kadratis la borra: 13.2.9 desaparece cuando el vínculo pasa a la versión 14.1. También desaparece con **Versión desconocida**. Un número que escribe junto con la nueva versión se conserva. También se conserva uno registrado antes de conocer la versión, salvo si pertenece a otra versión.
 
-Cuando un número no parece ser de la versión, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
+Cuando un número no parece ser de la versión ya registrada, o de la que usted escribe, como 17.2 en la versión 16, una línea lo indica bajo el campo. Kadratis lo guarda de todos modos. La importación de archivos y la vista previa de Kad también lo indican.
 
 ---
 

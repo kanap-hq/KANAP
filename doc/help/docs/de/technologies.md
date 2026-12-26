@@ -336,7 +336,7 @@ Eine Version wie 13.2 benennt einen Zweig, und Korrekturen erscheinen unter eine
 
 Wenn Sie die Version einer Verknüpfung ändern, bleibt ihre genaue Version, sofern sie zur neuen Version gehört. Andernfalls löscht Kadratis sie: 13.2.9 verschwindet, wenn die Verknüpfung zur Version 14.1 wechselt. Auch mit **Version unbekannt** verschwindet sie. Eine Nummer, die Sie zusammen mit der neuen Version eingeben, bleibt erhalten. Das gilt auch für eine Nummer, die erfasst wurde, bevor Sie die Version kannten, außer sie gehört zu einer anderen Version.
 
-Wenn eine Nummer nicht zur Version zu gehören scheint, etwa 17.2 bei Version 16, sagt es eine Zeile unter dem Feld. Kadratis speichert sie trotzdem. Der Dateiimport und die Vorschau von Kad sagen es ebenfalls.
+Wenn eine Nummer nicht zur bereits erfassten oder zur eingegebenen Version zu gehören scheint, etwa 17.2 bei Version 16, sagt es eine Zeile unter dem Feld. Kadratis speichert sie trotzdem. Der Dateiimport und die Vorschau von Kad sagen es ebenfalls.
 
 ---
 
