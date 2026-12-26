@@ -86,6 +86,8 @@ export type RemovedDeclaration = {
 const SERVERS_MAX = 200;
 
 const NOTES_MAX = 2000;
+/** The note of a vulnerability row (`VulnerabilitiesService`). */
+const FINDING_NOTE_MAX = 4000;
 
 type ApplicationsCsvCopy = {
   headers: string[];
@@ -953,7 +955,8 @@ export class TechnologyLinksService {
   /**
    * The two writings are one release: what a person decided or noted on a vulnerability of the typed
    * version holds on the catalog version. Its row there takes the state when it is still to review and
-   * the note when it has none; a row it does not have yet is created with its detection date, so that
+   * holds both notes (never cut: too long together, the move is refused), as the links do; a row it
+   * does not have yet is created with its detection date, so that
    * the matching does not find it as new. The rows of the typed version are left to the matching,
    * which keeps a decided one as a trace once nothing uses the version.
    */
@@ -990,19 +993,25 @@ export class TechnologyLinksService {
         continue;
       }
       const decides = target.state === 'to_review' && row.state !== 'to_review';
-      const notes = !target.note && !!row.note;
-      if (!decides && !notes) continue;
+      const note = row.note ? mergedNotes(target.note, row.note) : target.note;
+      if (note && note.length > FINDING_NOTE_MAX) {
+        // Thrown after the links: the request's transaction takes them back.
+        throw new BadRequestException(
+          `The two notes of ${row.cve_id} are longer than ${FINDING_NOTE_MAX} characters together. Shorten one of them, then move.`,
+        );
+      }
+      if (!decides && note === target.note) continue;
       // An UPDATE answers [rows, rowCount], RETURNING included.
       const [[after]] = await mg.query(
         `UPDATE technology_vulnerabilities t
             SET state = CASE WHEN $4::boolean THEN s.state ELSE t.state END,
                 state_changed_by = CASE WHEN $4::boolean THEN s.state_changed_by ELSE t.state_changed_by END,
                 state_changed_at = CASE WHEN $4::boolean THEN s.state_changed_at ELSE t.state_changed_at END,
-                note = COALESCE(t.note, s.note)
+                note = $5
            FROM technology_vulnerabilities s
           WHERE t.tenant_id = $1 AND t.id = $2 AND s.tenant_id = $1 AND s.id = $3
           RETURNING ${columns.split(', ').map((column) => `t.${column}`).join(', ')}`,
-        [tenantId, target.id, row.id, decides],
+        [tenantId, target.id, row.id, decides, note],
       );
       await log('update', target, after);
     }

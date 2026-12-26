@@ -181,6 +181,14 @@ async function testDecisionsFollow() {
     await matcher.matchTenant(runner.manager, tenantId, ubuntu);
     await runner.query(`DELETE FROM technology_vulnerabilities WHERE tenant_id = $1 AND technology_version_id = $2 AND cve_id = $3`, [tenantId, lts, two]);
     await decide(lts, three, 'not_affected', null);
+    await decide(lts, five, 'to_review', 'vendor asked');
+    // Two notes of one finding too long together: nothing is cut, the move is refused.
+    await decide(lts, one1, 'to_review', 'x'.repeat(3995));
+    await assert.rejects(() => service.moveToVersion(ubuntu, { from_version_id: typed, to_version_id: lts }, opts, {}), /CVE-2096-53001.*4000/);
+    await decide(lts, one1, 'to_review', null);
+    // The refused move wrote its links before the decisions: a request rolls them back, a spec does not.
+    await runner.query(`UPDATE asset_technologies SET technology_version_id = $3 WHERE tenant_id = $1 AND asset_id = $2`, [tenantId, a, typed]);
+    audit.length = 0;
     const before = await rowsOf(runner, tenantId, ubuntu, typed);
 
     await service.moveToVersion(ubuntu, { from_version_id: typed, to_version_id: lts }, opts, {});
@@ -190,8 +198,8 @@ async function testDecisionsFollow() {
       [two, 'not_affected', null],
       [three, 'not_affected', 'on the typed one'],
       [four, 'to_review', null],
-      [five, 'to_review', 'ask the vendor'],
-    ], 'decisions and notes follow; a decision already on the catalog version stays');
+      [five, 'to_review', 'vendor asked\nask the vendor'],
+    ], 'decisions and notes follow, both notes kept; a decision already on the catalog version stays');
     assert.equal(moved[1].detected_at, before[1].detected_at, 'not a new finding: nothing to announce again');
     assert.deepEqual(audit.filter((entry) => entry.table === 'technology_vulnerabilities').map((entry) => (entry.after as any).cve_id).sort(),
       [one1, two, three, five]);
