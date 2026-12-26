@@ -188,7 +188,7 @@ Die Prüfung fügt die neuen Versionen, CPE-Produktkennungen und CVE.org-Namen d
 Zwei Zeilen im Tab **Übersicht** verbinden mit dem Katalog, was Sie von Hand erfasst haben. Sie erscheinen mit der Stufe Mitglied für die Infrastruktur:
 
 - **Eine Technologie, die einem Katalogeintrag ähnelt**: über den Versionen, zum Beispiel „Diese Technologie ähnelt VMware vSphere (Broadcom) im Katalog.“ **Zuordnen** fügt die fehlenden Kennungen und Versionen mit ihren Daten hinzu sowie Hersteller und Beschreibung, wenn diese leer sind. Die Technologie behält ihren Namen, ihre Familie, ihren Hosting-Typ und ihre Verknüpfungen. Kommen mehrere Einträge infrage, erscheint keine Zeile.
-- **Verknüpfungen auf einer erfassten Version, die der Katalog unter einer ähnlichen Bezeichnung führt**: unter den Versionen, zum Beispiel „Auf 22.04: 3 Server. Der Katalog enthält 22.04 LTS.“ **Auf 22.04 LTS verschieben** verschiebt sie samt Notizen. Die Entscheidungen und Notizen zu ihren Schwachstellen werden mitgenommen. Ein Server oder eine Anwendung, die schon mit der Katalogversion verknüpft sind, behalten diese Verknüpfung, und die auf der erfassten Version wird entfernt. Die behaltene Verknüpfung übernimmt die Notizen, wenn sie keine hat, und die Kennzeichnung als Betriebssystem. Die erfasste Version bleibt in der Tabelle, und Anwendungen, die Sie nicht lesen dürfen, bleiben auf ihr. Der Verlauf zeigt die Verschiebung.
+- **Verknüpfungen auf einer erfassten Version, die der Katalog unter einer ähnlichen Bezeichnung führt**: unter den Versionen, zum Beispiel „Auf 22.04: 3 Server. Der Katalog enthält 22.04 LTS.“ **Auf 22.04 LTS verschieben** verschiebt sie samt Notizen. Die Entscheidungen und Notizen zu ihren Schwachstellen werden mitgenommen. Ein Server oder eine Anwendung, die schon mit der Katalogversion verknüpft sind, behalten diese Verknüpfung, und die auf der erfassten Version wird entfernt. Die behaltene Verknüpfung enthält dann beide Notizen nacheinander (denselben Text nur einmal) und übernimmt die Kennzeichnung als Betriebssystem. Sind die beiden Notizen zusammen zu lang, wird nichts verschoben: Kürzen Sie zuerst eine. Die erfasste Version bleibt in der Tabelle, und Anwendungen, die Sie nicht lesen dürfen, bleiben auf ihr. Der Verlauf zeigt die Verschiebung.
 
 #### Schwachstellenkennungen
 
@@ -302,6 +302,7 @@ Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-
 - „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
 - „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
 - „Die CVE.org-Liste wurde noch nicht gelesen.“
+- „Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle.
 - „Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.“
 - „Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
 

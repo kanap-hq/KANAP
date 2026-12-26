@@ -90,7 +90,7 @@ export const UpdateTechnologyLinksInputSchema = z.object({
       .describe('Servers to remove the technology from, on the exact version (omitted: the version-unknown link).'),
   }).optional(),
   move_to_catalog_version: VERSION_MOVE.optional()
-    .describe('Moves every link of a typed version to the catalog version of the same release, keeping notes and provenance. For any family, operating systems included. Used on its own.'),
+    .describe('Moves every link of a typed version to the catalog version of the same release, keeping notes and provenance (a link already on the catalog version keeps its own and holds both notes). For any family, operating systems included. Used on its own.'),
 }).refine((value) => !!value.move_to_catalog_version || asksLinks(value), {
   message: 'At least one link to add or remove is required.',
 }).refine((value) => !value.move_to_catalog_version || !asksLinks(value), {
@@ -739,6 +739,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         + `${possible ? `Links that can move: ${possible}.` : 'No link of this technology can move.'}${unread}`,
       );
     }
+    // Two notes too long together: said now, before a card the approval would refuse.
+    await this.links.assertMergedNotesFit(technology.id, move, options, reach);
     const stored: StoredMove = {
       ...move,
       fingerprint: await this.moveFingerprint(context, technology.id, move),

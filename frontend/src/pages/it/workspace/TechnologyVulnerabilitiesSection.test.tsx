@@ -244,6 +244,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it.each([
     ['unused', 'No server or application uses this technology yet.'],
+    ['no_version', 'Vulnerabilities are looked up by version, and this technology has none yet.'],
     ['no_identifier', 'No vulnerability can be looked up: this technology has no identifier.'],
     ['collecting', 'Searching for vulnerabilities…'],
     ['failed', 'The search for vulnerabilities could not be completed.'],
@@ -269,6 +270,13 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
     const link = await screen.findByRole('link', { name: 'Add one' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-vulnerability-identifiers');
+  });
+
+  it('gives a member the way to add the missing version', async () => {
+    getMock.mockResolvedValue({ data: summary({ search: 'no_version', cves: 0, versions: [] }) } as any);
+    renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
+    const link = await screen.findByRole('link', { name: 'Add a version' });
+    expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-versions');
   });
 
   it('keeps the lines already found while the search is not complete', async () => {
@@ -360,5 +368,32 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(false);
     expect(await screen.findByText('Reading published vulnerabilities…')).toBeTruthy();
     expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
+  });
+
+  const hintOf = async (name: string) => {
+    const header = await screen.findByRole('columnheader', { name });
+    fireEvent.mouseOver(header.querySelector('[data-severity]') as HTMLElement);
+    return (await screen.findByRole('tooltip')).textContent;
+  };
+
+  it('says on the headers that the versions nothing uses count every published CVE', async () => {
+    answers(
+      summary({ search: 'unused', cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
+      { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
+    );
+    renderSection(false);
+    await screen.findByTestId('vulnerabilities-unused-title');
+    expect(await hintOf('Critical')).toBe('Critical: published CVE, for information.');
+  });
+
+  it('says both on the headers when versions in use and unused ones share them', async () => {
+    answers(
+      summary({ versions: [version({}), unusedVersion('v-12', '12.0')] }),
+      { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
+    );
+    renderSection(false);
+    await screen.findByTestId('vulnerabilities-unused-title');
+    expect(await hintOf('Critical'))
+      .toBe('Critical: CVE still to review on a version in use, every published CVE on a version nothing uses.');
   });
 });

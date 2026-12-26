@@ -10,8 +10,8 @@ import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '..
 import { cveNameMatches } from '../../vulnerabilities/cve-record';
 import { defaultVulnerabilityAlerts } from '../../vulnerabilities/vulnerability-alerts';
 import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../hosting-type';
-import { readTechnology, technologyReference } from '../technology-rows';
-import { catalogFamilyForTenant, lowerSorted, mergeProduct, offeredState, validCatalogVersion } from './catalog-releases';
+import { readTechnology, technologyReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
+import { catalogFamilyForTenant, completeTypedVersion, lowerSorted, mergeProduct, offeredState, validCatalogVersion, valuesOf } from './catalog-releases';
 // The JSON file has its own name: under ts-node, Node resolves `./x` to `x.json` before `x.ts`.
 import * as shipped from './technologies.catalog.json';
 // Written for KANAP and kept apart from the catalog, which the script rebuilds from endoflife.date.
@@ -302,6 +302,10 @@ export class TechnologyCatalogService {
         const missingVersions = completes
           ? product.versions.filter((version) => !completes.labels.has(version.label.trim().toLowerCase())).map((version) => version.label)
           : [];
+        // The versions typed by hand under a label of the entry: they become the catalog's.
+        const typedVersions = completes
+          ? product.versions.filter((version) => completes.labels.has(version.label.trim().toLowerCase())).map((version) => version.label)
+          : [];
         return {
           key: product.key,
           name: product.name,
@@ -318,6 +322,7 @@ export class TechnologyCatalogService {
           completes: completes?.ref ?? null,
           completes_id: completes?.id ?? null,
           completes_missing_versions: missingVersions,
+          completes_typed_versions: typedVersions,
           completes_description_empty: !!completes && !String(completes.description ?? '').trim(),
         };
       });
@@ -497,6 +502,9 @@ export class TechnologyCatalogService {
       throw new ConflictException(`Technology "${product.name}" changed after the preview was created.`);
     }
 
+    // Only a record that was there holds versions typed by hand.
+    if (!created) await this.completeTypedVersions(technologyId, product, opts);
+
     const versions = product.versions;
     const inserted: Array<{ id: string }> = versions.length
       ? await mg.query(
@@ -522,5 +530,49 @@ export class TechnologyCatalogService {
       versions_added: inserted.length,
       technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
     };
+  }
+
+  /**
+   * A version typed before under a label of the entry (case aside, the label the catalog publishes
+   * now) becomes that version, as the daily sync does it: the catalog key, the dates and the
+   * identifiers it lacks. What a person typed stays, and so do its links.
+   */
+  private async completeTypedVersions(technologyId: string, product: CatalogProduct, opts: Opts) {
+    const { manager: mg, tenantId } = opts;
+    const read = (): Promise<TechnologyVersionRow[]> => mg.query(
+      `SELECT ${VERSION_COLUMNS} FROM technology_versions v
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+        WHERE v.tenant_id = $1 AND v.technology_id = $2 ORDER BY v.id FOR UPDATE OF v`,
+      [tenantId, technologyId],
+    );
+    const rows = await read();
+    // The dates a catalog value could not be applied to stay the person's for the next sync too.
+    const memos: Record<string, ReturnType<typeof valuesOf>> = {};
+    for (const version of product.versions) {
+      const catalogKey = `${product.key}:${version.key}`;
+      const typed = rows.find((row) => !row.catalog_key && row.label.toLowerCase() === version.label.toLowerCase());
+      if (!typed || rows.some((row) => row.catalog_key === catalogKey)) continue;
+      const current = {
+        standard_support_end: typed.standard_support_end, extended_support_end: typed.extended_support_end, cpe_version: typed.cpe_version,
+      };
+      const { target, memo, kept } = completeTypedVersion(current, valuesOf(version));
+      if (kept.length) memos[version.key] = memo;
+      await mg.query(
+        `UPDATE technology_versions
+            SET catalog_key = $4, standard_support_end = $5::date, extended_support_end = $6::date, cpe_version = $7, build_prefixes = $8::text[]
+          WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
+        [tenantId, technologyId, typed.id, catalogKey, target.standard_support_end, target.extended_support_end, target.cpe_version,
+          typed.build_prefixes.length ? typed.build_prefixes : version.build_prefixes ?? []],
+      );
+      const after = (await read()).find((row) => row.id === typed.id);
+      await this.audit.log({ table: 'technology_versions', recordId: technologyId, action: 'update', before: typed, after, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
+    }
+    if (Object.keys(memos).length > 0) {
+      await mg.query(
+        `UPDATE technologies SET catalog_state = jsonb_set(catalog_state, '{versions}', (catalog_state -> 'versions') || $3::jsonb)
+          WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, technologyId, JSON.stringify(memos)],
+      );
+    }
   }
 }

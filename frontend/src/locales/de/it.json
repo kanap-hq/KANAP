@@ -601,6 +601,8 @@
         "see": "Ansehen",
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
         "unused": "Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.",
+        "noVersion": "Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.",
+        "addVersion": "Version hinzufügen",
         "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.",
         "addIdentifier": "Kennung hinzufügen",
         "cveOrgNotRead": "Die CVE.org-Liste wurde noch nicht gelesen.",
@@ -611,6 +613,8 @@
         "publishedFailed": "Die veröffentlichten Schwachstellen konnten nicht geladen werden.",
         "columns": {
           "openHint": "{{severity}}: noch zu prüfende CVE. Die Summe zählt alle Status.",
+          "openHintPublished": "{{severity}}: veröffentlichte CVE, zur Information.",
+          "openHintBoth": "{{severity}}: bei einer verwendeten Version die noch zu prüfenden CVE, bei einer nicht verwendeten alle veröffentlichten CVE.",
           "total": "Gesamt"
         },
         "alerts": {

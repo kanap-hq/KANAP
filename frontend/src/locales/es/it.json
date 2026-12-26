@@ -601,6 +601,8 @@
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
         "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
+        "noVersion": "Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.",
+        "addVersion": "Añadir una versión",
         "noIdentifier": "No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.",
         "addIdentifier": "Añadir uno",
         "cveOrgNotRead": "La lista de CVE.org aún no se ha leído.",
@@ -611,6 +613,8 @@
         "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
           "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHintPublished": "{{severity}}: CVE publicadas, a título informativo.",
+          "openHintBoth": "{{severity}}: CVE aún por revisar en una versión en uso, todas las CVE publicadas en una versión sin uso.",
           "total": "Total"
         },
         "alerts": {

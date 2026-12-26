@@ -98,8 +98,9 @@ async function testMoves() {
     assert.equal(of(c).length, 2, 'other writings stay');
     assert.equal((await linksOf(runner, 'application_technologies', tenantId, ubuntu))[0].version, typed);
     assert.equal(emitted.length, 1, 'matched again');
+    // A merged link is said as moved: no entry says it was removed.
     assert.deepEqual(audit.map((entry) => `${entry.table} ${entry.action}`).sort(), [
-      'asset_technologies delete', 'asset_technologies update', 'asset_technologies update',
+      'asset_technologies update', 'asset_technologies update', 'asset_technologies update',
     ]);
     const movedEntry = audit.find((entry) => entry.action === 'update' && (entry.after as any).asset_id === a)!;
     assert.deepEqual([(movedEntry.before as any).version_label, (movedEntry.after as any).version_label], ['22.04', '22.04 LTS']);
@@ -204,8 +205,49 @@ async function testDecisionsFollow() {
   });
 }
 
+/** Two links of one server merged: both notes stay, the same text once, never cut. */
+async function testMergedNotes() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'vmove-notes');
+    const audit: AuditEntry[] = [];
+    const service = links(audit, []);
+    const opts = { manager: runner.manager, tenantId };
+    const ubuntu = await technology(runner, tenantId, 1, 'Ubuntu', 'operating_system');
+    const typed = await version(runner, tenantId, ubuntu, '22.04');
+    const lts = await catalogVersion(runner, tenantId, ubuntu, '22.04 LTS');
+    const both = async (name: string, onTyped: string, onCatalog: string) => {
+      const server = await asset(runner, tenantId, name);
+      for (const [versionId, notes] of [[typed, onTyped], [lts, onCatalog]]) {
+        const id = await installed(runner, tenantId, server, ubuntu, versionId);
+        await runner.query(`UPDATE asset_technologies SET notes = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, id, notes]);
+      }
+      return server;
+    };
+    const two = await both('two', 'patched monthly', 'owned by ops');
+    const same = await both('same', 'kernel pinned', 'kernel pinned');
+    const long = await both('long-srv', 'a'.repeat(1200), 'b'.repeat(1200));
+    const move = { from_version_id: typed, to_version_id: lts };
+
+    // Too long for the field together: nothing is cut and nothing moves; the server is named.
+    const before = await linksOf(runner, 'asset_technologies', tenantId, ubuntu);
+    await assert.rejects(() => service.moveToVersion(ubuntu, move, opts, {}), /long-srv.*2000/);
+    assert.deepEqual(await linksOf(runner, 'asset_technologies', tenantId, ubuntu), before);
+    assert.equal(audit.length, 0);
+
+    await runner.query(`UPDATE asset_technologies SET notes = 'short' WHERE tenant_id = $1 AND asset_id = $2 AND technology_version_id = $3`, [tenantId, long, typed]);
+    await service.moveToVersion(ubuntu, move, opts, {});
+    const after = await linksOf(runner, 'asset_technologies', tenantId, ubuntu);
+    const notesOf = (id: string) => after.filter((row: any) => row.subject === id).map((row: any) => row.notes);
+    assert.deepEqual(notesOf(two), ['owned by ops\npatched monthly']);
+    assert.deepEqual(notesOf(same), ['kernel pinned']);
+    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)}\nshort`]);
+    assert.equal(audit.filter((entry) => entry.action === 'delete').length, 0);
+  });
+}
+
 runSpecs('version-moves.integration.spec', [
   ['the routes: a reader reads, a member moves', async () => testRoutes()],
   ['offered, moved by the gesture only, audited, matched again', testMoves],
   ['the decisions and notes on vulnerabilities follow the links', testDecisionsFollow],
+  ['two merged links keep both notes', testMergedNotes],
 ]).catch((error) => { console.error(error); process.exit(1); });

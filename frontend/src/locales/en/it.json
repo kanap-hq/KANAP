@@ -601,6 +601,8 @@
         "see": "See",
         "seeAll": "See everything on the Vulnerabilities page",
         "unused": "No server or application uses this technology yet.",
+        "noVersion": "Vulnerabilities are looked up by version, and this technology has none yet.",
+        "addVersion": "Add a version",
         "noIdentifier": "No vulnerability can be looked up: this technology has no identifier.",
         "addIdentifier": "Add one",
         "cveOrgNotRead": "The CVE.org feed has not been read yet.",
@@ -611,6 +613,8 @@
         "publishedFailed": "Published vulnerabilities could not be loaded.",
         "columns": {
           "openHint": "{{severity}}: CVE still to review. Total counts every state.",
+          "openHintPublished": "{{severity}}: published CVE, for information.",
+          "openHintBoth": "{{severity}}: CVE still to review on a version in use, every published CVE on a version nothing uses.",
           "total": "Total"
         },
         "alerts": {
