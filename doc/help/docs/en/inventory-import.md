@@ -17,9 +17,10 @@ An application you cannot read shows as "An application you cannot see". Someone
 ## The sources
 
 - **File**: a CSV or Excel file, exported from any inventory tool or written by hand. It gives the servers and their software.
+- **GLPI**: the computers of a connected GLPI and their software, read directly. See [GLPI](#glpi) below.
 - **Netbox**: the devices and virtual machines of a connected Netbox. See [Netbox](#netbox) below.
 
-When Netbox is connected, a choice at the top of the page switches between **Servers and software** and **Netbox**. The line under the title gives the date of the last reading, with the number of servers and installations.
+When GLPI or Netbox is connected, a choice at the top of the page switches between the sources. Each view has its own lists, and **Apply** writes what the view shows. The line under the title gives the date of the last reading, with the number of servers and installations.
 
 ## Load a file
 
@@ -85,7 +86,9 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
-| **Server no longer read** | A file that lists every server no longer mentions this one. |
+| **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox does: nothing says that the server is gone. |
+| **Netbox gives another operating system** | GLPI and Netbox disagree. The operating system read by GLPI is kept. |
+| **Another name**, **Another serial number**, **Another IP address**, **Another rack** | GLPI gives another value than the record. The page of the server shows both values too. |
 | **No deployment for this server** | The software is one of your applications, and it has no deployment in the environment of the server. |
 | **Several deployments possible** | The application has several deployments in that environment. Choose one on the application. |
 
@@ -151,6 +154,37 @@ Load a new file whenever you want fresh versions. Only what is new asks for your
 - **Links entered by a person**: an import never changes them. If the version differs, it shows under **Differences**.
 - **Technologies you removed from a server**: they do not come back on that server.
 - **What you set aside**: it stays aside.
+
+## GLPI
+
+The **GLPI** view reads the inventory your GLPI agents already send. Nothing is written in GLPI.
+
+### Turn it on
+
+1. In **Administration > Integrations**, connect GLPI: its address and a user token. It is the same connection as the one used for tickets.
+2. Turn on **Read the software inventory**, then save.
+3. In the inventory import, open the **GLPI** view and click **Read now**. The line under the title gives the date of the reading and what it found.
+
+The GLPI account needs the right to read computers and software, on every entity. When it does not see everything, the page says so, and no server is taken for gone.
+
+### Automatic update
+
+Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It updates the servers and the software you have already applied: new versions, new operating systems. New servers and new software wait for you in the lists.
+
+### GLPI and Netbox together
+
+Each one speaks for what it knows best:
+
+| Information | Netbox and GLPI both know the server | GLPI alone knows it |
+|-------------|--------------------------------------|---------------------|
+| Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
+| Operating system and its version | GLPI | GLPI |
+| Software | GLPI | GLPI |
+| What a person entered | Kept | Kept |
+
+- A server Netbox does not have shows **Netbox does not know it.**
+- A server that leaves one of the two stays: it is reported, and never offered to be retired while the other still sees it.
+- When GLPI is disconnected or its inventory is turned off, Netbox gives the operating system again at its next synchronisation.
 
 ## Netbox
 
