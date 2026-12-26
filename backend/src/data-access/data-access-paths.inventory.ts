@@ -94,6 +94,11 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/oauth/mcp-oauth.service.ts', member: 'refresh', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'MCP OAuth refresh: grants' },
   { file: 'ai/oauth/mcp-oauth.service.ts', member: 'revoke', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'MCP OAuth revocation: grants' },
 
+  // Kad's passes on a software inventory.
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'claim', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: takes a pass that waits (ai_runs); the questions and the answers go through runWithContext' },
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'sweep', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: the passes that wait (ai_runs); the questions and the answers go through runWithContext' },
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'update', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: renews its pass, and writes what it cost (ai_runs); the questions and the answers go through runWithContext' },
+
   // Model configurations: the list serves every chat user, the rest is AI settings.
   { file: 'ai/ai-model-configs.controller.ts', member: 'AiModelConfigsController', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'model configurations only (ai_model_configs); the settings routes are listed as reserved' , routes: ['archive', 'clearDefault', 'create', 'list', 'reasoningEfforts', 'restore', 'setDefault', 'test', 'update'] },
   { file: 'ai/ai-model-configs.controller.ts', member: 'list', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'lists the model configurations a person may pick' },

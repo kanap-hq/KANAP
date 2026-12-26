@@ -30,6 +30,7 @@ import { SuppliersModule } from '../suppliers/suppliers.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { TenantsModule } from '../tenants/tenants.module';
 import { TasksModule } from '../tasks/tasks.module';
+import { AiInventoryReviewService } from './inventory/ai-inventory-review.service';
 import { InventoryModule } from '../inventory/inventory.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
 import { VulnerabilitiesModule } from '../vulnerabilities/vulnerabilities.module';
@@ -437,6 +438,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     AiProviderRegistryService,
     AiReadonlyDiagnosticWorkflowService,
     AiAgentLlmClient,
+    AiInventoryReviewService,
     AiAgentActionPlannerService,
     AiAgentPromptCompilerService,
     AiSharedContextProfileService,
