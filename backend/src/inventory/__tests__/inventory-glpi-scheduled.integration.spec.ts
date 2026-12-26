@@ -63,6 +63,10 @@ async function keepsWhatIsDecided(world: GlpiWorld) {
 async function waitsForAPersonFirst(world: GlpiWorld) {
   server(world);
   await auto(world);
+  // The history of the settings page names the switch, and nothing is written for a choice already made.
+  await auto(world);
+  const changes = await world.mg.query(`SELECT after_json->>'glpi_inventory_enabled' AS enabled, after_json->>'glpi_inventory_auto_sync' AS auto FROM audit_log WHERE tenant_id = $1 AND table_name = 'ai_adapter_configs' ORDER BY created_at`, [world.tenantId]);
+  assert.deepEqual(changes, [{ enabled: 'true', auto: 'false' }, { enabled: 'true', auto: 'true' }]);
   assert.equal((await run(world)).tenantsProcessed, 0, 'nobody has read this GLPI yet');
   assert.deepEqual(world.glpi.requests, []);
   await readGlpi(world);

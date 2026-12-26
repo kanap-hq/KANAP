@@ -63,15 +63,15 @@ export class GlpiInventoryConfigService {
     const enabled = typeof input?.enabled === 'boolean' ? input.enabled : existing?.enabled === true;
     const autoSync = typeof input?.auto_sync === 'boolean' ? input.auto_sync : metadata.auto_sync === true;
     if (enabled && input?.enabled === true && !(await this.address(mg, tenantId))) throw glpiBadRequest('glpi_url_missing', 'Connect GLPI first.');
-    const before = existing ? { ...KEYS, enabled: existing.enabled, auto_sync: metadata.auto_sync === true } : null;
-    const after = { ...KEYS, enabled, auto_sync: autoSync };
-    if (before?.enabled !== after.enabled || before?.auto_sync !== after.auto_sync) {
+    // Named after GLPI: the history of the page shows the changes of its three connections together.
+    const said = (on: boolean, auto: boolean) => ({ ...KEYS, glpi_inventory_enabled: on, glpi_inventory_auto_sync: auto });
+    if (!existing || existing.enabled !== enabled || (metadata.auto_sync === true) !== autoSync) {
       const repo = mg.getRepository(AiAdapterConfig);
       const saved = await repo.save(repo.create({
         ...(existing ?? { ...KEYS, tenant_id: tenantId, implementation: 'glpi', environment: 'production', live_test_safety: 'mock_only', created_at: new Date() }),
         enabled, metadata_json: { ...metadata, auto_sync: autoSync }, updated_at: new Date(),
       }));
-      await writeAuditLog(mg, { table: 'ai_adapter_configs', recordId: saved.id, action: existing ? 'update' : 'create', before, after, userId });
+      await writeAuditLog(mg, { table: 'ai_adapter_configs', recordId: saved.id, action: existing ? 'update' : 'create', before: existing ? said(existing.enabled, metadata.auto_sync === true) : null, after: said(enabled, autoSync), userId });
     }
     return this.view(mg, tenantId);
   }

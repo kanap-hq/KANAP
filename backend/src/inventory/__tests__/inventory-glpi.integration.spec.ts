@@ -191,7 +191,7 @@ async function offUntilAsked(world: GlpiWorld) {
   await controller.saveGlpi({ enabled: true, auto_sync: true }, ctx);
   await controller.saveGlpi({ enabled: true, auto_sync: true }, ctx);
   const entries = await mg.query(`SELECT action, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND table_name = 'ai_adapter_configs' ORDER BY created_at DESC, id`, [tenantId]);
-  assert.deepEqual(entries[0].after_json, { provider_kind: 'inventory', provider_key: 'glpi', enabled: true, auto_sync: true });
+  assert.deepEqual(entries[0].after_json, { provider_kind: 'inventory', provider_key: 'glpi', glpi_inventory_enabled: true, glpi_inventory_auto_sync: true });
   assert.equal(entries.length, 3, 'a save that changes nothing leaves no entry');
   // Without a connection it is off, whatever was chosen, and cannot be turned on.
   await mg.query(`UPDATE ai_settings SET glpi_url = NULL WHERE tenant_id = $1`, [tenantId]);

@@ -94,6 +94,7 @@ const NETBOX_MAPPINGS = [
   'declined_roles', 'declined_sites', 'declined_operating_systems', 'declined_clusters',
 ] as const;
 const CONNECTION = ['enabled', 'environment', 'base_url', 'server_timezone', 'request_timeout_seconds', 'credential', 'secret_replaced', 'insecure_tls', 'auto_sync', 'default_environment'] as const;
+const GLPI_INVENTORY = ['glpi_inventory_enabled', 'glpi_inventory_auto_sync'] as const;
 const GLPI = ['glpi_enabled', 'glpi_url', 'has_glpi_user_token', 'has_glpi_app_token', 'glpi_user_token_replaced', 'glpi_app_token_replaced'] as const;
 const BILLING = [
   'billing_customer_info', 'billing_invoice_info', 'billing_email', 'billing_company_name', 'billing_phone',
@@ -197,7 +198,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('org.ai-usage', READ_ONLY),
   { page: 'org.integrations', sources: [
     { label: 'ai_settings', keys: GLPI, card: 'admin:aiAdmin.glpi.title' },
-    { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['glpi'] }, card: 'admin:aiAdmin.glpi.title' },
+    { label: 'ai_adapter_configs', keys: GLPI_INVENTORY, where: { key: 'provider_key', values: ['glpi'] }, card: 'admin:aiAdmin.glpi.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['prtg'] }, card: 'admin:aiAdmin.prtg.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['netbox'] }, card: 'admin:integrations.netbox.title' },
   ] },
