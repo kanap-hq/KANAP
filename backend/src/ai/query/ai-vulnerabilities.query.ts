@@ -4,7 +4,9 @@ import { applicationParticipantCondition } from '../../auth/business-contributor
 import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { throwFeatureDisabled } from '../../common/feature-gates';
 import { gridTextClause } from '../../technologies/technologies.service';
+import { technologyReference } from '../../technologies/technology-rows';
 import { versionOrderSql } from '../../technologies/version-order';
+import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import {
   EFFECTIVE_CVSS_VECTOR,
   EFFECTIVE_CVSS_VERSION,
@@ -554,6 +556,34 @@ export async function listAiVulnerabilities(
     page,
     limit,
   };
+}
+
+/** What was searched on a technology a list or an aggregate is filtered on. */
+export type AiTechnologySearch = { technology: string; technology_name: string; vulnerability_search: VulnerabilitySearchState };
+
+/**
+ * For each technology the `technology` filter names (reference, id or name): what was searched. An
+ * empty answer about one whose state is not `searched` does not say it has no vulnerability.
+ */
+export async function readAiTechnologySearches(
+  mg: Pick<EntityManager, 'query'>,
+  tenantId: string,
+  filters: unknown,
+): Promise<AiTechnologySearch[]> {
+  assertAiVulnerabilitiesAvailable();
+  const model = filterModels(filters).technology;
+  if (!model) return [];
+  const values = setModel('technology', model).values.map((value) => value.toUpperCase());
+  const rows: Array<{ id: string; item_number: number; name: string }> = await mg.query(
+    `SELECT id, item_number, name FROM technologies
+      WHERE tenant_id = $1
+        AND (upper('TEC-' || item_number) = ANY($2::text[]) OR upper(id::text) = ANY($2::text[]) OR upper(name) = ANY($2::text[]))
+      ORDER BY item_number
+      LIMIT 50`,
+    [tenantId, values],
+  );
+  const states = await vulnerabilitySearchStates(mg, tenantId, rows.map((row) => row.id));
+  return rows.map((row) => ({ technology: technologyReference(row.item_number)!, technology_name: row.name, vulnerability_search: states.get(row.id)! }));
 }
 
 const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };

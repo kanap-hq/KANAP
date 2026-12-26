@@ -225,6 +225,10 @@
       "empty": "Aucun actif pour l'instant."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Sans identifiant",
+        "some": "Avec un identifiant"
+      },
       "title": "Technologies",
       "newTechnology": "Nouvelle technologie",
       "empty": "Aucune technologie pour l'instant.",
@@ -304,6 +308,7 @@
         "searchPlaceholder": "ex. SQL Server",
         "noMatch": "Aucune entrée du catalogue ne correspond.",
         "alreadyHeading": "Déjà dans vos technologies",
+        "cveHeading": "Autres produits publiés sur CVE.org",
         "manualLink": "Saisir une technologie absente du catalogue",
         "backToCatalog": "Revenir au catalogue",
         "completes": "Complète {{reference}}"
@@ -363,7 +368,9 @@
         "allTypes": "Tous les types",
         "horizon": "Horizon",
         "months_one": "{{count}} mois",
-        "months_other": "{{count}} mois"
+        "months_other": "{{count}} mois",
+        "handling": "Traité par",
+        "allHandling": "Tous"
       },
       "types": {
         "technology": "Technologie",
@@ -382,6 +389,13 @@
         "extended_support": "Support étendu",
         "upcoming": "Fin proche"
       },
+      "actionStates": {
+        "none": "Rien de prévu",
+        "requested": "Demande en cours",
+        "late": "Finit trop tard",
+        "planned": "Prévu",
+        "hidden": "Non visible pour vous"
+      },
       "extendedUntil": "jusqu'au {{date}}",
       "milestones": {
         "end_of_life": "Fin de vie",
@@ -393,6 +407,7 @@
         "version": "Version",
         "date": "Date de fin",
         "state": "État",
+        "handling": "Traité par",
         "servers": "Serveurs",
         "applications": "Applications",
         "missing": "Donnée manquante",
@@ -401,7 +416,20 @@
       },
       "detail": {
         "servers": "Serveurs",
-        "applications": "Applications"
+        "applications": "Applications",
+        "actions": "Traité par",
+        "linkedServers_one": "{{linked}} sur {{count}} serveur",
+        "linkedServers_other": "{{linked}} sur {{count}} serveurs",
+        "plannedEnd": "Fin prévue le {{date}}",
+        "noPlannedEnd": "Aucune fin prévue",
+        "otherActions": "Autres projets et demandes liés",
+        "from": "Issu de {{reference}}",
+        "fromRequest": "Issu d'une demande",
+        "fromTask": "Issu d'une tâche",
+        "due": "Échéance le {{date}}",
+        "noDue": "Pas d'échéance",
+        "target": "Souhaité pour le {{date}}",
+        "noTarget": "Pas de date souhaitée"
       },
       "gaps": {
         "application_without_server": "Application hébergée sans serveur",
@@ -415,8 +443,36 @@
       },
       "empty": {
         "deadlines": "Rien n'arrive en fin de support dans cet horizon.",
-        "gaps": "Aucune donnée manquante."
-      }
+        "gaps": "Aucune donnée manquante.",
+        "filtered": "Aucune échéance ne correspond à ce filtre."
+      },
+      "actions": {
+        "attach": "Rattacher un projet, une demande ou une tâche",
+        "attachThis": "Rattacher",
+        "attachNamed": "Rattacher {{name}} à cette échéance",
+        "detach": "Détacher {{name}}",
+        "createTitle": "Créer « {{name}} »",
+        "create": {
+          "task": "Nouvelle tâche",
+          "request": "Nouvelle demande",
+          "project": "Nouveau projet"
+        },
+        "newName": "Fin de support : {{name}}",
+        "search": "Rechercher par nom ou référence",
+        "attachFailed": "Le rattachement n'a pas pu être fait.",
+        "detachFailed": "Le rattachement n'a pas pu être retiré.",
+        "createdNotAttached": "{{name}} a été créé, mais n'a pas pu être rattaché."
+      },
+      "actionCount": {
+        "project_one": "{{count}} projet",
+        "project_other": "{{count}} projets",
+        "request_one": "{{count}} demande",
+        "request_other": "{{count}} demandes",
+        "task_one": "{{count}} tâche",
+        "task_other": "{{count}} tâches"
+      },
+      "hiddenCount_one": "{{count}} élément auquel vous n'avez pas accès",
+      "hiddenCount_other": "{{count}} éléments auxquels vous n'avez pas accès"
     },
     "vulnerabilities": {
       "title": "Vulnérabilités",
@@ -567,11 +623,21 @@
         "rematchFailed": "Le rapprochement n'a pas pu se faire. Réessayez.",
         "see": "Voir",
         "seeAll": "Tout voir dans la page Vulnérabilités",
-        "notInstalledList_one": "Non installée : {{versions}}",
-        "notInstalledList_other": "Non installées : {{versions}}",
-        "notInstalledHint": "Les vulnérabilités ne sont recherchées que pour les versions installées sur un serveur ou déclarées par une application.",
+        "unused": "Aucun serveur ni aucune application n'utilise encore cette technologie.",
+        "noVersion": "Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore.",
+        "addVersion": "Ajouter une version",
+        "noIdentifier": "Aucune vulnérabilité ne peut être recherchée : cette technologie n'a pas d'identifiant.",
+        "addIdentifier": "En ajouter un",
+        "cveOrgNotRead": "La liste de CVE.org n'a pas encore été lue.",
+        "retired": "Technologie retirée : les vulnérabilités ne sont pas recherchées.",
+        "unusedVersions": "Versions non utilisées",
+        "unusedVersionsHint": "Vulnérabilités publiées des versions qu'aucun serveur ni aucune application n'utilise. Elles ne déclenchent aucune alerte.",
+        "publishedLoading": "Lecture des vulnérabilités publiées…",
+        "publishedFailed": "Les vulnérabilités publiées n'ont pas pu être chargées.",
         "columns": {
           "openHint": "{{severity}} : CVE encore à traiter. Le total compte tous les états.",
+          "openHintPublished": "{{severity}} : CVE publiées, pour information.",
+          "openHintBoth": "{{severity}} : CVE encore à traiter pour une version utilisée, toutes les CVE publiées pour une version non utilisée.",
           "total": "Total"
         },
         "alerts": {
@@ -653,6 +719,12 @@
           "toggleOf": "Pourquoi cette ligne : {{version}}",
           "separator": " ; ",
           "withVersions": "{{subject}} : {{versions}}",
+          "line": "{{source}} : {{text}}",
+          "sourceName": {
+            "nvd": "NVD",
+            "cve_org": "CVE.org",
+            "kadratis": "Kadratis"
+          },
           "cpe": "Identifiant CPE {{cpe}}",
           "exact": "version {{version}}",
           "every": "toutes les versions",
@@ -683,9 +755,9 @@
             "unnamed": "Fiche de l'éditeur"
           },
           "vendor": {
-            "fixed": "Kadratis : corrigée dans {{version}}",
-            "older": "Kadratis : corrigée à partir de {{next}}. Votre version, {{version}}, est plus ancienne.",
-            "between": "Kadratis : corrigée dans {{before}} et à partir de {{next}}. Votre version, {{version}}, est entre les deux.",
+            "fixed": "corrigée dans {{version}}",
+            "older": "corrigée à partir de {{next}}. Votre version, {{version}}, est plus ancienne.",
+            "between": "corrigée dans {{before}} et à partir de {{next}}. Votre version, {{version}}, est entre les deux.",
             "link": "Annonce de l'éditeur"
           },
           "status": {
@@ -774,6 +846,11 @@
           "ruled_out": "Écartée",
           "no_longer_matches": "Ne correspond plus"
         },
+        "short": {
+          "sources_disagree": "Sources en désaccord",
+          "version_not_comparable": "À confirmer",
+          "version_unknown": "Potentielle"
+        },
         "sources": {
           "nvd": "la NVD",
           "cve_org": "CVE.org",
@@ -781,7 +858,8 @@
         },
         "concerned": "Concernée selon {{source}}, depuis le {{date}}",
         "concernedFixed": "Concernée selon {{source}}, depuis le {{date}} : corrigée dans {{version}}",
-        "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, une autre source dit que non",
+        "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, {{other}} dit que non",
+        "disagreeOther": "À confirmer depuis le {{date}} : concernée selon {{source}}, une autre source dit que non",
         "notComparable": "À confirmer depuis le {{date}} : cette version ne peut pas être comparée à ce que publie {{source}}",
         "vendorOlder": "À confirmer depuis le {{date}} : corrigée à partir de {{version}}, et cette version est plus ancienne",
         "vendorSilent": "À confirmer depuis le {{date}} : les annonces de l'éditeur ne disent pas si cette version a le correctif",
@@ -2644,6 +2722,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "Sur {{from}} : {{links}}. Le catalogue propose {{to}}.",
+        "servers_one": "{{count}} serveur",
+        "servers_other": "{{count}} serveurs",
+        "applications_one": "{{count}} application",
+        "applications_other": "{{count}} applications",
+        "hidden": "Les applications que vous ne pouvez pas lire restent sur {{from}}.",
+        "move": "Déplacer vers {{to}}"
+      },
+      "suggestion": {
+        "line": "Cette technologie ressemble à {{name}} ({{editor}}) dans le catalogue.",
+        "attach": "Rattacher",
+        "hint": "Ajoute ses identifiants, ses versions et ses dates de support. Le nom reste celui que vous avez saisi."
+      },
       "loading": "Chargement de la technologie…",
       "notFound": "Technologie introuvable.",
       "untitled": "Technologie sans nom",
@@ -2738,6 +2830,7 @@
         "fromCatalog": "Catalogue",
         "fromCatalogHint": "Issue du catalogue",
         "catalogNote": "Versions et dates tenues à jour depuis le catalogue",
+        "noCatalogVersion": "Le catalogue ne donne aucune version pour ce produit. Les versions s’ajoutent à la main.",
         "dateSource": "Source : <editor>{{editor}}</editor>, vérifié le {{date}}",
         "noPlannedEnd": "Aucune fin prévue par l’éditeur",
         "securityTrackerNote": "Ce distributeur publie ses vulnérabilités par paquet. Le support est suivi pour chaque version. L’exposition paquet par paquet se lit dans son suivi : <tracker>{{name}}</tracker>",

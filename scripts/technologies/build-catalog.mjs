@@ -201,6 +201,21 @@ function solarisLabel(release) {
   return cleaned === '11' ? '11.0' : cleaned;
 }
 
+/** The numbered releases only: the `stable/15` branches (named `15`) are left out. */
+function freebsdRelease(release) {
+  return /^\d+\.\d+$/.test(String(release.name));
+}
+
+/** "releng/15.2" (name `15.2`) → "15.2". */
+function freebsdLabel(release) {
+  return String(release.name);
+}
+
+/** "66" (name `0.66`) → "0.66", the number the CVE use. */
+function metabaseLabel(release) {
+  return String(release.name);
+}
+
 const PRODUCTS = [
   // Operating systems (lot T3). CPE identifiers checked at the NVD (lot V3). Windows Server is one
   // product per long-term release from 2003 (the build is not `cpe_version`: the year rule matches the
@@ -454,6 +469,256 @@ const PRODUCTS = [
   { key: 'dell-data-domain', slug: null, curated: true, name: 'Dell PowerProtect DD (DD OS)', editor: 'Dell Technologies', family: 'backup', cpe: ['o:dell:data_domain_operating_system', 'o:dell:emc_data_domain_os', 'o:emc:data_domain_os'] },
   { key: 'oracle-weblogic', slug: null, curated: true, name: 'Oracle WebLogic Server', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:weblogic_server'], cpeVersion: 'strip-x' },
   { key: 'ibm-websphere', slug: null, curated: true, name: 'IBM WebSphere Application Server', editor: 'IBM', family: 'application_server', cpe: ['a:ibm:websphere_application_server'], cpeVersion: 'strip-x' },
+  // December 2026: the products of endoflife.date an IT department runs on its servers. Left out:
+  // devices and their systems, workstation software (browsers, office suites, desktop systems, media
+  // players), front-end and application frameworks, build and package tools, desktop or hobby Linux
+  // distributions, AI model lists, standards, and add-ons that follow another entry. AWS Lambda too: two
+  // runtimes share a label once cleaned ("Java 17", "Java 17 (AL2023)") and end on different days.
+  { key: 'freebsd', slug: 'freebsd', name: 'FreeBSD', editor: 'The FreeBSD Project', family: 'operating_system', security_tracker: 'https://www.freebsd.org/security/advisories/', versionLabel: freebsdLabel, keepRelease: freebsdRelease },
+  { key: 'openbsd', slug: 'openbsd', name: 'OpenBSD', editor: 'The OpenBSD Project', family: 'operating_system', security_tracker: 'https://www.openbsd.org/errata.html' },
+  { key: 'centos-stream', slug: 'centos-stream', name: 'CentOS Stream', editor: 'The CentOS Project', family: 'operating_system' },
+  { key: 'opensuse', slug: 'opensuse', name: 'openSUSE Leap', editor: 'openSUSE Project', family: 'operating_system', security_tracker: 'https://www.suse.com/security/cve/' },
+  { key: 'photon', slug: 'photon', name: 'VMware Photon OS', editor: 'Broadcom', family: 'operating_system', security_tracker: 'https://github.com/vmware/photon/wiki/Security-Advisories' },
+  { key: 'suse-linux-micro', slug: 'suse-linux-micro', name: 'SUSE Linux Micro', editor: 'SUSE', family: 'operating_system', security_tracker: 'https://www.suse.com/security/cve/' },
+  { key: 'apache-couchdb', slug: 'apache-couchdb', name: 'Apache CouchDB', editor: 'Apache Software Foundation', family: 'database' },
+  { key: 'apache-hadoop', slug: 'apache-hadoop', name: 'Apache Hadoop', editor: 'Apache Software Foundation', family: 'database', cpeExclude: ['a:cloudera:hadoop'] },
+  { key: 'hbase', slug: 'hbase', name: 'Apache HBase', editor: 'Apache Software Foundation', family: 'database' },
+  { key: 'arangodb', slug: 'arangodb', name: 'ArangoDB', editor: 'ArangoDB', family: 'database' },
+  { key: 'cockroachdb', slug: 'cockroachdb', name: 'CockroachDB', editor: 'Cockroach Labs', family: 'database', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no CockroachDB entry.' },
+  { key: 'etcd', slug: 'etcd', name: 'etcd', editor: 'Cloud Native Computing Foundation', family: 'database', cpe: ['a:etcd:etcd', 'a:redhat:etcd'] },
+  { key: 'foundationdb', slug: 'foundationdb', name: 'FoundationDB', editor: 'Apple', family: 'database', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no FoundationDB entry.' },
+  { key: 'tarantool', slug: 'tarantool', name: 'Tarantool', editor: 'Tarantool', family: 'database' },
+  { key: 'vitess', slug: 'vitess', name: 'Vitess', editor: 'Cloud Native Computing Foundation', family: 'database' },
+  { key: 'apache-flink', slug: 'apache-flink', name: 'Apache Flink', editor: 'Apache Software Foundation', family: 'database' },
+  { key: 'amazon-elasticsearch', slug: 'amazon-elasticsearch', name: 'Amazon Elasticsearch Service', editor: 'AWS', family: 'database', mode: 'subscribed', hosting_type: 'public_cloud', noCpe: 'Verified on 2026-12-26: a:amazon:elasticsearch_service does not exist and the NVD names no CVE under this service.' },
+  { key: 'amazon-neptune', slug: 'amazon-neptune', name: 'Amazon Neptune', editor: 'AWS', family: 'database', mode: 'subscribed', hosting_type: 'public_cloud', noCpe: 'Verified on 2026-12-26: a:amazon:neptune does not exist and the CPE dictionary holds no Neptune entry.' },
+  { key: 'coldfusion', slug: 'coldfusion', name: 'Adobe ColdFusion', editor: 'Adobe', family: 'application_server' },
+  { key: 'craft-cms', slug: 'craft-cms', name: 'Craft CMS', editor: 'Pixel & Tonic', family: 'application_server' },
+  { key: 'joomla', slug: 'joomla', name: 'Joomla!', editor: 'Open Source Matters', family: 'application_server' },
+  { key: 'typo3', slug: 'typo3', name: 'TYPO3', editor: 'TYPO3 Association', family: 'application_server' },
+  { key: 'umbraco', slug: 'umbraco', name: 'Umbraco CMS', editor: 'Umbraco', family: 'application_server' },
+  { key: 'concrete-cms', slug: 'concrete-cms', name: 'Concrete CMS', editor: 'PortlandLabs', family: 'application_server', cpe: ['a:concrete5:concrete5'] },
+  { key: 'contao', slug: 'contao', name: 'Contao', editor: 'Contao Association', family: 'application_server' },
+  { key: 'plone', slug: 'plone', name: 'Plone', editor: 'Plone Foundation', family: 'application_server' },
+  { key: 'magento', slug: 'magento', name: 'Adobe Commerce (Magento)', editor: 'Adobe', family: 'application_server', cpe: ['a:adobe:commerce', 'a:adobe:magento', 'a:adobe:magento_open_source'] },
+  { key: 'shopware', slug: 'shopware', name: 'Shopware', editor: 'shopware AG', family: 'application_server' },
+  { key: 'akeneo-pim', slug: 'akeneo-pim', name: 'Akeneo PIM', editor: 'Akeneo', family: 'application_server' },
+  { key: 'mautic', slug: 'mautic', name: 'Mautic', editor: 'Mautic', family: 'application_server', cpe: ['a:acquia:mautic', 'a:mautic:mautic'] },
+  { key: 'matomo', slug: 'matomo', name: 'Matomo', editor: 'InnoCraft', family: 'application_server' },
+  { key: 'geoserver', slug: 'geoserver', name: 'GeoServer', editor: 'OSGeo', family: 'application_server', cpe: ['a:osgeo:geoserver', 'a:geoserver:geoserver'] },
+  { key: 'filemaker', slug: 'filemaker', name: 'Claris FileMaker Server', editor: 'Claris', family: 'application_server', cpe: ['a:claris:filemaker_server', 'a:filemaker:filemaker_server'], cpeVersions: [[/^2023$/, '20'], [/^2024$/, '21'], [/^2025$/, '22'], [/^2026$/, '26']] },
+  { key: 'varnish', slug: 'varnish', name: 'Varnish Cache', editor: 'Varnish Software', family: 'web_server' },
+  { key: 'proftpd', slug: 'proftpd', name: 'ProFTPD', editor: 'ProFTPD Project', family: 'web_server' },
+  { key: 'virtualbox', slug: 'virtualbox', name: 'Oracle VirtualBox', editor: 'Oracle', family: 'hypervisor', cpe: ['a:oracle:vm_virtualbox'] },
+  { key: 'proxmox-datacenter-manager', slug: 'proxmox-datacenter-manager', name: 'Proxmox Datacenter Manager', editor: 'Proxmox', family: 'hypervisor', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no Proxmox Datacenter Manager entry.' },
+  { key: 'argo-cd', slug: 'argo-cd', name: 'Argo CD', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:argoproj:argo_cd', 'a:linuxfoundation:argo-cd'] },
+  { key: 'argo-workflows', slug: 'argo-workflows', name: 'Argo Workflows', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:argoproj:argo_workflows'] },
+  { key: 'flux', slug: 'flux', name: 'Flux', editor: 'Cloud Native Computing Foundation', family: 'container' },
+  { key: 'calico', slug: 'calico', name: 'Calico', editor: 'Tigera', family: 'container', cpe: ['a:tigera:calico'] },
+  { key: 'cilium', slug: 'cilium', name: 'Cilium', editor: 'Cloud Native Computing Foundation', family: 'container' },
+  { key: 'contour', slug: 'contour', name: 'Contour', editor: 'Cloud Native Computing Foundation', family: 'container' },
+  { key: 'cert-manager', slug: 'cert-manager', name: 'cert-manager', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:cert-manager:cert-manager'] },
+  { key: 'gatekeeper', slug: 'gatekeeper', name: 'OPA Gatekeeper', editor: 'Cloud Native Computing Foundation', family: 'container' },
+  { key: 'kyverno', slug: 'kyverno', name: 'Kyverno', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:kyverno:kyverno', 'a:nirmata:kyverno'] },
+  { key: 'keda', slug: 'keda', name: 'KEDA', editor: 'Cloud Native Computing Foundation', family: 'container', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no KEDA entry. The CVE are followed by the CVE.org name.' },
+  { key: 'knative', slug: 'knative', name: 'Knative', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:knative:serving'] },
+  { key: 'dapr', slug: 'dapr', name: 'Dapr', editor: 'Cloud Native Computing Foundation', family: 'container', cpe: ['a:linuxfoundation:dapr'] },
+  { key: 'longhorn', slug: 'longhorn', name: 'Longhorn', editor: 'Cloud Native Computing Foundation', family: 'container' },
+  { key: 'metallb', slug: 'metallb', name: 'MetalLB', editor: 'Cloud Native Computing Foundation', family: 'container', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no MetalLB entry.' },
+  { key: 'nomad', slug: 'nomad', name: 'HashiCorp Nomad', editor: 'HashiCorp (IBM)', family: 'container' },
+  { key: 'ldap-account-manager', slug: 'ldap-account-manager', name: 'LDAP Account Manager', editor: 'LDAP Account Manager', family: 'directory' },
+  { key: 'amazon-mq-activemq', slug: 'amazon-mq-activemq', name: 'Amazon MQ for ActiveMQ', editor: 'AWS', family: 'messaging', mode: 'subscribed', hosting_type: 'public_cloud', noCpe: 'Verified on 2026-12-26: a:amazon:mq does not exist and the CPE dictionary holds no Amazon MQ entry.' },
+  { key: 'amazon-mq-rabbitmq', slug: 'amazon-mq-rabbitmq', name: 'Amazon MQ for RabbitMQ', editor: 'AWS', family: 'messaging', mode: 'subscribed', hosting_type: 'public_cloud', noCpe: 'Verified on 2026-12-26: a:amazon:mq does not exist and the CPE dictionary holds no Amazon MQ entry.' },
+  { key: 'roundcube', slug: 'roundcube', name: 'Roundcube Webmail', editor: 'Roundcube', family: 'messaging' },
+  { key: 'mattermost', slug: 'mattermost', name: 'Mattermost', editor: 'Mattermost', family: 'messaging' },
+  { key: 'rocket-chat', slug: 'rocket-chat', name: 'Rocket.Chat', editor: 'Rocket.Chat', family: 'messaging' },
+  { key: 'apache-pulsar', slug: 'apache-pulsar', name: 'Apache Pulsar', editor: 'Apache Software Foundation', family: 'messaging' },
+  { key: 'bigbluebutton', slug: 'bigbluebutton', name: 'BigBlueButton', editor: 'BigBlueButton', family: 'messaging' },
+  { key: 'amazon-glue', slug: 'amazon-glue', name: 'AWS Glue', editor: 'AWS', family: 'integration', mode: 'subscribed', hosting_type: 'public_cloud', noCpe: 'Verified on 2026-12-26: a:amazon:glue does not exist and the NVD names no CVE under this service.' },
+  { key: 'apache-hop', slug: 'apache-hop', name: 'Apache Hop', editor: 'Apache Software Foundation', family: 'integration', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no Apache Hop entry. The CVE are followed by the CVE.org name.' },
+  { key: 'netbackup-appliance-os', slug: 'netbackup-appliance-os', name: 'NetBackup Appliance', editor: 'Cohesity', family: 'backup', cpe: ['a:veritas:netbackup_appliance', 'o:veritas:netbackup_appliance_firmware'] },
+  { key: 'beats', slug: 'beats', name: 'Elastic Beats', editor: 'Elastic', family: 'monitoring', cpe: ['a:elastic:filebeat', 'a:elastic:metricbeat'] },
+  { key: 'telegraf', slug: 'telegraf', name: 'Telegraf', editor: 'InfluxData', family: 'monitoring', cpe: ['a:influxdata:telegraf'] },
+  { key: 'fluent-bit', slug: 'fluent-bit', name: 'Fluent Bit', editor: 'Cloud Native Computing Foundation', family: 'monitoring', cpe: ['a:treasuredata:fluent_bit'] },
+  { key: 'jaeger', slug: 'jaeger', name: 'Jaeger', editor: 'Cloud Native Computing Foundation', family: 'monitoring' },
+  { key: 'icinga-web', slug: 'icinga-web', name: 'Icinga Web', editor: 'Icinga', family: 'monitoring' },
+  { key: 'oracle-apex', slug: 'oracle-apex', name: 'Oracle APEX', editor: 'Oracle', family: 'runtime', cpe: ['a:oracle:apex', 'a:oracle:application_express'] },
+  { key: 'openssl', slug: 'openssl', name: 'OpenSSL', editor: 'OpenSSL Foundation', family: 'runtime' },
+  { key: 'perl', slug: 'perl', name: 'Perl', editor: 'The Perl Foundation', family: 'runtime' },
+  { key: 'erlang', slug: 'erlang', name: 'Erlang/OTP', editor: 'Ericsson', family: 'runtime' },
+  { key: 'rust', slug: 'rust', name: 'Rust', editor: 'Rust Foundation', family: 'runtime' },
+  { key: 'scala', slug: 'scala', name: 'Scala', editor: 'Scala Center', family: 'runtime' },
+  { key: 'apache-groovy', slug: 'apache-groovy', name: 'Apache Groovy', editor: 'Apache Software Foundation', family: 'runtime' },
+  { key: 'oracle-graalvm', slug: 'oracle-graalvm', name: 'Oracle GraalVM', editor: 'Oracle', family: 'runtime', cpe: ['a:oracle:graalvm_for_jdk'], cpeExclude: ['a:oracle:graalvm'] },
+  { key: 'graalvm-ce', slug: 'graalvm-ce', name: 'GraalVM Community Edition', editor: 'Oracle', family: 'runtime', noCpe: 'Verified on 2026-12-26: a:oracle:graalvm numbers the former GraalVM Enterprise Edition (21.3, 22.3), which would match the Java versions 21 and 22 of this entry by mistake.', cpeExclude: ['a:oracle:graalvm'] },
+  { key: 'openjdk-builds-from-oracle', slug: 'openjdk-builds-from-oracle', name: 'OpenJDK builds from Oracle', editor: 'Oracle', family: 'runtime', cpe: ['a:oracle:jdk', 'a:oracle:openjdk'] },
+  { key: 'sapmachine', slug: 'sapmachine', name: 'SapMachine', editor: 'SAP', family: 'runtime', cpe: ['a:oracle:jdk', 'a:oracle:openjdk'] },
+  { key: 'visual-cobol', slug: 'visual-cobol', name: 'Visual COBOL', editor: 'Rocket Software', family: 'runtime', cpe: ['a:microfocus:visual_cobol'] },
+  { key: 'windows-powershell', slug: 'windows-powershell', name: 'Windows PowerShell', editor: 'Microsoft', family: 'runtime', noCpe: 'Verified on 2026-12-26: a:microsoft:powershell is PowerShell 7, another product. Windows PowerShell 5.1 is fixed by the Windows updates.', cpeExclude: ['a:microsoft:powershell'] },
+  { key: 'openzfs', slug: 'openzfs', name: 'OpenZFS', editor: 'OpenZFS', family: 'storage' },
+  { key: 'nextcloud', slug: 'nextcloud', name: 'Nextcloud Server', editor: 'Nextcloud', family: 'storage' },
+  { key: 'openvpn', slug: 'openvpn', name: 'OpenVPN', editor: 'OpenVPN', family: 'network', cpe: ['a:openvpn:openvpn'] },
+  { key: 'isc-dhcp', slug: 'isc-dhcp', name: 'ISC DHCP', editor: 'ISC', family: 'network', cpe: ['a:isc:dhcp'] },
+  { key: 'sns-smc', slug: 'sns-smc', name: 'Stormshield Management Center', editor: 'Stormshield', family: 'network_security', cpe: ['a:stormshield:stormshield_management_center'] },
+  { key: 'clamav', slug: 'clamav', name: 'ClamAV', editor: 'Cisco', family: 'network_security' },
+  { key: 'openbao', slug: 'openbao', name: 'OpenBao', editor: 'Linux Foundation', family: 'network_security', cpe: ['a:openbao:openbao'] },
+  { key: 'boundary', slug: 'boundary', name: 'HashiCorp Boundary', editor: 'HashiCorp (IBM)', family: 'network_security' },
+  { key: 'teleport', slug: 'teleport', name: 'Teleport', editor: 'Teleport', family: 'network_security' },
+  { key: 'dependency-track', slug: 'dependency-track', name: 'Dependency-Track', editor: 'OWASP', family: 'network_security' },
+  { key: 'jfrog-xray', slug: 'jfrog-xray', name: 'JFrog Xray', editor: 'JFrog', family: 'network_security', noCpe: 'Verified on 2026-12-26: Artifactory is the only JFrog product of the CPE dictionary of the NVD.' },
+  { key: 'ansible', slug: 'ansible', name: 'Ansible (community package)', editor: 'Red Hat', family: 'administration', noCpe: 'Verified on 2026-12-26: a:redhat:ansible numbers ansible-core (2.x). The community package has its own numbers (15), so no version would ever match. Follow Ansible (core) for the vulnerabilities.', cpeExclude: ['a:redhat:ansible'] },
+  { key: 'bamboo', slug: 'bamboo', name: 'Bamboo', editor: 'Atlassian', family: 'administration', cpe: ['a:atlassian:bamboo_data_center'] },
+  { key: 'cfengine', slug: 'cfengine', name: 'CFEngine', editor: 'Northern.tech', family: 'administration' },
+  { key: 'chef-infra-client', slug: 'chef-infra-client', name: 'Chef Infra Client', editor: 'Progress', family: 'administration' },
+  { key: 'controlm', slug: 'controlm', name: 'Control-M', editor: 'BMC', family: 'administration', cpe: ['a:bmc:control-m\\/server', 'a:bmc:control-m\\/agent'] },
+  { key: 'foreman', slug: 'foreman', name: 'Foreman', editor: 'The Foreman Project', family: 'administration' },
+  { key: 'suse-manager', slug: 'suse-manager', name: 'SUSE Multi-Linux Manager', editor: 'SUSE', family: 'administration', cpe: ['a:suse:manager_server', 'a:suse:manager'] },
+  { key: 'opentofu', slug: 'opentofu', name: 'OpenTofu', editor: 'Linux Foundation', family: 'administration', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no OpenTofu entry. The CVE are followed by the CVE.org name.' },
+  { key: 'gerrit', slug: 'gerrit', name: 'Gerrit', editor: 'Google', family: 'administration' },
+  { key: 'gitlab-runner', slug: 'gitlab-runner', name: 'GitLab Runner', editor: 'GitLab', family: 'administration' },
+  { key: 'forgejo', slug: 'forgejo', name: 'Forgejo', editor: 'Codeberg e.V.', family: 'administration' },
+  { key: 'apache-subversion', slug: 'apache-subversion', name: 'Apache Subversion', editor: 'Apache Software Foundation', family: 'administration', cpe: ['a:apache:subversion'] },
+  { key: 'sourcegraph', slug: 'sourcegraph', name: 'Sourcegraph', editor: 'Sourcegraph', family: 'administration' },
+  { key: 'sonarqube-community', slug: 'sonarqube-community', name: 'SonarQube Community Build', editor: 'SonarSource', family: 'administration', noCpe: 'Verified on 2026-12-26: a:sonarsource:sonarqube numbers SonarQube Server (2025.1), above every Community Build number (26.12), so its ranges would match by mistake.', cpeExclude: ['a:sonarsource:sonarqube'] },
+  { key: 'youtrack', slug: 'youtrack', name: 'YouTrack', editor: 'JetBrains', family: 'administration', cpe: ['a:jetbrains:youtrack'] },
+  { key: 'redmine', slug: 'redmine', name: 'Redmine', editor: 'Redmine', family: 'administration' },
+  { key: 'otobo', slug: 'otobo', name: 'OTOBO', editor: 'Rother OSS', family: 'administration', noCpe: 'Verified on 2026-12-26: the CPE dictionary of the NVD holds no OTOBO entry.' },
+  { key: 'plesk', slug: 'plesk', name: 'Plesk', editor: 'WebPros', family: 'administration' },
+  { key: 'phpmyadmin', slug: 'phpmyadmin', name: 'phpMyAdmin', editor: 'phpMyAdmin', family: 'administration' },
+  { key: 'pgadmin', slug: 'pgadmin', name: 'pgAdmin', editor: 'pgAdmin Development Team', family: 'administration' },
+  { key: 'metabase', slug: 'metabase', name: 'Metabase', editor: 'Metabase', family: 'other', versionLabel: metabaseLabel },
+  { key: 'looker', slug: 'looker', name: 'Looker', editor: 'Google', family: 'other' },
+  { key: 'mediawiki', slug: 'mediawiki', name: 'MediaWiki', editor: 'Wikimedia Foundation', family: 'other' },
+  { key: 'moodle', slug: 'moodle', name: 'Moodle', editor: 'Moodle', family: 'other' },
+  { key: 'discourse', slug: 'discourse', name: 'Discourse', editor: 'Civilized Discourse Construction Kit', family: 'other' },
+  // December 2026: products of the CISA KEV catalog that were missing, found with
+  // scripts/technologies/kev-coverage.mjs. No date: their lifecycle has not been read at the vendor.
+  // The user types the versions. To give one its dates, see the technology-catalog-curation skill.
+  { key: 'apache-hugegraph', slug: null, name: 'Apache HugeGraph', editor: 'Apache Software Foundation', family: 'database', cpe: ['a:apache:hugegraph'] },
+  { key: 'langflow', slug: null, name: 'Langflow', editor: 'Langflow', family: 'application_server', cpe: ['a:langflow:langflow'] },
+  { key: 'delmia-apriso', slug: null, name: 'DELMIA Apriso', editor: 'Dassault Systèmes', family: 'application_server', cpe: ['a:3ds:delmia_apriso'] },
+  { key: 'apache-ofbiz', slug: null, name: 'Apache OFBiz', editor: 'Apache Software Foundation', family: 'application_server', cpe: ['a:apache:ofbiz'] },
+  { key: 'kentico-xperience', slug: null, name: 'Kentico Xperience', editor: 'Kentico', family: 'application_server', cpe: ['a:kentico:xperience', 'a:kentico:kentico'] },
+  { key: 'liferay', slug: null, name: 'Liferay Portal and DXP', editor: 'Liferay', family: 'application_server', cpe: ['a:liferay:liferay_portal', 'a:liferay:digital_experience_platform'] },
+  { key: 'veracore', slug: null, name: 'VeraCore', editor: 'Advantive', family: 'application_server', cpe: ['a:advantive:veracore'] },
+  { key: 'oracle-agile-plm', slug: null, name: 'Oracle Agile PLM', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:agile_product_lifecycle_management', 'a:oracle:agile_plm'] },
+  { key: 'oracle-e-business-suite', slug: null, name: 'Oracle E-Business Suite', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:e-business_suite', 'a:oracle:concurrent_processing', 'a:oracle:configurator'] },
+  { key: 'peoplesoft-peopletools', slug: null, name: 'PeopleSoft PeopleTools', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:peoplesoft_enterprise_peopletools'] },
+  { key: 'sap-netweaver', slug: null, name: 'SAP NetWeaver', editor: 'SAP', family: 'application_server', cpe: ['a:sap:netweaver', 'a:sap:netweaver_application_server_java', 'a:sap:netweaver_application_server_abap'] },
+  { key: 'sap-commerce-cloud', slug: null, name: 'SAP Commerce Cloud', editor: 'SAP', family: 'application_server', cpe: ['a:sap:commerce_cloud'] },
+  { key: 'ptc-windchill', slug: null, name: 'PTC Windchill', editor: 'PTC', family: 'application_server', cpe: ['a:ptc:windchill_pdmlink'] },
+  { key: 'cityworks', slug: null, name: 'Trimble Cityworks', editor: 'Trimble', family: 'application_server', cpe: ['a:trimble:cityworks'] },
+  { key: 'redcap', slug: null, name: 'REDCap', editor: 'Vanderbilt University', family: 'application_server', cpe: ['a:vanderbilt:redcap'] },
+  { key: 'mlflow', slug: null, name: 'MLflow', editor: 'Linux Foundation', family: 'application_server', cpe: ['a:lfprojects:mlflow'] },
+  { key: 'sitecore', slug: null, name: 'Sitecore Experience Platform', editor: 'Sitecore', family: 'application_server', cpe: ['a:sitecore:experience_platform', 'a:sitecore:experience_manager', 'a:sitecore:cms'] },
+  { key: 'movable-type', slug: null, name: 'Movable Type', editor: 'Six Apart', family: 'application_server', cpe: ['a:sixapart:movable_type'] },
+  { key: 'adobe-experience-manager', slug: null, name: 'Adobe Experience Manager', editor: 'Adobe', family: 'application_server', cpe: ['a:adobe:experience_manager', 'a:adobe:experience_manager_forms'] },
+  { key: 'magicinfo', slug: null, name: 'Samsung MagicINFO Server', editor: 'Samsung', family: 'application_server', cpe: ['a:samsung:magicinfo_9_server'] },
+  { key: 'oracle-http-server', slug: null, name: 'Oracle HTTP Server', editor: 'Oracle', family: 'web_server', cpe: ['a:oracle:http_server'] },
+  { key: 'xen-orchestra', slug: null, name: 'Xen Orchestra', editor: 'Vates', family: 'hypervisor', cpe: ['a:xen-orchestra:xen_orchestra', 'a:xen-orchestra:xen_orchestra_server'] },
+  { key: 'pingam', slug: null, name: 'PingAM (ForgeRock Access Management)', editor: 'Ping Identity', family: 'directory', cpe: ['a:pingidentity:pingam', 'a:forgerock:access_management'] },
+  { key: 'oracle-identity-manager', slug: null, name: 'Oracle Identity Manager', editor: 'Oracle', family: 'directory', cpe: ['a:oracle:identity_manager'] },
+  { key: 'mitel-micollab', slug: null, name: 'Mitel MiCollab', editor: 'Mitel', family: 'messaging', cpe: ['a:mitel:micollab'] },
+  { key: 'zimbra', slug: null, name: 'Zimbra Collaboration', editor: 'Synacor', family: 'messaging', cpe: ['a:synacor:zimbra_collaboration_suite', 'a:zimbra:collaboration', 'a:zimbra:zimbra'] },
+  { key: 'cisco-cucm', slug: null, name: 'Cisco Unified Communications Manager', editor: 'Cisco', family: 'messaging', cpe: ['a:cisco:unified_communications_manager'] },
+  { key: 'cisco-expressway', slug: null, name: 'Cisco Expressway', editor: 'Cisco', family: 'messaging', cpe: ['a:cisco:expressway', 'a:cisco:telepresence_video_communication_server'] },
+  { key: 'cisco-broadworks', slug: null, name: 'Cisco BroadWorks', editor: 'Cisco', family: 'messaging', cpe: ['a:cisco:broadworks_application_delivery_platform', 'a:cisco:broadworks_application_server', 'a:cisco:broadworks_profile_server', 'a:cisco:broadworks_xtended_services_platform'] },
+  { key: 'smartermail', slug: null, name: 'SmarterMail', editor: 'SmarterTools', family: 'messaging', cpe: ['a:smartertools:smartermail'] },
+  { key: 'mdaemon', slug: null, name: 'MDaemon Email Server', editor: 'MDaemon Technologies', family: 'messaging', cpe: ['a:mdaemon:mdaemon', 'a:altn:mdaemon'] },
+  { key: 'freepbx', slug: null, name: 'FreePBX', editor: 'Sangoma', family: 'messaging', cpe: ['a:sangoma:freepbx', 'a:sangoma:filestore'] },
+  { key: 'switchvox', slug: null, name: 'Sangoma Switchvox', editor: 'Sangoma', family: 'messaging', cpe: ['a:sangoma:switchvox'] },
+  { key: 'freeswitch', slug: null, name: 'FreeSWITCH', editor: 'SignalWire', family: 'messaging', cpe: ['a:freeswitch:freeswitch'] },
+  { key: 'trueconf-server', slug: null, name: 'TrueConf Server', editor: 'TrueConf', family: 'messaging', cpe: ['a:trueconf:trueconf_server'] },
+  { key: 'litellm', slug: null, name: 'LiteLLM', editor: 'BerriAI', family: 'integration', cpe: ['a:litellm:litellm'] },
+  { key: 'serv-u', slug: null, name: 'SolarWinds Serv-U', editor: 'SolarWinds', family: 'integration', cpe: ['a:solarwinds:serv-u'] },
+  { key: 'crushftp', slug: null, name: 'CrushFTP', editor: 'CrushFTP', family: 'integration', cpe: ['a:crushftp:crushftp'] },
+  { key: 'cleo-harmony', slug: null, name: 'Cleo Harmony, VLTrader and LexiCom', editor: 'Cleo', family: 'integration', cpe: ['a:cleo:harmony', 'a:cleo:vltrader', 'a:cleo:lexicom'] },
+  { key: 'goanywhere-mft', slug: null, name: 'GoAnywhere MFT', editor: 'Fortra', family: 'integration', cpe: ['a:fortra:goanywhere_managed_file_transfer'] },
+  { key: 'ibm-aspera-faspex', slug: null, name: 'IBM Aspera Faspex', editor: 'IBM', family: 'integration', cpe: ['a:ibm:aspera_faspex'] },
+  { key: 'wing-ftp-server', slug: null, name: 'Wing FTP Server', editor: 'Wing FTP Software', family: 'integration', cpe: ['a:wftpserver:wing_ftp_server'] },
+  { key: 'azure-api-management', slug: null, name: 'Azure API Management', editor: 'Microsoft', family: 'integration', mode: 'subscribed', hosting_type: 'public_cloud', cpe: ['a:microsoft:azure_api_management'] },
+  { key: 'wso2-api-manager', slug: null, name: 'WSO2 API Manager', editor: 'WSO2', family: 'integration', cpe: ['a:wso2:api_manager'] },
+  { key: 'mirth-connect', slug: null, name: 'Mirth Connect', editor: 'NextGen Healthcare', family: 'integration', cpe: ['a:nextgen:mirth_connect'] },
+  { key: 'n8n', slug: null, name: 'n8n', editor: 'n8n', family: 'integration', cpe: ['a:n8n:n8n'] },
+  { key: 'kestra', slug: null, name: 'Kestra', editor: 'Kestra', family: 'integration', cpe: ['a:kestra:kestra'] },
+  { key: 'ahsaycbs', slug: null, name: 'AhsayCBS', editor: 'Ahsay', family: 'backup', cpe: ['a:ahsay:cloud_backup_suite'] },
+  { key: 'nakivo-backup', slug: null, name: 'NAKIVO Backup & Replication', editor: 'NAKIVO', family: 'backup', cpe: ['a:nakivo:backup_\\&_replication_director'] },
+  { key: 'veeam-service-provider-console', slug: null, name: 'Veeam Service Provider Console', editor: 'Veeam', family: 'backup', cpe: ['a:veeam:veeam_service_provider_console'] },
+  { key: 'dell-recoverpoint-vm', slug: null, name: 'Dell RecoverPoint for Virtual Machines', editor: 'Dell Technologies', family: 'backup', cpe: ['a:dell:recoverpoint_for_virtual_machines'] },
+  { key: 'whatsup-gold', slug: null, name: 'WhatsUp Gold', editor: 'Progress', family: 'monitoring', cpe: ['a:progress:whatsup_gold'] },
+  { key: 'sciencelogic-sl1', slug: null, name: 'ScienceLogic SL1', editor: 'ScienceLogic', family: 'monitoring', cpe: ['a:sciencelogic:sl1'] },
+  { key: 'gladinet-centrestack', slug: null, name: 'Gladinet CentreStack', editor: 'Gladinet', family: 'storage', cpe: ['a:gladinet:centrestack'] },
+  { key: 'gladinet-triofox', slug: null, name: 'Gladinet Triofox', editor: 'Gladinet', family: 'storage', cpe: ['a:gladinet:triofox'] },
+  { key: 'rejetto-hfs', slug: null, name: 'Rejetto HTTP File Server', editor: 'Rejetto', family: 'storage', cpe: ['a:rejetto:http_file_server'] },
+  { key: 'proself', slug: null, name: 'Proself', editor: 'North Grid', family: 'storage', cpe: ['a:northgrid:proself'] },
+  { key: 'owncloud', slug: null, name: 'ownCloud Server', editor: 'Kiteworks', family: 'storage', cpe: ['a:owncloud:owncloud_server', 'a:owncloud:owncloud'] },
+  { key: 'brocade-fabric-os', slug: null, name: 'Brocade Fabric OS', editor: 'Broadcom', family: 'storage', cpe: ['o:broadcom:fabric_operating_system'] },
+  { key: 'acronis-cyber-infrastructure', slug: null, name: 'Acronis Cyber Infrastructure', editor: 'Acronis', family: 'storage', cpe: ['a:acronis:cyber_infrastructure'] },
+  { key: 'quantum-catdv', slug: null, name: 'Quantum CatDV', editor: 'Quantum', family: 'storage', cpe: ['a:quantum:catdv_server'] },
+  { key: 'cisco-catalyst-sd-wan', slug: null, name: 'Cisco Catalyst SD-WAN Manager', editor: 'Cisco', family: 'network', cpe: ['a:cisco:catalyst_sd-wan_manager', 'a:cisco:sd-wan_vmanage', 'a:cisco:sd-wan_vsmart_controller', 'a:cisco:sd-wan_vbond_orchestrator'] },
+  { key: 'ivanti-vtm', slug: null, name: 'Ivanti Virtual Traffic Manager', editor: 'Ivanti', family: 'network', cpe: ['a:ivanti:virtual_traffic_manager'] },
+  { key: 'cisco-ios', slug: null, name: 'Cisco IOS', editor: 'Cisco', family: 'network', cpe: ['o:cisco:ios'] },
+  { key: 'velocloud-orchestrator', slug: null, name: 'VeloCloud Orchestrator', editor: 'Arista Networks', family: 'network', cpe: ['a:arista:velocloud_orchestrator'] },
+  { key: 'unifi-os', slug: null, name: 'UniFi OS Server', editor: 'Ubiquiti', family: 'network', cpe: ['a:ui:unifi_os_server'] },
+  { key: 'draytek-vigorconnect', slug: null, name: 'DrayTek VigorConnect', editor: 'DrayTek', family: 'network', cpe: ['a:draytek:vigorconnect'] },
+  { key: 'loadmaster', slug: null, name: 'Progress Kemp LoadMaster', editor: 'Progress', family: 'network', cpe: ['o:progress:loadmaster', 'a:progress:loadmaster'] },
+  { key: 'juniper-session-smart', slug: null, name: 'Juniper Session Smart Router and Conductor', editor: 'HPE Juniper Networking', family: 'network', cpe: ['o:juniper:session_smart_router', 'o:juniper:session_smart_conductor'] },
+  { key: 'versa-director', slug: null, name: 'Versa Director', editor: 'Versa Networks', family: 'network', cpe: ['a:versa-networks:versa_director'] },
+  { key: 'versa-concerto', slug: null, name: 'Versa Concerto', editor: 'Versa Networks', family: 'network', cpe: ['a:versa-networks:concerto'] },
+  { key: 'aviatrix-controller', slug: null, name: 'Aviatrix Controller', editor: 'Aviatrix', family: 'network', cpe: ['a:aviatrix:controller'] },
+  { key: 'ivanti-csa', slug: null, name: 'Ivanti Cloud Services Appliance', editor: 'Ivanti', family: 'network_security', cpe: ['a:ivanti:endpoint_manager_cloud_services_appliance', 'a:ivanti:cloud_services_appliance'] },
+  { key: 'ivanti-sentry', slug: null, name: 'Ivanti Sentry', editor: 'Ivanti', family: 'network_security', cpe: ['a:ivanti:standalone_sentry', 'a:mobileiron:sentry'] },
+  { key: 'sonicwall-sma1000', slug: null, name: 'SonicWall SMA 1000', editor: 'SonicWall', family: 'network_security', cpe: ['a:sonicwall:sma8200v', 'o:sonicwall:sma6200_firmware', 'o:sonicwall:sma6210_firmware', 'o:sonicwall:sma7200_firmware', 'o:sonicwall:sma7210_firmware'] },
+  { key: 'sonicwall-sma100', slug: null, name: 'SonicWall SMA 100', editor: 'SonicWall', family: 'network_security', cpe: ['a:sonicwall:sma_500v', 'o:sonicwall:sma_500v_firmware', 'o:sonicwall:sma_200_firmware', 'o:sonicwall:sma_210_firmware', 'o:sonicwall:sma_400_firmware', 'o:sonicwall:sma_410_firmware'] },
+  { key: 'sonicos', slug: null, name: 'SonicWall SonicOS', editor: 'SonicWall', family: 'network_security', cpe: ['o:sonicwall:sonicos'] },
+  { key: 'beyondtrust-pra', slug: null, name: 'BeyondTrust Privileged Remote Access', editor: 'BeyondTrust', family: 'network_security', cpe: ['a:beyondtrust:privileged_remote_access'] },
+  { key: 'fortiweb', slug: null, name: 'FortiWeb', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortiweb'] },
+  { key: 'fortimanager', slug: null, name: 'FortiManager', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortimanager'] },
+  { key: 'fortianalyzer', slug: null, name: 'FortiAnalyzer', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortianalyzer'] },
+  { key: 'fortiproxy', slug: null, name: 'FortiProxy', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortiproxy'] },
+  { key: 'fortimail', slug: null, name: 'FortiMail', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortimail'] },
+  { key: 'fortisandbox', slug: null, name: 'FortiSandbox', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:fortisandbox'] },
+  { key: 'forticlient-ems', slug: null, name: 'FortiClient EMS', editor: 'Fortinet', family: 'network_security', cpe: ['a:fortinet:forticlient_enterprise_management_server', 'a:fortinet:forticlientems'] },
+  { key: 'cisco-asyncos', slug: null, name: 'Cisco Secure Email Gateway (AsyncOS)', editor: 'Cisco', family: 'network_security', cpe: ['o:cisco:asyncos'] },
+  { key: 'cisco-ise', slug: null, name: 'Cisco Identity Services Engine', editor: 'Cisco', family: 'network_security', cpe: ['a:cisco:identity_services_engine'] },
+  { key: 'cisco-fmc', slug: null, name: 'Cisco Secure Firewall Management Center', editor: 'Cisco', family: 'network_security', cpe: ['a:cisco:secure_firewall_management_center', 'a:cisco:firepower_management_center'] },
+  { key: 'palo-alto-expedition', slug: null, name: 'Palo Alto Networks Expedition', editor: 'Palo Alto Networks', family: 'network_security', cpe: ['a:paloaltonetworks:expedition'] },
+  { key: 'barracuda-esg', slug: null, name: 'Barracuda Email Security Gateway', editor: 'Barracuda Networks', family: 'network_security', cpe: ['o:barracuda:email_security_gateway_300_firmware', 'o:barracuda:email_security_gateway_400_firmware', 'o:barracuda:email_security_gateway_600_firmware', 'o:barracuda:email_security_gateway_800_firmware', 'o:barracuda:email_security_gateway_900_firmware'] },
+  { key: 'libraesva-esg', slug: null, name: 'Libraesva Email Security Gateway', editor: 'Libraesva', family: 'network_security', cpe: ['a:libraesva:email_security_gateway'] },
+  { key: 'microsoft-defender', slug: null, name: 'Microsoft Defender Antivirus', editor: 'Microsoft', family: 'network_security', cpe: ['a:microsoft:defender_antimalware_platform', 'a:microsoft:malware_protection_engine'] },
+  { key: 'trend-micro-apex-one', slug: null, name: 'Trend Micro Apex One', editor: 'Trend Micro', family: 'network_security', cpe: ['a:trendmicro:apex_one'] },
+  { key: 'wazuh', slug: null, name: 'Wazuh', editor: 'Wazuh', family: 'network_security', cpe: ['a:wazuh:wazuh'] },
+  { key: 'openssh', slug: null, name: 'OpenSSH', editor: 'OpenBSD Project', family: 'network_security', cpe: ['a:openbsd:openssh'] },
+  { key: 'arrayos-ag', slug: null, name: 'Array Networks AG (ArrayOS)', editor: 'Array Networks', family: 'network_security', cpe: ['o:arraynetworks:arrayos_ag'] },
+  { key: 'watchguard-fireware', slug: null, name: 'WatchGuard Fireware OS', editor: 'WatchGuard', family: 'network_security', cpe: ['o:watchguard:fireware'] },
+  { key: 'zyxel-zld', slug: null, name: 'Zyxel ZLD (ATP, USG FLEX, VPN)', editor: 'Zyxel', family: 'network_security', cpe: ['o:zyxel:atp100_firmware', 'o:zyxel:atp100w_firmware', 'o:zyxel:atp200_firmware', 'o:zyxel:atp500_firmware', 'o:zyxel:atp700_firmware', 'o:zyxel:atp800_firmware', 'o:zyxel:usg20-vpn_firmware', 'o:zyxel:usg_20w-vpn_firmware', 'o:zyxel:usg_flex_100_firmware', 'o:zyxel:usg_flex_100w_firmware', 'o:zyxel:usg_flex_200_firmware', 'o:zyxel:usg_flex_500_firmware', 'o:zyxel:usg_flex_50_firmware', 'o:zyxel:usg_flex_50w_firmware', 'o:zyxel:usg_flex_700_firmware', 'o:zyxel:vpn1000_firmware', 'o:zyxel:vpn100_firmware', 'o:zyxel:vpn300_firmware', 'o:zyxel:vpn50_firmware'] },
+  { key: 'ivanti-epmm', slug: null, name: 'Ivanti Endpoint Manager Mobile', editor: 'Ivanti', family: 'administration', cpe: ['a:ivanti:endpoint_manager_mobile', 'a:mobileiron:core'] },
+  { key: 'ivanti-epm', slug: null, name: 'Ivanti Endpoint Manager', editor: 'Ivanti', family: 'administration', cpe: ['a:ivanti:endpoint_manager'] },
+  { key: 'n-able-n-central', slug: null, name: 'N-able N-central', editor: 'N-able', family: 'administration', cpe: ['a:n-able:n-central'] },
+  { key: 'solarwinds-web-help-desk', slug: null, name: 'SolarWinds Web Help Desk', editor: 'SolarWinds', family: 'administration', cpe: ['a:solarwinds:web_help_desk'] },
+  { key: 'beyondtrust-remote-support', slug: null, name: 'BeyondTrust Remote Support', editor: 'BeyondTrust', family: 'administration', cpe: ['a:beyondtrust:remote_support'] },
+  { key: 'screenconnect', slug: null, name: 'ConnectWise ScreenConnect', editor: 'ConnectWise', family: 'administration', cpe: ['a:connectwise:screenconnect'] },
+  { key: 'simplehelp', slug: null, name: 'SimpleHelp', editor: 'SimpleHelp', family: 'administration', cpe: ['a:simple-help:simplehelp'] },
+  { key: 'teamcity', slug: null, name: 'TeamCity', editor: 'JetBrains', family: 'administration', cpe: ['a:jetbrains:teamcity'] },
+  { key: 'papercut', slug: null, name: 'PaperCut NG/MF', editor: 'PaperCut', family: 'administration', cpe: ['a:papercut:papercut_ng', 'a:papercut:papercut_mf'] },
+  { key: 'servicenow', slug: null, name: 'ServiceNow', editor: 'ServiceNow', family: 'administration', mode: 'subscribed', cpe: ['a:servicenow:servicenow'] },
+  { key: 'cyberpanel', slug: null, name: 'CyberPanel', editor: 'CyberPersons', family: 'administration', cpe: ['a:cyberpanel:cyberpanel'] },
+  { key: 'cpanel', slug: null, name: 'cPanel & WHM', editor: 'WebPros', family: 'administration', cpe: ['a:cpanel:cpanel', 'a:cpanel:whm'] },
+  { key: 'hpe-oneview', slug: null, name: 'HPE OneView', editor: 'HPE', family: 'administration', cpe: ['a:hpe:oneview'] },
+  { key: 'microsoft-configuration-manager', slug: null, name: 'Microsoft Configuration Manager', editor: 'Microsoft', family: 'administration', cpe: ['a:microsoft:configuration_manager_2403', 'a:microsoft:configuration_manager_2409', 'a:microsoft:configuration_manager_2503'] },
+  { key: 'gitea', slug: null, name: 'Gitea', editor: 'Gitea', family: 'administration', cpe: ['a:gitea:gitea'] },
+  { key: 'gogs', slug: null, name: 'Gogs', editor: 'Gogs', family: 'administration', cpe: ['a:gogs:gogs'] },
+  { key: 'lanscope-endpoint-manager', slug: null, name: 'LANSCOPE Endpoint Manager', editor: 'MOTEX', family: 'administration', cpe: ['a:motex:lanscope_endpoint_manager'] },
+  { key: 'workspace-one-uem', slug: null, name: 'Omnissa Workspace ONE UEM', editor: 'Omnissa', family: 'administration', cpe: ['a:vmware:workspace_one_uem_console'] },
+  { key: 'kace-sma', slug: null, name: 'Quest KACE Systems Management Appliance', editor: 'Quest', family: 'administration', cpe: ['a:quest:kace_systems_management_appliance'] },
+  { key: 'sysaid', slug: null, name: 'SysAid', editor: 'SysAid', family: 'administration', cpe: ['a:sysaid:sysaid'] },
+  { key: 'zammad', slug: null, name: 'Zammad', editor: 'Zammad', family: 'administration', cpe: ['a:zammad:zammad'] },
+  { key: 'pentaho', slug: null, name: 'Pentaho Business Analytics Server', editor: 'Hitachi Vantara', family: 'other', cpe: ['a:hitachi:vantara_pentaho_business_analytics_server'] },
+  { key: 'qlik-sense', slug: null, name: 'Qlik Sense Enterprise', editor: 'Qlik', family: 'other', cpe: ['a:qlik:qlik_sense'] },
+  { key: 'apache-superset', slug: null, name: 'Apache Superset', editor: 'Apache Software Foundation', family: 'other', cpe: ['a:apache:superset'] },
+  { key: 'telerik-report-server', slug: null, name: 'Telerik Report Server', editor: 'Progress', family: 'other', cpe: ['a:telerik:report_server_2024', 'a:progress:telerik_report_server'] },
+  { key: 'onlyoffice-docs', slug: null, name: 'ONLYOFFICE Docs', editor: 'Ascensio System', family: 'other', cpe: ['a:onlyoffice:document_server', 'a:onlyoffice:onlyoffice'] },
+  { key: 'xwiki', slug: null, name: 'XWiki', editor: 'XWiki', family: 'other', cpe: ['a:xwiki:xwiki'] },
 ];
 
 /**
@@ -464,6 +729,31 @@ const PRODUCTS = [
  * have none: Red Hat records carry CPE identifiers. Terms: backend/src/technologies/catalog/LICENSE-cve.txt.
  */
 const CVE_NAMES = {
+  "ansible-automation-platform": [
+    { vendor: "n/a", product: "Red Hat Ansible Automation Platform" },
+  ],
+  "ibm-semeru-runtime": [
+    { vendor: "IBM", product: "Semeru Runtime" },
+  ],
+  "draytek-vigorconnect": [
+    { vendor: "draytek", product: "vigorconnect" },
+    { vendor: "n/a", product: "Draytek VigorConnect" },
+  ],
+  cityworks: [
+    { vendor: "Trimble", product: "Cityworks" },
+  ],
+  otobo: [
+    { vendor: "Rother OSS", product: "OTOBO" },
+  ],
+  "ansible-core": [
+    { vendor: "Red Hat", product: "ansible-core" },
+  ],
+  contour: [
+    { vendor: "projectcontour", product: "contour" },
+  ],
+  teleport: [
+    { vendor: "gravitational", product: "teleport" },
+  ],
   "windows-server": [
     { vendor: "Microsoft", product: "Windows Server 2025", version: "2025" },
     { vendor: "Microsoft", product: "Windows Server 2025 (Server Core installation)", version: "2025" },
@@ -516,6 +806,9 @@ const CVE_NAMES = {
     { vendor: "SUSE", product: "SUSE Linux Enterprise Server 11-SP4-LTSS", version: "11" },
   ],
   mssqlserver: [
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2025 (CU 6)", version: "2025" },
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2025 CU10", version: "2025" },
+    { vendor: "Microsoft", product: "Microsoft SQL Server 2022 (CU 20)", version: "2022" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2025 for x64-based Systems (GDR)", version: "2025" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2025 (CU8)", version: "2025" },
     { vendor: "Microsoft", product: "Microsoft SQL Server 2022 (GDR)", version: "2022" },
@@ -542,6 +835,7 @@ const CVE_NAMES = {
     { vendor: "Microsoft", product: ".NET 7.0", version: "7" },
   ],
   powershell: [
+    { vendor: "Microsoft", product: "PowerShell 7.7", version: "7.7" },
     { vendor: "Microsoft", product: "PowerShell 7.6", version: "7.6" },
     { vendor: "Microsoft", product: "PowerShell 7.5", version: "7.5" },
     { vendor: "Microsoft", product: "PowerShell 7.4", version: "7.4" },
@@ -566,6 +860,7 @@ const CVE_NAMES = {
     { vendor: "The Eclipse Foundation", product: "Eclipse Jetty" },
   ],
   commvault: [
+    { vendor: "Commvault", product: "Commvault" },
     { vendor: "Commvault", product: "Commvault Cloud" },
   ],
   "veeam-backup-and-replication": [
@@ -576,6 +871,8 @@ const CVE_NAMES = {
     { vendor: "containerd", product: "containerd" },
   ],
   podman: [
+    { vendor: "containers", product: "podman" },
+    { vendor: "n/a", product: "podman" },
     { vendor: "podman-container-tools", product: "podman" },
   ],
   "apache-cassandra": [
@@ -585,13 +882,18 @@ const CVE_NAMES = {
     { vendor: "Elastic", product: "Elasticsearch" },
   ],
   "ibm-db2": [
+    { vendor: "IBM Corporation", product: "DB2 for Linux, UNIX and Windows" },
+    { vendor: "IBM", product: "IBM Db2" },
     { vendor: "IBM", product: "Db2" },
     { vendor: "IBM", product: "Db2 for Linux, UNIX and Windows" },
   ],
   memcached: [
+    { vendor: "n/a", product: "memcached" },
     { vendor: "memcached", product: "memcached" },
   ],
   mongodb: [
+    { vendor: "mongodb", product: "mongodb" },
+    { vendor: "MongoDB Inc.", product: "Server" },
     { vendor: "MongoDB", product: "MongoDB Server" },
     { vendor: "MongoDB Inc", product: "MongoDB Server" },
   ],
@@ -602,9 +904,11 @@ const CVE_NAMES = {
     { vendor: "redis", product: "redis" },
   ],
   valkey: [
+    { vendor: "Valkey", product: "Valkey" },
     { vendor: "valkey-io", product: "valkey" },
   ],
   authentik: [
+    { vendor: "Authentik Security", product: "authentik" },
     { vendor: "goauthentik", product: "authentik" },
   ],
   "apache-apisix": [
@@ -626,12 +930,14 @@ const CVE_NAMES = {
     { vendor: "Apache Software Foundation", product: "Apache Kafka" },
   ],
   dovecot: [
+    { vendor: "Open-Xchange GmbH", product: "OX Dovecot CE" },
     { vendor: "Open-Xchange GmbH", product: "OX Dovecot Pro" },
   ],
   rabbitmq: [
     { vendor: "rabbitmq", product: "rabbitmq-server" },
   ],
   checkmk: [
+    { vendor: "Tribe29", product: "Checkmk" },
     { vendor: "Checkmk GmbH", product: "Checkmk" },
   ],
   grafana: [
@@ -659,9 +965,13 @@ const CVE_NAMES = {
     { vendor: "Oracle Corporation", product: "Oracle Linux" },
   ],
   nodejs: [
+    { vendor: "The Node.js Project", product: "Node.js" },
+    { vendor: "Node.js", product: "Node.js" },
+    { vendor: "nodejs", product: "nodejs" },
     { vendor: "nodejs", product: "node" },
   ],
   php: [
+    { vendor: "php", product: "php" },
     { vendor: "PHP Group", product: "PHP" },
   ],
   python: [
@@ -685,6 +995,7 @@ const CVE_NAMES = {
   // October 2026 lot: pairs that pass the suggestion rules (at least 3 shared CVE, share 0.2,
   // precision 0.5) on the NVD lists of the entry's identifiers.
   centreon: [
+    { vendor: "centreon", product: "centreon_web" },
     { vendor: "Centreon", product: "Centreon" },
     { vendor: "Centreon", product: "Infra Monitoring" },
     { vendor: "Centreon", product: "web" },
@@ -698,6 +1009,7 @@ const CVE_NAMES = {
     { vendor: "yandex", product: "clickhouse" },
   ],
   "docker-engine": [
+    { vendor: "Docker", product: "Docker Engine" },
     { vendor: "moby", product: "moby" },
   ],
   go: [
@@ -707,6 +1019,8 @@ const CVE_NAMES = {
     { vendor: "Graylog2", product: "graylog2-server" },
   ],
   harbor: [
+    { vendor: "goharbor", product: "harbor" },
+    { vendor: "Harbor", product: "Harbor" },
     { vendor: "n/a", product: "Harbor" },
   ],
   "ibm-mq": [
@@ -716,12 +1030,16 @@ const CVE_NAMES = {
     { vendor: "Icinga", product: "icinga2" },
   ],
   keycloak: [
+    { vendor: "Keycloak", product: "keycloak" },
     { vendor: "n/a", product: "keycloak" },
   ],
   kubernetes: [
     { vendor: "Kubernetes", product: "Kubernetes" },
   ],
   mariadb: [
+    { vendor: "MariaDB", product: "MariaDB Server" },
+    { vendor: "MariaDB Foundation", product: "MariaDB Server" },
+    { vendor: "MariaDB", product: "MariaDB" },
     { vendor: "MariaDB", product: "server" },
   ],
   "mulesoft-runtime": [
@@ -731,15 +1049,23 @@ const CVE_NAMES = {
     { vendor: "Oracle Corporation", product: "MySQL Server" },
   ],
   neo4j: [
+    { vendor: "Neo4j", product: "Neo4j" },
+    { vendor: "Neo4j", product: "Neo4j Enterprise Edition" },
     { vendor: "neo4j", product: "Enterprise Edition" },
   ],
   nginx: [
+    { vendor: "F5", product: "NGINX Open Source" },
     { vendor: "f5", product: "nginx" },
   ],
   opensearch: [
+    { vendor: "opensearch-project", product: "OpenSearch" },
+    { vendor: "OpenSearch", product: "OpenSearch" },
+    { vendor: "OpenSearch", product: "security" },
     { vendor: "opensearch-project", product: "security" },
   ],
   opnsense: [
+    { vendor: "Deciso", product: "OPNsense" },
+    { vendor: "Deciso B.V.", product: "OPNsense" },
     { vendor: "Opnsense", product: "OPNsense" },
   ],
   "veeam-one": [
@@ -750,6 +1076,8 @@ const CVE_NAMES = {
   // version. Stormshield is added by hand: ten CVE in the window, a precise name, and the
   // thresholds could not be measured without an NVD analysis.
   "apache-airflow": [
+    { vendor: "n/a", product: "Apache Airflow" },
+    { vendor: "apache", product: "airflow" },
     { vendor: "Apache Software Foundation", product: "Apache Airflow", version: null },
   ],
   "apache-spark": [
@@ -765,6 +1093,7 @@ const CVE_NAMES = {
     { vendor: "jfrog", product: "artifactory", version: null },
   ],
   "aruba-aos-cx": [
+    { vendor: "Hewlett Packard Enterprise (HPE)", product: "HPE Aruba Networking AOS-CX" },
     { vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: null },
   ],
   "azure-devops-server": [
@@ -809,6 +1138,9 @@ const CVE_NAMES = {
     { vendor: "Palo Alto Networks", product: "Cortex XDR Agent", version: null },
   ],
   "dell-data-domain": [
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2023" },
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2024" },
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) of Feature Release" },
     { vendor: "Dell", product: "PowerProtect Data Domain", version: null },
     { vendor: "Dell", product: "PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2023", version: null },
     { vendor: "Dell", product: "PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2024", version: null },
@@ -832,12 +1164,15 @@ const CVE_NAMES = {
     { vendor: "Dell", product: "PowerStore 9200T", version: null },
   ],
   "dell-unity": [
+    { vendor: "DELL EMC", product: "Unity" },
     { vendor: "Dell", product: "Unity", version: null },
   ],
   "drupal": [
+    { vendor: "Drupal", product: "Core" },
     { vendor: "Drupal", product: "Drupal core", version: null },
   ],
   "envoy": [
+    { vendor: "n/a", product: "Envoy" },
     { vendor: "envoyproxy", product: "envoy", version: null },
   ],
   "exim": [
@@ -845,6 +1180,7 @@ const CVE_NAMES = {
   ],
   "fortios": [
     { vendor: "Fortinet", product: "FortiOS", version: null },
+    { vendor: "n/a", product: "Fortinet FortiOS" },
   ],
   "gitlab": [
     { vendor: "GitLab", product: "GitLab", version: null },
@@ -865,6 +1201,7 @@ const CVE_NAMES = {
     { vendor: "Ivanti", product: "Connect Secure", version: null },
   ],
   "jira-service-management": [
+    { vendor: "atlassian", product: "jira_service_management" },
     { vendor: "Atlassian", product: "Jira Service Management Data Center", version: null },
     { vendor: "Atlassian", product: "Jira Service Management Server", version: null },
   ],
@@ -873,6 +1210,7 @@ const CVE_NAMES = {
     { vendor: "Atlassian", product: "Jira Data Center", version: null },
   ],
   "juniper-junos": [
+    { vendor: "juniper", product: "junos_os" },
     { vendor: "Juniper Networks", product: "Junos OS", version: null },
     { vendor: "Juniper Networks", product: "Junos OS Evolved", version: null },
   ],
@@ -889,6 +1227,8 @@ const CVE_NAMES = {
     { vendor: "NetApp", product: "ONTAP 9", version: "9" },
   ],
   "netscaler-adc": [
+    { vendor: "Citrix", product: "NetScaler ADC" },
+    { vendor: "Citrix", product: "NetScaler Gateway" },
     { vendor: "NetScaler", product: "ADC", version: null },
     { vendor: "NetScaler", product: "Gateway", version: null },
     { vendor: "Citrix NetScaler", product: "ADC", version: null },
@@ -899,13 +1239,16 @@ const CVE_NAMES = {
     { vendor: "Sonatype", product: "Nexus Repository", version: null },
   ],
   "oracle-solaris": [
+    { vendor: "oracle", product: "solaris" },
     { vendor: "Oracle Corporation", product: "Oracle Solaris", version: null },
   ],
   "oracle-weblogic": [
+    { vendor: "oracle", product: "weblogic_server" },
     { vendor: "Oracle Corporation", product: "Oracle WebLogic Server", version: null },
     { vendor: "Oracle Corporation", product: "WebLogic Server", version: null },
   ],
   "pangp": [
+    { vendor: "Palo Alto Networks", product: "GlobalProtect" },
     { vendor: "Palo Alto Networks", product: "GlobalProtect App", version: null },
     { vendor: "Palo Alto Networks", product: "GlobalProtect UWP App", version: null },
   ],
@@ -939,16 +1282,1012 @@ const CVE_NAMES = {
     { vendor: "Spring", product: "Spring Boot", version: null },
   ],
   "spring-framework": [
+    { vendor: "Spring by VMware", product: "Spring Framework" },
+    { vendor: "spring_by_vmware_tanzu", product: "spring_framework" },
+    { vendor: "VMware", product: "Spring Framework" },
+    { vendor: "n/a", product: "Spring Framework" },
     { vendor: "Spring", product: "Spring Framework", version: null },
   ],
   "synology-dsm": [
     { vendor: "Synology", product: "DiskStation Manager (DSM)", version: null },
   ],
   "wordpress": [
+    { vendor: "WordPress Foundation", product: "WordPress" },
+    { vendor: "Automattic", product: "WordPress" },
     { vendor: "WordPress", product: "WordPress", version: null },
   ],
   "zookeeper": [
     { vendor: "Apache Software Foundation", product: "Apache ZooKeeper", version: null },
+  ],
+  // December 2026: names of entries that had none, then of the entries added that month. Each one is
+  // published on CVE.org. A name that also covers another product is left out.
+  puppet: [
+    { vendor: "Perforce", product: "Puppet Core" },
+    { vendor: "Puppet", product: "Puppet Agent" },
+  ],
+  salt: [
+    { vendor: "VMware", product: "SALT" },
+    { vendor: "Salt Project", product: "Salt" },
+    { vendor: "SaltStack", product: "Salt" },
+  ],
+  terraform: [
+    { vendor: "HashiCorp", product: "Terraform" },
+  ],
+  "veritas-netbackup": [
+    { vendor: "veritas", product: "netbackup" },
+    { vendor: "Cohesity", product: "NetBackup Administration Console web interface" },
+  ],
+  "rubrik-cdm": [
+    { vendor: "rubrik", product: "cdm" },
+  ],
+  "veeam-backup-for-microsoft-365": [
+    { vendor: "Veeam", product: "Backup for Microsoft 365" },
+  ],
+  rancher: [
+    { vendor: "SUSE", product: "Rancher" },
+    { vendor: "Rancher", product: "Rancher" },
+  ],
+  "amazon-aurora-mysql": [
+    { vendor: "Amazon", product: "Aurora MySQL" },
+  ],
+  "amazon-opensearch": [
+    { vendor: "AWS", product: "Amazon OpenSearch Service" },
+    { vendor: "Amazon", product: "Amazon OpenSearch Service" },
+  ],
+  "amazon-rds-mariadb": [
+    { vendor: "Amazon", product: "RDS for MariaDB" },
+  ],
+  "amazon-rds-mysql": [
+    { vendor: "Amazon", product: "RDS for MySQL" },
+  ],
+  "azure-database-for-postgresql": [
+    { vendor: "Microsoft", product: "Azure Database for PostgreSQL Flexible Server" },
+  ],
+  "couchbase-server": [
+    { vendor: "couchbase", product: "couchbase_server" },
+    { vendor: "couchbase", product: "server" },
+  ],
+  influxdb: [
+    { vendor: "influxdata", product: "influxdb" },
+  ],
+  "oracle-database": [
+    { vendor: "Oracle", product: "Oracle Database" },
+    { vendor: "Oracle Corporation", product: "Oracle Database Server" },
+    { vendor: "Oracle Corporation", product: "Database - Enterprise Edition" },
+    { vendor: "Oracle Corporation", product: "Oracle Database" },
+  ],
+  samba: [
+    { vendor: "Samba", product: "Samba" },
+    { vendor: "The Samba Team", product: "samba" },
+    { vendor: "The Samba Project", product: "samba" },
+    { vendor: "Red Hat", product: "samba" },
+    { vendor: "n/a", product: "samba" },
+    { vendor: "[UNKNOWN]", product: "samba" },
+  ],
+  "nutanix-aos": [
+    { vendor: "Nutanix", product: "Acropolis Operating System (AOS)" },
+  ],
+  "nutanix-prism": [
+    { vendor: "Nutanix", product: "Prism Central" },
+  ],
+  ovirt: [
+    { vendor: "n/a", product: "ovirt-engine" },
+  ],
+  "proxmox-ve": [
+    { vendor: "proxmox", product: "virtual_environment" },
+    { vendor: "Proxmox Server Solutions GmbH", product: "Proxmox Virtual Environment (VE)" },
+  ],
+  "vmware-cloud-foundation": [
+    { vendor: "n/a", product: "VMware Cloud Foundation" },
+    { vendor: "VMware", product: "Cloud Foundation" },
+    { vendor: "VMware", product: "VMware Cloud Foundation" },
+    { vendor: "broadcom", product: "vmware_cloud_foundation" },
+  ],
+  vsphere: [
+    { vendor: "n/a", product: "VMware ESXi" },
+    { vendor: "n/a", product: "VMware vCenter Server" },
+    { vendor: "VMware", product: "ESXi" },
+    { vendor: "VMware", product: "VMware ESXi" },
+    { vendor: "VMware", product: "VMware vCenter Server" },
+    { vendor: "vmware", product: "vcenter_server" },
+    { vendor: "VMware", product: "vCenter" },
+    { vendor: "VMware", product: "VMware vCenter" },
+  ],
+  "kong-gateway": [
+    { vendor: "Kong Inc.", product: "Kong Gateway Enterprise" },
+    { vendor: "Kong", product: "Kong Enterprise Gateway" },
+  ],
+  postfix: [
+    { vendor: "Postfix", product: "Postfix" },
+  ],
+  "proxmox-mail-gateway": [
+    { vendor: "proxmox", product: "mail_gateway" },
+  ],
+  "grafana-loki": [
+    { vendor: "Grafana", product: "Loki" },
+  ],
+  prtg: [
+    { vendor: "Paessler", product: "PRTG Network Monitor" },
+    { vendor: "Paessler GmbH", product: "PRTG Network Monitor" },
+  ],
+  debian: [
+    { vendor: "debian", product: "debian_linux" },
+  ],
+  "eclipse-temurin": [
+    { vendor: "Eclipse Foundation", product: "Adoptium Temurin" },
+  ],
+  "azul-zulu": [
+    { vendor: "azul", product: "zulu" },
+  ],
+  "oracle-jdk": [
+    { vendor: "Oracle Corporation", product: "Oracle Java SE" },
+    { vendor: "Oracle Corporation", product: "Java SE JDK and JRE" },
+    { vendor: "Oracle Corporation", product: "Java" },
+    { vendor: "oracle", product: "java_se" },
+    { vendor: "Oracle Corporation", product: "Oracle Java SE, Oracle GraalVM for JDK, Oracle GraalVM Enterprise Edition" },
+  ],
+  ruby: [
+    { vendor: "Ruby", product: "Ruby" },
+    { vendor: "ruby-lang", product: "Ruby" },
+  ],
+  ceph: [
+    { vendor: "ceph", product: "ceph" },
+    { vendor: "The Ceph Project", product: "ceph" },
+    { vendor: "Red Hat", product: "Ceph" },
+    { vendor: "Red Hat, Inc.", product: "ceph" },
+    { vendor: "n/a", product: "ceph" },
+    { vendor: "[UNKNOWN]", product: "ceph" },
+  ],
+  truenas: [
+    { vendor: "iXsystems", product: "TrueNAS CORE" },
+    { vendor: "iXsystems", product: "TrueNAS SCALE" },
+    { vendor: "TrueNAS", product: "TrueNAS" },
+  ],
+  freebsd: [
+    { vendor: "FreeBSD", product: "FreeBSD" },
+  ],
+  openbsd: [
+    { vendor: "OpenBSD", product: "OpenBSD" },
+  ],
+  opensuse: [
+    { vendor: "openSUSE", product: "Leap" },
+    { vendor: "openSUSE", product: "openSUSE Leap 15.4", version: "Leap 15.4" },
+    { vendor: "SUSE", product: "openSUSE Leap 15.5", version: "Leap 15.5" },
+    { vendor: "SUSE", product: "openSUSE Leap 15.6", version: "Leap 15.6" },
+    { vendor: "SUSE", product: "openSUSE Leap 16.0", version: "Leap 16.0" },
+    { vendor: "SUSE", product: "openSUSE Leap 16.1", version: "Leap 16.1" },
+  ],
+  "suse-linux-micro": [
+    { vendor: "SUSE", product: "SUSE Linux Enterprise Micro 5.3", version: "5.3" },
+    { vendor: "SUSE", product: "SUSE Linux Enterprise Micro 5.4", version: "5.4" },
+    { vendor: "SUSE", product: "SUSE Linux Enterprise Micro 5.5", version: "5.5" },
+  ],
+  "apache-couchdb": [
+    { vendor: "Apache Software Foundation", product: "Apache CouchDB" },
+  ],
+  "apache-hadoop": [
+    { vendor: "Apache Software Foundation", product: "Apache Hadoop" },
+  ],
+  hbase: [
+    { vendor: "Apache Software Foundation", product: "Apache HBase" },
+  ],
+  arangodb: [
+    { vendor: "arangodb", product: "arangodb" },
+    { vendor: "Arangodb", product: "ArangoDB Community Edition" },
+  ],
+  etcd: [
+    { vendor: "etcd-io", product: "etcd" },
+    { vendor: "The etcd Project", product: "etcd" },
+  ],
+  tarantool: [
+    { vendor: "n/a", product: "Tarantool" },
+    { vendor: "Tarantool", product: "Tarantool" },
+  ],
+  vitess: [
+    { vendor: "vitessio", product: "vitess" },
+  ],
+  "apache-flink": [
+    { vendor: "Apache Software Foundation", product: "Apache Flink" },
+  ],
+  coldfusion: [
+    { vendor: "Adobe", product: "ColdFusion" },
+    { vendor: "Adobe", product: "ColdFusion 2025", version: "2025" },
+    { vendor: "Adobe", product: "ColdFusion 2023", version: "2023" },
+  ],
+  "craft-cms": [
+    { vendor: "craftcms", product: "cms" },
+    { vendor: "craftcms", product: "craft_cms" },
+  ],
+  joomla: [
+    { vendor: "Joomla! Project", product: "Joomla! CMS" },
+    { vendor: "Joomla!", product: "Joomla!" },
+  ],
+  typo3: [
+    { vendor: "TYPO3", product: "TYPO3 CMS" },
+    { vendor: "TYPO3", product: "typo3" },
+  ],
+  umbraco: [
+    { vendor: "umbraco", product: "Umbraco-CMS" },
+    { vendor: "Umbraco", product: "CMS" },
+  ],
+  "concrete-cms": [
+    { vendor: "Concrete CMS", product: "Concrete CMS" },
+    { vendor: "concretecms", product: "concrete_cms" },
+  ],
+  contao: [
+    { vendor: "contao", product: "contao" },
+  ],
+  magento: [
+    { vendor: "Adobe", product: "Adobe Commerce" },
+    { vendor: "Adobe", product: "Magento Commerce" },
+  ],
+  shopware: [
+    { vendor: "shopware", product: "shopware" },
+    { vendor: "shopware", product: "platform" },
+    { vendor: "Shopware AG", product: "Shopware 6", version: "6" },
+  ],
+  mautic: [
+    { vendor: "Mautic", product: "Mautic" },
+    { vendor: "Mautic", product: "mautic/core" },
+  ],
+  "oracle-apex": [
+    { vendor: "Oracle Corporation", product: "Oracle APEX" },
+    { vendor: "Oracle Corporation", product: "Application Express" },
+    { vendor: "Oracle Corporation", product: "Application Express (APEX)" },
+    { vendor: "Oracle Corporation", product: "Oracle Application Express" },
+  ],
+  geoserver: [
+    { vendor: "geoserver", product: "geoserver" },
+  ],
+  varnish: [
+    { vendor: "varnish-software", product: "Varnish Cache" },
+  ],
+  proftpd: [
+    { vendor: "n/a", product: "ProFTPD" },
+    { vendor: "ProFTPD Project", product: "ProFTPD" },
+    { vendor: "ProFTPD", product: "ProFTPD" },
+  ],
+  virtualbox: [
+    { vendor: "Oracle Corporation", product: "Oracle VM VirtualBox" },
+    { vendor: "Oracle Corporation", product: "VM VirtualBox" },
+  ],
+  "argo-cd": [
+    { vendor: "argoproj", product: "argo-cd" },
+  ],
+  "argo-workflows": [
+    { vendor: "argoproj", product: "argo-workflows" },
+  ],
+  flux: [
+    { vendor: "fluxcd", product: "flux2" },
+  ],
+  calico: [
+    { vendor: "Tigera", product: "Calico" },
+  ],
+  cilium: [
+    { vendor: "cilium", product: "cilium" },
+  ],
+  "cert-manager": [
+    { vendor: "cert-manager", product: "cert-manager" },
+  ],
+  kyverno: [
+    { vendor: "kyverno", product: "kyverno" },
+  ],
+  keda: [
+    { vendor: "kedacore", product: "keda" },
+  ],
+  knative: [
+    { vendor: "knative", product: "serving" },
+  ],
+  dapr: [
+    { vendor: "dapr", product: "dapr" },
+  ],
+  "ldap-account-manager": [
+    { vendor: "LDAPAccountManager", product: "lam" },
+    { vendor: "ldap-account-manager", product: "LDAP Account Manager (LAM)" },
+  ],
+  roundcube: [
+    { vendor: "Roundcube", product: "Webmail" },
+    { vendor: "roundcube", product: "roundcube_webmail" },
+  ],
+  mattermost: [
+    { vendor: "Mattermost", product: "Mattermost" },
+  ],
+  "rocket-chat": [
+    { vendor: "RocketChat", product: "Rocket.Chat" },
+    { vendor: "Rocket.Chat", product: "Rocket.Chat" },
+  ],
+  "apache-pulsar": [
+    { vendor: "apache", product: "pulsar" },
+    { vendor: "Apache Software Foundation", product: "Apache Pulsar" },
+    { vendor: "Apache Software Foundation", product: "Apache Pulsar Broker" },
+  ],
+  bigbluebutton: [
+    { vendor: "bigbluebutton", product: "bigbluebutton" },
+  ],
+  "apache-hop": [
+    { vendor: "Apache Software Foundation", product: "Apache Hop Engine" },
+  ],
+  beats: [
+    { vendor: "Elastic", product: "Filebeat" },
+    { vendor: "Elastic", product: "Packetbeat" },
+    { vendor: "Elastic", product: "Metricbeat" },
+    { vendor: "Elastic", product: "Beats" },
+  ],
+  "fluent-bit": [
+    { vendor: "FluentBit", product: "Fluent Bit" },
+    { vendor: "fluent", product: "fluent-bit" },
+    { vendor: "Fluent Bit", product: "Fluent Bit" },
+  ],
+  "icinga-web": [
+    { vendor: "Icinga", product: "icingaweb2" },
+    { vendor: "icinga", product: "icinga_web_2" },
+  ],
+  metabase: [
+    { vendor: "n/a", product: "Metabase" },
+    { vendor: "metabase", product: "metabase" },
+  ],
+  looker: [
+    { vendor: "Google Cloud", product: "Looker" },
+    { vendor: "Google", product: "Looker" },
+  ],
+  openssl: [
+    { vendor: "OpenSSL", product: "OpenSSL" },
+    { vendor: "OpenSSL Software Foundation", product: "OpenSSL" },
+  ],
+  perl: [
+    { vendor: "perl", product: "perl" },
+  ],
+  erlang: [
+    { vendor: "Erlang Project", product: "Erlang/OTP" },
+    { vendor: "Erlang", product: "OTP" },
+  ],
+  rust: [
+    { vendor: "rust-lang", product: "rust" },
+  ],
+  "apache-groovy": [
+    { vendor: "Apache Software Foundation", product: "Apache Groovy" },
+  ],
+  "oracle-graalvm": [
+    { vendor: "oracle", product: "graalvm" },
+    { vendor: "oracle", product: "graalvm_for_jdk" },
+    { vendor: "Oracle Corporation", product: "Oracle GraalVM" },
+    { vendor: "Oracle Corporation", product: "Oracle GraalVM for JDK" },
+  ],
+  "visual-cobol": [
+    { vendor: "Micro Focus", product: "Visual COBOL" },
+  ],
+  openzfs: [
+    { vendor: "OpenZFS", product: "OpenZFS" },
+  ],
+  nextcloud: [
+    { vendor: "Nextcloud", product: "Nextcloud Server" },
+    { vendor: "Nextcloud", product: "Server" },
+  ],
+  openvpn: [
+    { vendor: "OpenVPN", product: "OpenVPN" },
+    { vendor: "OpenVPN Technologies, Inc", product: "OpenVPN" },
+  ],
+  "isc-dhcp": [
+    { vendor: "ISC", product: "ISC DHCP" },
+  ],
+  clamav: [
+    { vendor: "Cisco", product: "ClamAV" },
+    { vendor: "ClamAV", product: "ClamAV" },
+  ],
+  openbao: [
+    { vendor: "openbao", product: "openbao" },
+  ],
+  boundary: [
+    { vendor: "HashiCorp", product: "Boundary" },
+    { vendor: "HashiCorp", product: "Boundary Enterprise" },
+  ],
+  "dependency-track": [
+    { vendor: "DependencyTrack", product: "dependency-track" },
+  ],
+  bamboo: [
+    { vendor: "Atlassian", product: "Bamboo Data Center" },
+    { vendor: "Atlassian", product: "Bamboo" },
+  ],
+  controlm: [
+    { vendor: "BMC", product: "Control-M" },
+    { vendor: "BMC", product: "Control-M/Agent" },
+    { vendor: "BMC", product: "Control-M/Server" },
+    { vendor: "BMC", product: "Control-M/Enterprise Manager" },
+  ],
+  foreman: [
+    { vendor: "Foreman", product: "foreman" },
+    { vendor: "The Foreman Project", product: "foreman" },
+    { vendor: "Foreman Project", product: "Foreman" },
+    { vendor: "The Foreman", product: "Foreman" },
+  ],
+  "suse-manager": [
+    { vendor: "SUSE", product: "SUSE Manager Server Module 4.3", version: "4.3" },
+    { vendor: "SUSE", product: "SUSE Manager Server LTS 4.3", version: "4.3" },
+    { vendor: "SUSE", product: "SUSE Manager Server 4.2", version: "4.2" },
+  ],
+  nomad: [
+    { vendor: "HashiCorp", product: "Nomad" },
+    { vendor: "HashiCorp", product: "Nomad Enterprise" },
+  ],
+  opentofu: [
+    { vendor: "opentofu", product: "opentofu" },
+  ],
+  gerrit: [
+    { vendor: "Gerrit", product: "Gerrit" },
+  ],
+  "gitlab-runner": [
+    { vendor: "GitLab", product: "GitLab Runner" },
+  ],
+  forgejo: [
+    { vendor: "n/a", product: "Forgejo" },
+    { vendor: "Forgejo", product: "Forgejo" },
+  ],
+  "apache-subversion": [
+    { vendor: "Apache Software Foundation", product: "Apache Subversion" },
+  ],
+  sourcegraph: [
+    { vendor: "sourcegraph", product: "sourcegraph" },
+  ],
+  youtrack: [
+    { vendor: "JetBrains", product: "YouTrack" },
+  ],
+  redmine: [
+    { vendor: "n/a", product: "Redmine" },
+    { vendor: "Redmine", product: "Redmine" },
+  ],
+  plesk: [
+    { vendor: "WebPros", product: "Plesk" },
+  ],
+  phpmyadmin: [
+    { vendor: "n/a", product: "phpMyAdmin" },
+    { vendor: "phpMyAdmin", product: "phpMyAdmin" },
+  ],
+  pgadmin: [
+    { vendor: "pgadmin", product: "pgadmin" },
+    { vendor: "pgadmin.org", product: "pgAdmin 4" },
+    { vendor: "pgAdmin Project", product: "pgAdmin 4" },
+  ],
+  mediawiki: [
+    { vendor: "Wikimedia Foundation", product: "MediaWiki" },
+    { vendor: "mediawiki", product: "mediawiki" },
+  ],
+  moodle: [
+    { vendor: "moodle", product: "moodle" },
+    { vendor: "Moodle Project", product: "moodle" },
+    { vendor: "The Moodle Project", product: "moodle" },
+  ],
+  discourse: [
+    { vendor: "n/a", product: "Discourse" },
+    { vendor: "discourse", product: "discourse" },
+  ],
+  filemaker: [
+    { vendor: "Claris", product: "FileMaker Server" },
+  ],
+  "mitel-micollab": [
+    { vendor: "Mitel", product: "MiCollab" },
+  ],
+  "cisco-catalyst-sd-wan": [
+    { vendor: "Cisco", product: "Cisco Catalyst SD-WAN Manager" },
+    { vendor: "Cisco", product: "Cisco SD-WAN vManage" },
+    { vendor: "Cisco", product: "Cisco Catalyst SD-WAN Controller" },
+    { vendor: "cisco", product: "catalyst_sd-wan_manager" },
+  ],
+  zimbra: [
+    { vendor: "Synacor", product: "Zimbra Collaboration Suite (ZCS)" },
+    { vendor: "Synacor", product: "Zimbra Server" },
+    { vendor: "Zimbra", product: "Zimbra" },
+    { vendor: "Zimbra", product: "Zimbra Collaboration Suite (ZCS)" },
+    { vendor: "Zimbra", product: "Zimbra Collaboration Suite" },
+    { vendor: "Zimbra", product: "Collaboration" },
+    { vendor: "Synacor", product: "Zimbra Collaboration" },
+    { vendor: "synacor", product: "zimbra_collaboration_suite" },
+  ],
+  "ivanti-epmm": [
+    { vendor: "Ivanti", product: "Endpoint Manager Mobile" },
+    { vendor: "Ivanti", product: "EPMM" },
+    { vendor: "Ivanti", product: "MobileIron Core" },
+  ],
+  "ivanti-epm": [
+    { vendor: "Ivanti", product: "Endpoint Manager" },
+    { vendor: "Ivanti", product: "EPM" },
+    { vendor: "Ivanti", product: "Ivanti Endpoint Manager" },
+  ],
+  "ivanti-csa": [
+    { vendor: "Ivanti", product: "CSA (Cloud Services Appliance)" },
+    { vendor: "Ivanti", product: "Cloud Services Application" },
+    { vendor: "ivanti", product: "endpoint_manager_cloud_services_appliance" },
+  ],
+  "ivanti-sentry": [
+    { vendor: "Ivanti", product: "Sentry" },
+    { vendor: "Ivanti", product: "MobileIron Sentry" },
+  ],
+  "ivanti-vtm": [
+    { vendor: "Ivanti", product: "Virtual Traffic Manager" },
+    { vendor: "Ivanti", product: "vTM" },
+  ],
+  langflow: [
+    { vendor: "IBM", product: "Langflow OSS" },
+    { vendor: "langflow-ai", product: "langflow" },
+    { vendor: "Langflow", product: "Langflow" },
+  ],
+  litellm: [
+    { vendor: "BerriAI", product: "litellm" },
+    { vendor: "berriai", product: "berriai/litellm" },
+    { vendor: "LiteLLM", product: "LiteLLM" },
+  ],
+  "sonicwall-sma1000": [
+    { vendor: "SonicWall", product: "SonicWall SMA1000" },
+    { vendor: "SonicWall", product: "SMA1000" },
+  ],
+  "sonicwall-sma100": [
+    { vendor: "sonicwall", product: "sma_100" },
+    { vendor: "SonicWall", product: "SMA100" },
+    { vendor: "SonicWall", product: "SonicWall SMA100" },
+  ],
+  sonicos: [
+    { vendor: "SonicWall", product: "SonicOS" },
+  ],
+  "n-able-n-central": [
+    { vendor: "N-able", product: "N-central" },
+  ],
+  "solarwinds-web-help-desk": [
+    { vendor: "SolarWinds", product: "Web Help Desk" },
+  ],
+  "serv-u": [
+    { vendor: "SolarWinds", product: "Serv-U" },
+    { vendor: "SolarWinds", product: "SolarWinds Serv-U" },
+  ],
+  "beyondtrust-remote-support": [
+    { vendor: "BeyondTrust", product: "Remote Support (RS)" },
+    { vendor: "BeyondTrust", product: "Remote Support" },
+    { vendor: "BeyondTrust", product: "Remote Support(RS) & Privileged Remote Access(PRA)" },
+  ],
+  "beyondtrust-pra": [
+    { vendor: "BeyondTrust", product: "Privileged Remote Access (PRA)" },
+    { vendor: "BeyondTrust", product: "Privileged Remote Access" },
+    { vendor: "BeyondTrust", product: "Remote Support(RS) & Privileged Remote Access(PRA)" },
+  ],
+  screenconnect: [
+    { vendor: "ConnectWise", product: "ScreenConnect" },
+  ],
+  simplehelp: [
+    { vendor: "Simplehelp", product: "Simplehelp" },
+  ],
+  fortiweb: [
+    { vendor: "Fortinet", product: "FortiWeb" },
+  ],
+  fortimanager: [
+    { vendor: "Fortinet", product: "FortiManager" },
+  ],
+  fortianalyzer: [
+    { vendor: "Fortinet", product: "FortiAnalyzer" },
+  ],
+  fortiproxy: [
+    { vendor: "Fortinet", product: "FortiProxy" },
+  ],
+  fortimail: [
+    { vendor: "Fortinet", product: "FortiMail" },
+  ],
+  fortisandbox: [
+    { vendor: "Fortinet", product: "FortiSandbox" },
+  ],
+  "forticlient-ems": [
+    { vendor: "Fortinet", product: "FortiClientEMS" },
+    { vendor: "fortinet", product: "forticlient_enterprise_management_server" },
+  ],
+  teamcity: [
+    { vendor: "JetBrains", product: "TeamCity" },
+  ],
+  papercut: [
+    { vendor: "PaperCut", product: "PaperCut NG/MF" },
+    { vendor: "PaperCut", product: "PaperCut NG, PaperCut MF" },
+    { vendor: "PaperCut", product: "NG" },
+    { vendor: "papercut", product: "papercut_ng" },
+    { vendor: "papercut", product: "papercut_mf" },
+  ],
+  "cisco-asyncos": [
+    { vendor: "Cisco", product: "Cisco Secure Email" },
+    { vendor: "Cisco", product: "Cisco Email Security Appliance (ESA)" },
+  ],
+  "cisco-ise": [
+    { vendor: "Cisco", product: "Cisco Identity Services Engine Software" },
+  ],
+  "cisco-fmc": [
+    { vendor: "Cisco", product: "Cisco Secure Firewall Management Center (FMC)" },
+    { vendor: "Cisco", product: "Cisco Firepower Management Center" },
+    { vendor: "cisco", product: "firepower_management_center" },
+  ],
+  "cisco-cucm": [
+    { vendor: "Cisco", product: "Cisco Unified Communications Manager" },
+    { vendor: "Cisco", product: "Cisco Unified Communications Manager / Cisco Unity Connection" },
+  ],
+  "cisco-expressway": [
+    { vendor: "Cisco", product: "Cisco TelePresence Video Communication Server (VCS) Expressway" },
+    { vendor: "Cisco", product: "Cisco TelePresence Video Communication Server (VCS)" },
+  ],
+  "cisco-broadworks": [
+    { vendor: "Cisco", product: "Cisco BroadWorks" },
+  ],
+  "cisco-ios": [
+    { vendor: "Cisco", product: "IOS" },
+    { vendor: "Cisco", product: "Cisco IOS" },
+    { vendor: "Cisco", product: "Cisco IOS Software" },
+  ],
+  "delmia-apriso": [
+    { vendor: "Dassault Systèmes", product: "DELMIA Apriso" },
+    { vendor: "3ds", product: "delmia_apriso" },
+  ],
+  "apache-ofbiz": [
+    { vendor: "Apache Software Foundation", product: "Apache OFBiz" },
+    { vendor: "apache", product: "ofbiz" },
+    { vendor: "Apache", product: "Apache OFBiz" },
+  ],
+  "velocloud-orchestrator": [
+    { vendor: "Arista Networks", product: "VeloCloud Orchestrator On-Prem" },
+    { vendor: "Arista Networks", product: "VeloCloud Orchestrator" },
+  ],
+  crushftp: [
+    { vendor: "CrushFTP", product: "CrushFTP" },
+    { vendor: "CrushFTP, LLC", product: "CrushFTP" },
+  ],
+  "gladinet-centrestack": [
+    { vendor: "Gladinet", product: "CentreStack" },
+    { vendor: "Gladinet", product: "CentreStack and TrioFox" },
+  ],
+  "gladinet-triofox": [
+    { vendor: "Gladinet", product: "Triofox" },
+    { vendor: "Gladinet", product: "CentreStack and TrioFox" },
+  ],
+  "kentico-xperience": [
+    { vendor: "Kentico", product: "CMS" },
+    { vendor: "Kentico", product: "Xperience" },
+    { vendor: "Kentico", product: "Kentico Xperience" },
+    { vendor: "Kentico", product: "Kentico CMS" },
+  ],
+  liferay: [
+    { vendor: "Liferay", product: "Portal" },
+    { vendor: "Liferay", product: "DXP" },
+    { vendor: "liferay", product: "digital_experience_platform" },
+    { vendor: "liferay", product: "liferay_portal" },
+  ],
+  "palo-alto-expedition": [
+    { vendor: "Palo Alto Networks", product: "Expedition" },
+    { vendor: "Palo Alto", product: "Palo Alto Networks Expedition Migration Tool" },
+    { vendor: "paloaltonetworks", product: "expedition" },
+  ],
+  servicenow: [
+    { vendor: "ServiceNow", product: "ServiceNow AI Platform" },
+    { vendor: "ServiceNow", product: "Now Platform" },
+    { vendor: "servicenow", product: "servicenow" },
+  ],
+  smartermail: [
+    { vendor: "SmarterTools", product: "SmarterMail" },
+    { vendor: "SmarterTools Inc.", product: "SmarterMail" },
+  ],
+  mdaemon: [
+    { vendor: "MDaemon", product: "Email Server" },
+  ],
+  "unifi-os": [
+    { vendor: "Ubiquiti Inc", product: "UniFi OS Server" },
+  ],
+  "barracuda-esg": [
+    { vendor: "Barracuda Networks", product: "Barracuda Email Security Gateway (ESG)" },
+    { vendor: "Barracuda Networks", product: "Email Security Gateway (ESG)" },
+    { vendor: "Barracuda", product: "Barracuda Email Security Gateway" },
+  ],
+  "libraesva-esg": [
+    { vendor: "Libraesva", product: "Email Security Gateway" },
+  ],
+  veracore: [
+    { vendor: "Advantive", product: "VeraCore" },
+  ],
+  ahsaycbs: [
+    { vendor: "Ahsay", product: "AhsayCBS" },
+  ],
+  "nakivo-backup": [
+    { vendor: "NAKIVO", product: "Backup & Replication Director" },
+  ],
+  "veeam-service-provider-console": [
+    { vendor: "Veeam", product: "Service Provider Console" },
+    { vendor: "Veeam", product: "Veeam Service Provider Console" },
+  ],
+  "dell-recoverpoint-vm": [
+    { vendor: "Dell", product: "RecoverPoint for Virtual Machines" },
+  ],
+  "cleo-harmony": [
+    { vendor: "Cleo", product: "Harmony" },
+  ],
+  "goanywhere-mft": [
+    { vendor: "Fortra", product: "GoAnywhere MFT" },
+  ],
+  "ibm-aspera-faspex": [
+    { vendor: "IBM", product: "Aspera Faspex" },
+  ],
+  "wing-ftp-server": [
+    { vendor: "Wing", product: "FTP Server" },
+    { vendor: "Wing FTP Server", product: "Wing FTP Server" },
+    { vendor: "wftpserver", product: "Wing FTP Server" },
+    { vendor: "Wing FTP Software", product: "Wing FTP Server" },
+  ],
+  "rejetto-hfs": [
+    { vendor: "rejetto", product: "hfs" },
+    { vendor: "Rejetto", product: "http_file_server" },
+    { vendor: "rejetto", product: "hfs2" },
+  ],
+  proself: [
+    { vendor: "North Grid Corporation", product: "Proself Enterprise/Standard Edition" },
+    { vendor: "North Grid Corporation", product: "Proself Gateway Edition" },
+    { vendor: "North Grid Corporation", product: "Proself Mail Sanitize Edition" },
+  ],
+  owncloud: [
+    { vendor: "owncloud", product: "ownCloud 10", version: "10" },
+    { vendor: "OwnCloud", product: "OwnCloud" },
+  ],
+  cyberpanel: [
+    { vendor: "usmannasir", product: "cyberpanel" },
+    { vendor: "CyberPanel", product: "CyberPanel" },
+  ],
+  cpanel: [
+    { vendor: "WebPros", product: "cPanel" },
+  ],
+  pentaho: [
+    { vendor: "Hitachi Vantara", product: "Pentaho Business Analytics Server" },
+  ],
+  "qlik-sense": [
+    { vendor: "qlik", product: "qlik_sense" },
+    { vendor: "Qlik Sense", product: "Qlik Sense Enterprise on Windows" },
+  ],
+  "apache-superset": [
+    { vendor: "Apache Software Foundation", product: "Apache Superset" },
+  ],
+  "telerik-report-server": [
+    { vendor: "Progress Software", product: "Telerik Report Server" },
+    { vendor: "Progress Software Corporation", product: "Telerik Report Server" },
+  ],
+  "microsoft-defender": [
+    { vendor: "Microsoft", product: "Microsoft Defender Antimalware Platform" },
+    { vendor: "Microsoft", product: "Microsoft Malware Protection Engine" },
+  ],
+  "trend-micro-apex-one": [
+    { vendor: "Trend Micro, Inc.", product: "Trend Micro Apex One" },
+    { vendor: "Trend Micro, Inc.", product: "TrendAI Apex One" },
+    { vendor: "Trend Micro", product: "Trend Micro Apex One" },
+    { vendor: "trendmicro", product: "apex_one" },
+  ],
+  wazuh: [
+    { vendor: "n/a", product: "Wazuh" },
+    { vendor: "wazuh", product: "wazuh" },
+    { vendor: "Wazuh", product: "wazuh-manager" },
+  ],
+  openssh: [
+    { vendor: "OpenBSD", product: "OpenSSH" },
+  ],
+  pingam: [
+    { vendor: "ForgeRock Inc.", product: "Access Management" },
+    { vendor: "Ping Identity", product: "PingAM" },
+    { vendor: "ForgeRock", product: "Access Management" },
+  ],
+  "oracle-identity-manager": [
+    { vendor: "Oracle Corporation", product: "Oracle Identity Manager" },
+    { vendor: "Oracle Corporation", product: "Identity Manager" },
+  ],
+  "oracle-http-server": [
+    { vendor: "Oracle Corporation", product: "HTTP Server" },
+    { vendor: "Oracle Corporation", product: "Oracle HTTP Server" },
+    { vendor: "Oracle Corporation", product: "Oracle HTTP Server, Oracle Weblogic Server Proxy Plug-in" },
+  ],
+  "oracle-agile-plm": [
+    { vendor: "Oracle Corporation", product: "Oracle Agile PLM Framework" },
+    { vendor: "Oracle Corporation", product: "Oracle Agile PLM" },
+    { vendor: "Oracle Corporation", product: "Agile PLM Framework" },
+    { vendor: "oracle", product: "agile_plm" },
+  ],
+  "oracle-e-business-suite": [
+    { vendor: "Oracle Corporation", product: "Configurator" },
+    { vendor: "Oracle Corporation", product: "Concurrent Processing" },
+    { vendor: "Oracle Corporation", product: "Oracle Concurrent Processing" },
+    { vendor: "Oracle Corporation", product: "Oracle Configurator" },
+    { vendor: "Oracle Corporation", product: "Oracle Payments" },
+  ],
+  "peoplesoft-peopletools": [
+    { vendor: "Oracle", product: "PeopleSoft Enterprise PT PeopleTools" },
+    { vendor: "Oracle Corporation", product: "PeopleSoft Enterprise PeopleTools" },
+    { vendor: "Oracle Corporation", product: "PeopleSoft Enterprise PT PeopleTools" },
+  ],
+  "sap-netweaver": [
+    { vendor: "sap", product: "netweaver_application_server_abap" },
+    { vendor: "SAP", product: "NetWeaver Application Server for ABAP and ABAP Platform" },
+    { vendor: "sap", product: "netweaver_application_server_java" },
+    { vendor: "SAP", product: "NetWeaver AS ABAP and ABAP Platform" },
+    { vendor: "SAP_SE", product: "NetWeaver AS Java" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Application Server for ABAP and ABAP Platform" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver AS ABAP and ABAP Platform" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Application Server ABAP" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Application Server for ABAP" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Application Server ABAP and ABAP Platform" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver and ABAP Platform" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Application Server Java" },
+    { vendor: "SAP SE", product: "SAP NetWeaver AS JAVA" },
+    { vendor: "SAP SE", product: "SAP NetWeaver AS ABAP" },
+    { vendor: "sap", product: "netweaver" },
+  ],
+  "sap-commerce-cloud": [
+    { vendor: "sap", product: "commerce_cloud" },
+    { vendor: "SAP_SE", product: "SAP Commerce Cloud" },
+    { vendor: "SAP SE", product: "SAP Commerce" },
+  ],
+  "ptc-windchill": [
+    { vendor: "PTC", product: "Windchill PDMLink" },
+  ],
+  redcap: [
+    { vendor: "Vanderbilt", product: "REDCap" },
+    { vendor: "Vanderbilt University", product: "REDCap" },
+  ],
+  "whatsup-gold": [
+    { vendor: "Progress Software Corporation", product: "WhatsUp Gold" },
+    { vendor: "progress", product: "whatsup_gold" },
+    { vendor: "progress", product: "whatsupgold" },
+  ],
+  "sciencelogic-sl1": [
+    { vendor: "ScienceLogic", product: "SL1" },
+    { vendor: "ScienceLogic", product: "SL 1" },
+  ],
+  loadmaster: [
+    { vendor: "Progress Software", product: "LoadMaster" },
+    { vendor: "Progress", product: "LoadMaster" },
+    { vendor: "kemptechnologies", product: "loadmaster" },
+  ],
+  "arrayos-ag": [
+    { vendor: "Array Networks", product: "ArrayOS AG" },
+    { vendor: "Array Networks", product: "vxAG" },
+  ],
+  "watchguard-fireware": [
+    { vendor: "WatchGuard", product: "Fireware OS" },
+  ],
+  "zyxel-zld": [
+    { vendor: "Zyxel", product: "USG FLEX series firmware" },
+    { vendor: "Zyxel", product: "ATP series firmware" },
+    { vendor: "Zyxel", product: "VPN series firmware" },
+    { vendor: "Zyxel", product: "USG FLEX 50(W) series firmware" },
+    { vendor: "Zyxel", product: "USG20(W)-VPN series firmware" },
+  ],
+  "juniper-session-smart": [
+    { vendor: "Juniper Networks", product: "Session Smart Router" },
+    { vendor: "Juniper Networks", product: "Session Smart Conductor" },
+  ],
+  "versa-director": [
+    { vendor: "Versa", product: "Director" },
+    { vendor: "versa-networks", product: "versa_director" },
+  ],
+  "versa-concerto": [
+    { vendor: "Versa", product: "Concerto" },
+  ],
+  "aviatrix-controller": [
+    { vendor: "Aviatrix", product: "Controller" },
+  ],
+  "brocade-fabric-os": [
+    { vendor: "Brocade", product: "Fabric OS" },
+    { vendor: "Brocade", product: "Brocade Fabric OS" },
+    { vendor: "Broadcom", product: "Brocade Fabric OS" },
+    { vendor: "Brocade Communications Systems, Inc.", product: "Brocade Fabric OS" },
+  ],
+  "hpe-oneview": [
+    { vendor: "Hewlett Packard Enterprise (HPE)", product: "HPE OneView" },
+    { vendor: "Hewlett Packard Enterprise", product: "HPE OneView" },
+  ],
+  "microsoft-configuration-manager": [
+    { vendor: "Microsoft", product: "Microsoft Configuration Manager" },
+  ],
+  "azure-api-management": [
+    { vendor: "Microsoft", product: "Azure API Management (APIM)" },
+  ],
+  "wso2-api-manager": [
+    { vendor: "WSO2", product: "WSO2 API Manager" },
+  ],
+  "mirth-connect": [
+    { vendor: "NextGen Healthcare", product: "Mirth Connect" },
+  ],
+  n8n: [
+    { vendor: "n8n-io", product: "n8n" },
+    { vendor: "n8n", product: "n8n" },
+  ],
+  kestra: [
+    { vendor: "kestra-io", product: "kestra" },
+    { vendor: "Kestra", product: "Kestra" },
+  ],
+  mlflow: [
+    { vendor: "n/a", product: "MLflow" },
+    { vendor: "mlflow", product: "mlflow/mlflow" },
+    { vendor: "MLflow", product: "MLflow" },
+    { vendor: "lfprojects", product: "mlflow" },
+  ],
+  gitea: [
+    { vendor: "Gitea", product: "Gitea" },
+    { vendor: "Gitea", product: "Gitea Open Source Git Server" },
+    { vendor: "go-gitea", product: "go-gitea/gitea" },
+  ],
+  gogs: [
+    { vendor: "gogs", product: "gogs" },
+    { vendor: "gogs", product: "gogs/gogs" },
+  ],
+  "lanscope-endpoint-manager": [
+    { vendor: "MOTEX Inc.", product: "Lanscope Endpoint Manager (On-Premises) (Client program (MR) and Detection agent (DA))" },
+    { vendor: "MOTEX Inc.", product: "Lanscope Endpoint Manager (On-Premises) Sub-Manager Server" },
+  ],
+  "workspace-one-uem": [
+    { vendor: "Omnissa", product: "Omnissa Workspace ONE UEM" },
+  ],
+  "kace-sma": [
+    { vendor: "quest", product: "kace_systems_management_appliance" },
+  ],
+  sysaid: [
+    { vendor: "SysAid", product: "Sysaid" },
+    { vendor: "SysAid", product: "SysAid On-Prem" },
+  ],
+  zammad: [
+    { vendor: "zammad", product: "zammad" },
+    { vendor: "Zammad GmbH", product: "Zammad" },
+  ],
+  "xen-orchestra": [
+    { vendor: "vatesfr", product: "xen-orchestra" },
+    { vendor: "xen-orchestra", product: "xo-server" },
+  ],
+  "acronis-cyber-infrastructure": [
+    { vendor: "Acronis", product: "Acronis Cyber Infrastructure" },
+    { vendor: "acronis", product: "cyber_infrastructure" },
+  ],
+  freepbx: [
+    { vendor: "FreePBX", product: "FreePBX Framework" },
+    { vendor: "Sangoma", product: "FreePBX" },
+    { vendor: "FreePBX", product: "framework" },
+    { vendor: "FreePBX", product: "endpoint" },
+    { vendor: "FreePBX", product: "filestore" },
+  ],
+  switchvox: [
+    { vendor: "Sangoma", product: "Switchvox" },
+    { vendor: "Sangoma", product: "Switchvox SMB Edition" },
+  ],
+  freeswitch: [
+    { vendor: "signalwire", product: "freeswitch" },
+  ],
+  "trueconf-server": [
+    { vendor: "TrueConf", product: "TrueConf Server" },
+    { vendor: "TrueConf", product: "Server" },
+  ],
+  "onlyoffice-docs": [
+    { vendor: "onlyoffice", product: "ONLYOFFICE Docs" },
+    { vendor: "ONLYOFFICE", product: "Document Server" },
+    { vendor: "ONLYOFFICE", product: "Docs (Document Server)" },
+    { vendor: "onlyoffice", product: "docs" },
+  ],
+  xwiki: [
+    { vendor: "xwiki", product: "xwiki-platform" },
+    { vendor: "xwiki", product: "xwiki" },
+  ],
+  sitecore: [
+    { vendor: "Sitecore", product: "Experience Platform (XP)" },
+    { vendor: "Sitecore", product: "Experience Platform" },
+    { vendor: "Sitecore", product: "Experience Manager" },
+    { vendor: "Sitecore", product: "Experience Manager (XM)" },
+    { vendor: "Sitecore", product: "Sitecore Experience Manager (XM)" },
+  ],
+  "movable-type": [
+    { vendor: "Six Apart Ltd.", product: "Movable Type" },
+    { vendor: "Six Apart Ltd.", product: "Movable Type Premium" },
+  ],
+  "adobe-experience-manager": [
+    { vendor: "Adobe", product: "Adobe Experience Manager" },
+    { vendor: "Adobe", product: "Experience Manager" },
+    { vendor: "Adobe", product: "Adobe Experience Manager 6.5", version: "6.5" },
+  ],
+  magicinfo: [
+    { vendor: "Samsung Electronics", product: "MagicINFO 9 Server", version: "9" },
+  ],
+  "quantum-catdv": [
+    { vendor: "Quantum", product: "CatDV" },
+  ],
+  "apache-hugegraph": [
+    { vendor: "Apache Software Foundation", product: "Apache HugeGraph-Server" },
   ],
 };
 for (const entry of PRODUCTS) if (CVE_NAMES[entry.key]) entry.cve_names = CVE_NAMES[entry.key];
@@ -1067,6 +2406,12 @@ const SUPPORT_RULES = {
   'ibm-aix': 'eol_then_paid',
   'ibm-i': 'eol_then_paid',
   'oracle-solaris': 'eol_then_paid',
+  freebsd: 'eol_then_paid',
+  openbsd: 'eol_then_paid',
+  'centos-stream': 'eol_then_paid',
+  opensuse: 'eol_then_paid',
+  photon: 'eol_then_paid',
+  'suse-linux-micro': 'eol_then_paid',
 };
 
 /** Other products: standard = end of active support, else end of life; extended = paid extension, else end of life after an active support. */

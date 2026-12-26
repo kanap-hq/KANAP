@@ -46,7 +46,6 @@ import {
   getProjectStatusOptions,
 } from '../../utils/portfolioI18n';
 import { useTenant } from '../../tenant/TenantContext';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
 import { useLocale } from '../../i18n/useLocale';
 import { getScoreColor } from '../tasks/theme/taskDetailTokens';
 import { fetchProjectTasksCount } from '../../utils/workspaceTabCounts';
@@ -193,7 +192,6 @@ export default function ProjectWorkspacePage() {
   }, [data?.id, data?.name, data?.item_number, addToRecent]);
 
   // Browser tab title
-  useRecordTitle(data?.item_number && data?.name ? `PRJ-${data.item_number} ${data.name}` : null);
 
   const projectMatchesCurrentRoute = React.useMemo(() => {
     const raw = String(idParam || '').trim();
@@ -912,7 +910,7 @@ export default function ProjectWorkspacePage() {
         onTabClick={rememberTab}
         drawerStorageKey="kanap.project.drawerOpen"
         initialDrawerOpen={initialDrawerOpenRef.current}
-        backLabel={t('portfolio:projects.backToList')}
+        backLabel={t('portfolio:projects.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={projectReference}
         onCopyReference={projectReference ? () => { void navigator.clipboard?.writeText(projectReference); } : undefined}

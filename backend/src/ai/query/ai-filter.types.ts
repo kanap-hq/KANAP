@@ -1,5 +1,7 @@
+import type { AiTechnologySearch } from './ai-vulnerabilities.query';
 import type { EntityManager } from 'typeorm';
 import type { BudgetNature } from '../../spend/budget-nature';
+import type { ActionType } from '../../technologies/reports/deadline-actions';
 import { AiEntitySummaryDto, AiQueryScope } from '../ai.types';
 import type { AiChargebackReport } from './ai-chargeback.query';
 import type { AiExchangeRatesBlock } from './ai-exchange-rates.query';
@@ -265,6 +267,12 @@ export type AiQueryResult = {
   applications_visible?: boolean;
   applications_visible_note?: string;
   /**
+   * `support_deadlines`: the families of actions (project, request, task) the caller reads whole. The
+   * others are counted, never named, and with none the action fields are null (`action_types_note`).
+   */
+  action_types_read?: ActionType[];
+  action_types_note?: string;
+  /**
    * `data_access`: whether limiting data access works on the database, what is missing in the
    * screen's words, the screen's counters and what the mode covers (the budget and the contracts).
    */
@@ -280,6 +288,8 @@ export type AiQueryResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  /** Vulnerabilities filtered on technologies: what was searched on each (`vulnerability_search`). */
+  technology_search?: AiTechnologySearch[];
   page: number;
   limit: number;
   returned: number;
@@ -352,6 +362,12 @@ export type AiAggregateResult = {
    */
   applications_visible?: boolean;
   applications_visible_note?: string;
+  /**
+   * `support_deadlines`: the families of actions (project, request, task) the caller reads whole. The
+   * others are counted, never named, and with none the action fields are null (`action_types_note`).
+   */
+  action_types_read?: ActionType[];
+  action_types_note?: string;
   /**
    * `data_access`: whether limiting data access works on the database, what is missing in the
    * screen's words, the screen's counters and what the mode covers (the budget and the contracts).
@@ -468,6 +484,7 @@ export type AiAggregateResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  technology_search?: AiTechnologySearch[];
   returned: number;
   truncated: boolean;
   complete: boolean;

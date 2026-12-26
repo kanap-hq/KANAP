@@ -20,7 +20,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release. KB 000081247 lists 8.9 as the latest feature release without an end date; the end date comes from the file."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release, single build 8.8.0.0 in the file."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release, single build 8.7.0.0 in the file."
     },
     {
@@ -73,7 +73,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. LTS2026 release. Release date of 8.6.1.10, the first 8.6.1 build in the file; KB 000081247 gives an LTS Support range starting April 14, 2026. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -90,7 +90,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release, single build 8.6.0.0 in the file."
     },
     {
@@ -107,7 +107,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release, single build 8.5.0.0 in the file."
     },
     {
@@ -124,7 +124,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Feature release, single build 8.4.0.0 in the file."
     },
     {
@@ -143,7 +143,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. LTS2025 release, builds 8.3.1.0 to 8.3.1.45 in the file. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -160,7 +160,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 8.3.0.0 to 8.3.0.15. The file gives this feature release a later end date than the 8.3.1 LTS release (2027-06-30), as published."
     },
     {
@@ -177,7 +177,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 8.1.0.0 and 8.1.0.10."
     },
     {
@@ -194,7 +194,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 8.0.0.0 to 8.0.0.20."
     },
     {
@@ -213,7 +213,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. LTS2024 release. Not compatible with DD9910, DD9410, DD6410 and newer models. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -230,7 +230,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. The file lists builds 7.13.0.10 and 7.13.0.20; release date of 7.13.0.10. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -247,7 +247,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -264,7 +264,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. KB 000081247 gives March 2022 as the last release date of 7.11.0.0; the file gives RTS 2023-03-20, which fits the release order (7.10.0 in 2022, 7.12.0 in July 2023). File date kept. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -281,7 +281,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.10.1.0 to 7.10.1.80. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -298,7 +298,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -315,7 +315,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -332,7 +332,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Same end date in KB 000081247 (PowerProtect DD: Software Versions)."
     },
     {
@@ -356,7 +356,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. LTS2022 release, builds 7.7.1.0 to 7.7.5.50; release date of 7.7.1.0. KB 000081247 gives this end date to 'LTS2022 7.7.x'; the file gives the earlier 7.7.0.x builds their own end date (see 7.7.0)."
     },
     {
@@ -373,7 +373,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.7.0.0 to 7.7.0.7. The file ends them on 2024-10-31; KB 000081247 lists only 'LTS2022 7.7.x' (2025-01-31). The earlier date is kept."
     },
     {
@@ -390,7 +390,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.6.0.5 to 7.6.0.40."
     },
     {
@@ -407,7 +407,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.5.0.5 and 7.5.0.10."
     },
     {
@@ -424,7 +424,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Single build 7.4.0.5."
     },
     {
@@ -441,7 +441,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.3.0.5 and 7.3.0.10."
     },
     {
@@ -458,7 +458,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.2.0.5 to 7.2.0.120; build 7.2.0.120 has an RTS date (2023-10-20) after this end date, as published."
     },
     {
@@ -475,7 +475,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 7.1.0.5 to 7.1.0.40."
     },
     {
@@ -492,7 +492,7 @@
         "standard_support_end": "EOSS Date",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row \"Data Domain DD OS\"; dates are per build, grouped by release family. Builds 6.2.1.0 to 6.2.1.120; builds 6.2.1.100 to 6.2.1.120 have RTS dates after this end date, as published. The file has a separate row 'Data Domain DD OS for DD2200 Only' that ends 6.2.1 on 2023-12-31 for the DD2200."
     }
   ]

@@ -447,8 +447,14 @@ describe('KnowledgePage place in the tree', () => {
     return view;
   };
 
-  it('opens on the first library, whole: its folders and its unfiled documents', async () => {
+  it('opens on every library when the address names none', async () => {
     await list('/knowledge');
+    expect(chosen()).toBe(ALL);
+    expect(sent()).toEqual({});
+  });
+
+  it('lists a library whole: its folders and its unfiled documents', async () => {
+    await list('/knowledge?library=documents');
     expect(chosen()).toBe('Documents');
     expect(sent()).toEqual({ library_id: 'lib-docs' });
     act(() => grid.props!.onTotalChange(12));
@@ -459,7 +465,7 @@ describe('KnowledgePage place in the tree', () => {
   });
 
   it('opens the library it chooses and closes the other one, while its arrow opens without choosing', async () => {
-    await list('/knowledge');
+    await list('/knowledge?library=documents');
     const arrow = (await row('Service Desk Docs')).querySelector('[data-toggle]')!;
     fireEvent.click(arrow);
     expect(await row('Consignes')).toBeInTheDocument();

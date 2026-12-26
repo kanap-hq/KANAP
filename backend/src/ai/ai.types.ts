@@ -27,6 +27,7 @@ export type AiMutationWriteToolName =
   | 'update_technology_people'
   | 'update_technology_web_links'
   | 'set_technology_vulnerability_alerts'
+  | 'update_end_of_support_actions'
   | 'change_vulnerability_state'
   | 'change_interface_instances'
   | 'change_interface_jobs'
@@ -66,6 +67,7 @@ export type AiToolName =
   | 'list_help_topics'
   | 'read_help_section'
   | 'find_setting'
+  | 'search_cve_names'
   | 'web_search'
   | 'describe_import_template'
   | AiMutationWriteToolName

@@ -293,6 +293,11 @@ export function floorSavedColumnWidths(
   });
 }
 
+/** AG Grid's own id for a column: `colId` first. The layout, the chooser and the filters are keyed by it. */
+function columnId(col: { colId?: string; field?: string }): string {
+  return col.colId || col.field || '';
+}
+
 export function mergeSavedColumnState(savedState: ColumnState[], defaultState: ColumnState[]): ColumnState[] {
   const defaultById = new Map<string | null | undefined, ColumnState>();
   for (const d of defaultState) defaultById.set(d.colId, d);
@@ -469,12 +474,13 @@ function useColumnState(
 
   const getDefaultColumnState = useCallback((): ColumnState[] => {
     return columns.map(col => {
-      const field = col.field || col.colId || '';
-      const isRequired = col.required || requiredColumns.includes(field);
-      const isDefaultHidden = col.defaultHidden || defaultHiddenColumns.includes(field);
+      const id = columnId(col);
+      const named = [id, col.field || id];
+      const isRequired = col.required || named.some((name) => requiredColumns.includes(name));
+      const isDefaultHidden = col.defaultHidden || named.some((name) => defaultHiddenColumns.includes(name));
       
       return {
-        colId: field,
+        colId: id,
         hide: isRequired ? false : isDefaultHidden,
         pinned: col.pinned || undefined,
         // The width AG Grid gives a column that declares none, so a reset undoes a resize there too.
@@ -511,7 +517,7 @@ function useColumnState(
       // Helper to compute hide respecting required columns
       const applyRequired = (col: ColumnState): ColumnState => {
         const field = col.colId || '';
-        const isRequired = columns.find(c => (c.field || c.colId) === field)?.required || requiredColumns.includes(field);
+        const isRequired = columns.find(c => columnId(c) === field)?.required || requiredColumns.includes(field);
         return {
           ...col,
           hide: isRequired ? false : col.hide,
@@ -520,7 +526,7 @@ function useColumnState(
 
       const minWidthById = new Map<string, number>();
       for (const column of columns) {
-        const id = column.field || column.colId || '';
+        const id = columnId(column);
         const min = columnMinWidth(column);
         if (id && min != null) minWidthById.set(id, min);
       }
@@ -895,7 +901,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // A column the chooser cannot show exists to carry a filter coming from a link: nothing may take
   // that filter away, whatever the saved layout says.
   const filterMayBeDropped = useCallback((columnKey: string) => {
-    const col = columns.find((c) => (c.field || c.colId) === columnKey);
+    const col = columns.find((c) => columnId(c) === columnKey);
     return !col?.suppressColumnsToolPanel;
   }, [columns]);
 
@@ -985,7 +991,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // exists to carry a filter coming from a link, so it never shows up in the list either.
   const visibleColumns = useMemo(() => {
     return columns.filter(col => !col.suppressColumnsToolPanel).map(col => {
-      const field = col.field || col.colId || '';
+      const field = columnId(col);
       const columnState = currentColumnState.find(state => state.colId === field);
       const isRequired = col.required || requiredColumns.includes(field);
       
@@ -1759,7 +1765,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           )}
           {statusScopeConfig && (
             <Stack direction="row" spacing={0.5} alignItems="center">
-              <Typography variant="body2">{t('common:labels.show')}:</Typography>
+              <Typography variant="body2">{t('common:labels.showColon')}</Typography>
               <RadioGroup
                 row
                 value={statusScope}

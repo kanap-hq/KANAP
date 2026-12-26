@@ -12,6 +12,8 @@ import {
   versionsOfReleases,
   type CatalogState,
   type CatalogVersionValues,
+  completeTypedVersion,
+  keepConsistent,
 } from './catalog-releases';
 import { TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../../analytics/recommended-dimensions.seed';
 import { TechnologyCpeEvents } from '../technology-cpe-events';
@@ -113,29 +115,8 @@ function addResult(total: TenantSyncResult, one: TenantSyncResult) {
   total.malformed_states.push(...one.malformed_states);
 }
 
-const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
-
 function rowValues(row: VersionRow): CatalogVersionValues {
   return { standard_support_end: row.standard_support_end ?? null, extended_support_end: row.extended_support_end ?? null, cpe_version: row.cpe_version ?? null };
-}
-
-const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
-
-/**
- * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
- * two dates would contradict each other (extended before standard); returns the fields put back.
- */
-function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
-  if (consistent(target)) return [];
-  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
-  for (const field of moved) {
-    if (consistent({ ...target, [field]: current[field] })) {
-      target[field] = current[field];
-      return [field];
-    }
-  }
-  for (const field of moved) target[field] = current[field];
-  return moved;
 }
 
 /** An entry marked `noCpe` publishes an empty identifier list on purpose. */
@@ -843,12 +824,8 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
             // the catalog, its empty values filled; a value the tenant gave stays the tenant's.
             loose.delete(version.label.toLowerCase());
             const current = rowValues(typed);
-            const target: CatalogVersionValues = { ...current };
-            for (const field of FIELDS) if (current[field] === null) target[field] = next[field];
-            const kept = keepConsistent(target, current);
+            const { target, memo: newMemo, kept } = completeTypedVersion(current, next);
             if (kept.length) result.dates_kept.push(`${product.key} ${typed.label}`);
-            const newMemo: CatalogVersionValues = { ...next };
-            for (const field of kept) newMemo[field] = current[field];
             updates.push({
               id: typed.id, catalog_key: fullKey, ...target, attach: true,
               build_prefixes: typed.build_prefixes.length ? undefined : version.build_prefixes ?? [],

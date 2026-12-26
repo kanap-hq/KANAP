@@ -1431,7 +1431,7 @@
       "metrics": "Metrics",
       "startYear": "Start year",
       "endYear": "End year",
-      "topCount": "Top count",
+      "topCount": "Lines shown",
       "chartType": "Chart type",
       "pieChart": "Pie chart",
       "horizontalBarChart": "Horizontal bar chart",

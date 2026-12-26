@@ -154,6 +154,28 @@ async function testStateOfTheSource() {
   });
 }
 
+/** A version nothing uses counts what its row would say once used, and each fix once, whatever the slices. */
+async function testPublishedUnused() {
+  await inRolledBackTransaction(async (runner) => {
+    const feed = feedOn(runner);
+    await nvd(runner, KNOWN);
+    const s = await seed(runner, 'feed-unused', '13.2.9');
+    const older = await version(runner, s.tenantId, s.tech, '13.2.1');
+    // Several slices (a first one takes 100 rows), with CVE both sources name and CVE of the feed alone.
+    const ids = Array.from({ length: 250 }, (_, n) => `CVE-2097-${80_000 + n}`);
+    for (const id of ids.slice(0, 150)) await nvd(runner, id);
+    await feed.collect(runtime(file([entry(KNOWN), ...ids.map((id) => entry(id))])));
+    await setTenant(runner, s.tenantId);
+    const opts = { manager: runner.manager, tenantId: s.tenantId };
+    const { versions } = await service.publishedForUnused(s.tech, opts);
+    assert.deepEqual(versions.map((row) => [row.label, row.total, row.open.critical, row.open.unknown]), [['13.2.1', 251, 151, 100]]);
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV later'), s.tech, older);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM technology_vulnerabilities WHERE tenant_id = $1 AND technology_version_id = $2 AND matching`, [s.tenantId, older]);
+    assert.equal(n, 251, 'the same count once it is used');
+  });
+}
+
 /** Grafana from the catalog, one version on a server, one IT owner who reads the infrastructure. */
 async function seed(runner: QueryRunner, tag: string, label: string, catalogKey: string | null = 'grafana') {
   const tenantId = await seedTenant(runner, tag);
@@ -797,5 +819,6 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['handled without numbers', testHandledWithoutNumbers],
   ['handled before the update', testHandledBeforeTheUpdate],
   ['two readers at once', testTwoReaders],
+  ['the versions nothing uses', testPublishedUnused],
 ];
 void runSpecs('kadratis feed', specs);

@@ -215,6 +215,7 @@
       "cancel_warning": "Cancellation",
       "catalog_adoption": "{{product}} catalog",
       "closure_warning": "Closure",
+      "cve_name": "CVE.org name",
       "entry_check_warning": "To check",
       "coa_id": "Chart of accounts",
       "content": "Content",
@@ -292,6 +293,7 @@
       "technology_support_contacts": "Support contacts",
       "technology_web_links": "Web links",
       "technology_vulnerability_alerts": "Vulnerability alerts",
+      "end_of_support_actions": "Handling of an end of support",
       "turnover": "Turnover",
       "typical_data": "Typical data",
       "users_year": "Users year",
@@ -451,6 +453,7 @@
       "aggregate_entities": "Aggregate entities",
       "describe_entity_filters": "Describe filters",
       "find_setting": "Find a setting",
+      "search_cve_names": "Search CVE.org names",
       "get_document": "Get document",
       "get_entity_comments": "Get comments",
       "get_entity_context": "Get entity context",
@@ -488,6 +491,8 @@
     "remaining_other": "{{count}} messages remaining this month"
   },
   "workspace": {
+    "showConversations": "Show conversations",
+    "hideConversations": "Hide conversations",
     "empty": {
       "subtitle": "Ask anything about your tasks, projects, assets or documents.",
       "suggestionsTitle": "Try asking",

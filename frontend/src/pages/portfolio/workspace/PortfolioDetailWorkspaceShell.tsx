@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../../tenant/workspaceTitle';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
@@ -295,6 +296,7 @@ export default function PortfolioDetailWorkspaceShell({
   const tabs = withTabClick(pageTabs, isCreate ? undefined : onTabClick);
   const theme = useTheme();
   const { t } = useTranslation(['portfolio', 'admin']);
+  usePageTitle(isCreate || !title ? null : [itemReference, title].filter(Boolean).join(' '));
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   const [drawerOpen, setDrawerOpen] = React.useState(

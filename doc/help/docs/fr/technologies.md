@@ -31,11 +31,13 @@ Une technologie couvre un produit dans son ensemble. « SQL Server » désigne t
 
 Rendez-vous dans **Cartographie > Technologies** et cliquez sur **Nouvelle technologie**.
 
-La fenêtre s'ouvre sur le **Catalogue** : une liste de produits courants avec une description courte, leur éditeur, leur famille et leur type d'hébergement. Cherchez par nom, puis cliquez sur une entrée. Kadratis crée aussitôt la technologie avec son éditeur, sa famille, son type d'hébergement, ses identifiants CPE produit, ses noms CVE.org, ses versions avec leurs dates de fin de support et la description courte dans votre langue, puis l'ouvre. Une entrée reste proposée lorsqu'une technologie du même nom a été saisie à la main. L'ajout la complète, et l'entrée l'indique (Complète TEC-10). Une recherche qui correspond à une entrée du catalogue déjà adoptée la liste sous **Déjà dans vos technologies**, avec la référence de votre technologie, et un clic ouvre cette technologie ; tant que la recherche est vide, cette section reste masquée.
+La fenêtre s'ouvre sur le **Catalogue** : une liste de produits courants avec une description courte, leur éditeur, leur famille et leur type d'hébergement. Cherchez par nom ou par éditeur, puis cliquez sur une entrée. Kadratis crée aussitôt la technologie avec son éditeur, sa famille, son type d'hébergement, ses identifiants CPE produit, ses noms CVE.org, ses versions avec leurs dates de fin de support et la description courte dans votre langue, puis l'ouvre. Une entrée reste proposée lorsqu'une technologie du même nom a été saisie à la main. L'ajout la complète, et l'entrée l'indique (Complète TEC-10). Pour une technologie saisie sous un autre nom, voir [Versions issues du catalogue](#versions-issues-du-catalogue). Une recherche qui correspond à une entrée du catalogue déjà adoptée la liste sous **Déjà dans vos technologies**, avec la référence de votre technologie, et un clic ouvre cette technologie ; tant que la recherche est vide, cette section reste masquée.
 
 Une technologie adoptée depuis le catalogue reste à jour : quand l'éditeur publie une nouvelle version ou change une date, Kadratis ajoute la version et déplace la date (voir [Versions issues du catalogue](#versions-issues-du-catalogue)).
 
-Pour un produit que le catalogue ne connaît pas, cliquez sur **Saisir une technologie absente du catalogue**. Renseignez :
+Quand Kadratis reçoit la liste CVE.org, la recherche affiche aussi **Autres produits publiés sur CVE.org** : les produits absents du catalogue, chacun avec son éditeur et son nombre de vulnérabilités. Cliquez sur l'un d'eux pour créer la technologie avec son nom, son éditeur et son nom CVE.org. Ses vulnérabilités sont suivies aussitôt, et elle n'a ni version ni date de support tant que vous n'en ajoutez pas. Un produit que l'une de vos technologies suit déjà affiche la référence de celle-ci, et un clic l'ouvre. Voir [Identifiants de vulnérabilité](#identifiants-de-vulnerabilite).
+
+Pour tout autre produit, cliquez sur **Saisir une technologie absente du catalogue**. Renseignez :
 
 - **Nom** (obligatoire) : unique parmi vos technologies.
 - **Famille** : le genre de technologie (base de données, hyperviseur, annuaire et identité, etc.).
@@ -52,7 +54,7 @@ Pour un produit que le catalogue ne connaît pas, cliquez sur **Saisir une techn
 
 Le système d'exploitation d'un serveur est une technologie de la famille **Système d'exploitation**. Ajoutez-la au serveur comme toute autre technologie, avec sa version : quand le serveur n'en a pas encore, elle devient son système d'exploitation. La fiche du serveur l'affiche en tête de sa section **Technologies**, avec la mention « Système d'exploitation ». Voir [Actifs](assets.md#systeme-dexploitation).
 
-Le catalogue propose Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, IBM AIX, IBM i et Oracle Solaris. Il liste les versions dont le support a pris fin en 2010 ou après, et pour Windows Server les seules versions à support long.
+Le catalogue propose Windows Server, Ubuntu, Red Hat Enterprise Linux, Debian, SUSE Linux Enterprise Server, Rocky Linux, AlmaLinux, Oracle Linux, Amazon Linux, Alpine Linux, CentOS, CentOS Stream, openSUSE Leap, SUSE Linux Micro, VMware Photon OS, FreeBSD, OpenBSD, IBM AIX, IBM i et Oracle Solaris. Il liste les versions dont le support a pris fin en 2010 ou après, et pour Windows Server les seules versions à support long.
 
 Le sens des deux dates de support dépend de l'éditeur :
 
@@ -68,7 +70,7 @@ Les systèmes d'exploitation du catalogue ont des identifiants CPE produit : Kad
 
 Les distributions Linux publient leurs vulnérabilités par paquet. Kadratis suit le support de chaque version et rapproche les vulnérabilités que l'éditeur attribue à la version. Il ne sait pas quels paquets un serveur a installés, ni à quel niveau. Pour les distributions Linux du catalogue, la table des versions mène au suivi de sécurité du distributeur, où vous pouvez vérifier chaque paquet. Voir [Versions issues du catalogue](#versions-issues-du-catalogue).
 
-Les systèmes d'exploitation sont exclus des alertes de vulnérabilité par défaut. Sans la version exacte d'un serveur, un système d'exploitation remonterait un très grand nombre de vulnérabilités, la plupart déjà corrigées. Cela vaut pour une technologie de la famille **Système d'exploitation** et pour un système d'exploitation adopté depuis le catalogue, quelle que soit sa famille. Une technologie existante que vous adoptez depuis le catalogue comme système d'exploitation passe exclue elle aussi. Les serveurs dont la [version exacte](#exact-version) est connue peuvent compter malgré tout : voir [Serveurs dont la version exacte est connue](vulnerabilities.md#known-servers). Vous pouvez la réinclure : voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
+Les systèmes d'exploitation sont exclus des alertes de vulnérabilité par défaut. Sans la version exacte d'un serveur, un système d'exploitation remonterait un très grand nombre de vulnérabilités, la plupart déjà corrigées. Cela vaut pour une technologie de la famille **Système d'exploitation** et pour un système d'exploitation adopté depuis le catalogue, quelle que soit sa famille. Une technologie existante que vous complétez depuis le catalogue comme système d'exploitation passe exclue elle aussi. Les serveurs dont la [version exacte](#exact-version) est connue peuvent compter malgré tout : voir [Serveurs dont la version exacte est connue](vulnerabilities.md#known-servers). Vous pouvez la réinclure : voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
 
 Les installations mises à jour depuis une version antérieure gardent leurs données : les systèmes d'exploitation utilisés par les serveurs, et les entrées ajoutées à l'ancienne liste des systèmes d'exploitation des paramètres, sont devenus des technologies, avec leurs versions et leurs dates.
 
@@ -89,13 +91,13 @@ Chaque ligne est une technologie. Cliquez sur une ligne pour l'ouvrir.
 | **Serveurs** | Les actifs en service sur lesquels elle est installée. Les clusters ne sont pas comptés, ni les machines virtuelles d'un hôte qui la porte. La pastille **Serveurs** de la fiche et le rapport [Fins de support](end-of-support.md) donnent le même nombre |
 | **Applications** | Les applications qui la déclarent ou sont hébergées sur un serveur qui la porte |
 | **Prochaine fin de support** | La plus proche fin de support à venir parmi les versions en service : la fin standard, ou la fin étendue quand les fins standard sont passées. Survolez la date pour savoir laquelle. En orange quand elle tombe dans les 12 prochains mois. Quand une version en service n'a plus aucun support, la date où il a pris fin s'affiche à la place, en rouge : survolez-la pour voir la version et la prochaine fin à venir |
-| **Vulnérabilités à traiter** | Les vulnérabilités connues encore à traiter sur les versions en service qui sont dans les alertes. En orange avec le nombre de critiques ou élevées (`3 · 1 critiques ou élevées`). Cliquez pour ouvrir la page [Vulnérabilités](vulnerabilities.md) sur cette technologie. Présente quand les vulnérabilités sont suivies |
+| **Vulnérabilités à traiter** | Les vulnérabilités connues encore à traiter sur les versions en service qui sont dans les alertes. En orange avec le nombre de critiques ou élevées (`3 · 1 critiques ou élevées`). Cliquez pour ouvrir la page [Vulnérabilités](vulnerabilities.md) sur cette technologie. **Sans identifiant** s'affiche à la place quand la technologie n'a ni identifiant CPE ni nom CVE.org : Kadratis ne recherche rien pour elle. Présente quand les vulnérabilités sont suivies |
 
 **Colonnes supplémentaires** (par le sélecteur de colonnes) : **Cycle de vie**, **Versions en service**, **Responsable IT**.
 
 Quand les vulnérabilités sont suivies, la colonne **Éditeur** ouvre aussi la page Vulnérabilités sur les produits de cet éditeur. Voir [Vulnérabilités](vulnerabilities.md) pour savoir quand elles sont suivies.
 
-**Filtres** : **Famille**, **Éditeur** et **Cycle de vie** proposent des filtres à cases à cocher. La zone de recherche porte sur le nom, l'éditeur et la référence.
+**Filtres** : **Famille**, **Éditeur** et **Cycle de vie** proposent des filtres à cases à cocher. Quand les vulnérabilités sont suivies, le filtre de leur colonne garde les technologies **Sans identifiant** ou **Avec un identifiant**. La zone de recherche porte sur le nom, l'éditeur et la référence.
 
 **Actions** :
 
@@ -173,17 +175,22 @@ Changer plus tard la famille ou le type d'hébergement d'une technologie laisse 
 
 #### Versions issues du catalogue
 
-Une version issue du catalogue affiche **Catalogue** à côté de son libellé, et une technologie adoptée depuis le catalogue affiche à côté de **Versions** une icône d'information qui indique que ses versions et leurs dates sont tenues à jour depuis le catalogue. Kadratis consulte le catalogue chaque jour dans le cloud. Sur une installation sur site, chaque version de Kadratis apporte son catalogue au démarrage, sauf si votre administrateur active la consultation quotidienne dans [Flux externes](external-feeds.md).
+Une version issue du catalogue affiche **Catalogue** à côté de son libellé, et une technologie adoptée depuis le catalogue affiche à côté de **Versions** une icône d'information qui indique que ses versions et leurs dates sont tenues à jour depuis le catalogue. Quand le catalogue ne donne aucune version pour le produit, le tableau des versions l'indique, et vous les ajoutez à la main. Kadratis consulte le catalogue chaque jour dans le cloud. Sur une installation sur site, chaque version de Kadratis apporte son catalogue au démarrage, sauf si votre administrateur active la consultation quotidienne dans [Flux externes](external-feeds.md).
 
 Les dates viennent de deux sources. La plupart des produits les tiennent d'endoflife.date. Pour les produits qu'endoflife.date ne couvre pas, comme Cisco NX-OS, Juniper Junos ou Dell PowerStore, Kadratis relève les dates sur les pages officielles de l'éditeur. Chaque version de Kadratis met ces dates à jour.
 
 Une version dont Kadratis a relevé les dates affiche leur source sous son libellé : « Source : », l'éditeur et le jour où les dates ont été vérifiées. Le nom de l'éditeur mène à la page d'où viennent les dates. La ligne reste tant que les deux dates de fin correspondent au catalogue. Elle disparaît dès que vous en changez une. Quand l'éditeur ne prévoit aucune fin de support, comme pour IBM WebSphere 8.5 et 9.0, les deux colonnes de fin de support indiquent « Aucune fin prévue par l'éditeur ».
 
-Certains produits n'ont pas de dates publiques : HPE Aruba Networking AOS-CX, Pure Storage Purity//FA, HPE Alletra 5000/6000 (NimbleOS), Rubrik CDM, Cohesity DataProtect et PRTG Network Monitor. Le catalogue les apporte sans versions. Saisissez vous-même vos versions et leurs dates.
+Pour certains produits, le catalogue n'a pas de dates de support, parce que l'éditeur n'en donne aucune ou parce que Kadratis ne les a pas vérifiées. Le catalogue apporte ces produits sans versions, pour que vous puissiez suivre leurs vulnérabilités. Saisissez vous-même vos versions et leurs dates.
 
 Une distribution Linux du catalogue affiche une ligne sous le tableau : « Ce distributeur publie ses vulnérabilités par paquet ». La ligne mène au suivi de sécurité du distributeur, par exemple le suivi de sécurité Debian ou les mises à jour de sécurité Red Hat. Vous y voyez quels paquets une vulnérabilité touche et quelles mises à jour la corrigent. Voir [Systèmes d'exploitation](#systemes-dexploitation).
 
 La consultation ajoute les nouvelles versions, les nouveaux identifiants CPE produit et les nouveaux noms CVE.org du produit, et met à jour les dates de fin de support, les identifiants et les noms que le catalogue a changés. Elle n'écrase jamais une valeur que vous avez changée, et ne recrée jamais une version, un identifiant ou un nom que vous avez supprimé. Une version saisie avant que le catalogue ne la connaisse lui est rattachée quand les libellés correspondent, et ses dates vides sont remplies.
+
+Deux lignes de l'onglet **Aperçu** relient au catalogue ce que vous avez saisi à la main. Elles s'affichent avec le niveau Membre sur l'infrastructure :
+
+- **Une technologie qui ressemble à une entrée du catalogue** : au-dessus des versions, par exemple « Cette technologie ressemble à VMware vSphere (Broadcom) dans le catalogue. » **Rattacher** ajoute les identifiants et les versions qui lui manquent, avec leurs dates, ainsi que l'éditeur et la description quand ils sont vides. La technologie garde son nom, sa famille, son type d'hébergement et ses liens. Quand plusieurs entrées pourraient convenir, aucune ligne ne s'affiche.
+- **Des liens sur une version saisie que le catalogue a sous un libellé proche** : sous les versions, par exemple « Sur 22.04 : 3 serveurs. Le catalogue propose 22.04 LTS. » **Déplacer vers 22.04 LTS** les déplace avec leurs notes. Les décisions et les notes sur leurs vulnérabilités suivent. Un serveur ou une application déjà lié à la version du catalogue garde ce lien, et celui de la version saisie est retiré. Le lien gardé porte alors les deux notes, l'une après l'autre (un même texte une seule fois), et reprend la marque de système d'exploitation. Un lien garde sa version exacte quand c'est un numéro de la version du catalogue. Le lien gardé reprend celle de l'autre quand il n'en a pas. Quand les deux diffèrent, il garde la sienne et inscrit l'autre dans ses notes. Quand les deux notes sont trop longues ensemble, rien n'est déplacé : raccourcissez-en une d'abord. La version saisie reste dans la table, et les applications que vous ne pouvez pas lire restent dessus. L'historique montre le déplacement.
 
 #### Identifiants de vulnérabilité
 
@@ -274,7 +281,7 @@ Dessous, quand les vulnérabilités sont suivies, la section **Vulnérabilités*
 
 #### Vulnérabilités
 
-Un résumé des vulnérabilités, une ligne par version installée de la technologie, dans l'ordre de la table des versions. Le nombre à côté du titre est le nombre de vulnérabilités distinctes, tous états confondus.
+Un résumé des vulnérabilités, une ligne par version en service de la technologie, dans l'ordre de la table des versions. Le nombre à côté du titre est le nombre de vulnérabilités distinctes, tous états confondus.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
@@ -285,11 +292,21 @@ Un résumé des vulnérabilités, une ligne par version installée de la technol
 
 **Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur la version : sur ses vulnérabilités à traiter quand elle en a, sur tous les états sinon. **Tout voir dans la page Vulnérabilités**, sous la table, ouvre la page sur toute la technologie, tous états confondus.
 
-Les versions qu'aucun serveur ni aucune application n'utilise n'ont pas de ligne. Elles sont nommées ensemble sous la table, par exemple « Non installées : 2016, 2017 ». Kadratis ne recherche les vulnérabilités que des versions installées sur un serveur ou déclarées par une application.
+Les versions qu'aucun serveur ni aucune application n'utilise viennent en dernier, sous **Versions non utilisées**, avec leurs vulnérabilités publiées par sévérité. Elles sont là pour information : elles ne déclenchent aucune alerte, n'ont pas d'état à traiter et ne comptent nulle part, y compris à côté du titre.
 
 Quand la technologie ou certaines de ses versions sont hors des alertes, une ligne en tête de la section le dit : **Exclue des alertes**, **Exclue des alertes, sauf 2 versions** ou **3 versions exclues des alertes**. Sur un système d'exploitation dont personne n'a changé le réglage, la ligne indique **Dans les alertes pour les serveurs dont la version exacte est connue**. Avec le niveau Membre sur l'infrastructure, **Modifier** à côté ouvre la table des versions de l'onglet Aperçu, où se trouvent les interrupteurs. Voir [Alertes de vulnérabilité](#alertes-de-vulnerabilite).
 
-Kadratis rapproche à nouveau la technologie dès que ses identifiants, ses noms CVE.org, ses versions, ses serveurs ou ses applications changent. Après un nouvel identifiant CPE produit, la section indique « Recherche des vulnérabilités en cours… » pendant que Kadratis lit ce produit dans la NVD. Quand cette lecture ne peut pas aboutir, la section le dit. **Actualiser** (`infrastructure:member`) lance la comparaison à la main.
+Kadratis rapproche à nouveau la technologie dès que ses identifiants, ses noms CVE.org, ses versions, ses serveurs ou ses applications changent. **Actualiser** (`infrastructure:member`) lance la comparaison à la main.
+
+« Aucune vulnérabilité connue ne concerne cette technologie. » ne s'affiche qu'après une recherche réussie. Sinon, la section dit ce qui manque :
+
+- « Aucune vulnérabilité ne peut être recherchée : cette technologie n'a pas d'identifiant. » Avec le niveau Membre sur l'infrastructure, **En ajouter un** ouvre les [identifiants](#identifiants-de-vulnerabilite).
+- « Recherche des vulnérabilités en cours… » : Kadratis lit un nouvel identifiant CPE produit dans la NVD.
+- « La recherche des vulnérabilités n'a pas pu aboutir. »
+- « La liste de CVE.org n'a pas encore été lue. »
+- « Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore. » Avec le niveau Membre sur l'infrastructure, **Ajouter une version** ouvre la table des versions.
+- « Aucun serveur ni aucune application n'utilise encore cette technologie. »
+- « Technologie retirée : les vulnérabilités ne sont pas recherchées. »
 
 ### Relations
 
@@ -399,7 +416,7 @@ Un gros fichier prend du temps à charger et retient les liens de ses technologi
 - **Applications** : la section **Technologies**, en haut de l'onglet Exploitation, liste ce dont une application dépend. Voir [Applications](applications.md#operations).
 - **Actifs** : la section **Technologies** de l'onglet Exploitation d'un actif liste ce que porte le serveur, son système d'exploitation en tête. Voir [Actifs](assets.md#operations).
 - **Contrats**, **lignes budgétaires** et **incidents** : un champ **Technologies** dans leur onglet Relations, pour les utilisateurs qui peuvent lire l'infrastructure.
-- Rapport **Fins de support** : les versions qui atteignent leur fin de support, systèmes d'exploitation compris, et ce qu'elles touchent. Voir [Fins de support](end-of-support.md).
+- Rapport **Fins de support** : les versions qui atteignent leur fin de support, systèmes d'exploitation compris, ce qu'elles touchent, et les projets, demandes et tâches qui les traitent. Voir [Fins de support](end-of-support.md).
 - **Vulnérabilités** : les vulnérabilités connues des versions en service, et les serveurs et applications qu'elles atteignent. Voir [Vulnérabilités](vulnerabilities.md).
 - **Zones d'administration** : les services d'annuaire avec leur zone, et les serveurs qui portent une technologie d'annuaire hors de la zone la plus sensible. Voir [Zones d'administration](administration-view.md).
 - **Contacts** : la section **Lié à** d'un contact liste les technologies qu'il supporte. Voir [Contacts](contacts.md#ou-les-contacts-sont-utilises).
@@ -411,12 +428,14 @@ Une fiche créée comme application peut être en réalité une technologie, par
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les technologies avec les mêmes droits que cette page, y compris les fichiers joints à l'une d'elles (nom, type, taille et date d'ajout). Demandez par exemple : « Qui est responsable de TEC-3 ? », « Quels liens web a PostgreSQL ? », « Quels fichiers sont joints à TEC-3 ? », « Les alertes de vulnérabilité sont-elles actives sur TEC-3 ? » ou « Quelles technologies sont hors support ? »
+[Kad](ai-assistant.md) lit les technologies avec les mêmes droits que cette page, y compris les fichiers joints à l'une d'elles (nom, type, taille et date d'ajout). Demandez par exemple : « Qui est responsable de TEC-3 ? », « Quels liens web a PostgreSQL ? », « Quels fichiers sont joints à TEC-3 ? », « Les alertes de vulnérabilité sont-elles actives sur TEC-3 ? » ou « Quelles technologies sont hors support ? » Il lit aussi les deux propositions de [Versions issues du catalogue](#versions-issues-du-catalogue) et, quand les vulnérabilités sont suivies, ce qui a été recherché pour une technologie et les vulnérabilités publiées des versions non utilisées.
 
 Avec le niveau Membre sur l'infrastructure, Kad écrit aussi, et chaque modification arrive sous forme d'aperçu que vous approuvez :
 
-- Adopter une entrée du catalogue, compléter une technologie du même nom saisie à la main, ou créer une technologie que le catalogue ne connaît pas. Pour une entrée du catalogue déjà présente dans vos technologies, même renommée, Kad ne prépare pas de seconde technologie : il nomme la vôtre avec sa référence et son nom actuel, et propose de l'ouvrir ou de la modifier.
+- Adopter une entrée du catalogue, compléter une technologie du même nom saisie à la main, en rattacher une à l'entrée que sa page propose, ou créer une technologie que le catalogue ne connaît pas. Quand seul CVE.org connaît le produit, Kad trouve son nom publié et crée la technologie avec ce nom : ses vulnérabilités sont ainsi suivies aussitôt. Pour une entrée du catalogue déjà présente dans vos technologies, même renommée, Kad ne prépare pas de seconde technologie : il nomme la vôtre avec sa référence et son nom actuel, et propose de l'ouvrir ou de la modifier.
 - Modifier les champs de la technologie.
+- La lier à des serveurs et à des applications, ou retirer ces liens. Un système d'exploitation s'enregistre sur la page du serveur.
+- Faire passer les liens d'une version saisie à la version du catalogue, comme le bouton **Déplacer vers** de cette page, y compris pour un système d'exploitation. L'aperçu nomme les deux versions et compte les serveurs et les applications. Ce déplacement ne s'annule pas.
 - Ajouter des versions et changer leurs libellés, leurs dates et leurs notes.
 - Ajouter ou retirer des responsables IT, des responsables métier et des contacts de support.
 - Ajouter, modifier ou retirer des liens web.

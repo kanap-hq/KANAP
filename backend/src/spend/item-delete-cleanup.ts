@@ -10,6 +10,7 @@ import { unreferencedPaths } from '../common/storage-path-refs';
 import { StorageService } from '../common/storage/storage.service';
 import { UserTimeAggregateService } from '../portfolio/services/user-time-aggregate.service';
 import { deleteTaskActivities } from '../tasks/task-delete-cleanup';
+import { deadlineAuditValue, handDeadlinesToRequests } from '../technologies/reports/deadline-actions';
 
 // What an item delete removes besides versions, amounts and allocations. Links,
 // attachments and contract links go here, before their foreign keys to the item
@@ -188,6 +189,20 @@ export async function deleteItemTasks(
     [tenantId, taskIds],
   );
   if (requests.length > 0) {
+    // The ends of support a task dealt with stay with the request that came out of it.
+    const source = deps.auditSource ? { source: deps.auditSource.source, sourceRef: deps.auditSource.sourceRef ?? null } : {};
+    for (const deadline of await handDeadlinesToRequests(manager, tenantId, taskIds)) {
+      await deps.audit.log({
+        table: 'end_of_support_actions',
+        recordId: deadline.item_id,
+        action: 'create',
+        before: null,
+        after: deadlineAuditValue('request', deadline.request_id, deadline),
+        userId: deps.userId,
+        parent: { table: 'portfolio_requests', id: deadline.request_id },
+        ...source,
+      }, { manager });
+    }
     await manager.query(
       `UPDATE portfolio_requests SET origin_task_id = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, requests.map((r) => r.id)],
@@ -213,7 +228,7 @@ export async function deleteItemTasks(
           before: { origin_task: labelOf(request), __origin_task_id: request.origin_task_id },
           after: { origin_task: null, __origin_task_id: null },
           userId: deps.userId,
-          ...(deps.auditSource ? { source: deps.auditSource.source, sourceRef: deps.auditSource.sourceRef ?? null } : {}),
+          ...source,
         },
         { manager },
       );

@@ -3,7 +3,7 @@ import type { CsvLanguage } from '../../common/csv-sheet/types';
 /**
  * The words of the end of support export (`GET technologies/reports/end-of-support/export`): the screen's
  * words, copied from `frontend/src/locales/<lang>/it.json` at the keys below (a spec checks them), plus the
- * four headers only the file has (`extendedEnd`, `serverNames`, `applicationNames`, `recordType`).
+ * headers only the file has (`extendedEnd`, `serverNames`, `applicationNames`, `recordType` and those of what deals with a deadline).
  */
 
 /** Where each screen label comes from in `it.json`. */
@@ -24,6 +24,8 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   reference: 'pages.technologies.columns.reference',
   typeFilter: 'pages.endOfSupport.filters.type',
   allTypes: 'pages.endOfSupport.filters.allTypes',
+  actionFilter: 'pages.endOfSupport.filters.handling',
+  allActions: 'pages.endOfSupport.filters.allHandling',
   horizon: 'pages.endOfSupport.filters.horizon',
   monthsOne: 'pages.endOfSupport.filters.months_one',
   monthsOther: 'pages.endOfSupport.filters.months_other',
@@ -34,6 +36,11 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   state_out_of_support: 'pages.endOfSupport.states.out_of_support',
   state_extended_support: 'pages.endOfSupport.states.extended_support',
   state_upcoming: 'pages.endOfSupport.states.upcoming',
+  action_none: 'pages.endOfSupport.actionStates.none',
+  action_requested: 'pages.endOfSupport.actionStates.requested',
+  action_late: 'pages.endOfSupport.actionStates.late',
+  action_planned: 'pages.endOfSupport.actionStates.planned',
+  action_hidden: 'pages.endOfSupport.actionStates.hidden',
   milestone_end_of_life: 'pages.endOfSupport.milestones.end_of_life',
   milestone_support_contract: 'pages.endOfSupport.milestones.support_contract',
   gap_application_without_server: 'pages.endOfSupport.gaps.application_without_server',
@@ -47,7 +54,10 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   record_asset: 'workspace.application.relations.types.asset',
 } as const;
 
-export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | 'extendedEnd' | 'serverNames' | 'applicationNames' | 'recordType', string>;
+type FileOnlyLabel = 'extendedEnd' | 'serverNames' | 'applicationNames' | 'recordType'
+  | 'actionReferences' | 'actionNames' | 'latestEnd' | 'actionState';
+
+export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | FileOnlyLabel, string>;
 
 export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExportLabels> = {
   en: {
@@ -67,6 +77,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     reference: 'Reference',
     typeFilter: 'Type',
     allTypes: 'All types',
+    actionFilter: 'Handled by',
+    allActions: 'All',
     horizon: 'Horizon',
     monthsOne: '{{count}} month',
     monthsOther: '{{count}} months',
@@ -77,6 +89,11 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_out_of_support: 'Out of support',
     state_extended_support: 'Extended support',
     state_upcoming: 'Ends soon',
+    action_none: 'Nothing planned',
+    action_requested: 'Requested',
+    action_late: 'Ends too late',
+    action_planned: 'Planned',
+    action_hidden: 'Not visible to you',
     milestone_end_of_life: 'End of life',
     milestone_support_contract: 'Support contract',
     gap_application_without_server: 'Hosted application without a server',
@@ -92,6 +109,10 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     serverNames: 'Server names',
     applicationNames: 'Application names',
     recordType: 'Record type',
+    actionReferences: 'Handled by: references',
+    actionNames: 'Handled by: names',
+    latestEnd: 'Latest planned end',
+    actionState: 'Handling',
   },
   fr: {
     deadlinesSheet: 'Échéances',
@@ -110,6 +131,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     reference: 'Référence',
     typeFilter: 'Type',
     allTypes: 'Tous les types',
+    actionFilter: 'Traité par',
+    allActions: 'Tous',
     horizon: 'Horizon',
     monthsOne: '{{count}} mois',
     monthsOther: '{{count}} mois',
@@ -120,6 +143,11 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_out_of_support: 'Hors support',
     state_extended_support: 'Support étendu',
     state_upcoming: 'Fin proche',
+    action_none: 'Rien de prévu',
+    action_requested: 'Demande en cours',
+    action_late: 'Finit trop tard',
+    action_planned: 'Prévu',
+    action_hidden: 'Non visible pour vous',
     milestone_end_of_life: 'Fin de vie',
     milestone_support_contract: 'Contrat de support',
     gap_application_without_server: 'Application hébergée sans serveur',
@@ -135,6 +163,10 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     serverNames: 'Noms des serveurs',
     applicationNames: 'Noms des applications',
     recordType: 'Type de fiche',
+    actionReferences: 'Traité par : références',
+    actionNames: 'Traité par : noms',
+    latestEnd: 'Dernière fin prévue',
+    actionState: 'Prise en charge',
   },
   de: {
     deadlinesSheet: 'Fristen',
@@ -153,6 +185,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     reference: 'Referenz',
     typeFilter: 'Typ',
     allTypes: 'Alle Typen',
+    actionFilter: 'Bearbeitet durch',
+    allActions: 'Alle',
     horizon: 'Zeitraum',
     monthsOne: '{{count}} Monat',
     monthsOther: '{{count}} Monate',
@@ -163,6 +197,11 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_out_of_support: 'Ohne Support',
     state_extended_support: 'Erweiterter Support',
     state_upcoming: 'Endet bald',
+    action_none: 'Nichts geplant',
+    action_requested: 'Anfrage offen',
+    action_late: 'Endet zu spät',
+    action_planned: 'Geplant',
+    action_hidden: 'Für Sie nicht sichtbar',
     milestone_end_of_life: 'Lebensende',
     milestone_support_contract: 'Supportvertrag',
     gap_application_without_server: 'Gehostete Anwendung ohne Server',
@@ -178,6 +217,10 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     serverNames: 'Servernamen',
     applicationNames: 'Anwendungsnamen',
     recordType: 'Datensatztyp',
+    actionReferences: 'Bearbeitet durch: Referenzen',
+    actionNames: 'Bearbeitet durch: Namen',
+    latestEnd: 'Spätestes geplantes Ende',
+    actionState: 'Bearbeitung',
   },
   es: {
     deadlinesSheet: 'Vencimientos',
@@ -196,6 +239,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     reference: 'Referencia',
     typeFilter: 'Tipo',
     allTypes: 'Todos los tipos',
+    actionFilter: 'Gestionado por',
+    allActions: 'Todos',
     horizon: 'Horizonte',
     monthsOne: '{{count}} mes',
     monthsOther: '{{count}} meses',
@@ -206,6 +251,11 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_out_of_support: 'Sin soporte',
     state_extended_support: 'Soporte extendido',
     state_upcoming: 'Termina pronto',
+    action_none: 'Nada previsto',
+    action_requested: 'Solicitud en curso',
+    action_late: 'Termina demasiado tarde',
+    action_planned: 'Previsto',
+    action_hidden: 'No visible para usted',
     milestone_end_of_life: 'Fin de vida',
     milestone_support_contract: 'Contrato de soporte',
     gap_application_without_server: 'Aplicación alojada sin servidor',
@@ -221,5 +271,9 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     serverNames: 'Nombres de servidores',
     applicationNames: 'Nombres de aplicaciones',
     recordType: 'Tipo de ficha',
+    actionReferences: 'Gestionado por: referencias',
+    actionNames: 'Gestionado por: nombres',
+    latestEnd: 'Último fin planificado',
+    actionState: 'Gestión',
   },
 };

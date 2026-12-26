@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { linkProvenance } from '../../../common/link-provenance';
@@ -14,6 +15,7 @@ import {
   otherVersionNumberText,
   technologyNumberCardText,
   technologyKeptVersionCardText,
+  technologyVersionMoveCard,
   technologyVersionCardText,
   writeActionText,
 } from '../../ai-write-texts';
@@ -32,6 +34,15 @@ import { previewTarget } from '../ai-preview-target';
 
 const OPERATING_SYSTEM_MESSAGE =
   "An operating system is recorded from the server's page, in its operating system field, not as a technology link.";
+
+const MOVE_UNDO_MESSAGE = 'A move to a catalog version cannot be undone.';
+
+const VERSION_MOVE = z.object({
+  from: z.string().trim().min(1).max(100)
+    .describe('Label of the typed version whose links move, as `version_moves` of the technology gives it.'),
+  to: z.string().trim().min(1).max(100).optional()
+    .describe('Label of the catalog version that receives them. Omitted: the one `version_moves` proposes.'),
+});
 
 const INSTALLED_VERSION = z.string().trim().max(INSTALLED_VERSION_MAX).nullable().optional()
   .describe('Exact number installed (13.2.9) when the version is a branch (13.2). On a link already there, sets that number; null clears it. Never guess it.');
@@ -60,6 +71,16 @@ const SERVER_LINK = z.object({
     .describe('Version label, as the screen writes it; created when the technology does not have it. Omitted: version unknown.'),
 });
 
+function asksLinks(value: {
+  applications?: { add?: unknown[]; remove?: unknown[] };
+  servers?: { add?: unknown[]; remove?: unknown[] };
+}): boolean {
+  return (value.applications?.add?.length ?? 0) > 0
+    || (value.applications?.remove?.length ?? 0) > 0
+    || (value.servers?.add?.length ?? 0) > 0
+    || (value.servers?.remove?.length ?? 0) > 0;
+}
+
 const SERVER_ADD = SERVER_LINK.extend({ installed_version: INSTALLED_VERSION });
 
 export const UpdateTechnologyLinksInputSchema = z.object({
@@ -77,11 +98,12 @@ export const UpdateTechnologyLinksInputSchema = z.object({
     remove: z.array(SERVER_LINK).optional()
       .describe('Servers to remove the technology from, on the exact version (omitted: the version-unknown link).'),
   }).optional(),
-}).refine((value) => (value.applications?.add?.length ?? 0) > 0
-  || (value.applications?.remove?.length ?? 0) > 0
-  || (value.servers?.add?.length ?? 0) > 0
-  || (value.servers?.remove?.length ?? 0) > 0, {
+  move_to_catalog_version: VERSION_MOVE.optional()
+    .describe('Moves every link of a typed version to the catalog version of the same release, keeping notes and provenance (a link already on the catalog version keeps its own and holds both notes). For any family, operating systems included. Used on its own.'),
+}).refine((value) => !!value.move_to_catalog_version || asksLinks(value), {
   message: 'At least one link to add or remove is required.',
+}).refine((value) => !value.move_to_catalog_version || !asksLinks(value), {
+  message: 'A move to a catalog version is made on its own, without links to add or remove.',
 });
 
 type UpdateTechnologyLinksInput = z.infer<typeof UpdateTechnologyLinksInputSchema>;
@@ -183,6 +205,30 @@ function asDeclaration(value: unknown): Declaration | null {
   const linkId = textOrNull(raw.link_id);
   if (!linkId) return null;
   return { link_id: linkId, version: asVersion(raw.version), installed_version: textOrNull(raw.installed_version), notes: textOrNull(raw.notes) };
+}
+
+/** The move a preview shows: the two versions, what the person saw, and a print of the rows behind it. */
+type StoredMove = {
+  from: { id: string; label: string };
+  to: { id: string; label: string };
+  servers: number;
+  applications: number;
+  applications_hidden: boolean;
+  fingerprint: string;
+};
+
+function coerceMove(value: unknown): StoredMove | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, any>;
+  const version = (entry: any) => ({ id: String(entry?.id ?? ''), label: String(entry?.label ?? '') });
+  return {
+    from: version(raw.from),
+    to: version(raw.to),
+    servers: Number(raw.servers ?? 0),
+    applications: Number(raw.applications ?? 0),
+    applications_hidden: raw.applications_hidden === true,
+    fingerprint: String(raw.fingerprint ?? ''),
+  };
 }
 
 /** The renumbered links of a stored group, each with its application or its server. */
@@ -352,19 +398,20 @@ function linkedNotes(changes: StoredChanges): string[] {
 @Injectable()
 export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOperation<UpdateTechnologyLinksInput> {
   readonly toolName = 'update_technology_links' as const;
-  readonly description = 'Create a preview to declare a technology on applications (with its version, its exact number and, optionally, its deployment servers) or install it on servers, and to remove those links. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
+  readonly description = 'Create a preview to declare a technology on applications (with its version, its exact number and, optionally, its deployment servers) or install it on servers, to remove those links, or to move the links of a typed version to the catalog version of the same release (`move_to_catalog_version`). A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
   readonly inputSchema = UpdateTechnologyLinksInputSchema;
   readonly inputSummary = {
     technology: 'Technology to link: TEC-n, the UUID, or its exact name.',
     applications: 'Applications to add (with `version` and optional `servers`) or remove (with `version`, or every version).',
     servers: 'Servers to install the technology on or remove it from, by AST-n, exact name, hostname or fqdn, with `version`.',
+    move_to_catalog_version: 'The typed version (`from`) whose links move to the catalog version (`to`), for any family.',
   };
   readonly businessResource = 'infrastructure';
   readonly writePreview = {
     entity_type: 'technologies',
     fields: ['linked_applications', 'linked_servers'],
     reversible: true,
-    prompt_hint: 'For the links of a technology, use `update_technology_links` with the technology (TEC-n, UUID or exact name) and, per side, what to `add` and `remove`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. `installed_version` gives the exact number installed (13.2.9) beside the version, which is a branch (13.2): put it in the `add` entry, also to change it on a link already there. A link already present, or already absent, writes nothing. An operating system is recorded from the server\'s page, not here. Undo reverses the links that changed; a version created on the way stays.',
+    prompt_hint: 'For the links of a technology, use `update_technology_links` with the technology (TEC-n, UUID or exact name) and, per side, what to `add` and `remove`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. `installed_version` gives the exact number installed (13.2.9) beside the version, which is a branch (13.2): put it in the `add` entry, also to change it on a link already there. A link already present, or already absent, writes nothing. An operating system link is recorded from the server\'s page, not added or removed here. Links on a typed version that the catalog has under a close label ("22.04" and "22.04 LTS", `version_moves` of the technology) move with `move_to_catalog_version` alone, never by adding and removing them: notes and provenance are kept, and operating systems are included. A move cannot be undone. Undo reverses the other links that changed; a version created on the way stays.',
   };
 
   constructor(
@@ -381,6 +428,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     input: UpdateTechnologyLinksInput,
   ): Promise<AiPreparedMutationPreview> {
     const technology = await this.support.resolveTechnology(context, input.technology);
+    if (input.move_to_catalog_version) return this.prepareMove(context, technology, input.move_to_catalog_version);
     this.assertEditableFamily(technology);
     const options = await this.support.writeOptions(context);
     const asksApplications = (input.applications?.add?.length ?? 0) > 0 || (input.applications?.remove?.length ?? 0) > 0;
@@ -446,6 +494,9 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         { errorMessage: preview.error_message },
       );
     }
+
+    const move = coerceMove(mutation.move);
+    if (move) return { target: previewTarget(preview, 'technologies'), changes: technologyVersionMoveCard(language, move), summary };
 
     const versionText = (version: AiTechnologyVersion | null, installed?: string | null) =>
       technologyNumberCardText(language, technologyVersionCardText(language, technologyName, version), installed, isOther(version, installed));
@@ -517,6 +568,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     if (!preview.target_entity_id) throw new BadRequestException('Preview is missing the technology.');
     const technology = await this.support.lockTechnology(context, preview.target_entity_id);
+    const move = coerceMove(preview.mutation_input?.move);
+    if (move) return this.executeMove(context, preview, technology, move);
     this.assertEditableFamily(technology);
     const changes = coerceChanges(preview.mutation_input?.changes);
     await this.assertNoDrift(context, technology, changes);
@@ -653,6 +706,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     context: AiExecutionContextWithManager,
     preview: AiMutationPreview,
   ): Promise<AiPreparedMutationPreview> {
+    // A move merges links and carries notes over: it cannot be put back as it was.
+    if (preview.mutation_input?.move) throw new BadRequestException(MOVE_UNDO_MESSAGE);
     const applied = coerceApplied(preview.current_values?.applied);
     if (!applied) throw new BadRequestException('This preview changed no link.');
     if (!preview.target_entity_id) throw new BadRequestException('Original preview is missing the technology.');
@@ -747,6 +802,104 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         target_title: technology.label,
       },
     };
+  }
+
+  /**
+   * The gesture of the technology page (`versionMoves` then `moveToVersion`), with the screen's
+   * reach on applications. Every family: nothing is added or removed, the links change version.
+   */
+  private async prepareMove(
+    context: AiExecutionContextWithManager,
+    technology: AiTechnologyTarget,
+    input: z.infer<typeof VERSION_MOVE>,
+  ): Promise<AiPreparedMutationPreview> {
+    const options = await this.support.writeOptions(context);
+    const reach = this.support.reach(options);
+    const { moves } = await this.links.versionMoves(technology.id, options, reach);
+    const wantedTo = input.to?.toLowerCase();
+    const move = moves.find((item) => item.from.label.toLowerCase() === input.from.toLowerCase()
+      && (!wantedTo || item.to.label.toLowerCase() === wantedTo));
+    if (!move) {
+      const possible = moves.map((item) => `${item.from.label} to ${item.to.label}`).join(', ');
+      // What the person cannot read is said: the version may carry links they do not see.
+      const unread = !reach || reach.scope ? ' Applications you cannot read are left out.' : '';
+      throw new BadRequestException(
+        `No link of ${technology.label} on version "${input.from}" can move to ${input.to ? `"${input.to}"` : 'a catalog version'}. `
+        + `${possible ? `Links that can move: ${possible}.` : 'No link of this technology can move.'}${unread}`,
+      );
+    }
+    // Two notes too long together: said now, before a card the approval would refuse.
+    await this.links.assertMergedNotesFit(technology.id, move, options, reach);
+    const stored: StoredMove = {
+      ...move,
+      fingerprint: await this.moveFingerprint(context, technology.id, move),
+    };
+    return {
+      targetEntityType: 'technologies',
+      targetEntityId: technology.id,
+      mutationInput: {
+        technology_ref: technology.ref,
+        technology_name: technology.name,
+        technology_label: technology.label,
+        move: stored,
+      },
+      currentValues: {
+        target_ref: technology.ref,
+        target_title: technology.label,
+      },
+    };
+  }
+
+  /** Under the technology lock: the move still exists and concerns the rows the card counted. */
+  private async executeMove(
+    context: AiExecutionContextWithManager,
+    preview: AiMutationPreview,
+    technology: AiTechnologyTarget,
+    move: StoredMove,
+  ): Promise<void> {
+    const options = await this.support.writeOptions(context);
+    const reach = this.support.reach(options);
+    const { moves } = await this.links.versionMoves(technology.id, options, reach);
+    const current = moves.find((item) => item.from.id === move.from.id && item.to.id === move.to.id);
+    if (!current) {
+      throw new ConflictException(
+        `This move no longer applies: no link of ${technology.label} on ${move.from.label} can move to ${move.to.label} any more.`,
+      );
+    }
+    if (current.servers !== move.servers
+      || current.applications !== move.applications
+      || current.applications_hidden !== move.applications_hidden
+      || await this.moveFingerprint(context, technology.id, move) !== move.fingerprint) {
+      throw new ConflictException(
+        `This move no longer applies as shown: the links of ${technology.label} on ${move.from.label} or ${move.to.label} changed after the preview was created.`,
+      );
+    }
+    const result = await this.links.moveToVersion(
+      technology.id,
+      { from_version_id: move.from.id, to_version_id: move.to.id },
+      this.support.linkOptions(context, preview),
+      reach,
+    );
+    preview.current_values = {
+      ...(preview.current_values ?? {}),
+      applied: { move: { servers: result.servers, applications: result.applications } },
+    };
+  }
+
+  private async moveFingerprint(
+    context: AiExecutionContextWithManager,
+    technologyId: string,
+    move: { from: { id: string }; to: { id: string } },
+  ): Promise<string> {
+    const sides = [
+      await this.support.applicationLinks(context, technologyId),
+      await this.support.assetLinks(context, technologyId),
+    ];
+    const rows = sides.flatMap((links, side) => links
+      .filter((link) => link.version_id === move.from.id || link.version_id === move.to.id)
+      .map((link) => [side, link.link_id, link.version_id, link.notes ?? ''].join('|')))
+      .sort();
+    return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
   }
 
   private assertEditableFamily(technology: AiTechnologyTarget): void {

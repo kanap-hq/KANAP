@@ -2209,6 +2209,7 @@ function buildToolIsolationCases(
     case 'list_help_topics':
     case 'read_help_section':
     case 'find_setting':
+    case 'search_cve_names':
       return [];
 
     case 'import_glpi_ticket':
@@ -2229,6 +2230,7 @@ function buildToolIsolationCases(
     case 'update_technology_people':
     case 'update_technology_web_links':
     case 'set_technology_vulnerability_alerts':
+    case 'update_end_of_support_actions':
     case 'change_vulnerability_state':
     case 'change_interface_instances':
     case 'change_interface_jobs':

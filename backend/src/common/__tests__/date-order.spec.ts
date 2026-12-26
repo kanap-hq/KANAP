@@ -1,0 +1,42 @@
+import * as assert from 'node:assert/strict';
+import { assertDateOrder, INCIDENT_DATES, PLANNED_DATES, refuseWrongDateOrder, TASK_DATES } from '../date-order';
+
+const refusal = (run: () => void) => {
+  try {
+    run();
+  } catch (error: any) {
+    return error.getResponse().code as string;
+  }
+  return null;
+};
+
+// The end before the start is refused, on the resulting dates; the same day is accepted.
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { planned_start: '2026-12-21', planned_end: '2020-01-01' })), 'planned_end_before_start');
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { planned_start: '2026-12-21', planned_end: '2026-12-21' })), null);
+assert.equal(refusal(() => assertDateOrder(TASK_DATES, { start_date: '2027-06-01', due_date: '2027-01-22' }, { start_date: null, due_date: '2027-01-22' })), 'task_due_before_start');
+assert.equal(refusal(() => assertDateOrder(TASK_DATES, { start_date: '2027-06-01', due_date: null })), null);
+
+// A record stored in the wrong order keeps its other fields editable; moving a date is judged.
+const stored = { start_date: '2027-06-01', due_date: '2027-01-22' };
+assert.equal(refusal(() => assertDateOrder(TASK_DATES, { ...stored, title: 'x' }, stored)), null);
+assert.equal(refusal(() => assertDateOrder(TASK_DATES, { ...stored, due_date: '2027-02-01' }, stored)), 'task_due_before_start');
+assert.equal(refusal(() => assertDateOrder(TASK_DATES, { ...stored, due_date: '2027-07-01' }, stored)), null);
+
+// The screen gives the minute only: resolved in the minute of the detection is accepted.
+const detected_at = new Date('2026-12-26T10:05:30Z');
+assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { detected_at, resolved_at: '2026-12-26T10:05:00.000Z' })), null);
+assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { detected_at, resolved_at: '2026-12-26T10:04:00.000Z' })), 'incident_resolved_before_detected');
+
+// Imports: the resulting values of each row, on the column the file gives.
+const row = (raw: Record<string, string>, parsed: Record<string, unknown>, existingEntity: Record<string, unknown> | null) =>
+  ({ rowNumber: 2, raw, parsed, existingEntity, isInsert: !existingEntity, errors: [] as any[] }) as any;
+const wrong = row({ start_date: '', due_date: '2027-01-01' }, { due_date: '2027-01-01' }, { start_date: '2027-06-01', due_date: null });
+const cleared = row({ start_date: '-', due_date: '2027-01-01' }, { due_date: '2027-01-01' }, { start_date: '2027-06-01', due_date: null });
+const unchanged = row({ start_date: '2027-06-01', due_date: '2027-01-22' }, { ...stored }, { ...stored });
+const skipped = row({ start_date: '2027-06-01', due_date: '2027-01-01' }, { start_date: '2027-06-01', due_date: '2027-01-01' }, null);
+refuseWrongDateOrder(TASK_DATES, [wrong, cleared, unchanged], 'upsert' as any);
+refuseWrongDateOrder(TASK_DATES, [skipped], 'update_only' as any);
+assert.deepEqual(wrong.errors.map((error: any) => [error.column, error.code]), [['due_date', 'task_due_before_start']]);
+assert.deepEqual([cleared.errors, unchanged.errors, skipped.errors], [[], [], []]);
+
+console.log('date-order.spec: ok');

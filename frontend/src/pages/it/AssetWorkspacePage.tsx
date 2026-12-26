@@ -1857,6 +1857,14 @@ function AssetWorkspaceRoute() {
 
   const actions = (
     <>
+      {!isCreate && data && id && (
+        <SendLinkButton
+          itemType="asset"
+          itemId={id}
+          itemRef={data.asset_reference || null}
+          itemName={data.name || name || t('workspace.asset.untitled')}
+        />
+      )}
       {!isCreate && !creation.beingCreated && canDelete && (
         <DeleteIconButton
           onClick={async () => {
@@ -1885,14 +1893,6 @@ function AssetWorkspaceRoute() {
             }
             handleClose();
           }}
-        />
-      )}
-      {!isCreate && data && id && (
-        <SendLinkButton
-          itemType="asset"
-          itemId={id}
-          itemRef={data.asset_reference || null}
-          itemName={data.name || name || t('workspace.asset.untitled')}
         />
       )}
       {isCreate || creation.beingCreated ? (

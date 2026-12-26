@@ -112,7 +112,8 @@ export type RecordHistoryChildKind =
   | 'cost_item'
   | 'cost_baseline'
   | 'interface_instance'
-  | 'interface_job';
+  | 'interface_job'
+  | 'end_of_support_action';
 
 export type RecordHistoryExclusion = {
   /** The physical table of the data-access inventory. */

@@ -15,7 +15,11 @@ import { ConnectionsService } from '../../connections/services/connections.servi
 import { ContractsService } from '../../contracts/contracts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
+import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
+import { cveNamePairKey, CveNamesService, type CveNameTechnology } from '../../vulnerabilities/cve-names.service';
+import { publisherOf, sameProduct } from '../../vulnerabilities/cve-product-name';
 import { INSTALLED_VERSION_MAX, ofAnotherVersion } from '../../technologies/installed-version';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
@@ -25,6 +29,7 @@ import { ClassificationCatalog, resolveClassificationOption } from '../../it-ops
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { PortfolioProjectsService } from '../../portfolio/services';
 import { PROJECT_SCHEDULING_MODES } from '../../portfolio/portfolio-project.entity';
+import { assertDateOrder, INCIDENT_DATES, PLANNED_DATES } from '../../common/date-order';
 import { assertProjectScheduleDates, PROJECT_DAY_FIELDS, projectDayOf, type ProjectDayField } from '../../portfolio/project-schedule-rules';
 import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
@@ -567,7 +572,7 @@ export const AI_INCIDENT_WRITABLE_FIELDS: readonly string[] = Object.keys(ENTITY
  */
 const TECHNOLOGY_REFUSED_FIELDS: Record<string, string> = {
   cpe_products: 'CPE products are filled by the vulnerability matching, not by a record write.',
-  cve_names: 'CVE names are filled by the vulnerability matching, not by a record write.',
+  cve_names: 'CVE names are filled by the vulnerability matching, not by a record write. To create a technology from one published name, pass `cve_name` with the `vendor` and `product` search_cve_names returns.',
   catalog_key: 'A catalog key comes from adopting the catalog entry, not from a record write.',
   mode: 'mode is replaced by hosting_type.',
   vulnerability_alerts: 'Vulnerability alerts are set with set_technology_vulnerability_alerts, not as a field of the record.',
@@ -746,6 +751,18 @@ function requireEntityType(value: unknown): AiBusinessRecordEntityType {
  * Reads the technology instruction `from_catalog` (true or false) out of the given fields and
  * removes it, so it never reaches normalization or the write. Absent means "the catalog first".
  */
+/**
+ * `catalog_entry`: attach the hand-typed technology named `name` to the catalog entry proposed for
+ * it, as the line on its page does. An instruction to the preparation, like `from_catalog`.
+ */
+function takeCatalogEntry(fields: Record<string, unknown>): string | null {
+  const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'catalog_entry');
+  if (!key) return null;
+  const value = String(fields[key] ?? '').trim();
+  delete fields[key];
+  return value || null;
+}
+
 function takeFromCatalogFlag(fields: Record<string, unknown>): boolean | undefined {
   const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'from_catalog');
   if (!key) return undefined;
@@ -754,6 +771,27 @@ function takeFromCatalogFlag(fields: Record<string, unknown>): boolean | undefin
   if (value === true || value === 'true') return true;
   if (value === false || value === 'false') return false;
   throw new BadRequestException('from_catalog must be true or false.');
+}
+
+/**
+ * Reads `cve_name` ({ vendor, product }) out of the given fields and removes it: the name published
+ * on CVE.org a technology is created from. It is checked against the published names before the card.
+ */
+function takeCveName(fields: Record<string, unknown>): { vendor: string; product: string } | undefined {
+  const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'cve_name');
+  if (!key) return undefined;
+  const value = fields[key] as { vendor?: unknown; product?: unknown } | null | undefined;
+  delete fields[key];
+  if (value == null) return undefined;
+  const vendor = typeof value.vendor === 'string' ? value.vendor.trim() : '';
+  const product = typeof value.product === 'string' ? value.product.trim() : '';
+  if (!vendor || !product) throw new BadRequestException('cve_name needs the `vendor` and the `product` search_cve_names returns.');
+  return { vendor, product };
+}
+
+/** What the model reads when a technology of this workspace already carries the CVE.org name, or has it as its own name. */
+function carriedCveNameMessage(product: string, technology: CveNameTechnology): string {
+  return `The CVE.org name "${product}" leads to a technology already in this workspace: ${technology.reference}, named "${technology.name}". Give this reference and offer to open it. Prepare no creation.`;
 }
 
 /**
@@ -782,6 +820,7 @@ export class AiBusinessRecordMutationSupportService {
     private readonly technologyCatalog: TechnologyCatalogService,
     @Optional() private readonly operatingSystems?: OperatingSystemService,
     @Optional() private readonly policy?: AiPolicyService,
+    @Optional() private readonly cveNames?: CveNamesService,
   ) {}
 
   getBusinessResource(entityType: unknown): string {
@@ -1247,6 +1286,8 @@ export class AiBusinessRecordMutationSupportService {
       const resulting = (field: string) => (field in fields ? fields[field] : existing?.[field] ?? null);
       assertProjectScheduleDates({ deadline: resulting('deadline'), not_before: resulting('not_before') });
     }
+    const dateOrder = entityType === 'projects' ? PLANNED_DATES : entityType === 'incidents' ? INCIDENT_DATES : null;
+    if (dateOrder) assertDateOrder(dateOrder, { ...existing, ...fields }, existing);
     if (mode === 'create') {
       for (const [name, field] of Object.entries(config.fields)) {
         if (!field.requiredOnCreate) continue;
@@ -1949,13 +1990,16 @@ export class AiBusinessRecordMutationSupportService {
     // `from_catalog: false` asks for a typed technology, never for an adoption. It is an
     // instruction to this preparation, not a column the write carries.
     const fromCatalog = entityType === 'technologies' ? takeFromCatalogFlag(rawFields) : undefined;
+    const cveName = entityType === 'technologies' ? takeCveName(rawFields) : undefined;
+    if (cveName) return this.prepareTechnologyFromCveName(context, rawFields, cveName);
+    const catalogEntry = entityType === 'technologies' ? takeCatalogEntry(rawFields) : null;
     if (entityType === 'technologies') {
       // The completion of a hand-typed record normalises against that record (update mode), so the
       // name is checked here rather than by a create-mode pass that would not know the current values.
       if (!String(rawFields.name ?? '').trim()) {
         throw new BadRequestException('Name is required for technology creation.');
       }
-      return this.prepareTechnologyCreate(context, rawFields, fromCatalog);
+      return this.prepareTechnologyCreate(context, rawFields, fromCatalog, catalogEntry);
     }
     const normalized = await this.normalizeFields(context, entityType, rawFields, 'create');
     // An incident is created open when the request names no status: the card says which step it
@@ -2014,6 +2058,7 @@ export class AiBusinessRecordMutationSupportService {
     context: AiExecutionContextWithManager,
     rawFields: Record<string, unknown>,
     fromCatalog: boolean | undefined,
+    catalogEntry: string | null,
   ): Promise<AiPreparedMutationPreview> {
     const name = String(rawFields.name ?? '').trim();
     const sameName: Array<{ id: string; item_number: number; catalog_key: string | null }> = await context.manager.query(
@@ -2022,11 +2067,24 @@ export class AiBusinessRecordMutationSupportService {
       [context.tenantId, name],
     );
     const title = name;
-    if (fromCatalog !== false) {
-      const catalog = await this.technologyCatalog.notAdopted(
-        { q: name },
-        { manager: context.manager, tenantId: context.tenantId, userId: context.userId },
-      );
+    const opts = { manager: context.manager, tenantId: context.tenantId, userId: context.userId };
+    // Only the entry proposed for this technology today is attached to it, its name kept.
+    let attach: { key: string; technologyId: string } | undefined;
+    if (catalogEntry) {
+      const typed = sameName[0];
+      if (!typed || typed.catalog_key) {
+        throw new BadRequestException(`catalog_entry attaches an existing technology typed by hand: none without a catalog entry is named "${name}".`);
+      }
+      const { suggestion } = await catalogSuggestionFor(this.technologyCatalog, typed.id, opts);
+      if (!suggestion || suggestion.name.toLowerCase() !== catalogEntry.toLowerCase()) {
+        throw new BadRequestException(suggestion
+          ? `The ${PRODUCT_NAME} catalog entry proposed for TEC-${typed.item_number} is "${suggestion.name}": only that entry attaches to it.`
+          : `No ${PRODUCT_NAME} catalog entry is proposed for TEC-${typed.item_number}.`);
+      }
+      attach = { key: suggestion.key, technologyId: typed.id };
+    }
+    if (fromCatalog !== false || attach) {
+      const catalog = await this.technologyCatalog.notAdopted(attach ? { attach } : { q: name }, opts);
       const wanted = name.toLowerCase();
       // `adopted.name` is the catalog product name. The current name is the technology that list
       // already resolved by catalog key.
@@ -2039,7 +2097,7 @@ export class AiBusinessRecordMutationSupportService {
         const currentName = String(row?.name ?? '').trim() || adopted.name;
         throw new BadRequestException(adoptedCatalogTechnologyMessage(adopted.name, adopted.reference, currentName));
       }
-      const exact = catalog.items.find((item) => item.name.trim().toLowerCase() === wanted);
+      const exact = catalog.items.find((item) => (attach ? item.key === attach.key : item.name.trim().toLowerCase() === wanted));
       const existing = sameName[0] ?? null;
       if (exact && (!existing || (!existing.catalog_key && exact.completes_id === existing.id))) {
         // The adoption writes the record, or completes the hand-typed one the card names; the other
@@ -2090,6 +2148,7 @@ export class AiBusinessRecordMutationSupportService {
             display_values: displayValues,
             field_labels: fieldLabels,
             adopt: {
+              ...(attach ? { attach: true } : {}),
               catalog_key: exact.key,
               name: exact.name,
               // The code: the card's family field names it from the tenant's list on the frontend.
@@ -2102,6 +2161,7 @@ export class AiBusinessRecordMutationSupportService {
                   id: exact.completes_id,
                   ref: exact.completes,
                   missing_versions: exact.completes_missing_versions ?? [],
+                  typed_versions: exact.completes_typed_versions ?? [],
                   fills_description: exact.completes_description_empty === true,
                 }
                 : null,
@@ -2148,6 +2208,40 @@ export class AiBusinessRecordMutationSupportService {
         values: null,
         display_values: null,
       },
+    };
+  }
+
+  /**
+   * A technology created from a name published on CVE.org, as the creation window does: the name the
+   * window shows and the publisher of the records unless the person gave others, and the name it is followed by.
+   * A name a technology already carries, or a catalog entry carries, leads there.
+   */
+  private async prepareTechnologyFromCveName(
+    context: AiExecutionContextWithManager,
+    rawFields: Record<string, unknown>,
+    wanted: { vendor: string; product: string },
+  ): Promise<AiPreparedMutationPreview> {
+    if (!this.cveNames || !cveListEnabled()) {
+      throw new BadRequestException('This installation does not receive the CVE.org list, so a technology cannot be created from a CVE.org name here. Say so, and offer a technology typed by hand.');
+    }
+    const offer = await this.cveNames.offer(context.manager, context.tenantId, wanted);
+    if (!offer) {
+      throw new BadRequestException(`No CVE.org record carries the publisher "${wanted.vendor}" with the product "${wanted.product}". Use the exact names search_cve_names returns.`);
+    }
+    if (offer.technology) throw new BadRequestException(carriedCveNameMessage(offer.product, offer.technology));
+    const pair = cveNamePairKey(offer);
+    const catalog = await this.technologyCatalog.cveNames(context.manager);
+    const entry = catalog.names.find((name) => cveNamePairKey(name) === pair) ?? catalog.listed.find((name) => sameProduct(name, offer));
+    if (entry) {
+      throw new BadRequestException(`This CVE.org name belongs to "${entry.entry}" of the ${PRODUCT_NAME} catalog, which also brings its versions and dates. Prepare the creation again with the name "${entry.entry}" and without cve_name.`);
+    }
+    const fields: Record<string, unknown> = { ...rawFields };
+    if (!String(fields.name ?? '').trim()) fields.name = offer.name;
+    if (!('editor' in fields) && offer.editor) fields.editor = offer.editor;
+    const prepared = await this.prepareTechnologyCreate(context, fields, false, null);
+    return {
+      ...prepared,
+      mutationInput: { ...prepared.mutationInput, cve_name: { vendor: offer.vendor, product: offer.product } },
     };
   }
 
@@ -2502,6 +2596,9 @@ export class AiBusinessRecordMutationSupportService {
               missing_versions: Array.isArray(completes.missing_versions)
                 ? completes.missing_versions.map((label) => String(label))
                 : [],
+              typed_versions: Array.isArray(completes.typed_versions)
+                ? completes.typed_versions.map((label) => String(label))
+                : [],
               fills_description: completes.fills_description === true,
             }
             : null,
@@ -2526,6 +2623,15 @@ export class AiBusinessRecordMutationSupportService {
             to: textOrNull(fields[fieldName]),
           },
         } : {}),
+      };
+    }
+    const cveName = mutation.cve_name as { vendor?: unknown; product?: unknown } | undefined;
+    if (cveName) {
+      changes.cve_name = {
+        label: { en: 'CVE.org name', fr: 'Nom CVE.org', de: 'CVE.org-Name', es: 'Nombre de CVE.org' }[language],
+        from: null,
+        to: [publisherOf(String(cveName.vendor)), String(cveName.product)].filter(Boolean).join(' · '),
+        format: 'text',
       };
     }
     // A new adoption writes the catalog's family; the card names the code, the frontend localises
@@ -2628,6 +2734,7 @@ export class AiBusinessRecordMutationSupportService {
           userId: context.userId,
           audit,
           expect: completesId ? { mode: 'complete', technologyId: completesId } : { mode: 'create' },
+          ...(adoption.attach === true ? { into: completesId } : {}),
         });
         if (completesId && adopted.technology.id !== completesId) {
           throw new ConflictException(`Technology "${String(adoption.name ?? '')}" changed after the preview was created.`);
@@ -2667,6 +2774,12 @@ export class AiBusinessRecordMutationSupportService {
             `A technology with this name appeared after the preview was created: TEC-${sameName[0].item_number}.`,
           );
         }
+      }
+      const cveName = entityType === 'technologies' ? mutation.cve_name as { vendor: string; product: string } | undefined : undefined;
+      if (cveName) {
+        const carrier = await this.cveNames?.technologyOf(context.manager, context.tenantId, cveName);
+        if (carrier) throw new ConflictException(`A technology with this CVE.org name appeared after the preview was created: ${carrier.reference}.`);
+        executionFields.cve_names = [cveName];
       }
       const linkedFields = entityType === 'budget_lines'
         ? await this.linkedExecution(context, mutation, fields, executionFields, null)

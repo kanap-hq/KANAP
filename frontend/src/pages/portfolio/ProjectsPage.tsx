@@ -223,7 +223,7 @@ export default function ProjectsPage() {
 
   const projectScopeToolbar = (
     <Stack direction="row" spacing={0.5} alignItems="center">
-      <Typography variant="body2">{t('common:labels.show')}:</Typography>
+      <Typography variant="body2">{t('common:labels.showColon')}</Typography>
       <RadioGroup
         row
         value={projectScope}

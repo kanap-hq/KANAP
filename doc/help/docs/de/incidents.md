@@ -122,7 +122,7 @@ Der Bereich bleibt in jedem Reiter sichtbar und speichert während der Bearbeitu
 
 - **Begonnen**: wann der Vorfall tatsächlich begann
 - **Erkannt**: wann er bemerkt wurde (Pflichtfeld)
-- **Behoben**: wird automatisch gesetzt, wenn Sie den Status auf Behoben ändern, und bleibt bearbeitbar, solange der Vorfall offen ist, damit Sie den tatsächlichen Zeitpunkt der Wiederherstellung eintragen können
+- **Behoben**: wird automatisch gesetzt, wenn Sie den Status auf Behoben ändern, und bleibt bearbeitbar, solange der Vorfall offen ist, damit Sie den tatsächlichen Zeitpunkt der Wiederherstellung eintragen können. Er darf nicht vor der Erkennung liegen
 - **Geschlossen**: schreibgeschützt, wird beim Schließen des Vorfalls gesetzt
 
 **Personen**: **Melder** (wer ihn erfasst hat) und **Verantwortlicher** (wer ihn bearbeitet).

@@ -3,14 +3,14 @@
   "name": "NetBackup",
   "editor": "Cohesity (formerly Veritas)",
   "lifecycle_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-  "source_updated": "2026-10-19",
+  "source_updated": "2026-12-16",
   "version_grain": "release train (10.4); the matrix also lists the maintenance release of each train (10.4.0.1), which alone carries Extended and Sustaining Support. Trains up to 8.2 date every release (8.1.2): those sharing the same dates are grouped, the others split",
   "versions": [
     {
-      "label": "11.2",
+      "label": "11.3",
       "aliases": [],
-      "release_date": "2026-05-28",
-      "standard_support_end": "2029-05-28",
+      "release_date": "2026-12-14",
+      "standard_support_end": "2029-12-14",
       "extended_support_end": null,
       "no_planned_end": false,
       "date_precision": "day",
@@ -20,8 +20,25 @@
         "standard_support_end": "End of Support Life Date(EOSL)",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
-      "note": "Product row 'NetBackup - Enterprise Server'. Date read on the 11.2 row (its 'Extended Support Starts' is 'Not Applicable'). The maintenance release 11.2.0.1 (GA 2026-09-08) shows 'To Be Determined' for Extended and Sustaining Support and '-' for EOSL: the extended date is not published yet."
+      "checked_on": "2026-12-26",
+      "note": "Product row 'NetBackup - Enterprise Server'. Date read on the 11.3 row (its 'Extended Support Starts' is 'Not Applicable'). No maintenance release is listed yet: the extended date is not published."
+    },
+    {
+      "label": "11.2",
+      "aliases": [],
+      "release_date": "2026-05-28",
+      "standard_support_end": "2029-05-28",
+      "extended_support_end": "2032-05-28",
+      "no_planned_end": false,
+      "date_precision": "day",
+      "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
+      "source_terms": {
+        "release_date": "Release Date(GA)",
+        "standard_support_end": "Extended Support Starts",
+        "extended_support_end": "End of Support Life Date(EOSL)"
+      },
+      "checked_on": "2026-12-26",
+      "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 11.2. 11.2 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 11.2.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
       "label": "11.1",
@@ -37,7 +54,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 11.1. 11.1 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 11.1.0.2 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -54,7 +71,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 11.0. 11.0 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 11.0.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -71,7 +88,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.5. 10.5 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.5.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -88,7 +105,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.4. 10.4 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.4.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -105,7 +122,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.3. 10.3 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.3.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -122,7 +139,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.2. 10.2 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.2.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -139,7 +156,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.1. 10.1 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.1.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -156,7 +173,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 10.0. 10.0 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 10.0.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -173,7 +190,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 9.1. 9.1 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 9.1.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -190,7 +207,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 9.0. 9.0 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 9.0.0.1 per the matrix, whose 'Extended Support Starts' equals that date."
     },
     {
@@ -207,7 +224,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. release_date is the GA of 8.3. 8.3 itself reaches its End of Support Life Date on the standard_support_end date. Extended and Sustaining Support (to extended_support_end) apply only to the latest maintenance release of the train, 8.3.0.2 per the matrix, whose 'Extended Support Starts' equals that date. 8.3.0.1 also ends on 2024-07-29."
     },
     {
@@ -224,7 +241,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (2025-06-28)."
     },
     {
@@ -243,7 +260,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (2024-06-28). Covers 8.1.2 and 8.1.2.1 (GA 2018-12-15), which share the same dates."
     },
     {
@@ -262,7 +279,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (Not Applicable). Covers 8.1 and 8.1.1 (GA 2018-02-15), which share the same dates. 8.1.2 has a later EOSL and its own entry."
     },
     {
@@ -279,7 +296,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (2022-03-26)."
     },
     {
@@ -296,7 +313,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (2021-05-05)."
     },
     {
@@ -316,7 +333,7 @@
         "standard_support_end": "Extended Support Starts",
         "extended_support_end": "End of Support Life Date(EOSL)"
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Product row 'NetBackup - Enterprise Server'. Older train model: each row carries its own Extended Support Starts and EOSL dates; Sustaining Support Starts is not stored (2021-05-05). Covers 7.7, 7.7.1 (GA 2015-10-05) and 7.7.2 (GA 2016-02-01), which share the same dates. 7.7.3 has a later EOSL and its own entry."
     }
   ]

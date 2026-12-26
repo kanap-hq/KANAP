@@ -145,7 +145,8 @@
     "reviewStates": "Prüfstatus",
     "previousTask": "Vorherige Aufgabe",
     "nextTask": "Nächste Aufgabe",
-    "closeDialog": "Dialog schließen"
+    "closeDialog": "Dialog schließen",
+    "showColon": "Anzeigen:"
   },
   "yearTabs": {
     "single": "Jahr: {{year}}",
@@ -219,8 +220,8 @@
       "requests_other": "{{count}} Anfragen",
       "team_members_one": "{{count}} Teammitglied",
       "team_members_other": "{{count}} Teammitglieder",
-      "compliance_requirements_one": "{{count}} erfasste Konformitätsanforderung",
-      "compliance_requirements_other": "{{count}} erfasste Konformitätsanforderungen",
+      "compliance_requirements_one": "{{count}} erfasste Compliance-Anforderung",
+      "compliance_requirements_other": "{{count}} erfasste Compliance-Anforderungen",
       "regulatory_records_one": "{{count}} ausgefülltes Feld der behördlichen Meldung",
       "regulatory_records_other": "{{count}} ausgefüllte Felder der behördlichen Meldung",
       "opex_lines_one": "{{count}} OPEX-Zeile",
@@ -284,6 +285,7 @@
     }
   },
   "messages": {
+    "notANumber": "„{{text}}“ ist nicht als Zahl lesbar.",
     "loadFailed": "Daten konnten nicht geladen werden",
     "saveFailed": "Einstellungen konnten nicht gespeichert werden",
     "loadFailedRefresh": "Daten konnten nicht geladen werden. Bitte aktualisieren Sie die Seite.",
@@ -1761,6 +1763,7 @@
     },
     "firstSteps": {
       "title": "Ihre ersten fünf Schritte",
+      "titleFewer": "Ihre ersten Schritte",
       "progress": "{{done}}/{{total}}",
       "hide": "Erste Schritte ausblenden",
       "markDone": "Als erledigt markieren",
@@ -1830,7 +1833,8 @@
         },
         "map_application": {
           "title": "Ein Anwendungsdatensatz",
-          "hint": "Hier ist der Datensatz einer Anwendung. Erkunden Sie den Eigenschaftenbereich und die Reiter, um alle Facetten dieses zentralen Objekts zu entdecken."
+          "hint": "Hier ist der Datensatz einer Anwendung. Erkunden Sie den Eigenschaftenbereich und die Reiter, um alle Facetten dieses zentralen Objekts zu entdecken.",
+          "hintEmpty": "Noch keine Anwendung für Sie sichtbar. Der Datensatz einer Anwendung vereint ihre Eigenschaften, ihre Umgebungen und ihre Beziehungen."
         },
         "map_technologies": {
           "title": "Technologien, Supportende und Schwachstellen",
@@ -1858,7 +1862,8 @@
         },
         "portfolio_request": {
           "title": "Eine Anfrage und ihre Bewertung",
-          "hint": "Hier ist eine Anfrage auf ihrem Reiter Bewertung: die Kriterien und die berechnete Punktzahl. Genehmigt wird sie mit einem Klick zum Projekt."
+          "hint": "Hier ist eine Anfrage auf ihrem Reiter Bewertung: die Kriterien und die berechnete Punktzahl. Genehmigt wird sie mit einem Klick zum Projekt.",
+          "hintEmpty": "Noch keine Anfrage für Sie sichtbar. Eine Anfrage enthält die Kriterien ihrer Bewertung und eine berechnete Punktzahl; nach der Genehmigung wird sie mit einem Klick zum Projekt."
         },
         "portfolio_import": {
           "title": "Ihre Daten",
@@ -1866,7 +1871,8 @@
         },
         "own_projects": {
           "title": "Ihr Projekt",
-          "hint": "Das Projekt aus der Anfrage ist angelegt. Entdecken Sie seine Details: Verantwortliche, Projektteam, Phasen, Aufwand…"
+          "hint": "Das Projekt aus der Anfrage ist angelegt. Entdecken Sie seine Details: Verantwortliche, Projektteam, Phasen, Aufwand…",
+          "hintEmpty": "Noch kein Projekt für Sie sichtbar. Ein Projekt vereint sein Ziel, sein Team, seine Phasen und seine Beziehungen: die ursprüngliche Anfrage, seine Anwendungen und seine Budgetpositionen."
         },
         "own_request": {
           "title": "Ihre erste Anfrage",
@@ -1886,7 +1892,8 @@
         },
         "portfolio_project": {
           "title": "Das aus der Anfrage entstandene Projekt",
-          "hint": "Hier ist ein aus einer Anfrage entstandenes Projekt: Ziel, Team, Phasen und unter Beziehungen die ursprüngliche Anfrage, seine Anwendungen und seine Budgetzeilen."
+          "hint": "Hier ist ein aus einer Anfrage entstandenes Projekt: Ziel, Team, Phasen und unter Beziehungen die ursprüngliche Anfrage, seine Anwendungen und seine Budgetzeilen.",
+          "hintEmpty": "Noch kein Projekt für Sie sichtbar. Ein Projekt vereint sein Ziel, sein Team, seine Phasen und seine Beziehungen: die ursprüngliche Anfrage, seine Anwendungen und seine Budgetpositionen."
         },
         "portfolio_tasks": {
           "title": "Die Aufgaben",

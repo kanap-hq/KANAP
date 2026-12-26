@@ -18,12 +18,14 @@ import { TechnologyReachService } from '../technologies/technology-reach.service
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
-import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
+import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
+import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
+import { publishedCounts } from './vulnerability-published';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
@@ -1450,12 +1452,15 @@ export class VulnerabilitiesService {
    * concern servers without a known number. One out of the alerts counts every CVE to review.
    * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
    * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
+   * `search`: what was looked up (`vulnerability-search-state.ts`), so that the screen never reads an
+   * empty list as "none".
    */
   async summary(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef);
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     const products = await this.productStates(mg, tech.cpe_products);
+    const search = (await vulnerabilitySearchStates(mg, tenantId, [tech.id])).get(tech.id) as VulnerabilitySearchState;
     // One statement: the direct links ($1 tenant, $2 this technology) and the rows ($3). A technology
     // with no version and no link still returns `cves` through the left join (the pad row has a null
     // `installed`). The servers are the assets in service, clusters excluded, whose direct link names the version
@@ -1596,6 +1601,7 @@ export class VulnerabilitiesService {
       ...counts,
       collecting: products.some((product) => product.status === 'pending'),
       products,
+      search,
       cves: Number(rows[0]?.cves ?? 0),
       versions: rows.filter((row) => row.installed != null).map((row) => ({
         version_id: row.technology_version_id,
@@ -1606,6 +1612,43 @@ export class VulnerabilitiesService {
         open: openOf(row),
         total: Number(row.total),
       })),
+    };
+  }
+
+  /**
+   * The published vulnerabilities of the versions nothing uses (no server in service, no application
+   * in service), by severity: the matching rule asked about them at read time (`wantedRows`), no row
+   * written, no state, no counter and no alert. Every declared version nothing uses gets a line,
+   * in the versions order; a retired technology and one with no identifier get none. Kept apart from
+   * `summary`, which stays as fast as it is; judged in slices and kept in memory
+   * (`vulnerability-published.ts`).
+   */
+  async publishedForUnused(idOrRef: string, opts: VulnOpts) {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const identifiers = { products: productsOf(tech.cpe_products), names: readCveNames(tech.cve_names), catalogKey: tech.catalog_key };
+    if (tech.lifecycle === 'retired' || (identifiers.products.length === 0 && identifiers.names.length === 0)) return { versions: [] };
+    const unused: Array<JudgedVersion & { id: string }> = await mg.query(
+      `WITH in_use AS MATERIALIZED (
+         SELECT DISTINCT l.technology_version_id
+           FROM (${assetLinksSql({ tenant: '$1', technologies: '$2' })}
+                 UNION ALL
+                 ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
+       )
+       SELECT v.id, v.label, v.cpe_version, v.catalog_key
+         FROM technology_versions v
+        WHERE v.tenant_id = $1 AND v.technology_id = $3
+          AND NOT EXISTS (SELECT 1 FROM in_use u WHERE u.technology_version_id = v.id)
+        ORDER BY ${versionOrderSql('v.label')}`,
+      [tenantId, [tech.id], tech.id],
+    );
+    if (unused.length === 0) return { versions: [] };
+    const counts = await publishedCounts(this.matcher, mg, identifiers, unused as Array<JudgedVersion & { id: string }>);
+    return {
+      versions: unused.map((version, index) => {
+        const { total, ...open } = counts[index];
+        return { version_id: version.id, label: version.label, open, total };
+      }),
     };
   }
 

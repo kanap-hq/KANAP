@@ -225,6 +225,10 @@
       "empty": "Noch keine Assets."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Ohne Kennung",
+        "some": "Mit Kennung"
+      },
       "title": "Technologien",
       "newTechnology": "Neue Technologie",
       "empty": "Noch keine Technologien.",
@@ -304,6 +308,7 @@
         "searchPlaceholder": "z. B. SQL Server",
         "noMatch": "Kein Katalogeintrag passt.",
         "alreadyHeading": "Bereits in Ihren Technologien",
+        "cveHeading": "Weitere auf CVE.org veröffentlichte Produkte",
         "manualLink": "Eine Technologie erfassen, die nicht im Katalog steht",
         "backToCatalog": "Zurück zum Katalog",
         "completes": "Ergänzt {{reference}}"
@@ -363,7 +368,9 @@
         "allTypes": "Alle Typen",
         "horizon": "Zeitraum",
         "months_one": "{{count}} Monat",
-        "months_other": "{{count}} Monate"
+        "months_other": "{{count}} Monate",
+        "handling": "Bearbeitet durch",
+        "allHandling": "Alle"
       },
       "types": {
         "technology": "Technologie",
@@ -373,7 +380,7 @@
       },
       "typesShort": {
         "technology": "Technologie",
-        "operating_system": "Betriebssystem",
+        "operating_system": "OS",
         "application": "Anwendung",
         "hardware": "Hardware"
       },
@@ -381,6 +388,13 @@
         "out_of_support": "Ohne Support",
         "extended_support": "Erweiterter Support",
         "upcoming": "Endet bald"
+      },
+      "actionStates": {
+        "none": "Nichts geplant",
+        "requested": "Anfrage offen",
+        "late": "Endet zu spät",
+        "planned": "Geplant",
+        "hidden": "Für Sie nicht sichtbar"
       },
       "extendedUntil": "bis {{date}}",
       "milestones": {
@@ -393,6 +407,7 @@
         "version": "Version",
         "date": "Enddatum",
         "state": "Status",
+        "handling": "Bearbeitet durch",
         "servers": "Server",
         "applications": "Anwendungen",
         "missing": "Fehlende Daten",
@@ -401,7 +416,20 @@
       },
       "detail": {
         "servers": "Server",
-        "applications": "Anwendungen"
+        "applications": "Anwendungen",
+        "actions": "Bearbeitet durch",
+        "linkedServers_one": "{{linked}} von {{count}} Server",
+        "linkedServers_other": "{{linked}} von {{count}} Servern",
+        "plannedEnd": "Geplantes Ende {{date}}",
+        "noPlannedEnd": "Kein geplantes Ende",
+        "otherActions": "Weitere verknüpfte Projekte und Anfragen",
+        "from": "Aus {{reference}}",
+        "fromRequest": "Aus einer Anfrage",
+        "fromTask": "Aus einer Aufgabe",
+        "due": "Fällig am {{date}}",
+        "noDue": "Kein Fälligkeitsdatum",
+        "target": "Gewünscht bis {{date}}",
+        "noTarget": "Kein Wunschtermin"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -415,8 +443,36 @@
       },
       "empty": {
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
-        "gaps": "Keine fehlenden Daten."
-      }
+        "gaps": "Keine fehlenden Daten.",
+        "filtered": "Keine Frist entspricht diesem Filter."
+      },
+      "actions": {
+        "attach": "Projekt, Anfrage oder Aufgabe zuordnen",
+        "attachThis": "Zuordnen",
+        "attachNamed": "{{name}} dieser Frist zuordnen",
+        "detach": "Zuordnung von {{name}} aufheben",
+        "createTitle": "„{{name}}“ erstellen",
+        "create": {
+          "task": "Neue Aufgabe",
+          "request": "Neue Anfrage",
+          "project": "Neues Projekt"
+        },
+        "newName": "Supportende: {{name}}",
+        "search": "Nach Name oder Referenz suchen",
+        "attachFailed": "Die Zuordnung konnte nicht erstellt werden.",
+        "detachFailed": "Die Zuordnung konnte nicht aufgehoben werden.",
+        "createdNotAttached": "{{name}} wurde erstellt, konnte aber nicht zugeordnet werden."
+      },
+      "actionCount": {
+        "project_one": "{{count}} Projekt",
+        "project_other": "{{count}} Projekte",
+        "request_one": "{{count}} Anfrage",
+        "request_other": "{{count}} Anfragen",
+        "task_one": "{{count}} Aufgabe",
+        "task_other": "{{count}} Aufgaben"
+      },
+      "hiddenCount_one": "{{count}} Element, auf das Sie keinen Zugriff haben",
+      "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben"
     },
     "vulnerabilities": {
       "title": "Schwachstellen",
@@ -567,11 +623,21 @@
         "rematchFailed": "Der Abgleich konnte nicht ausgeführt werden. Versuchen Sie es erneut.",
         "see": "Ansehen",
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
-        "notInstalledList_one": "Nicht installiert: {{versions}}",
-        "notInstalledList_other": "Nicht installiert: {{versions}}",
-        "notInstalledHint": "Schwachstellen werden nur für Versionen gesucht, die auf einem Server installiert oder von einer Anwendung deklariert sind.",
+        "unused": "Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.",
+        "noVersion": "Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.",
+        "addVersion": "Version hinzufügen",
+        "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.",
+        "addIdentifier": "Kennung hinzufügen",
+        "cveOrgNotRead": "Die CVE.org-Liste wurde noch nicht gelesen.",
+        "retired": "Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.",
+        "unusedVersions": "Nicht verwendete Versionen",
+        "unusedVersionsHint": "Veröffentlichte Schwachstellen der Versionen, die kein Server und keine Anwendung verwendet. Sie lösen keine Warnung aus.",
+        "publishedLoading": "Veröffentlichte Schwachstellen werden gelesen…",
+        "publishedFailed": "Die veröffentlichten Schwachstellen konnten nicht geladen werden.",
         "columns": {
           "openHint": "{{severity}}: noch zu prüfende CVE. Die Summe zählt alle Status.",
+          "openHintPublished": "{{severity}}: veröffentlichte CVE, zur Information.",
+          "openHintBoth": "{{severity}}: bei einer verwendeten Version die noch zu prüfenden CVE, bei einer nicht verwendeten alle veröffentlichten CVE.",
           "total": "Gesamt"
         },
         "alerts": {
@@ -653,6 +719,12 @@
           "toggleOf": "Warum diese Zeile: {{version}}",
           "separator": "; ",
           "withVersions": "{{subject}}: {{versions}}",
+          "line": "{{source}}: {{text}}",
+          "sourceName": {
+            "nvd": "NVD",
+            "cve_org": "CVE.org",
+            "kadratis": "Kadratis"
+          },
           "cpe": "CPE-Kennung {{cpe}}",
           "exact": "Version {{version}}",
           "every": "alle Versionen",
@@ -683,9 +755,9 @@
             "unnamed": "Eintrag des Herstellers"
           },
           "vendor": {
-            "fixed": "Kadratis: behoben in {{version}}",
-            "older": "Kadratis: behoben ab {{next}}. Ihre Version, {{version}}, ist älter.",
-            "between": "Kadratis: behoben in {{before}} und ab {{next}}. Ihre Version, {{version}}, liegt dazwischen.",
+            "fixed": "behoben in {{version}}",
+            "older": "behoben ab {{next}}. Ihre Version, {{version}}, ist älter.",
+            "between": "behoben in {{before}} und ab {{next}}. Ihre Version, {{version}}, liegt dazwischen.",
             "link": "Ankündigung des Herstellers"
           },
           "status": {
@@ -774,6 +846,11 @@
           "ruled_out": "Widerlegt",
           "no_longer_matches": "Trifft nicht mehr zu"
         },
+        "short": {
+          "sources_disagree": "Quellen uneinig",
+          "version_not_comparable": "Zu bestätigen",
+          "version_unknown": "Möglich"
+        },
         "sources": {
           "nvd": "der NVD",
           "cve_org": "CVE.org",
@@ -781,7 +858,8 @@
         },
         "concerned": "Laut {{source}} betroffen, seit {{date}}",
         "concernedFixed": "Laut {{source}} betroffen, seit {{date}}: behoben in {{version}}",
-        "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
+        "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut {{other}} nicht",
+        "disagreeOther": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
         "notComparable": "Zu bestätigen seit {{date}}: Diese Version lässt sich nicht mit den Angaben von {{source}} vergleichen",
         "vendorOlder": "Zu bestätigen seit {{date}}: behoben ab {{version}}, und diese Version ist älter",
         "vendorSilent": "Zu bestätigen seit {{date}}: Die Ankündigungen des Herstellers sagen nicht, ob diese Version die Korrektur enthält",
@@ -2644,6 +2722,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "Auf {{from}}: {{links}}. Der Katalog enthält {{to}}.",
+        "servers_one": "{{count}} Server",
+        "servers_other": "{{count}} Server",
+        "applications_one": "{{count}} Anwendung",
+        "applications_other": "{{count}} Anwendungen",
+        "hidden": "Anwendungen, die Sie nicht lesen dürfen, bleiben auf {{from}}.",
+        "move": "Auf {{to}} verschieben"
+      },
+      "suggestion": {
+        "line": "Diese Technologie ähnelt {{name}} ({{editor}}) im Katalog.",
+        "attach": "Zuordnen",
+        "hint": "Fügt die Kennungen, Versionen und Supportdaten aus dem Katalog hinzu. Der Name bleibt so, wie Sie ihn eingegeben haben."
+      },
       "loading": "Technologie wird geladen…",
       "notFound": "Technologie nicht gefunden.",
       "untitled": "Technologie ohne Namen",
@@ -2738,6 +2830,7 @@
         "fromCatalog": "Katalog",
         "fromCatalogHint": "Aus dem Katalog",
         "catalogNote": "Versionen und Daten werden aus dem Katalog aktuell gehalten",
+        "noCatalogVersion": "Der Katalog gibt für dieses Produkt keine Version an. Versionen werden von Hand hinzugefügt.",
         "dateSource": "Quelle: <editor>{{editor}}</editor>, geprüft am {{date}}",
         "noPlannedEnd": "Kein Ende vom Hersteller geplant",
         "securityTrackerNote": "Dieser Anbieter veröffentlicht Schwachstellen pro Paket. Der Support wird für jede Version verfolgt. Die Betroffenheit einzelner Pakete steht in seinem Tracker: <tracker>{{name}}</tracker>",

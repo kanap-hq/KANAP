@@ -21,6 +21,7 @@ import { TechnologiesService, type Opts } from './technologies.service';
 import { TechnologiesDeleteService } from './technologies-delete.service';
 import { TechnologiesRelationsService, technologyRelationKindOrThrow, type TechnologyRelationsContext } from './technologies-relations.service';
 import { attachCatalogScreen, type CatalogScreen } from './catalog/catalog-screen';
+import { catalogSuggestionFor, linkCatalogSuggestion } from './catalog/catalog-suggestion';
 import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { TechnologyLinksCsvService, type LinkFileImportRequest } from './technology-links-csv.service';
 import { TechnologyLinksService, type ApplicationsReach, type LinkInput } from './technology-links.service';
@@ -197,12 +198,54 @@ export class TechnologiesController {
     return this.catalog.notAdopted({ q, family, language }, this.opts(ctx));
   }
 
+  /** The names published on CVE.org for `q` that no catalog entry carries, each with its number of CVE and the technology it leads to. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get('cve-names')
+  cveNameOffers(@Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    const { manager, tenantId } = this.opts(ctx);
+    return this.cveNames.offers(manager, tenantId, q, () => this.catalog.cveNames(manager, q));
+  }
+
   /** Adopt a catalog entry: the technology, its versions and its CPE identifiers. Idempotent. */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')
   @Post('adopt')
   adopt(@Body() body: { catalog_key?: string; language?: string }, @Tenant() ctx: TenantRequest) {
     return this.catalog.adopt(String(body?.catalog_key ?? ''), { ...this.opts(ctx), language: body?.language });
+  }
+
+  /** The catalog entry a hand-typed technology looks like, when one is clear: `{ suggestion }`, null otherwise. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/catalog-suggestion')
+  async catalogSuggestion(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    const { suggestion } = await catalogSuggestionFor(this.catalog, id, this.opts(ctx));
+    return { suggestion };
+  }
+
+  /** Attaches the technology to the proposed entry, `{ catalog_key }`: the adoption, under its own name. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/catalog-link')
+  catalogLink(@Param('id') id: string, @Body() body: { catalog_key?: string; language?: string }, @Tenant() ctx: TenantRequest) {
+    return linkCatalogSuggestion(this.catalog, id, body?.catalog_key, { ...this.opts(ctx), language: body?.language });
+  }
+
+  /** The typed versions the catalog writes otherwise, with what is linked to them (`versionMoves`). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/version-moves')
+  async versionMoves(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.links.versionMoves(id, this.opts(ctx), await this.applicationsReach(ctx));
+  }
+
+  /** Moves the links of one typed version, `{ from_version_id, to_version_id }`, to the catalog version. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/version-moves')
+  async moveToVersion(@Param('id') id: string, @Body() body: { from_version_id?: string; to_version_id?: string }, @Tenant() ctx: TenantRequest) {
+    return this.links.moveToVersion(id, body, this.opts(ctx), await this.applicationsReach(ctx));
   }
 
   @UseGuards(PermissionGuard)

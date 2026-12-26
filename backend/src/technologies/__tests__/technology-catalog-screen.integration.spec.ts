@@ -45,6 +45,9 @@ async function testCatalogScreen() {
 
     const shown = await controller.get(adopted.technology.id, ctxOf(runner.manager, tenantId));
     assert.equal(shown.catalog_security_tracker, null, 'Check Point publishes no package tracker');
+    assert.equal(shown.catalog_without_versions, false);
+    const bare = await catalog.adopt('cityworks', opts);
+    assert.equal((await controller.get(bare.technology.id, ctxOf(runner.manager, tenantId))).catalog_without_versions, true, 'the entry gives no version');
     const match = shown.versions.find((item) => item.label === 'R81.20');
     assert.ok(match, 'R81.20 was adopted');
     assert.deepEqual(match.catalog_source, {
@@ -110,6 +113,7 @@ async function testDistributionTrackerAndHandTyped() {
     const plain = await controller.get(id, ctxOf(runner.manager, plainId));
     assert.equal(plain.catalog_key, null);
     assert.equal(plain.catalog_security_tracker, null);
+    assert.equal(plain.catalog_without_versions, false, 'only an entry of the catalog can lack versions');
     assert.equal(plain.versions[0]?.catalog_source, null, 'a technology without a catalog key carries no source');
     const stored = await technologies.get(id, { manager: runner.manager, tenantId: plainId });
     assert.equal('catalog_security_tracker' in stored, false);

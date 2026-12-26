@@ -215,6 +215,7 @@
       "cancel_warning": "Annulation",
       "catalog_adoption": "Catalogue {{product}}",
       "closure_warning": "Clôture",
+      "cve_name": "Nom CVE.org",
       "entry_check_warning": "À vérifier",
       "coa_id": "Plan comptable",
       "content": "Contenu",
@@ -292,6 +293,7 @@
       "technology_support_contacts": "Contacts de support",
       "technology_web_links": "Liens web",
       "technology_vulnerability_alerts": "Alertes de vulnérabilité",
+      "end_of_support_actions": "Traitement d'une fin de support",
       "turnover": "Chiffre d'affaires",
       "typical_data": "Données typiques",
       "users_year": "Année des utilisateurs",
@@ -451,6 +453,7 @@
       "aggregate_entities": "Agréger les entités",
       "describe_entity_filters": "Décrire les filtres",
       "find_setting": "Trouver un paramètre",
+      "search_cve_names": "Rechercher les noms CVE.org",
       "get_document": "Obtenir le document",
       "get_entity_comments": "Obtenir les commentaires",
       "get_entity_context": "Obtenir le contexte de l'entité",
@@ -488,6 +491,8 @@
     "remaining_other": "{{count}} messages restants ce mois-ci"
   },
   "workspace": {
+    "showConversations": "Afficher les conversations",
+    "hideConversations": "Masquer les conversations",
     "empty": {
       "subtitle": "Posez n'importe quelle question sur vos tâches, projets, actifs ou documents.",
       "suggestionsTitle": "Pour démarrer",

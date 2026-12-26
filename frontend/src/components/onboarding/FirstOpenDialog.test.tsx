@@ -31,6 +31,7 @@ vi.mock('../../api', () => ({
 }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
+    hasLevel: () => true,
     profile: { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace' },
     claims: { isGlobalAdmin: env.administrator, isBillingAdmin: false, isPlatformAdmin: false, permissions: {} },
     subscription: env.trialing ? { status: 'trialing', is_subscription_healthy: true } : { status: 'active', is_subscription_healthy: true },

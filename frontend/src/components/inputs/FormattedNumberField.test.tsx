@@ -73,6 +73,7 @@ describe('FormattedNumberField', () => {
   it('keeps as many decimals as asked', () => {
     const { input, onChange } = renderField(6);
     fireEvent.change(input, { target: { value: '19,08333333' } });
+    fireEvent.blur(input);
     expect(input.value).toBe('19.083333');
     expect(lastValue(onChange)).toBe(19.083333);
   });
@@ -132,6 +133,9 @@ describe('FormattedNumberField', () => {
 
     it('a comma is read as the decimal point', () => {
       const { input, last } = typeChars('19,5', { decimals: 6, emit: 'string' });
+      // As typed while it may still become 19,500; in the field's form once it is left.
+      expect(input.value).toBe('19,5');
+      fireEvent.blur(input);
       expect(input.value).toBe('19.5');
       expect(last).toBe('19.5');
     });
@@ -303,5 +307,46 @@ describe('FormattedNumberField', () => {
       expect(input.value).toBe('18 000');
       expect(seen).toEqual([]);
     });
+  });
+
+  describe('an amount written as the application writes it', () => {
+    const typed: Array<[string, string, number]> = [
+      ['en', '12,500', 12500], ['en', '1,250,000', 1250000], ['en', '12500.50', 12500.5], ['en', '1,250.75', 1250.75],
+      ['fr', '12.500', 12500], ['fr', '1.250.000', 1250000], ['fr', '12 500,50', 12500.5], ['fr', '12.5', 12.5],
+      ['de', '350.000', 350000], ['de', '1.250,75', 1250.75], ['es', '350.000', 350000], ['es', '12.5', 12.5],
+    ];
+    it.each(typed)('%s: %s typed key by key gives %d', async (locale, text, expected) => {
+      await i18n.changeLanguage(locale);
+      const { input, last } = typeChars(text, { restAsLocale: true });
+      expect(last).toBe(expected);
+      fireEvent.blur(input);
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('takes a pasted amount with its currency', async () => {
+      await i18n.changeLanguage('fr');
+      const { input, onChange } = renderField();
+      for (const text of ['650 000 €', '650000 EUR', 'EUR 650.000']) {
+        fireEvent.change(input, { target: { value: text } });
+        expect(lastValue(onChange)).toBe(650000);
+      }
+    });
+  });
+
+  it.each(['12k', 'abc', '1.250.0'])('never cuts or clears on %s: the value held comes back, and the text is named', async (text) => {
+    await i18n.changeLanguage('fr');
+    const seen: unknown[] = [];
+    render(<Host initial={45000} seen={seen} restAsLocale />);
+    const input = screen.getByLabelText('typed') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text.slice(0, 2) } });
+    fireEvent.change(input, { target: { value: text } });
+    expect(seen[seen.length - 1]).toBe(45000);
+    fireEvent.blur(input);
+    expect(input.value.replace(/\s/g, ' ')).toBe('45 000');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText((shown) => shown.includes(text))).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '46' } });
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
   });
 });

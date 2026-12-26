@@ -128,6 +128,19 @@ describe('describeCveOrgMatch', () => {
     expect(one({ version: '2.4.1' })).toBe('version 2.4.1');
   });
 
+  it('reads a comparison a publisher wrote as the version, as the matching does', () => {
+    const one = (text: string) => describeCveOrgMatch(block({ vendor: null, product: 'P', versions: [version({ version: text, status: 'affected' })], versions_total: 1 }), en).replace(/^P: /, '');
+    expect(one('< 2.0')).toBe('versions before 2.0 affected');
+    expect(one('<= 2.0')).toBe('versions up to 2.0 affected');
+    expect(one('>= 1.14.0, < 1.14.18')).toBe('versions 1.14.0 to 1.14.18 (excluded) affected');
+    expect(one('>= 1.0, <= 1.4')).toBe('versions 1.0 to 1.4 affected');
+    expect(one('>= 3')).toBe('versions 3 and later affected');
+    expect(one('> 3, < 4')).toBe('versions after 3 and before 4 affected');
+    expect(one('= 2.0')).toBe('version 2.0 affected');
+    // Any other sentence stays as written.
+    expect(one('< 2.0 and 3.x')).toBe('version < 2.0 and 3.x affected');
+  });
+
   it('follows the changes inside a range', () => {
     const match = block({
       vendor: null,

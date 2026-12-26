@@ -129,6 +129,13 @@ export class TechnologyVulnerabilitiesController {
     return this.svc.summary(id, opts(ctx));
   }
 
+  /** The published vulnerabilities of the versions nothing uses. Declared before `:cveId`. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('published')
+  async published(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.publishedForUnused(id, opts(ctx));
+  }
+
   @RequireLevel('infrastructure', 'member')
   @Post('rematch')
   async rematch(@Param('id') id: string, @Tenant() ctx: TenantRequest) {

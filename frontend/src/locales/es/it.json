@@ -225,6 +225,10 @@
       "empty": "Todavía no hay activos."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Sin identificador",
+        "some": "Con identificador"
+      },
       "title": "Tecnologías",
       "newTechnology": "Nueva tecnología",
       "empty": "Todavía no hay tecnologías.",
@@ -304,6 +308,7 @@
         "searchPlaceholder": "p. ej., SQL Server",
         "noMatch": "Ninguna entrada del catálogo coincide.",
         "alreadyHeading": "Ya en sus tecnologías",
+        "cveHeading": "Otros productos publicados en CVE.org",
         "manualLink": "Introducir una tecnología que no está en el catálogo",
         "backToCatalog": "Volver al catálogo",
         "completes": "Completa {{reference}}"
@@ -363,7 +368,9 @@
         "allTypes": "Todos los tipos",
         "horizon": "Horizonte",
         "months_one": "{{count}} mes",
-        "months_other": "{{count}} meses"
+        "months_other": "{{count}} meses",
+        "handling": "Gestionado por",
+        "allHandling": "Todos"
       },
       "types": {
         "technology": "Tecnología",
@@ -373,7 +380,7 @@
       },
       "typesShort": {
         "technology": "Tecnología",
-        "operating_system": "Sistema operativo",
+        "operating_system": "SO",
         "application": "Aplicación",
         "hardware": "Hardware"
       },
@@ -381,6 +388,13 @@
         "out_of_support": "Sin soporte",
         "extended_support": "Soporte extendido",
         "upcoming": "Termina pronto"
+      },
+      "actionStates": {
+        "none": "Nada previsto",
+        "requested": "Solicitud en curso",
+        "late": "Termina demasiado tarde",
+        "planned": "Previsto",
+        "hidden": "No visible para usted"
       },
       "extendedUntil": "hasta el {{date}}",
       "milestones": {
@@ -393,6 +407,7 @@
         "version": "Versión",
         "date": "Fecha de fin",
         "state": "Estado",
+        "handling": "Gestionado por",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "missing": "Dato que falta",
@@ -401,7 +416,20 @@
       },
       "detail": {
         "servers": "Servidores",
-        "applications": "Aplicaciones"
+        "applications": "Aplicaciones",
+        "actions": "Gestionado por",
+        "linkedServers_one": "{{linked}} de {{count}} servidor",
+        "linkedServers_other": "{{linked}} de {{count}} servidores",
+        "plannedEnd": "Fin planificado {{date}}",
+        "noPlannedEnd": "Sin fin planificado",
+        "otherActions": "Otros proyectos y solicitudes vinculados",
+        "from": "Procede de {{reference}}",
+        "fromRequest": "Procede de una solicitud",
+        "fromTask": "Procede de una tarea",
+        "due": "Vence el {{date}}",
+        "noDue": "Sin fecha de vencimiento",
+        "target": "Deseado para el {{date}}",
+        "noTarget": "Sin fecha deseada"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -415,8 +443,36 @@
       },
       "empty": {
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
-        "gaps": "No faltan datos."
-      }
+        "gaps": "No faltan datos.",
+        "filtered": "Ningún vencimiento coincide con este filtro."
+      },
+      "actions": {
+        "attach": "Asignar un proyecto, una solicitud o una tarea",
+        "attachThis": "Asignar",
+        "attachNamed": "Asignar {{name}} a este vencimiento",
+        "detach": "Quitar {{name}}",
+        "createTitle": "Crear «{{name}}»",
+        "create": {
+          "task": "Nueva tarea",
+          "request": "Nueva solicitud",
+          "project": "Nuevo proyecto"
+        },
+        "newName": "Fin de soporte: {{name}}",
+        "search": "Buscar por nombre o referencia",
+        "attachFailed": "No se ha podido asignar.",
+        "detachFailed": "No se ha podido quitar.",
+        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar."
+      },
+      "actionCount": {
+        "project_one": "{{count}} proyecto",
+        "project_other": "{{count}} proyectos",
+        "request_one": "{{count}} solicitud",
+        "request_other": "{{count}} solicitudes",
+        "task_one": "{{count}} tarea",
+        "task_other": "{{count}} tareas"
+      },
+      "hiddenCount_one": "{{count}} elemento al que no tiene acceso",
+      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso"
     },
     "vulnerabilities": {
       "title": "Vulnerabilidades",
@@ -567,11 +623,21 @@
         "rematchFailed": "No se pudo realizar el cotejo. Inténtelo de nuevo.",
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
-        "notInstalledList_one": "No instalada: {{versions}}",
-        "notInstalledList_other": "No instaladas: {{versions}}",
-        "notInstalledHint": "Solo se buscan vulnerabilidades de las versiones instaladas en un servidor o declaradas por una aplicación.",
+        "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
+        "noVersion": "Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.",
+        "addVersion": "Añadir una versión",
+        "noIdentifier": "No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.",
+        "addIdentifier": "Añadir uno",
+        "cveOrgNotRead": "La lista de CVE.org aún no se ha leído.",
+        "retired": "Tecnología retirada: no se buscan vulnerabilidades.",
+        "unusedVersions": "Versiones sin uso",
+        "unusedVersionsHint": "Vulnerabilidades publicadas de las versiones que ningún servidor ni aplicación usa. No generan ninguna alerta.",
+        "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
+        "publishedFailed": "No se pudieron cargar las vulnerabilidades publicadas.",
         "columns": {
           "openHint": "{{severity}}: CVE aún por revisar. El total cuenta todos los estados.",
+          "openHintPublished": "{{severity}}: CVE publicadas, a título informativo.",
+          "openHintBoth": "{{severity}}: CVE aún por revisar en una versión en uso, todas las CVE publicadas en una versión sin uso.",
           "total": "Total"
         },
         "alerts": {
@@ -653,6 +719,12 @@
           "toggleOf": "Por qué esta fila: {{version}}",
           "separator": "; ",
           "withVersions": "{{subject}}: {{versions}}",
+          "line": "{{source}}: {{text}}",
+          "sourceName": {
+            "nvd": "NVD",
+            "cve_org": "CVE.org",
+            "kadratis": "Kadratis"
+          },
           "cpe": "Identificador CPE {{cpe}}",
           "exact": "versión {{version}}",
           "every": "todas las versiones",
@@ -683,9 +755,9 @@
             "unnamed": "Ficha del editor"
           },
           "vendor": {
-            "fixed": "Kadratis: corregida en {{version}}",
-            "older": "Kadratis: corregida a partir de {{next}}. Su versión, {{version}}, es anterior.",
-            "between": "Kadratis: corregida en {{before}} y a partir de {{next}}. Su versión, {{version}}, está entre las dos.",
+            "fixed": "corregida en {{version}}",
+            "older": "corregida a partir de {{next}}. Su versión, {{version}}, es anterior.",
+            "between": "corregida en {{before}} y a partir de {{next}}. Su versión, {{version}}, está entre las dos.",
             "link": "Anuncio del editor"
           },
           "status": {
@@ -774,6 +846,11 @@
           "ruled_out": "Descartada",
           "no_longer_matches": "Ya no coincide"
         },
+        "short": {
+          "sources_disagree": "Fuentes discrepan",
+          "version_not_comparable": "Por confirmar",
+          "version_unknown": "Potencial"
+        },
         "sources": {
           "nvd": "la NVD",
           "cve_org": "CVE.org",
@@ -781,7 +858,8 @@
         },
         "concerned": "Afectada según {{source}}, desde el {{date}}",
         "concernedFixed": "Afectada según {{source}}, desde el {{date}}: corregida en {{version}}",
-        "disagree": "Por confirmar desde el {{date}}: afectada según {{source}}, otra fuente dice que no",
+        "disagree": "Por confirmar desde el {{date}}: afectada según {{source}}, {{other}} dice que no",
+        "disagreeOther": "Por confirmar desde el {{date}}: afectada según {{source}}, otra fuente dice que no",
         "notComparable": "Por confirmar desde el {{date}}: esta versión no se puede comparar con lo que publica {{source}}",
         "vendorOlder": "Por confirmar desde el {{date}}: corregida a partir de {{version}}, y esta versión es anterior",
         "vendorSilent": "Por confirmar desde el {{date}}: los anuncios del editor no dicen si esta versión tiene la corrección",
@@ -2644,6 +2722,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "En {{from}}: {{links}}. El catálogo tiene {{to}}.",
+        "servers_one": "{{count}} servidor",
+        "servers_other": "{{count}} servidores",
+        "applications_one": "{{count}} aplicación",
+        "applications_other": "{{count}} aplicaciones",
+        "hidden": "Las aplicaciones que usted no puede leer se quedan en {{from}}.",
+        "move": "Mover a {{to}}"
+      },
+      "suggestion": {
+        "line": "Esta tecnología se parece a {{name}} ({{editor}}) en el catálogo.",
+        "attach": "Vincular",
+        "hint": "Añade sus identificadores, versiones y fechas de soporte. El nombre queda tal como usted lo escribió."
+      },
       "loading": "Cargando la tecnología…",
       "notFound": "Tecnología no encontrada.",
       "untitled": "Tecnología sin nombre",
@@ -2738,6 +2830,7 @@
         "fromCatalog": "Catálogo",
         "fromCatalogHint": "Del catálogo",
         "catalogNote": "Versiones y fechas mantenidas al día desde el catálogo",
+        "noCatalogVersion": "El catálogo no indica ninguna versión para este producto. Las versiones se añaden a mano.",
         "dateSource": "Fuente: <editor>{{editor}}</editor>, verificado el {{date}}",
         "noPlannedEnd": "Ningún fin previsto por el editor",
         "securityTrackerNote": "Este distribuidor publica las vulnerabilidades por paquete. El soporte se sigue para cada versión. La exposición de cada paquete se lee en su seguimiento: <tracker>{{name}}</tracker>",

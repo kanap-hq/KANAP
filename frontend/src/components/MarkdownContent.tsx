@@ -289,6 +289,12 @@ export function MarkdownContent({ content, variant = 'default', externalImages =
           color: 'text.secondary',
           fontStyle: 'italic',
         },
+        // A table wider than its column scrolls in place.
+        '& table': { display: 'block', width: 'max-content', maxWidth: '100%', overflowX: 'auto', borderCollapse: 'collapse', my: 1 },
+        '& th, & td': { border: '1px solid', borderColor: 'kanap.border.default', px: '10px', py: '5px', textAlign: 'left', verticalAlign: 'top' },
+        '& th[align="right"], & td[align="right"]': { textAlign: 'right' },
+        '& th[align="center"], & td[align="center"]': { textAlign: 'center' },
+        '& th': { fontWeight: 500, bgcolor: 'action.hover' },
         '& a': { color: 'primary.main' },
         '& img': {
           maxWidth: '100%',

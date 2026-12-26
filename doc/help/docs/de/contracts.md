@@ -56,7 +56,7 @@ Jede Zeile öffnet den Vertrag. Ihre Suche, Filter und Sortierung bleiben bei de
 - **Stand**: siehe unten
 - **Jahresbetrag**: der Betrag bei Unterzeichnung, gefolgt von seiner Währung
 - **Verpflichtet**, **Budget** und **Abweichung** für das gewählte Budgetjahr. Siehe [Budgetspalten](#budgetspalten)
-- **Konformität**: die Zusammenfassung des Reiters [Konformität](#konformitat): „2 fehlen · 1 zu prüfen“ in Orange, **Vollständig** oder **Keine Erwartung**
+- **Compliance**: die Zusammenfassung des Reiters [Compliance](#compliance): „2 fehlen · 1 zu prüfen“ in Orange, **Vollständig** oder **Keine Erwartung**
 - **Verknüpfte Zeilen**: die Anzahl der verknüpften Budgetzeilen, OPEX und CAPEX zusammen
 - **Status**: **Aktiviert** oder **Deaktiviert**, abgeleitet aus dem Ende der Gültigkeit
 
@@ -104,14 +104,14 @@ Die unten angeheftete Zeile lautet **Gesamt (n Verträge)**. Sie summiert die Ja
 ### Suche, Filter und Bereich
 
 - **Schnellsuche**: Vertragsname, Lieferant und Unternehmen. Geben Sie eine Referenz ein, etwa `CTR-3`, um diesen Vertrag zu finden. Ziffern allein suchen im Text
-- **Spaltenfilter**: in jeder Spaltenüberschrift. Der Filter **Referenz** nimmt `CTR-3` oder `3` an. **Stand**, **Konformität** und **Budgetdeckung** bieten ihre Werte als Kontrollkästchen an. Der Filter **Status** zeigt die Auswahl von **Anzeigen** (**Alle**, **Aktiv** oder **Deaktiviert**): Eine Änderung an einem ändert auch das andere
+- **Spaltenfilter**: in jeder Spaltenüberschrift. Der Filter **Referenz** nimmt `CTR-3` oder `3` an. **Stand**, **Compliance** und **Budgetdeckung** bieten ihre Werte als Kontrollkästchen an. Der Filter **Status** zeigt die Auswahl von **Anzeigen** (**Alle**, **Aktiv** oder **Deaktiviert**): Eine Änderung an einem ändert auch das andere
 - **Anzeigen: Alle / Aktiv / Deaktiviert**: der Umschalter über der Liste. Standardmäßig zeigt die Liste aktivierte Verträge. Wählen Sie **Alle** oder **Deaktiviert**, um Verträge zu finden, deren Ende der Gültigkeit überschritten ist
 
 ### Aktionen
 
 - **Neu**: einen Vertrag anlegen (`contracts:member`)
 - **Importieren** und **Exportieren**: siehe [CSV-Import und -Export](#csv-import-und-export) (`contracts:admin`)
-- **Register exportieren**: das Konformitätsregister der Verträge, die die Liste zeigt (`contracts:admin`). Siehe [Konformität](#konformitat)
+- **Register exportieren**: das Compliance-Register der Verträge, die die Liste zeigt (`contracts:admin`). Siehe [Compliance](#compliance)
 - **Einstellungen**: der Entscheidungszeitraum des Arbeitsbereichs (`contracts:admin`). Siehe [Entscheidungszeitraum](#entscheidungszeitraum)
 - **Löschen**: die angehakten Verträge löschen (`contracts:admin`). Siehe [Einen Vertrag löschen](#einen-vertrag-loschen)
 
@@ -141,7 +141,7 @@ Zum Bearbeiten benötigen Sie `contracts:member`. Leser sehen dieselbe Seite mit
 
 **Teilen** in der Kopfzeile schickt Kollegen Ihres Arbeitsbereichs einen Link zum Vertrag per E-Mail. Dieser Link und der Link einer Ablaufwarnung öffnen den Vertrag über seine Referenz.
 
-Die Seite hat fünf Reiter: **Übersicht**, **Budget**, **Konformität**, **Verknüpfungen** und **Verlauf** (die Änderungen am Vertrag, siehe [Verlauf der Datensätze](record-history.md)). Die Adressen der früheren Reiter **Details** und **Aufgaben** öffnen die Übersicht.
+Die Seite hat fünf Reiter: **Übersicht**, **Budget**, **Compliance**, **Verknüpfungen** und **Verlauf** (die Änderungen am Vertrag, siehe [Verlauf der Datensätze](record-history.md)). Die Adressen der früheren Reiter **Details** und **Aufgaben** öffnen die Übersicht.
 
 ### Übersicht
 
@@ -192,9 +192,9 @@ Für eine Person mit begrenztem Datenzugriff listet der Tab die verknüpften Zei
 
 Hat eine verknüpfte Zeile für ein Jahr keinen Wechselkurs, erscheint ihr Betrag in ihrer eigenen Währung mit einer kleinen orangefarbenen Markierung, und die Summe sowie **Verknüpfte Zeilen** lassen sie aus. Der Stand dieses Jahres lautet **Unbekannt: eine verknüpfte Zeile hat keinen Wechselkurs**. Ein einzeiliger Hinweis unter der Deckungstabelle nennt die ausgelassenen Zeilen, zum Beispiel „1 Zeile ohne Wechselkurs ausgeschlossen: USD 2026.“ Siehe [Fehlender Kurs](currencies.md#umrechnungsmechanismen-kurzreferenz) und [Manuelle Kurse](currencies.md#manuelle-kurse).
 
-### Konformität
+### Compliance
 
-Der Reiter listet die Klauseln, die ein Vertrag angesichts der abgedeckten Anwendungen enthalten sollte, und lässt Sie festhalten, ob der Vertrag sie enthält. Er hilft Ihnen, ein Register zu führen. Er bescheinigt keine Konformität mit einer Vorschrift.
+Der Reiter listet die Klauseln, die ein Vertrag angesichts der abgedeckten Anwendungen enthalten sollte, und lässt Sie festhalten, ob der Vertrag sie enthält. Er hilft Ihnen, ein Register zu führen. Er bescheinigt keine Compliance mit einer Vorschrift.
 
 **Anforderungen**: **Auftragsverarbeitungsvertrag nach DSGVO (Art. 28)**, **Speicherort der Daten**, **Reversibilitätsklausel**, **Exit-Plan**, **Auditrecht und Sicherheitsklauseln**.
 
@@ -210,7 +210,7 @@ Die Spalte **Erwartet wegen** nennt den ersten Grund, zum Beispiel „SAP S/4HAN
 
 **Weitere Anforderungen anzeigen (n)** blendet die Anforderungen ein, die nichts erfordert, damit Sie auch diese erfassen können. Wird nichts erwartet, sagt der Reiter das in einer Zeile.
 
-Das Abzeichen des Reiters zählt die erwarteten Anforderungen, die als fehlend erfasst sind. In der Liste zeigt die Spalte **Konformität**:
+Das Abzeichen des Reiters zählt die erwarteten Anforderungen, die als fehlend erfasst sind. In der Liste zeigt die Spalte **Compliance**:
 
 - **n fehlen** (und „· n zu prüfen“), in Orange
 - **n zu prüfen**
@@ -233,7 +233,7 @@ Der Reiter Verknüpfungen zeigt, was dieser Vertrag abdeckt: seine Anwendungen, 
 | **Assets** | Referenz (`AST-12`), Name, Typ, Umgebung, Status. Nur sichtbar, wenn Sie die Infrastruktur lesen dürfen |
 | **Technologien** | Referenz (`TEC-5`), Name, Familie, Hersteller. Nur sichtbar, wenn Sie die Infrastruktur lesen dürfen |
 
-Eine deaktivierte oder ausgemusterte Anwendung oder ein solches Asset bleibt mit ausgegrautem Namen aufgeführt. Die Anwendungen und Assets speisen den Reiter [Konformität](#konformitat). Ein Asset, dessen Supportvertrag auf der Asset-Seite auf diesen Vertrag gesetzt ist, erscheint hier nicht. Für die Konformität zählt es trotzdem.
+Eine deaktivierte oder ausgemusterte Anwendung oder ein solches Asset bleibt mit ausgegrautem Namen aufgeführt. Die Anwendungen und Assets speisen den Reiter [Compliance](#compliance). Ein Asset, dessen Supportvertrag auf der Asset-Seite auf diesen Vertrag gesetzt ist, erscheint hier nicht. Für die Compliance zählt es trotzdem.
 
 **Verknüpfungen hinzufügen und entfernen** (`contracts:member`): **Hinzufügen** rechts neben einem Abschnitt öffnet eine Suche. Geben Sie einen Namen oder eine Referenz ein und wählen Sie ein Ergebnis: Die Verknüpfung wird sofort gespeichert. Die Suche bietet die Anwendungen und Assets an, die Sie sehen dürfen. Ausgemusterte Technologien werden nicht angeboten. Um eine Verknüpfung zu entfernen, fahren Sie mit der Maus über die Zeile und klicken Sie auf das Kreuz am Zeilenende. Das Entfernen einer Verknüpfung löscht nichts anderes. Das Verknüpfen einer Anwendung erfordert zusätzlich Leserechte auf die Anwendungen, das Verknüpfen eines Assets oder einer Technologie Leserechte auf die Infrastruktur. Ein Business Contributor verknüpft und entfernt nur die Anwendungen, an denen er beteiligt ist; die übrigen Anwendungen des Vertrags bleiben verknüpft. Leser sehen die Tabellen schreibgeschützt.
 
@@ -259,7 +259,7 @@ Der Abschnitt fehlt, wenn es nichts vorzuschlagen gibt.
 
 - Die Verknüpfungen werden entfernt, die verknüpften Elemente bleiben erhalten: Budgetzeilen, Anwendungen, Assets (auch die, deren Supportvertrag er ist) und Kontakte verlieren ihre Verknüpfung mit dem Vertrag
 - Was zum Vertrag gehört, wird mit ihm gelöscht: seine Aufgaben (auch die Aufgabe zur Verlängerungsentscheidung), relevanten Websites und Anhänge
-- Ein Vertrag mit erfassten Konformitätsanforderungen (ein Status, auch **Nicht zutreffend**, oder eine Referenz) kann nicht gelöscht werden: Kadratis nennt ihre Anzahl und schlägt vor, ihn stattdessen zu deaktivieren. In der Liste nennt die Bestätigung die erhaltenen Verträge mit ihrer Anzahl, bevor etwas gelöscht wird; die übrigen werden gelöscht
+- Ein Vertrag mit erfassten Compliance-Anforderungen (ein Status, auch **Nicht zutreffend**, oder eine Referenz) kann nicht gelöscht werden: Kadratis nennt ihre Anzahl und schlägt vor, ihn stattdessen zu deaktivieren. In der Liste nennt die Bestätigung die erhaltenen Verträge mit ihrer Anzahl, bevor etwas gelöscht wird; die übrigen werden gelöscht
 - Zuerst kommt immer eine Bestätigung. Sie zählt, was seine Verknüpfung verliert und was ebenfalls gelöscht wird, oder sagt, dass der Vertrag mit nichts verknüpft ist
 
 Um einen Vertrag nicht mehr zu nutzen und seinen Verlauf zu behalten, deaktivieren Sie ihn stattdessen.

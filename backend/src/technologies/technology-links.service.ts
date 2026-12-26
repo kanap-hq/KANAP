@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { TechnologyCpeEvents } from './technology-cpe-events';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { lockTechnologyMatching, TechnologyCpeEvents } from './technology-cpe-events';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { AuditService, type AuditEntry, type AuditSourceOptions } from '../audit/audit.service';
@@ -15,10 +15,12 @@ import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
 import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
-import { installedVersionKept, installedVersionOf } from './installed-version';
+import { installedVersionFollows, installedVersionKept, installedVersionOf, type VersionPrefixes } from './installed-version';
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
+import { matchVersionLabel } from './version-label-match';
+import { versionOrderSql } from './version-order';
 import { readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
 
 export type LinkOpts = {
@@ -93,6 +95,8 @@ export type RemovedDeclaration = {
 const SERVERS_MAX = 200;
 
 const NOTES_MAX = 2000;
+/** The note of a vulnerability row (`VulnerabilitiesService`). */
+const FINDING_NOTE_MAX = 4000;
 
 type ApplicationsCsvCopy = {
   headers: string[];
@@ -158,6 +162,33 @@ function notesOf(value: unknown): string | null {
   const text = String(value).trim();
   if (text.length > NOTES_MAX) throw new BadRequestException(`Notes are longer than ${NOTES_MAX} characters.`);
   return text || null;
+}
+
+/**
+ * The notes of two links that become one: the kept link's, then the moved one's, the same text once.
+ * The separator is one a one-line field keeps.
+ */
+function mergedNotes(kept: string | null, moved: string | null): string | null {
+  const texts = [kept, moved].map((text) => text?.trim()).filter((text): text is string => !!text);
+  return Array.from(new Set(texts)).join(' · ') || null;
+}
+
+/** Introduces, in the notes, the exact number the kept link of two does not take. */
+const OTHER_EXACT_VERSION: Record<CsvLanguage, string> = {
+  en: 'Other exact version:', fr: 'Autre version exacte :', de: 'Weitere genaue Version:', es: 'Otra versión exacta:',
+};
+
+type MergedSide = { notes: string | null; installed_version: string | null };
+
+/**
+ * The notes of the link kept of two: both notes, then, when the two say different exact numbers, the
+ * one that leaves with its link (`said` introduces it): the field of the link holds one.
+ */
+function notesKept(kept: MergedSide, moved: MergedSide, said: string): string | null {
+  const other = kept.installed_version && moved.installed_version && kept.installed_version !== moved.installed_version
+    ? `${said} ${moved.installed_version}`
+    : null;
+  return mergedNotes(mergedNotes(kept.notes, moved.notes), other);
 }
 
 /** What a body gives a link beside its version. */
@@ -923,6 +954,273 @@ export class TechnologyLinksService {
     }
     if (changed) await this.linksChanged(mg, tenantId, technologyId);
     return { ok: true, link_id: row.id, created: !before, changed };
+  }
+
+  // ==================== VERSION MOVES ====================
+
+  /**
+   * The versions typed by hand that the catalog holds under another writing ("22.04" beside
+   * "22.04 LTS", `matchVersionLabel`), with what is linked to each: what a person may move to the
+   * catalog version, and nothing moves without that gesture. `applications`: the declarations within
+   * the caller's reach; `applications_hidden` says that others exist, which stay where they are.
+   */
+  async versionMoves(idOrRef: string, opts: LinkOpts, applications: ApplicationsReach) {
+    const tech = await readTechnology(opts.manager, opts.tenantId, idOrRef);
+    return { moves: await this.pendingVersionMoves(opts.manager, opts.tenantId, tech.id, applications) };
+  }
+
+  /**
+   * Moves the links of one typed version to its catalog version. Each link keeps its provenance, so
+   * an import or NetBox goes on managing it. A server or an application already linked to the catalog
+   * version keeps that link, which then holds both notes and takes the operating system mark. Each
+   * link is audited as moved, with both labels (the record history names them), and the technology is
+   * matched again.
+   * The decisions and notes on the vulnerabilities of the typed version follow (`carryDecisions`).
+   */
+  async moveToVersion(idOrRef: string, body: { from_version_id?: unknown; to_version_id?: unknown }, opts: LinkOpts, applications: ApplicationsReach) {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    // Before the rows, as the deletion of a version: not while a matching writes vulnerability rows.
+    await lockTechnologyMatching(mg, tenantId, tech.id);
+    const move = (await this.pendingVersionMoves(mg, tenantId, tech.id, applications))
+      .find((item) => item.from.id === body?.from_version_id && item.to.id === body?.to_version_id);
+    if (!move) throw new ConflictException('This move no longer applies. Reload the page.');
+    await this.assertMergedNotesFit(tech.id, move, opts, applications);
+    const servers = await this.moveSide('asset', tech.id, move, opts, null);
+    const declared = applications ? await this.moveSide('application', tech.id, move, opts, applications) : 0;
+    if (servers + declared > 0) {
+      await this.carryDecisions(tech.id, move, opts);
+      await this.linksChanged(mg, tenantId, tech.id);
+    }
+    return { ok: true, servers, applications: declared };
+  }
+
+  /**
+   * A server or an application linked to both versions keeps one link with both notes: a move whose
+   * two notes are too long together for the field is refused, naming where, before anything is
+   * written. Declarations out of the caller's applications reach do not move and are not read.
+   */
+  async assertMergedNotesFit(
+    technologyId: string,
+    move: { from: { id: string }; to: { id: string } },
+    opts: LinkOpts,
+    applications: ApplicationsReach,
+  ) {
+    const { manager: mg, tenantId } = opts;
+    const said = OTHER_EXACT_VERSION[await languageOf(mg, tenantId, opts.userId ?? null, undefined)];
+    const long: string[] = [];
+    for (const [side, subjects] of [['asset', 'assets'], ['application', 'applications']] as const) {
+      if (side === 'application' && !applications) continue;
+      type Pair = MergedSide & { subject_id: string; name: string; target_notes: string | null; target_number: string | null };
+      const rows: Pair[] = await mg.query(
+        `SELECT s.${side}_id::text AS subject_id, x.name, s.notes, t.notes AS target_notes,
+                s.installed_version, t.installed_version AS target_number
+           FROM ${side}_technologies s
+           JOIN ${side}_technologies t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
+            AND t.technology_id = s.technology_id AND t.technology_version_id = $4
+           JOIN ${subjects} x ON x.tenant_id = s.tenant_id AND x.id = s.${side}_id
+          WHERE s.tenant_id = $1 AND s.technology_id = $2 AND s.technology_version_id = $3
+            AND (s.notes IS NOT NULL OR t.notes IS NOT NULL)
+          ORDER BY x.name`,
+        [tenantId, technologyId, move.from.id, move.to.id],
+      );
+      const visible = side === 'application' && applications
+        ? await this.visibleApplicationIds(mg, tenantId, rows.map((row) => row.subject_id), applications.scope)
+        : null;
+      for (const row of rows) {
+        if (visible && !visible.has(row.subject_id)) continue;
+        const notes = notesKept({ notes: row.target_notes, installed_version: row.target_number }, row, said);
+        if ((notes?.length ?? 0) > NOTES_MAX) long.push(row.name);
+      }
+    }
+    if (long.length > 0) {
+      throw new BadRequestException(
+        `The two notes of ${long.join(', ')} are longer than ${NOTES_MAX} characters together. Shorten one of them, then move.`,
+      );
+    }
+  }
+
+  /**
+   * The two writings are one release: what a person decided or noted on a vulnerability of the typed
+   * version holds on the catalog version. Its row there takes the state when it is still to review and
+   * holds both notes (never cut: too long together, the move is refused), as the links do; a row it
+   * does not have yet is created with its detection date, so that
+   * the matching does not find it as new. The rows of the typed version are left to the matching,
+   * which keeps a decided one as a trace once nothing uses the version.
+   */
+  private async carryDecisions(technologyId: string, move: { from: { id: string }; to: { id: string } }, opts: LinkOpts): Promise<void> {
+    const { manager: mg, tenantId } = opts;
+    type Row = Record<string, any>;
+    const columns = 'id, technology_id, technology_version_id, cve_id, state, note, state_changed_by, state_changed_at';
+    // Locked in the matching's order, as a change of state locks them.
+    const rows: Row[] = await mg.query(
+      `SELECT ${columns} FROM technology_vulnerabilities
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])
+        ORDER BY technology_version_id NULLS LAST, cve_id FOR UPDATE`,
+      [tenantId, technologyId, [move.from.id, move.to.id]],
+    );
+    const onTarget = new Map(rows.filter((row) => row.technology_version_id === move.to.id).map((row) => [row.cve_id, row]));
+    const log = (action: 'create' | 'update', before: Row | null, after: Row) => this.audit.log(this.auditEntry(
+      { table: 'technology_vulnerabilities', recordId: String(after.id), action, before, after, userId: opts.userId ?? null }, opts,
+    ), { manager: mg });
+    for (const row of rows) {
+      if (row.technology_version_id !== move.from.id || (row.state === 'to_review' && !row.note)) continue;
+      const target = onTarget.get(row.cve_id);
+      if (!target) {
+        const [created] = await mg.query(
+          `INSERT INTO technology_vulnerabilities
+             (tenant_id, technology_id, technology_version_id, cve_id, match_basis, match_sources, matching, detected_at,
+              state, note, state_changed_by, state_changed_at)
+           SELECT tenant_id, technology_id, $3, cve_id, match_basis, match_sources, matching, detected_at,
+                  state, note, state_changed_by, state_changed_at
+             FROM technology_vulnerabilities WHERE tenant_id = $1 AND id = $2
+           RETURNING ${columns}`,
+          [tenantId, row.id, move.to.id],
+        );
+        await log('create', null, created);
+        continue;
+      }
+      const decides = target.state === 'to_review' && row.state !== 'to_review';
+      const note = row.note ? mergedNotes(target.note, row.note) : target.note;
+      if (note && note.length > FINDING_NOTE_MAX) {
+        // Thrown after the links: the request's transaction takes them back.
+        throw new BadRequestException(
+          `The two notes of ${row.cve_id} are longer than ${FINDING_NOTE_MAX} characters together. Shorten one of them, then move.`,
+        );
+      }
+      if (!decides && note === target.note) continue;
+      // An UPDATE answers [rows, rowCount], RETURNING included.
+      const [[after]] = await mg.query(
+        `UPDATE technology_vulnerabilities t
+            SET state = CASE WHEN $4::boolean THEN s.state ELSE t.state END,
+                state_changed_by = CASE WHEN $4::boolean THEN s.state_changed_by ELSE t.state_changed_by END,
+                state_changed_at = CASE WHEN $4::boolean THEN s.state_changed_at ELSE t.state_changed_at END,
+                note = $5
+           FROM technology_vulnerabilities s
+          WHERE t.tenant_id = $1 AND t.id = $2 AND s.tenant_id = $1 AND s.id = $3
+          RETURNING ${columns.split(', ').map((column) => `t.${column}`).join(', ')}`,
+        [tenantId, target.id, row.id, decides, note],
+      );
+      await log('update', target, after);
+    }
+  }
+
+  private async pendingVersionMoves(mg: EntityManager, tenantId: string, technologyId: string, applications: ApplicationsReach) {
+    const versions: Array<{ id: string; label: string; catalog_key: string | null }> = await mg.query(
+      `SELECT v.id, v.label, v.catalog_key FROM technology_versions v
+        WHERE v.tenant_id = $1 AND v.technology_id = $2 ORDER BY ${versionOrderSql('v.label')}`,
+      [tenantId, technologyId],
+    );
+    const catalog = versions.filter((version) => version.catalog_key);
+    const pairs = versions.filter((version) => !version.catalog_key).flatMap((from) => {
+      const match = matchVersionLabel(catalog, from.label);
+      return match.kind === 'none' ? [] : [{ from: { id: from.id, label: from.label }, to: { id: match.row.id, label: match.row.label } }];
+    });
+    if (pairs.length === 0) return [];
+    const fromIds = pairs.map((pair) => pair.from.id);
+    const installedRows: Array<{ technology_version_id: string; n: number }> = await mg.query(
+      `SELECT technology_version_id, count(*)::int AS n FROM asset_technologies
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])
+        GROUP BY technology_version_id`,
+      [tenantId, technologyId, fromIds],
+    );
+    const declaredRows: Array<{ technology_version_id: string; application_id: string }> = await mg.query(
+      `SELECT technology_version_id, application_id::text AS application_id FROM application_technologies
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])`,
+      [tenantId, technologyId, fromIds],
+    );
+    const visible = applications
+      ? await this.visibleApplicationIds(mg, tenantId, declaredRows.map((row) => row.application_id), applications.scope)
+      : new Set<string>();
+    const servers = new Map(installedRows.map((row) => [row.technology_version_id, Number(row.n)]));
+    return pairs.map((pair) => {
+      const declared = declaredRows.filter((row) => row.technology_version_id === pair.from.id);
+      const shown = declared.filter((row) => visible.has(row.application_id)).length;
+      return { ...pair, servers: servers.get(pair.from.id) ?? 0, applications: shown, applications_hidden: declared.length > shown };
+    }).filter((move) => move.servers + move.applications > 0);
+  }
+
+  /** The links of one side moved; the number of subjects. */
+  private async moveSide(
+    side: 'asset' | 'application',
+    technologyId: string,
+    move: { from: { id: string; label: string }; to: { id: string; label: string } },
+    opts: LinkOpts,
+    applications: ApplicationsReach,
+  ): Promise<number> {
+    const { manager: mg, tenantId } = opts;
+    const table = `${side}_technologies`;
+    const os = side === 'asset';
+    type Row = {
+      id: string; subject_id: string; installed_version: string | null; notes: string | null; source: string; os: boolean;
+      target_id: string | null; target_number: string | null; target_notes: string | null; target_source: string | null; target_os: boolean | null;
+    };
+    const all: Row[] = await mg.query(
+      `SELECT s.id, s.${side}_id::text AS subject_id, s.installed_version, s.notes, s.source, ${os ? 's.is_operating_system' : 'false'} AS os,
+              t.id AS target_id, t.installed_version AS target_number, t.notes AS target_notes, t.source AS target_source, ${os ? 't.is_operating_system' : 'false'} AS target_os
+         FROM ${table} s
+         LEFT JOIN ${table} t ON t.tenant_id = s.tenant_id AND t.${side}_id = s.${side}_id
+          AND t.technology_id = s.technology_id AND t.technology_version_id = $4
+        WHERE s.tenant_id = $1 AND s.technology_id = $2 AND s.technology_version_id = $3
+        ORDER BY s.id
+          FOR UPDATE OF s`,
+      [tenantId, technologyId, move.from.id, move.to.id],
+    );
+    const visible = applications
+      ? await this.visibleApplicationIds(mg, tenantId, all.map((row) => row.subject_id), applications.scope)
+      : null;
+    const rows = visible ? all.filter((row) => visible.has(row.subject_id)) : all;
+    if (rows.length === 0) return 0;
+    const moved = rows.filter((row) => !row.target_id);
+    const merged = rows.filter((row) => row.target_id);
+    // A number goes with its link when it is one of the catalog version, as a change of version keeps
+    // it (`installedVersionKept`, read here once for all the links). The kept link of two keeps its own.
+    const [target]: VersionPrefixes[] = await mg.query(
+      `SELECT label, cpe_version, build_prefixes FROM technology_versions WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, move.to.id],
+    );
+    const follows = (number: string | null) => (number && installedVersionFollows(number, false, target) ? number : null);
+    const numberAfter = (row: Row) => (row.target_id ? row.target_number ?? follows(row.installed_version) : follows(row.installed_version));
+    if (moved.length > 0) {
+      await mg.query(
+        `UPDATE ${table} l SET technology_version_id = $3, installed_version = n.number, updated_at = now()
+           FROM unnest($2::uuid[], $4::text[]) AS n(id, number)
+          WHERE l.tenant_id = $1 AND l.id = n.id`,
+        [tenantId, moved.map((row) => row.id), move.to.id, moved.map(numberAfter)],
+      );
+    }
+    if (merged.length > 0) {
+      // The old links go first: a server holds one operating system mark at a time.
+      await mg.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, merged.map((row) => row.id)]);
+    }
+    const snapshot = (id: string, row: Row, version: { id: string; label: string }, number: string | null, notes: string | null, source: string | null, mark: boolean) => ({
+      id, [`${side}_id`]: row.subject_id, technology_version_id: version.id, version_label: version.label, installed_version: number, notes, source,
+      ...(os ? { is_operating_system: mark } : {}),
+    });
+    const log = (before: unknown, after: unknown) => this.audit.log(this.auditEntry(
+      { table, recordId: technologyId, action: 'update', before, after, userId: opts.userId ?? null }, opts,
+    ), { manager: mg });
+    // A link merged into the one on the catalog version is said as moved too: nothing was removed.
+    for (const row of [...moved, ...merged]) {
+      await log(
+        snapshot(row.id, row, move.from, row.installed_version, row.notes, row.source, row.os),
+        snapshot(row.id, row, move.to, numberAfter(row), row.notes, row.source, row.os));
+    }
+    const said = OTHER_EXACT_VERSION[await languageOf(mg, tenantId, opts.userId ?? null, undefined)];
+    for (const row of merged) {
+      const notes = notesKept({ notes: row.target_notes, installed_version: row.target_number }, row, said);
+      const number = numberAfter(row);
+      const mark = row.target_os === true || row.os;
+      if (notes === row.target_notes && number === row.target_number && mark === (row.target_os === true)) continue;
+      await mg.query(
+        `UPDATE ${table} SET notes = $3, installed_version = $4${os ? ', is_operating_system = $5' : ''}, updated_at = now() WHERE tenant_id = $1 AND id = $2`,
+        os ? [tenantId, row.target_id, notes, number, mark] : [tenantId, row.target_id, notes, number],
+      );
+      await log(
+        snapshot(row.target_id!, row, move.to, row.target_number, row.target_notes, row.target_source, row.target_os === true),
+        snapshot(row.target_id!, row, move.to, number, notes, row.target_source, mark));
+    }
+    return rows.length;
   }
 
   /**

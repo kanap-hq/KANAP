@@ -98,6 +98,8 @@ const CPE_VERSION_RULES: Record<string, CpeVersionRule> = {
   'ibm-websphere': { stripTrain: true },
   // Cortex XDR community edition: the label `7.9.103-ce` is the NVD version `7.9.103`.
   'cortex-xdr': { patterns: [[/^7\.9\.103-ce$/i, '7.9.103']] },
+  // FileMaker Server 2026 is version 26 in the CVE, 2025 is 22, 2024 is 21, 2023 is 20.
+  filemaker: { patterns: [[/^2023$/, '20'], [/^2024$/, '21'], [/^2025$/, '22'], [/^2026$/, '26']] },
 };
 
 /** Leading segments the matching compares for this catalog entry, or null when it compares in full. */
@@ -131,6 +133,13 @@ export const SUPPORT_RULES: Record<string, 'eol_then_paid' | 'active_then_eol'> 
   'ibm-aix': 'eol_then_paid',
   'ibm-i': 'eol_then_paid',
   'oracle-solaris': 'eol_then_paid',
+  // One published end of support each.
+  freebsd: 'eol_then_paid',
+  openbsd: 'eol_then_paid',
+  'centos-stream': 'eol_then_paid',
+  opensuse: 'eol_then_paid',
+  photon: 'eol_then_paid',
+  'suse-linux-micro': 'eol_then_paid',
 };
 
 /**
@@ -176,7 +185,8 @@ type OsRelease = { name: string; label: string | null; isLts: boolean };
  * → `2018.03`; `2` and `2023` stay). AIX collapses a technology level to the release (`7.3.4` →
  * `7.3`) and stores that label as the version key, so the next level updates the same version.
  * Windows Server also folds several cycles onto one label; those keys already shipped, so they stay
- * the cycle name. Solaris stores the first Solaris 11 release as `11.0`.
+ * the cycle name. Solaris stores the first Solaris 11 release as `11.0`. FreeBSD keeps the numbered
+ * releases (`releng/15.2` → `15.2`) and leaves the `stable/15` branches out.
  */
 const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string; builds?: Record<string, string> }> = {
   'windows-server': {
@@ -222,6 +232,12 @@ const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean;
       return cleaned === '11' ? '11.0' : cleaned;
     },
   },
+  freebsd: {
+    keep: (release) => /^\d+\.\d+$/.test(release.name),
+    label: (release) => release.name,
+  },
+  // The CVE write 0.66 where the label says 66.
+  metabase: { label: (release) => release.name },
 };
 
 /** The CPE product of the release `label` of an entry with one product per release, or null. */
@@ -322,7 +338,7 @@ export function versionsOfReleases(
 ): CatalogVersion[] {
   // SUPPORT_RULES names every operating system of the catalog (the spec checks it).
   const os = Object.prototype.hasOwnProperty.call(SUPPORT_RULES, catalogKey);
-  const osRules = os ? OS_RELEASE_RULES[catalogKey] : undefined;
+  const osRules = OS_RELEASE_RULES[catalogKey];
   const cutoff = os ? OS_SUPPORT_ENDED_SINCE : `${Number(today.slice(0, 4)) - ENDED_YEARS_KEPT}${today.slice(4)}`;
   const out: CatalogVersion[] = [];
   const seen = new Set<string>();
@@ -526,6 +542,44 @@ export function valuesOf(version: CatalogVersion): CatalogVersionValues {
     extended_support_end: version.extended_support_end ?? null,
     cpe_version: version.cpe_version ?? null,
   };
+}
+
+const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
+const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
+
+/**
+ * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
+ * two dates would contradict each other (extended before standard); returns the fields put back.
+ */
+export function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
+  if (consistent(target)) return [];
+  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
+  for (const field of moved) {
+    if (consistent({ ...target, [field]: current[field] })) {
+      target[field] = current[field];
+      return [field];
+    }
+  }
+  for (const field of moved) target[field] = current[field];
+  return moved;
+}
+
+/**
+ * A version typed by hand that the catalog holds under the same label: it receives the catalog's
+ * values where it has none, and keeps those a person gave. `memo`: what `catalog_state` records
+ * for it, so that a later sync leaves the person's values; `kept`: the fields a catalog date was
+ * not applied to, because it would contradict the other one.
+ */
+export function completeTypedVersion(current: CatalogVersionValues, next: CatalogVersionValues) {
+  const target: CatalogVersionValues = {
+    standard_support_end: current.standard_support_end ?? next.standard_support_end,
+    extended_support_end: current.extended_support_end ?? next.extended_support_end,
+    cpe_version: current.cpe_version ?? next.cpe_version,
+  };
+  const kept = keepConsistent(target, current);
+  const memo: CatalogVersionValues = { ...next };
+  for (const field of kept) memo[field] = current[field];
+  return { target, memo, kept };
 }
 
 /** The state of a technology that has just received everything `product` offers. */

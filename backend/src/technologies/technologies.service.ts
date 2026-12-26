@@ -21,6 +21,7 @@ import { defaultVulnerabilityAlerts, undecidedSystem } from '../vulnerabilities/
 import { systemAlertsOf } from '../vulnerabilities/vulnerability-settings.service';
 import { SERVICE_PACK_PRODUCTS, servicePackAlertTargets } from '../vulnerabilities/vulnerability-rules';
 import { countingRowSql, rowJoinsSql, severeSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
+import { withoutIdentifierSql } from '../vulnerabilities/vulnerability-search-state';
 import {
   BUILD_PREFIX_RE,
   CPE_PRODUCT_RE,
@@ -104,6 +105,13 @@ export function webLinkUrl(value: unknown): string {
 /** Columns the list grid filters with a set filter. */
 const GRID_SET_COLUMNS = ['family', 'editor', 'lifecycle', 'hosting_type'] as const;
 
+/**
+ * The Vulnerabilities column also takes a set filter, on whether anything can be looked up: `none`
+ * (no CPE product and no CVE.org name), `some`.
+ */
+const IDENTIFIER_COLUMN = 'vulnerabilities_to_review';
+type GridColumn = (typeof GRID_SET_COLUMNS)[number] | typeof IDENTIFIER_COLUMN;
+
 /** Columns the list grid filters with a text filter, and what they compare. */
 const GRID_TEXT_COLUMNS: Record<string, string> = { name: 't.name', reference: `('TEC-' || t.item_number)` };
 
@@ -141,13 +149,13 @@ type GridSetFilter = { values: string[]; blank: boolean };
  * ticked values and whether "blank" (`null`) is ticked; a column without a filter is absent. Any
  * other column or an unreadable model is ignored.
  */
-function gridFilters(raw: unknown): Partial<Record<(typeof GRID_SET_COLUMNS)[number], GridSetFilter>> {
-  const out: Partial<Record<(typeof GRID_SET_COLUMNS)[number], GridSetFilter>> = {};
+function gridFilters(raw: unknown): Partial<Record<GridColumn, GridSetFilter>> {
+  const out: Partial<Record<GridColumn, GridSetFilter>> = {};
   if (typeof raw !== 'string' || !raw.trim()) return out;
   let model: Record<string, { values?: unknown }>;
   try { model = JSON.parse(raw); } catch { return out; }
   if (!model || typeof model !== 'object') return out;
-  for (const column of GRID_SET_COLUMNS) {
+  for (const column of [...GRID_SET_COLUMNS, IDENTIFIER_COLUMN] as const) {
     const values = model[column]?.values;
     if (!Array.isArray(values)) continue;
     out[column] = {
@@ -179,6 +187,15 @@ function listScope(query: Record<string, any>, tenantId: string) {
     const parts = [
       ...(values.length ? [`${expr} = ANY(${bind(values)}::text[])`] : []),
       ...(filter.blank ? [`t.${column} IS NULL`] : []),
+    ];
+    where.push(parts.length ? `(${parts.join(' OR ')})` : 'false');
+  }
+  const identifiers = grid[IDENTIFIER_COLUMN];
+  if (identifiers) {
+    const without = withoutIdentifierSql('t');
+    const parts = [
+      ...(identifiers.values.includes('none') ? [without] : []),
+      ...(identifiers.values.includes('some') ? [`NOT ${without}`] : []),
     ];
     where.push(parts.length ? `(${parts.join(' OR ')})` : 'false');
   }

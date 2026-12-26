@@ -215,6 +215,7 @@
       "cancel_warning": "Annullierung",
       "catalog_adoption": "{{product}}-Katalog",
       "closure_warning": "Sperre",
+      "cve_name": "CVE.org-Name",
       "entry_check_warning": "Zu prüfen",
       "coa_id": "Kontenplan",
       "content": "Inhalt",
@@ -292,6 +293,7 @@
       "technology_support_contacts": "Supportkontakte",
       "technology_web_links": "Weblinks",
       "technology_vulnerability_alerts": "Sicherheitswarnungen",
+      "end_of_support_actions": "Bearbeitung eines Supportendes",
       "turnover": "Umsatz",
       "typical_data": "Typische Daten",
       "users_year": "Benutzerjahr",
@@ -451,6 +453,7 @@
       "aggregate_entities": "Entitäten aggregieren",
       "describe_entity_filters": "Filter beschreiben",
       "find_setting": "Einstellung suchen",
+      "search_cve_names": "CVE.org-Namen suchen",
       "get_document": "Dokument abrufen",
       "get_entity_comments": "Kommentare abrufen",
       "get_entity_context": "Entitätskontext abrufen",
@@ -488,6 +491,8 @@
     "remaining_other": "Noch {{count}} Nachrichten in diesem Monat"
   },
   "workspace": {
+    "showConversations": "Unterhaltungen anzeigen",
+    "hideConversations": "Unterhaltungen ausblenden",
     "empty": {
       "subtitle": "Stellen Sie eine Frage zu Ihren Aufgaben, Projekten, Assets oder Dokumenten.",
       "suggestionsTitle": "Versuchen Sie",

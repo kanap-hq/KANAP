@@ -8,6 +8,7 @@ import {
   type GapRow,
   type ReportOpts,
 } from '../../technologies/reports/end-of-support.service';
+import { ACTION_TYPES, type ActionReach, type ActionType } from '../../technologies/reports/deadline-actions';
 import type { AiApplicationsReach } from './ai-technologies.query';
 
 /**
@@ -44,6 +45,21 @@ export type SupportRow = AiSupportGapRow | DeadlineRow;
 export const APPLICATIONS_UNREAD_NOTE =
   'Application rows are left out and application counts are null because you do not read applications: this is not "none".';
 
+/**
+ * The sentence a deadlines result and its registry share when the caller reads neither every
+ * project, nor every request, nor every task: the action fields are null, which is not "none".
+ */
+export const ACTIONS_UNREAD_NOTE =
+  'Action fields (action_state, actions, action_count, hidden_action_count, other_actions) are null because you read neither every project, nor every request, nor every task: this is not "none", and a filter or a group on them tells nothing about the deadlines that nothing deals with.';
+
+/** What a deadlines result says of the families of actions the caller does not read whole; null when they read the three. */
+export function actionsUnreadNote(read: readonly ActionType[]): string | null {
+  const unread = ACTION_TYPES.filter((type) => !read.includes(type));
+  if (unread.length === 0) return null;
+  if (read.length === 0) return ACTIONS_UNREAD_NOTE;
+  return `You do not read every ${unread.join(' nor every ')}: those attached to a deadline are only counted (hidden_action_count), action_state leaves them out ("hidden" when nothing else is attached), and other_actions names none of them. Say so: this is not "none".`;
+}
+
 /** The sorts the in-memory list applies, and the fields it filters on (compared with the registries). */
 export const GAP_SORTS = new Set(['gap', 'subject_type', 'subject', 'subject_name', 'related', 'version']);
 export const DEADLINE_SORTS = new Set(['subject_type', 'subject', 'subject_name', 'version', 'date', 'state']);
@@ -53,7 +69,7 @@ export const GAP_FILTER_FIELDS = [
 export const DEADLINE_FILTER_FIELDS = [
   'subject_type', 'subject', 'subject_name', 'version', 'date', 'state', 'end_of_support_year',
   'horizon_months', 'server_count', 'servers', 'application_count', 'applications', 'milestone',
-  'standard_support_end', 'extended_support_end',
+  'standard_support_end', 'extended_support_end', 'action_state', 'actions', 'action_count', 'hidden_action_count', 'other_actions',
 ] as const;
 
 const isDeadline = (row: SupportRow): row is DeadlineRow => 'type' in row && 'date' in row;
@@ -95,8 +111,8 @@ export function textMatch(value: string | null, model: any): boolean {
   return value != null && String(value).toLowerCase().includes(needle);
 }
 
-/** A server, application or technology reference, as the screens and the cards write it. */
-const REFERENCE_RE = /^(?:APP|AST|TEC)-\d+$/i;
+/** The reference of a server, application, technology, project, request or task, as the screens and the cards write it. */
+const REFERENCE_RE = /^(?:APP|AST|TEC|PRJ|REQ|T)-\d+$/i;
 
 /**
  * The `subject` and `related` filters: a reference (`APP-1`, `AST-12`, `TEC-3`, without case)
@@ -173,6 +189,12 @@ function gapFiltered(rows: AiSupportGapRow[], filters: Record<string, any> | und
     && textMatch(row.version, filters?.version));
 }
 
+/** One of these actions by its exact reference, or by its name. */
+function actionsMatch(actions: ReadonlyArray<{ reference: string; name: string }> | null, model: any): boolean {
+  if (!String(model?.filter ?? '').trim()) return true;
+  return (actions ?? []).some((action) => subjectMatch(action.reference, action.name, model));
+}
+
 function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | undefined): DeadlineRow[] {
   return rows.filter((row) => setMatch(row.type, filters?.subject_type)
     && setMatch(row.state, filters?.state)
@@ -187,7 +209,12 @@ function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | un
     && textMatch((row.applications ?? []).map((application) => application.name).join(', '), filters?.applications)
     && setMatch(row.milestone, filters?.milestone)
     && dateMatch(row.standard_support_end, filters?.standard_support_end)
-    && dateMatch(row.extended_support_end, filters?.extended_support_end));
+    && dateMatch(row.extended_support_end, filters?.extended_support_end)
+    && setMatch(row.action_state, filters?.action_state)
+    && actionsMatch(row.actions, filters?.actions)
+    && actionsMatch(row.other_actions, filters?.other_actions)
+    && numberMatch(row.actions ? row.actions.length : null, filters?.action_count)
+    && numberMatch(row.hidden_actions, filters?.hidden_action_count));
 }
 
 export function compareText(a: string | null, b: string | null): number {
@@ -320,8 +347,9 @@ async function deadlinesWithReferences(
   opts: ReportOpts,
   applications: AiApplicationsReach,
   horizon: number,
+  reach: ActionReach,
 ): Promise<{ report: Awaited<ReturnType<EndOfSupportService['deadlines']>>; items: DeadlineRow[] }> {
-  const report = await service.deadlines({ horizon_months: horizon }, opts, applications);
+  const report = await service.deadlines({ horizon_months: horizon }, opts, applications, reach);
   const references = await readReferences(
     opts,
     report.items.filter((row) => row.type === 'hardware' && row.item_reference == null).map((row) => row.item_id ?? ''),
@@ -353,12 +381,13 @@ export async function listAiSupportDeadlines(
   service: EndOfSupportService,
   opts: ReportOpts,
   applications: AiApplicationsReach,
+  reach: ActionReach,
   query: Record<string, any>,
   readAll = false,
-): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean }> {
-  const { report, items } = await deadlinesWithReferences(service, opts, applications, supportHorizon(query.filters));
+): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean; action_types: ActionType[] }> {
+  const { report, items } = await deadlinesWithReferences(service, opts, applications, supportHorizon(query.filters), reach);
   const filtered = deadlineFiltered(items, query.filters).filter((row) => matchesSearch(row, query.q));
-  return { ...paged(sortRows(filtered, query.sort, 'support_deadlines'), query, readAll), applications_visible: report.applications_visible };
+  return { ...paged(sortRows(filtered, query.sort, 'support_deadlines'), query, readAll), applications_visible: report.applications_visible, action_types: report.action_types };
 }
 
 /** The group key of a support row, for the in-memory aggregate. */
@@ -371,7 +400,15 @@ export function supportGroupValue(entityType: SupportEntityType, row: SupportRow
   if (groupBy === 'subject_type') return row.type;
   if (groupBy === 'state') return row.state;
   if (groupBy === 'end_of_support_year') return yearOf(row.date);
+  if (groupBy === 'action_state') return row.action_state;
   return null;
+}
+
+/** What a deadlines result says of the actions: the families read whole, and the sentence when one is not. The gaps name none. */
+export function actionsVisibility(result: { applications_visible: boolean; action_types?: ActionType[] }): { action_types_read?: ActionType[]; action_types_note?: string } {
+  if (result.action_types === undefined) return {};
+  const note = actionsUnreadNote(result.action_types);
+  return { action_types_read: result.action_types, ...(note ? { action_types_note: note } : {}) };
 }
 
 export type SupportAggregateGroup =
