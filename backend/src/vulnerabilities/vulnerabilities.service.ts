@@ -303,8 +303,14 @@ const SOURCE_SQL: Record<'nvd' | 'cve_org' | 'both', string> = {
   both: `tv.match_sources @> ARRAY['cve_org', 'nvd']::text[]`,
 };
 
-/** The value of the `match` filter for the rows that no longer match (`matching` false). */
-const RULED_OUT = 'ruled_out';
+/**
+ * The values of the `match` filter for the rows that no longer match: a source ruled the row out, or
+ * none did (its version is no longer in use, for example).
+ */
+const UNMATCHED_SQL: Record<string, string> = {
+  ruled_out: '(NOT tv.matching AND tv.verdict_source IS NOT NULL)',
+  no_longer_matches: '(NOT tv.matching AND tv.verdict_source IS NULL)',
+};
 
 /** The minimum EPSS probability, or nothing. A value that is not a number from 0 to 1 is a 400. */
 function epssMinimum(value: unknown): number | null {
@@ -797,7 +803,7 @@ export class VulnerabilitiesService {
     try {
       const model = typeof raw === 'string' ? JSON.parse(raw) : raw;
       const values = (model as Record<string, any> | null)?.match?.values;
-      return Array.isArray(values) && values.includes(RULED_OUT);
+      return Array.isArray(values) && values.some((value) => typeof value === 'string' && Object.hasOwn(UNMATCHED_SQL, value));
     } catch {
       return false;
     }
@@ -825,8 +831,8 @@ export class VulnerabilitiesService {
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
    * together match every row) and on `source` (`nvd`, `cve_org`, `both`; an unknown value
    * matches nothing, several match the rows any of them would keep) and on `match` (the bases of
-   * `MATCH_BASES` for the rows that match, `ruled_out` for those that no longer do, which only this
-   * value brings back while to review); set filters on `asset` and
+   * `MATCH_BASES` for the rows that match, `ruled_out` and `no_longer_matches` for those that no
+   * longer do, which only these values bring back while to review); set filters on `asset` and
    * `application` (id, `AST-n` or `APP-n`: the rows in their direct links, as
    * `vulnerability-reach-counts.ts` counts them; an unknown asset, or an application unknown or
    * outside what the user reads, matches nothing; several values keep the rows of any of them, and
@@ -911,7 +917,7 @@ export class VulnerabilitiesService {
     const bases = setValues('match');
     if (bases) {
       const parts = [`(tv.matching AND tv.match_basis = ANY(${push(bases)}::text[]))`];
-      if (bases.includes(RULED_OUT)) parts.push('NOT tv.matching');
+      parts.push(...Object.keys(UNMATCHED_SQL).filter((value) => bases.includes(value)).map((value) => UNMATCHED_SQL[value]));
       out.push(`(${parts.join(' OR ')})`);
     }
     const published = gridDateClause('c.published_at', model.published_at, push);
@@ -1567,7 +1573,8 @@ export class VulnerabilitiesService {
 
   /**
    * Sets the state and the note of the technology's rows for the CVE: every version, or the one
-   * `technology_version_id` names (`null`: the unknown version). Each changed row is audited.
+   * `technology_version_id` names (`null`: the unknown version). Without a version, a row to review
+   * that was ruled out stays as it is. Each changed row is audited.
    */
   async update(idOrRef: string, cveIdRaw: string, body: Record<string, unknown>, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
@@ -1588,7 +1595,7 @@ export class VulnerabilitiesService {
     }
     if (patch.state === undefined && patch.note === undefined) throw new BadRequestException('Nothing to change: send state or note.');
     const params: unknown[] = [tenantId, tech.id, cveId];
-    let versionSql = '';
+    let versionSql = `AND NOT ${ruledOutRowSql('technology_vulnerabilities')}`;
     if (Object.prototype.hasOwnProperty.call(body, 'technology_version_id')) {
       const versionId = body.technology_version_id;
       if (versionId === null) versionSql = 'AND technology_version_id IS NULL';

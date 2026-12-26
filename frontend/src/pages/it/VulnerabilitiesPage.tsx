@@ -75,8 +75,8 @@ export type VulnerabilityRow = VulnerabilityGridRow;
 /**
  * The grid's filter model from the address: "to review" unless `state` says otherwise (`all`: every
  * state); `editor`, `technology` (`TEC-n`), `version` (a label, `none`: not recorded) and `severity`
- * as set filters, as `match` (`MATCH_VALUES`: `ruled_out` for a row that no longer matches, which
- * the assistant links to); `q` on the CVE id; `period` (days) on the publication date; `asset` (`AST-n` or id)
+ * as set filters, as `match` (`MATCH_VALUES`: `ruled_out` and `no_longer_matches` for a row that no
+ * longer matches, which the assistant links to); `q` on the CVE id; `period` (days) on the publication date; `asset` (`AST-n` or id)
  * and `application` (`APP-n` or id) on the Servers and Applications columns. These are the entries
  * from the technologies, assets and applications lists, the records, the home tile and the emails.
  */
@@ -1261,7 +1261,7 @@ export default function VulnerabilitiesPage() {
   ], [t]);
   const matchValues = useCallback(async () => MATCH_VALUES.map((value) => ({
     value,
-    label: t(value === 'ruled_out' ? 'pages.vulnerabilities.section.noLongerMatches' : `pages.vulnerabilities.verdict.values.${value}`),
+    label: t(`pages.vulnerabilities.verdict.values.${value}`),
   })), [t]);
   const stateValues = useCallback(async () => VULNERABILITY_STATES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.states.${s}`) })), [t]);
   const editorValues = useCallback(async () => {

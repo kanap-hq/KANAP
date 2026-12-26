@@ -1497,7 +1497,7 @@ describe('VulnerabilitiesPage', () => {
       expect(match.colId).toBe('match');
       const values = await match.filterParams.getValues({});
       expect(values.map((option: any) => option.label)).toEqual([
-        'Concerned', 'To confirm: the sources disagree', 'To confirm: version not comparable', 'Potentially concerned', 'No longer matches',
+        'Concerned', 'To confirm: the sources disagree', 'To confirm: version not comparable', 'Potentially concerned', 'Ruled out', 'No longer matches',
       ]);
       const cell = (extra: Record<string, unknown>) => {
         const { container, unmount } = render(<ThemeProvider theme={createAppTheme('light')}>{match.cellRenderer({ data: { ...ROW, ...verdict(extra), id: 'row-1' } })}</ThemeProvider>);
@@ -1505,8 +1505,8 @@ describe('VulnerabilitiesPage', () => {
         unmount();
         return text;
       };
-      expect(cell({ match_basis: 'sources_disagree' })).toBe('To confirm');
-      expect(cell({ match_basis: 'version_not_comparable' })).toBe('To confirm');
+      expect(cell({ match_basis: 'sources_disagree' })).toBe('To confirm: the sources disagree');
+      expect(cell({ match_basis: 'version_not_comparable' })).toBe('To confirm: version not comparable');
       expect(cell({ matching: false })).toBe('Ruled out');
       expect(cell({ matching: false, verdict_source: null })).toBe('No longer matches');
       expect(grid.props!.getRowClass({ data: { ...ROW, matching: false } })).toBe('vulnerability-row-muted');

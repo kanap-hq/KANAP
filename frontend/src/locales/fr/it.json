@@ -563,7 +563,6 @@
         "rematch": "Actualiser",
         "rematched": "Rapprochement refait : {{added}} nouvelles, {{removed}} retirées.",
         "rematchFailed": "Le rapprochement n'a pas pu se faire. Réessayez.",
-        "noLongerMatches": "Ne correspond plus",
         "see": "Voir",
         "seeAll": "Tout voir dans la page Vulnérabilités",
         "notInstalledList_one": "Non installée : {{versions}}",
