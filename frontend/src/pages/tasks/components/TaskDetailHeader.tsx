@@ -336,7 +336,7 @@ export default function TaskDetailHeader({
                   onClick={onClose}
                   size="small"
                   aria-label={t('common:buttons.close')}
-                  sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, ml: '4px' })}
+                  sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, ml: isCompact ? 'auto' : '4px' })}
                 >
                   <CloseIcon sx={{ fontSize: 18 }} />
                 </IconButton>

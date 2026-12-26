@@ -398,7 +398,7 @@ export default function TasksPage() {
           event.preventDefault();
           navigate(href);
         }}
-        sx={{ display: 'flex', alignItems: 'center', height: '100%', color: 'inherit', '&:visited, &:hover': { color: 'inherit' }, ...wholeCellLinkSx }}
+        sx={{ display: 'flex', alignItems: 'center', color: 'inherit', '&:visited, &:hover': { color: 'inherit' }, ...wholeCellLinkSx }}
       >
         {content}
       </Link>
