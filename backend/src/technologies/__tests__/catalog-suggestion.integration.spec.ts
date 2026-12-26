@@ -126,8 +126,46 @@ async function testAttach() {
   });
 }
 
+/** A typed version of a catalog label becomes that version: its dates arrive, a person's stay, its links too. */
+async function testTypedVersions() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'vsugg-typed');
+    const audit: AuditEntry[] = [];
+    const { technologies, catalog } = services(audit);
+    const opts = { manager: runner.manager, tenantId };
+    const typed = await technologies.create({ name: 'vSphere', family: 'hypervisor' }, opts);
+    const v8 = await version(runner, tenantId, typed.id, '8.0');
+    const v7 = await version(runner, tenantId, typed.id, '7.0', '2030-01-01');
+    // An extended end typed before the catalog's standard end: that catalog date would contradict it.
+    const v9 = await version(runner, tenantId, typed.id, '9.0');
+    await runner.query(`UPDATE technology_versions SET extended_support_end = '2026-01-01' WHERE tenant_id = $1 AND id = $2`, [tenantId, v9]);
+    const own = await version(runner, tenantId, typed.id, 'lab build');
+    const server = await asset(runner, tenantId, 'esx-01');
+    const link = await installed(runner, tenantId, server, typed.id, v8);
+
+    audit.length = 0;
+    await linkCatalogSuggestion(catalog, typed.id, 'vsphere', opts);
+    const rows: Array<{ id: string; label: string; catalog_key: string | null; standard: string | null; extended: string | null }> = await runner.query(
+      `SELECT id, label, catalog_key, to_char(standard_support_end, 'YYYY-MM-DD') AS standard, to_char(extended_support_end, 'YYYY-MM-DD') AS extended
+         FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, typed.id]);
+    const by = (id: string) => rows.find((row) => row.id === id)!;
+    assert.deepEqual([by(v8).catalog_key, by(v8).standard], ['vsphere:8.0', '2027-10-11'], 'the typed version became the catalog one');
+    assert.deepEqual([by(v7).catalog_key, by(v7).standard], ['vsphere:7.0', '2030-01-01'], 'the typed date stays');
+    assert.deepEqual([by(v9).catalog_key, by(v9).standard, by(v9).extended], ['vsphere:9.0', null, '2026-01-01'], 'a contradicting date is not applied');
+    assert.equal(by(own).catalog_key, null, 'another label stays typed');
+    assert.equal(rows.filter((row) => row.label === '8.0').length, 1);
+    const [kept] = await runner.query(`SELECT technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, link]);
+    assert.equal(kept.technology_version_id, v8, 'its links are untouched');
+    assert.equal(audit.filter((item) => item.table === 'technology_versions' && item.action === 'update').length, 3, 'each completion is audited');
+    const [state] = await runner.query(`SELECT catalog_state FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, typed.id]);
+    assert.equal(state.catalog_state.versions['9.0'].standard_support_end, null, 'the next sync leaves the typed date');
+    assert.equal(state.catalog_state.versions['7.0'].standard_support_end, '2025-10-02', 'the typed date counts as the person\'s');
+  });
+}
+
 runSpecs('catalog-suggestion.integration.spec', [
   ['proposed when clear only', async () => testClearOrNothing()],
   ['the routes: a reader reads, a member attaches', async () => testRoutes()],
   ['one gesture attaches, under the same name', testAttach],
+  ['a typed version of a catalog label becomes it', testTypedVersions],
 ]).catch((error) => { console.error(error); process.exit(1); });

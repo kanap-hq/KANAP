@@ -2377,6 +2377,12 @@ async function testTechnologyCatalogLabels(harness: Harness) {
 async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'technology-adoption-completion');
+    // A version typed before under a label of the catalog: the card says it is completed.
+    await runner.query(
+      `INSERT INTO technology_versions (tenant_id, technology_id, label) VALUES ($1, $2, '17')
+       ON CONFLICT (tenant_id, technology_id, lower(label)) DO NOTHING`,
+      [seed.tenantId, seed.technologies.postgres],
+    );
     const preview = await executeToolPreview(harness, ctx, 'create_business_record', {
       entity_type: 'technologies', fields: { name: 'PostgreSQL', lifecycle: 'Active', notes: 'From Plaid' },
     });
@@ -2388,6 +2394,7 @@ async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
     assert.match(preview.changes.catalog_adoption.to, /Catalog key: postgresql/);
     assert.match(preview.changes.catalog_adoption.to, /\d+ missing versions/);
     assert.match(preview.changes.catalog_adoption.to, /Description added \(the record has none\)/);
+    assert.match(preview.changes.catalog_adoption.to, /completed from the catalog \(dates already entered stay\): .*\b17\b/);
     const { AiMutationOperationRegistry } = require('../mutation/ai-mutation-operation.registry');
     const [storedPreview] = await runner.query(`SELECT * FROM ai_mutation_previews WHERE id = $1`, [preview.preview_id]);
     const fr = harness.app.get(AiMutationOperationRegistry).getOperation('create_business_record').presentPreview(storedPreview, 'fr');
@@ -2408,6 +2415,12 @@ async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
       [seed.tenantId, seed.technologies.postgres],
     );
     assert.ok(versions[0].n > 3, 'the missing catalog versions are added');
+    const [completed] = await runner.query(
+      `SELECT catalog_key, standard_support_end IS NOT NULL OR extended_support_end IS NOT NULL AS dated FROM technology_versions
+        WHERE tenant_id = $1 AND technology_id = $2 AND label = '17'`,
+      [seed.tenantId, seed.technologies.postgres],
+    );
+    assert.deepEqual(completed, { catalog_key: 'postgresql:17', dated: true }, 'the typed version became the catalog one');
     const audits = await runner.query(
       `SELECT source, source_ref FROM audit_log
         WHERE tenant_id = $1 AND table_name = 'technologies' AND record_id = $2 AND source = 'ai_chat'`,

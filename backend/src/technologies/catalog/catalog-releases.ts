@@ -522,6 +522,44 @@ export function valuesOf(version: CatalogVersion): CatalogVersionValues {
   };
 }
 
+const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
+const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
+
+/**
+ * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
+ * two dates would contradict each other (extended before standard); returns the fields put back.
+ */
+export function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
+  if (consistent(target)) return [];
+  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
+  for (const field of moved) {
+    if (consistent({ ...target, [field]: current[field] })) {
+      target[field] = current[field];
+      return [field];
+    }
+  }
+  for (const field of moved) target[field] = current[field];
+  return moved;
+}
+
+/**
+ * A version typed by hand that the catalog holds under the same label: it receives the catalog's
+ * values where it has none, and keeps those a person gave. `memo`: what `catalog_state` records
+ * for it, so that a later sync leaves the person's values; `kept`: the fields a catalog date was
+ * not applied to, because it would contradict the other one.
+ */
+export function completeTypedVersion(current: CatalogVersionValues, next: CatalogVersionValues) {
+  const target: CatalogVersionValues = {
+    standard_support_end: current.standard_support_end ?? next.standard_support_end,
+    extended_support_end: current.extended_support_end ?? next.extended_support_end,
+    cpe_version: current.cpe_version ?? next.cpe_version,
+  };
+  const kept = keepConsistent(target, current);
+  const memo: CatalogVersionValues = { ...next };
+  for (const field of kept) memo[field] = current[field];
+  return { target, memo, kept };
+}
+
 /** The state of a technology that has just received everything `product` offers. */
 export function offeredState(product: CatalogProduct): CatalogState {
   return {

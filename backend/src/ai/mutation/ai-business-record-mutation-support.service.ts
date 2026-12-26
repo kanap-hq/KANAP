@@ -2113,6 +2113,7 @@ export class AiBusinessRecordMutationSupportService {
                   id: exact.completes_id,
                   ref: exact.completes,
                   missing_versions: exact.completes_missing_versions ?? [],
+                  typed_versions: exact.completes_typed_versions ?? [],
                   fills_description: exact.completes_description_empty === true,
                 }
                 : null,
@@ -2495,6 +2496,9 @@ export class AiBusinessRecordMutationSupportService {
               reference: String(completes.ref ?? ''),
               missing_versions: Array.isArray(completes.missing_versions)
                 ? completes.missing_versions.map((label) => String(label))
+                : [],
+              typed_versions: Array.isArray(completes.typed_versions)
+                ? completes.typed_versions.map((label) => String(label))
                 : [],
               fills_description: completes.fills_description === true,
             }

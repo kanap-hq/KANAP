@@ -734,14 +734,14 @@ export type TechnologyAdoptionCard = {
   support_from: string | null;
   support_to: string | null;
   /** The hand-typed record the adoption completes, when the catalog entry has one of its name. */
-  completes?: { reference: string; missing_versions: string[]; fills_description: boolean } | null;
+  completes?: { reference: string; missing_versions: string[]; typed_versions?: string[]; fills_description: boolean } | null;
 };
 
 /**
  * The catalog block of an adoption preview: the versions it brings, with the range of their
  * end-of-support dates. A completion under an existing hand-typed record says so and lists what
  * the adoption adds (the catalog key, the missing versions, the description when the record has
- * none). The family is a field of its own on the card, named from the tenant's list on the
+ * none) and which typed versions it completes. The family is a field of its own on the card, named from the tenant's list on the
  * frontend, in the person's language. The fields the person added are listed apart from this block.
  */
 export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: TechnologyAdoptionCard): string {
@@ -785,6 +785,15 @@ export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: 
     const lines = [`- ${keyLabel}${separator}${escapeMarkdownLabel(String(adoption.catalog_key ?? ''))}`];
     if (adoption.completes.missing_versions.length) {
       lines.push(`- ${adoption.completes.missing_versions.length} ${missingLabel}${separator}${adoption.completes.missing_versions.join(', ')}`);
+    }
+    if (adoption.completes.typed_versions?.length) {
+      const typedLabel = {
+        en: 'Versions already there, completed from the catalog (dates already entered stay)',
+        fr: 'Versions déjà présentes, complétées par le catalogue (les dates saisies restent)',
+        de: 'Vorhandene Versionen, aus dem Katalog ergänzt (eingegebene Daten bleiben)',
+        es: 'Versiones ya presentes, completadas con el catálogo (las fechas indicadas se mantienen)',
+      }[language];
+      lines.push(`- ${typedLabel}${separator}${adoption.completes.typed_versions.join(', ')}`);
     }
     if (adoption.completes.fills_description) lines.push(`- ${description}`);
     lines.push(`- ${versions}, ${range}`);
