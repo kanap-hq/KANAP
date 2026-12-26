@@ -37,7 +37,7 @@ import { seedPerson, type Level, type Person } from './record-history.fixtures';
 
 type Seeded = { id: string; label: string; key: string; whereKey?: string; whereValue?: string; managed?: string };
 
-const FLAGS = ['SINGLE_TENANT', 'STRIPE_BILLING', 'ENTRA_SSO', 'AI_SETTINGS_ENABLED', 'AI_MCP_ENABLED'] as const;
+const FLAGS = ['SINGLE_TENANT', 'STRIPE_BILLING', 'ENTRA_SSO', 'AI_SETTINGS_ENABLED', 'AI_MCP_ENABLED', 'VULNERABILITY_FEED_ENABLED'] as const;
 const savedFlags = Object.fromEntries(FLAGS.map((flag) => [flag, (Features as any)[flag]]));
 
 function setMode(mode: 'cloud' | 'onprem') {
@@ -46,6 +46,7 @@ function setMode(mode: 'cloud' | 'onprem') {
   (Features as any).ENTRA_SSO = true;
   (Features as any).AI_SETTINGS_ENABLED = true;
   (Features as any).AI_MCP_ENABLED = true;
+  (Features as any).VULNERABILITY_FEED_ENABLED = true;
 }
 
 function restoreFlags() {

@@ -490,7 +490,8 @@
         "exploitedNo": "Non",
         "epss": "EPSS (%)",
         "editor": "Éditeur",
-        "note": "Note"
+        "note": "Note",
+        "match": "Correspondance"
       },
       "severities": {
         "critical": "Critique",
@@ -749,6 +750,28 @@
       "estateFilter": {
         "label": "Touchant le parc",
         "hint": "Technologie installée sur un actif en service ou déclarée par une application en service."
+      },
+      "verdict": {
+        "values": {
+          "version_in_range": "Concernée",
+          "sources_disagree": "À confirmer : les sources divergent",
+          "version_not_comparable": "À confirmer : version non comparable",
+          "version_unknown": "Potentiellement concernée",
+          "ruled_out": "Écartée",
+          "no_longer_matches": "Ne correspond plus"
+        },
+        "sources": {
+          "nvd": "la NVD",
+          "cve_org": "CVE.org"
+        },
+        "concerned": "Concernée selon {{source}}, depuis le {{date}}",
+        "concernedFixed": "Concernée selon {{source}}, depuis le {{date}} : corrigée dans {{version}}",
+        "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, l'autre source dit que non",
+        "notComparable": "À confirmer depuis le {{date}} : cette version ne peut pas être comparée à ce que publie {{source}}",
+        "versionUnknown": "Potentiellement concernée selon {{source}}, depuis le {{date}} : aucune version renseignée",
+        "ruledOut": "Écartée par {{source}} le {{date}}",
+        "ruledOutFixed": "Écartée par {{source}} le {{date}} : corrigée dans {{version}}",
+        "noLongerMatches": "Ne correspond plus depuis le {{date}}"
       }
     },
     "interfaces": {

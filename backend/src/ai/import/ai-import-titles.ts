@@ -105,6 +105,7 @@ const COLUMN_TITLES: Record<string, Titles> = {
   },
   technology_name: { en: 'Technology', fr: 'Technologie', de: 'Technologie', es: 'Tecnología' },
   version: { en: 'Version', fr: 'Version', de: 'Version', es: 'Versión' },
+  installed_version: { en: 'Exact version', fr: 'Version exacte', de: 'Genaue Version', es: 'Versión exacta' },
   operating_system: { en: 'Operating system', fr: "Système d'exploitation", de: 'Betriebssystem', es: 'Sistema operativo' },
   application_reference: {
     en: 'Application reference', fr: "Référence de l'application", de: 'Anwendungsreferenz', es: 'Referencia de la aplicación',

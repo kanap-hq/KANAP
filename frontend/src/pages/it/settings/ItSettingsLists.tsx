@@ -225,11 +225,11 @@ type ItSettingsListsProps = {
   title: string;
   /** The page's tab row. */
   tabs: React.ReactNode;
-  /** The Lists tab is the one on screen; otherwise the lists stay mounted, hidden, under `netbox`. */
-  listsShown: boolean;
-  netbox: React.ReactNode;
-  /** The save state of the Netbox mappings, shown in the header while the Netbox tab is on screen. */
-  netboxStatus?: AutosaveStatus;
+  /**
+   * Another tab of the page on screen: its content, its save state and its page in the settings
+   * registry (the History button). The lists stay mounted, hidden, under it. Null on the Lists tab.
+   */
+  other: { content: React.ReactNode; status: AutosaveStatus; pageId: string } | null;
 };
 
 /**
@@ -237,7 +237,8 @@ type ItSettingsListsProps = {
  * sends the list alone (`PATCH`) once its rows pass the checks, a text after its delay or when the
  * field loses the focus. A refused save shows the stored rows again and the refusal under the list.
  */
-export default function ItSettingsLists({ title, tabs, listsShown, netbox, netboxStatus }: ItSettingsListsProps) {
+export default function ItSettingsLists({ title, tabs, other }: ItSettingsListsProps) {
+  const listsShown = other === null;
   const { t } = useTranslation(['it', 'common']);
   const { t: tc } = useTranslation('common');
   const locale = useCatalogLocale();
@@ -501,16 +502,16 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox, netbo
     <SettingsPage
       title={title}
       tabs={tabs}
-      status={listsShown ? autosave.status : netboxStatus}
+      status={other ? other.status : autosave.status}
       actions={listsShown && data ? <Button variant="action" onClick={() => void restore()} disabled={restoring}>{t('pages.settings.restore.action')}</Button> : undefined}
       history={(
-        <SettingsHistoryButton key={listsShown ? 'lists' : 'netbox'} pageId={listsShown ? 'it.settings-lists' : 'it.settings-netbox'} />
+        <SettingsHistoryButton key={other?.pageId ?? 'lists'} pageId={other?.pageId ?? 'it.settings-lists'} />
       )}
       readOnly={readOnly}
       loading={listsShown && !data && !isError}
       error={listsShown && isError ? t('pages.settings.loadFailed') : undefined}
     >
-      {/* Kept mounted while hidden: a list draft not yet saved survives a visit to the Netbox tab. */}
+      {/* Kept mounted while hidden: a list draft not yet saved survives a visit to another tab. */}
       <Box sx={{ display: listsShown ? 'flex' : 'none', flexDirection: 'column', gap: 2 }}>
         {!!autosave.error && <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger' }}>{autosaveErrorMessage(autosave.error, t, t('pages.settings.updateFailed'))}</Typography>}
         {announced.length > 0 && (
@@ -543,7 +544,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox, netbo
         onClose={() => setTrustsOf(null)}
         onSave={(trusts) => trustsOf?.save(trusts)}
       />
-      {netbox}
+      {other?.content}
     </SettingsPage>
   );
 }

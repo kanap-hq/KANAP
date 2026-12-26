@@ -177,6 +177,15 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(screen.getByRole('link', { name: 'Change' })).toBeTruthy();
   });
 
+  it('says which servers of an operating system nobody decided on are in alerts', async () => {
+    getMock.mockResolvedValue({
+      data: summary({ technology_alerts: false, system_alerts: 'when_known', versions_included: 1, versions_excluded: 3 }),
+    } as any);
+    renderSection(true);
+    expect(await screen.findByText('In alerts for the servers whose exact version is known')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change' })).toBeTruthy();
+  });
+
   it('names the versions excluded when the technology stays included', async () => {
     getMock.mockResolvedValue({
       data: summary({ technology_alerts: true, versions_included: 4, versions_excluded: 1 }),

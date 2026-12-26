@@ -62,6 +62,9 @@ export class Asset {
    */
   operating_system?: string | null;
 
+  /** The exact number of that operating system (`10.0.20348.2700`), read and written with it on the marked link. */
+  operating_system_installed_version?: string | null;
+
   @Column('uuid', { nullable: true })
   location_id!: string | null;
 

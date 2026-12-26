@@ -721,6 +721,8 @@ export function escapeMarkdownLabel(value: string): string {
 export type TechnologyLinkCardGroup = {
   add: string[];
   remove: string[];
+  /** The links already there whose exact number changes. */
+  number?: string[];
   already: string[];
   absent: string[];
 };
@@ -884,13 +886,20 @@ export function technologyLinkCardText(
         : { en: 'Already linked', fr: 'Déjà liés', de: 'Bereits verknüpft', es: 'Ya vinculados' }[language],
       absent: { en: 'Not linked', fr: 'Non liés', de: 'Nicht verknüpft', es: 'No vinculados' }[language],
     };
+  const numbered = { en: 'Exact version', fr: 'Version exacte', de: 'Genaue Version', es: 'Versión exacta' }[language];
   const blocks: string[] = [];
-  for (const key of ['add', 'remove', 'already', 'absent'] as const) {
-    const items = group[key].filter((item) => item.trim().length > 0);
+  for (const [key, heading] of [['add', headings.add], ['remove', headings.remove], ['number', numbered], ['already', headings.already], ['absent', headings.absent]] as const) {
+    const items = (group[key] ?? []).filter((item) => item.trim().length > 0);
     if (items.length === 0) continue;
-    blocks.push([`**${headings[key]}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
+    blocks.push([`**${heading}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
   }
   return blocks.join('\n\n');
+}
+
+/** A version of the technology card with the exact number the link gets (`exact version 13.2.9`), when it gets one. */
+export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined): string {
+  if (!installedVersion) return version;
+  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}`;
 }
 
 /**
@@ -1073,8 +1082,8 @@ export function technologyAlertStateText(language: AiWriteLanguage, value: boole
 }
 
 export type TechnologyAlertsCard = {
-  /** The technology's setting before and after, when the request names it. */
-  enabled: { from: boolean; to: boolean } | null;
+  /** The technology's setting before and after, when the request names it; null, an operating system's default. */
+  enabled: { from: boolean | null; to: boolean | null } | null;
   /** The version labels whose exceptions the setting clears. */
   cleared: string[];
   /** The exceptions the request sets, with the service packs each base release carries. */
@@ -1093,7 +1102,10 @@ export function technologyAlertsCardText(language: AiWriteLanguage, card: Techno
   if (card.enabled) {
     const on = { en: 'on', fr: 'activées', de: 'aktiv', es: 'activadas' }[language];
     const off = { en: 'off', fr: 'désactivées', de: 'inaktiv', es: 'desactivadas' }[language];
-    state.push(`- ${card.enabled.to ? on : off}`);
+    const system = {
+      en: 'the default for operating systems', fr: 'valeur par défaut des systèmes d\'exploitation', de: 'Standard für Betriebssysteme', es: 'valor predeterminado de los sistemas operativos',
+    }[language];
+    state.push(`- ${card.enabled.to === null ? system : card.enabled.to ? on : off}`);
   }
   if (card.cleared.length) {
     const count = card.cleared.length;

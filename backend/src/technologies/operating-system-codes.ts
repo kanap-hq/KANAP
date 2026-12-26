@@ -96,3 +96,12 @@ export function operatingSystemLabelSql(assetAlias = 'a'): string {
     WHERE at.tenant_id = ${a}.tenant_id AND at.asset_id = ${a}.id AND at.is_operating_system
     LIMIT 1)`;
 }
+
+/** The exact number of that operating system (`installed-version.ts`), null when nobody gave it. Same alias rule. */
+export function operatingSystemNumberSql(assetAlias = 'a'): string {
+  if (!ASSET_ALIAS.test(assetAlias)) throw new Error(`Unsafe asset alias: ${assetAlias}`);
+  const a = assetAlias;
+  return `(SELECT at.installed_version FROM asset_technologies at
+    WHERE at.tenant_id = ${a}.tenant_id AND at.asset_id = ${a}.id AND at.is_operating_system
+    LIMIT 1)`;
+}

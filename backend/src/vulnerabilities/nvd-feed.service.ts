@@ -9,7 +9,7 @@ import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { KadratisFeedService, type KadratisSummary } from './kadratis-feed.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
-import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
+import { ANNOUNCED_WITHIN_DAYS, severityRankSql, VulnerabilityNotificationsService, type RaisedCve } from './vulnerability-notifications.service';
 import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
 import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
@@ -237,8 +237,8 @@ function serviceFailure(error: unknown): boolean {
 export class NvdFeedService implements OnModuleInit {
   private readonly logger = new Logger(NvdFeedService.name);
   private lastRequestAt = 0;
-  /** The CVE of the current run whose severity rose to critical or high (`store`), for the notifications. */
-  private raisedCves = new Set<string>();
+  /** The CVE of the current run whose severity rose (`store`) and the severity each had before it, for the notifications. */
+  private raisedCves = new Map<string, string | null>();
   /** The collections on demand of this process, one after the other. */
   private onDemand: Promise<void> = Promise.resolve();
   /** `collectNew` calls not finished yet, their rematch included (the specs wait for them). */
@@ -359,7 +359,7 @@ export class NvdFeedService implements OnModuleInit {
 
   /** The scheduled run: collect the NVD, then CVE.org, then the Kadratis feed, match every tenant, stamp the signals, then tell the owners what is new. */
   async run(runtime: FeedRuntime = defaultRuntime()): Promise<FeedSummary> {
-    this.raisedCves = new Set();
+    this.raisedCves = new Map();
     try {
       return await this.runOnce(runtime);
     } finally {
@@ -396,7 +396,7 @@ export class NvdFeedService implements OnModuleInit {
       summary.kadratis = kadratis;
       if (kadratis.error) summary.errors.push(`Kadratis: ${kadratis.error}`);
     }
-    const raised = Array.from(this.raisedCves);
+    const raised = Array.from(this.raisedCves, ([cveId, before]) => ({ cveId, before }));
     const notified = await this.notifiedTenantIds();
     const matched: string[] = [];
     for (const tenantId of await this.tenantIds()) {
@@ -936,7 +936,7 @@ export class NvdFeedService implements OnModuleInit {
       const parsed = items.map((item) => parseNvdCve(item?.cve)).filter((c): c is ParsedCve => !!c);
       if (parsed.length > 0) {
         const raised = await this.dataSource.transaction((mg) => this.store(mg, parsed));
-        for (const cveId of raised) this.raisedCves.add(cveId);
+        for (const { cveId, before } of raised) if (!this.raisedCves.has(cveId)) this.raisedCves.set(cveId, before);
         summary.cves += parsed.length;
       }
       const total = Number(page?.totalResults ?? 0);
@@ -981,17 +981,18 @@ export class NvdFeedService implements OnModuleInit {
 
   /**
    * Upserts the CVE of one page and replaces their criteria, in one transaction. Returns the CVE
-   * already in the cache whose severity rose to critical or high (lot T6b: announced once).
+   * already in the cache whose severity rose, with the severity before it: each workspace is told
+   * of those that reach its own severity (lot T6b: announced once).
    * A row CVE.org wrote (`nvd_status` null) counts only when the CVE was published within
    * `ANNOUNCED_WITHIN_DAYS`. A row the NVD already wrote keeps the rule at any age.
    */
-  async store(mg: EntityManager, cves: ParsedCve[]): Promise<string[]> {
+  async store(mg: EntityManager, cves: ParsedCve[]): Promise<RaisedCve[]> {
     // In cve_id order: the upsert locks its rows in the order the signals task locks them
     // (vulnerability-signals.service.ts, writeOrdered), so the two never deadlock.
     const unique = Array.from(new Map(cves.map((c) => [c.cve_id, c])).values())
       .sort((a, b) => (a.cve_id < b.cve_id ? -1 : a.cve_id > b.cve_id ? 1 : 0));
     // Every step of the statement reads the same snapshot: `old` holds the severities before the upsert.
-    const raised: Array<{ cve_id: string }> = await mg.query(
+    const raised: Array<{ cve_id: string; before: string | null }> = await mg.query(
       `WITH old AS (
          SELECT cve_id, severity, nvd_status, published_at FROM vulnerability_cves
           WHERE cve_id IN (SELECT i.cve_id FROM jsonb_to_recordset($1::jsonb) AS i(cve_id text))
@@ -1012,8 +1013,8 @@ export class NvdFeedService implements OnModuleInit {
          reference_urls = EXCLUDED.reference_urls, fetched_at = now()
        RETURNING c.cve_id, c.severity, c.published_at
        )
-       SELECT up.cve_id FROM up JOIN old ON old.cve_id = up.cve_id
-        WHERE up.severity IN ('critical', 'high') AND (old.severity IS NULL OR old.severity NOT IN ('critical', 'high'))
+       SELECT up.cve_id, old.severity AS before FROM up JOIN old ON old.cve_id = up.cve_id
+        WHERE ${severityRankSql('up.severity')} > ${severityRankSql('old.severity')}
           AND (old.nvd_status IS NOT NULL
                OR COALESCE(up.published_at, old.published_at) >= now() - make_interval(days => $2::int))`,
       [JSON.stringify(unique.map(({ matches: _matches, ...cve }) => ({
@@ -1034,6 +1035,6 @@ export class NvdFeedService implements OnModuleInit {
         [JSON.stringify(matches)],
       );
     }
-    return raised.map((r) => r.cve_id);
+    return raised.map((r) => ({ cveId: r.cve_id, before: r.before }));
   }
 }

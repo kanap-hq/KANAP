@@ -10,7 +10,18 @@ export type VersionOption = { id: string; label: string };
  * What a link names as its version, in the body of the link routes: an existing version, a label
  * the server resolves without case and creates when missing, or none ("version unknown").
  */
-export type VersionChoice = { technology_version_id: string | null } | { version_label: string };
+export type VersionChoice = ({ technology_version_id: string | null } | { version_label: string }) & { installed_version?: string | null };
+
+/** The exact number installed (13.2.9) of a link whose version is a branch (13.2), alone: the version stays. */
+export type NumberChange = { installed_version: string | null };
+
+/** The longest exact number the server accepts (`INSTALLED_VERSION_MAX`). */
+const INSTALLED_VERSION_MAX = 100;
+
+/** The exact number beside a version, in grey; nothing when the link has none. */
+export function InstalledNumber({ value }: { value?: string | null }) {
+  return value ? <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{value}</Box></> : null;
+}
 
 type Props = {
   anchorEl: HTMLElement;
@@ -23,7 +34,11 @@ type Props = {
   versions: VersionOption[] | undefined;
   /** The version the link names now (`null`: unknown), marked in the list; absent when adding. */
   current?: string | null;
+  /** The exact number the link holds now, with `current`. */
+  installed?: string | null;
   onPick: (choice: VersionChoice) => void;
+  /** The exact number alone was changed, on a link that exists. Absent when adding: the number goes with the version. */
+  onNumber?: (change: NumberChange) => void;
   onClose: () => void;
 };
 
@@ -36,10 +51,13 @@ const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.prima
  * the same label without case, `22.04` for `22.04 LTS`, `2022 Datacenter` for `2022`): that version
  * is offered, never the creation the server would not make. Enter takes it, else the first version
  * that contains the text; it creates the label typed only when no version matches.
+ * Under the list, the exact number installed: saved with the version chosen, or alone (Enter, or a
+ * click away) on a link that exists. Escape leaves the link as it is.
  */
-export default function TechnologyVersionPicker({ anchorEl, align = 'left', versions, current, onPick, onClose }: Props) {
+export default function TechnologyVersionPicker({ anchorEl, align = 'left', versions, current, installed, onPick, onNumber, onClose }: Props) {
   const { t } = useTranslation('it');
   const [text, setText] = React.useState('');
+  const [number, setNumber] = React.useState(installed ?? '');
   const listRef = React.useRef<HTMLUListElement | null>(null);
   const typed = text.trim();
   const needle = typed.toLowerCase();
@@ -49,18 +67,27 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
   const matches = taken && !contained.includes(taken) ? [taken, ...contained] : contained;
   const label = t('workspace.technology.versionPicker.search');
 
+  const nextNumber = number.trim() || null;
+  const numberChanged = nextNumber !== (installed ?? null);
+  // A number left as it was is not sent: the server clears it when it is not one of the new version.
+  const pick = (choice: VersionChoice) => onPick(numberChanged ? { ...choice, installed_version: nextNumber } : choice);
+  const saveNumber = () => {
+    if (onNumber && numberChanged) onNumber({ installed_version: nextNumber });
+    else onClose();
+  };
+
   // Enter never creates a version while one matches: a partial label picks its first match.
   const submit = () => {
     const match = taken ?? (needle ? matches[0] : undefined);
-    if (match) onPick({ technology_version_id: match.id });
-    else if (typed) onPick({ version_label: typed });
+    if (match) pick({ technology_version_id: match.id });
+    else if (typed) pick({ version_label: typed });
   };
 
   return (
     <Popover
       open
       anchorEl={anchorEl}
-      onClose={onClose}
+      onClose={(_event, reason) => (reason === 'backdropClick' ? saveNumber() : onClose())}
       anchorOrigin={{ vertical: 'bottom', horizontal: align }}
       transformOrigin={{ vertical: 'top', horizontal: align }}
       slotProps={{ paper: { sx: { p: 1, width: 300, mt: 0.5 } } }}
@@ -95,7 +122,7 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
       ) : (
         <MenuList ref={listRef} role="listbox" aria-label={label} dense disablePadding sx={{ py: 0.25, maxHeight: 300, overflowY: 'auto' }}>
           {!typed && (
-            <MenuItem role="option" aria-selected={current === null} selected={current === null} onClick={() => onPick({ technology_version_id: null })} sx={{ ...itemSx, color: 'kanap.text.secondary' }}>
+            <MenuItem role="option" aria-selected={current === null} selected={current === null} onClick={() => pick({ technology_version_id: null })} sx={{ ...itemSx, color: 'kanap.text.secondary' }}>
               {t('workspace.technology.versionPicker.unknown')}
             </MenuItem>
           )}
@@ -105,19 +132,43 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
               role="option"
               aria-selected={current === version.id}
               selected={current === version.id}
-              onClick={() => onPick({ technology_version_id: version.id })}
+              onClick={() => pick({ technology_version_id: version.id })}
               sx={itemSx}
             >
               {version.label}
             </MenuItem>
           ))}
           {typed && !taken && (
-            <MenuItem role="option" aria-selected={false} onClick={() => onPick({ version_label: typed })} sx={itemSx}>
+            <MenuItem role="option" aria-selected={false} onClick={() => pick({ version_label: typed })} sx={itemSx}>
               {t('workspace.technology.versionPicker.create', { label: typed })}
             </MenuItem>
           )}
         </MenuList>
       )}
+      <Box
+        component="label"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75, pt: 0.75, px: 0.75, borderTop: 1, borderColor: 'kanap.border.soft', fontSize: 12, color: 'kanap.text.secondary' }}
+      >
+        <Box component="span" sx={{ flexShrink: 0 }}>{t('workspace.technology.versionPicker.exact')}</Box>
+        <TextField
+          fullWidth
+          size="small"
+          variant="standard"
+          placeholder={t('workspace.technology.versionPicker.exactPlaceholder')}
+          value={number}
+          onChange={(event) => setNumber(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            // A version typed or a link to create: Enter takes the version, the number with it.
+            if (typed) submit();
+            else if (onNumber) saveNumber();
+            else listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+          }}
+          inputProps={{ maxLength: INSTALLED_VERSION_MAX }}
+          sx={[fieldResetSx, { '& input': { fontSize: 13, py: 0.25 } }]}
+        />
+      </Box>
     </Popover>
   );
 }

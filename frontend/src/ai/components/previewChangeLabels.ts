@@ -221,6 +221,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     cluster: 'it:workspace.asset.meta.cluster',
     is_cluster: 'it:workspace.asset.overview.isCluster',
     operating_system: 'it:workspace.asset.technologies.operatingSystem',
+    operating_system_installed_version: 'it:workspace.technology.versionPicker.exact',
     location_id: 'it:workspace.asset.overview.location',
     sub_location_id: 'it:workspace.asset.overview.subLocation',
     lifecycle: 'it:workspace.asset.overview.lifecycle',

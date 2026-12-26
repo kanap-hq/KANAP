@@ -4,12 +4,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { SettingsPage, useSettingsAutosave } from '../../components/settings';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useAuth } from '../../auth/AuthContext';
+import { useFeatures } from '../../config/FeaturesContext';
 import ForbiddenPage from '../ForbiddenPage';
 import WorkspaceTabs from '../portfolio/workspace/WorkspaceTabs';
 import { NetboxSyncPanel } from './NetboxSyncPage';
 import ItSettingsLists from './settings/ItSettingsLists';
+import ItVulnerabilitySettings from './settings/ItVulnerabilitySettings';
 
 const LISTS_TAB = 'lists';
+const VULNERABILITIES_TAB = 'vulnerabilities';
 const NETBOX_TAB = 'netbox';
 const SETTINGS_PATH = '/it/settings';
 
@@ -20,8 +23,9 @@ function requestedTab(pathname: string, search: string): string | null {
 }
 
 /**
- * IT settings: the reusable lists, and the Netbox synchronisation. Each tab is shown only to
- * someone who may open it; the tab is in the path (`/it/settings/lists`, `/it/settings/netbox`).
+ * IT settings: the reusable lists, the vulnerabilities (absent while their feed is off), and the
+ * Netbox synchronisation. Each tab is shown only to someone who may open it; the tab is in the path
+ * (`/it/settings/lists`, `/it/settings/vulnerabilities`, `/it/settings/netbox`).
  * An address without a tab, with a tab the person cannot open or with the former `?tab=` is
  * replaced by the tab on screen, its other parameters kept (Netbox keeps its record filter there).
  */
@@ -34,8 +38,11 @@ export default function ItOperationsSettingsPage() {
   const canNetbox = hasLevel('infrastructure', 'admin');
   // The Netbox mappings save themselves; the page header shows their state on the Netbox tab.
   const netboxAutosave = useSettingsAutosave();
+  const vulnerabilitiesAutosave = useSettingsAutosave();
+  const { config } = useFeatures();
   const tabs = [
     ...(canLists ? [{ key: LISTS_TAB, label: t('pages.settings.tabs.lists') }] : []),
+    ...(canLists && config.features.vulnerabilityFeed ? [{ key: VULNERABILITIES_TAB, label: t('pages.vulnerabilities.title') }] : []),
     ...(canNetbox ? [{ key: NETBOX_TAB, label: t('pages.settings.tabs.netbox') }] : []),
   ];
   const requested = requestedTab(location.pathname, location.search);
@@ -59,7 +66,7 @@ export default function ItOperationsSettingsPage() {
   if (!active) return <ForbiddenPage />;
 
   const tabRow = <WorkspaceTabs tabs={tabs} activeTab={active} onTabChange={changeTab} ariaLabel={t('pages.settings.title')} />;
-  const netbox = active === NETBOX_TAB ? <NetboxSyncPanel autosave={netboxAutosave} /> : null;
+  const netbox = <NetboxSyncPanel autosave={netboxAutosave} />;
   if (!canLists) {
     return (
       <SettingsPage title={t('pages.settings.title')} tabs={tabRow} status={netboxAutosave.status} history={<SettingsHistoryButton pageId="it.settings-netbox" />}>
@@ -67,5 +74,10 @@ export default function ItOperationsSettingsPage() {
       </SettingsPage>
     );
   }
-  return <ItSettingsLists title={t('pages.settings.title')} tabs={tabRow} listsShown={active === LISTS_TAB} netbox={netbox} netboxStatus={netboxAutosave.status} />;
+  const other = active === NETBOX_TAB
+    ? { content: netbox, status: netboxAutosave.status, pageId: 'it.settings-netbox' }
+    : active === VULNERABILITIES_TAB
+      ? { content: <ItVulnerabilitySettings autosave={vulnerabilitiesAutosave} />, status: vulnerabilitiesAutosave.status, pageId: 'it.settings-vulnerabilities' }
+      : null;
+  return <ItSettingsLists title={t('pages.settings.title')} tabs={tabRow} other={other} />;
 }

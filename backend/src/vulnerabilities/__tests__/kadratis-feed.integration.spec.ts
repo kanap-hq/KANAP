@@ -264,7 +264,7 @@ async function testNoEmailForTheFeedAlone() {
     await matcher.matchTenant(runner.manager, s.tenantId);
     assert.equal((await rowsOf(runner, s.tenantId)).length, 2);
     const mails = async () => [
-      ...await notifier.candidates(runner.manager, s.tenantId, since, [NEW]),
+      ...await notifier.candidates(runner.manager, s.tenantId, since, [{ cveId: NEW, before: null }]),
       ...await notifier.owedExploitedCandidates(runner.manager, s.tenantId, since),
       ...await notifier.nowExploitedCandidates(runner.manager, s.tenantId, [NEW]),
     ].map((candidate) => candidate.item.cveId);

@@ -1330,6 +1330,7 @@ export class AiQueryExecutor {
         region: scalar(row.region),
         zone: scalar(row.zone),
         os: scalar(row.operating_system),
+        os_exact_version: scalar(row.operating_system_installed_version),
         hostname: scalar(row.hostname),
         domain: scalar(row.domain),
         admin_zone: scalar(row.admin_zone),
@@ -4540,6 +4541,9 @@ export class AiQueryExecutor {
       open_vulnerabilities: row.open_vulnerabilities,
       // The technology's alert setting, and each version's own exception: null follows the technology.
       vulnerability_alerts: record.vulnerability_alerts === true,
+      // An operating system whose alerts nobody set: which of its servers are in the alerts all the same.
+      operating_system_alerts: record.system_alerts === 'when_known' ? 'the servers whose exact version is known'
+        : record.system_alerts === 'always' ? 'every server' : null,
       // Each version with its state on the End of support report rule: out_of_support since
       // support_date, extended_support until support_date, supported until support_date (its
       // standard end), unknown without a date. in_use: on a server or an application in service.

@@ -47,7 +47,7 @@ const EXPIRY_REMINDER_LOCK_NAMESPACE = 0x45585052;
 /** First key of the vulnerability notification claim's two-key advisory lock ('VULN' in ASCII). */
 const VULNERABILITY_NOTIFICATION_LOCK_NAMESPACE = 0x56554c4e;
 
-/** A critical or high CVE newly found on a technology, for one of its IT owners (lot T6b). */
+/** A CVE to tell, newly found on a technology, for one of its IT owners (lot T6b). */
 export type VulnerabilityCandidate = {
   userId: string;
   email: string;

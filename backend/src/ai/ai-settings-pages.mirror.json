@@ -2336,6 +2336,100 @@
       ]
     },
     {
+      "id": "it.settings-vulnerabilities",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "vulnerabilities",
+        "in": "path"
+      },
+      "href": "/it/settings/vulnerabilities",
+      "open": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "admin"
+      },
+      "availability": {
+        "features": [
+          "vulnerabilityFeed"
+        ]
+      },
+      "doc": {
+        "page": "it-ops-settings"
+      },
+      "label": {
+        "en": "Vulnerabilities",
+        "fr": "Vulnérabilités",
+        "de": "Schwachstellen",
+        "es": "Vulnerabilidades"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.netbox.mappings.operatingSystems",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Operating systems",
+            "fr": "Systèmes d'exploitation",
+            "de": "Betriebssysteme",
+            "es": "Sistemas operativos"
+          }
+        },
+        {
+          "key": "settings:notifications.emailNotifications",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Email notifications",
+            "fr": "Notifications par e-mail",
+            "de": "E-Mail-Benachrichtigungen",
+            "es": "Notificaciones por correo electrónico"
+          }
+        },
+        {
+          "key": "it:pages.vulnerabilities.columns.severity",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Severity",
+            "fr": "Sévérité",
+            "de": "Schweregrad",
+            "es": "Gravedad"
+          }
+        }
+      ]
+    },
+    {
       "id": "it.settings-netbox",
       "scope": {
         "cloud": "module",

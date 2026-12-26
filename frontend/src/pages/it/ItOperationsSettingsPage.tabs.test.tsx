@@ -10,6 +10,9 @@ import ItOperationsSettingsPage from './ItOperationsSettingsPage';
 
 const rights = vi.hoisted(() => ({ settings: true, infrastructureAdmin: false }));
 
+const features = vi.hoisted(() => ({ vulnerabilityFeed: false }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
+
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
@@ -79,6 +82,7 @@ describe('IT settings tabs', () => {
   afterEach(() => {
     rights.settings = true;
     rights.infrastructureAdmin = false;
+    features.vulnerabilityFeed = false;
   });
 
   it('opens Lists, in the address, for someone who can read the lists', async () => {
@@ -137,6 +141,19 @@ describe('IT settings tabs', () => {
     expect(screen.queryByText('netbox panel')).not.toBeInTheDocument();
     await waitFor(() => expect(path()).toBe('/it/settings/lists'));
     expect(params().get('state')).toBe('error');
+  });
+
+  it('shows the Vulnerabilities tab only while the feed is on', async () => {
+    const first = renderPage('/it/settings/vulnerabilities');
+    expect(screen.queryByRole('tab', { name: 'Vulnerabilities' })).not.toBeInTheDocument();
+    await waitFor(() => expect(path()).toBe('/it/settings/lists'));
+    first.unmount();
+
+    features.vulnerabilityFeed = true;
+    renderPage('/it/settings/vulnerabilities');
+    expect(screen.getByRole('tab', { name: 'Vulnerabilities', selected: true })).toBeInTheDocument();
+    expect(screen.queryByText('Servers & connections')).not.toBeVisible();
+    expect(path()).toBe('/it/settings/vulnerabilities');
   });
 
   it('replaces an unknown tab with the first one the person may open', async () => {

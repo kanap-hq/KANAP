@@ -31,7 +31,7 @@ export class AssetTechnologiesController {
   }
 
   /**
-   * Install a technology: `{ technology_id, technology_version_id? | version_label?, notes?, is_operating_system? }`.
+   * Install a technology: `{ technology_id, technology_version_id? | version_label?, installed_version?, notes?, is_operating_system? }`.
    * A technology of family `operating_system` is marked as the OS when the asset is not a cluster
    * and has no marked link yet. `is_operating_system` still forces the mark (the previous marked
    * link is deleted).
@@ -56,7 +56,7 @@ export class AssetTechnologiesController {
   @Put(':id/operating-system')
   setOperatingSystem(
     @Param('id') id: string,
-    @Body() body: { technology_id?: string; technology_version_id?: string | null; version_label?: string | null },
+    @Body() body: { technology_id?: string; technology_version_id?: string | null; version_label?: string | null; installed_version?: string | null },
     @Tenant() ctx: TenantRequest,
   ) {
     const opts = this.opts(ctx);

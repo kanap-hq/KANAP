@@ -1450,6 +1450,9 @@ function enumerationCode(field: string, code: string): string {
  * the key of each code. A code it does not name goes on to the shared enumerations.
  */
 const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<string, string>>>> = {
+  // The vulnerability settings of the IT settings, in the words of their tab.
+  'tenants.operating_systems': { when_known: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.when_known', always: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.always', never: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.never' },
+  'tenants.mail_min_severity': 'it:pages.vulnerabilities.severities',
   // A costed line's unit, price basis and frequency, in the words of the lines editor.
   'spend_round_inputs.quantity_unit': 'ops:budgetTab.lines.unitNames',
   'spend_round_inputs.price_basis': 'ops:budgetTab.lines.basis',

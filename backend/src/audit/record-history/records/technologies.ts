@@ -79,6 +79,7 @@ const TECHNOLOGY_FIELDS: HistoryFields = {
   rpo_minutes: shown(),
   admin_zone: shown(),
   vulnerability_alerts: shown(),
+  vulnerability_alerts_chosen: hidden('who decided the alerts: the setting itself says a choice, null before it on an operating system'),
   // A catalogue synchronization writes its counts here; the presenter reads them as changes.
   catalog_sync: hidden('structured synchronization summary, read as its counts'),
   versions_added: shown(),
@@ -145,6 +146,7 @@ const TECHNOLOGY_SUPPORT_CONTACT_FIELDS: HistoryFields = {
 /** A link between an application and a technology. */
 const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
   application_id: shown('application'),
+  installed_version: shown(),
   notes: shown(),
   added: hidden('link set additions, presented by the application events'),
   removed: hidden('link set removals, presented by the application events'),
@@ -163,6 +165,7 @@ const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
 const ASSET_TECHNOLOGY_FIELDS: HistoryFields = {
   asset_id: shown('asset'),
   is_operating_system: shown(),
+  installed_version: shown(),
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -240,6 +243,8 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   matching: hidden('matching detail'),
   detected_at: hidden('matching detail'),
   match_sources: hidden('matching detail'),
+  cleared_versions: hidden('matching detail'),
+  alerting_versions: hidden('matching detail'),
   verdict_source: hidden('matching detail'),
   verdict_at: hidden('matching detail'),
   verdict_fixed_version: hidden('matching detail'),

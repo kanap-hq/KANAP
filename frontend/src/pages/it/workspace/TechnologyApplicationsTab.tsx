@@ -14,7 +14,7 @@ import type { ExportFormat } from '../../../components/csv/exportFormat';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { InstalledNumber, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 import DeploymentLabel from '../components/DeploymentLabel';
 import type { DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
@@ -38,6 +38,8 @@ export type TechnologyApplicationRow = {
   via_asset_name: string | null;
   technology_version_id: string | null;
   version_label: string | null;
+  /** The exact number installed (13.2.9) beside the version (13.2); null when nobody gave it. */
+  installed_version?: string | null;
 };
 
 /** `items` is null for a user who cannot read applications. */
@@ -162,8 +164,13 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     const name = row.asset_name ?? dash;
     return row.via_asset_name ? t('workspace.technology.applications.viaHost', { server: name, host: row.via_asset_name }) : name;
   };
-  const versionText = (row: TechnologyApplicationRow) => (row.version_label
-    ? <TextTooltip title={row.version_label}>{row.version_label}</TextTooltip>
+  const versionText = (row: TechnologyApplicationRow) => (row.version_label || row.installed_version
+    ? (
+      <TextTooltip title={[row.version_label, row.installed_version].filter(Boolean).join(' · ')}>
+        {row.version_label ?? tertiary(dash)}
+        <InstalledNumber value={row.installed_version} />
+      </TextTooltip>
+    )
     : tertiary(dash, t('workspace.technology.versionPicker.unknown')));
   const editable = (row: TechnologyApplicationRow) => canManage && row.kind === 'declared' && !!row.link_id;
   const declaredApps = new Set(rows.filter((row) => row.kind === 'declared').map((row) => row.application_id));
@@ -192,7 +199,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     },
     { key: 'server', header: t('workspace.technology.applications.columns.server'), width: 120, hideOrder: 3, render: (row) => <TextTooltip title={server(row)}>{server(row)}</TextTooltip> },
     {
-      key: 'version', header: t('workspace.technology.applications.columns.version'), width: 64,
+      key: 'version', header: t('workspace.technology.applications.columns.version'), width: rows.some((row) => row.installed_version) ? 112 : 64,
       render: (row) => (editable(row) ? (
         <Box
           component="button"
@@ -264,6 +271,8 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
             align="right"
             versions={versions}
             current={editingVersion.row.technology_version_id}
+            installed={editingVersion.row.installed_version}
+            onNumber={(change) => { const { row } = editingVersion; setEditingVersion(null); void changeVersion(row, change); }}
             onPick={(choice) => { const { row } = editingVersion; setEditingVersion(null); void changeVersion(row, choice); }}
             onClose={() => setEditingVersion(null)}
           />
