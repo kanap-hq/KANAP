@@ -596,7 +596,8 @@
       "family": "set",
       "editor": "set",
       "lifecycle": "set",
-      "hosting_type": "set"
+      "hosting_type": "set",
+      "vulnerabilities_to_review": "set"
     },
     "fields": [
       "reference",

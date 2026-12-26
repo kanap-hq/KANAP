@@ -225,6 +225,10 @@
       "empty": "No assets yet."
     },
     "technologies": {
+      "identifiers": {
+        "none": "No identifier",
+        "some": "With an identifier"
+      },
       "title": "Technologies",
       "newTechnology": "New technology",
       "empty": "No technologies yet.",
