@@ -1260,6 +1260,7 @@
           "number_missing": "Version exacte absente de Kadratis",
           "operating_system_differs": "Autre système d’exploitation",
           "software_missing": "N’est plus lu",
+          "link_left": "N’est plus mis à jour",
           "link_removed": "Lien supprimé par une personne",
           "operating_system_removed": "Système supprimé par une personne",
           "server_missing": "Serveur qui n’est plus lu",

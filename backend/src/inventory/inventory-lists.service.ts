@@ -241,6 +241,7 @@ export class InventoryListsService {
     const show = decision.action === 'accept' ? await this.presenter(rows.flatMap((row) => row.candidates), mg, tenantId, rights) : null;
     const note = noteOf(body.note);
     const changes: Array<Parameters<typeof writeSoftware>[2][number]> = [];
+    let left_links = 0;
     for (const row of rows) {
       const next = show ? row.candidates.find((candidate) => show(candidate)) ?? null : target;
       if (show && !next) skipped.push({ id: row.id, reason: 'no_candidate' });
@@ -249,9 +250,9 @@ export class InventoryListsService {
     }
     if (changes.length > 0) {
       await writeSoftware(mg, tenantId, changes, { as: 'person', userId });
-      await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id));
+      left_links = await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id));
     }
-    return this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights);
+    return { ...await this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights), left_links };
   }
 
   async undoSoftware(body: { ids?: unknown }, opts: InventoryOpts, rights: ApplicationRights) {
@@ -261,12 +262,13 @@ export class InventoryListsService {
     const rows = await this.software(opts, { ids });
     const decided = rows.filter((row) => row.decided_at).map(({ id }) => id);
     const skipped = ids.filter((id) => !decided.includes(id)).map((id) => ({ id, reason: rows.some((row) => row.id === id) ? 'not_decided' : 'not_found' }));
+    let left_links = 0;
     if (decided.length > 0) {
       await writeSoftware(mg, tenantId, decided.map((id) => ({ id, state: 'to_decide', reason: 'unknown', ...targetColumns(null) })), null);
       await this.reading.recognizeAgain(mg, tenantId, decided);
-      await this.detachSoftware(mg, tenantId, decided);
+      left_links = await this.detachSoftware(mg, tenantId, decided);
     }
-    return this.softwareChanged(rows, decided, skipped, opts, rights);
+    return { ...await this.softwareChanged(rows, decided, skipped, opts, rights), left_links };
   }
 
   async decideServers(body: { ids?: unknown; decision?: unknown; note?: unknown }, opts: InventoryOpts) {
@@ -770,19 +772,24 @@ export class InventoryListsService {
     return !asset ? 'asset_not_found' : asset.is_cluster ? 'asset_is_cluster' : asset.taken ? 'record_taken' : null;
   }
 
-  /** Lets go of what was written for the software when it now becomes something else. The links stay, and are signalled. */
-  private async detachSoftware(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<void> {
-    await withoutNestedLoops(mg,
-      `UPDATE inventory_installations i SET ${LET_GO}
-         FROM inventory_software s
-        WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND s.tenant_id = i.tenant_id AND s.id = i.software_id
-          AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
-          AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
-          AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
-          AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
-                           WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)`,
-      [tenantId, ids],
+  /** Lets go of what was written for the software when it now becomes something else. The links stay, and are signalled (`link_left`): says how many the inventory follows no more. */
+  private async detachSoftware(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<number> {
+    const [{ left }] = await withoutNestedLoops<Array<{ left: number }>>(mg,
+      `WITH held AS MATERIALIZED (
+         SELECT i.id, i.link_id FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
+          WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[])
+            AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
+            AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
+            AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
+            AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
+                             WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)),
+       gone AS (UPDATE inventory_installations i SET ${LET_GO} FROM held WHERE i.tenant_id = $1 AND i.id = held.id)
+       SELECT count(*)::int AS left FROM asset_technologies at
+        WHERE at.tenant_id = $1 AND at.source = $3 AND at.id IN (SELECT link_id FROM held)
+          AND NOT EXISTS (SELECT 1 FROM inventory_installations o WHERE o.tenant_id = $1 AND o.link_id = at.id AND o.missing_since IS NULL AND o.id NOT IN (SELECT id FROM held))`,
+      [tenantId, ids, INVENTORY_LINK_SOURCE],
     );
+    return left;
   }
 
   private async softwareChanged(before: readonly SoftwareRow[], ids: readonly string[], skipped: Array<{ id: string; reason: string }>, opts: InventoryOpts, rights: ApplicationRights) {

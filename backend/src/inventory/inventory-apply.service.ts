@@ -53,7 +53,7 @@ type State = { hosts: HostRow[]; fields: Fields[]; doubts: Doubt[]; groups: Grou
 /** What a record answered to a row that could not be written: the row is a question again, with this reason. */
 export type Refusal = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
 
-export type DifferenceKind = 'version_differs' | 'number_missing' | 'operating_system_differs' | 'operating_system_netbox' | `${ServerField}_differs` | 'operating_system_removed' | 'software_missing' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
+export type DifferenceKind = 'version_differs' | 'number_missing' | 'operating_system_differs' | 'operating_system_netbox' | `${ServerField}_differs` | 'operating_system_removed' | 'software_missing' | 'link_left' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
 export type Difference = {
   kind: DifferenceKind;
   source: string;
@@ -69,6 +69,9 @@ export type Difference = {
 
 /** What Apply would change on the record of a machine: what it has, and what it gets. */
 export type ServerUpdate = { operating_system?: { from: string | null; to: string }; /** What was empty on it. */ fields?: Array<{ field: Fill; to: string }> };
+
+/** A link Apply writes, by name: the first ones of each kind. */
+type LinkItem = { action: 'create' | 'update'; technology: string; version: string | null; server: string };
 
 const ITEMS = 100;
 const numbered = (label: string, number: string | null): string => (number ? `${label} (${number})` : label);
@@ -514,15 +517,18 @@ export class InventoryApplyService {
       }
       for (const write of plan.writes) {
         const link = own.find(({ id }) => id === write.link_id);
-        if (!link) links.created += 1;
-        else if (rewrites(host.source, write.version_id, write.installed_version, link)) links.updated += 1;
-        else links.unchanged += 1;
         const known = state.names.get(key)!;
+        const action = !link ? 'create' : rewrites(host.source, write.version_id, write.installed_version, link) ? 'update' : null;
+        if (!action) links.unchanged += 1;
+        else {
+          links[`${action}d`] += 1;
+          if (items[action].length < ITEMS) items[action].push({ action, technology: known.name, version: write.installed_version ?? write.label, server: assetOf(host)?.name ?? host.name });
+        }
         if (write.label && !known.versions.some(({ label }) => label.toLowerCase() === write.label!.toLowerCase())) versions.set(`${key}|${write.label.toLowerCase()}`, { technology: known.name, label: write.label });
       }
       links.unchanged += plan.unchanged + plan.held.length;
     }
-    const written = state.systems.filter((system) => system.state === 'write').length;
+    const written = state.systems.filter((system) => system.state === 'write');
     const assigned = state.assignments.filter((item) => item.state === 'write');
     const digest = createHash('sha256').update(JSON.stringify([
       linked.map((host) => [host.id, host.proposal.action, host.proposal.asset_id ?? [host.name, host.proposal.asset]]),

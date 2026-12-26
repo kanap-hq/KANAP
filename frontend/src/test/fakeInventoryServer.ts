@@ -152,7 +152,7 @@ export class FakeInventory {
       }
       items.push(row);
     });
-    return { updated: items.length, skipped, items, ...(kind === 'servers' ? { left_links: 0 } : {}) };
+    return { updated: items.length, skipped, items, left_links: 0 };
   }
 
   private plan(): InventoryApplication {

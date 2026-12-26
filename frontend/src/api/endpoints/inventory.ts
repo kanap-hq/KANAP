@@ -209,7 +209,7 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'number_missing', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'number_missing', 'operating_system_differs', 'software_missing', 'link_left', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
   'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
 ] as const;
 export type InventoryDifference = {

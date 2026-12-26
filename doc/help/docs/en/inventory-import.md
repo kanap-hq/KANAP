@@ -96,7 +96,8 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | **Another version** | A link entered by a person, or by another source, names another version. |
 | **Exact version missing in Kadratis** | A link entered by a person, or by another source, has the right version without its exact number. The row gives the number read: enter it on the server to compare the vulnerabilities precisely. |
 | **Another operating system** | The record of the server names another operating system. |
-| **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
+| **No longer read** | The inventory had written this link, and no longer sees the software, or that version of it, on the server. The date says since when the software is gone. |
+| **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. Remove it from the server if it is wrong. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
 | **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
@@ -116,6 +117,8 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | **Take back** | | Cancels a decision under **Ready** or **Set aside**. The row goes back to what Kadratis had found. On a row Kadratis set aside itself, you choose what it is. |
 
 The up and down arrows move from row to row. Tick several rows to accept them, set them aside or link them to one technology together.
+
+Taking back, setting aside or changing a row already applied removes nothing from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before.
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
