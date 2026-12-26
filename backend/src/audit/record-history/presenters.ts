@@ -1070,6 +1070,23 @@ function ownerChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
 }
 
 /**
+ * A link moved from one version of the technology to another (the writer stored both labels, null
+ * for an unknown version: `versionChangeLabels`, `TechnologyLinksService.moveToVersion`), named after
+ * the record at the other end of the link, as this reader sees it.
+ */
+function linkVersionChange(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  other: RecordHistoryReference | RecordHistoryHiddenReference | null,
+): RecordHistoryChange[] {
+  const from = before?.version_label;
+  const to = after?.version_label;
+  if (from === undefined || to === undefined || from === to) return [];
+  const dimension = other && 'hidden' in other ? other : other?.label ?? null;
+  return [{ field: 'link_version', dimension, before: from, after: to }];
+}
+
+/**
  * The exact number a technology link gained, changed or lost, with the record at the other end of
  * the link: a technology has as many numbers as it has servers. A link removed says nothing of it.
  */
@@ -1097,7 +1114,7 @@ function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<st
   const numbers = installedVersionChanges(row, referenceValue(ctx, 'technology', technologyId));
   if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [...numbers];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'technology', technologyId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1127,7 +1144,7 @@ function installedAsset(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
   const numbers = installedVersionChanges(row, referenceValue(ctx, 'asset', assetId));
   if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [...numbers];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'asset', assetId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1168,10 +1185,11 @@ function applicationLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryC
   if (row.after_json === null || row.after_json === undefined) {
     return [{ field: 'application', event: 'removed', before: referenceValue(ctx, 'application', applicationId) }];
   }
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'application', applicationId)), ...numbers];
   if (before && after && !deepEqual(before.notes, after.notes)) {
-    return [...numbers, { field: 'notes', before: before.notes ?? null, after: after.notes ?? null }];
+    changes.push({ field: 'notes', before: before.notes ?? null, after: after.notes ?? null });
   }
-  return numbers;
+  return changes;
 }
 
 /**

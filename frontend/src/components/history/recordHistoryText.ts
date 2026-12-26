@@ -671,6 +671,20 @@ function effortAllocationLine(change: RecordHistoryChange, context: HistoryTextC
   };
 }
 
+/** A link of a technology moved to another version, under the other end's name: "ubuntu-01: 22.04 → 22.04 LTS". */
+function linkVersionLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
+  const name = typeof change.dimension === 'string' && change.dimension.trim()
+    ? change.dimension.trim()
+    : isHiddenReference(change.dimension)
+      ? (change.dimension.deleted ? deletedRecord : unnamedRecord)(change.dimension.kind, context.t)
+      : unnamedRecord('record', context.t);
+  return {
+    label: name,
+    ...(has(change, 'before') ? { before: historyValueText(change.before, 'version', context) } : {}),
+    ...(has(change, 'after') ? { after: historyValueText(change.after, 'version', context) } : {}),
+  };
+}
+
 /** A link whose address alone changed, under its label: "Link Specification changed: old → new". */
 function linkChangedLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
   const name = typeof change.dimension === 'string' ? change.dimension.trim() : '';
@@ -981,6 +995,7 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   }
   if (change.field === 'criterion') return criterionLine(change, context);
   if (change.field === 'link') return linkChangedLine(change, context);
+  if (change.field === 'link_version') return linkVersionLine(change, context);
   if (change.field === 'effort_allocation_it' || change.field === 'effort_allocation_business') {
     return effortAllocationLine(change, context);
   }

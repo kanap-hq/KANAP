@@ -15,7 +15,7 @@ import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
 import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
-import { installedVersionKept, installedVersionOf } from './installed-version';
+import { installedVersionKept, installedVersionOf, versionChangeLabels } from './installed-version';
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
@@ -958,9 +958,10 @@ export class TechnologyLinksService {
       if ((error?.code ?? error?.driverError?.code) === '23505') throw new BadRequestException('This version is already linked.');
       throw error;
     }
+    const [labelBefore, labelAfter] = await versionChangeLabels(mg, tenantId, before.technology_version_id as string | null, versionId);
     await this.audit.log(this.auditEntry({
-      table, recordId: tech.id, action: 'update', before,
-      after: { id, [`${side}_id`]: subjectId, technology_version_id: versionId, installed_version: installedVersion, notes, source: 'manual' },
+      table, recordId: tech.id, action: 'update', before: { ...before, ...labelBefore },
+      after: { id, [`${side}_id`]: subjectId, technology_version_id: versionId, ...labelAfter, installed_version: installedVersion, notes, source: 'manual' },
       userId: opts.userId ?? null,
     }, opts), { manager: mg });
     if (versionId !== before.technology_version_id || installedVersion !== stored) await this.linksChanged(mg, tenantId, tech.id);
