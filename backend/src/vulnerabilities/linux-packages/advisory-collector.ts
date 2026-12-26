@@ -1,0 +1,316 @@
+import { EventLoopShare } from '../../common/event-loop-share';
+import type { LinuxRelease } from './linux-releases';
+
+/**
+ * What the advisories of the distributions say of each package, kept small: read record by record from the
+ * published files, never whole in memory. One fix concerns many flaws: they are kept together.
+ */
+
+/** A list of fixes and the flaws it closes. Without a fix in either list, the flaws have none. */
+export type PackageFix = {
+  /** The versions that hold the fix, one as a rule: at or above the last one it is fixed, under the first one it is not. */
+  fixed: string[];
+  /** Fixes the main repository does not give: Ubuntu Pro, an extended stream of Red Hat. */
+  reserved: string[];
+  cves: string[];
+};
+
+export type PackageAdvisories = {
+  release: string;
+  /** The source package; for rpm, the first of the packages that share the same fixes. */
+  source: string;
+  kernel: boolean;
+  /** Rpm: the packages these fixes are for. Kernel of Ubuntu: the images (`6.8.0-generic`). Else none: the index of the distribution says it. */
+  binaries: string[];
+  /** Deb: the versions of the source the distribution published and an advisory lists; none for the kernels of Ubuntu, whose image names tell. */
+  versions: string[];
+  fixes: PackageFix[];
+};
+
+/** The flaws of one package, by what fixes them: the same fix is held once, whatever the number of flaws. */
+class FixesByFlaw {
+  private readonly fixes = new Map<string, { fixed: string[]; reserved: string[] }>();
+  private readonly flaws = new Map<string, { fixed: string[]; reserved: string[] }>();
+
+  add(cve: string, fixed: string[], reserved: string[]): void {
+    const held = this.flaws.get(cve);
+    const merged = (one: string[], two: string[]) => (two.length === 0 ? one : [...new Set([...one, ...two])].sort());
+    const both = held ? { fixed: merged(held.fixed, fixed), reserved: merged(held.reserved, reserved) } : { fixed: merged([], fixed), reserved: merged([], reserved) };
+    const key = JSON.stringify([both.fixed, both.reserved]);
+    const known = this.fixes.get(key);
+    if (!known) this.fixes.set(key, both);
+    this.flaws.set(cve, known ?? both);
+  }
+
+  list(): PackageFix[] {
+    const lists = new Map<object, string[]>();
+    for (const [cve, fix] of this.flaws) {
+      const cves = lists.get(fix);
+      if (cves) cves.push(cve);
+      else lists.set(fix, [cve]);
+    }
+    return Array.from(this.fixes.values()).filter((fix) => lists.has(fix)).map((fix) => ({ ...fix, cves: lists.get(fix)! }));
+  }
+}
+
+type SourceEntry = { kernel: boolean; images: Set<string>; versions: Set<string>; fixes: FixesByFlaw };
+type OsvAffected = {
+  package?: { name?: string; ecosystem?: string };
+  ranges?: Array<{ events?: Array<{ introduced?: string; fixed?: string; last_affected?: string }> }>;
+  versions?: string[];
+  ecosystem_specific?: { urgency?: string; binaries?: Array<{ binary_name?: string }> };
+};
+type OsvRecord = { id?: string; withdrawn?: string; upstream?: string[]; affected?: OsvAffected[] };
+
+export const CVE_ID = /^CVE-\d{4}-\d{4,}$/;
+const cvesOf = (record: OsvRecord) => (record.upstream ?? []).filter((id) => CVE_ID.test(id));
+const fixesOf = (affected: OsvAffected) => (affected.ranges ?? []).flatMap((range) => (range.events ?? []).map((event) => event.fixed)).filter((value): value is string => !!value);
+
+const KERNEL_SOURCE = /^linux(?:-|$)/;
+/** Kernels of boards that carry the same image names as the servers'. */
+const BOARD_KERNEL = /^linux-(?:riscv|starfive|allwinner)/;
+const IMAGE = /^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+)-\d+(?:\.\d+)*-([a-z0-9][a-z0-9-]*)$/;
+
+const bytes = (text: string) => Buffer.from(text, 'latin1');
+const ECOSYSTEM = bytes('"ecosystem"');
+const NAME = bytes('"name"');
+const VERSIONS = bytes('"versions"');
+const BINARIES = bytes('"binaries"');
+const PACKAGE = bytes('"package"');
+const AFFECTED = bytes('"affected"');
+const WITHDRAWN = bytes('"withdrawn"');
+const IMAGE_NAME = bytes('"linux-image-');
+
+/** The text value that follows a key, in the bytes of a JSON text. */
+function valueAfter(content: Buffer, key: number, length: number): string {
+  const start = content.indexOf(34, key + length) + 1;
+  return content.toString('latin1', start, content.indexOf(34, start));
+}
+
+/** Where the object that starts at `from` ends, its closing bracket included. */
+function endOfObject(text: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === '"') {
+      for (i += 1; text[i] !== '"'; i += 1) {
+        if (text[i] === '\\') i += 1;
+        if (i >= text.length) throw new Error('An advisory is cut');
+      }
+    } else if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  throw new Error('An advisory is cut');
+}
+
+/** Reads the advisories of the releases asked for, all of one source. `kernels`: the images in use (`6.8.0-generic`), the only kernels of Ubuntu kept. */
+export class DebAdvisoryCollector {
+  private readonly releases = new Map<string, { release: LinuxRelease; reserved: boolean; sources: Map<string, SourceEntry> }>();
+  private readonly upstreams: Set<string>;
+  private readonly held = new Map<string, Map<string, SourceEntry>>();
+  /** Flaws, once per release and package: what the reading brings, for the log and the tests. */
+  records = 0;
+
+  constructor(releases: readonly LinuxRelease[], private readonly kernels: ReadonlySet<string>, private readonly onEntry?: (release: string, reserved: boolean, source: string, cve: string, affected: OsvAffected) => void) {
+    for (const release of releases) {
+      const sources = new Map<string, SourceEntry>();
+      this.held.set(release.label, sources);
+      this.releases.set(release.ecosystem, { release, reserved: false, sources });
+      if (release.reserved) this.releases.set(release.reserved, { release, reserved: true, sources });
+    }
+    this.upstreams = new Set(Array.from(kernels, (key) => key.slice(0, key.indexOf('-'))));
+  }
+
+  /**
+   * One record of Canonical's archive. Nine tenths of its bytes are lists of versions of releases nobody
+   * asked for: the entries wanted are cut out of the bytes before anything is parsed.
+   */
+  readUbuntu(content: Buffer): void {
+    let head: OsvRecord | null = null;
+    let previousEnd = 0;
+    for (let at = content.indexOf(ECOSYSTEM); at >= 0;) {
+      const next = content.indexOf(ECOSYSTEM, at + ECOSYSTEM.length);
+      const wanted = this.releases.get(valueAfter(content, at, ECOSYSTEM.length));
+      if (wanted) {
+        const start = content.lastIndexOf(123, content.lastIndexOf(PACKAGE, at));
+        const end = next < 0 ? content.length : content.lastIndexOf(123, content.lastIndexOf(PACKAGE, next));
+        const text = this.entryText(content, start, end, at);
+        if (text) {
+          head ??= this.head(content);
+          if (head.withdrawn) return;
+          const affected = JSON.parse(text.slice(0, endOfObject(text, 0))) as OsvAffected;
+          for (const cve of cvesOf(head)) this.keep(wanted, cve, affected);
+        }
+      }
+      previousEnd = at;
+      at = next;
+    }
+    if (previousEnd > 0) this.records += 1;
+  }
+
+  /** What precedes the entries (the CVE), and whether the record was withdrawn, wherever that is written. */
+  private head(content: Buffer): OsvRecord {
+    const affected = content.indexOf(AFFECTED);
+    const head = JSON.parse(`${content.toString('utf8', 0, affected).replace(/,\s*$/, '')}}`) as OsvRecord;
+    if (content.indexOf(WITHDRAWN) >= 0) {
+      const whole = JSON.parse(content.toString('utf8')) as OsvRecord;
+      return { ...head, withdrawn: whole.withdrawn };
+    }
+    return head;
+  }
+
+  /** The text of one entry, without the lists it does not need; null for a kernel no server runs. */
+  private entryText(content: Buffer, start: number, end: number, ecosystem: number): string | null {
+    const entry = content.subarray(start, end);
+    const after = entry.indexOf(NAME, ecosystem - start);
+    const name = valueAfter(entry, after >= 0 && after < ecosystem - start + 200 ? after : entry.indexOf(NAME), NAME.length);
+    let kernel = false;
+    if (KERNEL_SOURCE.test(name)) {
+      if (BOARD_KERNEL.test(name)) return null;
+      const image = entry.indexOf(IMAGE_NAME);
+      if (image >= 0) {
+        kernel = true;
+        const key = IMAGE.exec(entry.toString('latin1', image + 1, entry.indexOf(34, image + 1)));
+        if (!key || !this.upstreams.has(key[1])) return null;
+        const word = key[2].split('-')[0];
+        if (![...this.kernels].some((wanted) => wanted.startsWith(`${key[1]}-${word}`))) return null;
+      }
+    }
+    const cuts: Array<[number, number]> = [];
+    for (const list of kernel ? [VERSIONS] : [BINARIES]) {
+      const from = entry.indexOf(list);
+      if (from < 0) continue;
+      const open = entry.indexOf(91, from);
+      cuts.push([open + 1, entry.indexOf(93, open)]);
+    }
+    if (cuts.length === 0) return entry.toString('utf8');
+    return `${entry.toString('utf8', 0, cuts[0][0])}${entry.toString('utf8', cuts[0][1])}`;
+  }
+
+  readDebian(content: Buffer): void {
+    const record = JSON.parse(content.toString('utf8')) as OsvRecord;
+    if (record.withdrawn) return;
+    this.records += 1;
+    // The security tracker's record of a flaw, else the advisory that announced a fix, for a release the tracker left.
+    const tracker = /^DEBIAN-CVE-/.test(record.id ?? '');
+    if (!tracker && !/^D[SL]A-/.test(record.id ?? '')) return;
+    const cves = cvesOf(record);
+    for (const affected of record.affected ?? []) {
+      const wanted = this.releases.get(affected.package?.ecosystem ?? '');
+      if (!wanted || wanted.release.fixedOnly === tracker) continue;
+      // Debian judges that these have no effect on security.
+      if (affected.ecosystem_specific?.urgency === 'unimportant' && fixesOf(affected).length === 0) continue;
+      for (const cve of cves) this.keep(wanted, cve, affected);
+    }
+  }
+
+  private keep(wanted: { release: LinuxRelease; reserved: boolean; sources: Map<string, SourceEntry> }, cve: string, affected: OsvAffected): void {
+    const name = affected.package?.name;
+    if (!name) return;
+    this.onEntry?.(wanted.release.label, wanted.reserved, name, cve, affected);
+    let source = wanted.sources.get(name);
+    if (!source) wanted.sources.set(name, source = { kernel: false, images: new Set(), versions: new Set(), fixes: new FixesByFlaw() });
+    for (const { binary_name } of affected.ecosystem_specific?.binaries ?? []) {
+      const image = IMAGE.exec(binary_name ?? '');
+      if (!image) continue;
+      source.kernel = true;
+      if (this.kernels.has(`${image[1]}-${image[2]}`)) source.images.add(`${image[1]}-${image[2]}`);
+    }
+    for (const version of affected.versions ?? []) source.versions.add(version);
+    const fixes = fixesOf(affected);
+    for (const version of fixes) source.versions.add(version);
+    source.fixes.add(cve, wanted.reserved ? [] : fixes, wanted.reserved ? fixes : []);
+  }
+
+  async *results(): AsyncGenerator<PackageAdvisories> {
+    const share = new EventLoopShare();
+    for (const [release, sources] of this.held) {
+      for (const [source, entry] of sources) {
+        await share.rest();
+        const kernel = entry.kernel || source === 'linux';
+        // Ubuntu's kernels no server runs were skipped; Debian has one kernel, its packages name it.
+        if (KERNEL_SOURCE.test(source) && entry.kernel && entry.images.size === 0) continue;
+        yield { release, source, kernel, binaries: [...entry.images].sort(), versions: [...entry.versions].sort(), fixes: entry.fixes.list() };
+      }
+      sources.clear();
+    }
+  }
+}
+
+const REDHAT = /^Red Hat:(enterprise_linux|rhel_eus|rhel_eus_long_life|enterprise_linux_eus|rhel_aus|rhel_tus|rhel_e4s):(\d+)(?:\.\d+)?(?::|$)/;
+const DEBUG = /-debug(?:info|source)(?:-common)?$/;
+
+/** The advisories of Red Hat and AlmaLinux: they name the packages one by one, each with the version that holds the fix. */
+export class RpmAdvisoryCollector {
+  /** Release, package, version that holds the fix: the lists of flaws, one per advisory, shared by all its packages. */
+  private readonly held = new Map<string, Map<string, { fixed: Map<string, string[][]>; reserved: Map<string, string[][]> }>>();
+  private readonly byEcosystem = new Map<string, string>();
+  records = 0;
+
+  constructor(releases: readonly LinuxRelease[]) {
+    for (const release of releases) {
+      this.held.set(release.label, new Map());
+      this.byEcosystem.set(release.ecosystem, release.label);
+    }
+  }
+
+  read(content: Buffer): void {
+    const record = JSON.parse(content.toString('utf8')) as OsvRecord;
+    if (record.withdrawn) return;
+    const cves = cvesOf(record);
+    if (cves.length === 0) return;
+    this.records += 1;
+    for (const affected of record.affected ?? []) {
+      const ecosystem = affected.package?.ecosystem ?? '';
+      const name = affected.package?.name;
+      if (!name || DEBUG.test(name)) continue;
+      const redhat = REDHAT.exec(ecosystem);
+      const label = this.byEcosystem.get(redhat ? redhat[2] : ecosystem);
+      if (!label) continue;
+      const packages = this.held.get(label)!;
+      let entry = packages.get(name);
+      if (!entry) packages.set(name, entry = { fixed: new Map(), reserved: new Map() });
+      const list = redhat && redhat[1] !== 'enterprise_linux' ? entry.reserved : entry.fixed;
+      for (const version of fixesOf(affected)) {
+        const flaws = list.get(version);
+        // One advisory names a package once per variant and architecture.
+        if (!flaws) list.set(version, [cves]);
+        else if (flaws[flaws.length - 1] !== cves) flaws.push(cves);
+      }
+    }
+  }
+
+  async *results(): AsyncGenerator<PackageAdvisories> {
+    const share = new EventLoopShare();
+    for (const [release, packages] of this.held) {
+      const numbers = new Map<string[], number>();
+      const numberOf = (cves: string[]) => {
+        let number = numbers.get(cves);
+        if (number === undefined) numbers.set(cves, number = numbers.size);
+        return number;
+      };
+      const groups = new Map<string, string[]>();
+      for (const [name, entry] of packages) {
+        await share.rest();
+        const side = (list: Map<string, string[][]>) => Array.from(list, ([version, flaws]) => [version, flaws.map(numberOf).sort((a, b) => a - b)]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));
+        const key = JSON.stringify([side(entry.fixed), side(entry.reserved)]);
+        const names = groups.get(key);
+        if (names) names.push(name);
+        else groups.set(key, [name]);
+      }
+      for (const names of groups.values()) {
+        await share.rest();
+        names.sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+        const entry = packages.get(names[0])!;
+        const fixes = new FixesByFlaw();
+        for (const [version, lists] of entry.fixed) for (const cve of lists.flat()) fixes.add(cve, [version], []);
+        for (const [version, lists] of entry.reserved) for (const cve of lists.flat()) fixes.add(cve, [], [version]);
+        yield { release, source: names[0], kernel: names.includes('kernel-core') || /^kernel(?:-|$)/.test(names[0]), binaries: names, versions: [], fixes: fixes.list() };
+      }
+      packages.clear();
+    }
+  }
+}

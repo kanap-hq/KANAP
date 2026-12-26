@@ -1,0 +1,87 @@
+import * as assert from 'node:assert/strict';
+import { readPackageIndex } from '../package-index';
+import { debKernelKey, hasDebForm, isModular, linuxReleaseOf, minorStreamOf, rpmMajorOf } from '../linux-releases';
+import { debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+
+// What is kept of the published records: the releases asked for, their fixes, what Ubuntu Pro and Red
+// Hat's extended streams reserve, the kernels in use, and nothing of a withdrawn record.
+
+async function main() {
+  // ---- Ubuntu
+  const U = 'Ubuntu:24.04:LTS'; const PRO = 'Ubuntu:Pro:24.04:LTS';
+  const noble = await ubuntu(['Ubuntu 24.04'], ['6.8.0-generic'], [
+    ubuntuRecord('CVE-2026-0001', [
+      { name: 'openssl', ecosystem: 'Ubuntu:22.04:LTS', fixed: '3.0.2-0ubuntu1.9', versions: ['3.0.2-0ubuntu1'] },
+      { name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3'], binaries: ['openssl', 'libssl3t64'] },
+    ]),
+    ubuntuRecord('CVE-2026-0002', [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.4'] }]),
+    ubuntuRecord('CVE-2026-0003', [{ name: 'openssl', ecosystem: U, versions: ['3.0.13-0ubuntu3'] }]),
+    ubuntuRecord('CVE-2026-0004', [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }]),
+    ubuntuRecord('CVE-2026-0005', [{ name: 'openssl', ecosystem: U, fixed: '9' }], { withdrawn: '2026-01-01T00:00:00Z' }),
+    ubuntuRecord('CVE-2026-0006', [
+      { name: 'linux', ecosystem: U, fixed: '6.8.0-90.91', versions: ['6.8.0-31.31'], binaries: ['linux-image-6.8.0-90-generic', 'linux-image-6.8.0-90-lowlatency'] },
+      { name: 'linux-aws', ecosystem: U, fixed: '6.8.0-1044.46', binaries: ['linux-image-6.8.0-1044-aws'] },
+      { name: 'linux-riscv', ecosystem: U, fixed: '6.8.0-90.91.1', binaries: ['linux-image-6.8.0-90-generic'] },
+    ]),
+  ]);
+  const of = (source: string) => noble.find((row) => row.source === source);
+  assert.deepEqual(noble.map((row) => row.source).sort(), ['linux', 'openssl', 'tomcat9'], 'the kernels no server runs are left out, those of boards too');
+  assert.deepEqual(of('openssl')!.fixes, [
+    { fixed: ['3.0.13-0ubuntu3.5'], reserved: [], cves: ['CVE-2026-0001', 'CVE-2026-0002'] }, { fixed: [], reserved: [], cves: ['CVE-2026-0003'] },
+  ], 'one fix holds all its flaws; one without a fix says so');
+  assert.deepEqual(of('openssl')!.versions, ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.5'], 'the other release is not read');
+  assert.deepEqual(of('tomcat9')!.fixes, [{ fixed: [], reserved: ['9.0.70-2ubuntu0.1+esm1'], cves: ['CVE-2026-0004'] }]);
+  assert.deepEqual([of('linux')!.kernel, of('linux')!.binaries], [true, ['6.8.0-generic']]);
+
+  // ---- Debian: its tracker for the releases it follows, its advisories for the one it left
+  const records = [
+    record('DEBIAN-CVE-2026-0010', ['CVE-2026-0010'], [{ name: 'curl', ecosystem: 'Debian:12', fixed: '7.88.1-10+deb12u9' }, { name: 'curl', ecosystem: 'Debian:11' }]),
+    record('DEBIAN-CVE-2026-0011', ['CVE-2026-0011'], [{ name: 'curl', ecosystem: 'Debian:12', urgency: 'unimportant' }]),
+    record('DSA-5000-1', ['CVE-2026-0010'], [{ name: 'curl', ecosystem: 'Debian:12', fixed: '7.88.1-10+deb12u8' }, { name: 'curl', ecosystem: 'Debian:11', fixed: '7.74.0-1.3+deb11u14' }]),
+  ];
+  const curl = await debian(['Debian 11', 'Debian 12'], records);
+  assert.deepEqual(curl.map((row) => [row.release, row.fixes]), [
+    ['Debian 11', [{ fixed: ['7.74.0-1.3+deb11u14'], reserved: [], cves: ['CVE-2026-0010'] }]],
+    ['Debian 12', [{ fixed: ['7.88.1-10+deb12u9'], reserved: [], cves: ['CVE-2026-0010'] }]],
+  ]);
+
+  // ---- Red Hat and AlmaLinux
+  const el9 = await rpm(['Red Hat Enterprise Linux 9'], [
+    record('RHSA-2026:1', ['CVE-2026-0020', 'CVE-2026-0021'], [
+      { name: 'openssl', ecosystem: 'Red Hat:enterprise_linux:9::baseos', fixed: '1:3.0.7-28.el9_4' }, { name: 'openssl-libs', ecosystem: 'Red Hat:enterprise_linux:9::baseos', fixed: '1:3.0.7-28.el9_4' },
+      { name: 'openssl-debuginfo', ecosystem: 'Red Hat:enterprise_linux:9::baseos', fixed: '1:3.0.7-28.el9_4' }, { name: 'openssl', ecosystem: 'Red Hat:enterprise_linux:8::baseos', fixed: '1:1.1.1k-14.el8_10' },
+    ]),
+    record('RHSA-2026:2', ['CVE-2026-0021'], [{ name: 'openssl', ecosystem: 'Red Hat:rhel_eus:9.2::baseos', fixed: '1:3.0.7-18.el9_2' }, { name: 'openssl-libs', ecosystem: 'Red Hat:rhel_eus:9.2::baseos', fixed: '1:3.0.7-18.el9_2' }]),
+    record('RHEA-2026:3', [], [{ name: 'bash', ecosystem: 'Red Hat:enterprise_linux:9::baseos', fixed: '0:5.1.8-9.el9' }]),
+  ]);
+  assert.deepEqual(el9, [{
+    release: 'Red Hat Enterprise Linux 9', source: 'openssl', kernel: false, binaries: ['openssl', 'openssl-libs'], versions: [],
+    fixes: [{ fixed: ['1:3.0.7-28.el9_4'], reserved: [], cves: ['CVE-2026-0020'] }, { fixed: ['1:3.0.7-28.el9_4'], reserved: ['1:3.0.7-18.el9_2'], cves: ['CVE-2026-0021'] }],
+  }], 'the packages of the same fixes together, and what an extended stream alone has, apart');
+  assert.deepEqual((await rpm(['AlmaLinux 9'], [record('ALSA-2026:1', ['CVE-2026-0020'], [{ name: 'openssl', ecosystem: 'AlmaLinux:9', fixed: '1:3.0.7-28.el9_4' }])]))[0].fixes[0].fixed, ['1:3.0.7-28.el9_4']);
+
+  // ---- a list of packages
+  const list = 'Package: libldb2\nSource: samba (2:4.19.5+dfsg-4ubuntu9.4)\nVersion: 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4\n\nPackage: samba\nVersion: 2:4.19.5+dfsg-4ubuntu9.4+b1\n';
+  assert.deepEqual(await readPackageIndex((async function* () { yield Buffer.from(list); })()), [{
+    source: 'samba', versions: ['2:4.19.5+dfsg-4ubuntu9.4'], packages: ['libldb2', 'samba'], other: [['libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4', '2:4.19.5+dfsg-4ubuntu9.4']],
+  }]);
+  await assert.rejects(readPackageIndex((async function* () { yield Buffer.from('<html>'); })()), /empty/);
+
+  // ---- the releases read, and the marks of their versions
+  assert.deepEqual(['Ubuntu 24.04', 'Debian 12', 'Red Hat Enterprise Linux 9', 'AlmaLinux 10'].map((label) => linuxReleaseOf(label)?.source), ['ubuntu', 'debian', 'redhat', 'almalinux']);
+  for (const label of ['Ubuntu 23.10', 'Debian 10', 'Rocky Linux 9', 'CentOS 7', 'SUSE Linux Enterprise Server 15 SP5', '']) assert.equal(linuxReleaseOf(label), null, `${label} is not read`);
+  for (const [version, own] of [['3.0.13-0ubuntu3.4', true], ['1.2-3build1', true], ['9.0.70-2ubuntu0.1+esm1', true], ['16.4-1.pgdg24.04+1', false], ['1.26.2-1~noble', false], ['8.3.6-1+ubuntu24.04.1+deb.sury.org+1', false]] as const) {
+    assert.equal(hasDebForm(version, release('Ubuntu 24.04')), own, version);
+  }
+  for (const [version, own] of [['7.88.1-10+deb12u9', true], ['5.2.15-2+b7', true], ['16.4-1.pgdg120+1', false], ['1.26.2-1~bookworm', false], ['6.10.6-1~bpo12+1', false]] as const) {
+    assert.equal(hasDebForm(version, release('Debian 12')), own, version);
+  }
+  for (const [version, major] of [['3.0.7-28.el9_4', '9'], ['2.4.57-11.el9_4.1', '9'], ['1.16.1-2.el8_9.alma.1', '8'], ['1.20.1-1.module+el8.4.0+9822+20bf1249', '8'], ['1.24.0-1.el9.ngx', null], ['16.4-1PGDG.rhel9', null], ['8.2.0-1.el9.remi', null]] as const) {
+    assert.equal(rpmMajorOf(version), major, version);
+  }
+  assert.deepEqual([isModular('1-1.module_el8.5.0+1+a'), isModular('1-1.el8')], [true, false]);
+  assert.deepEqual([minorStreamOf('3.0.7-28.el9_4'), minorStreamOf('3.0.7-28.el9')], ['9_4', null]);
+  assert.deepEqual([debKernelKey('6.8.0-90-generic'), debKernelKey('5.14.0-427.el9.x86_64')], ['6.8.0-generic', null]);
+  console.log('advisory-collector.spec: OK');
+}
+void main().catch((error) => { console.error(error); process.exit(1); });
