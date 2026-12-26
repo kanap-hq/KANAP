@@ -1,6 +1,7 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { SCORE_SOURCE_SQL } from '../../../vulnerabilities/vulnerabilities.service';
 import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-counts';
+import { kadratisFeedShipped } from '../../../vulnerabilities/vendor-fixes';
 import { rowAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
 import { MATCH_BASES } from '../../../vulnerabilities/vulnerability-rules';
@@ -10,11 +11,13 @@ import {
   VULNERABILITY_ROW_JOINS,
   VULNERABILITY_ROW_STATES,
   VULNERABILITY_SEVERITIES,
-  VULNERABILITY_SOURCES,
   VULNERABILITY_UNMATCHED_BASES,
   vulnerabilityServersReachedByRowSql,
+  vulnerabilitySources,
 } from '../ai-vulnerabilities.query';
 
+/** A version that ships no key does not read the Kadratis feed: the assistant does not name it. */
+const KADRATIS = kadratisFeedShipped();
 const DIRECT_LINKS = 'Direct links only: servers that carry the technology and version themselves, not through a host or cluster.';
 const joins = [VULNERABILITY_ROW_JOINS];
 const asText = (condition: string) => `CASE WHEN ${condition} THEN 'true' ELSE 'false' END`;
@@ -101,7 +104,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'state',
       grid: 'state',
       type: 'set',
-      description: 'Review state of the CVE for this technology version: to_review, handled or not_affected. Without a state filter, the list and the aggregates keep to_review, as the vulnerabilities page does; all keeps every state.',
+      description: 'Review state of the CVE for this technology version: to_review, handled or not_affected. Without a state filter, the list and the aggregates keep to_review, as the vulnerabilities page does; all keeps every state. A handled row goes back to to_review by itself when a version number it did not concern becomes concerned after that decision (reopened_for in the detail names it; the note stays); not_affected never moves.',
       values: [...VULNERABILITY_ROW_STATES, ALL],
       discoverable: true,
       sortable: true,
@@ -140,8 +143,8 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'sources',
       grid: 'sources',
       type: 'set',
-      description: 'The feeds that matched the CVE to the technology: nvd, cve_org, kadratis (the fixes the vendors announce in their release notes, read by Kadratis). A row several feeds matched is kept by any of them. The detail gives the vendor\'s fix, its page and the passage quoted (vendor_fix); its next_fixed_version says that the version is older than the first fix above it, in a branch the vendor does not name: the row is to confirm.',
-      values: [...VULNERABILITY_SOURCES],
+      description: `The feeds that matched the CVE to the technology: nvd, cve_org${KADRATIS ? ', kadratis (the fixes the vendors announce in their release notes, read by Kadratis)' : ''}. A row several feeds matched is kept by any of them.${KADRATIS ? ' The detail gives the vendor\'s fix, its page and the passage quoted (vendor_fix); its next_fixed_version says that the version is older than the first fix above it, in a branch the vendor does not name: the row is to confirm.' : ''}`,
+      values: vulnerabilitySources(),
       discoverable: true,
       sortable: false,
       groupable: false,
@@ -170,7 +173,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'matching',
       grid: 'matching',
       type: 'set',
-      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version. Such a row stays as a trace when a person reviewed it (handled or not_affected), or when an email announced it before a source ruled it out (to_review). Without a matching filter, the ruled-out rows still to_review are left out of the list, the aggregates and every count, whatever the state filter; ask matching false, or match_basis ruled_out or no_longer_matches (with state all for the reviewed ones too), to list them. Each item says who decided (verdict_source: nvd, cve_org or kadratis; null when no source did, for example a version no longer in use), since when (verdict_at) and the version that source says fixes the CVE (fixed_version).',
+      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version. Such a row stays as a trace when a person reviewed it (handled or not_affected), or when an email announced it before a source ruled it out (to_review). Without a matching filter, the ruled-out rows still to_review are left out of the list, the aggregates and every count, whatever the state filter; ask matching false, or match_basis ruled_out or no_longer_matches (with state all for the reviewed ones too), to list them. Each item says who decided (verdict_source: ' + (KADRATIS ? 'nvd, cve_org or kadratis' : 'nvd or cve_org') + '; null when no source did, for example a version no longer in use), since when (verdict_at) and the version that source says fixes the CVE (fixed_version).',
       values: ['true', 'false'],
       discoverable: true,
       sortable: false,

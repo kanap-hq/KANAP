@@ -301,6 +301,20 @@ async function testList(harness: Harness, runner: QueryRunner, s: Seed) {
   assert.doesNotMatch(JSON.stringify(all.items.map((item: any) => ({ ...item, id: undefined }))), UUID_IN_TEXT, 'no id besides the item\'s own');
 }
 
+/** Without a key in the version, the Kadratis feed is no source: neither its values nor the texts name it. */
+function testSourcesOffered() {
+  const keys: string[] = require('../../vulnerabilities/kadratis-feed-keys').KADRATIS_FEED_KEYS;
+  const { vulnerabilitySources } = require('../query/ai-vulnerabilities.query');
+  const { vulnerabilitiesRegistry } = require('../query/registries/vulnerabilities.registry');
+  const shipped = keys.splice(0, keys.length);
+  try {
+    assert.deepEqual(vulnerabilitySources(), ['nvd', 'cve_org']);
+    if (shipped.length === 0) assert.doesNotMatch(JSON.stringify(vulnerabilitiesRegistry), /kadratis/i);
+    keys.push('spec');
+    assert.deepEqual(vulnerabilitySources(), ['nvd', 'cve_org', 'kadratis']);
+  } finally { keys.splice(0, keys.length, ...shipped); }
+}
+
 async function testFilters(harness: Harness, runner: QueryRunner, s: Seed) {
   const cases: Array<[Record<string, unknown>, string[]]> = [
     [{ severity: ['critical'] }, ['r1', 'r5']],
@@ -781,6 +795,7 @@ async function run() {
       const s = await seed(runner);
       await testFamilies();
       await testList(harness, runner, s);
+      testSourcesOffered();
       await testFilters(harness, runner, s);
       await testSorts(harness, runner, s);
       await testAggregatesAndFilterValues(harness, runner, s);

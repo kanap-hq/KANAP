@@ -20,7 +20,7 @@ import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
-import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
+import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
@@ -190,6 +190,8 @@ type Row = {
   detected_at: Date;
   state_changed_at: Date | null;
   state_changed_by_name: string | null;
+  /** The versions newly concerned that put the row back to review; null when a person chose its state. */
+  reopened_for: Array<string | null> | null;
   technology_name: string;
   technology_item_number: number;
   editor: string | null;
@@ -383,6 +385,7 @@ function presentRow(r: Row) {
     note: r.note,
     state_changed_at: r.state_changed_at,
     state_changed_by_name: r.state_changed_by_name,
+    reopened_for: r.reopened_for,
     detected_at: r.detected_at,
     alerts: r.alerts,
     match_sources: sortedSources(r.match_sources),
@@ -1010,7 +1013,7 @@ export class VulnerabilitiesService {
     LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id`;
 
   private readonly rowColumns = `tv.id, tv.technology_id, tv.technology_version_id, tv.cve_id, tv.state, tv.note, tv.match_basis, tv.matching,
-    tv.detected_at, tv.state_changed_at,
+    tv.detected_at, tv.state_changed_at, CASE WHEN ${reopenedRowSql('tv')} THEN ${numberNamesSql('tv.newly_concerned_versions')} END AS reopened_for,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
     t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
     v.cpe_version AS version_cpe, v.catalog_key AS version_catalog_key,
@@ -1222,6 +1225,7 @@ export class VulnerabilitiesService {
       note: r.note,
       state_changed_at: r.state_changed_at,
       state_changed_by_name: r.state_changed_by_name,
+      reopened_for: r.reopened_for,
       detected_at: r.detected_at,
       alerts: r.alerts,
       match_sources: sortedSources(r.match_sources),

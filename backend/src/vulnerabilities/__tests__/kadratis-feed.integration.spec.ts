@@ -33,11 +33,11 @@ const matcher = new VulnerabilityMatchService();
 const service = new VulnerabilitiesService(new TechnologyReachService(), matcher, { log: async () => undefined } as any);
 
 const entry = (cve: string, patch: Record<string, unknown> = {}) => ({
-  cve, product: 'grafana', fixed: ['12.4.18', '13.1.13', '13.2.9'], status: 'confirmed', method: 'release_notes', added_at: '2026-12-26T10:00:00Z',
+  cve, product: 'grafana', fixed: ['12.4.18', '13.1.13', '13.2.9'], status: 'confirmed', method: 'release_notes', added_at: '2026-12-25T10:00:00Z',
   source_url: 'https://github.com/grafana/grafana/releases/tag/v13.2.9', quote: `<b>Fix</b> ${cve}`, ...patch,
 });
 const file = (fixes: unknown[], patch: Record<string, unknown> = {}) =>
-  gzipSync(JSON.stringify({ format: 1, generated_at: '2026-12-26T10:00:00Z', fixes, recognition: [], ...patch }));
+  gzipSync(JSON.stringify({ format: 1, generated_at: '2026-12-25T10:00:00Z', fixes, recognition: [], ...patch }));
 const signature = (bytes: Buffer, by = current) => `${sign(null, bytes, by.privateKey).toString('base64')}\n`;
 
 /** A host that serves these bytes and this signature. */
@@ -76,10 +76,10 @@ async function testRefusals() {
     assert.deepEqual(await held(runner), [NEW, KNOWN]);
     assert.equal((await feed.collect(runtime(good))).status, 'not_modified', 'the same date is no error');
 
-    const later = { generated_at: '2026-12-27T10:00:00Z' };
+    const later = { generated_at: '2026-12-26T10:00:00Z' };
     const next = file([entry(GONE)], later);
     const refusals: Array<[string, KadratisRuntime, RegExp]> = [
-      ['older', runtime(file([entry(GONE)], { generated_at: '2026-12-26T09:59:59Z' })), /older than the one held/],
+      ['older', runtime(file([entry(GONE)], { generated_at: '2026-12-25T09:59:59Z' })), /older than the one held/],
       ['format 2', runtime(file([entry(GONE)], { ...later, format: 2 })), /Format 2/],
       ['malformed entry', runtime(file([entry(GONE), entry(KNOWN, { fixed: [] })], later)), /CVE-2098-10002 \(grafana\) is malformed \(fixed\)/],
       ['truncated', runtime(next.subarray(0, next.length - 20)), /truncated or corrupt/],
@@ -94,13 +94,13 @@ async function testRefusals() {
       assert.deepEqual(await held(runner), [NEW, KNOWN], `${label}: the data stays`);
       const row = await sourceRow(runner);
       assert.match(row.last_error, reason, `${label}: the reason is kept`);
-      assert.equal(row.cursor.generated_at, '2026-12-26T10:00:00Z', label);
+      assert.equal(row.cursor.generated_at, '2026-12-25T10:00:00Z', label);
     }
 
     // The backup key signs as well as the current one; what the file no longer lists goes.
     assert.equal((await feed.collect(runtime(next, signature(next, backup)))).status, 'updated');
     assert.deepEqual(await held(runner), [GONE]);
-    assert.deepEqual([(await sourceRow(runner)).last_error, (await sourceRow(runner)).cursor], [null, { generated_at: '2026-12-27T10:00:00Z', first_generated_at: '2026-12-26T10:00:00Z' }]);
+    assert.deepEqual([(await sourceRow(runner)).last_error, (await sourceRow(runner)).cursor], [null, { generated_at: '2026-12-26T10:00:00Z', first_generated_at: '2026-12-25T10:00:00Z' }]);
   });
 }
 
@@ -110,7 +110,7 @@ async function testSignatureMismatch() {
     const good = file([entry(NEW)]);
     await feed.collect(runtime(good));
     // The host still serves the previous signature: nothing to say the first time.
-    const next = file([entry(KNOWN)], { generated_at: '2026-12-27T10:00:00Z' });
+    const next = file([entry(KNOWN)], { generated_at: '2026-12-26T10:00:00Z' });
     assert.equal((await feed.collect(runtime(next, signature(good)))).status, 'refused');
     assert.deepEqual([(await sourceRow(runner)).last_error, await held(runner)], [null, [NEW]]);
     assert.equal((await feed.collect(runtime(next, signature(next, stranger)))).status, 'refused');
@@ -227,7 +227,7 @@ async function testMatching() {
     assert.equal((await vendorFixesByRow(runner.manager, typed.tenantId, KNOWN)).size, 0);
 
     // Withdrawn from the feed: NEW goes, KNOWN stays with the NVD. The other tenant is untouched.
-    await feed.collect(runtime(file([], { generated_at: '2026-12-27T10:00:00Z' })));
+    await feed.collect(runtime(file([], { generated_at: '2026-12-26T10:00:00Z' })));
     await match(s.tenantId);
     assert.deepEqual(await rowsOf(runner, s.tenantId), [[KNOWN, 'version_in_range', ['nvd'], 'nvd', null]]);
     await setTenant(runner, patched.tenantId);
@@ -252,7 +252,7 @@ async function testBranchWithoutFix() {
 
     // The next file leaves the 13.2 branch open.
     const open = { fixed: ['13.1.13'], uncertain_from: '13.2' };
-    await feed.collect(runtime(file([entry(NEW, open), entry(KNOWN, open), entry(GONE, open)], { generated_at: '2026-12-27T10:00:00Z' })));
+    await feed.collect(runtime(file([entry(NEW, open), entry(KNOWN, open), entry(GONE, open)], { generated_at: '2026-12-26T10:00:00Z' })));
     await match(s.tenantId);
     assert.deepEqual((await rowsOf(runner, s.tenantId)).sort((a: any, b: any) => a[1].localeCompare(b[1])), [
       [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'nvd', null],
@@ -292,8 +292,14 @@ const daysAgo = (days: number) => `${new Date(Date.now() - days * 86_400_000).to
 async function nextDay(runner: QueryRunner, tenantId: string) {
   await runner.query(
     `UPDATE technology_vulnerabilities SET detected_at = detected_at - interval '1 day', verdict_at = verdict_at - interval '1 day',
-            newly_concerned_at = newly_concerned_at - interval '1 day', updated_at = updated_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
-  await runner.query(`UPDATE technologies SET created_at = created_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+            newly_concerned_at = newly_concerned_at - interval '1 day', reopened_at = reopened_at - interval '1 day', state_changed_at = state_changed_at - interval '1 day',
+            updated_at = updated_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+  for (const table of ['technologies', 'asset_technologies', 'audit_log']) {
+    await runner.query(`UPDATE ${table} SET created_at = created_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+  }
+  await runner.query(
+    `UPDATE vulnerability_feed_sources SET cursor = cursor || jsonb_build_object('completed_run_at', (cursor->>'completed_run_at')::timestamptz - interval '1 day')
+      WHERE source = 'nvd' AND cursor ? 'completed_run_at'`);
 }
 
 /** One run of the feed for a tenant: the file, the matching, the claim. Its e-mails as `CVE: versions`, one per line. */
@@ -302,7 +308,10 @@ async function run(runner: QueryRunner, tenantId: string, bytes: Buffer | null):
   await nextDay(runner, tenantId);
   if (bytes) assert.equal((await feedOn(runner).collect(runtime(bytes))).error, undefined);
   const { rated } = await matcher.matchTenant(runner.manager, tenantId);
-  const digests = await NOTIFIER.claim(runner.manager, tenantId, await now(runner), (rated ?? []).map((cveId) => ({ cveId, before: null })));
+  const digests = await NOTIFIER.claim(runner.manager, tenantId, await now(runner), rated ?? []);
+  await runner.query(
+    `INSERT INTO vulnerability_feed_sources AS s (source, cursor) VALUES ('nvd', jsonb_build_object('completed_run_at', now()))
+     ON CONFLICT (source) DO UPDATE SET cursor = s.cursor || EXCLUDED.cursor`);
   return digests.flatMap((digest) => [
     ...digest.items.map((item) => `${item.cveId}: ${item.versions.join(', ')}`),
     ...(digest.ruledOut ?? []).map((item) => `${item.cveId} ruled out`),
@@ -407,13 +416,13 @@ async function testDaysOfAnEntry() {
     await nvd(runner, GONE);
     const s = await seed(runner, 'mail-days', '13.2.1');
     await matcher.matchTenant(runner.manager, s.tenantId);
-    for (const id of old) await described(runner, id, 'critical', false, 200);
+    for (const id of old) await described(runner, id, 'critical', false, id === old[2] ? 200 : 170);
     await run(runner, s.tenantId, file([], { generated_at: daysAgo(60) }));
     // The product enters the feed with its past: only its recent CVE is told.
     await described(runner, NEW);
     const base = [added(old[0], daysAgo(40)), added(old[1], SECOND)];
     assert.deepEqual(await run(runner, s.tenantId, file([added(old[2], daysAgo(50)), ...base], { generated_at: SECOND })), [`${old[1]}: 13.2.1`],
-      'an entry of the last 30 days, on a CVE 200 days old; not the entry of 40 days');
+      'an entry of the last 30 days, on a CVE 170 days old; not the entry of 40 days');
     await runner.query(`DELETE FROM vulnerability_vendor_fixes`);
     assert.deepEqual(await run(runner, s.tenantId, file([added(old[3], THIRD), added(NEW, THIRD)], { generated_at: THIRD })), [`${NEW}: 13.2.1`]);
     // Kept by the NVD too: its publication counts.
@@ -502,6 +511,268 @@ async function testEarlierEmails() {
   });
 }
 
+/** CVE.org describes a CVE; with `product`, it names the versions of that product before 13.2.9. */
+async function org(runner: QueryRunner, id: string, days: number, product: string | null = null) {
+  await runner.query(
+    `INSERT INTO vulnerability_cve_records (cve_id, state, assigner, severity, cvss_score, published_at, updated_at)
+     VALUES ($1, 'published', 'spec', 'critical', 9.8, now() - make_interval(days => $2::int), now())`, [id, days]);
+  if (product) {
+    await runner.query(
+      `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products, cpes)
+       VALUES ($1, 'cna', 'Spec', 'Vendorfix', 'spec', 'vendorfix', 'unaffected', $3::jsonb, ARRAY[$2], ARRAY['cpe:2.3:' || $2 || ':*:*:*:*:*:*:*:*'])`,
+      [id, product, JSON.stringify([{ version: '13.0.0', status: 'affected', versionType: 'semver', lessThan: '13.2.9', lessThanOrEqual: null, changes: [] }])]);
+  }
+}
+const setting = (runner: QueryRunner, tenantId: string, value: Record<string, unknown>) => runner.query(
+  `UPDATE tenants SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{it_ops}', jsonb_build_object('vulnerabilities', $2::jsonb)) WHERE id = $1`, [tenantId, JSON.stringify(value)]);
+
+/** Publication: 180 days for the feed's own rows, whenever CVE.org is read; an exploited CVE at any age. */
+async function testOldCve() {
+  await inRolledBackTransaction(async (runner) => {
+    const [LATE, KEV, HALF, PAST] = [31, 32, 33, 34].map((n) => `CVE-2098-100${n}`);
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-old', '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    // One older entry of the product: it is not new to the feed.
+    await run(runner, s.tenantId, file([added(GONE, daysAgo(40))], { generated_at: FIRST }));
+    const second = file([added(GONE, daysAgo(40)), ...[LATE, KEV, HALF, PAST].map((id) => added(id, SECOND))], { generated_at: SECOND });
+    // CVE.org could not be read on that pass; it describes them on the next one.
+    assert.deepEqual(await run(runner, s.tenantId, second), [], 'nobody describes them yet');
+    await org(runner, LATE, 2500);
+    await org(runner, KEV, 2500);
+    await runner.query(`UPDATE vulnerability_cves SET cisa_kev = true WHERE cve_id = $1`, [KEV]);
+    await org(runner, HALF, 170);
+    await org(runner, PAST, 190);
+    assert.deepEqual((await run(runner, s.tenantId, second)).sort(), [`${KEV}: 13.2.1`, `${HALF}: 13.2.1`]);
+    assert.deepEqual(await run(runner, s.tenantId, second), []);
+  });
+}
+
+/** The feed joins the only row CVE.org had on a product: that row still proves the product known. */
+async function testFeedJoinsAReference() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'mail-reference', '13.2.1');
+    await org(runner, KNOWN, 400, PRODUCT);
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    assert.deepEqual((await rowsOf(runner, s.tenantId)).map((row: any) => row[2]), [['cve_org']]);
+    // The same run brings the entry on that row and a true critical of CVE.org.
+    await org(runner, NEW, 2, PRODUCT);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(KNOWN, SECOND)], { generated_at: SECOND })), [`${NEW}: 13.2.1`]);
+    assert.deepEqual((await rowsOf(runner, s.tenantId)).map((row: any) => row[2]), [['cve_org'], ['cve_org', 'kadratis']]);
+  });
+}
+
+/** "To confirm" is off: the row waits in silence, and goes the day it is sure. */
+async function testConfirmedLater() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'mail-confirmed', '13.0.4');
+    await setting(runner, s.tenantId, { mail_to_confirm: false });
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await described(runner, NEW);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND)], { generated_at: SECOND })), [], 'to confirm: silent');
+    const sure = file([added(NEW, SECOND, { fixed: ['13.0.9'] })], { generated_at: THIRD });
+    assert.deepEqual(await run(runner, s.tenantId, sure), [`${NEW}: 13.0.4`]);
+    assert.deepEqual(await run(runner, s.tenantId, sure), []);
+  });
+}
+
+/** Said to be ruled out, then back on the same number: announced again; and ruled out again, said again. */
+async function testBackAfterRuledOut() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-back', '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    await run(runner, s.tenantId, null);
+    const end = (value: string) => runner.query(`UPDATE vulnerability_cve_matches SET version_end = $2, end_including = false WHERE cve_id = $1`, [NEW, value]);
+    await nvd(runner, NEW, '13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${NEW}: 13.2.1`]);
+    await end('13.2.1');
+    await nvd(runner, KNOWN);
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${KNOWN}: 13.2.1`, `${NEW} ruled out`]);
+    await end('13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${NEW}: 13.2.1`]);
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+    await end('13.2.1');
+    await nvd(runner, 'CVE-2098-10041');
+    assert.deepEqual(await run(runner, s.tenantId, null), ['CVE-2098-10041: 13.2.1', `${NEW} ruled out`]);
+    // Published long ago meanwhile: the person was told it was over, so its return is news.
+    await runner.query(`UPDATE vulnerability_cves SET published_at = now() - interval '90 days' WHERE cve_id = $1`, [NEW]);
+    await end('13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${NEW}: 13.2.1`]);
+  });
+}
+
+/** The first view of a technology is silent, also when its server came while nothing read the feeds. */
+async function testFirstView() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'mail-view', '13.2.1');
+    await described(runner, NEW);
+    await described(runner, KNOWN);
+    await runner.query(`UPDATE technologies SET created_at = now() - interval '400 days' WHERE id = $1`, [s.tech]);
+    await runner.query(`DELETE FROM asset_technologies WHERE tenant_id = $1`, [s.tenantId]);
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await run(runner, s.tenantId, file([], { generated_at: SECOND }));
+    // A technology a year old, a server attached since the last run.
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV new'), s.tech, s.v);
+    const seen = file([added(NEW, THIRD)], { generated_at: THIRD });
+    assert.deepEqual(await run(runner, s.tenantId, seen), [], 'first view');
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, THIRD), added(KNOWN, FOURTH)], { generated_at: FOURTH })), [`${KNOWN}: 13.2.1`], 'then its news');
+  });
+}
+
+/** Told with the version's label, then the number is typed: the same server. A second server, on a number of its own, is news. */
+async function testNumberTypedLater() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'mail-typed', '13.2');
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await described(runner, NEW);
+    let withEntry = file([added(NEW, SECOND)], { generated_at: SECOND });
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [`${NEW}: 13.2`]);
+    await setNumber(runner, s.tenantId, '13.2.1');
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [], 'the same server');
+    // Withdrawn, then back: the row returns, its server was told.
+    await run(runner, s.tenantId, file([], { generated_at: THIRD }));
+    withEntry = file([added(NEW, SECOND)], { generated_at: FOURTH });
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [], 'the same server, back');
+    await setNumber(runner, s.tenantId, '13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [], 'patched');
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV second'), s.tech, s.v);
+    await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.3' WHERE tenant_id = $1 AND installed_version IS NULL`, [s.tenantId]);
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [`${NEW}: 13.2.3`]);
+  });
+}
+
+/** Handled on the numbers of that day: a server that arrives on another one puts the row back to review, with or without the feed. */
+async function testHandledComesBack() {
+  for (const withFeed of [true, false]) {
+    await inRolledBackTransaction(async (runner) => {
+      const s = await seed(runner, `mail-handled-${withFeed}`, '13.2');
+      await setNumber(runner, s.tenantId, '13.2.1');
+      await nvd(runner, GONE);
+      await matcher.matchTenant(runner.manager, s.tenantId);
+      await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+      await described(runner, NEW, 'critical', false, 100);
+      const withEntry = file([added(NEW, SECOND)], { generated_at: SECOND });
+      if (!withFeed) {
+        await runner.query(
+          `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, version_end, end_including, vulnerable) VALUES ($1, $2, 'cpe:2.3:' || $2 || ':*:*:*:*:*:*:*:*', '13.2.9', false, true)`, [NEW, PRODUCT]);
+      }
+      await run(runner, s.tenantId, withFeed ? withEntry : null);
+      const row = async () => (await runner.query(
+        `SELECT id, state, note, matching FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id = $2 AND technology_version_id = $3`, [s.tenantId, NEW, s.v]))[0];
+      const decide = (state: string) => runner.query(
+        `UPDATE technology_vulnerabilities SET state = $3, note = 'Patched', state_changed_at = now() WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW, state]);
+      const history = async () => (await runner.query(
+        `SELECT before_json->>'state' AS before, after_json->>'state' AS after, after_json->'newly_concerned_versions' AS versions, source, user_id FROM audit_log
+          WHERE tenant_id = $1 AND table_name = 'technology_vulnerabilities' AND record_id = $2`, [s.tenantId, (await row()).id]));
+      const arrives = async (name: string, number: string) => {
+        await installed(runner, s.tenantId, await asset(runner, s.tenantId, name), s.tech, s.v);
+        await runner.query(`UPDATE asset_technologies SET installed_version = $2 WHERE tenant_id = $1 AND installed_version IS NULL`, [s.tenantId, number]);
+      };
+      // The person patches the server and says so; the row goes.
+      await decide('handled');
+      await setNumber(runner, s.tenantId, '13.2.9');
+      assert.deepEqual(await run(runner, s.tenantId, null), []);
+      assert.deepEqual([(await row()).state, (await row()).matching], ['handled', false]);
+      // Another run, another reason to match: nothing newly concerned.
+      assert.deepEqual(await run(runner, s.tenantId, null), []);
+      assert.equal((await row()).state, 'handled');
+      assert.deepEqual(await history(), []);
+      // A server arrives on 13.2.3.
+      await arrives('SRV late', '13.2.3');
+      const mails = (await run(runner, s.tenantId, null)).filter((line) => line.startsWith(NEW));
+      assert.deepEqual(mails, [`${NEW}: 13.2.3`], 'told once, whatever its age');
+      assert.deepEqual([(await row()).state, (await row()).note], ['to_review', 'Patched']);
+      const opts = { manager: runner.manager, tenantId: s.tenantId };
+      const reason = async () => ((await service.detail(NEW, opts, {})) as any).technologies[0].versions[0].reopened_for;
+      assert.deepEqual(await reason(), ['13.2.3'], 'the screen says why');
+      assert.deepEqual(await history(), [{ before: 'handled', after: 'to_review', versions: ['13.2.3'], source: 'system', user_id: null }]);
+      assert.deepEqual(await run(runner, s.tenantId, null), []);
+      await decide('to_review');
+      assert.equal(await reason(), null, 'a person has decided since');
+      // Handled again: the same servers, a number that changes and a number typed change nothing.
+      await decide('handled');
+      await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.4' WHERE tenant_id = $1 AND installed_version = '13.2.3'`, [s.tenantId]);
+      assert.deepEqual(await run(runner, s.tenantId, null), []);
+      assert.equal((await row()).state, 'handled', 'the same server, still concerned');
+      // A server that was on another version of the technology moves to this one: the link is old, the number new.
+      const other = await version(runner, s.tenantId, s.tech, '12.0');
+      const moving = await asset(runner, s.tenantId, 'SRV moving');
+      await installed(runner, s.tenantId, moving, s.tech, other);
+      await run(runner, s.tenantId, null);
+      await decide('handled');
+      // One more server on a number the decision covered.
+      await arrives('SRV same', '13.2.4');
+      await run(runner, s.tenantId, null);
+      assert.equal((await row()).state, 'handled');
+      await runner.query(`UPDATE asset_technologies SET technology_version_id = $3, installed_version = '13.2.5' WHERE tenant_id = $1 AND asset_id = $2`, [s.tenantId, moving, s.v]);
+      assert.deepEqual((await run(runner, s.tenantId, null)).filter((line) => line.startsWith(NEW)), [`${NEW}: 13.2.5`]);
+      assert.deepEqual([(await row()).state, (await history()).length], ['to_review', 2]);
+      // Two servers on one number, one of them changes: still to review, still told.
+      await arrives('SRV twin', '13.2.5');
+      assert.deepEqual((await run(runner, s.tenantId, null)).filter((line) => line.startsWith(NEW)), []);
+      await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.6' WHERE tenant_id = $1 AND asset_id = $2`, [s.tenantId, moving]);
+      assert.deepEqual((await run(runner, s.tenantId, null)).filter((line) => line.startsWith(NEW)), []);
+      // "Not affected" never moves.
+      await decide('not_affected');
+      await arrives('SRV last', '13.2.2');
+      assert.deepEqual((await run(runner, s.tenantId, null)).filter((line) => line.startsWith(NEW)), []);
+      assert.equal((await row()).state, 'not_affected');
+      assert.equal((await history()).length, 2);
+    });
+  }
+}
+
+/** Handled while no number was known: a server that arrives with one is new, a number typed on a server already there is not. */
+async function testHandledWithoutNumbers() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, NEW, '13.2.9');
+    const s = await seed(runner, 'mail-unnumbered', '13.2');
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV other'), s.tech, s.v);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    await run(runner, s.tenantId, null);
+    await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', state_changed_at = now() WHERE tenant_id = $1`, [s.tenantId]);
+    const state = async () => (await runner.query(`SELECT state FROM technology_vulnerabilities WHERE tenant_id = $1`, [s.tenantId]))[0].state;
+    await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.1' WHERE id = (SELECT id FROM asset_technologies WHERE tenant_id = $1 LIMIT 1)`, [s.tenantId]);
+    assert.deepEqual([await run(runner, s.tenantId, null), await state()], [[], 'handled']);
+    const late = await asset(runner, s.tenantId, 'SRV late');
+    await installed(runner, s.tenantId, late, s.tech, s.v);
+    await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.2' WHERE tenant_id = $1 AND asset_id = $2`, [s.tenantId, late]);
+    assert.deepEqual([await run(runner, s.tenantId, null), await state()], [[`${NEW}: 13.2.2`], 'to_review']);
+  });
+}
+
+/** A row handled before the numbers were kept does not come back by the update itself. */
+async function testHandledBeforeTheUpdate() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, NEW, '13.2.9');
+    const s = await seed(runner, 'mail-legacy', '13.2');
+    await setNumber(runner, s.tenantId, '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', state_changed_at = now() - interval '9 days', concerned_versions = NULL, newly_concerned_at = '-infinity' WHERE tenant_id = $1`, [s.tenantId]);
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+    const [row] = await runner.query(`SELECT state, concerned_versions FROM technology_vulnerabilities WHERE tenant_id = $1`, [s.tenantId]);
+    assert.deepEqual(row, { state: 'handled', concerned_versions: ['13.2.1'] });
+  });
+}
+
+/** Two readers at once: the slower one fails after the other succeeded, and leaves no alarm. */
+async function testTwoReaders() {
+  await inRolledBackTransaction(async (runner) => {
+    const good = file([entry(NEW)]);
+    const slow = runtime(good);
+    const failing = { ...slow, fetch: (async () => {
+      assert.equal((await feedOn(runner).collect(runtime(good))).status, 'updated');
+      throw new Error('socket hang up');
+    }) as unknown as typeof fetch };
+    assert.match((await feedOn(runner).collect(failing)).error ?? '', /socket hang up/);
+    assert.equal((await sourceRow(runner)).last_error, null);
+    // Alone and later, a failure is said.
+    await feedOn(runner).collect({ ...slow, fetch: (async () => { throw new Error('socket hang up'); }) as unknown as typeof fetch });
+    assert.match((await sourceRow(runner)).last_error, /socket hang up/);
+  });
+}
+
 const specs: Array<[string, () => Promise<void>]> = [
   ['a refused file changes nothing and says why', testRefusals],
   ['a signature that does not match yet', testSignatureMismatch],
@@ -516,5 +787,15 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['the settings hold for the feed', testSettingsOnTheFeed],
   ['a message owed, on another number', testOwedOnAnotherNumber],
   ['the e-mails from before the update', testEarlierEmails],
+  ['an old CVE', testOldCve],
+  ['the feed joins a reference row', testFeedJoinsAReference],
+  ['confirmed later', testConfirmedLater],
+  ['back after being ruled out', testBackAfterRuledOut],
+  ['the first view of a technology', testFirstView],
+  ['a number typed later', testNumberTypedLater],
+  ['handled comes back', testHandledComesBack],
+  ['handled without numbers', testHandledWithoutNumbers],
+  ['handled before the update', testHandledBeforeTheUpdate],
+  ['two readers at once', testTwoReaders],
 ];
 void runSpecs('kadratis feed', specs);

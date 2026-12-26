@@ -244,7 +244,7 @@ export class NvdFeedService implements OnModuleInit {
   private readonly logger = new Logger(NvdFeedService.name);
   private lastRequestAt = 0;
   /** The CVE of the current run whose severity rose (`store`) and the severity each had before it, for the notifications. */
-  private raisedCves = new Map<string, string | null>();
+  private raisedCves = new Map<string, RaisedCve>();
   /** The collections on demand of this process, one after the other. */
   private onDemand: Promise<void> = Promise.resolve();
   /** `collectNew` calls not finished yet, their rematch included (the specs wait for them). */
@@ -366,7 +366,7 @@ export class NvdFeedService implements OnModuleInit {
    * other scheduled notifications (a frozen workspace is matched, not mailed), and none while the
    * application address is not configured (the emails link to it).
    */
-  private async notifiedTenantIds(): Promise<Set<string>> {
+  protected async notifiedTenantIds(): Promise<Set<string>> {
     // Email off (no SMTP): nothing is claimed, so nothing is lost for a later announcement either.
     if (!Features.EMAIL_ENABLED || resolveConfiguredAppBaseUrl(null) === null) return new Set();
     const rows: Array<{ id: string }> = await this.dataSource.query(
@@ -387,9 +387,11 @@ export class NvdFeedService implements OnModuleInit {
   }
 
   private async runOnce(runtime: FeedRuntime): Promise<FeedSummary> {
-    await this.markNvdAttempt();
-    // The rows detected from now on, whatever writes them, are this run's news (notifications).
+    const unfinished = await this.markNvdAttempt();
+    // The rows detected from now on, whatever writes them, are this run's news (notifications), with
+    // those of a run that stopped before its e-mails: a CVE told already is not told again.
     const [{ started }]: Array<{ started: Date }> = await this.dataSource.query(`SELECT clock_timestamp() AS started`);
+    const since = unfinished ?? started;
     const summary = await this.collect(runtime);
     // Turned off during the collection: nothing more is read, matched or announced. The attempt
     // stays recorded without an outcome; the next run starts again where the products stopped.
@@ -422,7 +424,7 @@ export class NvdFeedService implements OnModuleInit {
         summary.tenants_matched += 1;
         summary.rows_added += result.added;
         summary.rows_removed += result.removed;
-        for (const cveId of result.rated ?? []) if (!this.raisedCves.has(cveId)) this.raisedCves.set(cveId, null);
+        this.keepRaised(result.rated ?? []);
         matched.push(tenantId);
       } catch (error: any) {
         summary.errors.push(`Matching of tenant ${tenantId}: ${error?.message ?? error}`);
@@ -432,18 +434,21 @@ export class NvdFeedService implements OnModuleInit {
     // downloaded, before the mails read them. A new medium CVE already exploited is announced
     // at this run, not left to the signals task.
     await this.applyKnownSignals();
-    const raised = Array.from(this.raisedCves, ([cveId, before]) => ({ cveId, before }));
+    const raised = Array.from(this.raisedCves.values());
+    let unsent = false;
     for (const tenantId of matched) {
       if (!notified.has(tenantId)) continue;
       try {
         // Claimed once the matching has committed, in its own transaction; sent without awaiting.
-        // What is not claimed now is never announced later (vulnerability-notifications.service.ts).
-        const digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, started, raised));
+        // A claim that fails, or a run that stops before it, is taken up by the next run (`unfinished_since`).
+        const digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised));
         void this.notifier.send(tenantId, digests);
       } catch (error: any) {
+        unsent = true;
         summary.errors.push(`Notifications of tenant ${tenantId}: ${error?.message ?? error}`);
       }
     }
+    await this.markRunCompleted(started, unsent);
     // Before the throw below: a pass where every product failed still records that it failed.
     await this.markNvdOutcome(summary);
     if (summary.errors.length > 0) this.logger.warn(`[${NVD_FEED_TASK_NAME}] ${summary.errors.length} failure(s): ${summary.errors.join(' | ')}`);
@@ -455,18 +460,46 @@ export class NvdFeedService implements OnModuleInit {
 
   /**
    * The age of the NVD pass (`vulnerability_feed_sources`, `source = 'nvd'`). A failed write is
-   * logged and does not stop the pass. The cursor of another source is left alone.
+   * logged and does not stop the pass. The cursor of another source is left alone. Its own says how the
+   * runs went: `completed_run_at`, when the last one that ended began; `unfinished_since`, when the first
+   * one began that has not sent its e-mails yet, answered here (forgotten after a week).
    */
-  private async markNvdAttempt(): Promise<void> {
+  private async markNvdAttempt(): Promise<Date | null> {
+    try {
+      const [row]: Array<{ since: Date | null }> = await this.dataSource.query(
+        `WITH held AS (
+           SELECT (cursor->>'unfinished_since')::timestamptz AS since FROM vulnerability_feed_sources
+            WHERE source = $1 AND (cursor->>'unfinished_since')::timestamptz >= now() - interval '7 days'
+         ), marked AS (
+           INSERT INTO vulnerability_feed_sources AS s (source, last_attempt_at, cursor) VALUES ($1, now(), jsonb_build_object('unfinished_since', clock_timestamp()))
+           ON CONFLICT (source) DO UPDATE SET last_attempt_at = now(),
+             cursor = CASE WHEN EXISTS (SELECT 1 FROM held) THEN s.cursor ELSE s.cursor || EXCLUDED.cursor END
+         )
+         SELECT (SELECT since FROM held) AS since`,
+        [NVD_SOURCE],
+      );
+      return row?.since ?? null;
+    } catch (error) {
+      this.warnProgress(error);
+      return null;
+    }
+  }
+
+  private async markRunCompleted(started: Date, unsent: boolean): Promise<void> {
     try {
       await this.dataSource.query(
-        `INSERT INTO vulnerability_feed_sources (source, last_attempt_at) VALUES ($1, now())
-         ON CONFLICT (source) DO UPDATE SET last_attempt_at = now()`,
-        [NVD_SOURCE],
+        `UPDATE vulnerability_feed_sources SET cursor = (CASE WHEN $3 THEN cursor ELSE cursor - 'unfinished_since' END) || jsonb_build_object('completed_run_at', $2::timestamptz)
+          WHERE source = $1`,
+        [NVD_SOURCE, started, unsent],
       );
     } catch (error) {
       this.warnProgress(error);
     }
+  }
+
+  /** The severity a CVE had before the run: the first one seen counts. */
+  private keepRaised(raised: RaisedCve[]): void {
+    for (const cve of raised) if (!this.raisedCves.has(cve.cveId)) this.raisedCves.set(cve.cveId, cve);
   }
 
   /** Success clears the error and keeps the attempt time. A product failure keeps the previous success. */
@@ -1004,7 +1037,7 @@ export class NvdFeedService implements OnModuleInit {
       const parsed = items.map((item) => parseNvdCve(item?.cve)).filter((c): c is ParsedCve => !!c);
       if (parsed.length > 0) {
         const raised = await this.dataSource.transaction((mg) => this.store(mg, parsed));
-        for (const { cveId, before } of raised) if (!this.raisedCves.has(cveId)) this.raisedCves.set(cveId, before);
+        this.keepRaised(raised);
         summary.cves += parsed.length;
       }
       const total = Number(page?.totalResults ?? 0);
