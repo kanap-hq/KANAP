@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../../admin/scheduled-tasks/scheduled-tasks.service';
 import { AuditService } from '../../audit/audit.service';
 import { withTenant } from '../../common/tenant-runner';
+import { workspaceLanguage } from '../../common/workspace-language';
 import { feedSwitchNow } from '../../installation/feeds-installation-settings';
 import { InstallationSettingsService } from '../../installation/installation-settings.service';
 import {
@@ -15,7 +16,6 @@ import {
   completeTypedVersion,
   keepConsistent,
 } from './catalog-releases';
-import { TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../../analytics/recommended-dimensions.seed';
 import { TechnologyCpeEvents } from '../technology-cpe-events';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
 import { TechnologyCatalogService, type CatalogLanguage, type CatalogProduct } from './technology-catalog.service';
@@ -639,7 +639,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
    *   file. A state without `cve_names_written` withdraws nothing. An empty name list does
    *   withdraw. The column is rewritten only when a name is added or removed;
    * - an empty description the catalog never filled receives the catalog's short description, in
-   *   the tenant's language (`tenantLanguage`), and `description_language` records that language.
+   *   the tenant's language (`workspaceLanguage`), and `description_language` records that language.
    *   One the catalog wrote (`catalog_state.description`) and the tenant left unchanged (the same
    *   characters: `description IS NOT DISTINCT FROM` the remembered text) follows the catalog's
    *   description in `description_language` when that text changes. The state and the audit record
@@ -680,7 +680,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
          FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[])`,
       [tenantId, technologies.map((t) => t.id)],
     );
-    const language = await this.tenantLanguage(mg, tenantId);
+    const language = await workspaceLanguage(mg, tenantId);
     // All technologies at once; when that fails, one at a time, each under its own savepoint: a
     // product whose values the database refuses holds back its own technologies only.
     await mg.query(`SAVEPOINT technology_catalog_sync`);
@@ -703,27 +703,6 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
       }
     }
     return result;
-  }
-
-  /**
-   * The language of the descriptions the sync fills: the tenant's (`tenants.metadata.language`,
-   * set at its creation) when it has one; otherwise the language most of its enabled users chose
-   * (`users.locale`, the one the adoption reads), the first in en, fr, de, es order on a tie;
-   * otherwise English.
-   */
-  private async tenantLanguage(mg: EntityManager, tenantId: string): Promise<CatalogLanguage> {
-    const [tenant]: Array<{ metadata: unknown }> = await mg.query(`SELECT metadata FROM tenants WHERE id = $1`, [tenantId]);
-    const metadata = tenant?.metadata && typeof tenant.metadata === 'object' ? (tenant.metadata as Record<string, unknown>) : {};
-    if (metadata[TENANT_LANGUAGE_METADATA_KEY]) return tenantSeedLanguage(metadata);
-    const rows: Array<{ locale: string; n: number }> = await mg.query(
-      `SELECT lower(split_part(locale, '-', 1)) AS locale, count(*)::int AS n FROM users
-        WHERE tenant_id = $1 AND status = 'enabled' AND lower(split_part(locale, '-', 1)) IN ('en', 'fr', 'de', 'es')
-        GROUP BY 1`,
-      [tenantId],
-    );
-    const order: CatalogLanguage[] = ['en', 'fr', 'de', 'es'];
-    const best = rows.sort((a, b) => b.n - a.n || order.indexOf(a.locale as CatalogLanguage) - order.indexOf(b.locale as CatalogLanguage))[0];
-    return (best?.locale as CatalogLanguage) ?? 'en';
   }
 
   /** The sync of `technologies` (see `syncTenant`), in one pass. */
