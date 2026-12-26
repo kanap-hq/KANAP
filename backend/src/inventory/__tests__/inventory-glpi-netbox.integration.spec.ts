@@ -1,3 +1,4 @@
+// @database-spec
 import * as assert from 'node:assert/strict';
 import { normalizeNetboxVirtualMachine } from '../../netbox/netbox-mapper';
 import { NetboxApiError } from '../../netbox/netbox.types';
