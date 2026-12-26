@@ -1347,24 +1347,17 @@
       }
     },
     "netbox": {
-      "title": "Synchronisation Netbox",
       "notConfigured": "Netbox n'est pas encore connecté.",
       "disabledHint": "Activez l'intégration dans les paramètres pour lancer une synchronisation.",
       "runningHint": "Une synchronisation est en cours.",
       "reviewPending_one": "{{count}} objet attend encore d'être vérifié. La synchronisation automatique est suspendue tant qu'il ne l'est pas.",
       "reviewPending_other": "{{count}} objets attendent encore d'être vérifiés. La synchronisation automatique est suspendue tant qu'ils ne le sont pas.",
       "tabs": {
-        "records": "Objets",
         "mappings": "Correspondances"
       },
       "actions": {
         "syncNow": "Synchroniser maintenant",
-        "nextBatch": "Vérifier le lot suivant",
         "openSettings": "Ouvrir les paramètres de l'intégration",
-        "linkTo": "Lier à…",
-        "createAsset": "Créer un actif",
-        "ignore": "Ignorer",
-        "stopIgnoring": "Ne plus ignorer",
         "retire": "Passer l'actif en retiré"
       },
       "strip": {
@@ -1393,36 +1386,21 @@
         "success": "Réussie",
         "failure": "Échouée"
       },
-      "states": {
-        "ambiguous": "À décider",
-        "missing": "Absents de Netbox",
-        "error": "Erreurs",
-        "ignored": "Ignorés",
-        "linked": "Liés"
-      },
       "objectType": {
         "device": "Équipement",
         "vm": "Machine virtuelle"
       },
       "records": {
-        "empty": "Rien à afficher ici.",
         "unnamed": "Sans nom",
-        "searchLabel": "Rechercher un objet",
-        "searchPlaceholder": "ex. : par-esx",
-        "range": "{{from}} à {{to}} sur {{total}}",
-        "previous": "Précédent",
-        "next": "Suivant",
         "columns": {
           "netboxName": "Nom Netbox",
           "type": "Type",
           "asset": "Actif",
           "message": "Message",
-          "lastSeen": "Vu pour la dernière fois",
-          "actions": "Actions"
+          "lastSeen": "Vu pour la dernière fois"
         }
       },
       "preview": {
-        "title": "Vérifier avant d'appliquer",
         "apply": "Appliquer",
         "empty": "Non renseigné",
         "summary": "{{created}} à créer, {{updated}} à mettre à jour, {{unchanged}} sans changement.",
@@ -1443,7 +1421,6 @@
           "created": "À créer ({{n}})",
           "updated": "À mettre à jour ({{n}})",
           "ambiguous": "À décider ({{n}})",
-          "skipped": "Ignorés ({{n}})",
           "missing": "Absents de Netbox ({{n}})",
           "warnings": "Avertissements",
           "decided": "Réglés par vous ({{n}})",
@@ -1459,40 +1436,12 @@
           "assets_other": "{{count}} actifs"
         },
         "updating": "Mise à jour de l'aperçu…",
-        "filterLabel": "Filtrer la liste",
-        "filterPlaceholder": "ex. : par-esx",
-        "candidates": "Suggestions :",
         "alreadyIdentical": "Rien à changer sur cet actif.",
         "skippedMore": "Et {{count}} de plus",
-        "acceptSingle_one": "Lier l'objet qui n'a qu'une seule suggestion",
-        "acceptSingle_other": "Lier les {{count}} objets qui n'ont qu'une seule suggestion",
         "decided": {
           "linked": "Lié par vous à {{name}}",
           "created": "Sera créé",
           "ignored": "Ne sera pas importé"
-        },
-        "actions": {
-          "undo": "Annuler ce choix",
-          "decide": "Décider",
-          "change": "Lier à la place",
-          "decideFor": "Décider pour {{name}}",
-          "changeFor": "Lier à la place pour {{name}}",
-          "undoFor": "Annuler ce choix pour {{name}}"
-        },
-        "menu": {
-          "linkToCandidate": "Lier à {{name}}",
-          "linkToExisting": "Lier à un actif existant…",
-          "linkToAnother": "Lier à un autre actif…",
-          "createNew": "Créer un nouvel actif",
-          "createInstead": "Créer plutôt un nouvel actif",
-          "ignore": "Ne pas importer cet objet",
-          "ignoreHint": "Écarté de cette synchronisation et des suivantes. Vous pouvez le reprendre depuis la liste Ignorés."
-        },
-        "picker": {
-          "label": "Rechercher un actif",
-          "placeholder": "ex. : par-esx-01",
-          "searching": "Recherche…",
-          "noResults": "Aucun actif trouvé."
         },
         "hints": {
           "created": "Aucun actif ne correspond à ces objets. Si l'un d'eux existe déjà sous un autre nom, liez-le pour éviter un doublon.",

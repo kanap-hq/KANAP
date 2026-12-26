@@ -46,6 +46,7 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/it/settings', 'de', '?tab=netbox')).toBe('https://doc.kadratis.com/de/netbox/');
     expect(getDocUrl('/it/settings', 'es', '?tab=netbox&state=linked')).toBe('https://doc.kadratis.com/es/netbox/');
     expect(getDocUrl('/it/netbox', undefined, '?state=missing')).toBe('https://doc.kadratis.com/netbox/');
+    expect(getDocUrl('/it/inventory', 'fr', '?source=netbox&list=linked')).toBe('https://doc.kadratis.com/fr/netbox/');
   });
 
   it('opens the data access manual from the administration page', () => {

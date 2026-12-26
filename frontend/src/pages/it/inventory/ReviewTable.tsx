@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Checkbox, IconButton } from '@mui/material';
+import { Box, Button, Checkbox, IconButton, Link } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -9,17 +9,20 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from 'react-i18next';
 import { visuallyHiddenSx } from '../../../components/design/FieldLabel';
+import InfoHint from '../../../components/workspace/InfoHint';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { K } from './inventoryText';
 
-/** The gestures a row offers. */
-export type ReviewAction = 'accept' | 'choose' | 'set_aside' | 'take_back';
+/** The gestures a row offers. All wait for Apply, except `retire`, which writes at once and says so. */
+export type ReviewAction = 'accept' | 'choose' | 'set_aside' | 'take_back' | 'retire';
 
 /** A line of an inventory, whatever its source: what was seen, what it would become, and why. */
 export type ReviewRow = {
   key: string;
   name: string;
+  /** The object in its source, on a source that has an address for it. */
+  href?: string;
   /** Under the name: the version, the publisher, the system. */
   source?: React.ReactNode;
   proposal: React.ReactNode;
@@ -33,7 +36,9 @@ export type ReviewRow = {
 
 export type ReviewSection = {
   key: string;
+  /** Empty when what holds the list has said it. */
   label: string;
+  hint?: string;
   rows: readonly ReviewRow[];
   total: number;
   page: number;
@@ -121,6 +126,11 @@ function RowActions({ row, onAction }: { row: ReviewRow; onAction: (action: Revi
           {t(`${K}actions.takeBack`)}
         </Button>
       )}
+      {row.actions.includes('retire') && (
+        <Button variant="action-danger" size="small" aria-label={t(`${K}actions.retireRow`, { name: row.name })} onClick={() => onAction('retire', row.key)}>
+          {t(`${K}actions.retire`)}
+        </Button>
+      )}
       {row.actions.includes('choose') && icon('choose', t(`${K}actions.choose`), t(`${K}actions.chooseRow`, { name: row.name }), SwapHorizIcon)}
       {row.actions.includes('set_aside') && icon('set_aside', t(`${K}actions.setAside`), t(`${K}actions.setAsideRow`, { name: row.name }), BlockIcon)}
     </Box>
@@ -147,7 +157,7 @@ const Row = React.memo(function Row({ row, current, selected, columns, onCurrent
       onClick={() => onCurrent(row.key)}
     >
       <td>
-        {!row.settled && (
+        {!row.settled && row.actions.length > 0 && (
           <Checkbox
             size="small"
             checked={selected}
@@ -162,7 +172,7 @@ const Row = React.memo(function Row({ row, current, selected, columns, onCurrent
           <Box component="button" type="button" aria-label={t(`${K}actions.details`, { name: row.name })} onClick={() => onOpen(row.key)} sx={nameButtonSx}>
             {row.name}
           </Box>
-        ) : row.name}
+        ) : row.href ? <Link href={row.href} target="_blank" rel="noopener noreferrer" underline="hover" color="inherit">{row.name}</Link> : row.name}
         {row.source}
       </td>
       {columns.includes('proposal') && <td>{row.proposal}</td>}
@@ -182,9 +192,10 @@ export default function ReviewTable({
   sections, sort, direction, onSort, current, onCurrent, selected, onSelect, onSelectAll, onOpen, onAction, columns = COLUMNS, ariaLabel,
 }: {
   sections: readonly ReviewSection[];
-  sort: ReviewSort;
-  direction: 'asc' | 'desc';
-  onSort: (sort: ReviewSort) => void;
+  sort?: ReviewSort;
+  direction?: 'asc' | 'desc';
+  /** Absent on lists that have one order. */
+  onSort?: (sort: ReviewSort) => void;
   current: string | null;
   onCurrent: (key: string) => void;
   selected: { has: (key: string) => boolean };
@@ -198,7 +209,7 @@ export default function ReviewTable({
 }) {
   const { t } = useTranslation('it');
   const shown = sections.filter((section) => section.rows.length > 0);
-  const keys = shown.flatMap((section) => section.rows.filter((row) => !row.settled).map((row) => row.key));
+  const keys = shown.flatMap((section) => section.rows.filter((row) => !row.settled && row.actions.length > 0).map((row) => row.key));
   const chosen = keys.filter((key) => selected.has(key)).length;
   const sortOf = (column: ReviewColumn): ReviewSort | null => (
     column === 'source' ? 'name' : column === 'servers' || column === 'vulnerabilities' ? column : null
@@ -224,7 +235,7 @@ export default function ReviewTable({
               />
             </th>
             {columns.map((column) => {
-              const by = sortOf(column);
+              const by = onSort ? sortOf(column) : null;
               const Arrow = direction === 'asc' ? ArrowUpwardIcon : ArrowDownwardIcon;
               return (
                 <th
@@ -236,7 +247,7 @@ export default function ReviewTable({
                     <Box
                       component="button"
                       type="button"
-                      onClick={() => onSort(by)}
+                      onClick={() => onSort?.(by)}
                       sx={{ p: 0, border: 0, bgcolor: 'transparent', font: 'inherit', color: 'inherit', cursor: 'pointer', '&:hover': { color: 'kanap.text.primary' } }}
                     >
                       {t(`${K}columns.${column}`)}
@@ -251,7 +262,10 @@ export default function ReviewTable({
         </thead>
         {shown.map((section) => (
           <tbody key={section.key}>
-            <tr className="section"><td colSpan={columns.length + 2}>{section.label}</td></tr>
+            {section.label && <tr className="section"><td colSpan={columns.length + 2}>
+              {section.label}
+              {section.hint && <Box component="span" sx={{ ml: 0.5, '& svg': { verticalAlign: '-2px' } }}><InfoHint text={section.hint} /></Box>}
+            </td></tr>}
             {section.rows.map((row) => (
               <Row
                 key={row.key}

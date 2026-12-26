@@ -1347,24 +1347,17 @@
       }
     },
     "netbox": {
-      "title": "Netbox-Synchronisierung",
       "notConfigured": "Netbox ist noch nicht verbunden.",
       "disabledHint": "Aktivieren Sie die Integration in den Einstellungen, um eine Synchronisierung zu starten.",
       "runningHint": "Eine Synchronisierung läuft.",
       "reviewPending_one": "{{count}} Objekt wartet noch auf die Prüfung. Die automatische Synchronisierung ist ausgesetzt, bis es geprüft ist.",
       "reviewPending_other": "{{count}} Objekte warten noch auf die Prüfung. Die automatische Synchronisierung ist ausgesetzt, bis sie geprüft sind.",
       "tabs": {
-        "records": "Objekte",
         "mappings": "Zuordnungen"
       },
       "actions": {
         "syncNow": "Jetzt synchronisieren",
-        "nextBatch": "Nächsten Stapel prüfen",
         "openSettings": "Integrationseinstellungen öffnen",
-        "linkTo": "Verknüpfen mit…",
-        "createAsset": "Neues Asset anlegen",
-        "ignore": "Ignorieren",
-        "stopIgnoring": "Nicht mehr ignorieren",
         "retire": "Asset als „Außer Betrieb“ markieren"
       },
       "strip": {
@@ -1393,36 +1386,21 @@
         "success": "Erfolgreich",
         "failure": "Fehlgeschlagen"
       },
-      "states": {
-        "ambiguous": "Zu entscheiden",
-        "missing": "Fehlt in Netbox",
-        "error": "Fehler",
-        "ignored": "Ignoriert",
-        "linked": "Verknüpft"
-      },
       "objectType": {
         "device": "Gerät",
         "vm": "Virtuelle Maschine"
       },
       "records": {
-        "empty": "Hier gibt es nichts anzuzeigen.",
         "unnamed": "Ohne Namen",
-        "searchLabel": "Objekte durchsuchen",
-        "searchPlaceholder": "z. B. par-esx",
-        "range": "{{from}} bis {{to}} von {{total}}",
-        "previous": "Zurück",
-        "next": "Weiter",
         "columns": {
           "netboxName": "Netbox-Name",
           "type": "Typ",
           "asset": "Asset",
           "message": "Meldung",
-          "lastSeen": "Zuletzt gesehen",
-          "actions": "Aktionen"
+          "lastSeen": "Zuletzt gesehen"
         }
       },
       "preview": {
-        "title": "Vor dem Anwenden prüfen",
         "apply": "Anwenden",
         "empty": "Nicht gesetzt",
         "summary": "{{created}} anzulegen, {{updated}} zu aktualisieren, {{unchanged}} ohne Änderung.",
@@ -1443,7 +1421,6 @@
           "created": "Anzulegen ({{n}})",
           "updated": "Zu aktualisieren ({{n}})",
           "ambiguous": "Zu entscheiden ({{n}})",
-          "skipped": "Übersprungen ({{n}})",
           "missing": "Fehlt in Netbox ({{n}})",
           "warnings": "Warnungen",
           "decided": "Von Ihnen geklärt ({{n}})",
@@ -1459,40 +1436,12 @@
           "assets_other": "{{count}} Assets"
         },
         "updating": "Vorschau wird aktualisiert…",
-        "filterLabel": "Liste filtern",
-        "filterPlaceholder": "z. B. par-esx",
-        "candidates": "Vorschläge:",
         "alreadyIdentical": "An diesem Asset ist nichts zu ändern.",
         "skippedMore": "Und {{count}} weitere",
-        "acceptSingle_one": "Das Objekt mit nur einem Vorschlag verknüpfen",
-        "acceptSingle_other": "Die {{count}} Objekte mit nur einem Vorschlag verknüpfen",
         "decided": {
           "linked": "Von Ihnen verknüpft mit {{name}}",
           "created": "Wird angelegt",
           "ignored": "Wird nicht importiert"
-        },
-        "actions": {
-          "undo": "Rückgängig",
-          "decide": "Entscheiden",
-          "change": "Stattdessen verknüpfen",
-          "decideFor": "Über {{name}} entscheiden",
-          "changeFor": "Stattdessen verknüpfen für {{name}}",
-          "undoFor": "Auswahl für {{name}} rückgängig machen"
-        },
-        "menu": {
-          "linkToCandidate": "Mit {{name}} verknüpfen",
-          "linkToExisting": "Mit einem vorhandenen Asset verknüpfen…",
-          "linkToAnother": "Mit einem anderen Asset verknüpfen…",
-          "createNew": "Neues Asset anlegen",
-          "createInstead": "Stattdessen ein neues Asset anlegen",
-          "ignore": "Dieses Objekt nicht importieren",
-          "ignoreHint": "Bleibt bei dieser und den nächsten Synchronisierungen außen vor. Sie können es über die Liste Ignoriert zurückholen."
-        },
-        "picker": {
-          "label": "Asset suchen",
-          "placeholder": "z. B. par-esx-01",
-          "searching": "Suche läuft…",
-          "noResults": "Kein Asset gefunden."
         },
         "hints": {
           "created": "Kein Asset passt zu diesen Objekten. Falls eines bereits unter anderem Namen existiert, verknüpfen Sie es, um ein Duplikat zu vermeiden.",

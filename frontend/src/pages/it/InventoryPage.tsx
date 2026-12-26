@@ -1,8 +1,8 @@
 import React from 'react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryListParams,
@@ -19,7 +19,6 @@ import { useNotify } from '../../components/notify/NotifyProvider';
 import PageHeader from '../../components/PageHeader';
 import InfoHint from '../../components/workspace/InfoHint';
 import { useFeatures } from '../../config/FeaturesContext';
-import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useLocale } from '../../i18n/useLocale';
@@ -32,16 +31,20 @@ import ApplyDialog from './inventory/ApplyDialog';
 import DetailDialog, { type DetailOf } from './inventory/DetailDialog';
 import DifferencesList from './inventory/DifferencesList';
 import { createsOnAccept, serverRow, softwareRow, type RowWords } from './inventory/inventoryRows';
-import { K, sourceName, targetName, targetRef } from './inventory/inventoryText';
+import { K, osText, sourceName, targetName, targetRef } from './inventory/inventoryText';
 import NewServersDialog, { ENVIRONMENTS } from './inventory/NewServersDialog';
 import ReportsDialog from './inventory/ReportsDialog';
 import ReviewTable, { type ReviewAction, type ReviewColumn, type ReviewSection, type ReviewSort } from './inventory/ReviewTable';
-import ServerPicker from './inventory/ServerPicker';
+import ServerPicker, { serverProposals } from './inventory/ServerPicker';
 import SetAsideGroups from './inventory/SetAsideGroups';
 import SoftwarePicker from './inventory/SoftwarePicker';
+import { Empty, KeysLegend, toolbarSx } from './inventory/reviewParts';
+import { useCursorAmong, useRowCursor } from './inventory/useRowCursor';
 import { INVENTORY_KEY, rowKeyOf, useInventoryDecisions, type DecisionStep } from './inventory/useInventoryDecisions';
 import { useReviewKeys } from './inventory/useReviewKeys';
 import { useSteadyRows } from './inventory/useSteadyRows';
+import NetboxReview from './netbox/NetboxReview';
+import { useNetboxStatus } from './netbox/useNetboxStatus';
 
 const LIMIT = 50;
 const KAD_POLL_MS = 3000;
@@ -59,31 +62,6 @@ type Asking =
 const softwareOf = (items: readonly Item[]) => items.flatMap((item) => (item.kind === 'software' ? [item.row] : []));
 const serversOf = (items: readonly Item[]) => items.flatMap((item) => (item.kind === 'servers' ? [item.row] : []));
 
-function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <Box sx={{ py: 5, px: 2, textAlign: 'center', border: '1px solid', borderColor: 'kanap.border.default', borderRadius: '8px', bgcolor: 'kanap.bg.primary' }}>
-      <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{children}</Typography>
-      {action && <Box sx={{ mt: 1.5 }}>{action}</Box>}
-    </Box>
-  );
-}
-
-function KeysLegend() {
-  const { t } = useTranslation('it');
-  const key = (name: string) => (
-    <Box component="kbd" sx={{ px: 0.5, border: '1px solid', borderColor: 'kanap.border.strong', borderRadius: '4px', fontFamily: MONO_FONT_FAMILY, fontSize: 11 }}>{name}</Box>
-  );
-  return (
-    <Box aria-label={t(`${K}keys.label`)} role="note" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.25, fontSize: 12, color: 'kanap.text.tertiary' }}>
-      <span>{key('↑')} {key('↓')} {t(`${K}keys.move`)}</span>
-      <span>{key('A')} {t(`${K}keys.accept`)}</span>
-      <span>{key('C')} {t(`${K}keys.choose`)}</span>
-      <span>{key('E')} {t(`${K}keys.setAside`)}</span>
-      <span>{key('Z')} {t(`${K}keys.undo`)}</span>
-    </Box>
-  );
-}
-
 /**
  * Inventory import: what the sources saw on the servers, in three lists, whatever the source. The
  * decisions are kept as they are taken; the records change on Apply only.
@@ -91,10 +69,48 @@ function KeysLegend() {
 export default function InventoryPage() {
   const { hasLevel } = useAuth();
   // The IT menu opens to a reader of the infrastructure; an import is its administrator's.
-  return hasLevel('infrastructure', 'admin') ? <InventoryReview /> : <ForbiddenPage />;
+  return hasLevel('infrastructure', 'admin') ? <Sources /> : <ForbiddenPage />;
 }
 
-function InventoryReview() {
+/** The source reviewed: what the files and the connectors saw, or the objects of a connected Netbox. */
+function Sources() {
+  const { t } = useTranslation('it');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get('source');
+  const netbox = useNetboxStatus();
+  const summary = useQuery({ queryKey: [...INVENTORY_KEY, 'summary'], queryFn: inventoryApi.summary, enabled: asked !== 'netbox' }).data;
+  const status = netbox.data;
+  // A workspace that only has Netbox opens on it.
+  const onNetbox = asked === 'netbox' || (!asked && !!status?.configured && summary?.sources.length === 0);
+
+  if (onNetbox && !status?.configured) {
+    if (netbox.isPending) return null;
+    return (
+      <>
+        <PageHeader title={t(`${K}title`)} />
+        <Empty action={<Button variant="action" component={RouterLink} to="/admin/integrations">{t('pages.netbox.actions.openSettings')}</Button>}>
+          {t(netbox.isError ? `${K}loadFailed` : 'pages.netbox.notConfigured')}
+        </Empty>
+      </>
+    );
+  }
+  const choice = status?.configured ? (
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      value={onNetbox ? 'netbox' : 'files'}
+      onChange={(_event, next: string | null) => { if (next) setSearchParams({ source: next }, { replace: true }); }}
+      aria-label={t('pages.netbox.review.sources')}
+      sx={{ mt: -1, mb: 2.5 }}
+    >
+      <ToggleButton value="files">{t('pages.netbox.review.files')}</ToggleButton>
+      <ToggleButton value="netbox">{t(`${K}sources.netbox`)}</ToggleButton>
+    </ToggleButtonGroup>
+  ) : null;
+  return onNetbox && status ? <NetboxReview initial={status} sources={choice} /> : <InventoryReview sources={choice} />;
+}
+
+function InventoryReview({ sources }: { sources: React.ReactNode }) {
   const { t } = useTranslation(['it', 'errors', 'common']);
   const locale = useLocale();
   const notify = useNotify();
@@ -116,7 +132,8 @@ function InventoryReview() {
   // Another search starts at its first page, from its first request.
   const pages = React.useMemo(() => (turned.q === q ? turned : { q, software: 1, servers: 1 }), [q, turned]);
   const turn = React.useCallback((to: { software?: number; servers?: number }) => setTurned({ ...pages, ...to }), [pages]);
-  const [current, setCurrent] = React.useState<string | null>(null);
+  const cursor = useRowCursor();
+  const { current, setCurrent, goTo } = cursor;
   const [selected, setSelected] = React.useState<ReadonlyMap<string, Item>>(new Map());
   const [asking, setAsking] = React.useState<Asking | null>(null);
   const [detail, setDetail] = React.useState<DetailOf | null>(null);
@@ -125,8 +142,6 @@ function InventoryReview() {
   const [newServer, setNewServer] = React.useState<InventoryNewAsset | null>(null);
   const [startingKad, setStartingKad] = React.useState(false);
 
-  const focusNext = React.useRef(false);
-  const goTo = React.useCallback((key: string | null) => { focusNext.current = key !== null; setCurrent(key); }, []);
   const { leaving, mine, refusal, setRefusal, decide, undo, forget, refresh } = useInventoryDecisions({ onRestored: goTo });
 
   // ---------- What the server says ----------
@@ -141,6 +156,7 @@ function InventoryReview() {
     queryFn: () => inventoryApi.differences({ page: 1, limit: 1 }),
   });
   const differences = differencesQuery.data?.total ?? 0;
+  const asksSource = searchParams.get('source');
   const asked = searchParams.get('list') as Tab | null;
   const tab: Tab = asked && TABS.includes(asked) && (asked !== 'differences' || differences > 0) ? asked : 'to_decide';
 
@@ -226,23 +242,7 @@ function InventoryReview() {
   }, [leaving, servers, software, words]);
   const order = React.useMemo(() => Array.from(items.keys()), [items]);
 
-  // The place of the row in hand: the one that takes it when it leaves.
-  const place = React.useRef(0);
-  React.useEffect(() => {
-    if (current === null) return;
-    const at = order.indexOf(current);
-    if (at >= 0) place.current = at;
-    else if (order.length > 0 && !softwareQuery.isFetching && !serversQuery.isFetching) setCurrent(order[Math.min(place.current, order.length - 1)]);
-  }, [current, order, serversQuery.isFetching, softwareQuery.isFetching]);
-
-  React.useEffect(() => {
-    if (!focusNext.current || current === null) return;
-    const row = rootRef.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(current)}"]`);
-    if (!row) return;
-    focusNext.current = false;
-    row.focus({ preventScroll: true });
-    row.scrollIntoView?.({ block: 'nearest' });
-  }, [current, order]);
+  const { move, leave } = useCursorAmong(cursor, { rootRef, order, loading: serversQuery.isFetching || softwareQuery.isFetching });
 
   // A last page emptied by the decisions gives way to the one before it.
   const lastPage = (total: number | undefined) => Math.max(1, Math.ceil((total ?? 0) / LIMIT));
@@ -258,10 +258,10 @@ function InventoryReview() {
     turn({ software: 1, servers: 1 });
     setCurrent(null);
   };
-  React.useEffect(() => { setCurrent(null); }, [q]);
+  React.useEffect(() => { setCurrent(null); }, [q, setCurrent]);
 
   const openTab = (next: string) => {
-    setSearchParams(next === 'to_decide' ? {} : { list: next }, { replace: true });
+    setSearchParams({ ...(asksSource ? { source: asksSource } : {}), ...(next === 'to_decide' ? {} : { list: next }) }, { replace: true });
     setTyped('');
     setReason(null);
     setSelected(new Map());
@@ -272,10 +272,7 @@ function InventoryReview() {
   // ---------- The gestures ----------
   const send = (steps: DecisionStep[], message: (changed: number) => string, notSent: InventorySkipped[] = []) => {
     const keys = new Set(steps.flatMap((step) => step.rows.map((row) => rowKeyOf(step.kind, row.id))));
-    if (current && keys.has(current)) {
-      const at = order.indexOf(current);
-      goTo(order.slice(at + 1).find((key) => !keys.has(key)) ?? order.slice(0, at).reverse().find((key) => !keys.has(key)) ?? null);
-    }
+    leave(keys);
     setSelected((before) => new Map(Array.from(before).filter(([key]) => !keys.has(key))));
     void decide(steps, message, notSent);
   };
@@ -337,7 +334,7 @@ function InventoryReview() {
     if (!item) return;
     setCurrent(key);
     latestAct.current(action, [item]);
-  }, []);
+  }, [setCurrent]);
   const onSelect = React.useCallback((key: string, chosen: boolean) => {
     const item = latestItems.current.get(key);
     setSelected((before) => {
@@ -360,11 +357,7 @@ function InventoryReview() {
   useReviewKeys({
     rootRef,
     enabled: tab !== 'differences',
-    onMove: (step) => {
-      if (order.length === 0) return;
-      const at = current === null ? -1 : order.indexOf(current);
-      goTo(order[at < 0 ? 0 : Math.max(0, Math.min(order.length - 1, at + step))]);
-    },
+    onMove: move,
     onAction: (action) => {
       const row = [...serverRows, ...softwareRows].find(({ key }) => key === current);
       const wanted = action === 'choose' && row && !row.actions.includes('choose') ? 'take_back' : action;
@@ -482,6 +475,7 @@ function InventoryReview() {
           </Box>
         )}
       />
+      {sources}
       {summaryQuery.isError && !summary && (
         <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>
       )}
@@ -508,13 +502,7 @@ function InventoryReview() {
             ]}
           />
           {hasToolbar && (
-            <Box
-              sx={{
-                display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, minHeight: 46,
-                // The gestures of a selection follow the rows it is made on (16 px: the page's own margin).
-                ...(chosen.length > 0 ? { position: 'sticky', top: -16, zIndex: 2, bgcolor: 'background.default' } : {}),
-              }}
-            >
+            <Box sx={toolbarSx(chosen.length > 0)}>
               {chosen.length > 0 ? (
                 <>
                   <Box component="span" role="status" sx={{ fontSize: 13 }}>{t(`${K}selected`, { count: chosen.length })}</Box>
@@ -591,7 +579,12 @@ function InventoryReview() {
       )}
       {asking?.ask === 'server' && (
         <ServerPicker
-          row={asking.row}
+          name={asking.row.name}
+          title={t(`${K}picker.serverTitle`, { name: asking.row.name })}
+          subtitle={osText(asking.row.os) || undefined}
+          searchLabel={t(`${K}picker.searchServer`)}
+          proposals={serverProposals(t, asking.row)}
+          newLabel={t(`${K}proposal.newServer`)}
           onClose={() => setAsking(null)}
           onCreate={() => setAsking({ ask: 'create', rows: [asking.row], steps: [], notSent: [] })}
           onPick={(asset) => {

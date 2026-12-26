@@ -15,8 +15,10 @@ const groupSx = (theme: Theme) => ({
 });
 
 /** What was set aside, by reason, folded: a list is read when its group opens. People's choices and Kad's come first. */
-export default function SetAsideGroups({ reasons, open, onOpen, children }: {
+export default function SetAsideGroups({ reasons, labelOf, open, onOpen, children }: {
   reasons: InventorySummary['set_aside_reasons'];
+  /** The words of a reason, on a source that has its own. */
+  labelOf?: (reason: string) => string;
   open: string | null;
   onOpen: (reason: string | null) => void;
   /** The rows of the open group. */
@@ -28,7 +30,7 @@ export default function SetAsideGroups({ reasons, open, onOpen, children }: {
   [reasons?.servers, reasons?.software].forEach((group) => Object.entries(group ?? {}).forEach(([reason, count]) => (
     counts.set(reason, (counts.get(reason) ?? 0) + count)
   )));
-  const rank = (reason: string) => (reason === 'person' ? 2 : reason === 'kad' ? 1 : 0);
+  const rank = (reason: string) => (reason === 'person' || reason === 'ignored' ? 2 : reason === 'kad' ? 1 : 0);
   const groups = Array.from(counts).filter(([reason, count]) => count > 0 || reason === open)
     .sort(([a, m], [b, n]) => rank(b) - rank(a) || n - m || a.localeCompare(b));
   if (groups.length === 0) return <Box sx={{ py: 4, fontSize: 13, textAlign: 'center', color: 'kanap.text.tertiary' }}>{t(`${K}empty.setAside`)}</Box>;
@@ -40,7 +42,7 @@ export default function SetAsideGroups({ reasons, open, onOpen, children }: {
           <Box key={reason} sx={{ '& + &': { borderTop: '1px solid', borderColor: 'kanap.border.soft' } }}>
             <Box component="button" type="button" aria-expanded={shown} onClick={() => onOpen(shown ? null : reason)} sx={groupSx}>
               <ExpandMoreIcon aria-hidden sx={{ fontSize: 18, color: 'kanap.text.tertiary', transform: shown ? 'none' : 'rotate(-90deg)' }} />
-              <Box component="span" sx={{ flex: 1, fontWeight: 500 }}>{t(`${K}groups.${reason}`, { defaultValue: t(`${K}groups.other`) })}</Box>
+              <Box component="span" sx={{ flex: 1, fontWeight: 500 }}>{labelOf?.(reason) ?? t(`${K}groups.${reason}`, { defaultValue: t(`${K}groups.other`) })}</Box>
               <Box component="span" sx={{ color: 'kanap.text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatCount(count, locale)}</Box>
             </Box>
             {shown && <Box sx={{ px: 1.5, pb: 1.5 }}>{children}</Box>}

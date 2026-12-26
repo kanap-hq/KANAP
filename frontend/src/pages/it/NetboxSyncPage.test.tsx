@@ -1,12 +1,14 @@
 import React from 'react';
 import i18n from '../../i18n';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { KanapDialogProvider } from '../../components/design';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import NetboxSyncPage from './NetboxSyncPage';
+import { SaveStatus } from '../../components/design/SaveStatus';
+import { useSettingsAutosave } from '../../components/settings';
+import { NetboxSyncPanel } from './NetboxSyncPage';
 import { createAppTheme } from '../../config/ThemeContext';
 import { api as apiClient } from '../../api/client';
 
@@ -39,10 +41,6 @@ const enumOptions = vi.hoisted(() => {
 });
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enumOptions }));
 
-vi.mock('../../components/PageHeader', () => ({
-  default: ({ title, actions }: { title: string; actions?: React.ReactNode }) => <div>{title}{actions}</div>,
-}));
-
 const STATUS = {
   configured: true,
   enabled: true,
@@ -57,84 +55,6 @@ const STATUS = {
     error: null,
   },
   records: { linked: 10, ambiguous: 1, missing: 1, ignored: 2, error: 0 },
-};
-
-const AMBIGUOUS_ROW = {
-  id: 'rec-1',
-  external_type: 'device',
-  external_id: '11',
-  external_name: 'par-esx-01',
-  external_url: 'https://netbox.internal/dcim/devices/11/',
-  state: 'ambiguous',
-  asset: null,
-  candidates: [{ id: 'asset-1', name: 'PAR-ESX-01', asset_reference: 'AST-4' }],
-  // Structured notice: the UI translates by code and only falls back to `text`.
-  message: { code: 'ambiguous_candidates', params: {}, text: 'SERVER ENGLISH, SHOULD NOT BE SHOWN' },
-  last_seen_at: '2026-09-19T08:00:00.000Z',
-  last_synced_at: null,
-};
-
-const LINKED_ROW = {
-  ...AMBIGUOUS_ROW,
-  id: 'rec-2',
-  external_name: 'par-nas-01',
-  state: 'linked',
-  asset: {
-    id: 'asset-2', name: 'PAR-NAS-01', asset_reference: 'AST-9', status: 'active',
-    kind: 'network_switch', kind_label: 'Network switch',
-  },
-  candidates: [],
-  message: null,
-};
-
-const PREVIEW = {
-  ok: true,
-  message: null,
-  // A current server always says what the batch holds; its absence means an old one.
-  batch: { listed: 5, remaining: 0 },
-  counts: { create: 1, update: 1, unchanged: 5, ambiguous: 1, skipped: 2, missing: 0, error: 0 },
-  rows: [
-    {
-      external_type: 'device', external_id: '12', external_name: 'par-sw-02',
-      external_url: 'https://netbox.internal/dcim/devices/12/',
-      action: 'create', asset: null, matched_by: null, candidates: [], diffs: [],
-      skip_reason: null, warnings: [],
-    },
-    {
-      external_type: 'device', external_id: '13', external_name: 'par-esx-02',
-      external_url: 'https://netbox.internal/dcim/devices/13/',
-      action: 'update',
-      asset: { id: 'asset-3', name: 'PAR-ESX-02', asset_reference: 'AST-7' },
-      matched_by: 'serial', candidates: [],
-      diffs: [{ field: 'serial_number', before: 'OLD1', after: 'NEW1' }],
-      skip_reason: null,
-      warnings: [{ code: 'os_not_in_catalog', params: { value: 'Photon OS' }, text: 'os fallback' }],
-    },
-    {
-      external_type: 'device', external_id: '14', external_name: 'par-pdu-01',
-      external_url: 'https://netbox.internal/dcim/devices/14/',
-      action: 'skipped', asset: null, matched_by: null, candidates: [], diffs: [],
-      skip_reason: 'unmapped_role', warnings: [],
-    },
-    // Two objects with exactly one suggestion each: the bulk action settles both.
-    {
-      external_type: 'device', external_id: '15', external_name: 'par-esx-03',
-      external_url: 'https://netbox.internal/dcim/devices/15/',
-      action: 'ambiguous', asset: null, matched_by: null,
-      candidates: [{ id: 'asset-5', name: 'PAR-ESX-03', asset_reference: 'AST-11' }],
-      diffs: [], skip_reason: null,
-      warnings: [{ code: 'ip_match_candidates', params: { value: '10.1.2.3' }, text: 'ip fallback' }],
-    },
-    {
-      external_type: 'device', external_id: '16', external_name: 'par-esx-04',
-      external_url: 'https://netbox.internal/dcim/devices/16/',
-      action: 'ambiguous', asset: null, matched_by: null,
-      candidates: [{ id: 'asset-6', name: 'PAR-ESX-04', asset_reference: 'AST-12' }],
-      diffs: [], skip_reason: null, warnings: [],
-    },
-  ],
-  rows_truncated: false,
-  missing: [],
 };
 
 const MAPPING_OPTIONS = {
@@ -170,14 +90,17 @@ const MAPPING_OPTIONS_WITH_OS_SUGGESTION = {
   suggested_os_map: { 'debian-12': 'Debian 12 (bookworm)' },
 };
 
-/** The address on screen, and the way back of the page's history. */
-function LocationProbe() {
-  const location = useLocation();
-  const navigate = useNavigate();
+/** The settings page: it holds the autosave, and another of its tabs takes the panel away. */
+function Settings() {
+  const autosave = useSettingsAutosave();
+  const [shown, setShown] = React.useState(true);
+  const { pathname, search } = useLocation();
   return (
     <>
-      <div data-testid="location">{`${location.pathname}${location.search}`}</div>
-      <button type="button" onClick={() => navigate(-1)}>Go back</button>
+      <SaveStatus status={autosave.status} />
+      {shown && <NetboxSyncPanel autosave={autosave} />}
+      <button type="button" onClick={() => setShown(!shown)}>{shown ? 'Another tab' : 'Netbox tab'}</button>
+      <div data-testid="location">{`${pathname}${search}`}</div>
     </>
   );
 }
@@ -190,9 +113,8 @@ function renderPage(initialPath = '/it/settings/netbox') {
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
-          <MemoryRouter initialEntries={['/it', initialPath]} initialIndex={1}>
-            <NetboxSyncPage />
-            <LocationProbe />
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Settings />
           </MemoryRouter>
         </KanapDialogProvider>
       </ThemeProvider>
@@ -200,39 +122,16 @@ function renderPage(initialPath = '/it/settings/netbox') {
   );
 }
 
-describe('NetboxSyncPage', () => {
+describe('NetboxSyncPanel', () => {
   beforeEach(() => {
     enumLabels.serverKind = {};
     vi.clearAllMocks();
     (apiClient.get as any).mockImplementation((url: string, config?: any) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') {
-        const state = config?.params?.state;
-        const items = state === 'linked' ? [LINKED_ROW] : state === 'ambiguous' ? [AMBIGUOUS_ROW] : [];
-        return Promise.resolve({ items, total: items.length });
-      }
+      if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
       throw new Error(`Unexpected GET ${url}`);
     });
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') return Promise.resolve(PREVIEW);
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
   });
-
-  /** Opens the preview dialog and waits for its first plan. */
-  async function openPreview() {
-    renderPage();
-    await screen.findByText('par-esx-01');
-    fireEvent.click(screen.getByText('Synchronise now'));
-    await screen.findByText('Review before applying');
-  }
-
-  const recordCalls = () =>
-    (apiClient.get as any).mock.calls.filter((call: any[]) => call[0] === '/netbox/records');
-
-  const previewCalls = () =>
-    (apiClient.post as any).mock.calls.filter((call: unknown[]) => call[0] === '/netbox/sync/preview');
 
   it('translates a failed synchronisation and keeps a message stored without a code', async () => {
     await i18n.changeLanguage('fr');
@@ -246,7 +145,6 @@ describe('NetboxSyncPage', () => {
             sync: { ...STATUS.sync, status: 'failure', counts: null, error: english, error_code: 'netbox_sync_failed' },
           });
         }
-        if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
         throw new Error(`Unexpected GET ${url}`);
       });
 
@@ -267,7 +165,6 @@ describe('NetboxSyncPage', () => {
             },
           });
         }
-        if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
         throw new Error(`Unexpected GET ${url}`);
       });
 
@@ -298,7 +195,6 @@ describe('NetboxSyncPage', () => {
             },
           });
         }
-        if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
         throw new Error(`Unexpected GET ${url}`);
       });
 
@@ -321,78 +217,31 @@ describe('NetboxSyncPage', () => {
     expect(screen.queryByText('Synchronise now')).not.toBeInTheDocument();
   });
 
-  it('defaults to the first non-empty attention filter and lists its records', async () => {
+  it('leads to the review, where the objects are, and sends the former links to a list there', async () => {
     renderPage();
-
-    expect(await screen.findByText('par-esx-01')).toBeInTheDocument();
-    expect(screen.getByText('Several assets could be this object. Choose one, or create a new asset.')).toBeInTheDocument();
-    expect(screen.queryByText(/SHOULD NOT BE SHOWN/)).not.toBeInTheDocument();
-    expect(screen.getByText('Link to…')).toBeInTheDocument();
-    expect(screen.getByText('To decide 1')).toBeInTheDocument();
-  });
-
-  it('honours the state query parameter', async () => {
+    expect(await screen.findByRole('link', { name: 'Synchronise now' })).toHaveAttribute('href', '/it/inventory?source=netbox');
+    cleanup();
     renderPage('/it/settings/netbox?state=linked');
-
-    expect(await screen.findByText('par-nas-01')).toBeInTheDocument();
-    expect(screen.getByText('AST-9')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/it/inventory?source=netbox&list=linked'));
   });
 
-  it('shows the asset type of a linked object, not the Netbox object type', async () => {
-    renderPage('/it/settings/netbox?state=linked');
-
-    expect(await screen.findByText('par-nas-01')).toBeInTheDocument();
-    expect(screen.getByText('Network switch')).toBeInTheDocument();
-    // Every switch and every server is a "Device" on the Netbox side: useless here.
-    expect(screen.queryByText('Device')).not.toBeInTheDocument();
-  });
-
-  it('falls back to the Netbox object type, muted, when no asset is linked yet', async () => {
-    renderPage();
-
-    expect(await screen.findByText('par-esx-01')).toBeInTheDocument();
-    expect(screen.getByText('Device')).toHaveClass('kanap-muted');
-  });
-
-  it('searches the list from the search field, starting again at the first page', async () => {
-    (apiClient.get as any).mockImplementation((url: string, config?: any) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') {
-        // More than one page, so the search has a page to reset.
-        return Promise.resolve({ items: [AMBIGUOUS_ROW], total: 120 });
-      }
-      throw new Error(`Unexpected GET ${url}`);
+  it('says that objects wait for a review and hold the automatic runs', async () => {
+    (apiClient.get as any).mockImplementation((url: string) => {
+      if (url === '/netbox/status') return Promise.resolve({ ...STATUS, review_pending: 830 });
+      return Promise.resolve(MAPPING_OPTIONS);
     });
-
     renderPage();
-    await screen.findByText('par-esx-01');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(recordCalls().at(-1)?.[1].params.page).toBe(2));
-
-    fireEvent.change(screen.getByLabelText('Search the objects'), { target: { value: 'esx' } });
-
-    await waitFor(() => {
-      const last = recordCalls().at(-1)?.[1].params;
-      expect(last.q).toBe('esx');
-      expect(last.page).toBe(1);
-    });
-
-    // Clearing the field lists everything again.
-    fireEvent.change(screen.getByLabelText('Search the objects'), { target: { value: '' } });
-    await waitFor(() => expect(recordCalls().at(-1)?.[1].params.q).toBeUndefined());
+    expect(await screen.findByText('830 objects are still waiting for review. Automatic synchronisation is on hold until they are reviewed.')).toBeInTheDocument();
   });
 
   it('counts mapping rows as devices or virtual machines and translates the reserved row', async () => {
     (apiClient.get as any).mockImplementation((url: string, config?: any) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
       if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       throw new Error(`Unexpected GET ${url}`);
     });
 
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     // Reserved row: our label, not the backend's, and counted in virtual machines.
     expect(await screen.findByText('Virtual machines')).toBeInTheDocument();
@@ -413,12 +262,10 @@ describe('NetboxSyncPage', () => {
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
       if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       throw new Error(`Unexpected GET ${url}`);
     });
 
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     const select = await screen.findByRole('combobox', { name: 'Virtual machines' });
     expect(select).toHaveTextContent('Machine virtuelle');
@@ -437,7 +284,6 @@ describe('NetboxSyncPage', () => {
           ? { ...MAPPING_OPTIONS, role_map: { ...MAPPING_OPTIONS.role_map, switch: 'network_switch' }, suggested_role_map: {} }
           : MAPPING_OPTIONS);
       }
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       throw new Error(`Unexpected GET ${url}`);
     });
     (apiClient.put as any).mockImplementation((url: string, body: any) => {
@@ -447,7 +293,6 @@ describe('NetboxSyncPage', () => {
     });
 
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     // One suggestion pre-fills its row; it looks chosen and is not saved.
     expect(await screen.findByText('1 suggested match is not saved yet. It decides nothing until you keep it.'))
@@ -554,9 +399,9 @@ describe('NetboxSyncPage', () => {
   }
 
   async function leaveAndReopenMappings() {
-    fireEvent.click(screen.getByRole('tab', { name: 'Objects' }));
-    await screen.findByLabelText('Search the objects');
-    fireEvent.click(screen.getByRole('tab', { name: 'Mappings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Another tab' }));
+    expect(screen.queryByRole('combobox', { name: 'PDU' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Netbox tab' }));
     await screen.findByRole('combobox', { name: 'PDU' });
   }
 
@@ -567,7 +412,6 @@ describe('NetboxSyncPage', () => {
     let reads = 0;
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       if (url === '/netbox/mapping-options') {
         reads += 1;
         // The first read answers; the next ones read Netbox live and never end here.
@@ -577,7 +421,6 @@ describe('NetboxSyncPage', () => {
     });
     (apiClient.put as any).mockImplementation((_url: string, body: any) => Promise.resolve(server.put(body)));
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     await pick('PDU', 'Network switch');
     expect(await screen.findByText('Saved')).toBeInTheDocument();
@@ -596,7 +439,6 @@ describe('NetboxSyncPage', () => {
     const server = fakeMappingServer();
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       if (url === '/netbox/mapping-options') return Promise.resolve(server.view());
       throw new Error(`Unexpected GET ${url}`);
     });
@@ -607,7 +449,6 @@ describe('NetboxSyncPage', () => {
       return Promise.resolve(server.put(body));
     });
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     await pick('PDU', 'Network switch');
     await waitFor(() => expect(putBodies()).toHaveLength(1));
@@ -627,13 +468,11 @@ describe('NetboxSyncPage', () => {
     const server = fakeMappingServer();
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       if (url === '/netbox/mapping-options') return Promise.resolve(server.view());
       throw new Error(`Unexpected GET ${url}`);
     });
     (apiClient.put as any).mockImplementation((_url: string, body: any) => Promise.resolve(server.put(body)));
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     await pick('Switch', 'Do not import');
     await waitFor(() => expect(putBodies()).toHaveLength(1));
@@ -652,7 +491,6 @@ describe('NetboxSyncPage', () => {
     const server = fakeMappingServer();
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       if (url === '/netbox/mapping-options') {
         return Promise.resolve({
           ...server.view(),
@@ -663,7 +501,6 @@ describe('NetboxSyncPage', () => {
     });
     (apiClient.put as any).mockImplementation((_url: string, body: any) => Promise.resolve(server.put(body)));
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     expect(await screen.findByText('2 suggested matches are not saved yet. They decide nothing until you keep them.'))
       .toBeInTheDocument();
@@ -702,52 +539,14 @@ describe('NetboxSyncPage', () => {
     expect(screen.getByRole('combobox', { name: 'PDU' })).toHaveTextContent('Do not import');
   });
 
-  it('opens on the tab the address names', async () => {
-    (apiClient.get as any).mockImplementation((url: string) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
-      throw new Error(`Unexpected GET ${url}`);
-    });
-    renderPage('/it/settings/netbox?view=mappings');
-
-    expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Mappings' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByLabelText('Search the objects')).not.toBeInTheDocument();
-  });
-
-  it('puts the tab in the address in place of the current entry, as the settings tabs do', async () => {
-    (apiClient.get as any).mockImplementation((url: string, config?: any) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/mapping-options') return Promise.resolve(MAPPING_OPTIONS);
-      if (url === '/netbox/records') return Promise.resolve({ items: config?.params?.state === 'linked' ? [LINKED_ROW] : [], total: 0 });
-      throw new Error(`Unexpected GET ${url}`);
-    });
-    renderPage('/it/settings/netbox?state=linked');
-
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mappings' }));
-    expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/settings/netbox?state=linked&view=mappings');
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Objects' }));
-    expect(await screen.findByLabelText('Search the objects')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/it\/settings\/netbox\?state=linked$/);
-
-    // No entry was added: the way back leaves the page for the one before it.
-    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/it$/));
-  });
-
   /** Mounts the page on the Mappings tab with the given mapping options. */
   async function openMappings(options: unknown) {
     (apiClient.get as any).mockImplementation((url: string) => {
       if (url === '/netbox/status') return Promise.resolve(STATUS);
       if (url === '/netbox/mapping-options') return Promise.resolve(options);
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       throw new Error(`Unexpected GET ${url}`);
     });
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
   }
 
   it('shows a translated message when the mapping options fail with a server error', async () => {
@@ -756,12 +555,10 @@ describe('NetboxSyncPage', () => {
       if (url === '/netbox/mapping-options') {
         return Promise.reject({ response: { status: 500, data: { message: 'Internal server error', error: 'Internal Server Error' } } });
       }
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
       throw new Error(`Unexpected GET ${url}`);
     });
 
     renderPage();
-    fireEvent.click(await screen.findByText('Mappings'));
 
     expect(await screen.findByText('The Netbox roles and sites could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Internal server error')).not.toBeInTheDocument();
@@ -966,551 +763,4 @@ describe('NetboxSyncPage', () => {
     expect((apiClient.put as any).mock.calls[0][1]).not.toHaveProperty('cluster_map');
   });
 
-  it('shows the cluster a virtual machine joins and the clusters nobody matched', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          rows: [
-            ...PREVIEW.rows,
-            {
-              external_type: 'vm', external_id: '50', external_name: 'par-app-01',
-              external_url: 'https://netbox.internal/virtualization/virtual-machines/50/',
-              action: 'update', asset: { id: 'asset-50', name: 'par-app-01', asset_reference: 'AST-50' },
-              matched_by: 'link', candidates: [], skip_reason: null,
-              diffs: [{ field: 'cluster', before: 'GOU-VSPHERE-CL01', after: 'PAR-VSPHERE-CL01' }],
-              warnings: [{
-                code: 'cluster_other_present',
-                params: { name: 'par-app-01', value: 'GOU-VSPHERE-CL01' },
-                text: 'other fallback',
-              }],
-            },
-            {
-              external_type: 'vm', external_id: '54', external_name: 'new-app-01',
-              external_url: 'https://netbox.internal/virtualization/virtual-machines/54/',
-              action: 'create', asset: null, matched_by: null, candidates: [], skip_reason: null,
-              diffs: [{ field: 'cluster', before: null, after: 'GOU-VSPHERE-CL01' }],
-              warnings: [],
-            },
-          ],
-          notices: [{ code: 'cluster_not_mapped', params: { value: 'Parma vSphere' }, text: 'unmapped fallback' }],
-        });
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-    await openPreview();
-
-    expect(screen.getByText('Cluster: GOU-VSPHERE-CL01 → PAR-VSPHERE-CL01')).toBeInTheDocument();
-    // A machine the run creates shows the cluster it joins.
-    expect(screen.getByText('new-app-01')).toBeInTheDocument();
-    expect(screen.getByText(/^Cluster: .+ → GOU-VSPHERE-CL01$/)).toBeInTheDocument();
-    expect(screen.getByText(
-      'The Netbox cluster "Parma vSphere" is not matched with a cluster, so its virtual machines will not be attached to one.',
-    )).toBeInTheDocument();
-    expect(screen.getByText(
-      'The virtual machine "par-app-01" is also placed in GOU-VSPHERE-CL01. That relation will be kept: remove it by hand if it is out of date.',
-    )).toBeInTheDocument();
-  });
-
-  it('labels the placement a virtual machine changes', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          rows: [{
-            external_type: 'vm', external_id: '60', external_name: 'par-app-02',
-            external_url: 'https://netbox.internal/virtualization/virtual-machines/60/',
-            action: 'update',
-            asset: { id: 'asset-60', name: 'par-app-02', asset_reference: 'AST-60' },
-            matched_by: 'link', candidates: [], skip_reason: null,
-            diffs: [{ field: 'placement', before: 'PAR-ESX-01', after: 'PAR-VSPHERE-CL01' }],
-            warnings: [],
-          }],
-        });
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-    await openPreview();
-
-    expect(screen.getByText('Placement: PAR-ESX-01 → PAR-VSPHERE-CL01')).toBeInTheDocument();
-  });
-
-  it('points at the mappings when no match is saved, instead of listing skipped objects', async () => {
-    const defaultGet = (apiClient.get as any).getMockImplementation();
-    (apiClient.get as any).mockImplementation((url: string, config?: any) => (
-      url === '/netbox/mapping-options' ? Promise.resolve(MAPPING_OPTIONS) : defaultGet(url, config)
-    ));
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          counts: { ...PREVIEW.counts, create: 0, update: 0, unchanged: 0 },
-          saved_matches: { roles: 0, sites: 2 },
-        });
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText(/^No role match is saved yet/)).toBeInTheDocument();
-    expect(screen.queryByText(/^Skipped/)).not.toBeInTheDocument();
-    // Applying would import nothing and still open the automatic runs.
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open the mappings' }));
-
-    await waitFor(() => expect(screen.queryByText('Review before applying')).not.toBeInTheDocument());
-    expect(await screen.findByText('Netbox roles')).toBeInTheDocument();
-  });
-
-  it('shows only the translated error when the preview cannot be read', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ok: false,
-          code: 'netbox_unreachable',
-          message: 'connect ECONNREFUSED 172.18.0.9:8999',
-          counts: { create: 0, update: 0, unchanged: 0, ambiguous: 0, skipped: 0, missing: 0, error: 0 },
-          rows: [],
-          rows_truncated: false,
-          batch: { listed: 0, remaining: 0 },
-          missing: [],
-          saved_matches: { roles: 1, sites: 1 },
-          sub_locations: { available: true, changes: [] },
-        });
-      }
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText('The Netbox server could not be reached.')).toBeInTheDocument();
-    expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/172\.18/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nothing to create or update/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/0 to create/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
-  });
-
-  it('groups the preview by what will happen and shows the field diffs', async () => {
-    renderPage();
-    await screen.findByText('par-esx-01');
-
-    fireEvent.click(screen.getByText('Synchronise now'));
-
-    await waitFor(() => expect(screen.getByText('Review before applying')).toBeInTheDocument());
-    expect(screen.getByText('To create (1)')).toBeInTheDocument();
-    expect(screen.getByText('To update (1)')).toBeInTheDocument();
-    expect(screen.getByText('Skipped (1)')).toBeInTheDocument();
-    expect(screen.getByText('Serial number: OLD1 → NEW1')).toBeInTheDocument();
-    expect(screen.getByText('Role not mapped · 1')).toBeInTheDocument();
-    expect(screen.getByText('Warnings')).toBeInTheDocument();
-    // Notice translated by code, with its params interpolated.
-    expect(screen.getByText('The operating system "Photon OS" is not in your catalogue, so it will be left unchanged.')).toBeInTheDocument();
-  });
-
-  it('offers no choice on an object an earlier run already linked, and says how a first match was made', async () => {
-    const linkedRow = {
-      ...PREVIEW.rows[1],
-      external_id: '99', external_name: 'par-web-01',
-      asset: { id: 'asset-9', name: 'PAR-WEB-01', asset_reference: 'AST-11' },
-      matched_by: 'link',
-      diffs: [{ field: 'operating_system', before: 'Ubuntu 22.04 LTS', after: 'NixOS 25.05' }],
-      warnings: [],
-    };
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') return Promise.resolve({ ...PREVIEW, rows: [...PREVIEW.rows, linkedRow] });
-      return Promise.resolve({});
-    });
-    renderPage();
-    await screen.findByText('par-esx-01');
-    fireEvent.click(screen.getByText('Synchronise now'));
-    await waitFor(() => expect(screen.getByText('Review before applying')).toBeInTheDocument());
-
-    // Already linked: the change is shown, nothing to decide.
-    expect(screen.getByText('Operating system: Ubuntu 22.04 LTS → NixOS 25.05')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Link instead for par-web-01')).not.toBeInTheDocument();
-    // First match by serial number: said so, and open to correction.
-    expect(screen.getByText('Recognised by its serial number.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Link instead for par-esx-02')).toBeInTheDocument();
-    expect(screen.getByText('Nothing is changed yet. These values are written when you press Apply.')).toBeInTheDocument();
-  });
-
-  it('renders the Netbox status notice with the status translated, not the raw value', async () => {
-    (apiClient.get as any).mockImplementation((url: string) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') {
-        return Promise.resolve({
-          items: [{
-            ...AMBIGUOUS_ROW,
-            state: 'linked',
-            external_status: 'failed',
-            candidates: [],
-            message: {
-              code: 'netbox_status_attention',
-              params: { value: 'failed' },
-              text: 'SERVER ENGLISH, SHOULD NOT BE SHOWN',
-            },
-          }],
-          total: 1,
-        });
-      }
-      throw new Error(`Unexpected GET ${url}`);
-    });
-
-    renderPage('/it/settings/netbox?state=linked');
-
-    expect(await screen.findByText('Netbox reports this object as failed.')).toBeInTheDocument();
-    expect(screen.queryByText(/SHOULD NOT BE SHOWN/)).not.toBeInTheDocument();
-    // The raw value never leaks into the sentence.
-    expect(screen.queryByText(/as failed\./)).toBeInTheDocument();
-  });
-
-  it('falls back to the server text for a notice code this build does not know', async () => {
-    (apiClient.get as any).mockImplementation((url: string, config?: any) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') {
-        return Promise.resolve({
-          items: [{
-            ...AMBIGUOUS_ROW,
-            message: { code: 'something_new_from_the_backend', params: {}, text: 'A newer server explained this.' },
-          }],
-          total: 1,
-        });
-      }
-      throw new Error(`Unexpected GET ${url}`);
-    });
-
-    renderPage();
-
-    expect(await screen.findByText('A newer server explained this.')).toBeInTheDocument();
-  });
-
-  it('shows the first preview without reuse_inventory and puts the decision notice on the row', async () => {
-    await openPreview();
-
-    expect(previewCalls()[0][1]).toEqual({});
-    // Decision-tier notice sits next to the candidates it is about.
-    expect(screen.getByText('An asset already uses the address 10.1.2.3. Choose whether it is the same equipment.'))
-      .toBeInTheDocument();
-    expect(screen.getByText('Suggested: PAR-ESX-03 AST-11')).toBeInTheDocument();
-  });
-
-  it('sends the decision taken on a new object in the next preview', async () => {
-    await openPreview();
-
-    fireEvent.click(screen.getByLabelText('Link instead for par-sw-02'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Do not import this object/ }));
-
-    // Shown at once, before the new plan comes back.
-    expect(screen.getByText('Will not be imported')).toBeInTheDocument();
-
-    await waitFor(() => expect(previewCalls()).toHaveLength(2), { timeout: 3000 });
-    expect(previewCalls()[1][1]).toEqual({
-      decisions: [{ external_type: 'device', external_id: '12', action: 'ignore' }],
-      reuse_inventory: true,
-    });
-  });
-
-  it('links every object that has a single suggestion in one go', async () => {
-    await openPreview();
-
-    fireEvent.click(screen.getByText('Link the 2 objects that have a single suggestion'));
-
-    await waitFor(() => expect(previewCalls()).toHaveLength(2), { timeout: 3000 });
-    expect(previewCalls()[1][1]).toEqual({
-      decisions: [
-        { external_type: 'device', external_id: '15', action: 'link', asset_id: 'asset-5' },
-        { external_type: 'device', external_id: '16', action: 'link', asset_id: 'asset-6' },
-      ],
-      reuse_inventory: true,
-    });
-  });
-
-  it('undoing a decision takes it out of the next preview', async () => {
-    await openPreview();
-
-    fireEvent.click(screen.getByLabelText('Link instead for par-sw-02'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Do not import this object/ }));
-    await waitFor(() => expect(previewCalls()).toHaveLength(2), { timeout: 3000 });
-
-    fireEvent.click(screen.getByLabelText('Undo the choice for par-sw-02'));
-    expect(screen.queryByText('Will not be imported')).not.toBeInTheDocument();
-
-    await waitFor(() => expect(previewCalls()).toHaveLength(3), { timeout: 3000 });
-    expect(previewCalls()[2][1]).toEqual({ decisions: [], reuse_inventory: true });
-  });
-
-  it('applies the run with the decisions taken in the dialog', async () => {
-    await openPreview();
-
-    fireEvent.click(screen.getByLabelText('Link instead for par-sw-02'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Do not import this object/ }));
-    await waitFor(() => expect(previewCalls()).toHaveLength(2), { timeout: 3000 });
-
-    fireEvent.click(screen.getByText('Apply'));
-
-    // The run is told what the preview listed, row by row: it writes nothing else.
-    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/netbox/sync', {
-      decisions: [{ external_type: 'device', external_id: '12', action: 'ignore' }],
-      reviewed: PREVIEW.rows.map((row) => ({ external_type: row.external_type, external_id: row.external_id })),
-    }));
-  });
-
-  it('presents a large inventory as a batch and applies that batch only', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          counts: { ...PREVIEW.counts, create: 640, update: 310, skipped: 600 },
-          rows_truncated: true,
-          batch: { listed: PREVIEW.rows.length, remaining: 830 },
-          skipped_by_reason: { unmapped_role: 600 },
-        });
-      }
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText(/^This is one batch\. 830 more objects are waiting/)).toBeInTheDocument();
-    // Section titles say how much of each group this batch holds.
-    expect(screen.getByText('To create (1 / 640)')).toBeInTheDocument();
-    expect(screen.getByText('To update (1 / 310)')).toBeInTheDocument();
-    // Out-of-scope objects come as counts from the server, not as rows.
-    expect(screen.getByText('Skipped (600)')).toBeInTheDocument();
-    expect(screen.getByText('Role not mapped · 600')).toBeInTheDocument();
-    expect(screen.queryByText('And 600 more')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Everything is applied/)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Apply this batch' }));
-
-    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/netbox/sync', {
-      decisions: [],
-      reviewed: PREVIEW.rows.map((row) => ({ external_type: row.external_type, external_id: row.external_id })),
-    }));
-  });
-
-  it('names the skipped objects and says how many the sample leaves out', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          counts: { ...PREVIEW.counts, skipped: 4 },
-          skipped_by_reason: { unmapped_site: 3, unnamed: 1 },
-          skipped_names: { unmapped_site: ['par-pdu-01', ''], unnamed: [''] },
-        });
-      }
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(screen.getByText('Site not mapped · 3')).toBeInTheDocument();
-    expect(screen.getByText('par-pdu-01')).toBeInTheDocument();
-    expect(screen.getByText('And 1 more')).toBeInTheDocument();
-    expect(screen.getByText('No name in Netbox · 1')).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getAllByText('Without a name')).toHaveLength(2);
-  });
-
-  it('refuses to apply against a server that would ignore the reviewed list', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        // An older server: truncated rows, no `batch`, and it applies everything.
-        const { batch: _batch, ...older } = PREVIEW as any;
-        return Promise.resolve({ ...older, rows_truncated: true });
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText(/^The server is older than this page/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
-    expect(screen.queryByText(/and nothing else/)).not.toBeInTheDocument();
-  });
-
-  it('says exactly what Apply is about to write', async () => {
-    await openPreview();
-    // PREVIEW lists one creation and one update.
-    expect(await screen.findByText('Applying writes the 2 creations and updates listed here, and nothing else.'))
-      .toBeInTheDocument();
-  });
-
-  it('does not announce writes when the preview lists none', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        const rows = (PREVIEW as any).rows.filter((row: any) => row.action !== 'create' && row.action !== 'update');
-        return Promise.resolve({ ...PREVIEW, rows });
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText(/^Nothing to create or update here/)).toBeInTheDocument();
-    expect(screen.queryByText(/and nothing else/)).not.toBeInTheDocument();
-  });
-
-  it('offers the next batch while objects wait for review', async () => {
-    (apiClient.get as any).mockImplementation((url: string) => {
-      if (url === '/netbox/status') return Promise.resolve({ ...STATUS, review_pending: 830 });
-      if (url === '/netbox/records') return Promise.resolve({ items: [], total: 0 });
-      throw new Error(`Unexpected GET ${url}`);
-    });
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') return Promise.resolve(PREVIEW);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    renderPage();
-
-    expect(await screen.findByText(
-      '830 objects are still waiting for review. Automatic synchronisation is on hold until they are reviewed.',
-    )).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Review the next batch' }));
-
-    expect(await screen.findByText('Review before applying')).toBeInTheDocument();
-  });
-
-  it('links an object to an existing asset through the shared picker', async () => {
-    (apiClient.get as any).mockImplementation((url: string, config?: any) => {
-      if (url === '/netbox/status') return Promise.resolve(STATUS);
-      if (url === '/netbox/records') {
-        const state = config?.params?.state;
-        const items = state === 'ambiguous' ? [AMBIGUOUS_ROW] : [];
-        return Promise.resolve({ items, total: items.length });
-      }
-      if (url === '/assets') {
-        return Promise.resolve({
-          items: [{ id: 'asset-9', name: 'PAR-SW-02', asset_reference: 'AST-20' }],
-          total: 1,
-        });
-      }
-      throw new Error(`Unexpected GET ${url}`);
-    });
-
-    await openPreview();
-
-    fireEvent.click(screen.getByLabelText('Link instead for par-sw-02'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Link to an existing asset/ }));
-
-    const search = await screen.findByLabelText('Search for an asset');
-    fireEvent.change(search, { target: { value: 'par' } });
-    fireEvent.click(await screen.findByText('PAR-SW-02', undefined, { timeout: 3000 }));
-
-    expect(screen.getByText('Linked by you to PAR-SW-02')).toBeInTheDocument();
-    await waitFor(() => expect(previewCalls()).toHaveLength(2), { timeout: 3000 });
-    expect(previewCalls()[1][1]).toEqual({
-      decisions: [{ external_type: 'device', external_id: '12', action: 'link', asset_id: 'asset-9' }],
-      reuse_inventory: true,
-    });
-  });
-
-  it('drops the refused decision and shows what the backend said', async () => {
-    (apiClient.post as any).mockImplementation((url: string, body?: any) => {
-      if (url === '/netbox/sync/preview') {
-        if (body?.decisions?.length) {
-          return Promise.reject({
-            response: { data: { statusCode: 409, code: 'NETBOX_ASSET_ALREADY_LINKED', message: 'PAR-ESX-03 is already linked to par-esx-99.' } },
-          });
-        }
-        return Promise.resolve(PREVIEW);
-      }
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    fireEvent.click(screen.getByLabelText('Decide about par-esx-03'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Link to PAR-ESX-03/ }));
-
-    expect(await screen.findByText('PAR-ESX-03 is already linked to par-esx-99.', undefined, { timeout: 3000 }))
-      .toBeInTheDocument();
-    // The refused decision is gone, and no further preview is asked for.
-    await waitFor(() => expect(screen.getByLabelText('Decide about par-esx-03')).toBeInTheDocument());
-    await new Promise((resolve) => { setTimeout(resolve, 900); });
-    expect(previewCalls()).toHaveLength(2);
-  });
-  it('lists the sub-locations a run changes, once each', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({
-          ...PREVIEW,
-          // The equipment row says where the asset goes, in words: the field
-          // label is translated, never the raw diff key.
-          rows: PREVIEW.rows.map((row) => (row.external_id === '13'
-            ? { ...row, diffs: [{ field: 'sub_location', before: null, after: 'Salle serveurs' }] }
-            : row)),
-          sub_locations: {
-            available: true,
-            changes: [
-              {
-                action: 'create', sub_item_id: null, location_id: 'loc-1', location_name: 'Paris Data Center',
-                external_id: '6', external_url: 'https://netbox.internal/dcim/locations/6/',
-                name: 'Salle serveurs', previous_name: null, description: null, asset_count: 12,
-              },
-              {
-                action: 'rename', sub_item_id: 'sub-1', location_id: 'loc-1', location_name: 'Paris Data Center',
-                external_id: '7', external_url: 'https://netbox.internal/dcim/locations/7/',
-                name: 'Salle B', previous_name: 'Salle A', description: null, asset_count: 0,
-              },
-              {
-                action: 'conflict', sub_item_id: null, location_id: 'loc-2', location_name: 'Gouda Server Room',
-                external_id: '9', external_url: 'https://netbox.internal/dcim/locations/9/',
-                name: 'Local technique', previous_name: null, description: null, asset_count: 1,
-              },
-            ],
-          },
-        });
-      }
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText('Sub-locations (3)')).toBeInTheDocument();
-    expect(screen.getByText(/^Sub-location: .* → Salle serveurs$/)).toBeInTheDocument();
-    expect(screen.queryByText(/sub_location/)).not.toBeInTheDocument();
-    expect(screen.getByText('New')).toBeInTheDocument();
-    // A rename reads as one shared row changing, not as every asset moving.
-    expect(screen.getByText('Salle A → Salle B')).toBeInTheDocument();
-    expect(screen.getByText('Will be renamed')).toBeInTheDocument();
-    expect(screen.getByText('Name already used, will be left unchanged')).toBeInTheDocument();
-    expect(screen.getByText('12 assets')).toBeInTheDocument();
-    // A shared row nobody ends up in shows no count at all.
-    expect(screen.queryByText('0 assets')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Salle serveurs' }))
-      .toHaveAttribute('href', 'https://netbox.internal/dcim/locations/6/');
-  });
-
-  it('says nothing about sub-locations when the run changes none', async () => {
-    await openPreview();
-
-    expect(await screen.findByText('To create (1)')).toBeInTheDocument();
-    expect(screen.queryByText(/^Sub-locations/)).not.toBeInTheDocument();
-  });
-
-  it('says why sub-locations were left alone when Netbox refused its locations', async () => {
-    (apiClient.post as any).mockImplementation((url: string) => {
-      if (url === '/netbox/sync/preview') {
-        return Promise.resolve({ ...PREVIEW, sub_locations: { available: false, changes: [] } });
-      }
-      if (url === '/netbox/sync') return Promise.resolve(STATUS);
-      throw new Error(`Unexpected POST ${url}`);
-    });
-
-    await openPreview();
-
-    expect(await screen.findByText('Netbox did not return its locations. Sub-locations will be left unchanged.'))
-      .toBeInTheDocument();
-    // The equipment plan is untouched by it.
-    expect(screen.getByText('To create (1)')).toBeInTheDocument();
-  });
 });

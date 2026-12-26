@@ -175,7 +175,8 @@ function getLocalePrefix(locale?: string): string {
 /**
  * Slug for a route. A screen opened by a trial step opens that step's guide. IT settings: the
  * Netbox tab (`/it/settings/netbox`, or the former `?tab=netbox` before the page replaces it) opens
- * the Netbox manual, the lists tab the IT settings manual.
+ * the Netbox manual, the lists tab the IT settings manual. The inventory review of the Netbox objects
+ * (`?source=netbox`) opens the Netbox manual too.
  */
 export function getDocSlug(pathname: string, search?: string): string | null {
   const guide = stepGuideSlug(pathname, search);
@@ -183,6 +184,7 @@ export function getDocSlug(pathname: string, search?: string): string | null {
   if (/^\/it\/settings(?:\/|$)/.test(pathname) && new URLSearchParams(search ?? '').get('tab') === 'netbox') {
     return 'netbox';
   }
+  if (pathname === '/it/inventory' && new URLSearchParams(search ?? '').get('source') === 'netbox') return 'netbox';
   for (const [pattern, slug] of routeToDocSlug) {
     if (pattern.test(pathname)) return slug;
   }
