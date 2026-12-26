@@ -37,6 +37,8 @@ export const portfolioProjectsRecord = {
     portfolio_project_milestones: 'milestone',
     portfolio_project_attachments: 'attachment',
     portfolio_project_time_entries: 'time_entry',
+    // Written with the item in `record_id` and the project as parent (`deadline-project-links.service.ts`).
+    end_of_support_projects: 'end_of_support_project',
     // The project's tasks: the saved task names it (`related_object_type` = 'project').
     tasks: 'task',
     // `record_id` is the project: the sets written from its tabs.
@@ -84,7 +86,7 @@ export const portfolioProjectsRecord = {
     portfolio_cost_coverage: { resource: 'portfolio_costs', level: 'contributor' },
     portfolio_project_cost_baselines: { resource: 'portfolio_costs', level: 'reader' },
   },
-  explicitParentLabels: [],
+  explicitParentLabels: ['end_of_support_projects'],
   exclusions: [],
 } as const satisfies RecordHistoryRecord;
 

@@ -3,9 +3,9 @@ import { codedForbidden } from '../../auth/module-right-required';
 import { AiPolicyService } from '../ai-policy.service';
 import { FxRateService } from '../../currency/fx-rate.service';
 import { convertTurnovers, turnoverMissingItems, TurnoverFxMissingItem, yearRateSetId } from '../../spend/allocation-distribution';
-import { listAiTechnologies, listAiTechnologyVersions, resolveAiApplicationsReach } from './ai-technologies.query';
+import { listAiTechnologies, listAiTechnologyVersions, readsEveryAiProject, resolveAiApplicationsReach } from './ai-technologies.query';
 import { listAiVulnerabilities, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
-import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps } from './ai-support.query';
+import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, projectsVisibility } from './ai-support.query';
 import { EndOfSupportService } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService, type PermissionLevel, type Resource } from '../../permissions/permissions.service';
 import { RolesService } from '../../roles/roles.service';
@@ -2092,13 +2092,14 @@ export class AiAggregateExecutor {
       const opts = { manager: context.manager, tenantId: context.tenantId, userId: context.userId };
       const result = input.entity_type === 'support_gaps'
         ? await listAiSupportGaps(service, opts, applications, scoped.query, true)
-        : await listAiSupportDeadlines(service, opts, applications, scoped.query, true);
+        : await listAiSupportDeadlines(service, opts, applications, await readsEveryAiProject(context, this.policy), scoped.query, true);
       const rows = result.items;
       const groups = aggregateSupportRows(input.entity_type, rows, input.group_by, fn, metric?.key ?? null);
       const total = rows.length;
       return {
         applications_visible: result.applications_visible,
         ...(result.applications_visible ? {} : { applications_visible_note: APPLICATIONS_UNREAD_NOTE }),
+        ...projectsVisibility(result),
         group_by: input.group_by,
         metric: metric?.key ?? null,
         function: fn,

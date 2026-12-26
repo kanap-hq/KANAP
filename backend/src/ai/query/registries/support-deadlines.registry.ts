@@ -1,5 +1,6 @@
 import { DEFAULT_HORIZON, HORIZONS } from '../../../technologies/reports/end-of-support.service';
-import { APPLICATIONS_UNREAD_NOTE } from '../ai-support.query';
+import { PROJECT_STATES } from '../../../technologies/reports/deadline-projects';
+import { APPLICATIONS_UNREAD_NOTE, PROJECTS_UNREAD_NOTE } from '../ai-support.query';
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 
 /**
@@ -156,6 +157,41 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       groupable: false,
       blankable: true,
     },
+    project_state: {
+      ai: 'project_state',
+      grid: 'project_state',
+      type: 'set',
+      description: 'The open projects (neither done nor cancelled) a person attached to this deadline: none (no open project attached), late (at least one attached open project has a planned end after the date; never on a date already passed), linked (any other). A project merely linked to the subject does not count: see `other_projects`. '
+        + PROJECTS_UNREAD_NOTE,
+      values: [...PROJECT_STATES],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
+    projects: {
+      ai: 'projects',
+      grid: 'projects',
+      type: 'text',
+      description: 'References and names of the open projects attached to the deadline, at most ten then "and N other projects". Filtering: a reference (PRJ-n) compares exactly, any other value matches the name. Read a project\'s status and planned end on the family projects. Null when there is none, or when `projects_visible` is false, which is not "none".',
+      sortable: false,
+      groupable: false,
+    },
+    project_count: {
+      ai: 'project_count',
+      grid: 'project_count',
+      type: 'number',
+      description: 'Number of open projects attached to the deadline. Null when the caller does not read every project, which is not "none".',
+      sortable: false,
+      groupable: false,
+    },
+    other_projects: {
+      ai: 'other_projects',
+      grid: 'other_projects',
+      type: 'text',
+      description: 'References and names of the other open projects: linked to the subject, or for a technology or an operating system to the servers it reaches, and not attached to this deadline. They do not count in `project_state`, and nothing recorded says that they deal with the deadline: say so, never present one as its project. At most ten then "and N other projects". Filtering: a reference (PRJ-n) compares exactly, any other value matches the name. Null when there is none, or when `projects_visible` is false, which is not "none".',
+      sortable: false,
+      groupable: false,
+    },
   },
   sortFields: {
     subject_type: 'subject_type',
@@ -176,6 +212,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       subject_type: { expression: 'subject_type' },
       state: { expression: 'state' },
       end_of_support_year: { expression: 'end_of_support_year' },
+      project_state: { expression: 'project_state' },
     },
     metricFields: {
       date: { expression: 'date', type: 'date' },

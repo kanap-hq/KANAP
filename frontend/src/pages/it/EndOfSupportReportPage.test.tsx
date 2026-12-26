@@ -8,13 +8,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
 import { downloadBlob } from '../../utils/downloadBlob';
-import EndOfSupportReportPage, { type DeadlineRow, type GapRow } from './EndOfSupportReportPage';
+import EndOfSupportReportPage, { type DeadlineRow, type GapRow, type ProjectRef } from './EndOfSupportReportPage';
 
-vi.mock('../../api', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
-const auth = vi.hoisted(() => ({ allowed: true }));
+const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: () => auth.allowed }),
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.allowed && !(level === 'member' && auth.denied.includes(resource)) }),
 }));
 vi.mock('../ForbiddenPage', () => ({ default: () => <div>Forbidden</div> }));
 vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
@@ -23,8 +23,12 @@ vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
 }));
 
 const getMock = vi.mocked(api.get);
+const postMock = vi.mocked(api.post);
+const deleteMock = vi.mocked(api.delete);
 
+const UNREAD = { projects: null, other_projects: null, project_state: null };
 const SQL: DeadlineRow = {
+  ...UNREAD,
   key: 'technology:v16',
   type: 'technology',
   item_id: 'tech-1',
@@ -42,6 +46,7 @@ const SQL: DeadlineRow = {
   applications: [{ id: 'app-1', name: 'ERP', reference: 'APP-3' }],
 };
 const HARDWARE: DeadlineRow = {
+  ...UNREAD,
   key: 'hardware:end_of_life:asset-9',
   type: 'hardware',
   item_id: 'asset-9',
@@ -59,6 +64,7 @@ const HARDWARE: DeadlineRow = {
   applications: [{ id: 'app-2', name: 'CRM', reference: 'APP-5' }],
 };
 const APPLICATION: DeadlineRow = {
+  ...UNREAD,
   key: 'application:app-7',
   type: 'application',
   item_id: 'app-7',
@@ -76,6 +82,7 @@ const APPLICATION: DeadlineRow = {
   applications: [{ id: 'app-7', name: 'Legacy HR', reference: 'APP-7' }],
 };
 const OS: DeadlineRow = {
+  ...UNREAD,
   key: 'operating_system:win2012',
   type: 'operating_system',
   item_id: 'tech-os',
@@ -116,6 +123,34 @@ const GAP: GapRow = {
   related_name: null,
   version: null,
 };
+
+const project = (number: number, name: string, over: Partial<ProjectRef> = {}): ProjectRef => ({
+  id: `project-${number}`, name, reference: `PRJ-${number}`, status: 'in_progress', planned_end: '2027-06-30', ...over,
+});
+/** The rows as a reader of every project gets them: two projects, one too late, none, one in time. */
+const WITH_PROJECTS: DeadlineRow[] = [
+  {
+    ...SQL, server_count: 6, project_state: 'linked',
+    projects: [project(4, 'Database upgrade', { status: 'on_hold', planned_end: null }), project(5, 'Data move')],
+    other_projects: [{ ...project(6, 'Server renewal'), server_count: 4 }, { ...project(7, 'Audit'), server_count: null }],
+  },
+  { ...HARDWARE, project_state: 'late', projects: [project(8, 'Host replacement')], other_projects: [] },
+  { ...OS, project_state: 'none', projects: [], other_projects: [] },
+  { ...APPLICATION, project_state: 'linked', projects: [project(9, 'HR rewrite', { planned_end: '2027-02-28' })], other_projects: [] },
+];
+
+function respondWithProjects() {
+  respond();
+  const base = getMock.getMockImplementation()!;
+  getMock.mockImplementation(async (url: string, config?: any) => {
+    const answer: any = await base(url, config);
+    if (url === '/portfolio/team-members/me') return { data: { default_category_id: 'category-1' } } as any;
+    if (url === '/portfolio/projects') return { data: { items: [{ id: 'project-4', name: 'Database upgrade', item_number: 4 }, { id: 'project-20', name: 'Other work', item_number: 20 }] } } as any;
+    return url === '/technologies/reports/end-of-support'
+      ? { data: { ...answer.data, projects_visible: true, items: WITH_PROJECTS } } as any
+      : answer;
+  });
+}
 
 function respond({ applicationsVisible = true } = {}) {
   getMock.mockImplementation(async (url: string, config?: any) => {
@@ -160,7 +195,10 @@ describe('EndOfSupportReportPage', () => {
   beforeEach(() => {
     getMock.mockReset();
     vi.mocked(downloadBlob).mockReset();
+    postMock.mockReset().mockResolvedValue({ data: { id: 'project-new' } } as any);
+    deleteMock.mockReset().mockResolvedValue({ data: {} } as any);
     auth.allowed = true;
+    auth.denied = [];
   });
 
   it('lists the deadlines with their state, and filters by type', async () => {
@@ -361,6 +399,207 @@ describe('EndOfSupportReportPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
       params: { list: 'gaps', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  it('names the project of each deadline, and says when it ends too late', async () => {
+    respondWithProjects();
+    renderPage();
+    const row = async (name: RegExp) => (await screen.findByRole('link', { name })).closest('tr')!;
+    const cell = (tr: HTMLElement) => {
+      const headers = Array.from(tr.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent);
+      return tr.querySelectorAll('td')[headers.indexOf('Project')] as HTMLElement;
+    };
+    const hardware = cell(await row(/ESX-09/));
+    expect(within(hardware).getByRole('link', { name: /Host replacement/ }).getAttribute('href')).toBe('/portfolio/projects/PRJ-8');
+    const late = within(hardware).getByText('Ends too late');
+    expect(late.getAttribute('aria-description')).toBe('Planned end 30 Jun 27');
+    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects');
+    expect(cell(await row(/Windows Server/)).textContent).toBe('No project');
+    expect(within(cell(await row(/Legacy HR/))).queryByText('Ends too late')).toBeNull();
+  });
+
+  it('lists the projects of an open row, with the servers they come from', async () => {
+    respondWithProjects();
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    fireEvent.click(sql);
+    const linesUnder = (title: string) => within(within(sql.nextElementSibling as HTMLElement).getByText(title).parentElement!)
+      .getAllByRole('listitem').map((line) => line.textContent);
+    expect(linesUnder('Projects attached')).toEqual(['PRJ-4 Database upgradeOn holdNo planned end', 'PRJ-5 Data moveIn progressPlanned end 30 Jun 27']);
+    // Linked without being attached: apart, one click away.
+    expect(linesUnder('Other linked projects')).toEqual([
+      'PRJ-6 Server renewalIn progressPlanned end 30 Jun 274 of 6 serversAttach', 'PRJ-7 AuditIn progressPlanned end 30 Jun 27Attach',
+    ]);
+    // Neither a server nor another application, but a project: the row opens too.
+    const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
+    expect(application.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(application);
+    expect(within(application.nextElementSibling as HTMLElement).getByRole('link', { name: /HR rewrite/ })).toBeTruthy();
+  });
+
+  const SQL_PROJECTS = '/technologies/reports/end-of-support/technology%3Av16/projects';
+  const pick = async (name: RegExp) => {
+    const row = (await screen.findByRole('link', { name })).closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Attach a project' }));
+    // Its own button: the row stays closed.
+    expect(row.getAttribute('aria-expanded')).not.toBe('true');
+    return screen.findByRole('listbox', { name: 'Attach a project' });
+  };
+  const reads = () => getMock.mock.calls.filter(([url]) => url === '/technologies/reports/end-of-support').length;
+
+  it('attaches a project of the list, without those already attached', async () => {
+    respondWithProjects();
+    renderPage();
+    const listbox = await pick(/SQL Server/);
+    const option = await within(listbox).findByRole('option', { name: /Other work/ });
+    expect(within(listbox).queryByRole('option', { name: /Database upgrade/ })).toBeNull();
+    const [, search] = getMock.mock.calls.find(([url]) => url === '/portfolio/projects')!;
+    const statuses = JSON.parse((search as any).params.filters).status.values;
+    expect(statuses).toContain('on_hold');
+    expect(statuses).not.toContain('done');
+    expect(statuses).not.toContain('cancelled');
+    const before = reads();
+    fireEvent.click(option);
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_PROJECTS, { id: 'project-20' }));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('attaches a linked project and detaches an attached one from the open row', async () => {
+    respondWithProjects();
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    fireEvent.click(sql);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach PRJ-6 to this deadline' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_PROJECTS, { id: 'project-6' }));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Detach PRJ-5' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Detach PRJ-5' }));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(`${SQL_PROJECTS}/project-5`));
+  });
+
+  it('creates the project named after the item and due on its date, unless the date is past', async () => {
+    respondWithProjects();
+    renderPage();
+    let listbox = await pick(/ESX-09/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: 'Create the project "End of support: ESX-09"' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/portfolio/projects', expect.objectContaining({
+      origin: 'fast_track', name: 'End of support: ESX-09', deadline: '2027-01-31', category_id: 'category-1',
+    })));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/hardware%3Aend_of_life%3Aasset-9/projects', { id: 'project-new' }));
+    listbox = await pick(/SQL Server/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: 'Create the project "End of support: SQL Server 2016"' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_PROJECTS, { id: 'project-new' }));
+    const [, body] = postMock.mock.calls.filter(([url]) => url === '/portfolio/projects')[1];
+    expect(body).not.toHaveProperty('deadline');
+  });
+
+  it('waits for a creation before another, then searches again', async () => {
+    respondWithProjects();
+    let created!: () => void;
+    postMock.mockImplementation((url: string) => (url === '/portfolio/projects'
+      ? new Promise((resolve) => { created = () => resolve({ data: { id: 'project-new' } } as any); })
+      : Promise.resolve({ data: {} } as any)));
+    renderPage();
+    const searches = () => getMock.mock.calls.filter(([url]) => url === '/portfolio/projects').length;
+    const listbox = await pick(/ESX-09/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: /Create the project/ }));
+    const buttons = () => screen.getAllByRole('button', { name: 'Attach a project' }) as HTMLButtonElement[];
+    await waitFor(() => expect(buttons().every((button) => button.disabled)).toBe(true));
+    await waitFor(() => expect(created).toBeTruthy());
+    created();
+    await waitFor(() => expect(buttons().every((button) => !button.disabled)).toBe(true));
+    const before = searches();
+    await pick(/SQL Server/);
+    await waitFor(() => expect(searches()).toBe(before + 1));
+  });
+
+  it('keeps the refusal on the page when its row is gone', async () => {
+    respondWithProjects();
+    renderPage('/it/technologies/end-of-support?type=hardware');
+    const listbox = await pick(/ESX-09/);
+    const option = await within(listbox).findByRole('option', { name: /Other work/ });
+    postMock.mockRejectedValue(new Error('gone'));
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      const answer: any = await base(url, config);
+      return url === '/technologies/reports/end-of-support' ? { data: { ...answer.data, items: [] } } as any : answer;
+    });
+    fireEvent.click(option);
+    expect(await screen.findByText('Nothing reaches its end of support within this horizon.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('The project could not be attached.');
+  });
+
+  it('says that the project was created when only the attachment failed', async () => {
+    respondWithProjects();
+    postMock.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects') return { data: { id: 'project-new' } } as any;
+      throw new Error('refused');
+    });
+    renderPage();
+    const listbox = await pick(/ESX-09/);
+    fireEvent.click(await within(listbox).findByRole('option', { name: /Create the project/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The project End of support: ESX-09 was created but could not be attached.');
+  });
+
+  it('offers only what the person may do', async () => {
+    auth.denied = ['infrastructure', 'portfolio_projects'];
+    respondWithProjects();
+    renderPage();
+    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
+    expect(within(sql).queryByRole('button', { name: 'Attach a project' })).toBeNull();
+    fireEvent.click(sql);
+    expect(screen.queryByRole('button', { name: /^(Attach PRJ|Detach)/ })).toBeNull();
+    // An application follows its own right; without the right to create projects, only the list.
+    const listbox = await pick(/Legacy HR/);
+    expect(await within(listbox).findByRole('option', { name: /Other work/ })).toBeTruthy();
+    expect(within(listbox).queryByRole('option', { name: /Create the project/ })).toBeNull();
+  });
+
+  it('filters by project, in the address and in the export', async () => {
+    respondWithProjects();
+    renderPage('/it/technologies/end-of-support?project=late');
+    expect(await screen.findByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('SQL Server')).toBeNull();
+    const field = screen.getByRole('combobox', { name: 'Project' });
+    expect(field.textContent).toContain('Ends too late');
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'No project' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?project=none%2Clate'));
+    expect(screen.getByText('Windows Server')).toBeTruthy();
+    expect(screen.getByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('Legacy HR')).toBeNull();
+    // Both ticked is not every deadline: the field names them.
+    expect(field.textContent).not.toContain('All');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Ends too late' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?project=none'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export table', hidden: true }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, project: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
+  });
+
+  it('says that no deadline matches the project filter', async () => {
+    respondWithProjects();
+    renderPage('/it/technologies/end-of-support?type=application&project=none');
+    expect(await screen.findByText('No deadline matches this filter.')).toBeTruthy();
+  });
+
+  it('has no project column, filter or export parameter for a reader who does not read every project', async () => {
+    respond();
+    renderPage('/it/technologies/end-of-support?project=none');
+    expect(await screen.findByText('SQL Server')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
+    expect(screen.queryByText('No project')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, format: 'csv', language: 'en', tz: expect.any(String) },
       responseType: 'blob',
     }));
   });

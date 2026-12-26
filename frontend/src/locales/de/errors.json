@@ -279,6 +279,7 @@
   "APPLICATION_ETL_IN_USE": "Lassen Sie „Datenintegration / ETL“ aktiviert, solange die Anwendung als Middleware für {{records}} dient.",
   "APPLICATION_HAS_INTERFACES_one": "{{usages}} nutzt diese Anwendung. Deaktivieren Sie die Anwendung oder ändern Sie die Schnittstelle so, dass sie die Anwendung nicht mehr nutzt.",
   "APPLICATION_HAS_INTERFACES_other": "{{usages}} nutzen diese Anwendung. Deaktivieren Sie die Anwendung oder ändern Sie die Schnittstellen so, dass sie die Anwendung nicht mehr nutzen.",
+  "DEADLINE_PROJECT_CLOSED": "Ein abgeschlossenes oder abgebrochenes Projekt kann keinem Supportende zugeordnet werden.",
   "CREATION_CANCEL_EXPIRED": "Dieser Datensatz wird nicht mehr angelegt: Löschen Sie ihn stattdessen.",
   "CREATION_CANCEL_EXPIRED_PROJECT": "Dieses Projekt wird nicht mehr angelegt: Setzen Sie seinen Status stattdessen auf Abgebrochen.",
   "COST_CENTER_IN_USE": "Diese Kostenstelle wird noch verwendet: {{usages}}. Deaktivieren Sie sie, statt sie zu löschen.",

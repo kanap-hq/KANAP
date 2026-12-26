@@ -437,6 +437,20 @@ export const writeActionText = {
       case 'es': return `modificación de las alertas de vulnerabilidades de ${subject}`;
     }
   },
+  /** A project attached to an end of support deadline, or detached from it. */
+  updateEndOfSupportProjects(language: AiTranslatedWriteLanguage, p: { attach: boolean; project: string; subject: string }): string {
+    switch (language) {
+      case 'fr': return p.attach
+        ? `rattachement du projet ${p.project} à l'échéance de fin de support de ${p.subject}`
+        : `détachement du projet ${p.project} de l'échéance de fin de support de ${p.subject}`;
+      case 'de': return p.attach
+        ? `Projekt ${p.project} der Supportende-Frist von ${p.subject} zuordnen`
+        : `Zuordnung des Projekts ${p.project} zur Supportende-Frist von ${p.subject} aufheben`;
+      case 'es': return p.attach
+        ? `asignación del proyecto ${p.project} al vencimiento de fin de soporte de ${p.subject}`
+        : `retirada del proyecto ${p.project} del vencimiento de fin de soporte de ${p.subject}`;
+    }
+  },
   /** A journal note on an incident: the journal only takes additions. */
   addIncidentNote(language: AiTranslatedWriteLanguage, subject: string): string {
     switch (language) {
@@ -1063,6 +1077,45 @@ export function technologyWebLinkCardText(language: AiWriteLanguage, group: Tech
     blocks.push([`**${headings[key]}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
   }
   return blocks.length ? blocks.join('\n\n') : null;
+}
+
+/**
+ * The card of a project attached to an end of support deadline, or detached from it: the deadline
+ * with its date, the project with its planned end (and whether it is too late), and what becomes of
+ * the link between the project and the record.
+ */
+export function endOfSupportProjectCardText(
+  language: AiWriteLanguage,
+  card: { attach: boolean; project: string; plannedEnd: string | null; late: boolean; date: string | null; milestone: string | null },
+): string {
+  const words = {
+    en: { deadline: 'Deadline', end_of_life: 'End of life', support_contract: 'Support contract', attached: 'Project attached', detached: 'Project detached', planned: 'planned end', late: 'ends too late' },
+    fr: { deadline: 'Échéance', end_of_life: 'Fin de vie', support_contract: 'Contrat de support', attached: 'Projet rattaché', detached: 'Projet détaché', planned: 'fin prévue', late: 'finit trop tard' },
+    de: { deadline: 'Frist', end_of_life: 'Lebensende', support_contract: 'Supportvertrag', attached: 'Zugeordnetes Projekt', detached: 'Zuordnung aufgehoben', planned: 'geplantes Ende', late: 'endet zu spät' },
+    es: { deadline: 'Vencimiento', end_of_life: 'Fin de vida', support_contract: 'Contrato de soporte', attached: 'Proyecto asignado', detached: 'Proyecto retirado', planned: 'fin planificado', late: 'termina demasiado tarde' },
+  }[language];
+  const colon = language === 'fr' ? ' : ' : ': ';
+  const milestone = card.milestone === 'end_of_life' || card.milestone === 'support_contract' ? words[card.milestone] : null;
+  const planned = card.plannedEnd ? ` (${words.planned} ${card.plannedEnd}${card.attach && card.late ? `, ${words.late}` : ''})` : '';
+  const link = card.attach
+    ? {
+      en: 'The project is also linked to the record in its relations, if it is not yet.',
+      fr: "Le projet est aussi lié à la fiche dans ses relations, s'il ne l'est pas déjà.",
+      de: 'Das Projekt wird auch in den Beziehungen des Datensatzes verknüpft, falls noch nicht geschehen.',
+      es: 'El proyecto también se vincula a la ficha en sus relaciones, si aún no lo está.',
+    }[language]
+    : {
+      en: 'The link between the project and the record stays in its relations.',
+      fr: 'Le lien entre le projet et la fiche reste dans ses relations.',
+      de: 'Die Verknüpfung zwischen Projekt und Datensatz bleibt in den Beziehungen bestehen.',
+      es: 'El vínculo entre el proyecto y la ficha se mantiene en sus relaciones.',
+    }[language];
+  return [
+    `- ${words.deadline}${colon}${[milestone, card.date].filter(Boolean).join(', ')}`,
+    `- ${card.attach ? words.attached : words.detached}${colon}${escapeMarkdownLabel(card.project)}${planned}`,
+    '',
+    link,
+  ].join('\n');
 }
 
 /** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology. */

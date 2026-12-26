@@ -1956,6 +1956,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   showUnused: 'portfolio:contributors.matrix.showUnused',
   hiddenCategories: 'auditLogs.exportParams.hiddenCategories',
   horizon_months: 'it:pages.endOfSupport.filters.horizon',
+  project: 'it:pages.endOfSupport.filters.project',
   entities: 'auditLogs.exportParams.entities',
   view: 'ops:reports.costPerFte.show',
   split: 'auditLogs.exportParams.split',
@@ -2110,6 +2111,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     operating_system: 'it:pages.endOfSupport.types.operating_system',
     application: 'it:pages.endOfSupport.types.application',
     hardware: 'it:pages.endOfSupport.types.hardware',
+  },
+  project: {
+    none: 'it:pages.endOfSupport.projectStates.none',
+    late: 'it:pages.endOfSupport.projectStates.late',
   },
   // A portfolio list's status scope: every status.
   status: {

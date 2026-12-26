@@ -222,6 +222,7 @@ const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, Derive
   asset_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   application_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   technology_vulnerabilities: { technology_version_id: TECHNOLOGY_VERSION },
+  end_of_support_projects: { technology_version_id: TECHNOLOGY_VERSION },
   portfolio_project_milestones: { phase_id: PROJECT_PHASE },
   interface_mapping_groups: { mapping_set_id: MAPPING_SET },
   interface_mapping_rules: { mapping_set_id: MAPPING_SET, group_id: MAPPING_GROUP, applies_to_leg_id: INTERFACE_LEG },

@@ -265,6 +265,12 @@ export type AiQueryResult = {
   applications_visible?: boolean;
   applications_visible_note?: string;
   /**
+   * `support_deadlines`: false when the caller does not read every project. The project fields are
+   * then null (`projects_visible_note`).
+   */
+  projects_visible?: boolean;
+  projects_visible_note?: string;
+  /**
    * `data_access`: whether limiting data access works on the database, what is missing in the
    * screen's words, the screen's counters and what the mode covers (the budget and the contracts).
    */
@@ -350,6 +356,12 @@ export type AiAggregateResult = {
    */
   applications_visible?: boolean;
   applications_visible_note?: string;
+  /**
+   * `support_deadlines`: false when the caller does not read every project. The project fields are
+   * then null (`projects_visible_note`).
+   */
+  projects_visible?: boolean;
+  projects_visible_note?: string;
   /**
    * `data_access`: whether limiting data access works on the database, what is missing in the
    * screen's words, the screen's counters and what the mode covers (the budget and the contracts).

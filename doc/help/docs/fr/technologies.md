@@ -384,7 +384,7 @@ Un gros fichier prend du temps à charger et retient les liens de ses technologi
 - **Applications** : la section **Technologies**, en haut de l'onglet Exploitation, liste ce dont une application dépend. Voir [Applications](applications.md#operations).
 - **Actifs** : la section **Technologies** de l'onglet Exploitation d'un actif liste ce que porte le serveur, son système d'exploitation en tête. Voir [Actifs](assets.md#operations).
 - **Contrats**, **lignes budgétaires** et **incidents** : un champ **Technologies** dans leur onglet Relations, pour les utilisateurs qui peuvent lire l'infrastructure.
-- Rapport **Fins de support** : les versions qui atteignent leur fin de support, systèmes d'exploitation compris, et ce qu'elles touchent. Voir [Fins de support](end-of-support.md).
+- Rapport **Fins de support** : les versions qui atteignent leur fin de support, systèmes d'exploitation compris, ce qu'elles touchent et les projets qui les traitent. Voir [Fins de support](end-of-support.md).
 - **Vulnérabilités** : les vulnérabilités connues des versions en service, et les serveurs et applications qu'elles atteignent. Voir [Vulnérabilités](vulnerabilities.md).
 - **Zones d'administration** : les services d'annuaire avec leur zone, et les serveurs qui portent une technologie d'annuaire hors de la zone la plus sensible. Voir [Zones d'administration](administration-view.md).
 - **Contacts** : la section **Lié à** d'un contact liste les technologies qu'il supporte. Voir [Contacts](contacts.md#ou-les-contacts-sont-utilises).

@@ -18,22 +18,25 @@ function normalizeDefaults(data: any): ClassificationDefaults {
   };
 }
 
+/** The person's default classification of a new project or request; none set reads as nulls. */
+export async function fetchClassificationDefaults(): Promise<ClassificationDefaults> {
+  try {
+    const res = await api.get('/portfolio/team-members/me');
+    return normalizeDefaults(res.data);
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return normalizeDefaults(null);
+    }
+    throw error;
+  }
+}
+
 export function useClassificationDefaults() {
   const { profile } = useAuth();
 
   return useQuery({
     queryKey: ['classification-defaults', profile?.id],
     enabled: !!profile?.id,
-    queryFn: async () => {
-      try {
-        const res = await api.get('/portfolio/team-members/me');
-        return normalizeDefaults(res.data);
-      } catch (error: any) {
-        if (error?.response?.status === 404) {
-          return normalizeDefaults(null);
-        }
-        throw error;
-      }
-    },
+    queryFn: fetchClassificationDefaults,
   });
 }

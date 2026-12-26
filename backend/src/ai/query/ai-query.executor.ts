@@ -106,12 +106,13 @@ import {
   AiTechnologyVersionRow,
   listAiTechnologies,
   listAiTechnologyVersions,
+  readsEveryAiProject,
   resolveAiApplicationsReach,
   technologyContractCount,
   technologyVersionFigures,
 } from './ai-technologies.query';
 import { AiVulnerabilityDetailRow, AiVulnerabilityRow, listAiVulnerabilities, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
-import { APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, type AiSupportGapRow } from './ai-support.query';
+import { APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, projectsVisibility, type AiSupportGapRow } from './ai-support.query';
 import {
   findAiRole,
   listAiRolePermissions,
@@ -1979,20 +1980,25 @@ export class AiQueryExecutor {
   }
 
   /**
-   * The names of at most ten servers or applications, then the rest counted: a card never carries
+   * The names of at most ten servers, applications or projects, then the rest counted: a card never carries
    * an unbounded list, and an empty count is "not read", never "none".
    */
-  private namesText(items: Array<{ name: string }> | null | undefined, noun: 'server' | 'application'): string | null {
+  private namesText(items: Array<{ name: string }> | null | undefined, noun: 'server' | 'application' | 'project'): string | null {
     if (!items?.length) return null;
     const shown = items.slice(0, 10).map((item) => item.name);
     const rest = items.length - shown.length;
     return rest > 0 ? `${shown.join(', ')}, and ${rest} other ${noun}${rest === 1 ? '' : 's'}` : shown.join(', ');
   }
 
+  /** `PRJ-12 Slow move`, as `namesText`. */
+  private projectsText(projects: ReadonlyArray<{ reference: string; name: string }> | null | undefined): string | null {
+    return this.namesText(projects?.map((project) => ({ name: `${project.reference} ${project.name}` })), 'project');
+  }
+
   /**
    * A deadline of the End of support report: its subject and type, the version, the date and the
-   * state, the recorded ends, and the servers and applications by name (the service keeps the
-   * caller's application scope). No identifier: the subject is read through its own family.
+   * state, the recorded ends, and the servers, applications, attached and other open projects by name (the service
+   * keeps the caller's application scope, and gives projects only to who reads them all). No identifier: the subject is read through its own family.
    */
   private mapSupportDeadline(row: DeadlineRow): AiEntitySummaryDto {
     return toEntitySummary('support_deadlines', {
@@ -2016,6 +2022,10 @@ export class AiQueryExecutor {
         servers: this.namesText(row.servers, 'server'),
         application_count: numericScalar(row.application_count),
         applications: this.namesText(row.applications, 'application'),
+        project_state: scalar(row.project_state),
+        project_count: row.projects ? row.projects.length : null,
+        projects: this.projectsText(row.projects),
+        other_projects: this.projectsText(row.other_projects),
       },
     });
   }
@@ -2961,12 +2971,13 @@ export class AiQueryExecutor {
       const opts = { manager: context.manager, tenantId: context.tenantId, userId: context.userId };
       const result = input.entity_type === 'support_gaps'
         ? await listAiSupportGaps(service, opts, applications, scoped.query)
-        : await listAiSupportDeadlines(service, opts, applications, scoped.query);
+        : await listAiSupportDeadlines(service, opts, applications, await readsEveryAiProject(context, this.policy), scoped.query);
       const returned = result.items.length;
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
       return {
         applications_visible: result.applications_visible,
         ...(result.applications_visible ? {} : { applications_visible_note: APPLICATIONS_UNREAD_NOTE }),
+        ...projectsVisibility(result),
         items: result.items.map((row) => (input.entity_type === 'support_gaps'
           ? this.mapSupportGap(row as AiSupportGapRow)
           : this.mapSupportDeadline(row as DeadlineRow))),

@@ -44,6 +44,13 @@ export type SupportRow = AiSupportGapRow | DeadlineRow;
 export const APPLICATIONS_UNREAD_NOTE =
   'Application rows are left out and application counts are null because you do not read applications: this is not "none".';
 
+/**
+ * The sentence a deadlines result and its registry share when the caller does not read every
+ * project: the project fields are null, which is not "no project".
+ */
+export const PROJECTS_UNREAD_NOTE =
+  'Project fields (project_state, projects, project_count, other_projects) are null because you do not read every project: this is not "none", and a filter or a group on them tells nothing about the deadlines without a project.';
+
 /** The sorts the in-memory list applies, and the fields it filters on (compared with the registries). */
 export const GAP_SORTS = new Set(['gap', 'subject_type', 'subject', 'subject_name', 'related', 'version']);
 export const DEADLINE_SORTS = new Set(['subject_type', 'subject', 'subject_name', 'version', 'date', 'state']);
@@ -53,7 +60,7 @@ export const GAP_FILTER_FIELDS = [
 export const DEADLINE_FILTER_FIELDS = [
   'subject_type', 'subject', 'subject_name', 'version', 'date', 'state', 'end_of_support_year',
   'horizon_months', 'server_count', 'servers', 'application_count', 'applications', 'milestone',
-  'standard_support_end', 'extended_support_end',
+  'standard_support_end', 'extended_support_end', 'project_state', 'projects', 'project_count', 'other_projects',
 ] as const;
 
 const isDeadline = (row: SupportRow): row is DeadlineRow => 'type' in row && 'date' in row;
@@ -95,8 +102,8 @@ export function textMatch(value: string | null, model: any): boolean {
   return value != null && String(value).toLowerCase().includes(needle);
 }
 
-/** A server, application or technology reference, as the screens and the cards write it. */
-const REFERENCE_RE = /^(?:APP|AST|TEC)-\d+$/i;
+/** A server, application, technology or project reference, as the screens and the cards write it. */
+const REFERENCE_RE = /^(?:APP|AST|TEC|PRJ)-\d+$/i;
 
 /**
  * The `subject` and `related` filters: a reference (`APP-1`, `AST-12`, `TEC-3`, without case)
@@ -173,6 +180,12 @@ function gapFiltered(rows: AiSupportGapRow[], filters: Record<string, any> | und
     && textMatch(row.version, filters?.version));
 }
 
+/** One of these projects by its exact reference, or by its name. */
+function projectsMatch(projects: ReadonlyArray<{ reference: string; name: string }> | null, model: any): boolean {
+  if (!String(model?.filter ?? '').trim()) return true;
+  return (projects ?? []).some((project) => subjectMatch(project.reference, project.name, model));
+}
+
 function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | undefined): DeadlineRow[] {
   return rows.filter((row) => setMatch(row.type, filters?.subject_type)
     && setMatch(row.state, filters?.state)
@@ -187,7 +200,11 @@ function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | un
     && textMatch((row.applications ?? []).map((application) => application.name).join(', '), filters?.applications)
     && setMatch(row.milestone, filters?.milestone)
     && dateMatch(row.standard_support_end, filters?.standard_support_end)
-    && dateMatch(row.extended_support_end, filters?.extended_support_end));
+    && dateMatch(row.extended_support_end, filters?.extended_support_end)
+    && setMatch(row.project_state, filters?.project_state)
+    && projectsMatch(row.projects, filters?.projects)
+    && projectsMatch(row.other_projects, filters?.other_projects)
+    && numberMatch(row.projects ? row.projects.length : null, filters?.project_count));
 }
 
 export function compareText(a: string | null, b: string | null): number {
@@ -320,8 +337,9 @@ async function deadlinesWithReferences(
   opts: ReportOpts,
   applications: AiApplicationsReach,
   horizon: number,
+  projects: boolean,
 ): Promise<{ report: Awaited<ReturnType<EndOfSupportService['deadlines']>>; items: DeadlineRow[] }> {
-  const report = await service.deadlines({ horizon_months: horizon }, opts, applications);
+  const report = await service.deadlines({ horizon_months: horizon }, opts, applications, projects);
   const references = await readReferences(
     opts,
     report.items.filter((row) => row.type === 'hardware' && row.item_reference == null).map((row) => row.item_id ?? ''),
@@ -353,12 +371,13 @@ export async function listAiSupportDeadlines(
   service: EndOfSupportService,
   opts: ReportOpts,
   applications: AiApplicationsReach,
+  projects: boolean,
   query: Record<string, any>,
   readAll = false,
-): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean }> {
-  const { report, items } = await deadlinesWithReferences(service, opts, applications, supportHorizon(query.filters));
+): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean; projects_visible: boolean }> {
+  const { report, items } = await deadlinesWithReferences(service, opts, applications, supportHorizon(query.filters), projects);
   const filtered = deadlineFiltered(items, query.filters).filter((row) => matchesSearch(row, query.q));
-  return { ...paged(sortRows(filtered, query.sort, 'support_deadlines'), query, readAll), applications_visible: report.applications_visible };
+  return { ...paged(sortRows(filtered, query.sort, 'support_deadlines'), query, readAll), applications_visible: report.applications_visible, projects_visible: report.projects_visible };
 }
 
 /** The group key of a support row, for the in-memory aggregate. */
@@ -371,7 +390,14 @@ export function supportGroupValue(entityType: SupportEntityType, row: SupportRow
   if (groupBy === 'subject_type') return row.type;
   if (groupBy === 'state') return row.state;
   if (groupBy === 'end_of_support_year') return yearOf(row.date);
+  if (groupBy === 'project_state') return row.project_state;
   return null;
+}
+
+/** What a deadlines result says of the projects: whether they are read, and the sentence when they are not. The gaps name none. */
+export function projectsVisibility(result: { applications_visible: boolean; projects_visible?: boolean }): { projects_visible?: boolean; projects_visible_note?: string } {
+  if (result.projects_visible === undefined) return {};
+  return { projects_visible: result.projects_visible, ...(result.projects_visible ? {} : { projects_visible_note: PROJECTS_UNREAD_NOTE }) };
 }
 
 export type SupportAggregateGroup =

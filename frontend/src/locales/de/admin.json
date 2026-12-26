@@ -1819,6 +1819,8 @@
       "wholeLine": "Ganze Zeile",
       "costItemCreated": "{{title}} hinzugefügt",
       "costItemDeleted": "{{title}} gelöscht",
+      "endOfSupport": "Supportende",
+      "endOfSupportNamed": "Supportende: {{name}}",
       "costBaseline": "Budget",
       "costBaselineTotal": "Gesamt",
       "costBaselineKinds": {
@@ -2131,6 +2133,7 @@
       "technology_contracts": "Verträge der Technologie",
       "technology_links": "Weblinks der Technologie",
       "technology_owners": "Technologieverantwortliche",
+      "end_of_support_projects": "Einem Supportende zugeordnete Projekte",
       "technology_projects": "Projekte der Technologie",
       "technology_spend_items": "Budgetzeilen der Technologie",
       "technology_support_contacts": "Support-Kontakte der Technologie",
