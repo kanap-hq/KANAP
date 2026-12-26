@@ -985,13 +985,20 @@
         "serversNotExamined_other": "Les paquets de {{count, count}} serveurs ne sont pas examinés : {{names}}",
         "container": {
           "title": "Conteneurs",
-          "hint": "Une image de conteneur, d'après la liste de ses composants au format CycloneDX (JSON), telle que Syft ou Trivy l'exportent. Les paquets de sa distribution Linux sont examinés, et les autres composants sont comptés. Un fichier plus récent de la même image remplace le précédent. La liste reste sur cette installation.",
+          "hint": "La liste des composants d'une image, au format CycloneDX JSON (de Syft ou Trivy) : les paquets de sa distribution Linux sont examinés, les autres composants sont comptés. La liste reste sur cette installation, et pour une image déjà présente vous choisissez de la remplacer ou de garder les deux.",
           "add": "Ajouter un fichier CycloneDX",
           "adding": "Ajout en cours…",
           "empty": "Aucun conteneur pour l'instant : ajoutez le fichier CycloneDX d'une image pour examiner ses paquets.",
           "failed": "Le fichier n'a pas pu être enregistré. Réessayez.",
           "remove": "Supprimer {{name}}",
           "confirmRemove": "Supprimer le conteneur {{name}} et ce qui y a été trouvé ?",
+          "same": {
+            "title": "Même image",
+            "replaces": "{{file}} remplace {{name}}, du {{date}}. Vous pouvez aussi garder les deux.",
+            "older": "{{file}}, du {{fileDate}}, est plus ancien que {{name}}, du {{date}}, qu'il remplace. Vous pouvez aussi garder les deux.",
+            "replace": "Remplacer",
+            "keep": "Garder les deux"
+          },
           "columns": {
             "container": "Conteneur",
             "examined": "Paquets",
@@ -1033,6 +1040,7 @@
           "fixedOnly": "cette distribution ne publie que les vulnérabilités corrigées",
           "partial": "Paquets non examinés : l'inventaire ne liste qu'une partie des paquets de ce serveur.",
           "partial_container": "Paquets non examinés : le fichier ne liste qu'une partie des paquets de cette image.",
+          "failed": "Paquets non examinés : l'examen de ce conteneur a échoué. Ajoutez un nouveau fichier de son image.",
           "no_system": "Paquets non examinés : le fichier ne nomme pas de distribution Linux.",
           "not_examined": "Paquets non examinés : les avis de {{release}} ne sont pas lus dans cette version.",
           "not_read": "Paquets pas encore examinés : les avis de {{release}} restent à lire.",

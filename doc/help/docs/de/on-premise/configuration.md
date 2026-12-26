@@ -479,10 +479,10 @@ Hinweise:
 - Die API braucht ausgehenden HTTPS-Zugriff, Port 443, auf `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` und `euvdservices.enisa.europa.eu`, oder auf Ihre Spiegel (siehe [Firewall-Regeln](#firewall-regeln)).
 - Für Linux-Server, deren Inventar ihre Pakete aufführt, und für die Container der Anwendungen liest die API auch die Hinweise ihrer Distributionen: ausgehender HTTPS-Zugriff, Port 443, auf `security-metadata.canonical.com` und `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) und `dl-cdn.alpinelinux.org` (Alpine). Ohne sie und ohne [Spiegel](#linux-packages-mirror) werden die Pakete nicht untersucht, und der Datensatz jedes Servers oder jeder Anwendung sagt es.
 - Das Lesen der Hinweise von Ubuntu braucht weniger als eine Minute am Tag Arbeitsspeicher: etwa 150 MB mehr in der API und 65 MB für das Programm `unxz`, das sie im selben Container ausführt.
-- Eine Adresse, die die Hinweise oder die Paketlisten auf einen anderen Host umleitet, wird abgelehnt: `LINUX_PACKAGES_FEED_URL` nennt die endgültige Adresse eines Spiegels.
+- Eine Adresse, die die Hinweise oder die Paketlisten auf einen anderen Host umleitet, wird abgelehnt: `LINUX_PACKAGES_FEED_URL` nennt die endgültige Adresse eines Spiegels. Eine Adresse mit Benutzername und Passwort (`https://user:password@…`) wird ebenfalls abgelehnt, und die API meldet es beim Start.
 - Ohne Spiegel kommt die CVE.org-Liste aus den GitHub-Releases: beim ersten Lesen der vollständige Export (etwa 640 MB, in etwa einer Minute gelesen), danach die täglichen Änderungen, 0,5 bis 13 MB pro Tag. Die API braucht ausgehenden HTTPS-Zugriff, Port 443, auf `api.github.com`, `github.com` und `release-assets.githubusercontent.com`.
 - Die CVE.org-Liste belegt etwa 700 MB zusätzlich in der Datenbank. Während des ersten Lesens braucht der Container `api` etwa 1,4 GB temporären Speicherplatz.
-- Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei.
+- Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei, und Kadratis zeigt das Datum dieser Datei als Datum des Lesens an.
 - Eine leere Spiegeladresse behält die Standardadresse. Eine Quelle, die der Server nicht erreicht, lässt ihre Spalten unverändert und wird in der Zusammenfassung der Aufgabe genannt. Die anderen Quellen laufen weiter.
 - Die E-Mail-Benachrichtigungen setzen außerdem einen eingerichteten E-Mail-Versand voraus (Resend oder SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
@@ -512,6 +512,8 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 ```
 
 Eine Webadresse wird einmal am Tag abgefragt. Die Dateien eines Ordners werden nach einer Änderung bei der nächsten Ausführung der Aufgabe `vulnerability-feed` gelesen, und die Daten sind so aktuell wie die zuletzt kopierten Dateien. Eine fehlende Datei wird auf der Seite [Externe Datenquellen](../external-feeds.md) genannt.
+
+Kadratis zeigt das Datum der kopierten Hinweise (`Last-Modified` auf einem Webserver, das Änderungsdatum in einem Ordner) als Datum des Lesens an und warnt, wenn es zu weit zurückliegt. `wget -N` behält das Datum des Herausgebers bei: Wenn eine Distribution einige Tage nichts veröffentlicht, wie es bei AlmaLinux und Alpine vorkommt, erscheint die Warnung auch bei einer aktuellen Kopie.
 
 ## Optional: Technologiekatalog { #optional-technology-catalog }
 

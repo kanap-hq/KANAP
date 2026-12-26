@@ -11,7 +11,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 export type MatchSource = 'nvd' | 'cve_org' | 'kadratis';
 /** A Linux distribution whose advisories say which packages to update. */
-export type Distribution = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'alpine';
+export type Distribution = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine';
 export type AffectedStatus = 'affected' | 'unaffected' | 'unknown';
 
 /** One NVD bound: an exact version, or a range with optional ends. */
@@ -293,6 +293,7 @@ const AGE_SUFFIX: Record<FeedSourceName, string> = {
   debian: 'Debian',
   redhat: 'RedHat',
   almalinux: 'AlmaLinux',
+  suse: 'Suse',
   alpine: 'Alpine',
 };
 const FEED_SOURCES = new Set<string>(Object.keys(AGE_SUFFIX));

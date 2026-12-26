@@ -190,6 +190,20 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.getByText('Fixed by Ubuntu Pro only (2)')).toBeInTheDocument();
   });
 
+  it('names the subscription of SUSE for what its long term support alone fixes', async () => {
+    renderPage();
+    const suse = {
+      ...PACKAGE, target: null, reason: 'reserved', installed_version: '3.1.4-150600.5.24.1', closed: { total: 0, exploited: 0, severe: 0 },
+      package: { ...PACKAGE.package, release: 'SUSE Linux Enterprise Server 15 SP6', name: 'openssl-3', reasons: [], reserved: { total: 2, exploited: 0, severe: 1, version: '3.1.4-150600.5.48.1' } },
+    };
+    expect(cell('target', suse)).toBe('Fixed by SUSE LTSS only');
+    getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, ...suse } } as any);
+    act(() => grid.props!.onCellClicked({ data: suse }));
+    expect(await screen.findByText('2 vulnerabilities fixed for SUSE LTSS subscribers only, in 3.1.4-150600.5.48.1')).toBeInTheDocument();
+    expect(await screen.findByText('Fixed by SUSE LTSS only (2)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Source: SUSE security updates, through OSV.dev (CC BY 4.0)' })).toHaveAttribute('href', 'https://www.suse.com/support/update/');
+  });
+
   it('names the containers of a package under their application, and the source of Alpine', async () => {
     renderPage();
     const alpine = { ...PACKAGE, package: { ...PACKAGE.package, release: 'Alpine Linux 3.20', reasons: ['later_versions'], reserved: null }, servers: 0, containers: 2 };
@@ -232,6 +246,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         packages: [
           { id: 'p-1', release: 'Ubuntu 24.04', name: 'openssl', installed_version: '3.0.13-0ubuntu3.4', target_version: '3.0.13-0ubuntu3.18', reserved_version: null, outcome: 'closed', servers: 12 },
           { id: 'p-2', release: 'Ubuntu 20.04', name: 'openssl', installed_version: '1.1.1f-1ubuntu2.24', target_version: null, reserved_version: '1.1.1f-1ubuntu2.24+esm2', outcome: 'reserved', servers: 1 },
+          { id: 'p-4', release: 'SUSE Linux Enterprise Server 15 SP6', name: 'openssl-3', installed_version: '3.1.4-150600.5.24.1', target_version: null, reserved_version: '3.1.4-150600.5.48.1', outcome: 'reserved', servers: 2 },
           { id: 'p-3', release: 'Alpine Linux 3.20', name: 'openssl', installed_version: '3.3.4-r0', target_version: '3.3.6-r0', reserved_version: null, outcome: 'closed', servers: 0, containers: 1 },
         ],
         applications_list: [{ application_id: 'app-1', name: 'Shop', reference: 'APP-1', technology_name: 'openssl', version_label: '3.3.4-r0', server_name: null, kind: 'container', container_name: 'nginx:1.27' }],
@@ -244,6 +259,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(items).toEqual([
       'openssl 3.0.13-0ubuntu3.4 · Ubuntu 24.04 · update to 3.0.13-0ubuntu3.18 · 12 servers',
       'openssl 1.1.1f-1ubuntu2.24 · Ubuntu 20.04 · fixed by Ubuntu Pro only, in 1.1.1f-1ubuntu2.24+esm2 · 1 server',
+      'openssl-3 3.1.4-150600.5.24.1 · SUSE Linux Enterprise Server 15 SP6 · fixed by SUSE LTSS only, in 3.1.4-150600.5.48.1 · 2 servers',
       'openssl 3.3.4-r0 · Alpine Linux 3.20 · update to 3.3.6-r0 · 1 container',
     ]);
     expect(screen.getByTestId('vulnerability-applications')).toHaveTextContent('Shop · openssl 3.3.4-r0 · nginx:1.27');

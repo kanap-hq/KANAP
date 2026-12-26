@@ -372,7 +372,7 @@ To add, change or remove a declared technology, and to record it on servers, you
 
 **Linux packages to update** follows when the application runs on Linux servers whose packages are examined, or has containers: one line per package, with the servers and containers that have it, the version installed and the version to move to. See [Linux packages](vulnerabilities.md#linux-packages).
 
-**Containers** lists the container images of the application. **Add a CycloneDX file** (`applications:member`) adds an image from the list of its components, and a newer file of the same image replaces the one before. Each line gives the image and its tag, its Linux distribution, how many packages were examined, what was not, and the day of the file. The bin at the end of a line deletes the container and what was found in it. See [Containers](vulnerabilities.md#containers).
+**Containers** lists the container images of the application. **Add a CycloneDX file** (`applications:member`) adds an image from the list of its components. For an image already there, you choose to replace it or to keep both. Each line gives the image and its tag, its Linux distribution, how many packages were examined, what was not, and the day of the file. The bin at the end of a line deletes the container and what was found in it. See [Containers](vulnerabilities.md#containers).
 
 The section counts direct links only. A technology the **Technologies** section shows through the host of a virtual machine does not count here: it counts on the host. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts).
 

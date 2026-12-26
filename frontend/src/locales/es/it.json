@@ -985,13 +985,20 @@
         "serversNotExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: {{names}}",
         "container": {
           "title": "Contenedores",
-          "hint": "Una imagen de contenedor, a partir de la lista de sus componentes en formato CycloneDX (JSON), tal como la exportan Syft o Trivy. Se examinan los paquetes de su distribución Linux y se cuentan los demás componentes. Un archivo más reciente de la misma imagen sustituye al anterior. La lista permanece en esta instalación.",
+          "hint": "La lista de componentes de una imagen, en formato CycloneDX JSON (de Syft o Trivy): se examinan los paquetes de su distribución Linux y se cuentan los demás componentes. La lista permanece en esta instalación, y si la imagen ya está presente, usted elige sustituirla o conservar ambas.",
           "add": "Añadir un archivo CycloneDX",
           "adding": "Añadiendo…",
           "empty": "Aún no hay contenedores: añada el archivo CycloneDX de una imagen para examinar sus paquetes.",
           "failed": "No se pudo guardar el archivo. Inténtelo de nuevo.",
           "remove": "Eliminar {{name}}",
           "confirmRemove": "¿Eliminar el contenedor {{name}} y lo que se encontró en él?",
+          "same": {
+            "title": "Misma imagen",
+            "replaces": "{{file}} sustituye a {{name}}, del {{date}}. También puede conservar ambos.",
+            "older": "{{file}}, del {{fileDate}}, es anterior a {{name}}, del {{date}}, al que sustituye. También puede conservar ambos.",
+            "replace": "Sustituir",
+            "keep": "Conservar ambos"
+          },
           "columns": {
             "container": "Contenedor",
             "examined": "Paquetes",
@@ -1033,6 +1040,7 @@
           "fixedOnly": "esta distribución solo publica las vulnerabilidades corregidas",
           "partial": "Paquetes sin examinar: el inventario solo incluye una parte de los paquetes de este servidor.",
           "partial_container": "Paquetes sin examinar: el archivo solo incluye una parte de los paquetes de esta imagen.",
+          "failed": "Paquetes sin examinar: el examen de este contenedor falló. Añada un archivo nuevo de su imagen.",
           "no_system": "Paquetes sin examinar: el archivo no indica ninguna distribución Linux.",
           "not_examined": "Paquetes sin examinar: los avisos de {{release}} no se leen en esta versión.",
           "not_read": "Paquetes aún sin examinar: los avisos de {{release}} están por leer.",

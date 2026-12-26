@@ -479,10 +479,10 @@ Notas:
 - La API necesita acceso HTTPS saliente, puerto 443, a `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` y `euvdservices.enisa.europa.eu`, o a sus réplicas (consulte [Reglas de cortafuegos](#reglas-de-cortafuegos)).
 - Para los servidores Linux cuyo inventario incluye sus paquetes, y para los contenedores de las aplicaciones, la API lee también los avisos de sus distribuciones: acceso HTTPS saliente, puerto 443, a `security-metadata.canonical.com` y `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) y `dl-cdn.alpinelinux.org` (Alpine). Sin ellos ni una [réplica](#linux-packages-mirror), los paquetes no se examinan y la ficha de cada servidor o aplicación lo dice.
 - Leer los avisos de Ubuntu ocupa memoria durante menos de un minuto al día: unos 150 MB más en la API, y 65 MB para el programa `unxz` que ejecuta en el mismo contenedor.
-- Una dirección que redirige los avisos o las listas de paquetes a otro host se rechaza: `LINUX_PACKAGES_FEED_URL` indica la dirección final de una réplica.
+- Una dirección que redirige los avisos o las listas de paquetes a otro host se rechaza: `LINUX_PACKAGES_FEED_URL` indica la dirección final de una réplica. Una dirección con nombre de usuario y contraseña (`https://user:password@…`) también se rechaza, y la API lo indica al arrancar.
 - Sin réplica, la lista CVE.org procede de las releases de GitHub: la exportación completa en la primera lectura (unos 640 MB, leídos en aproximadamente un minuto), y después los cambios diarios, de 0,5 a 13 MB al día. La API necesita acceso HTTPS saliente, puerto 443, a `api.github.com`, `github.com` y `release-assets.githubusercontent.com`.
 - La lista CVE.org ocupa unos 700 MB más en la base de datos. Durante la primera lectura, el contenedor `api` necesita unos 1,4 GB de espacio temporal en disco.
-- Un servidor sin acceso a la red lee la lista desde un archivo: indique su ruta en `CVE_LIST_EXPORT_URL` y deposite allí una nueva exportación con la frecuencia que prefiera. Los datos están tan al día como el último archivo depositado.
+- Un servidor sin acceso a la red lee la lista desde un archivo: indique su ruta en `CVE_LIST_EXPORT_URL` y deposite allí una nueva exportación con la frecuencia que prefiera. Los datos están tan al día como el último archivo depositado, y Kadratis muestra la fecha de ese archivo como fecha de la lectura.
 - Una dirección de réplica vacía conserva la dirección por defecto. Una fuente que el servidor no alcanza deja sus columnas como están y aparece en el resumen de la tarea. Las demás fuentes continúan.
 - Las notificaciones por correo requieren además que el envío de correo esté configurado (Resend o SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` y `NVD_API_KEY` también se pueden definir en la página [Fuentes externas](../external-feeds.md), que los aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
@@ -512,6 +512,8 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 ```
 
 Una dirección web se consulta una vez al día. Los archivos de una carpeta se leen en la siguiente ejecución de la tarea `vulnerability-feed` después de que cambien, y los datos están tan al día como los últimos archivos copiados. Un archivo que falta se nombra en la página [Fuentes externas](../external-feeds.md).
+
+Kadratis muestra la fecha de los avisos copiados (`Last-Modified` en un servidor web, la fecha de modificación en una carpeta) como fecha de la lectura, y avisa cuando es demasiado antigua. `wget -N` conserva la fecha del editor: cuando una distribución no publica nada durante unos días, como puede ocurrir con AlmaLinux y Alpine, el aviso también aparece en una copia al día.
 
 ## Opcional: catálogo de tecnologías { #optional-technology-catalog }
 

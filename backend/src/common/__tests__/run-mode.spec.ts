@@ -171,6 +171,11 @@ function testStartupChecks() {
     { singleTenant: true },
   );
   assert.deepEqual(production.warnings, []);
+  const mirror = validateStartupEnv(
+    { ...BASE_STARTUP_ENV, APP_ENV: 'production', APP_BASE_URL: 'https://kanap.example.test', CORS_ORIGINS: 'https://kanap.example.test', LINUX_PACKAGES_FEED_URL: 'https://ada:s3cret@mirror.example.test/linux' },
+    { singleTenant: true },
+  );
+  assert.deepEqual([mirror.warnings.length, mirror.warnings[0].startsWith('[CONFIG] LINUX_PACKAGES_FEED_URL'), mirror.warnings[0].includes('s3cret')], [1, true, false], 'a mirror whose address holds a password is refused, without repeating it');
 
   // Missing database or signing key still stops every mode.
   assert.throws(() => validateStartupEnv({ JWT_SECRET: 'x' }, { singleTenant: true }), /DATABASE_URL/);

@@ -479,10 +479,10 @@ Remarques :
 - L'API a besoin d'un accès HTTPS sortant, port 443, vers `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` et `euvdservices.enisa.europa.eu`, ou vers vos miroirs (voir [Règles de pare-feu](#regles-de-pare-feu)).
 - Pour les serveurs Linux dont l'inventaire liste les paquets, et pour les conteneurs des applications, l'API lit aussi les avis de leurs distributions : accès HTTPS sortant, port 443, vers `security-metadata.canonical.com` et `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) et `dl-cdn.alpinelinux.org` (Alpine). Sans eux ni [miroir](#linux-packages-mirror), les paquets ne sont pas examinés et la fiche de chaque serveur ou application le dit.
 - Lire les avis d'Ubuntu prend de la mémoire pendant moins d'une minute par jour : environ 150 Mo de plus dans l'API, et 65 Mo pour le programme `unxz` qu'elle lance dans le même conteneur.
-- Une adresse qui redirige les avis ou les listes de paquets vers un autre hôte est refusée : `LINUX_PACKAGES_FEED_URL` donne l'adresse finale d'un miroir.
+- Une adresse qui redirige les avis ou les listes de paquets vers un autre hôte est refusée : `LINUX_PACKAGES_FEED_URL` donne l'adresse finale d'un miroir. Une adresse avec un nom d'utilisateur et un mot de passe (`https://user:password@…`) est refusée aussi, et l'API le dit à son démarrage.
 - Sans miroir, la liste CVE.org vient des releases GitHub : l'export complet à la première lecture (environ 640 Mo, lus en une minute environ), puis les changements du jour, de 0,5 à 13 Mo par jour. L'API a besoin d'un accès HTTPS sortant, port 443, vers `api.github.com`, `github.com` et `release-assets.githubusercontent.com`.
 - La liste CVE.org occupe environ 700 Mo de plus dans la base. Pendant la première lecture, le conteneur `api` a besoin d'environ 1,4 Go d'espace disque temporaire.
-- Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé.
+- Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé, et Kadratis affiche la date de ce fichier comme date de la lecture.
 - Une adresse de miroir vide garde l'adresse par défaut. Une source que le serveur ne joint pas laisse ses colonnes en l'état et est nommée dans le résumé de la tâche. Les autres sources continuent.
 - Les notifications par e-mail demandent aussi que l'envoi d'e-mails soit configuré (Resend ou SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
@@ -512,6 +512,8 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 ```
 
 Une adresse web est interrogée une fois par jour. Les fichiers d'un dossier sont lus à l'exécution de la tâche `vulnerability-feed` qui suit leur changement, et les données sont aussi fraîches que les derniers fichiers copiés. Un fichier manquant est nommé sur la page [Flux externes](../external-feeds.md).
+
+Kadratis affiche la date des avis copiés (`Last-Modified` sur un serveur web, la date de modification dans un dossier) comme date de la lecture, et avertit quand elle est trop ancienne. `wget -N` garde la date de l'éditeur : quand une distribution ne publie rien pendant quelques jours, comme cela arrive à AlmaLinux et Alpine, l'avertissement s'affiche aussi pour une copie à jour.
 
 ## Facultatif : catalogue des technologies { #optional-technology-catalog }
 

@@ -13,21 +13,22 @@ import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, publis
 import { debKernelKey, linuxReleaseOf, type LinuxRelease } from './linux-releases';
 import { WRITE_PACKAGE_COUNTS } from '../vulnerability-reach-counts';
 import type { IndexedSource } from './package-index';
-import { ReleaseJudge, type InstalledPackage, type PackageVerdict } from './package-judge';
+import { ReleaseJudge, tellsKernel, type InstalledPackage, type PackageVerdict } from './package-judge';
 import type { PackageFamily } from './package-version-order';
 
 /**
  * What the judgement says of one server, beside its packages to update (`asset_external_links.package_check`), or of
  * one container of an application (`application_sboms.package_check`):
  * - `examined`: its packages answer for it, in the place of its system and of what its distribution shipped;
- * - `partial`: the inventory lists some packages, and not those every system has: they answer for nothing;
+ * - `partial`: the inventory, or the file of a container, lists some packages, and not those every system has: they
+ *   answer for nothing. The image of a single program, without a C library, is one of them;
  * - `not_examined`: Kadratis does not read the advisories of its distribution;
- * - `not_read`: it does, and has not read them yet.
- * Without a list of packages there is no judgement at all (null). A container is never `partial`: an image may
- * hold a few packages only.
+ * - `not_read`: it does, and has not read them yet;
+ * - `failed`: the judgement of this container alone did not succeed.
+ * Without a list of packages there is no judgement at all (null).
  */
 export type PackageCheck = {
-  state: 'examined' | 'partial' | 'not_examined' | 'not_read';
+  state: 'examined' | 'partial' | 'not_examined' | 'not_read' | 'failed';
   /** Null: the list of components of a container does not name its system. */
   release: string | null;
   packages: number;
@@ -61,10 +62,11 @@ export type LinuxJudgement = {
 
 /** A list without the package every system of the family has, or shorter than the smallest of them, is not the list of a system. */
 const SYSTEM_PACKAGE: Record<PackageFamily, string> = { deb: 'libc6', rpm: 'glibc', apk: 'musl' };
-const KERNEL_IMAGE: Record<PackageFamily, RegExp> = { deb: /^linux-image-(?:unsigned-)?\d/, rpm: /^kernel(?:-rt|-64k)?-core$/, apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)$/ };
 /** The kernel of an image of Ubuntu, by series and flavour (`6.8.0-generic`). */
 const imageKey = (name: string) => debKernelKey(name.replace(/^linux-image-(?:unsigned-)?/, ''));
 const NAMES_SHOWN = 50;
+/** The packages of containers judged together: a file holds 50,000 at most, and an application 200 containers. */
+const PACKAGES_AT_ONCE = 50_000;
 const BATCH = 200;
 
 type Host = {
@@ -72,7 +74,9 @@ type Host = {
   label: string; release: LinuxRelease | null; packages: number;
 };
 /** A container of an application in service, from its list of components. */
-type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number };
+type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number; libraries: string[] };
+/** What one pass judges: the servers or not, these containers, and those said to have failed. */
+type Pass = { servers: boolean; containers: Container[]; failed: Container[] };
 /** What one release is judged for: its servers, then its containers, both named by their place in that order. */
 type Carriers = { hosts: Host[]; containers: Container[] };
 type PackageRow = { name: string; publisher: string | null; version: string; on: number[] };
@@ -167,27 +171,71 @@ export class LinuxPackagesService {
     for (const row of rows.sort(connectionsFirst)) {
       if (row.packages === 0 || chosen.has(row.asset_id)) continue;
       const label = operatingSystemOf(row.os ?? { name: null, version: null, build: null })?.label ?? '';
-      chosen.set(row.asset_id, { ...row, label, release: linuxReleaseOf(label) });
+      chosen.set(row.asset_id, { ...row, label, release: linuxReleaseOf(label, row.os?.name) });
     }
     return Array.from(chosen.values());
   }
 
   private async containers(mg: EntityManager, tenantId: string): Promise<Container[]> {
-    const rows: Array<{ id: string; label: string | null; packages: number }> = await mg.query(
-      `SELECT s.id, s.system AS label, jsonb_array_length(s.packages) AS packages FROM application_sboms s
+    const rows: Array<Omit<Container, 'release'>> = await mg.query(
+      `SELECT s.id, s.system AS label, jsonb_array_length(s.packages) AS packages,
+              ARRAY(SELECT DISTINCT p.value->>0 FROM jsonb_array_elements(s.packages) AS p(value) WHERE p.value->>0 = ANY($2::text[])) AS libraries
+         FROM application_sboms s
          JOIN applications a ON a.tenant_id = s.tenant_id AND a.id = s.application_id AND ${inServiceSql('a')}
         WHERE s.tenant_id = $1 ORDER BY s.id`,
-      [tenantId],
+      [tenantId, Object.values(SYSTEM_PACKAGE)],
     );
     return rows.map((row) => ({ ...row, release: linuxReleaseOf(row.label) }));
   }
 
-  /** Judges the packages of one workspace, and writes what changed. */
+  /**
+   * Judges the packages of one workspace, and writes what changed. A container comes from a file a person chose: one
+   * that cannot be judged is found, said to have failed, and stops neither the others nor the servers.
+   */
   async judge(mg: EntityManager, tenantId: string): Promise<LinuxJudgement> {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext('linux-packages'), hashtext($1))`, [tenantId]);
+    const containers = await this.containers(mg, tenantId);
+    try {
+      return await this.attempt(mg, tenantId, { servers: true, containers, failed: [] });
+    } catch (error: any) {
+      if (containers.length === 0) throw error;
+      this.logger.warn(`[linux-packages] judged again without the containers that fail: ${String(error?.message ?? error).slice(0, 300)}`);
+    }
+    const sound = await this.judgeable(mg, tenantId, containers);
+    try {
+      return await this.attempt(mg, tenantId, { servers: true, containers: sound, failed: containers.filter((one) => !sound.includes(one)) });
+    } catch (error) {
+      if (sound.length === 0) throw error;
+      return this.attempt(mg, tenantId, { servers: true, containers: [], failed: containers });
+    }
+  }
+
+  /** The containers that can be judged: each half is tried, down to the ones that fail alone. Nothing a trial writes is kept. */
+  private async judgeable(mg: EntityManager, tenantId: string, containers: Container[]): Promise<Container[]> {
+    const passed = await this.attempt(mg, tenantId, { servers: false, containers, failed: [] }, false).then(() => true, () => false);
+    if (passed || containers.length === 1) return passed ? containers : [];
+    const middle = Math.ceil(containers.length / 2);
+    return [...await this.judgeable(mg, tenantId, containers.slice(0, middle)), ...await this.judgeable(mg, tenantId, containers.slice(middle))];
+  }
+
+  /** One pass, undone when it fails or when it is not to be kept, without ending the transaction it runs in. */
+  private async attempt(mg: EntityManager, tenantId: string, pass: Pass, keep = true): Promise<LinuxJudgement> {
+    await mg.query('SAVEPOINT linux_packages');
+    let kept = false;
+    try {
+      const judged = await this.judgeAll(mg, tenantId, pass);
+      kept = keep;
+      return judged;
+    } finally {
+      if (!kept) await mg.query('ROLLBACK TO SAVEPOINT linux_packages');
+      await mg.query('RELEASE SAVEPOINT linux_packages');
+    }
+  }
+
+  private async judgeAll(mg: EntityManager, tenantId: string, pass: Pass): Promise<LinuxJudgement> {
     const share = new EventLoopShare();
     const readable = await publishedReadings(mg);
-    const hosts = await this.hosts(mg, tenantId);
+    const hosts = pass.servers ? await this.hosts(mg, tenantId) : [];
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
     const said = (one: Host | Container, state: PackageCheck['state']) => checks.set(one.id, {
       links: [], check: { state, release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
@@ -207,7 +255,12 @@ export class LinuxPackagesService {
       }
     };
     for (const host of hosts) if (host.label) place(host, (carriers) => carriers.hosts);
-    for (const container of await this.containers(mg, tenantId)) place(container, (carriers) => carriers.containers);
+    for (const container of pass.failed) said(container, 'failed');
+    for (const container of pass.containers) {
+      // Another image than a system's, or a list that lacks most of it: what it does not name is not known.
+      if (container.release && !container.libraries.includes(SYSTEM_PACKAGE[container.release.family])) said(container, 'partial');
+      else place(container, (carriers) => carriers.containers);
+    }
     const lines: WrittenLine[] = [];
     for (const [release, { hosts: all, containers }] of byRelease) {
       const complete = all.length > 0 ? await this.complete(mg, tenantId, release, all) : [];
@@ -250,7 +303,7 @@ export class LinuxPackagesService {
 
   private async judgeRelease(mg: EntityManager, tenantId: string, release: LinuxRelease, { hosts, containers }: Carriers, kernels: ReadonlySet<string>, share: EventLoopShare): Promise<{ lines: Line[]; checks: Map<Host | Container, { check: PackageCheck; links: string[] }>; waiting: boolean }> {
     const ids = hosts.map(({ id }) => id);
-    const installed: PackageRow[] = hosts.length === 0 ? [] : await withoutNestedLoops(mg,
+    const ofServers: PackageRow[] = hosts.length === 0 ? [] : await withoutNestedLoops(mg,
       `SELECT split_part(s.name, ':', 1) AS name, s.publisher, i.version, array_agg(h.at) AS "on"
          FROM inventory_installations i
          JOIN (SELECT id, (at - 1)::int AS at FROM unnest($2::uuid[]) WITH ORDINALITY AS u(id, at)) h ON h.id = i.host_id
@@ -259,8 +312,6 @@ export class LinuxPackagesService {
         GROUP BY s.id, s.name, s.publisher, i.version ORDER BY s.name, i.version`,
       [tenantId, ids],
     );
-    if (containers.length > 0) installed.push(...await this.packagesOfContainers(mg, tenantId, containers, hosts.length));
-    const judge = await this.judgeOf(mg, release, Array.from(new Set(installed.map(({ name }) => name))), share);
     const tallies = [...hosts, ...containers].map((): Tally => ({ names: [], unrecognised: 0, open: new Set(), unfixed: new Set(), kernel: null, kernelVerdict: null }));
     const lines = new Map<string, Line>();
     const add = (found: { source: string; version: string; verdict: PackageVerdict }, name: string, on: readonly number[], kernel: boolean) => {
@@ -279,19 +330,32 @@ export class LinuxPackagesService {
     const kernelParts = new Set<string>();
     const images = hosts.map((): InstalledPackage[] => []);
     let waiting = false;
-    for (const row of installed) {
-      await share.rest();
-      if (KERNEL_IMAGE[release.family].test(row.name)) for (const at of row.on) images[at]?.push(row);
-      const found = judge.judge(row);
-      if (found.kind === 'judged') {
-        recognised.add(`${row.name}|${row.version}`);
-        // The epoch of a package of Red Hat is in a list of components, and in no inventory: a line shows none.
-        add({ ...found, version: release.family === 'rpm' ? found.version.replace(/^\d+:/, '') : found.version }, row.name, row.on, false);
-      } else if (found.kind === 'kernel_part') kernelParts.add(`${row.name}|${row.version}`);
-      else for (const at of row.on) {
-        tallies[at].unrecognised += 1;
-        if (tallies[at].names.length < NAMES_SHOWN) tallies[at].names.push(row.name);
+    const judgeRows = async (judge: ReleaseJudge, rows: readonly PackageRow[], servers: boolean) => {
+      for (const row of rows) {
+        await share.rest();
+        if (servers && tellsKernel(release, row.name)) for (const at of row.on) images[at].push(row);
+        const found = judge.judge(row);
+        if (found.kind === 'judged') {
+          if (servers) recognised.add(`${row.name}|${row.version}`);
+          // The epoch of a package of Red Hat is in a list of components, and in no inventory: a line shows none.
+          add({ ...found, version: release.family === 'rpm' ? found.version.replace(/^\d+:/, '') : found.version }, row.name, row.on, false);
+        } else if (found.kind === 'kernel_part') {
+          if (servers) kernelParts.add(`${row.name}|${row.version}`);
+        } else for (const at of row.on) {
+          tallies[at].unrecognised += 1;
+          if (tallies[at].names.length < NAMES_SHOWN) tallies[at].names.push(row.name);
+        }
       }
+    };
+    // The servers and the first containers together, then the other containers: never more than so many packages held.
+    const [first = [], ...others] = together(containers);
+    const contained = await this.packagesOfContainers(mg, tenantId, first, hosts.length);
+    const judge = await this.judgeOf(mg, release, namesOf(ofServers, contained), share);
+    await judgeRows(judge, ofServers, true);
+    await judgeRows(judge, contained, false);
+    for (let from = hosts.length + first.length, at = 0; at < others.length; from += others[at].length, at += 1) {
+      const rows = await this.packagesOfContainers(mg, tenantId, others[at], from);
+      await judgeRows(await this.judgeOf(mg, release, namesOf(rows), share), rows, false);
     }
     for (const [at, host] of hosts.entries()) {
       await share.rest();
@@ -327,6 +391,7 @@ export class LinuxPackagesService {
   }
 
   private async packagesOfContainers(mg: EntityManager, tenantId: string, containers: Container[], first: number): Promise<PackageRow[]> {
+    if (containers.length === 0) return [];
     return withoutNestedLoops(mg,
       `SELECT p.value->>0 AS name, p.value->>2 AS publisher, p.value->>1 AS version, array_agg(c.at) AS "on"
          FROM (SELECT id, (at - 1)::int + $3::int AS at FROM unnest($2::uuid[]) WITH ORDINALITY AS u(id, at)) c
@@ -450,6 +515,27 @@ export class LinuxPackagesService {
     );
     return rows[0]?.technology_ids ?? [];
   }
+}
+
+const namesOf = (...lists: ReadonlyArray<readonly PackageRow[]>): string[] => {
+  const names = new Set<string>();
+  for (const rows of lists) for (const { name } of rows) names.add(name);
+  return Array.from(names);
+};
+
+/** The containers by groups of so many packages, in their order. */
+function together(containers: Container[]): Container[][] {
+  const groups: Container[][] = [];
+  let held = Infinity;
+  for (const container of containers) {
+    if (held + container.packages > PACKAGES_AT_ONCE) {
+      groups.push([]);
+      held = 0;
+    }
+    groups[groups.length - 1].push(container);
+    held += container.packages;
+  }
+  return groups;
 }
 
 /**

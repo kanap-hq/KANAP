@@ -919,5 +919,7 @@
   "CONTAINER_LIST_TOO_DEEP": "Les composants de ce fichier comportent trop de niveaux d'imbrication.",
   "CONTAINER_LIST_TOO_MANY": "Ce fichier compte plus de 50 000 composants.",
   "CONTAINER_LIST_NO_COMPONENT": "Ce fichier ne contient aucun paquet.",
+  "CONTAINER_LIST_SAME_IMAGE": "Cette application a déjà un conteneur de cette image. Choisissez de le remplacer ou de garder les deux.",
+  "CONTAINER_LIST_CHOICE": "Choisissez de remplacer le conteneur de cette image ou de garder les deux.",
   "CONTAINER_LIST_TOO_MANY_CONTAINERS": "Une application contient au plus {{max}} conteneurs."
 }

@@ -20,6 +20,7 @@ export const ADVISORY_FILES: Record<AdvisorySource, string> = {
   debian: `${OSV}/Debian/all.zip`,
   redhat: `${OSV}/Red%20Hat/all.zip`,
   almalinux: `${OSV}/AlmaLinux/all.zip`,
+  suse: `${OSV}/SUSE/all.zip`,
   alpine: `${OSV}/Alpine/all.zip`,
 };
 /** Where the lists of packages of Ubuntu, Debian and Alpine are, by the first part of their path. */
@@ -37,7 +38,12 @@ const READING_LOCK = 'linux-advisories';
 const LOCK_POLL_MS = 2_000;
 /** The largest list of packages of Alpine is 9 MB once unpacked. */
 const MAX_APK_INDEX = 32 * 1024 * 1024;
+/** The largest update of SUSE is a record of 20 MB, of which only the entries of the releases read are parsed. */
+const MAX_SUSE_ENTRY = 32 * 1024 * 1024;
 const BATCH = 500;
+
+/** The distributions whose advisories name the packages themselves, and not their sources. */
+const NAMES_PACKAGES = new Set<AdvisorySource>(['redhat', 'almalinux', 'suse']);
 
 /** The mirror of all these files, for a server that cannot reach their publishers. */
 const MIRROR_VARIABLE = 'LINUX_PACKAGES_FEED_URL';
@@ -58,14 +64,15 @@ export function defaultLinuxFeedRuntime(): LinuxFeedRuntime {
 /** What the servers of all the workspaces run, without saying whose: the releases, and the kernels of Ubuntu by image (`6.8.0-generic`). */
 export type LinuxEstate = { releases: Set<string>; kernels: Set<string> };
 
-type FileState = FileMark & { read_at?: string };
+/** `dated`: on a mirror, the date of the copy. It is as old as what was read, whenever it was read. */
+type FileState = FileMark & { read_at?: string; dated?: string };
 /** `vulnerability_feed_sources.cursor`: each file read, by its published address wherever it was read, and the kernels the advisories were read for. */
 export type LinuxCursor = { files?: Record<string, FileState>; kernels?: string[] };
 
 export type LinuxFeedSummary = { source: AdvisorySource; status: 'updated' | 'not_modified' | 'failed'; packages: number; error?: string };
 
 /** The distributions, as a person names them. */
-export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux', alpine: 'Alpine Linux' };
+export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux', suse: 'SUSE', alpine: 'Alpine Linux' };
 
 export type DistributionReading = { source: AdvisorySource; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; failing: boolean };
 
@@ -99,14 +106,14 @@ export async function publishedReadings(mg: Pick<EntityManager, 'query'>): Promi
 }
 
 /**
- * What Ubuntu, Debian, Red Hat, AlmaLinux and Alpine publish of their packages: their security advisories,
+ * What Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine publish of their packages: their security advisories,
  * in the OSV format, and the lists of their packages where the advisories name sources. Public files,
  * downloaded whole for the distributions at least one server or container runs; what a server lists never leaves. The vulnerability feed's
  * run reads them before the servers are judged (`NvdFeedService.run`), under the same switch.
  *
  * Each address is read once a day at most, and downloaded only when it changed. A mirror
  * (`LINUX_PACKAGES_FEED_URL`) gives the same files; in a folder they are read where they are, as soon as
- * they change. A file is read as a stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
+ * they change. A reading then has the date of the copy of the advisories: a mirror nobody fills any more is seen. A file is read as a stream (`public-files.ts`) and replaces its rows of `distribution_packages` in one transaction: a file
  * that fails, or is cut, leaves the data held, and its cause on `vulnerability_feed_sources`. So does a release the
  * file no longer names, or hardly: an empty list never says that everything was corrected. A list of packages
  * that fails concerns its release alone, and the others are read.
@@ -119,7 +126,7 @@ export class LinuxAdvisoriesFeedService {
 
   /** The pass. It never throws: a failure is in the summary and on `vulnerability_feed_sources`. */
   async collect(estate: LinuxEstate, runtime: LinuxFeedRuntime = defaultLinuxFeedRuntime()): Promise<LinuxFeedSummary[]> {
-    const releases = Array.from(estate.releases, linuxReleaseOf).filter((release): release is LinuxRelease => !!release);
+    const releases = Array.from(estate.releases, (label) => linuxReleaseOf(label)).filter((release): release is LinuxRelease => !!release);
     const summaries: LinuxFeedSummary[] = [];
     for (const source of Object.keys(ADVISORY_FILES) as AdvisorySource[]) {
       const own = releases.filter((release) => release.source === source);
@@ -196,7 +203,8 @@ export class LinuxAdvisoriesFeedService {
     const error = failures.length > 0 ? failures.join('. ').slice(0, ERROR_LIMIT) : undefined;
     if (error) this.logger.warn(`[linux-advisories] ${source}: ${error}`);
     await this.dataSource.query(
-      `UPDATE vulnerability_feed_sources SET last_success_at = CASE WHEN $2::text IS NULL THEN now() ELSE last_success_at END, last_error = $2 WHERE source = $1`, [source, error ?? null],
+      `UPDATE vulnerability_feed_sources SET last_success_at = CASE WHEN $2::text IS NULL THEN LEAST(now(), (cursor->'files'->$3->>'dated')::timestamptz) ELSE last_success_at END, last_error = $2 WHERE source = $1`,
+      [source, error ?? null, ADVISORY_FILES[source]],
     );
     return { source, status: packages > 0 ? 'updated' : error ? 'failed' : 'not_modified', packages, ...(error ? { error } : {}) };
   }
@@ -216,9 +224,10 @@ export class LinuxAdvisoriesFeedService {
     const file = 'path' in at ? at.path : path.join(p.directory, 'file');
     const found = 'path' in at ? await checkFile({ name, path: file }, state, runtime.limits)
       : await downloadFile(runtime.fetch, { name, url: at.url }, file, state, runtime.userAgent, runtime.limits);
-    const readAt = new Date(runtime.now()).toISOString();
+    const dated = runtime.mirror ? found.dated ?? (found.status === 'same' ? state?.dated : undefined) : undefined;
+    const read_at = new Date(runtime.now()).toISOString();
     if (found.status === 'same') {
-      await this.remember(this.dataSource, source, address, { ...state, read_at: readAt });
+      await this.remember(this.dataSource, source, address, { ...state, read_at, dated });
       return 0;
     }
     try {
@@ -227,7 +236,7 @@ export class LinuxAdvisoriesFeedService {
       const stored = await this.dataSource.transaction(async (mg) => {
         const before: Array<{ release: string; n: number }> = await mg.query(
           `SELECT release, sum(CASE WHEN $3 THEN GREATEST(cardinality(binaries), 1) ELSE 1 END)::int AS n FROM distribution_packages WHERE origin = $1 AND release = ANY($2::text[]) GROUP BY release`,
-          [origin, [...sizes.keys()], origin !== ADVISORIES || p.source === 'redhat' || p.source === 'almalinux'],
+          [origin, [...sizes.keys()], origin !== ADVISORIES || NAMES_PACKAGES.has(p.source)],
         );
         const held = new Map(before.map((row) => [row.release, row.n]));
         const lost = new Set([...sizes].filter(([release, size]) => size < (held.get(release) ?? 0) / 2).map(([release]) => release));
@@ -257,7 +266,7 @@ export class LinuxAdvisoriesFeedService {
         }
         await write();
         if (count === 0) throw new Error(missing.join('. ') || `${name} says nothing: refused`);
-        await this.remember(mg, source, address, { ...(missing.length > 0 ? {} : found.mark), read_at: readAt }, p.kernels);
+        await this.remember(mg, source, address, { ...(missing.length > 0 ? {} : found.mark), read_at, dated }, p.kernels);
         return count;
       });
       p.failures.push(...missing);
@@ -279,9 +288,10 @@ export class LinuxAdvisoriesFeedService {
 
   private async advisories(source: AdvisorySource, releases: LinuxRelease[], kernels: ReadonlySet<string>, file: string, limits: FileLimits): Promise<{ sizes: Map<string, number>; rows: AsyncIterable<PublishedRow> }> {
     const read = (collector: { sizes(): Map<string, number>; results(): AsyncIterable<PackageAdvisories> }) => ({ sizes: collector.sizes(), rows: advisoryRows(collector.results()) });
-    if (source === 'redhat' || source === 'almalinux') {
+    if (NAMES_PACKAGES.has(source)) {
       const collector = new RpmAdvisoryCollector(releases);
-      await readZip(file, isJson, (_, content) => collector.read(content), limits);
+      if (source === 'suse') await readZip(file, isJson, (_, content) => collector.readSuse(content), limits, MAX_SUSE_ENTRY);
+      else await readZip(file, isJson, (_, content) => collector.read(content), limits);
       return read(collector);
     }
     if (source === 'alpine') {

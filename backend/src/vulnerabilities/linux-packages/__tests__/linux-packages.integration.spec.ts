@@ -1,6 +1,6 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import type { DataSource } from 'typeorm';
@@ -246,6 +246,28 @@ async function testReadingOrder(world: World) {
   }
 }
 
+/** A mirror gives the date of its copy; the publisher's own file, unchanged for days, was still read today. */
+async function testMirrorDate(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const modified = 'Tue, 01 Dec 2026 08:00:00 GMT';
+  const readOn = async () => (await feedReadStates(world.mg)).distributions[0].last_success_at!.toISOString();
+  const dated = (runtime: LinuxFeedRuntime): LinuxFeedRuntime => ({
+    ...runtime, fetch: (async (url: string, init?: RequestInit) => {
+      const answer = await runtime.fetch(String(url).replace('https://mirror.example/linux/', 'https://'), init);
+      return new Response(answer.status === 304 ? null : answer.body, { status: answer.status, headers: { etag: s.host.etag, ...(String(url).endsWith('osv-all.tar.xz') && answer.status === 200 ? { 'last-modified': modified } : {}) } });
+    }) as unknown as typeof fetch,
+  });
+  const now = Date.now();
+  const started = new Date(now - 5000).toISOString();
+  await s.feed.collect(used, dated(runtimeOf(s.host, now)));
+  assert.ok(await readOn() > started, 'the publisher itself');
+  const mirror = (at: number) => ({ ...dated(runtimeOf(s.host, at)), mirror: 'https://mirror.example/linux' });
+  s.host.etag = '"2"';
+  assert.deepEqual([(await s.feed.collect(used, mirror(now + DAY)))[0].status, await readOn()], ['updated', '2026-12-01T08:00:00.000Z']);
+  assert.deepEqual([(await s.feed.collect(used, mirror(now + 2 * DAY)))[0].status, await readOn()], ['not_modified', '2026-12-01T08:00:00.000Z']);
+}
+
 /** A list cut before its end, a kernel no package answers for, and a server taken out of service. */
 async function testWhatIsLeftOut(world: World) {
   const s = await estate(world, { ...NOBLE, build: '6.8.0-31-generic' }, LIST.filter((item) => !item.name.startsWith('linux-image')));
@@ -286,6 +308,15 @@ async function testReadingFromAFolder(world: World) {
     copy(ADVISORY_FILES.ubuntu, tarXz([ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3.4'] }]), ubuntuRecord(cve(2), [{ name: 'curl', ecosystem: U, fixed: '8.5.0-2ubuntu1' }])]));
     assert.equal((await run()).status, 'updated', 'without waiting for the next day');
     assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 1);
+    // A folder nobody fills any more: the reading has the date of the advisories it holds, and the screens warn.
+    const readOn = async () => (await feedReadStates(world.mg)).distributions[0].last_success_at!.toISOString();
+    const old = new Date('2026-12-01T08:00:00.000Z');
+    utimesSync(place(ADVISORY_FILES.ubuntu), old, old);
+    assert.deepEqual([(await run()).status, await readOn()], ['updated', old.toISOString()]);
+    assert.deepEqual([(await run()).status, await readOn()], ['not_modified', old.toISOString()], 'read again and unchanged, it is no younger');
+    utimesSync(place(ADVISORY_FILES.ubuntu), new Date('2099-01-01'), new Date('2099-01-01'));
+    await run();
+    assert.ok(Date.parse(await readOn()) <= Date.now(), 'a clock ahead dates nothing in the future');
     assert.ok(existsSync(place(ADVISORY_FILES.ubuntu)), 'the file of the person stays');
     assert.deepEqual(s.host.asked, [], 'no publisher was asked');
   } finally {
@@ -474,4 +505,4 @@ async function testRedHat(world: World) {
   ], 'the kernel that runs is not known: the newest installed, to be confirmed');
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);

@@ -372,7 +372,7 @@ Para añadir, cambiar o quitar una tecnología declarada, y para registrarla en 
 
 **Paquetes Linux por actualizar** aparece a continuación cuando la aplicación se ejecuta en servidores Linux cuyos paquetes se examinan, o cuando tiene contenedores: una línea por paquete, con los servidores y contenedores que lo tienen, la versión instalada y la versión a la que pasar. Consulte [Paquetes Linux](vulnerabilities.md#linux-packages).
 
-**Contenedores** enumera las imágenes de contenedor de la aplicación. **Añadir un archivo CycloneDX** (`applications:member`) añade una imagen a partir de la lista de sus componentes. Un archivo más reciente de la misma imagen sustituye al anterior. Cada línea indica la imagen y su etiqueta, su distribución Linux, cuántos paquetes se examinaron, qué no se examinó y el día del archivo. La papelera al final de una línea elimina el contenedor y lo que se encontró en él. Consulte [Contenedores](vulnerabilities.md#containers).
+**Contenedores** enumera las imágenes de contenedor de la aplicación. **Añadir un archivo CycloneDX** (`applications:member`) añade una imagen a partir de la lista de sus componentes. Si la imagen ya está presente, usted elige sustituirla o conservar ambas. Cada línea indica la imagen y su etiqueta, su distribución Linux, cuántos paquetes se examinaron, qué no se examinó y el día del archivo. La papelera al final de una línea elimina el contenedor y lo que se encontró en él. Consulte [Contenedores](vulnerabilities.md#containers).
 
 La sección solo cuenta vínculos directos. Una tecnología que la sección **Tecnologías** muestra a través del host de una máquina virtual no cuenta aquí: cuenta en el host. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts).
 

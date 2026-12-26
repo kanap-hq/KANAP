@@ -1,7 +1,8 @@
 import * as assert from 'node:assert/strict';
 import { readPackageIndex } from '../package-index';
-import { debKernelKey, hasDebForm, isModular, linuxReleaseOf, minorStreamOf, rpmMajorOf } from '../linux-releases';
-import { apk, debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+import type { PackageAdvisories } from '../advisory-collector';
+import { debKernelKey, hasDebForm, hasSuseForm, hasSuseMark, isModular, linuxReleaseOf, minorStreamOf, rpmMajorOf } from '../linux-releases';
+import { apk, debian, record, release, rpm, suse, suseRecord, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
 
 // What is kept of the published records: the releases asked for, their fixes, what Ubuntu Pro and Red
 // Hat's extended streams reserve, the kernels in use, and nothing of a withdrawn record.
@@ -60,6 +61,32 @@ async function main() {
   }], 'the packages of the same fixes together, and what an extended stream alone has, apart');
   assert.deepEqual((await rpm(['AlmaLinux 9'], [record('ALSA-2026:1', ['CVE-2026-0020'], [{ name: 'openssl', ecosystem: 'AlmaLinux:9', fixed: '1:3.0.7-28.el9_4' }])]))[0].fixes[0].fixed, ['1:3.0.7-28.el9_4']);
 
+  // ---- SUSE
+  const [SP6, SAP6, SP7] = ['SUSE Linux Enterprise Server 15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6', 'SUSE Linux Enterprise Server 15 SP7'];
+  const M = 'SUSE:Linux Enterprise Module for';
+  const ssl = (version: string) => [{ 'openssl-3': version, 'libopenssl3': version, 'libopenssl3-debuginfo': version }];
+  const versionsOf = (rows: PackageAdvisories[]) => rows.map(({ release: label, source, fixes }) => [label, source, fixes.flatMap(({ fixed }) => fixed), fixes.flatMap(({ reserved }) => reserved)]);
+  assert.deepEqual(await suse([SP7], [
+    suseRecord('SUSE-SU-2026:1-1', ['CVE-2026-0060'], [`${M} Basesystem 15 SP7`, `${M} Basesystem 15 SP6`], ssl('3.5.0-150700.5.56.1')),
+    suseRecord('SUSE-SU-2026:2-1', ['CVE-2026-0061'], [`${M} Web and Scripting 15 SP7`, 'SUSE:Real Time Module 15 SP7'], [{ nginx: '1.21.5-150600.10.12.1' }]),
+    suseRecord('SUSE-SU-2026:3-1', ['CVE-2026-0062'], ['SUSE:Package Hub 15 SP7', 'SUSE:Linux Enterprise Server 15 SP5-LTSS', 'SUSE:Linux Enterprise Server 16.0'], [{ chromium: '143.0-1.2' }]),
+    suseRecord('SUSE-SU-2026:4-1', [], [`${M} Basesystem 15 SP7`], [{ skopeo: '1.14.4-150300.11.31.1' }]),
+    suseRecord('SUSE-SU-2026:5-1', ['CVE-2026-0063'], [`${M} Basesystem 15 SP7`], [{ curl: '8.14.1-150700.7.20.1' }], { withdrawn: '2026-01-01T00:00:00Z' }),
+    suseRecord('SUSE-SU-2026:6-1', ['CVE-2026-0064'], [`${M} Basesystem 15 SP7`], [{ odd: '1.0-bp157.2.3.1' }]),
+  ]).then((rows) => rows.map(({ source, binaries, fixes }) => [source, binaries, fixes.map(({ fixed, cves }) => [fixed, cves])])), [
+    ['openssl-3', ['openssl-3', 'libopenssl3'], [[['3.5.0-150700.5.56.1'], ['CVE-2026-0060']]]],
+    ['nginx', ['nginx'], [[['1.21.5-150600.10.12.1'], ['CVE-2026-0061']]]],
+  ], 'the modules of a service pack as one; neither the community\'s packages, nor an update without a flaw, nor one withdrawn');
+  assert.deepEqual(versionsOf(await suse([SP6, SAP6], [
+    suseRecord('SUSE-SU-2025:1-1', ['CVE-2026-0065'], [`${M} Basesystem 15 SP6`], [{ sudo: '1.9.15p5-150600.3.9.1' }]),
+    suseRecord('SUSE-SU-2026:7-1', ['CVE-2026-0066'], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ sudo: '1.9.15p5-150600.3.15.1' }]),
+  ])), [
+    [SP6, 'sudo', ['1.9.15p5-150600.3.9.1'], ['1.9.15p5-150600.3.15.1']],
+    [SAP6, 'sudo', ['1.9.15p5-150600.3.9.1', '1.9.15p5-150600.3.15.1'], ['1.9.15p5-150600.3.15.1']],
+  ], 'after the general support, for the subscribers of LTSS and for SLES for SAP');
+  const sixteen = (name: string) => suse(['SUSE Linux Enterprise Server 16', 'SUSE Linux Enterprise Server 16 SP1'], [suseRecord('SUSE-SU-2026:8-1', ['CVE-2026-0067'], [`SUSE:Linux Enterprise Server ${name}`], [{ bash: '5.2.37-160000.3.1' }])]).then((rows) => rows.map((row) => row.release));
+  assert.deepEqual([await sixteen('16.0'), await sixteen('for SAP applications 16.1'), await sixteen('for NVIDIA 16.1')], [['SUSE Linux Enterprise Server 16'], ['SUSE Linux Enterprise Server 16 SP1'], []]);
+
   // ---- Alpine
   assert.deepEqual(await apk(['Alpine Linux 3.20'], [
     record('ALPINE-CVE-2026-0030', ['CVE-2026-0030'], [{ name: 'openssl', ecosystem: 'Alpine:v3.20', from: '3.3.0', fixed: '3.3.6-r0' }, { name: 'openssl', ecosystem: 'Alpine:v3.21', from: '3.3.0', fixed: '3.3.6-r0' }]),
@@ -82,6 +109,11 @@ async function main() {
 
   // ---- the releases read, and the marks of their versions
   assert.deepEqual(['Ubuntu 24.04', 'Debian 12', 'Red Hat Enterprise Linux 9', 'AlmaLinux 10', 'Alpine Linux 3.20'].map((label) => linuxReleaseOf(label)?.source), ['ubuntu', 'debian', 'redhat', 'almalinux', 'alpine']);
+  assert.deepEqual([['15 SP7', 'SUSE Linux Enterprise Server 15 SP7'], ['15 SP6', 'SLES'], ['15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6'], ['15 SP6', 'SLES_SAP'], ['16', 'SUSE Linux Enterprise Server 16.0'], ['16 SP1', 'SUSE Linux Enterprise Server for NVIDIA 16.1']]
+    .map(([number, system]) => linuxReleaseOf(`SUSE Linux Enterprise Server ${number}`, system)?.label ?? null), [SP7, SP6, SAP6, SAP6, 'SUSE Linux Enterprise Server 16', null], 'the edition is in the name the inventory gives the system');
+  for (const [version, form, mark] of [['3.5.0-150700.5.56.1', true, true], ['4.4-150400.27.13.3', true, true], ['5.2.37-160000.3.1', true, true], ['2.26-3.14', true, false], ['143.0-bp157.2.3.1', false, false], ['8.17.4-1', false, false], ['16.4-1PGDG.sles15', false, false]] as const) {
+    assert.deepEqual([hasSuseForm(version), hasSuseMark(version)], [form, mark], version);
+  }
   for (const label of ['Ubuntu 23.10', 'Debian 10', 'Rocky Linux 9', 'CentOS 7', 'SUSE Linux Enterprise Server 15 SP5', '']) assert.equal(linuxReleaseOf(label), null, `${label} is not read`);
   for (const [version, own] of [['3.0.13-0ubuntu3.4', true], ['1.2-3build1', true], ['9.0.70-2ubuntu0.1+esm1', true], ['16.4-1.pgdg24.04+1', false], ['1.26.2-1~noble', false], ['8.3.6-1+ubuntu24.04.1+deb.sury.org+1', false]] as const) {
     assert.equal(hasDebForm(version, release('Ubuntu 24.04')), own, version);

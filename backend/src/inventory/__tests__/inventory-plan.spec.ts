@@ -131,6 +131,7 @@ assert.deepEqual(os('Microsoft® Windows Server® 2012 R2 Datacenter', '6.3.9600
 assert.deepEqual(os('Ubuntu 24.04.4 LTS', '24.04.4 LTS (Noble Numbat)'), ['Ubuntu 24.04', '24.04.4']);
 assert.deepEqual(os('Debian GNU/Linux 12 (bookworm)', '12.5'), ['Debian 12', '12.5']);
 assert.deepEqual(os('Red Hat Enterprise Linux', '9.4 (Plow)'), ['Red Hat Enterprise Linux 9', '9.4']);
+assert.deepEqual([os('Alpine Linux v3.20', '3.20.3'), os('Alpine Linux edge', '3.21.0_alpha20240807')], [['Alpine Linux 3.20', '3.20.3'], ['Alpine Linux edge', null]], 'what is being prepared is no version yet');
 assert.equal(os(''), null);
 // The service pack, the update and the half year are where each publisher writes them.
 for (const [name, number] of [['SUSE Linux Enterprise Server 15 SP5', '15.5'], ['SUSE Linux Enterprise Server', '15-SP5'], ['SLES', '15.5'], ['SUSE Linux Enterprise Server 15 SP5', '15'], ['SUSE Linux Enterprise Server 15 SP5', null]] as const) {

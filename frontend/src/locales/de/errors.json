@@ -919,5 +919,7 @@
   "CONTAINER_LIST_TOO_DEEP": "Die Komponenten dieser Datei sind zu tief verschachtelt.",
   "CONTAINER_LIST_TOO_MANY": "Diese Datei enthält mehr als 50.000 Komponenten.",
   "CONTAINER_LIST_NO_COMPONENT": "Diese Datei enthält kein Paket.",
+  "CONTAINER_LIST_SAME_IMAGE": "Diese Anwendung hat bereits einen Container dieses Images. Wählen Sie, ob Sie ihn ersetzen oder beide behalten.",
+  "CONTAINER_LIST_CHOICE": "Wählen Sie, ob Sie den Container dieses Images ersetzen oder beide behalten.",
   "CONTAINER_LIST_TOO_MANY_CONTAINERS": "Eine Anwendung enthält höchstens {{max}} Container."
 }

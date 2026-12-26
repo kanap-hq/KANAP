@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { CONTAINER_LIST_LIMITS, ContainerListError, readContainerList } from '../container-list';
+import { linuxReleaseOf } from '../linux-releases';
 import { fileOf, syftFile, trivyFile, type Container } from './container-list.fixtures';
 
 // What is kept of a list of components (CycloneDX) a person puts on an application: the packages of the
@@ -30,9 +31,20 @@ async function main() {
   const component = (address: string, more = {}) => ({ type: 'library', name: 'x', version: '1', purl: address, ...more });
   assert.equal((await readContainerList(fileOf(bom([component('pkg:deb/ubuntu/bash@5.2.21-2ubuntu4?distro=ubuntu-24.04')])))).system, 'Ubuntu 24.04');
   assert.deepEqual([null, 1], (({ system, packages }) => [system, packages.length])(await readContainerList(fileOf(bom([component('pkg:deb/debian/bash@5.2.15-2?distro=bookworm')])))));
-  for (const [id, version, label] of [['wolfi', '20230201', 'Wolfi'], ['rocky', '9.3', 'Rocky Linux 9'], ['constructor', '1', 'constructor 1'], ['Alpine Linux', '3.21.0', 'Alpine Linux 3.21']] as const) {
+  for (const [id, version, label] of [['wolfi', '20230201', 'Wolfi'], ['rocky', '9.3', 'Rocky Linux 9'], ['constructor', '1', 'constructor 1'], ['Alpine Linux', '3.21.0', 'Alpine Linux 3.21'],
+    ['alpine', '3.20.0_alpha20240329', 'Alpine Linux edge'], ['alpine', 'edge', 'Alpine Linux edge']] as const) {
     assert.equal((await readContainerList(fileOf(bom([{ type: 'operating-system', name: id, version }, component('pkg:apk/a@1-r0')])))).system, label);
   }
+
+  // A thousand versions of a package are no image's: the first ones are kept, and the rest is counted apart.
+  const many = await readContainerList(fileOf(bom(Array.from({ length: 1000 }, (_, n) => component(`pkg:deb/debian/openssl@3.0.${n}-1?distro=debian-12`)))));
+  assert.deepEqual([many.packages.length, many.others], [20, { deb: 980 }]);
+
+  // Edge is no release: what 3.20 fixed says nothing of it, whether the system or the packages name it.
+  const edge = await readContainerList(fileOf(bom([component('pkg:apk/alpine/musl@1.2.5-r1?distro=alpine-3.20.0_alpha20240329')])));
+  assert.deepEqual([edge.system, linuxReleaseOf(edge.system)], ['Alpine Linux edge', null]);
+  // A field of another type than its own is no reason to fail.
+  assert.equal((await readContainerList(fileOf(bom([component('pkg:npm/a@1', { type: { toString: 1 }, version: { a: 1 } })])))).others.npm, 1);
 
   // ---- what belongs to another system is counted, never compared with this one's
   const mixed = await readContainerList(fileOf(bom([

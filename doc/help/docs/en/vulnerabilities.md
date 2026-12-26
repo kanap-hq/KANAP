@@ -51,7 +51,7 @@ A distribution fixes its packages without changing the publisher's number: `open
 - **Newer kernels of Ubuntu**: Ubuntu replaces its newer kernels (HWE, AWS, Azure and so on) series by series, and stops fixing the previous one. The vulnerabilities of a replaced series then ask for the latest series of the same kind: `7.0.0-56.56~24.04.1` for a `6.14` kernel on Ubuntu 24.04. The kernel Ubuntu shipped the version with (`6.8` on 24.04) keeps its own fixes.
 - **Restart**: when the fixed kernel, or a later one, is already installed and does not run yet, the line says **Restart**.
 - **Ubuntu Pro**: some fixes are published for Ubuntu Pro subscribers only. They are counted apart, with the version that brings them.
-- **No published fix, or not assessed yet**: the known vulnerabilities for which the distribution has published no fix are a number on the record of the server. It includes those the distribution has not assessed yet. There is nothing to install for them. Red Hat, AlmaLinux, Alpine and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there. On AlmaLinux, the number under **Closed** can be a little low, as its advisories name fewer vulnerabilities than Red Hat's. The versions to move to are right.
+- **No published fix, or not assessed yet**: the known vulnerabilities for which the distribution has published no fix are a number on the record of the server. It includes those the distribution has not assessed yet. There is nothing to install for them. Red Hat, AlmaLinux, Alpine and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there. On AlmaLinux, the number under **Closed** can be a little low, as its advisories name fewer vulnerabilities than Red Hat's. The versions to move to are right. On Alpine, the advisories Kadratis reads lack 0.2% to 0.6% of the fixes the distribution lists itself.
 - **Not recognised**: a package from another repository, or built on site, is not examined. The record of the server gives the number and the names.
 - **To confirm**: Kadratis does not decide when the inventory leaves a doubt, for example when Red Hat publishes the software in several modules, or fixed it for its extended support only. Hover over the number to read the reason.
 
@@ -64,8 +64,8 @@ syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
 trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
 ```
 
-- **What is examined**: the packages of the Linux distribution of the image. The other components (npm, PyPI, Maven and so on) are not: their number shows on the line of the container.
-- **One line per image**: a newer file of the same image, whatever its tag, replaces the one before. Vulnerabilities that the new image fixed leave the application as soon as it is examined.
+- **What is examined**: the packages of the Linux distribution of the image. The other components (npm, PyPI, Maven and so on) are not: their number shows on the line of the container. An image without the base library of its distribution, such as one that holds a single program, is not examined, and its line says so. The development branch of Alpine (`edge`) is not examined either.
+- **Two files of one image**: when the application already has a container of the same image, whatever its tag, Kadratis names the one the file would replace, with its date. You choose **Replace** or **Keep both**. Vulnerabilities that the new image fixed leave the application as soon as it is examined.
 - **Every day**: Kadratis keeps the list of packages and compares it with the new advisories, without another file. The file itself is not kept.
 - **Where they count**: on the application, once, even when one of its servers has the same vulnerability. In **To update**, a package names the applications whose containers have it.
 - **Limits**: 20 MB and 50,000 components per file, 200 containers per application. SPDX files and the XML format are refused.

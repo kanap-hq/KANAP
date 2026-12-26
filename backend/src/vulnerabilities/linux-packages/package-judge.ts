@@ -1,6 +1,6 @@
 import { packageBuilder } from '../../inventory/software-name';
 import type { PackageAdvisories } from './advisory-collector';
-import { debKernelKey, hasDebForm, isModular, minorStreamOf, replacesKernel, rpmMajorOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, hasDebForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, type LinuxRelease } from './linux-releases';
 import { withoutRebuild, type IndexedSource } from './package-index';
 import { comparePackageVersions, parseRpmVersion } from './package-version-order';
 
@@ -36,7 +36,7 @@ export type PackageVerdict = {
   target: string | null;
   cves: string[];
   doubtful: string[];
-  /** Fixed for the subscribers of Ubuntu Pro only. */
+  /** Fixed for the subscribers of Ubuntu Pro, or of the long term support of SUSE (LTSS), only. */
   reserved: string[];
   reservedTarget: string | null;
   /** Known, and without a fix. */
@@ -51,16 +51,36 @@ export type JudgedPackage =
   | { kind: 'kernel_part' }
   | { kind: 'judged'; source: string; version: string; verdict: PackageVerdict };
 
-const KERNEL_PART: Record<LinuxRelease['family'], RegExp> = {
+/** How the packages of the kernel are named: by family, and SUSE its own way. */
+type Naming = LinuxRelease['family'] | 'suse';
+const namingOf = (release: LinuxRelease): Naming => (release.source === 'suse' ? 'suse' : release.family);
+
+const KERNEL_PART: Record<Naming, RegExp> = {
   deb: /^linux-(?:image|headers|modules|tools|cloud-tools|buildinfo|kbuild|objects|signatures|lib-rust)-.*\d+\.\d+/,
   rpm: /^(?:kernel(?:-|$)|(?:bpftool|perf|python3-perf|rv|rtla|libperf)$)/,
+  suse: /^(?:kernel-(?!firmware)|(?:cephfs|cluster-md|dlm|gfs2|ocfs2|reiserfs)-kmp-)/,
   apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)(?:-|$)/,
 };
+const KERNEL_IMAGE: Record<Naming, RegExp> = {
+  deb: /^linux-image-(?:unsigned-)?\d/,
+  rpm: /^kernel(?:-rt|-64k)?-core$/,
+  suse: /^kernel-(?:default|azure|rt|64kb)(?:-base)?$/,
+  apk: /^linux-(?:lts|virt|edge|stable|rpi\d*)$/,
+};
+/** A live patch of SUSE, named after the kernel it corrects: `kernel-livepatch-6_4_0-150700_53_28-default`. */
+const LIVE_PATCH = /^kernel-livepatch-\d/;
+/** The packages that tell the kernel of a server: its images, and the live patches of the one that runs. */
+export const tellsKernel = (release: LinuxRelease, name: string): boolean => KERNEL_IMAGE[namingOf(release)].test(name) || (release.source === 'suse' && LIVE_PATCH.test(name));
+/** The kernel a server of SUSE says it runs, `6.4.0-150700.53.28-default`: its version without the last numbers, and its flavour. */
+const suseKernel = (running: string): [version: string, flavour: string] => [running.slice(0, running.lastIndexOf('-')), running.slice(running.lastIndexOf('-') + 1)];
+
 /** The sources of Ubuntu and Debian that build a kernel or what goes with it. */
 const KERNEL_SOURCE = /^linux(?:$|-(?!firmware|base|atm|container|wlan|ftpd|igd|show-player|minidisc|user-chroot|apfs))/;
 /** Not software: the keys of the repositories, which rpm lists as packages. */
 const RPM_KEY = 'gpg-pubkey';
 
+/** One by one: a call takes only so many arguments. */
+const add = (into: string[], cves: readonly string[]) => { for (const cve of cves) into.push(cve); };
 const nothing = (): PackageVerdict => ({ target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] });
 
 /** What is known of one release: the lists of its packages, and its advisories. It answers for each package once per version. */
@@ -157,10 +177,15 @@ export class ReleaseJudge {
   }
 
   private judgeRpm({ name, version, publisher }: InstalledPackage): JudgedPackage {
-    if (name === RPM_KEY || KERNEL_PART.rpm.test(name)) return { kind: 'kernel_part' };
+    if (name === RPM_KEY || KERNEL_PART[namingOf(this.release)].test(name)) return { kind: 'kernel_part' };
     const advisories = this.byPackage.get(name);
     const builder = packageBuilder(publisher);
-    if (rpmMajorOf(version) !== this.release.label.split(' ').pop() || builder === 'vendor' || (builder === 'unknown' && !advisories)) return { kind: 'unrecognised' };
+    // SUSE's versions tell more than a publisher another server gave: a vendor's never have its mark, but for the
+    // projects of its public build service.
+    const own = this.release.source === 'suse'
+      ? hasSuseForm(version) && (builder !== 'vendor' || (hasSuseMark(version) && !/^obs:/i.test(publisher!)))
+      : rpmMajorOf(version) === this.release.label.split(' ').pop() && builder !== 'vendor' && (builder === 'red_hat' || !!advisories);
+    if (!own) return { kind: 'unrecognised' };
     return { kind: 'judged', source: advisories?.source ?? name, version, verdict: this.verdictOf(advisories, version) };
   }
 
@@ -172,14 +197,21 @@ export class ReleaseJudge {
     // Alpine publishes next to nothing of its kernel: to judge it would say that it has no flaw.
     if (this.release.family === 'apk') return null;
     const deb = this.release.family === 'deb';
-    const images = installed.filter(({ name }) => (deb ? /^linux-image-(?:unsigned-)?\d/.test(name) : /^kernel(?:-rt|-64k)?-core$/.test(name)));
+    const suse = this.release.source === 'suse';
+    const images = this.imagesOf(installed);
     const system = String(running ?? '').trim();
     const image = this.kernelImage(system, images);
     if (!image) return null;
     const advisories = this.kernelAdvisories(image);
     const version = deb ? withoutRebuild(image.version) : image.version;
     // The kernels Debian carries back from its next release have their own flaws, which its advisories do not list.
-    if (!advisories || (deb ? !hasDebKernelForm(version, this.release) : rpmMajorOf(version) !== this.release.label.split(' ').pop())) return null;
+    if (!advisories || (deb ? !hasDebKernelForm(version, this.release) : suse ? !hasSuseForm(version) : rpmMajorOf(version) !== this.release.label.split(' ').pop())) return null;
+    const patch = suse && system ? this.livePatch(system, installed) : null;
+    if (patch) {
+      // What the live patch corrects needs neither an update nor a restart.
+      const left = advisories.fixes.map((fix) => ({ ...fix, cves: fix.cves.filter((cve) => !patch.cves.has(cve)) })).filter(({ cves }) => cves.length > 0);
+      return { name: image.name, source: image.name, version: `${version} (kernel-livepatch ${patch.version})`, verdict: this.rpmVerdict({ ...advisories, fixes: left }, version) };
+    }
     const { verdict, from } = this.kernelVerdict(advisories, this.keyOf(image), version);
     // Rpm's advisories group packages under one of them: a kernel has the name people know.
     const source = deb ? advisories.source : image.name.replace(/-core$/, '');
@@ -193,8 +225,26 @@ export class ReleaseJudge {
     return { name: image.name, source, version, verdict: { ...verdict, cves: [], doubtful: [...verdict.cves, ...verdict.doubtful], reasons: [...new Set<DoubtReason>([...verdict.reasons, 'kernel_unknown'])] } };
   }
 
+  private imagesOf(installed: readonly InstalledPackage[]): InstalledPackage[] {
+    return installed.filter(({ name }) => KERNEL_IMAGE[namingOf(this.release)].test(name));
+  }
+
+  /** The live patch of the kernel that runs, and the flaws it corrects. */
+  private livePatch(running: string, installed: readonly InstalledPackage[]): { version: string; cves: Set<string> } | null {
+    const [number, flavour] = suseKernel(running);
+    const patch = installed.find(({ name }) => name === `kernel-livepatch-${number.replace(/\./g, '_')}-${flavour}`);
+    const fixes = patch ? this.byPackage.get(patch.name)?.fixes ?? [] : [];
+    const cves = new Set(fixes.filter((fix) => this.place(patch!.version, [...fix.fixed, ...fix.reserved]) === 'fixed').flatMap((fix) => fix.cves));
+    return cves.size > 0 ? { version: patch!.version, cves } : null;
+  }
+
   /** The image that runs, or the newest one when `running` does not say; none when the list lacks it. */
-  kernelImage(running: string | null, images: readonly InstalledPackage[]): InstalledPackage | undefined {
+  kernelImage(running: string | null, installed: readonly InstalledPackage[]): InstalledPackage | undefined {
+    const images = this.imagesOf(installed);
+    if (running && this.release.source === 'suse') {
+      const [number, flavour] = suseKernel(running);
+      return images.find(({ name, version }) => name.replace(/-base$/, '') === `kernel-${flavour}` && (version === number || version.startsWith(`${number}.`)));
+    }
     if (!running || this.release.family === 'apk') return images.reduce<InstalledPackage | undefined>((newest, one) => (!newest || (this.compare(one.version, newest.version) ?? -1) > 0 ? one : newest), undefined);
     return images.find(({ name, version }) => (this.release.family === 'deb'
       ? name.replace(/^linux-image-(?:unsigned-)?/, '') === running
@@ -292,18 +342,18 @@ export class ReleaseJudge {
         if (kept || place === 'fixed') continue;
         const earlier = fix.from !== undefined && (this.compare(version, fix.from) ?? 0) < 0;
         if (place === 'affected' && !earlier) {
-          verdict.cves.push(...fix.cves);
+          add(verdict.cves, fix.cves);
           targets.push(this.highest(fix.fixed));
         } else {
-          verdict.doubtful.push(...fix.cves);
+          add(verdict.doubtful, fix.cves);
           doubts.push(this.highest(fix.fixed));
           reasons.add(earlier ? 'later_versions' : place === 'between' ? 'several_fixes' : 'version_unknown');
         }
       } else if (fix.reserved.length > 0) {
         if (kept) continue;
-        verdict.reserved.push(...fix.cves);
+        add(verdict.reserved, fix.cves);
         reservedTargets.push(this.highest(fix.reserved));
-      } else verdict.unfixed.push(...fix.cves);
+      } else add(verdict.unfixed, fix.cves);
     }
     const goal = targets.length > 0 ? targets : doubts;
     return { ...verdict, target: goal.length > 0 ? this.highest(goal) : null, reservedTarget: reservedTargets.length > 0 ? this.highest(reservedTargets) : null, reasons: [...reasons] };
@@ -314,8 +364,9 @@ export class ReleaseJudge {
     const reasons = new Set<DoubtReason>();
     const targets: string[] = [];
     const doubts: string[] = [];
+    const reservedTargets: string[] = [];
     const doubt = (cves: string[], reason: DoubtReason, fixes: readonly string[]) => {
-      verdict.doubtful.push(...cves);
+      add(verdict.doubtful, cves);
       reasons.add(reason);
       if (fixes.length > 0 && reason !== 'module') doubts.push(this.highest(fixes));
     };
@@ -345,18 +396,22 @@ export class ReleaseJudge {
         const own = extended.filter((one) => stream !== null && minorStreamOf(one) === stream);
         const streamed = own.length > 0 && this.place(held, own) === 'fixed';
         if (main === null) {
-          // No fix in the main stream, which never had the flaw or no longer has it.
-          if (this.place(held, extended) !== 'fixed') doubt(fix.cves, 'extended_support', extended);
+          if (this.place(held, extended) === 'fixed') continue;
+          if (this.release.source === 'suse') {
+            add(verdict.reserved, fix.cves);
+            reservedTargets.push(this.highest(extended));
+          } else doubt(fix.cves, 'extended_support', extended);
         } else if (streamed) doubt(fix.cves, 'extended_support', fixed);
         else if (main === 'between') doubt(fix.cves, 'several_fixes', fixed);
         else {
-          verdict.cves.push(...fix.cves);
+          add(verdict.cves, fix.cves);
           targets.push(this.highest(fixed));
         }
       }
     }
     const goal = targets.length > 0 ? targets : doubts;
-    return { ...verdict, target: goal.length > 0 ? this.highest(goal).replace(/^\d+:/, '') : null, reasons: [...reasons] };
+    const plain = (versions: string[]) => (versions.length > 0 ? this.highest(versions).replace(/^\d+:/, '') : null);
+    return { ...verdict, target: plain(goal), reservedTarget: plain(reservedTargets), reasons: [...reasons] };
   }
 }
 

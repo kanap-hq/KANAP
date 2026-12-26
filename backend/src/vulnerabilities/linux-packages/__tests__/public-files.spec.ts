@@ -47,9 +47,10 @@ async function main() {
     assert.deepEqual([at('/data/linux').at, at('file:///data/linux').at], Array(2).fill({ path: '/data/linux/osv.example.org/Red Hat/all.zip' }));
     assert.throws(() => at('data/linux'), /MIRROR must be an http\(s\) address or an absolute path/);
     writeFileSync(file, 'hello');
+    assert.throws(() => at('https://ada:s3cret@mirror.example/linux'), (error: Error) => /MIRROR must not hold a user name or a password/.test(error.message) && !error.message.includes('s3cret'));
     const found = await checkFile({ name: 'f', path: file }, undefined);
     assert.ok(found.status === 'new' && found.bytes === 5);
-    assert.deepEqual(await checkFile({ name: 'f', path: file }, found.mark), { status: 'same' });
+    assert.equal((await checkFile({ name: 'f', path: file }, found.mark)).status, 'same');
     writeFileSync(file, 'hello again');
     assert.equal((await checkFile({ name: 'f', path: file }, found.mark)).status, 'new');
     await assert.rejects(checkFile({ name: 'f', path: file }, undefined, { ...DEFAULT_FILE_LIMITS, maxDownload: 3 }), /larger than/);

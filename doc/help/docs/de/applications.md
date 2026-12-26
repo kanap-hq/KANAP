@@ -372,7 +372,7 @@ Um eine deklarierte Technologie hinzuzufügen, zu ändern oder zu entfernen und 
 
 **Zu aktualisierende Linux-Pakete** folgt, wenn die Anwendung auf Linux-Servern läuft, deren Pakete untersucht werden, oder wenn sie Container hat: eine Zeile pro Paket, mit den Servern und Containern, die es enthalten, der installierten Version und der Zielversion. Siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
 
-**Container** listet die Container-Images der Anwendung auf. **CycloneDX-Datei hinzufügen** (`applications:member`) fügt ein Image anhand der Liste seiner Komponenten hinzu. Eine neuere Datei desselben Images ersetzt die vorherige. Jede Zeile nennt das Image und sein Tag, seine Linux-Distribution, die Anzahl der untersuchten Pakete, was nicht untersucht wurde, und den Tag der Datei. Der Papierkorb am Ende einer Zeile löscht den Container und alles, was darin gefunden wurde. Siehe [Container](vulnerabilities.md#containers).
+**Container** listet die Container-Images der Anwendung auf. **CycloneDX-Datei hinzufügen** (`applications:member`) fügt ein Image anhand der Liste seiner Komponenten hinzu. Bei einem bereits vorhandenen Image wählen Sie, ob Sie es ersetzen oder beide behalten. Jede Zeile nennt das Image und sein Tag, seine Linux-Distribution, die Anzahl der untersuchten Pakete, was nicht untersucht wurde, und den Tag der Datei. Der Papierkorb am Ende einer Zeile löscht den Container und alles, was darin gefunden wurde. Siehe [Container](vulnerabilities.md#containers).
 
 Der Abschnitt zählt nur direkte Verknüpfungen. Eine Technologie, die der Abschnitt **Technologien** über den Host einer virtuellen Maschine zeigt, zählt hier nicht: Sie zählt auf dem Host. Siehe [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts).
 

@@ -919,5 +919,7 @@
   "CONTAINER_LIST_TOO_DEEP": "The components of this file are nested too deeply.",
   "CONTAINER_LIST_TOO_MANY": "This file has more than 50,000 components.",
   "CONTAINER_LIST_NO_COMPONENT": "This file has no package.",
+  "CONTAINER_LIST_SAME_IMAGE": "This application already has a container of this image. Choose to replace it or to keep both.",
+  "CONTAINER_LIST_CHOICE": "Choose to replace the container of this image or to keep both.",
   "CONTAINER_LIST_TOO_MANY_CONTAINERS": "An application holds {{max}} containers at most."
 }

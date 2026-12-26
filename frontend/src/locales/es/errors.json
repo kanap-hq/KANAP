@@ -919,5 +919,7 @@
   "CONTAINER_LIST_TOO_DEEP": "Los componentes de este archivo tienen demasiados niveles de anidamiento.",
   "CONTAINER_LIST_TOO_MANY": "Este archivo tiene más de 50.000 componentes.",
   "CONTAINER_LIST_NO_COMPONENT": "Este archivo no contiene ningún paquete.",
+  "CONTAINER_LIST_SAME_IMAGE": "Esta aplicación ya tiene un contenedor de esta imagen. Elija sustituirlo o conservar ambos.",
+  "CONTAINER_LIST_CHOICE": "Elija sustituir el contenedor de esta imagen o conservar ambos.",
   "CONTAINER_LIST_TOO_MANY_CONTAINERS": "Una aplicación contiene como máximo {{max}} contenedores."
 }

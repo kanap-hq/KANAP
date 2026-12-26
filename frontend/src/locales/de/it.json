@@ -985,13 +985,20 @@
         "serversNotExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: {{names}}",
         "container": {
           "title": "Container",
-          "hint": "Ein Container-Image, anhand der Liste seiner Komponenten im Format CycloneDX (JSON), wie Syft oder Trivy sie exportieren. Die Pakete seiner Linux-Distribution werden untersucht, die anderen Komponenten werden gezählt. Eine neuere Datei desselben Images ersetzt die vorherige. Die Liste bleibt auf dieser Installation.",
+          "hint": "Die Komponentenliste eines Images im Format CycloneDX JSON (von Syft oder Trivy): Die Pakete seiner Linux-Distribution werden untersucht, die anderen Komponenten gezählt. Die Liste bleibt auf dieser Installation, und bei einem bereits vorhandenen Image wählen Sie, ob Sie es ersetzen oder beide behalten.",
           "add": "CycloneDX-Datei hinzufügen",
           "adding": "Wird hinzugefügt…",
           "empty": "Noch kein Container: Fügen Sie die CycloneDX-Datei eines Images hinzu, um seine Pakete zu untersuchen.",
           "failed": "Die Datei konnte nicht gespeichert werden. Versuchen Sie es erneut.",
           "remove": "{{name}} löschen",
           "confirmRemove": "Den Container {{name}} und alles, was darin gefunden wurde, löschen?",
+          "same": {
+            "title": "Gleiches Image",
+            "replaces": "{{file}} ersetzt {{name}} vom {{date}}. Sie können auch beide behalten.",
+            "older": "{{file}} vom {{fileDate}} ist älter als {{name}} vom {{date}}, das ersetzt wird. Sie können auch beide behalten.",
+            "replace": "Ersetzen",
+            "keep": "Beide behalten"
+          },
           "columns": {
             "container": "Container",
             "examined": "Pakete",
@@ -1033,6 +1040,7 @@
           "fixedOnly": "diese Distribution veröffentlicht nur behobene Schwachstellen",
           "partial": "Pakete nicht untersucht: Das Inventar führt nur einen Teil der Pakete dieses Servers auf.",
           "partial_container": "Pakete nicht untersucht: Die Datei führt nur einen Teil der Pakete dieses Images auf.",
+          "failed": "Pakete nicht untersucht: Die Untersuchung dieses Containers ist fehlgeschlagen. Fügen Sie eine neue Datei seines Images hinzu.",
           "no_system": "Pakete nicht untersucht: Die Datei nennt keine Linux-Distribution.",
           "not_examined": "Pakete nicht untersucht: Die Hinweise zu {{release}} werden in dieser Version nicht gelesen.",
           "not_read": "Pakete noch nicht untersucht: Die Hinweise zu {{release}} sind noch zu lesen.",
