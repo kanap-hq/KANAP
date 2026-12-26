@@ -174,7 +174,13 @@ In GLPI, the account needs the right to read computers and software, on every en
 
 ### Automatic update
 
-Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers you have already applied up to date: their operating system, and the software you have already applied on at least one server. New servers and new software wait for you in the lists.
+Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers you have already applied up to date: their operating system, and the software you have already applied on at least one server. New servers and new software wait for you in the lists, and so does an operating system that is not among your technologies yet.
+
+### When GLPI changes
+
+- **A computer added again.** GLPI gives it a new number. Kadratis recognises it by its serial number, or by its name when it has none, and keeps its record. The details of the server show the change under **Decisions**.
+- **Another GLPI address.** Read it once yourself. Servers are recognised the same way, and the others are back in **To decide**. Nothing is written automatically until you check the servers and press **Apply**.
+- **A reading that fails** changes nothing in Kadratis. One reading takes at most 20 minutes, 200 MB, and 300,000 rows per table of GLPI (the workstations and their software count too).
 
 ### GLPI and Netbox together
 
@@ -189,7 +195,7 @@ Each one gives what it knows best:
 
 - A server Netbox does not have shows **Netbox does not know it.**
 - When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.
-- When GLPI is disconnected or its inventory is turned off, Netbox gives the operating system again at its next synchronisation.
+- When GLPI is disconnected, when its inventory is turned off, or when it has not been read successfully for seven days, Netbox gives the operating system again at its next synchronisation.
 
 ## Netbox
 
