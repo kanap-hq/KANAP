@@ -1122,19 +1122,22 @@ async function testTechnologyFromCveName(harness: Harness) {
       await runner.query(
         `INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary)
          SELECT id, 'published', now(), now(), 'Spec' FROM unnest($1::text[]) AS id`,
-        [['CVE-2096-86001', 'CVE-2096-86002']],
+        [['CVE-2096-86001', 'CVE-2096-86002', 'CVE-2096-86003', 'CVE-2096-86004', 'CVE-2096-86005']],
       );
       await runner.query(
         `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products)
          VALUES ('CVE-2096-86001', 'cna', 'Kadspec', 'Kadspec Gate', 'kadspec', 'kadspec gate', 'affected', '[]', '{}'),
-                ('CVE-2096-86002', 'cna', 'F5', 'NGINX Open Source', 'f5', 'nginx open source', 'affected', '[]', '{}')`,
+                ('CVE-2096-86002', 'cna', 'F5', 'NGINX Open Source', 'f5', 'nginx open source', 'affected', '[]', '{}'),
+                ('CVE-2096-86003', 'cna', 'Agentspec', 'Host', 'agentspec', 'host', 'affected', '[]', '{}'),
+                ('CVE-2096-86004', 'cna', '[UNKNOWN]', 'agentspec-lib', 'unknown', 'agentspec lib', 'affected', '[]', '{}'),
+                ('CVE-2096-86005', 'cna', '[UNKNOWN]', 'Fortinet FortiOS', 'unknown', 'fortinet fortios', 'affected', '[]', '{}')`,
       );
       const ctx = context(seed, runner, 'technology-cve-name');
       const registry = harness.app.get(AiToolRegistry);
       const search = (query: string) => registry.execute(ctx, 'search_cve_names', { query });
       const found = await search('kadspec');
       assert.deepEqual([found.enabled, found.items, found.catalog_entries], [
-        true, [{ vendor: 'Kadspec', product: 'Kadspec Gate', cve_count: 1, technology: null }], [],
+        true, [{ name: 'Kadspec Gate', publisher: 'Kadspec', vendor: 'Kadspec', product: 'Kadspec Gate', cve_count: 1, technology: null }], [],
       ]);
       const catalogued = await search('nginx open source');
       assert.deepEqual([catalogued.items, catalogued.catalog_entries.map((item: any) => item.name)], [[], ['NGINX']], 'the catalog entry is named, never "none"');
@@ -1144,6 +1147,16 @@ async function testTechnologyFromCveName(harness: Harness) {
       });
       await expectRejects(() => create({ vendor: 'Kadspec', product: 'Made up' }), /No CVE\.org record carries/);
       await expectRejects(() => create({ vendor: 'F5', product: 'NGINX Open Source' }), /belongs to "NGINX"/);
+      await expectRejects(() => create({ vendor: '[UNKNOWN]', product: 'Fortinet FortiOS' }), /belongs to "/);
+      const bare = await executeToolPreview(harness, ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: { vendor: 'Agentspec', product: 'Host' } },
+      });
+      assert.equal(bare.target.title, 'Agentspec Host', 'a bare product name follows its publisher');
+      const unnamed = await executeToolPreview(harness, ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: { vendor: '[UNKNOWN]', product: 'agentspec-lib' } },
+      });
+      assert.equal(unnamed.changes.cve_name.to, 'agentspec-lib', 'the placeholder is not shown');
+      assert.equal(unnamed.changes.editor?.to ?? null, null, 'nor saved');
       const wanted = { entity_type: 'technologies', fields: { cve_name: { vendor: 'kadspec', product: 'kadspec gate' } } };
       const preview = await executeToolPreview(harness, ctx, 'create_business_record', wanted);
       const late = await executeToolPreview(harness, ctx, 'create_business_record', { ...wanted, fields: { ...wanted.fields, name: 'Late gate' } });

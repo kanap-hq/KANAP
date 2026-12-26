@@ -2687,6 +2687,7 @@
         "fromCatalog": "Katalog",
         "fromCatalogHint": "Aus dem Katalog",
         "catalogNote": "Versionen und Daten werden aus dem Katalog aktuell gehalten",
+        "noCatalogVersion": "Der Katalog gibt für dieses Produkt keine Version an. Versionen werden von Hand hinzugefügt.",
         "dateSource": "Quelle: <editor>{{editor}}</editor>, geprüft am {{date}}",
         "noPlannedEnd": "Kein Ende vom Hersteller geplant",
         "securityTrackerNote": "Dieser Anbieter veröffentlicht Schwachstellen pro Paket. Der Support wird für jede Version verfolgt. Die Betroffenheit einzelner Pakete steht in seinem Tracker: <tracker>{{name}}</tracker>",

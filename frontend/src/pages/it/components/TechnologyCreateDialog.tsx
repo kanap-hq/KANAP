@@ -45,6 +45,8 @@ type AdoptedCatalogEntry = {
 type CveNameOffer = {
   vendor: string;
   product: string;
+  /** What the technology is called: the product, after its publisher when the product alone does not say which one. */
+  name: string;
   /** The publisher to write: null when the records name none. */
   editor: string | null;
   cve_count: number;
@@ -110,12 +112,15 @@ const groupHeadingSx = (first: boolean) => (theme: Theme) => ({
 /**
  * One catalog product. The hosting type is chosen at adoption and stays off this line.
  * The description is the delayed tooltip (and the accessible description), never a third line.
+ * Without one, a name the line cuts has the same tooltip. A count beside the name stays whole.
  * A reference this entry would complete shares the editor's line.
  * An entry the tenant already adopted shows that technology's reference there instead, and opens it.
  */
-function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpen }: {
+function CatalogRow({ entry, familyLabel, count, busy, onAdopt, adoptedReference, onOpen }: {
   entry: CatalogEntry;
-  familyLabel: string;
+  familyLabel?: string;
+  /** Shown in place of the family. */
+  count?: string;
   busy: boolean;
   onAdopt?: (entry: CatalogEntry) => void;
   /** Set when the tenant already has this entry: shown in place of adopting it. */
@@ -124,6 +129,9 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
 }) {
   const { t } = useTranslation('it');
   const hintId = React.useId();
+  const nameRef = React.useRef<HTMLSpanElement>(null);
+  const [nameCut, setNameCut] = React.useState(false);
+  const readNameCut = () => setNameCut(!!nameRef.current && nameRef.current.scrollWidth > nameRef.current.clientWidth);
   const description = entry.description?.trim() || '';
   const completesLabel = !adoptedReference && entry.completes
     ? t('pages.technologies.create.completes', { reference: entry.completes })
@@ -138,16 +146,22 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
         if (adoptedReference) onOpen?.(adoptedReference);
         else onAdopt?.(entry);
       }}
+      onMouseEnter={readNameCut}
+      onFocus={readNameCut}
       // Tooltip with `describeChild` sets a native title while closed: keep only the delayed tooltip.
       title={undefined}
       aria-describedby={description ? hintId : undefined}
       sx={catalogRowSx(busy)}
     >
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, width: '100%', minWidth: 0 }}>
-        <Box component="span" className="kanap-autocomplete-option-primary" sx={{ ...optionLineSx, flex: '1 1 auto' }}>
+        <Box component="span" ref={nameRef} className="kanap-autocomplete-option-primary" sx={{ ...optionLineSx, flex: '1 1 auto' }}>
           {entry.name}
         </Box>
-        {familyLabel ? (
+        {count ? (
+          <Box component="span" className="kanap-autocomplete-option-secondary" sx={{ '&&': { mt: 0 }, flex: '0 0 auto', whiteSpace: 'nowrap' }}>
+            {count}
+          </Box>
+        ) : familyLabel ? (
           <Box component="span" className="kanap-autocomplete-option-secondary kanap-catalog-family">
             {familyLabel}
           </Box>
@@ -200,10 +214,9 @@ function CatalogRow({ entry, familyLabel, busy, onAdopt, adoptedReference, onOpe
       {description ? <span id={hintId} hidden>{description}</span> : null}
     </Box>
   );
-  if (!description) return row;
   return (
     <Tooltip
-      title={description}
+      title={description || (nameCut ? entry.name : '')}
       placement="bottom-start"
       enterDelay={OPTION_HINT_DELAY_MS}
       enterNextDelay={OPTION_HINT_DELAY_MS}
@@ -336,7 +349,7 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
     setError(null);
     try {
       const res = await api.post<{ reference: string }>('/technologies', {
-        name: offer.product,
+        name: offer.name,
         editor: offer.editor ?? undefined,
         cve_names: [{ vendor: offer.vendor, product: offer.product }],
       });
@@ -410,6 +423,8 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
               inputRef={searchRef}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              // Enter saves a dialog, which here only closes it: the search answers while typing.
+              onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
               placeholder={t('pages.technologies.create.searchPlaceholder')}
               inputProps={{ 'aria-label': t('pages.technologies.create.searchLabel') }}
             />
@@ -508,7 +523,7 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                           key={`${offer.vendor}/${offer.product}`}
                           entry={{
                             key: offer.product,
-                            name: offer.product,
+                            name: offer.name,
                             editor: offer.editor,
                             family: null,
                             hosting_type: null,
@@ -516,7 +531,7 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                             latest_version: null,
                             completes: null,
                           }}
-                          familyLabel={t('workspace.technology.cveNames.optionCount', { count: offer.cve_count })}
+                          count={t('workspace.technology.cveNames.optionCount', { count: offer.cve_count })}
                           busy={busy}
                           adoptedReference={offer.technology?.reference}
                           onAdopt={() => { void createFromCveName(offer); }}

@@ -173,7 +173,7 @@ Changing the family or the hosting type of a technology later leaves its setting
 
 #### Versions from the catalog
 
-A version that comes from the catalog shows **Catalog** next to its label, and a technology adopted from the catalog shows an information icon beside **Versions** that says its versions and dates are kept up to date from the catalog. Kadratis checks the catalog every day in the cloud. On an on-premise installation, each Kadratis version brings its catalog at start, unless your administrator turns on the daily check in [External feeds](external-feeds.md).
+A version that comes from the catalog shows **Catalog** next to its label, and a technology adopted from the catalog shows an information icon beside **Versions** that says its versions and dates are kept up to date from the catalog. When the catalog gives no version for the product, the versions table says so, and you add them by hand. Kadratis checks the catalog every day in the cloud. On an on-premise installation, each Kadratis version brings its catalog at start, unless your administrator turns on the daily check in [External feeds](external-feeds.md).
 
 The dates come from two sources. Most products take them from endoflife.date. For the products endoflife.date does not cover, such as Cisco NX-OS, Juniper Junos or Dell PowerStore, Kadratis reads the dates on the publisher's official pages. Each Kadratis version brings these dates up to date.
 

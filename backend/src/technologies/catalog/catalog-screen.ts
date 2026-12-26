@@ -55,12 +55,14 @@ function dateSource(product: CatalogProduct, version: ScreenVersion): CatalogDat
 /** `GET /technologies/:id`: the service record, with the catalog fields the screen reads. */
 export type CatalogScreen<T extends CatalogScreenRecord> = Omit<T, 'versions'> & {
   catalog_security_tracker: string | null;
+  /** The entry gives no version: the technology's versions are typed by hand. */
+  catalog_without_versions: boolean;
   versions: Array<T['versions'][number] & { catalog_source: CatalogDateSource | null }>;
 };
 
 /**
  * The catalog fields of `GET /technologies/:id`. `product` is the shipped entry of the
- * technology's catalog key. Without that key, or when the file has no such entry, both fields
+ * technology's catalog key. Without that key, or when the file has no such entry, these fields
  * stay empty, including on a version that names a catalog key of its own.
  */
 export function attachCatalogScreen<T extends CatalogScreenRecord>(
@@ -71,6 +73,7 @@ export function attachCatalogScreen<T extends CatalogScreenRecord>(
   return {
     ...record,
     catalog_security_tracker: known?.security_tracker?.trim() || null,
+    catalog_without_versions: known?.versions.length === 0,
     versions: record.versions.map((version) => ({
       ...version,
       catalog_source: known ? dateSource(known, version) : null,

@@ -2687,6 +2687,7 @@
         "fromCatalog": "Catalog",
         "fromCatalogHint": "From the catalog",
         "catalogNote": "Versions and dates kept up to date from the catalog",
+        "noCatalogVersion": "The catalog gives no version for this product. Versions are added by hand.",
         "dateSource": "Source: <editor>{{editor}}</editor>, verified on {{date}}",
         "noPlannedEnd": "No end planned by the vendor",
         "securityTrackerNote": "This distributor publishes vulnerabilities per package. Support is tracked for each version. Read the package exposure in its tracker: <tracker>{{name}}</tracker>",

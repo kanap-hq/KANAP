@@ -203,7 +203,7 @@ export class TechnologiesController {
   @Get('cve-names')
   cveNameOffers(@Query('q') q: string, @Tenant() ctx: TenantRequest) {
     const { manager, tenantId } = this.opts(ctx);
-    return this.cveNames.offers(manager, tenantId, q, () => this.catalog.cveNames(manager));
+    return this.cveNames.offers(manager, tenantId, q, () => this.catalog.cveNames(manager, q));
   }
 
   /** Adopt a catalog entry: the technology, its versions and its CPE identifiers. Idempotent. */

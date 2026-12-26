@@ -135,6 +135,13 @@ export function shippedKeysWithoutPlannedEnd(): readonly string[] {
   return keys;
 }
 
+/** The catalog search: the name, the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
+function matchesSearch(product: CatalogProduct, needle: string): boolean {
+  return product.name.toLowerCase().includes(needle)
+    || product.editor.toLowerCase().includes(needle)
+    || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));
+}
+
 @Injectable()
 export class TechnologyCatalogService {
   private readonly products: CatalogProduct[] = SHIPPED_PRODUCTS;
@@ -205,11 +212,21 @@ export class TechnologyCatalogService {
     return Array.from(new Set(this.products.map((product) => product.editor)));
   }
 
-  /** Every CVE.org name the living catalog's entries carry, with the entry that carries it. */
-  async cveNames(manager: EntityManager): Promise<Array<{ vendor: string; product: string; entry: string }>> {
-    const living = await this.effectiveProducts(manager);
-    return Array.from(living.values()).flatMap((product) => (product.cve_names ?? [])
-      .map((name) => ({ vendor: name.vendor, product: name.product, entry: product.name })));
+  /**
+   * The CVE.org names the living catalog's entries carry (`names`), and what the entries that match
+   * `q` are called, their own name and every name without a version (`listed`): the products the
+   * published names are compared with. Without `q`, every entry. `entry` is the entry's name.
+   */
+  async cveNames(manager: EntityManager, q?: string) {
+    const products = Array.from((await this.effectiveProducts(manager)).values());
+    const needle = String(q ?? '').trim().toLowerCase();
+    return {
+      names: products.flatMap((product) => (product.cve_names ?? []).map(({ vendor, product: name }) => ({ vendor, product: name, entry: product.name }))),
+      listed: products.filter((product) => !needle || matchesSearch(product, needle)).flatMap((product) => [
+        { vendor: product.editor, product: product.name },
+        ...(product.cve_names ?? []).filter((name) => !name.version),
+      ].map(({ vendor, product: name }) => ({ vendor, product: name, entry: product.name }))),
+    };
   }
 
   /**
@@ -263,10 +280,6 @@ export class TechnologyCatalogService {
       });
     }
     const needle = String(filters.q ?? '').trim().toLowerCase();
-    // A product found by the name its CVE records use leads to its entry, never to a second technology.
-    const matchesSearch = (product: CatalogProduct) => product.name.toLowerCase().includes(needle)
-      || product.editor.toLowerCase().includes(needle)
-      || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));
     const family = String(filters.family ?? '').trim();
     const { hostingTypes, technologyFamilies } = await this.itOps.getSettings(opts.tenantId, { manager: opts.manager });
     const living = await this.effectiveProducts(opts.manager);
@@ -274,7 +287,7 @@ export class TechnologyCatalogService {
       .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()))
       .map((product) => ({ product, family: catalogFamilyForTenant(product.family, technologyFamilies) }))
       .filter((row) => !family || row.family === family)
-      .filter((row) => !needle || matchesSearch(row.product))
+      .filter((row) => !needle || matchesSearch(row.product, needle))
       .sort((a, b) => a.product.name.localeCompare(b.product.name, 'en', { sensitivity: 'base' }))
       .map(({ product, family: resolved }) => {
         const completes = completesByName.get(product.name.trim().toLowerCase()) ?? null;
@@ -308,7 +321,7 @@ export class TechnologyCatalogService {
         if (!tech) return [];
         const resolved = catalogFamilyForTenant(product.family, technologyFamilies);
         if (family && resolved !== family) return [];
-        if (!matchesSearch(product)) return [];
+        if (!matchesSearch(product, needle)) return [];
         return [{
           key: product.key,
           name: product.name,

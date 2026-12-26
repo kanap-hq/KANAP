@@ -18,6 +18,7 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
 import { cveNamePairKey, CveNamesService, type CveNameTechnology } from '../../vulnerabilities/cve-names.service';
+import { publisherOf, sameProduct } from '../../vulnerabilities/cve-product-name';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { catalogValueRefusal, findCatalogOption, resolveOfferedCatalogCodes, type CatalogRefusalDetail } from '../../it-ops-settings/catalog-resolve';
@@ -2160,8 +2161,8 @@ export class AiBusinessRecordMutationSupportService {
   }
 
   /**
-   * A technology created from a name published on CVE.org, as the creation window does: the product
-   * and the publisher of the records unless the person gave others, and the name it is followed by.
+   * A technology created from a name published on CVE.org, as the creation window does: the name the
+   * window shows and the publisher of the records unless the person gave others, and the name it is followed by.
    * A name a technology already carries, or a catalog entry carries, leads there.
    */
   private async prepareTechnologyFromCveName(
@@ -2178,12 +2179,13 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (offer.technology) throw new BadRequestException(carriedCveNameMessage(offer.product, offer.technology));
     const pair = cveNamePairKey(offer);
-    const entry = (await this.technologyCatalog.cveNames(context.manager)).find((name) => cveNamePairKey(name) === pair);
+    const catalog = await this.technologyCatalog.cveNames(context.manager);
+    const entry = catalog.names.find((name) => cveNamePairKey(name) === pair) ?? catalog.listed.find((name) => sameProduct(name, offer));
     if (entry) {
       throw new BadRequestException(`This CVE.org name belongs to "${entry.entry}" of the ${PRODUCT_NAME} catalog, which also brings its versions and dates. Prepare the creation again with the name "${entry.entry}" and without cve_name.`);
     }
     const fields: Record<string, unknown> = { ...rawFields };
-    if (!String(fields.name ?? '').trim()) fields.name = offer.product;
+    if (!String(fields.name ?? '').trim()) fields.name = offer.name;
     if (!('editor' in fields) && offer.editor) fields.editor = offer.editor;
     const prepared = await this.prepareTechnologyCreate(context, fields, false);
     return {
@@ -2557,7 +2559,7 @@ export class AiBusinessRecordMutationSupportService {
       changes.cve_name = {
         label: { en: 'CVE.org name', fr: 'Nom CVE.org', de: 'CVE.org-Name', es: 'Nombre de CVE.org' }[language],
         from: null,
-        to: `${String(cveName.vendor)} · ${String(cveName.product)}`,
+        to: [publisherOf(String(cveName.vendor)), String(cveName.product)].filter(Boolean).join(' · '),
         format: 'text',
       };
     }

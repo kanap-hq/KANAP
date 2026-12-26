@@ -850,7 +850,7 @@ export class AiToolRegistry {
           category: 'discovery',
           description: `Finds the products published on CVE.org whose name or publisher holds every word of the query, with their number of CVE (\`items\`, at most 20, the most CVE first): the way to follow the vulnerabilities of a product the ${PRODUCT_NAME} technology catalog does not have. `
             + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null. '
-            + 'A name that belongs to a catalog entry is left out of `items`. In `items`, `technology` is the technology of the workspace that already carries the name, or has it as its own name; the creation of a second one is refused. '
+            + 'A name that belongs to a catalog entry, or is another spelling of one that matches, is left out of `items`, and two spellings of one product are one item. In `items`, `name` is what the created technology is called and `publisher` its publisher, null when the records name none (`vendor` is then a placeholder such as n/a); `technology` is the technology of the workspace that already carries the name or is that product; the creation of a second one is refused. '
             + 'create_business_record takes the `vendor` and `product` of one item as `cve_name`: the vulnerabilities of the technology it creates are followed at once, without support dates. '
             + '`enabled` false: this installation does not receive the CVE.org list, so nothing was searched there, which does not mean that no name exists.',
           inputSchema: SearchCveNamesInputSchema,
@@ -867,12 +867,12 @@ export class AiToolRegistry {
             ];
             const enabled = cveListEnabled();
             const offers = enabled
-              ? (await this.cveNames!.offers(manager, tenantId, input.query, () => this.technologyCatalog!.cveNames(manager))).items
+              ? (await this.cveNames!.offers(manager, tenantId, input.query, () => this.technologyCatalog!.cveNames(manager, input.query))).items
               : [];
             return {
               enabled,
-              items: offers.map(({ vendor, product, cve_count, technology }) => ({
-                vendor, product, cve_count, technology: technology && { reference: technology.reference, name: technology.name },
+              items: offers.map(({ name, editor, vendor, product, cve_count, technology }) => ({
+                name, publisher: editor, vendor, product, cve_count, technology: technology && { reference: technology.reference, name: technology.name },
               })),
               catalog_entries: catalogEntries.slice(0, CVE_NAMES_CATALOG_LIMIT),
               catalog_entries_total: catalogEntries.length,
