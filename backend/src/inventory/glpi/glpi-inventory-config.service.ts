@@ -51,10 +51,18 @@ type Metadata = {
 @Injectable()
 export class GlpiInventoryConfigService {
   async view(mg: EntityManager, tenantId: string): Promise<GlpiInventoryView> {
-    const [row, address] = [await this.row(mg, tenantId), await this.address(mg, tenantId)];
+    let row = await this.row(mg, tenantId);
+    const address = await this.address(mg, tenantId);
+    const lastOf = (): GlpiReading => ({ ...NEVER, ...metadataOf(row).sync_state });
+    let last = lastOf();
+    if (last.status === 'running' && !(await isTenantRunning(mg, INVENTORY_RUN, tenantId))) {
+      // It was cut, or it has just ended: a reading writes its state, then gives the lock back.
+      const { started_at } = last;
+      row = await this.row(mg, tenantId);
+      last = lastOf();
+      if (last.status === 'running' && last.started_at === started_at) last = { ...last, status: 'failure', error_code: 'glpi_inventory_interrupted' };
+    }
     const metadata = metadataOf(row);
-    let last = { ...NEVER, ...metadata.sync_state };
-    if (last.status === 'running' && !(await isTenantRunning(mg, INVENTORY_RUN, tenantId))) last = { ...last, status: 'failure', error_code: 'glpi_inventory_interrupted' };
     if (last.error_code && !GLPI_ERROR_CODES.includes(last.error_code)) last.error_code = 'glpi_inventory_failed';
     return {
       connected: !!address,
