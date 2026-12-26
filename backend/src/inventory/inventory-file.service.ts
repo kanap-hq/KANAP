@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { cellOf, readMasterDataFile, rowError, rowProblemErrors, type CsvLanguage, type ImportReportError } from '../common/csv-sheet';
 import { ListExportFile, writeListExport } from '../common/csv/list-export';
-import { fixMulterFilename, uploadedBytes } from '../common/upload';
+import { ATTACHMENT_MAX_BYTES, csvImportMulterOptions, fixMulterFilename, uploadedBytes } from '../common/upload';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { InventoryReadingService, noReading, type ReadingCounts } from './inventory-reading.service';
 import { boundedText, INVENTORY_LIMITS, type InventoryHost, type InventoryOpts, type SoftwareComponent } from './inventory.types';
 
 /** One row per software and server: 500 servers with 300 software fit in one file. */
 export const INVENTORY_FILE_ROWS = 200_000;
+/** Its size follows, where the other imports stop at 1 MB; the front server lets no more through. */
+export const inventoryFileMulterOptions = { ...csvImportMulterOptions, limits: { ...csvImportMulterOptions.limits, fileSize: ATTACHMENT_MAX_BYTES } };
 const ERRORS_SHOWN = 200;
 
 type Titles = Record<CsvLanguage, string>;

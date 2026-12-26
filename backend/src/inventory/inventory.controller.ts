@@ -12,11 +12,10 @@ import { languageOf } from '../common/csv-sheet';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { hasLevel } from '../common/relations/relations-access';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
-import { csvImportMulterOptions } from '../common/upload';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
-import { InventoryFileService } from './inventory-file.service';
+import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
 import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
 import type { InventoryOpts } from './inventory.types';
 
@@ -142,7 +141,7 @@ export class InventoryController {
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)
   @ImportRoute('software_inventory')
   @Post('file/import')
-  @UseInterceptors(FileInterceptor('file', csvImportMulterOptions))
+  @UseInterceptors(FileInterceptor('file', inventoryFileMulterOptions))
   async import(
     @UploadedFile() file: Express.Multer.File,
     @Query('dryRun') dryRun: string | undefined,
