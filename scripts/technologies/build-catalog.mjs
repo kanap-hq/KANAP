@@ -720,6 +720,25 @@ const PRODUCTS = [
  * have none: Red Hat records carry CPE identifiers. Terms: backend/src/technologies/catalog/LICENSE-cve.txt.
  */
 const CVE_NAMES = {
+  "ansible-automation-platform": [
+    { vendor: "n/a", product: "Red Hat Ansible Automation Platform" },
+  ],
+  "ibm-semeru-runtime": [
+    { vendor: "IBM", product: "Semeru Runtime" },
+  ],
+  "draytek-vigorconnect": [
+    { vendor: "draytek", product: "vigorconnect" },
+    { vendor: "n/a", product: "Draytek VigorConnect" },
+  ],
+  cityworks: [
+    { vendor: "Trimble", product: "Cityworks" },
+  ],
+  otobo: [
+    { vendor: "Rother OSS", product: "OTOBO" },
+  ],
+  "ansible-core": [
+    { vendor: "Red Hat", product: "ansible-core" },
+  ],
   contour: [
     { vendor: "projectcontour", product: "contour" },
   ],
@@ -832,6 +851,7 @@ const CVE_NAMES = {
     { vendor: "The Eclipse Foundation", product: "Eclipse Jetty" },
   ],
   commvault: [
+    { vendor: "Commvault", product: "Commvault" },
     { vendor: "Commvault", product: "Commvault Cloud" },
   ],
   "veeam-backup-and-replication": [
@@ -842,6 +862,7 @@ const CVE_NAMES = {
     { vendor: "containerd", product: "containerd" },
   ],
   podman: [
+    { vendor: "containers", product: "podman" },
     { vendor: "n/a", product: "podman" },
     { vendor: "podman-container-tools", product: "podman" },
   ],
@@ -852,13 +873,18 @@ const CVE_NAMES = {
     { vendor: "Elastic", product: "Elasticsearch" },
   ],
   "ibm-db2": [
+    { vendor: "IBM Corporation", product: "DB2 for Linux, UNIX and Windows" },
+    { vendor: "IBM", product: "IBM Db2" },
     { vendor: "IBM", product: "Db2" },
     { vendor: "IBM", product: "Db2 for Linux, UNIX and Windows" },
   ],
   memcached: [
+    { vendor: "n/a", product: "memcached" },
     { vendor: "memcached", product: "memcached" },
   ],
   mongodb: [
+    { vendor: "mongodb", product: "mongodb" },
+    { vendor: "MongoDB Inc.", product: "Server" },
     { vendor: "MongoDB", product: "MongoDB Server" },
     { vendor: "MongoDB Inc", product: "MongoDB Server" },
   ],
@@ -873,6 +899,7 @@ const CVE_NAMES = {
     { vendor: "valkey-io", product: "valkey" },
   ],
   authentik: [
+    { vendor: "Authentik Security", product: "authentik" },
     { vendor: "goauthentik", product: "authentik" },
   ],
   "apache-apisix": [
@@ -959,6 +986,7 @@ const CVE_NAMES = {
   // October 2026 lot: pairs that pass the suggestion rules (at least 3 shared CVE, share 0.2,
   // precision 0.5) on the NVD lists of the entry's identifiers.
   centreon: [
+    { vendor: "centreon", product: "centreon_web" },
     { vendor: "Centreon", product: "Centreon" },
     { vendor: "Centreon", product: "Infra Monitoring" },
     { vendor: "Centreon", product: "web" },
@@ -982,6 +1010,7 @@ const CVE_NAMES = {
     { vendor: "Graylog2", product: "graylog2-server" },
   ],
   harbor: [
+    { vendor: "goharbor", product: "harbor" },
     { vendor: "Harbor", product: "Harbor" },
     { vendor: "n/a", product: "Harbor" },
   ],
@@ -999,6 +1028,8 @@ const CVE_NAMES = {
     { vendor: "Kubernetes", product: "Kubernetes" },
   ],
   mariadb: [
+    { vendor: "MariaDB", product: "MariaDB Server" },
+    { vendor: "MariaDB Foundation", product: "MariaDB Server" },
     { vendor: "MariaDB", product: "MariaDB" },
     { vendor: "MariaDB", product: "server" },
   ],
@@ -1009,6 +1040,8 @@ const CVE_NAMES = {
     { vendor: "Oracle Corporation", product: "MySQL Server" },
   ],
   neo4j: [
+    { vendor: "Neo4j", product: "Neo4j" },
+    { vendor: "Neo4j", product: "Neo4j Enterprise Edition" },
     { vendor: "neo4j", product: "Enterprise Edition" },
   ],
   nginx: [
@@ -1016,9 +1049,14 @@ const CVE_NAMES = {
     { vendor: "f5", product: "nginx" },
   ],
   opensearch: [
+    { vendor: "opensearch-project", product: "OpenSearch" },
+    { vendor: "OpenSearch", product: "OpenSearch" },
+    { vendor: "OpenSearch", product: "security" },
     { vendor: "opensearch-project", product: "security" },
   ],
   opnsense: [
+    { vendor: "Deciso", product: "OPNsense" },
+    { vendor: "Deciso B.V.", product: "OPNsense" },
     { vendor: "Opnsense", product: "OPNsense" },
   ],
   "veeam-one": [
@@ -1029,6 +1067,8 @@ const CVE_NAMES = {
   // version. Stormshield is added by hand: ten CVE in the window, a precise name, and the
   // thresholds could not be measured without an NVD analysis.
   "apache-airflow": [
+    { vendor: "n/a", product: "Apache Airflow" },
+    { vendor: "apache", product: "airflow" },
     { vendor: "Apache Software Foundation", product: "Apache Airflow", version: null },
   ],
   "apache-spark": [
@@ -1089,6 +1129,9 @@ const CVE_NAMES = {
     { vendor: "Palo Alto Networks", product: "Cortex XDR Agent", version: null },
   ],
   "dell-data-domain": [
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2023" },
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2024" },
+    { vendor: "Dell", product: "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) of Feature Release" },
     { vendor: "Dell", product: "PowerProtect Data Domain", version: null },
     { vendor: "Dell", product: "PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2023", version: null },
     { vendor: "Dell", product: "PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2024", version: null },
@@ -1112,12 +1155,15 @@ const CVE_NAMES = {
     { vendor: "Dell", product: "PowerStore 9200T", version: null },
   ],
   "dell-unity": [
+    { vendor: "DELL EMC", product: "Unity" },
     { vendor: "Dell", product: "Unity", version: null },
   ],
   "drupal": [
+    { vendor: "Drupal", product: "Core" },
     { vendor: "Drupal", product: "Drupal core", version: null },
   ],
   "envoy": [
+    { vendor: "n/a", product: "Envoy" },
     { vendor: "envoyproxy", product: "envoy", version: null },
   ],
   "exim": [
@@ -1145,6 +1191,7 @@ const CVE_NAMES = {
     { vendor: "Ivanti", product: "Connect Secure", version: null },
   ],
   "jira-service-management": [
+    { vendor: "atlassian", product: "jira_service_management" },
     { vendor: "Atlassian", product: "Jira Service Management Data Center", version: null },
     { vendor: "Atlassian", product: "Jira Service Management Server", version: null },
   ],
@@ -1153,6 +1200,7 @@ const CVE_NAMES = {
     { vendor: "Atlassian", product: "Jira Data Center", version: null },
   ],
   "juniper-junos": [
+    { vendor: "juniper", product: "junos_os" },
     { vendor: "Juniper Networks", product: "Junos OS", version: null },
     { vendor: "Juniper Networks", product: "Junos OS Evolved", version: null },
   ],
@@ -1181,13 +1229,16 @@ const CVE_NAMES = {
     { vendor: "Sonatype", product: "Nexus Repository", version: null },
   ],
   "oracle-solaris": [
+    { vendor: "oracle", product: "solaris" },
     { vendor: "Oracle Corporation", product: "Oracle Solaris", version: null },
   ],
   "oracle-weblogic": [
+    { vendor: "oracle", product: "weblogic_server" },
     { vendor: "Oracle Corporation", product: "Oracle WebLogic Server", version: null },
     { vendor: "Oracle Corporation", product: "WebLogic Server", version: null },
   ],
   "pangp": [
+    { vendor: "Palo Alto Networks", product: "GlobalProtect" },
     { vendor: "Palo Alto Networks", product: "GlobalProtect App", version: null },
     { vendor: "Palo Alto Networks", product: "GlobalProtect UWP App", version: null },
   ],
@@ -1221,6 +1272,8 @@ const CVE_NAMES = {
     { vendor: "Spring", product: "Spring Boot", version: null },
   ],
   "spring-framework": [
+    { vendor: "Spring by VMware", product: "Spring Framework" },
+    { vendor: "spring_by_vmware_tanzu", product: "spring_framework" },
     { vendor: "VMware", product: "Spring Framework" },
     { vendor: "n/a", product: "Spring Framework" },
     { vendor: "Spring", product: "Spring Framework", version: null },
@@ -1288,6 +1341,7 @@ const CVE_NAMES = {
     { vendor: "influxdata", product: "influxdb" },
   ],
   "oracle-database": [
+    { vendor: "Oracle", product: "Oracle Database" },
     { vendor: "Oracle Corporation", product: "Oracle Database Server" },
     { vendor: "Oracle Corporation", product: "Database - Enterprise Edition" },
     { vendor: "Oracle Corporation", product: "Oracle Database" },
@@ -1416,6 +1470,7 @@ const CVE_NAMES = {
     { vendor: "The etcd Project", product: "etcd" },
   ],
   tarantool: [
+    { vendor: "n/a", product: "Tarantool" },
     { vendor: "Tarantool", product: "Tarantool" },
   ],
   vitess: [
@@ -1478,6 +1533,7 @@ const CVE_NAMES = {
     { vendor: "varnish-software", product: "Varnish Cache" },
   ],
   proftpd: [
+    { vendor: "n/a", product: "ProFTPD" },
     { vendor: "ProFTPD Project", product: "ProFTPD" },
     { vendor: "ProFTPD", product: "ProFTPD" },
   ],
@@ -1531,6 +1587,7 @@ const CVE_NAMES = {
     { vendor: "Rocket.Chat", product: "Rocket.Chat" },
   ],
   "apache-pulsar": [
+    { vendor: "apache", product: "pulsar" },
     { vendor: "Apache Software Foundation", product: "Apache Pulsar" },
     { vendor: "Apache Software Foundation", product: "Apache Pulsar Broker" },
   ],
@@ -1556,6 +1613,7 @@ const CVE_NAMES = {
     { vendor: "icinga", product: "icinga_web_2" },
   ],
   metabase: [
+    { vendor: "n/a", product: "Metabase" },
     { vendor: "metabase", product: "metabase" },
   ],
   looker: [
@@ -1570,6 +1628,7 @@ const CVE_NAMES = {
     { vendor: "perl", product: "perl" },
   ],
   erlang: [
+    { vendor: "Erlang Project", product: "Erlang/OTP" },
     { vendor: "Erlang", product: "OTP" },
   ],
   rust: [
@@ -1579,6 +1638,9 @@ const CVE_NAMES = {
     { vendor: "Apache Software Foundation", product: "Apache Groovy" },
   ],
   "oracle-graalvm": [
+    { vendor: "oracle", product: "graalvm" },
+    { vendor: "oracle", product: "graalvm_for_jdk" },
+    { vendor: "Oracle Corporation", product: "Oracle GraalVM" },
     { vendor: "Oracle Corporation", product: "Oracle GraalVM for JDK" },
   ],
   "visual-cobol": [
@@ -1647,6 +1709,7 @@ const CVE_NAMES = {
     { vendor: "GitLab", product: "GitLab Runner" },
   ],
   forgejo: [
+    { vendor: "n/a", product: "Forgejo" },
     { vendor: "Forgejo", product: "Forgejo" },
   ],
   "apache-subversion": [
@@ -1659,15 +1722,18 @@ const CVE_NAMES = {
     { vendor: "JetBrains", product: "YouTrack" },
   ],
   redmine: [
+    { vendor: "n/a", product: "Redmine" },
     { vendor: "Redmine", product: "Redmine" },
   ],
   plesk: [
     { vendor: "WebPros", product: "Plesk" },
   ],
   phpmyadmin: [
+    { vendor: "n/a", product: "phpMyAdmin" },
     { vendor: "phpMyAdmin", product: "phpMyAdmin" },
   ],
   pgadmin: [
+    { vendor: "pgadmin", product: "pgadmin" },
     { vendor: "pgadmin.org", product: "pgAdmin 4" },
     { vendor: "pgAdmin Project", product: "pgAdmin 4" },
   ],
@@ -1697,6 +1763,9 @@ const CVE_NAMES = {
     { vendor: "cisco", product: "catalyst_sd-wan_manager" },
   ],
   zimbra: [
+    { vendor: "Synacor", product: "Zimbra Collaboration Suite (ZCS)" },
+    { vendor: "Synacor", product: "Zimbra Server" },
+    { vendor: "Zimbra", product: "Zimbra" },
     { vendor: "Zimbra", product: "Zimbra Collaboration Suite (ZCS)" },
     { vendor: "Zimbra", product: "Zimbra Collaboration Suite" },
     { vendor: "Zimbra", product: "Collaboration" },
@@ -1737,9 +1806,11 @@ const CVE_NAMES = {
     { vendor: "LiteLLM", product: "LiteLLM" },
   ],
   "sonicwall-sma1000": [
+    { vendor: "SonicWall", product: "SonicWall SMA1000" },
     { vendor: "SonicWall", product: "SMA1000" },
   ],
   "sonicwall-sma100": [
+    { vendor: "sonicwall", product: "sma_100" },
     { vendor: "SonicWall", product: "SMA100" },
     { vendor: "SonicWall", product: "SonicWall SMA100" },
   ],
@@ -1757,10 +1828,12 @@ const CVE_NAMES = {
     { vendor: "SolarWinds", product: "SolarWinds Serv-U" },
   ],
   "beyondtrust-remote-support": [
+    { vendor: "BeyondTrust", product: "Remote Support (RS)" },
     { vendor: "BeyondTrust", product: "Remote Support" },
     { vendor: "BeyondTrust", product: "Remote Support(RS) & Privileged Remote Access(PRA)" },
   ],
   "beyondtrust-pra": [
+    { vendor: "BeyondTrust", product: "Privileged Remote Access (PRA)" },
     { vendor: "BeyondTrust", product: "Privileged Remote Access" },
     { vendor: "BeyondTrust", product: "Remote Support(RS) & Privileged Remote Access(PRA)" },
   ],
@@ -1856,6 +1929,7 @@ const CVE_NAMES = {
     { vendor: "Gladinet", product: "CentreStack and TrioFox" },
   ],
   "kentico-xperience": [
+    { vendor: "Kentico", product: "CMS" },
     { vendor: "Kentico", product: "Xperience" },
     { vendor: "Kentico", product: "Kentico Xperience" },
     { vendor: "Kentico", product: "Kentico CMS" },
@@ -1920,6 +1994,7 @@ const CVE_NAMES = {
     { vendor: "IBM", product: "Aspera Faspex" },
   ],
   "wing-ftp-server": [
+    { vendor: "Wing", product: "FTP Server" },
     { vendor: "Wing FTP Server", product: "Wing FTP Server" },
     { vendor: "wftpserver", product: "Wing FTP Server" },
     { vendor: "Wing FTP Software", product: "Wing FTP Server" },
@@ -1970,6 +2045,7 @@ const CVE_NAMES = {
     { vendor: "trendmicro", product: "apex_one" },
   ],
   wazuh: [
+    { vendor: "n/a", product: "Wazuh" },
     { vendor: "wazuh", product: "wazuh" },
     { vendor: "Wazuh", product: "wazuh-manager" },
   ],
@@ -1977,6 +2053,7 @@ const CVE_NAMES = {
     { vendor: "OpenBSD", product: "OpenSSH" },
   ],
   pingam: [
+    { vendor: "ForgeRock Inc.", product: "Access Management" },
     { vendor: "Ping Identity", product: "PingAM" },
     { vendor: "ForgeRock", product: "Access Management" },
   ],
@@ -1985,24 +2062,34 @@ const CVE_NAMES = {
     { vendor: "Oracle Corporation", product: "Identity Manager" },
   ],
   "oracle-http-server": [
+    { vendor: "Oracle Corporation", product: "HTTP Server" },
     { vendor: "Oracle Corporation", product: "Oracle HTTP Server" },
     { vendor: "Oracle Corporation", product: "Oracle HTTP Server, Oracle Weblogic Server Proxy Plug-in" },
   ],
   "oracle-agile-plm": [
+    { vendor: "Oracle Corporation", product: "Oracle Agile PLM Framework" },
     { vendor: "Oracle Corporation", product: "Oracle Agile PLM" },
     { vendor: "Oracle Corporation", product: "Agile PLM Framework" },
     { vendor: "oracle", product: "agile_plm" },
   ],
   "oracle-e-business-suite": [
+    { vendor: "Oracle Corporation", product: "Configurator" },
+    { vendor: "Oracle Corporation", product: "Concurrent Processing" },
     { vendor: "Oracle Corporation", product: "Oracle Concurrent Processing" },
     { vendor: "Oracle Corporation", product: "Oracle Configurator" },
     { vendor: "Oracle Corporation", product: "Oracle Payments" },
   ],
   "peoplesoft-peopletools": [
+    { vendor: "Oracle", product: "PeopleSoft Enterprise PT PeopleTools" },
     { vendor: "Oracle Corporation", product: "PeopleSoft Enterprise PeopleTools" },
     { vendor: "Oracle Corporation", product: "PeopleSoft Enterprise PT PeopleTools" },
   ],
   "sap-netweaver": [
+    { vendor: "sap", product: "netweaver_application_server_abap" },
+    { vendor: "SAP", product: "NetWeaver Application Server for ABAP and ABAP Platform" },
+    { vendor: "sap", product: "netweaver_application_server_java" },
+    { vendor: "SAP", product: "NetWeaver AS ABAP and ABAP Platform" },
+    { vendor: "SAP_SE", product: "NetWeaver AS Java" },
     { vendor: "SAP_SE", product: "SAP NetWeaver Application Server for ABAP and ABAP Platform" },
     { vendor: "SAP_SE", product: "SAP NetWeaver AS ABAP and ABAP Platform" },
     { vendor: "SAP_SE", product: "SAP NetWeaver Application Server ABAP" },
@@ -2015,6 +2102,7 @@ const CVE_NAMES = {
     { vendor: "sap", product: "netweaver" },
   ],
   "sap-commerce-cloud": [
+    { vendor: "sap", product: "commerce_cloud" },
     { vendor: "SAP_SE", product: "SAP Commerce Cloud" },
     { vendor: "SAP SE", product: "SAP Commerce" },
   ],
@@ -2098,6 +2186,7 @@ const CVE_NAMES = {
     { vendor: "Kestra", product: "Kestra" },
   ],
   mlflow: [
+    { vendor: "n/a", product: "MLflow" },
     { vendor: "mlflow", product: "mlflow/mlflow" },
     { vendor: "MLflow", product: "MLflow" },
     { vendor: "lfprojects", product: "mlflow" },
@@ -2138,11 +2227,14 @@ const CVE_NAMES = {
     { vendor: "acronis", product: "cyber_infrastructure" },
   ],
   freepbx: [
+    { vendor: "FreePBX", product: "FreePBX Framework" },
+    { vendor: "Sangoma", product: "FreePBX" },
     { vendor: "FreePBX", product: "framework" },
     { vendor: "FreePBX", product: "endpoint" },
     { vendor: "FreePBX", product: "filestore" },
   ],
   switchvox: [
+    { vendor: "Sangoma", product: "Switchvox" },
     { vendor: "Sangoma", product: "Switchvox SMB Edition" },
   ],
   freeswitch: [
@@ -2153,6 +2245,7 @@ const CVE_NAMES = {
     { vendor: "TrueConf", product: "Server" },
   ],
   "onlyoffice-docs": [
+    { vendor: "onlyoffice", product: "ONLYOFFICE Docs" },
     { vendor: "ONLYOFFICE", product: "Document Server" },
     { vendor: "ONLYOFFICE", product: "Docs (Document Server)" },
     { vendor: "onlyoffice", product: "docs" },

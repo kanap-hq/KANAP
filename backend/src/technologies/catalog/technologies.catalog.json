@@ -100,6 +100,13 @@
       "mode": "installed",
       "cpe_products": [],
       "noCpe": "Verified on 2026-10-20: a:redhat:ansible_engine (up to 3.5) and a:redhat:ansible (2.10 and earlier) do not follow the ansible-core 2.x versions the catalog keeps (2.12 to 2.21). a:redhat:ansible_core does not exist. a:ansible:ansible, which endoflife.date publishes, names one CVE from 2016 and no CPE name.",
+      "cve_names": [
+        {
+          "vendor": "Red Hat",
+          "product": "ansible-core",
+          "version": null
+        }
+      ],
       "source_url": "https://endoflife.date/ansible-core",
       "versions": [
         {
@@ -485,6 +492,11 @@
         {
           "vendor": "BeyondTrust",
           "product": "Remote Support",
+          "version": null
+        },
+        {
+          "vendor": "BeyondTrust",
+          "product": "Remote Support (RS)",
           "version": null
         },
         {
@@ -1109,6 +1121,11 @@
       "cve_names": [
         {
           "vendor": "Forgejo",
+          "product": "Forgejo",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
           "product": "Forgejo",
           "version": null
         }
@@ -1903,6 +1920,11 @@
           "vendor": "Atlassian",
           "product": "Jira Service Management Server",
           "version": null
+        },
+        {
+          "vendor": "atlassian",
+          "product": "jira_service_management",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/jira-service-management",
@@ -2263,6 +2285,13 @@
       "mode": "installed",
       "cpe_products": [],
       "noCpe": "Verified on 2026-12-26: the CPE dictionary of the NVD holds no OTOBO entry.",
+      "cve_names": [
+        {
+          "vendor": "Rother OSS",
+          "product": "OTOBO",
+          "version": null
+        }
+      ],
       "source_url": "https://endoflife.date/otobo",
       "versions": [
         {
@@ -2354,6 +2383,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "pgadmin",
+          "product": "pgadmin",
+          "version": null
+        },
+        {
           "vendor": "pgAdmin Project",
           "product": "pgAdmin 4",
           "version": null
@@ -2414,6 +2448,11 @@
         "a:phpmyadmin:phpmyadmin"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "phpMyAdmin",
+          "version": null
+        },
         {
           "vendor": "phpMyAdmin",
           "product": "phpMyAdmin",
@@ -2606,6 +2645,13 @@
       "cpe_products": [
         "a:redhat:ansible_automation_platform"
       ],
+      "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "Red Hat Ansible Automation Platform",
+          "version": null
+        }
+      ],
       "source_url": "https://endoflife.date/red-hat-ansible-automation-platform",
       "versions": [
         {
@@ -2742,6 +2788,11 @@
         "a:redmine:redmine"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "Redmine",
+          "version": null
+        },
         {
           "vendor": "Redmine",
           "product": "Redmine",
@@ -4260,6 +4311,11 @@
       "cve_names": [
         {
           "vendor": "Drupal",
+          "product": "Core",
+          "version": null
+        },
+        {
+          "vendor": "Drupal",
           "product": "Drupal core",
           "version": null
         }
@@ -4628,6 +4684,11 @@
       "cve_names": [
         {
           "vendor": "Kentico",
+          "product": "CMS",
+          "version": null
+        },
+        {
+          "vendor": "Kentico",
           "product": "Kentico CMS",
           "version": null
         },
@@ -4871,6 +4932,11 @@
           "vendor": "mlflow",
           "product": "mlflow/mlflow",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "MLflow",
+          "version": null
         }
       ],
       "source_url": null,
@@ -4925,6 +4991,11 @@
           "vendor": "Oracle Corporation",
           "product": "Oracle Agile PLM",
           "version": null
+        },
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Oracle Agile PLM Framework",
+          "version": null
         }
       ],
       "source_url": null,
@@ -4942,6 +5013,16 @@
         "a:oracle:e-business_suite"
       ],
       "cve_names": [
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Concurrent Processing",
+          "version": null
+        },
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Configurator",
+          "version": null
+        },
         {
           "vendor": "Oracle Corporation",
           "product": "Oracle Concurrent Processing",
@@ -4971,6 +5052,11 @@
         "a:oracle:weblogic_server"
       ],
       "cve_names": [
+        {
+          "vendor": "oracle",
+          "product": "weblogic_server",
+          "version": null
+        },
         {
           "vendor": "Oracle Corporation",
           "product": "Oracle WebLogic Server",
@@ -5057,6 +5143,11 @@
         "a:oracle:peoplesoft_enterprise_peopletools"
       ],
       "cve_names": [
+        {
+          "vendor": "Oracle",
+          "product": "PeopleSoft Enterprise PT PeopleTools",
+          "version": null
+        },
         {
           "vendor": "Oracle Corporation",
           "product": "PeopleSoft Enterprise PeopleTools",
@@ -5224,6 +5315,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "sap",
+          "product": "commerce_cloud",
+          "version": null
+        },
+        {
           "vendor": "SAP SE",
           "product": "SAP Commerce",
           "version": null
@@ -5255,6 +5351,26 @@
           "version": null
         },
         {
+          "vendor": "SAP",
+          "product": "NetWeaver Application Server for ABAP and ABAP Platform",
+          "version": null
+        },
+        {
+          "vendor": "SAP",
+          "product": "NetWeaver AS ABAP and ABAP Platform",
+          "version": null
+        },
+        {
+          "vendor": "sap",
+          "product": "netweaver_application_server_abap",
+          "version": null
+        },
+        {
+          "vendor": "sap",
+          "product": "netweaver_application_server_java",
+          "version": null
+        },
+        {
           "vendor": "SAP SE",
           "product": "SAP NetWeaver AS ABAP",
           "version": null
@@ -5262,6 +5378,11 @@
         {
           "vendor": "SAP SE",
           "product": "SAP NetWeaver AS JAVA",
+          "version": null
+        },
+        {
+          "vendor": "SAP_SE",
+          "product": "NetWeaver AS Java",
           "version": null
         },
         {
@@ -5427,6 +5548,13 @@
       "mode": "installed",
       "cpe_products": [
         "a:trimble:cityworks"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Trimble",
+          "product": "Cityworks",
+          "version": null
+        }
       ],
       "source_url": null,
       "versions": []
@@ -5781,6 +5909,11 @@
       "cve_names": [
         {
           "vendor": "Commvault",
+          "product": "Commvault",
+          "version": null
+        },
+        {
+          "vendor": "Commvault",
           "product": "Commvault Cloud",
           "version": null
         }
@@ -5877,6 +6010,21 @@
         "o:emc:data_domain_os"
       ],
       "cve_names": [
+        {
+          "vendor": "Dell",
+          "product": "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2023",
+          "version": null
+        },
+        {
+          "vendor": "Dell",
+          "product": "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) LTS2024",
+          "version": null
+        },
+        {
+          "vendor": "Dell",
+          "product": "Dell PowerProtect Data Domain with Data Domain Operating System (DD OS) of Feature Release",
+          "version": null
+        },
         {
           "vendor": "Dell",
           "product": "PowerProtect Data Domain",
@@ -8244,6 +8392,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "goharbor",
+          "product": "harbor",
+          "version": null
+        },
+        {
           "vendor": "Harbor",
           "product": "Harbor",
           "version": null
@@ -9115,6 +9268,11 @@
         "a:podman_project:podman"
       ],
       "cve_names": [
+        {
+          "vendor": "containers",
+          "product": "podman",
+          "version": null
+        },
         {
           "vendor": "n/a",
           "product": "podman",
@@ -11400,6 +11558,16 @@
           "vendor": "IBM",
           "product": "Db2 for Linux, UNIX and Windows",
           "version": null
+        },
+        {
+          "vendor": "IBM",
+          "product": "IBM Db2",
+          "version": null
+        },
+        {
+          "vendor": "IBM Corporation",
+          "product": "DB2 for Linux, UNIX and Windows",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/ibm-db2",
@@ -11533,7 +11701,17 @@
         },
         {
           "vendor": "MariaDB",
+          "product": "MariaDB Server",
+          "version": null
+        },
+        {
+          "vendor": "MariaDB",
           "product": "server",
+          "version": null
+        },
+        {
+          "vendor": "MariaDB Foundation",
+          "product": "MariaDB Server",
           "version": null
         }
       ],
@@ -11625,6 +11803,11 @@
       "cve_names": [
         {
           "vendor": "memcached",
+          "product": "memcached",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
           "product": "memcached",
           "version": null
         }
@@ -11823,6 +12006,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "mongodb",
+          "product": "mongodb",
+          "version": null
+        },
+        {
           "vendor": "MongoDB",
           "product": "MongoDB Server",
           "version": null
@@ -11830,6 +12018,11 @@
         {
           "vendor": "MongoDB Inc",
           "product": "MongoDB Server",
+          "version": null
+        },
+        {
+          "vendor": "MongoDB Inc.",
+          "product": "Server",
           "version": null
         }
       ],
@@ -12016,6 +12209,16 @@
           "vendor": "neo4j",
           "product": "Enterprise Edition",
           "version": null
+        },
+        {
+          "vendor": "Neo4j",
+          "product": "Neo4j",
+          "version": null
+        },
+        {
+          "vendor": "Neo4j",
+          "product": "Neo4j Enterprise Edition",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/neo4j",
@@ -12106,6 +12309,21 @@
       ],
       "cve_names": [
         {
+          "vendor": "OpenSearch",
+          "product": "OpenSearch",
+          "version": null
+        },
+        {
+          "vendor": "OpenSearch",
+          "product": "security",
+          "version": null
+        },
+        {
+          "vendor": "opensearch-project",
+          "product": "OpenSearch",
+          "version": null
+        },
+        {
           "vendor": "opensearch-project",
           "product": "security",
           "version": null
@@ -12153,6 +12371,11 @@
         "a:oracle:database_server"
       ],
       "cve_names": [
+        {
+          "vendor": "Oracle",
+          "product": "Oracle Database",
+          "version": null
+        },
         {
           "vendor": "Oracle Corporation",
           "product": "Database - Enterprise Edition",
@@ -12401,6 +12624,11 @@
         "a:tarantool:tarantool"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "Tarantool",
+          "version": null
+        },
         {
           "vendor": "Tarantool",
           "product": "Tarantool",
@@ -12675,6 +12903,11 @@
         "a:goauthentik:authentik"
       ],
       "cve_names": [
+        {
+          "vendor": "Authentik Security",
+          "product": "authentik",
+          "version": null
+        },
         {
           "vendor": "goauthentik",
           "product": "authentik",
@@ -13014,6 +13247,11 @@
       "cve_names": [
         {
           "vendor": "ForgeRock",
+          "product": "Access Management",
+          "version": null
+        },
+        {
+          "vendor": "ForgeRock Inc.",
           "product": "Access Management",
           "version": null
         },
@@ -13944,7 +14182,17 @@
       ],
       "cve_names": [
         {
+          "vendor": "apache",
+          "product": "airflow",
+          "version": null
+        },
+        {
           "vendor": "Apache Software Foundation",
+          "product": "Apache Airflow",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
           "product": "Apache Airflow",
           "version": null
         }
@@ -14875,6 +15123,11 @@
           "version": null
         },
         {
+          "vendor": "Wing",
+          "product": "FTP Server",
+          "version": null
+        },
+        {
           "vendor": "Wing FTP Server",
           "product": "Wing FTP Server",
           "version": null
@@ -15401,6 +15654,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "apache",
+          "product": "pulsar",
+          "version": null
+        },
+        {
           "vendor": "Apache Software Foundation",
           "product": "Apache Pulsar",
           "version": null
@@ -15765,6 +16023,16 @@
         {
           "vendor": "FreePBX",
           "product": "framework",
+          "version": null
+        },
+        {
+          "vendor": "FreePBX",
+          "product": "FreePBX Framework",
+          "version": null
+        },
+        {
+          "vendor": "Sangoma",
+          "product": "FreePBX",
           "version": null
         }
       ],
@@ -16529,6 +16797,11 @@
       "cve_names": [
         {
           "vendor": "Sangoma",
+          "product": "Switchvox",
+          "version": null
+        },
+        {
+          "vendor": "Sangoma",
           "product": "Switchvox SMB Edition",
           "version": null
         }
@@ -16602,6 +16875,16 @@
           "version": null
         },
         {
+          "vendor": "Synacor",
+          "product": "Zimbra Collaboration Suite (ZCS)",
+          "version": null
+        },
+        {
+          "vendor": "Synacor",
+          "product": "Zimbra Server",
+          "version": null
+        },
+        {
           "vendor": "synacor",
           "product": "zimbra_collaboration_suite",
           "version": null
@@ -16609,6 +16892,11 @@
         {
           "vendor": "Zimbra",
           "product": "Collaboration",
+          "version": null
+        },
+        {
+          "vendor": "Zimbra",
+          "product": "Zimbra",
           "version": null
         },
         {
@@ -16640,6 +16928,11 @@
         {
           "vendor": "Centreon",
           "product": "Centreon",
+          "version": null
+        },
+        {
+          "vendor": "centreon",
+          "product": "centreon_web",
           "version": null
         },
         {
@@ -18833,6 +19126,18 @@
       "cpe_products": [
         "a:draytek:vigorconnect"
       ],
+      "cve_names": [
+        {
+          "vendor": "draytek",
+          "product": "vigorconnect",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Draytek VigorConnect",
+          "version": null
+        }
+      ],
       "source_url": null,
       "versions": []
     },
@@ -19012,6 +19317,11 @@
         "o:juniper:junos_os_evolved"
       ],
       "cve_names": [
+        {
+          "vendor": "juniper",
+          "product": "junos_os",
+          "version": null
+        },
         {
           "vendor": "Juniper Networks",
           "product": "Junos OS",
@@ -19832,6 +20142,11 @@
         {
           "vendor": "BeyondTrust",
           "product": "Privileged Remote Access",
+          "version": null
+        },
+        {
+          "vendor": "BeyondTrust",
+          "product": "Privileged Remote Access (PRA)",
           "version": null
         },
         {
@@ -21758,6 +22073,16 @@
       ],
       "cve_names": [
         {
+          "vendor": "Deciso",
+          "product": "OPNsense",
+          "version": null
+        },
+        {
+          "vendor": "Deciso B.V.",
+          "product": "OPNsense",
+          "version": null
+        },
+        {
           "vendor": "Opnsense",
           "product": "OPNsense",
           "version": null
@@ -21849,6 +22174,11 @@
         "a:paloaltonetworks:globalprotect"
       ],
       "cve_names": [
+        {
+          "vendor": "Palo Alto Networks",
+          "product": "GlobalProtect",
+          "version": null
+        },
         {
           "vendor": "Palo Alto Networks",
           "product": "GlobalProtect App",
@@ -22064,6 +22394,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "sonicwall",
+          "product": "sma_100",
+          "version": null
+        },
+        {
           "vendor": "SonicWall",
           "product": "SMA100",
           "version": null
@@ -22094,6 +22429,11 @@
         {
           "vendor": "SonicWall",
           "product": "SMA1000",
+          "version": null
+        },
+        {
+          "vendor": "SonicWall",
+          "product": "SonicWall SMA1000",
           "version": null
         }
       ],
@@ -22683,6 +23023,11 @@
         "a:wazuh:wazuh"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "Wazuh",
+          "version": null
+        },
         {
           "vendor": "wazuh",
           "product": "wazuh",
@@ -24770,6 +25115,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "oracle",
+          "product": "solaris",
+          "version": null
+        },
+        {
           "vendor": "Oracle Corporation",
           "product": "Oracle Solaris",
           "version": null
@@ -26219,6 +26569,11 @@
           "vendor": "metabase",
           "product": "metabase",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Metabase",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/metabase",
@@ -26423,6 +26778,11 @@
         {
           "vendor": "ONLYOFFICE",
           "product": "Document Server",
+          "version": null
+        },
+        {
+          "vendor": "onlyoffice",
+          "product": "ONLYOFFICE Docs",
           "version": null
         }
       ],
@@ -27322,6 +27682,11 @@
           "vendor": "Erlang",
           "product": "OTP",
           "version": null
+        },
+        {
+          "vendor": "Erlang Project",
+          "product": "Erlang/OTP",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/erlang",
@@ -27577,6 +27942,13 @@
         "a:ibm:semeru_runtime",
         "a:oracle:jdk",
         "a:oracle:openjdk"
+      ],
+      "cve_names": [
+        {
+          "vendor": "IBM",
+          "product": "Semeru Runtime",
+          "version": null
+        }
       ],
       "source_url": "https://endoflife.date/ibm-semeru-runtime",
       "versions": [
@@ -28113,6 +28485,21 @@
         "a:oracle:graalvm_for_jdk"
       ],
       "cve_names": [
+        {
+          "vendor": "oracle",
+          "product": "graalvm",
+          "version": null
+        },
+        {
+          "vendor": "oracle",
+          "product": "graalvm_for_jdk",
+          "version": null
+        },
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Oracle GraalVM",
+          "version": null
+        },
         {
           "vendor": "Oracle Corporation",
           "product": "Oracle GraalVM for JDK",
@@ -29194,6 +29581,16 @@
         {
           "vendor": "Spring",
           "product": "Spring Framework",
+          "version": null
+        },
+        {
+          "vendor": "Spring by VMware",
+          "product": "Spring Framework",
+          "version": null
+        },
+        {
+          "vendor": "spring_by_vmware_tanzu",
+          "product": "spring_framework",
           "version": null
         },
         {
@@ -30286,6 +30683,11 @@
       "cve_names": [
         {
           "vendor": "Dell",
+          "product": "Unity",
+          "version": null
+        },
+        {
+          "vendor": "DELL EMC",
           "product": "Unity",
           "version": null
         }
@@ -31389,6 +31791,11 @@
           "vendor": "envoyproxy",
           "product": "envoy",
           "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Envoy",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/envoy",
@@ -31668,6 +32075,11 @@
       "cve_names": [
         {
           "vendor": "Oracle Corporation",
+          "product": "HTTP Server",
+          "version": null
+        },
+        {
+          "vendor": "Oracle Corporation",
           "product": "Oracle HTTP Server",
           "version": null
         },
@@ -31690,6 +32102,11 @@
         "a:proftpd:proftpd"
       ],
       "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "ProFTPD",
+          "version": null
+        },
         {
           "vendor": "ProFTPD",
           "product": "ProFTPD",
