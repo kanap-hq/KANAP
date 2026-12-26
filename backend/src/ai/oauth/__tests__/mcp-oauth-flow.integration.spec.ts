@@ -122,6 +122,8 @@ type Harness = {
   deniedUsers: Set<string>;
   settings: { mcp_key_max_lifetime_days: number | null };
   events: any[];
+  /** Runs once, when the owner of a credential is read: between the read of its row and its write. */
+  onOwnerRead: (() => Promise<void>) | null;
   close(): Promise<void>;
 };
 
@@ -130,8 +132,12 @@ async function startHarness(seeds: Seed[]): Promise<Harness> {
   const audits: any[] = [];
   const deniedUsers = new Set<string>();
   const users = {
-    findById: (id: string, opts?: { manager?: any }) =>
-      (opts?.manager ?? dataSource.manager).getRepository(User).findOne({ where: { id }, relations: ['role'] }),
+    findById: async (id: string, opts?: { manager?: any }) => {
+      const hook = started.onOwnerRead;
+      started.onOwnerRead = null;
+      await hook?.();
+      return (opts?.manager ?? dataSource.manager).getRepository(User).findOne({ where: { id }, relations: ['role'] });
+    },
   } as any;
   const settings = { mcp_key_max_lifetime_days: null as number | null };
   const aiSettings = { find: async () => ({ ...settings }) } as any;
@@ -230,14 +236,16 @@ async function startHarness(seeds: Seed[]): Promise<Harness> {
 
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
-  return {
+  const started: Harness = {
     baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     audits,
     deniedUsers,
     settings,
     events,
+    onOwnerRead: null,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+  return started;
 }
 
 let harness: Harness;
@@ -245,7 +253,7 @@ let harness: Harness;
 async function call(
   host: string,
   path: string,
-  init: { method?: string; headers?: Record<string, string>; body?: string; form?: Record<string, string>; json?: unknown } = {},
+  init: { method?: string; headers?: Record<string, string>; body?: string; form?: Record<string, string> | Array<[string, string]>; json?: unknown } = {},
 ) {
   const headers: Record<string, string> = { 'x-test-host': host, ...(init.headers ?? {}) };
   let body = init.body;
@@ -671,6 +679,62 @@ async function testAuthorizeRefusals(a: Seed) {
   assert.ok(harness.events.some((event) => event.action === 'mcp_connection_refused' && event.userId === a.userId && event.tenantId === a.tenantId));
 }
 
+/** A parameter is given once. `resource` alone may be repeated, when every value is this server's. */
+async function testRepeatedParameters(a: Seed) {
+  const session = { authorization: `Bearer ${sessionToken(a)}` };
+  const { params, verifier } = authorizationParams(a);
+  const entries = Object.entries(params);
+  const others: Record<string, string> = { client_id: WEB_CIMD, redirect_uri: WEB_REDIRECT };
+  for (const name of Object.keys(params).filter((key) => key !== 'resource')) {
+    const value = others[name] ?? params[name];
+    const query = new URLSearchParams([...entries, [name, value]]).toString();
+    for (const path of ['/oauth/authorize', '/oauth/authorize/request']) {
+      const refused = await call(a.host, `${path}?${query}`, { headers: session });
+      assert.equal(refused.status, 400, `${path}, ${name} twice: ${refused.text}`);
+      assert.equal(refused.data.error, 'invalid_request');
+      assert.equal(refused.data.redirect_to ?? null, null);
+    }
+    const decided = await call(a.host, '/oauth/authorize/decision', {
+      headers: session,
+      json: { ...params, [name]: [params[name], value], approve: true, remember: true },
+    });
+    assert.equal(decided.status, 400, `decision, ${name} twice: ${decided.text}`);
+    assert.equal(decided.data.error, 'invalid_request');
+  }
+
+  // The same resource twice is one resource; a second one that is not this server's is refused.
+  const same = new URLSearchParams([...entries, ['resource', `${params.resource}/`]]).toString();
+  assert.equal((await call(a.host, `/oauth/authorize?${same}`)).status, 302);
+  assert.equal((await call(a.host, `/oauth/authorize/request?${same}`, { headers: session })).status, 200);
+  const elsewhere = 'https://other.kanap.test/api/ai/mcp';
+  const mixed = await call(a.host, `/oauth/authorize/request?${new URLSearchParams([...entries, ['resource', elsewhere]])}`, { headers: session });
+  assert.equal(mixed.status, 400, mixed.text);
+  assert.equal(mixed.data.error, 'invalid_target');
+
+  // The token endpoint: refused before the code is used, so the same code still works afterwards.
+  const code = await approve(a, params);
+  const form: Array<[string, string]> = [
+    ['grant_type', 'authorization_code'], ['code', code], ['redirect_uri', params.redirect_uri],
+    ['client_id', params.client_id], ['code_verifier', verifier], ['resource', params.resource],
+  ];
+  for (const [name, value] of form.filter(([key]) => key !== 'resource')) {
+    const refused = await call(a.host, '/oauth/token', { form: [...form, [name, value]] });
+    assert.equal(refused.status, 400, `token, ${name} twice: ${refused.text}`);
+    assert.equal(refused.data.error, 'invalid_request');
+  }
+  const otherResource = await call(a.host, '/oauth/token', { form: [...form, ['resource', elsewhere]] });
+  assert.equal(otherResource.data.error, 'invalid_target');
+  const token = await call(a.host, '/oauth/token', { form: [...form, ['resource', params.resource]] });
+  assert.equal(token.status, 200, token.text);
+
+  const refresh: Array<[string, string]> = [['grant_type', 'refresh_token'], ['refresh_token', token.data.refresh_token]];
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, refresh[1]] })).data.error, 'invalid_request');
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, ['resource', params.resource], ['resource', elsewhere]] })).data.error, 'invalid_target');
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, ['resource', params.resource], ['resource', params.resource]] })).status, 200);
+  const revoked = await call(a.host, '/oauth/revoke', { form: [['token', token.data.refresh_token], ['token', 'other']] });
+  assert.equal(revoked.data.error, 'invalid_request');
+}
+
 async function testTokenRefusals(a: Seed) {
   const fresh = async () => {
     const { params, verifier } = authorizationParams(a);
@@ -771,6 +835,120 @@ async function testRevocationIsImmediate(a: Seed) {
   const unknown = await call(a.host, '/oauth/revoke', { form: { token: 'whatever' } });
   assert.equal(unknown.status, 200, 'an unknown token is not an error');
 
+}
+
+/** A revocation committed while a request is being authenticated: refused, and the revocation stays whole. */
+async function testRevocationDuringAuthentication(a: Seed) {
+  const executor = new AiTenantExecutionService(dataSource);
+  const apiKeys = new AiApiKeysService(
+    dataSource.getRepository(AiApiKey),
+    {} as any,
+    new McpApiKeyHashService(),
+    { find: async () => null } as any,
+  );
+  const created = await executor.run(a.tenantId, (manager) => apiKeys.createKey(
+    { tenantId: a.tenantId, userId: a.userId, label: 'Revoked in flight', createdByUserId: a.userId },
+    { manager },
+  ));
+  assert.equal((await toolsList(a, created.key)).status, 200);
+  assert.ok((await grantRow(a, 'id = $2', [created.record.id])).last_used_at, 'the use is dated');
+
+  const connection = await connect(a);
+  const grantId = (jwt.decode(connection.access_token) as any).grant;
+  // The date of a connection's use is written once a minute at most.
+  await executor.run(a.tenantId, (manager) => manager.query(
+    `UPDATE ai_api_keys SET last_used_at = now() - interval '1 hour' WHERE tenant_id = $1 AND id = $2`, [a.tenantId, grantId]));
+
+  for (const [label, id, bearer] of [
+    ['an API key', created.record.id, created.key],
+    ['a connection', grantId, connection.access_token],
+  ]) {
+    harness.onOwnerRead = async () => {
+      await executor.run(a.tenantId, (manager) => apiKeys.revokeKey(id, {
+        manager, tenantId: a.tenantId, userId: a.userId, revocationReason: 'spec',
+      }));
+    };
+    const during = await toolsList(a, bearer);
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.ok(row.revoked_at, `${label}: still revoked`);
+    assert.equal(row.revoked_by_user_id, a.userId, `${label}: by whom`);
+    assert.equal(row.revocation_reason, 'spec', `${label}: why`);
+    assert.equal(during.status, 401, `${label}: the request is refused`);
+    assert.equal((await toolsList(a, bearer)).status, 401, `${label}: and so is the next one`);
+  }
+}
+
+/** What another request commits between the read and the write of a revocation stays. */
+async function testRevocationWritesItsOwnColumnsOnce(a: Seed) {
+  const executor = new AiTenantExecutionService(dataSource);
+  const audits: any[] = [];
+  const apiKeys = new AiApiKeysService(
+    dataSource.getRepository(AiApiKey),
+    {} as any,
+    new McpApiKeyHashService(),
+    { find: async () => null } as any,
+    { log: async (params: any) => { audits.push(params); } } as any,
+  );
+  const other = await addUser(a, 'revoker');
+  const newKey = async () => (await executor.run(a.tenantId, (manager) => apiKeys.createKey(
+    { tenantId: a.tenantId, userId: a.userId, label: 'Two at once', createdByUserId: a.userId },
+    { manager },
+  ))).record.id;
+  /** Revokes `id`, and commits `meanwhile` once the row has been read. */
+  const revokeWith = (id: string, meanwhile: () => Promise<unknown>) => executor.run(a.tenantId, async (manager) => {
+    let pending: (() => Promise<unknown>) | null = meanwhile;
+    const repo = manager.getRepository(AiApiKey);
+    const slowed = {
+      query: (sql: string, params: unknown[]) => manager.query(sql, params),
+      getRepository: () => ({
+        save: (row: AiApiKey) => repo.save(row),
+        findOne: async (options: any) => {
+          const row = await repo.findOne(options);
+          const run = pending;
+          pending = null;
+          await run?.();
+          return row;
+        },
+      }),
+    } as any;
+    return apiKeys.revokeKey(id, { manager: slowed, tenantId: a.tenantId, userId: a.userId, revocationReason: 'second' });
+  });
+  const failures: string[] = [];
+  const check = async (label: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (error) {
+      failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  await check('two revocations at once', async () => {
+    const id = await newKey();
+    let first: any;
+    audits.length = 0;
+    const answer = await revokeWith(id, async () => {
+      await executor.run(a.tenantId, (manager) => apiKeys.revokeKey(id, { manager, tenantId: a.tenantId, userId: other, revocationReason: 'first' }));
+      first = await grantRow(a, 'id = $2', [id]);
+    });
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.deepEqual([row.revoked_by_user_id, row.revocation_reason], [other, 'first']);
+    assert.equal(row.revoked_at.getTime(), first.revoked_at.getTime());
+    assert.deepEqual([answer?.revoked_by_user_id, answer?.revocation_reason], [other, 'first'], 'the answer is the stored revocation');
+    assert.equal(audits.filter((entry) => entry.action === 'disable').length, 1, 'one history entry');
+  });
+
+  await check('a use dated meanwhile', async () => {
+    const id = await newKey();
+    const usedAt = new Date('2026-12-01T10:00:00.000Z');
+    const answer = await revokeWith(id, () => executor.run(a.tenantId, (manager) => manager.query(
+      `UPDATE ai_api_keys SET last_used_at = $3 WHERE tenant_id = $1 AND id = $2`, [a.tenantId, id, usedAt])));
+    const row = await grantRow(a, 'id = $2', [id]);
+    assert.ok(row.revoked_at);
+    assert.deepEqual([row.revoked_by_user_id, row.revocation_reason], [a.userId, 'second']);
+    assert.equal(row.last_used_at?.getTime(), usedAt.getTime(), 'the date of last use stays');
+    assert.equal(answer?.last_used_at, usedAt.toISOString());
+  });
+  assert.deepEqual(failures, []);
 }
 
 async function testIsolation(a: Seed, b: Seed) {
@@ -896,10 +1074,13 @@ async function run() {
     await testRefreshChecksTheGrantAndItsOwnerOnly(a);
     await testOldGrantsOfAClientAreRetired(a);
     await testAuthorizeRefusals(a);
+    await testRepeatedParameters(a);
     await testTokenRefusals(a);
     await testClientsConnectWithoutClientAuthentication(a);
     await testCodeReplayRevokesTheGrant(a);
     await testRevocationIsImmediate(a);
+    await testRevocationDuringAuthentication(a);
+    await testRevocationWritesItsOwnColumnsOnce(a);
     await testIsolation(a, b);
     await testRememberedConsent(a);
     await testDisabledDeploymentAnswersNothing(a);

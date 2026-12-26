@@ -125,7 +125,7 @@ In einem Arbeitsbereich, in dem [Microsoft Entra ID](authentication.md#microsoft
 | **Mit Microsoft** (Standard) | Bittet die Person, den Arbeitsbereich zu öffnen und **Mit Microsoft anmelden** zu wählen. Sie enthält keinen Passwort-Link. Die erste Anmeldung mit Microsoft verknüpft das Konto mit ihrer Microsoft-Identität und aktiviert es. |
 | **Mit einem Passwort** | Enthält den Link zum Festlegen eines Passworts, standardmäßig 7 Tage gültig, wie in einem Arbeitsbereich ohne Microsoft-Anmeldung. Für Personen außerhalb Ihres Verzeichnisses, etwa Berater. |
 
-Das Konto zeigt **Eingeladen** bis zur ersten Anmeldung der Person. Ein Link zum Zurücksetzen des Passworts, gesendet über **Passwort-Zurücksetzung senden** oder von der Anmeldeseite, bleibt standardmäßig 1 Stunde gültig. Die Installation legt beide Dauern auf ihrer Seite [Sicherheit](security.md) fest.
+Das Konto zeigt **Eingeladen** bis zur ersten Anmeldung der Person. Ein Link zum Zurücksetzen des Passworts, gesendet über **Passwort-Zurücksetzung senden** oder von der Anmeldeseite, bleibt standardmäßig 1 Stunde gültig. Die Installation legt beide Dauern auf ihrer Seite [Sicherheit](security.md) fest. Eine Änderung der E-Mail-Adresse der Person macht die an die frühere Adresse gesendeten Links ungültig: Senden Sie einen neuen Link an die neue Adresse.
 
 Es gilt immer nur ein Zugang: Eine Einladung **Mit Microsoft** macht die Passwort-Links ungültig, die der Person zuvor gesendet wurden, sowohl den Link einer Einladung mit Passwort als auch einen Link zum Zurücksetzen des Passworts. Ein ungültig gewordener Link wird abgelehnt, wie ein abgelaufener.
 

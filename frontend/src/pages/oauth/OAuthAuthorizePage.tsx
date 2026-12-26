@@ -56,6 +56,20 @@ function errorOf(err: any): PageError {
   };
 }
 
+/**
+ * The parameters of the request as the server read them to describe it: one given twice stays a
+ * list, so the answer concerns the request shown, and the server applies the same rule to both.
+ */
+function requestParams(search: string): Record<string, string | string[]> {
+  const given = new URLSearchParams(search);
+  return Object.fromEntries(
+    [...new Set(given.keys())].map((name) => {
+      const values = given.getAll(name);
+      return [name, values.length > 1 ? values : values[0]];
+    }),
+  );
+}
+
 function hostOf(url: string): string {
   try {
     return new URL(url).host;
@@ -148,8 +162,7 @@ export default function OAuthAuthorizePage() {
   const decide = async (approve: boolean, rememberChoice: boolean) => {
     setSubmitting(true);
     try {
-      const params = Object.fromEntries(new URLSearchParams(search));
-      const res = await api.post('/oauth/authorize/decision', { ...params, approve, remember: rememberChoice });
+      const res = await api.post('/oauth/authorize/decision', { ...requestParams(search), approve, remember: rememberChoice });
       const redirectTo = res.data?.redirect_to;
       if (typeof redirectTo !== 'string' || !redirectTo) throw new Error('No redirect');
       // An external address (Claude) or a loopback one (Claude Code): a full navigation.
