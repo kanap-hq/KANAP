@@ -218,7 +218,7 @@ export class TechnologyCatalogService {
    * `id` are that technology. It is empty when `q` is blank, so an empty search does not list every
    * technology the tenant already has. `items` stays the entries still on offer.
    */
-  async notAdopted(filters: { q?: string; family?: string; language?: unknown }, opts: Opts) {
+  async notAdopted(filters: { q?: string; family?: string; language?: unknown; attach?: { key: string; technologyId: string } }, opts: Opts) {
     const language = await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, filters.language);
     const rows: Array<{ id: string; catalog_key: string | null; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
       `SELECT id, catalog_key, name, item_number, description FROM technologies WHERE tenant_id = $1`,
@@ -244,14 +244,18 @@ export class TechnologyCatalogService {
       adoptedByKey.set(row.catalog_key, { id: row.id, reference });
     }
     const completesByName = new Map<string, { ref: string; id: string; labels: Set<string>; description: string | null }>();
+    // `attach`: the hand-typed technology that entry would complete whatever its name (the proposal).
+    let attached: { ref: string; id: string; labels: Set<string>; description: string | null } | null = null;
     for (const row of rows) {
       if (row.catalog_key) continue;
-      completesByName.set(row.name.trim().toLowerCase(), {
+      const completion = {
         ref: technologyReference(row.item_number)!,
         id: row.id,
         labels: new Set((labelsByTechnology.get(row.id) ?? []).map((label) => label.trim().toLowerCase())),
         description: row.description,
-      });
+      };
+      completesByName.set(row.name.trim().toLowerCase(), completion);
+      if (row.id === filters.attach?.technologyId) attached = completion;
     }
     const needle = String(filters.q ?? '').trim().toLowerCase();
     const family = String(filters.family ?? '').trim();
@@ -264,7 +268,9 @@ export class TechnologyCatalogService {
       .filter((row) => !needle || row.product.name.toLowerCase().includes(needle) || row.product.editor.toLowerCase().includes(needle))
       .sort((a, b) => a.product.name.localeCompare(b.product.name, 'en', { sensitivity: 'base' }))
       .map(({ product, family: resolved }) => {
-        const completes = completesByName.get(product.name.trim().toLowerCase()) ?? null;
+        const completes = attached && product.key === filters.attach!.key
+          ? attached
+          : completesByName.get(product.name.trim().toLowerCase()) ?? null;
         // What adopting under an existing hand-typed record adds: the missing catalog versions and,
         // when the record has none, the description. The card lists them beside the key.
         const missingVersions = completes
@@ -401,7 +407,7 @@ export class TechnologyCatalogService {
       const row = target[0];
       if (!row
         || row.catalog_key != null
-        || row.name.trim().toLowerCase() !== product.name.trim().toLowerCase()
+        || (!opts.into && row.name.trim().toLowerCase() !== product.name.trim().toLowerCase())
         || existing[0]?.id !== row.id) {
         throw new ConflictException(`Technology "${product.name}" changed after the preview was created.`);
       }

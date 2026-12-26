@@ -110,7 +110,18 @@ import {
   technologyContractCount,
   technologyVersionFigures,
 } from './ai-technologies.query';
-import { AiVulnerabilityDetailRow, AiVulnerabilityRow, listAiVulnerabilities, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
+import {
+  AiVulnerabilityDetailRow,
+  AiVulnerabilityRow,
+  listAiVulnerabilities,
+  readAiTechnologySearches,
+  readAiVulnerabilityFeeds,
+} from './ai-vulnerabilities.query';
+import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
+import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
+import { TechnologyLinksService } from '../../technologies/technology-links.service';
+import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
+import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import { APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, type AiSupportGapRow } from './ai-support.query';
 import {
   findAiRole,
@@ -190,7 +201,7 @@ import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
-import { applicationVulnerabilityCounts, assetVulnerabilityCounts, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
+import { applicationVulnerabilityCounts, assetVulnerabilityCounts, vulnerabilityCountsEnabled, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
 import { FIXED_SLOTS, FixedSlot, fteFieldKey, resolveFteField, SlotMetric, SUMMARY_COLUMNS } from '../../spend/spend-summary.builder';
 import { classificationLabels } from '../../applications/services/application-classification';
 import { readClassificationCatalog } from '../ai-classification-catalog.util';
@@ -762,6 +773,10 @@ export class AiQueryExecutor {
     @Optional() private readonly recordCosts?: AiRecordCostsService,
     /** The catalogs the tools name codes with, so that a detail measures its answer as they render it. */
     @Optional() private readonly itOpsSettings?: ItOpsSettingsService,
+    /** What the technology record offers: its links, the catalog proposal, the published flaws. */
+    @Optional() private readonly technologyLinks?: TechnologyLinksService,
+    @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
+    @Optional() private readonly vulnerabilities?: VulnerabilitiesService,
   ) {
     // Absent, the technology figures close (no application count, no detail): say so once, at start.
     const logger = new Logger(AiQueryExecutor.name);
@@ -1387,8 +1402,16 @@ export class AiQueryExecutor {
     });
   }
 
-  /** A technology as listed: business references and names only. */
-  private mapTechnology(row: AiTechnologyRow): AiEntitySummaryDto {
+  /** What was searched on each technology; empty while the vulnerability feed is off. */
+  private async vulnerabilitySearches(context: AiExecutionContextWithManager, ids: string[]): Promise<Map<string, VulnerabilitySearchState>> {
+    return vulnerabilityCountsEnabled() ? vulnerabilitySearchStates(context.manager, context.tenantId, ids) : new Map();
+  }
+
+  /**
+   * A technology as listed: business references and names only. Its count of vulnerabilities is
+   * null when it has none because nothing was searched, `vulnerability_search` saying why.
+   */
+  private mapTechnology(row: AiTechnologyRow, search: VulnerabilitySearchState | null = null): AiEntitySummaryDto {
     return toEntitySummary('technologies', {
       id: row.id,
       reference: row.reference,
@@ -1411,7 +1434,8 @@ export class AiQueryExecutor {
         end_of_standard_support: scalar(row.end_of_standard_support),
         end_of_support: scalar(row.end_of_support),
         versions_in_use: scalar(row.versions_in_use),
-        open_vulnerabilities: numericScalar(row.open_vulnerabilities),
+        open_vulnerabilities: search && search !== 'searched' && !row.open_vulnerabilities ? null : numericScalar(row.open_vulnerabilities),
+        vulnerability_search: search,
       },
     });
   }
@@ -2921,8 +2945,9 @@ export class AiQueryExecutor {
       const result = await listAiTechnologies(context.manager, context.tenantId, scoped.query, applications);
       const returned = result.items.length;
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
+      const searches = await this.vulnerabilitySearches(context, result.items.map((row) => row.id));
       return {
-        items: result.items.map((row) => this.mapTechnology(row)),
+        items: result.items.map((row) => this.mapTechnology(row, searches.get(row.id))),
         total: result.total,
         page: result.page,
         limit: result.limit,
@@ -3172,9 +3197,11 @@ export class AiQueryExecutor {
       const result = await listAiVulnerabilities(context.manager, context.tenantId, scoped.query, applications);
       const returned = result.items.length;
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
+      const searches = await readAiTechnologySearches(context.manager, context.tenantId, scoped.query.filters);
       return {
         items: result.items.map((row) => this.mapVulnerability(row)),
         total: result.total,
+        ...(searches.length ? { technology_search: searches } : {}),
         // The rows and the distinct CVE among them, as the page's total.
         distinct_total: result.distinct_total,
         distinct_label: 'cve',
@@ -4508,7 +4535,13 @@ export class AiQueryExecutor {
     const supportContacts: any[] = await this.technologies.listSupportContacts(record.id, opts);
     const webLinks: any[] = await this.technologies.listLinks(record.id, opts);
     const attachments: any[] = await this.technologies.listAttachments(record.id, opts).catch(() => []);
-    return this.toDetailResult(this.mapTechnology(row), {
+    const search = (await this.vulnerabilitySearches(context, [record.id])).get(record.id) ?? null;
+    const summary = this.mapTechnology(row, search);
+    // What the record offers beside its fields, as its Overview tab does.
+    const suggestion = this.technologyCatalog ? (await catalogSuggestionFor(this.technologyCatalog, record.id, opts)).suggestion : null;
+    const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
+    const published = search && this.vulnerabilities ? (await this.vulnerabilities.publishedForUnused(record.id, opts)).versions : null;
+    return this.toDetailResult(summary, {
       reference: row.reference,
       name: record.name,
       ...(row.catalog_entry ? { catalog_entry: row.catalog_entry } : {}),
@@ -4532,7 +4565,19 @@ export class AiQueryExecutor {
       end_of_standard_support: row.end_of_standard_support,
       end_of_support: row.end_of_support,
       versions_in_use: row.versions_in_use,
-      open_vulnerabilities: row.open_vulnerabilities,
+      open_vulnerabilities: summary.metadata?.open_vulnerabilities ?? null,
+      // What was searched (`vulnerability_search`); null while the vulnerability feed is off.
+      vulnerability_search: search,
+      // Published flaws of the versions nothing uses: read for information, nothing to review.
+      unused_versions_published_vulnerabilities: published?.map(({ version_id: _version, ...version }) => version) ?? null,
+      catalog_suggestion: suggestion ? { name: suggestion.name, publisher: suggestion.editor } : null,
+      // Links on a typed version the catalog also has: `update_technology_links` moves them.
+      // Applications the person cannot read are never counted as none.
+      version_moves: moves.map((move) => ({
+        from: move.from.label, to: move.to.label, servers: move.servers,
+        applications: applications ? move.applications : null,
+        ...(move.applications_hidden ? { applications_hidden: true } : {}),
+      })),
       // The technology's alert setting, and each version's own exception: null follows the technology.
       vulnerability_alerts: record.vulnerability_alerts === true,
       // Each version with its state on the End of support report rule: out_of_support since

@@ -15,6 +15,7 @@ import { ConnectionsService } from '../../connections/services/connections.servi
 import { ContractsService } from '../../contracts/contracts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
@@ -742,6 +743,18 @@ function requireEntityType(value: unknown): AiBusinessRecordEntityType {
  * Reads the technology instruction `from_catalog` (true or false) out of the given fields and
  * removes it, so it never reaches normalization or the write. Absent means "the catalog first".
  */
+/**
+ * `catalog_entry`: attach the hand-typed technology named `name` to the catalog entry proposed for
+ * it, as the line on its page does. An instruction to the preparation, like `from_catalog`.
+ */
+function takeCatalogEntry(fields: Record<string, unknown>): string | null {
+  const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'catalog_entry');
+  if (!key) return null;
+  const value = String(fields[key] ?? '').trim();
+  delete fields[key];
+  return value || null;
+}
+
 function takeFromCatalogFlag(fields: Record<string, unknown>): boolean | undefined {
   const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'from_catalog');
   if (!key) return undefined;
@@ -1931,13 +1944,14 @@ export class AiBusinessRecordMutationSupportService {
     // `from_catalog: false` asks for a typed technology, never for an adoption. It is an
     // instruction to this preparation, not a column the write carries.
     const fromCatalog = entityType === 'technologies' ? takeFromCatalogFlag(rawFields) : undefined;
+    const catalogEntry = entityType === 'technologies' ? takeCatalogEntry(rawFields) : null;
     if (entityType === 'technologies') {
       // The completion of a hand-typed record normalises against that record (update mode), so the
       // name is checked here rather than by a create-mode pass that would not know the current values.
       if (!String(rawFields.name ?? '').trim()) {
         throw new BadRequestException('Name is required for technology creation.');
       }
-      return this.prepareTechnologyCreate(context, rawFields, fromCatalog);
+      return this.prepareTechnologyCreate(context, rawFields, fromCatalog, catalogEntry);
     }
     const normalized = await this.normalizeFields(context, entityType, rawFields, 'create');
     // An incident is created open when the request names no status: the card says which step it
@@ -1996,6 +2010,7 @@ export class AiBusinessRecordMutationSupportService {
     context: AiExecutionContextWithManager,
     rawFields: Record<string, unknown>,
     fromCatalog: boolean | undefined,
+    catalogEntry: string | null,
   ): Promise<AiPreparedMutationPreview> {
     const name = String(rawFields.name ?? '').trim();
     const sameName: Array<{ id: string; item_number: number; catalog_key: string | null }> = await context.manager.query(
@@ -2004,11 +2019,24 @@ export class AiBusinessRecordMutationSupportService {
       [context.tenantId, name],
     );
     const title = name;
-    if (fromCatalog !== false) {
-      const catalog = await this.technologyCatalog.notAdopted(
-        { q: name },
-        { manager: context.manager, tenantId: context.tenantId, userId: context.userId },
-      );
+    const opts = { manager: context.manager, tenantId: context.tenantId, userId: context.userId };
+    // Only the entry proposed for this technology today is attached to it, its name kept.
+    let attach: { key: string; technologyId: string } | undefined;
+    if (catalogEntry) {
+      const typed = sameName[0];
+      if (!typed || typed.catalog_key) {
+        throw new BadRequestException(`catalog_entry attaches an existing technology typed by hand: none without a catalog entry is named "${name}".`);
+      }
+      const { suggestion } = await catalogSuggestionFor(this.technologyCatalog, typed.id, opts);
+      if (!suggestion || suggestion.name.toLowerCase() !== catalogEntry.toLowerCase()) {
+        throw new BadRequestException(suggestion
+          ? `The ${PRODUCT_NAME} catalog entry proposed for TEC-${typed.item_number} is "${suggestion.name}": only that entry attaches to it.`
+          : `No ${PRODUCT_NAME} catalog entry is proposed for TEC-${typed.item_number}.`);
+      }
+      attach = { key: suggestion.key, technologyId: typed.id };
+    }
+    if (fromCatalog !== false || attach) {
+      const catalog = await this.technologyCatalog.notAdopted(attach ? { attach } : { q: name }, opts);
       const wanted = name.toLowerCase();
       // `adopted.name` is the catalog product name. The current name is the technology that list
       // already resolved by catalog key.
@@ -2021,7 +2049,7 @@ export class AiBusinessRecordMutationSupportService {
         const currentName = String(row?.name ?? '').trim() || adopted.name;
         throw new BadRequestException(adoptedCatalogTechnologyMessage(adopted.name, adopted.reference, currentName));
       }
-      const exact = catalog.items.find((item) => item.name.trim().toLowerCase() === wanted);
+      const exact = catalog.items.find((item) => (attach ? item.key === attach.key : item.name.trim().toLowerCase() === wanted));
       const existing = sameName[0] ?? null;
       if (exact && (!existing || (!existing.catalog_key && exact.completes_id === existing.id))) {
         // The adoption writes the record, or completes the hand-typed one the card names; the other
@@ -2072,6 +2100,7 @@ export class AiBusinessRecordMutationSupportService {
             display_values: displayValues,
             field_labels: fieldLabels,
             adopt: {
+              ...(attach ? { attach: true } : {}),
               catalog_key: exact.key,
               name: exact.name,
               // The code: the card's family field names it from the tenant's list on the frontend.
@@ -2589,6 +2618,7 @@ export class AiBusinessRecordMutationSupportService {
           userId: context.userId,
           audit,
           expect: completesId ? { mode: 'complete', technologyId: completesId } : { mode: 'create' },
+          ...(adoption.attach === true ? { into: completesId } : {}),
         });
         if (completesId && adopted.technology.id !== completesId) {
           throw new ConflictException(`Technology "${String(adoption.name ?? '')}" changed after the preview was created.`);

@@ -514,6 +514,11 @@ creation refuses (409, nothing written) when a technology of the same name
 appeared between the preview and the approval, in words rather than the
 service's duplicate-name error.
 
+`catalog_entry` attaches a technology typed by hand to the entry proposed on
+its page (`catalog-suggestion.ts`), whatever its name: `name` is its current
+name, which stays. Only today's proposal is accepted. The preview is a
+completion of that record, and the execution calls `adopt` with `into`.
+
 An update changes the same fields, checks the name and the replacement at the
 preparation, compares every changed field with the live record before writing
 (409, nothing written), and is undoable through the generic reverse path: the
