@@ -68,6 +68,7 @@ export type AiToolName =
   | 'read_help_section'
   | 'find_setting'
   | 'search_cve_names'
+  | 'get_vulnerability_updates'
   | 'web_search'
   | 'describe_import_template'
   | AiMutationWriteToolName

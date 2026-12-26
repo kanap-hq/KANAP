@@ -184,6 +184,8 @@ The core read tools are:
   may use the assistant)
 - `find_setting` (where a setting is set, from the settings page registry, for every
   person who may use the assistant)
+- `get_vulnerability_updates` (what to update against the open vulnerabilities, the first to make first:
+  the lines of the "To update" view, or one of them with its servers, applications and CVE)
 - `search_cve_names` (the products published on CVE.org, the catalog entries that match and
   the technology each one leads to, with the technologies' read right; `enabled: false` when
   the installation does not receive the list)

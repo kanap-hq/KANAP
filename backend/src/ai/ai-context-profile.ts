@@ -56,6 +56,8 @@ const COMMON_READ_TOOLS: AiToolName[] = [
   'get_roadmap',
   // The products published on CVE.org, for one the technology catalog does not have.
   'search_cve_names',
+  // "What should we update first?", in general or on one server.
+  'get_vulnerability_updates',
 ];
 
 const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
@@ -68,6 +70,7 @@ const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
   'get_entity_comments',
   'get_record_history',
   'get_roadmap',
+  'get_vulnerability_updates',
   'search_knowledge',
   'get_document',
 ];
@@ -1126,6 +1129,10 @@ export function listAiContextProfiles(): AiContextProfile[] {
   return Object.values(PROFILES);
 }
 
+/** A question on what to update, at its head, then what makes it one on the vulnerabilities or their order. */
+const UPDATES_TO_MAKE_RE = /^(?:(?:et|and|alors|so)\s+)?(?:(?:que|qu'est-ce|quoi|quels?|quelles?)\b.*\b(?:mettre a (?:jour|niveau)|mises? a (?:jour|niveau)|patcher)|(?:what|which)\b.*\b(?:updates?|upgrades?|patch(?:es)?)|(?:was|welche)\b.*\b(?:aktualisier(?:en|t)|updates?|patchen)|¿?\s*(?:que|cuales)\b.*\b(?:actualizar|actualizaciones|parchear))\b/;
+const UPDATES_ORDER_RE = /\b(?:premier|priorit\w*|urgen\w*|abord|failles?|vulnerabilit\w*|first|flaws?|zuerst|dringend\w*|schwachstellen?|primero|vulnerabilidad\w*)\b/;
+
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
   const raw = String(userMessage || '');
   const text = normalizeText(raw);
@@ -1162,6 +1169,11 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   if (roadmapTrial) {
     // A masked project or request stays unavailable. No second lookup through the record directory.
     return { profile: buildProfile('read_query', 'read', 'roadmap simulation', ['get_roadmap']), explicitIntent: true };
+  }
+
+  // "What should we update first?" asks what to update, it does not ask for a change of a record.
+  if (!hasEntityReference(raw) && UPDATES_TO_MAKE_RE.test(text) && UPDATES_ORDER_RE.test(text)) {
+    return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };
   }
 
   // A review is a read, not the "passe" write: "Passe en revue les technologies en fin de vie".
