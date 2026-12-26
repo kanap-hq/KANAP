@@ -1346,6 +1346,19 @@ export default function VulnerabilitiesPage() {
         </Box>
       ) : null),
     },
+    // The rows that no longer match show under this filter only: the list leaves them out otherwise.
+    {
+      headerName: t('pages.vulnerabilities.columns.match'),
+      colId: 'match',
+      field: 'match_basis',
+      // Beside the severity, so that what is not certain is seen without scrolling.
+      width: 165,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: matchValues, searchable: false },
+      cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <MatchCell row={p.data} /> : null),
+    },
     {
       headerName: t('pages.vulnerabilities.columns.exploited'),
       field: 'exploited',
@@ -1414,18 +1427,6 @@ export default function VulnerabilitiesPage() {
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: sourceValues, searchable: false },
       cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <SourceBadges sources={p.data.match_sources} /> : null),
-    },
-    // The rows that no longer match show under this filter only: the list leaves them out otherwise.
-    {
-      headerName: t('pages.vulnerabilities.columns.match'),
-      colId: 'match',
-      field: 'match_basis',
-      width: 130,
-      sortable: false,
-      filter: CheckboxSetFilter,
-      floatingFilterComponent: CheckboxSetFloatingFilter,
-      filterParams: { getValues: matchValues, searchable: false },
-      cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <MatchCell row={p.data} /> : null),
     },
     {
       headerName: t('pages.vulnerabilities.columns.editor'),

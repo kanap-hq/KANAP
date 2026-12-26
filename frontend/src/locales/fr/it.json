@@ -764,6 +764,11 @@
           "ruled_out": "Écartée",
           "no_longer_matches": "Ne correspond plus"
         },
+        "short": {
+          "sources_disagree": "Sources en désaccord",
+          "version_not_comparable": "À confirmer",
+          "version_unknown": "Potentielle"
+        },
         "sources": {
           "nvd": "la NVD",
           "cve_org": "CVE.org"
