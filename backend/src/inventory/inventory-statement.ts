@@ -11,14 +11,21 @@ export const INVENTORY_TABLES = ['asset_external_links', 'inventory_software', '
  * off too, for the reason `withoutJit` gives (`technologies/technology-reach.service.ts`). The settings
  * are transaction-local and restored as found.
  */
-export async function withoutNestedLoops<T>(mg: Pick<EntityManager, 'query'>, sql: string, params: unknown[]): Promise<T> {
-  const [found]: Array<{ loops: string; jit: string }> = await mg.query(`SELECT current_setting('enable_nestloop') AS loops, current_setting('jit') AS jit`);
-  const set = (loops: string, jit: string) => mg.query(`SELECT set_config('enable_nestloop', $1, true), set_config('jit', $2, true)`, [loops, jit]);
-  await set('off', 'off');
+export const withoutNestedLoops = <T>(mg: Pick<EntityManager, 'query'>, sql: string, params: unknown[]): Promise<T> => (
+  withSettingsOff<T>(mg, ['enable_nestloop', 'jit'], sql, params));
+
+/** The same with merge joins off too, for a statement that joins many texts (CVE numbers): sorting them takes longer than all the rest. */
+export const withHashJoins = <T>(mg: Pick<EntityManager, 'query'>, sql: string, params: unknown[]): Promise<T> => (
+  withSettingsOff<T>(mg, ['enable_nestloop', 'enable_mergejoin', 'jit'], sql, params));
+
+async function withSettingsOff<T>(mg: Pick<EntityManager, 'query'>, names: readonly string[], sql: string, params: unknown[]): Promise<T> {
+  const [found]: Array<Record<string, string>> = await mg.query(`SELECT ${names.map((name) => `current_setting('${name}') AS ${name}`).join(', ')}`);
+  const set = (values: string[]) => mg.query(`SELECT ${names.map((name, at) => `set_config('${name}', $${at + 1}, true)`).join(', ')}`, values);
+  await set(names.map(() => 'off'));
   try {
     return await mg.query(sql, params) as T;
   } finally {
     // After a failed statement the transaction refuses this; its rollback restores the settings.
-    await set(found.loops, found.jit).catch(() => undefined);
+    await set(names.map((name) => found[name])).catch(() => undefined);
   }
 }

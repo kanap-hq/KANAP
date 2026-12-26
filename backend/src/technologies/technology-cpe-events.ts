@@ -8,6 +8,9 @@ import type { EntityManager } from 'typeorm';
  */
 export type CpeProductsAdded = { manager: EntityManager; tenantId: string; technologyId: string; products: string[] };
 
+/** The packages of the servers of a workspace were read, in this transaction. */
+export type PackagesRead = Pick<CpeProductsAdded, 'manager' | 'tenantId'>;
+
 /**
  * The bridge from the technologies to the vulnerability feed, which imports this module (so the
  * technologies cannot import it back): the feed subscribes at start, the technologies emit when a
@@ -18,9 +21,19 @@ export type CpeProductsAdded = { manager: EntityManager; tenantId: string; techn
 @Injectable()
 export class TechnologyCpeEvents {
   private readonly listeners: Array<(event: CpeProductsAdded) => Promise<void>> = [];
+  private readonly packageListeners: Array<(event: PackagesRead) => Promise<void>> = [];
 
   subscribe(listener: (event: CpeProductsAdded) => Promise<void>) {
     this.listeners.push(listener);
+  }
+
+  subscribePackages(listener: (event: PackagesRead) => Promise<void>) {
+    this.packageListeners.push(listener);
+  }
+
+  /** An inventory was read, or applied on the servers: what their packages say is to be judged again. */
+  async emitPackages(event: PackagesRead) {
+    for (const listener of this.packageListeners) await listener(event);
   }
 
   async emit(event: CpeProductsAdded) {

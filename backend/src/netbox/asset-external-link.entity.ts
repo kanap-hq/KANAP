@@ -78,6 +78,14 @@ export class AssetExternalLink {
   @Column('jsonb', { nullable: true })
   proposal!: Record<string, unknown> | null;
 
+  /** What its packages say of a Linux server (`vulnerabilities/linux-packages/`): `PackageCheck`. NULL when they were never judged. */
+  @Column('jsonb', { nullable: true })
+  package_check!: Record<string, unknown> | null;
+
+  /** The links of the asset to a technology that its packages answer for: the counts leave them out. */
+  @Column('uuid', { array: true, nullable: true })
+  packaged_link_ids!: string[] | null;
+
   @Column('timestamptz', { nullable: true })
   last_seen_at!: Date | null;
 

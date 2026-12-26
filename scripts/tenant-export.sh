@@ -249,6 +249,8 @@ TENANT_TABLES=(
   locations
   onboarding_dismissals
   onboarding_steps
+  package_update_counts
+  package_updates
   portfolio_activities
   portfolio_categories
   portfolio_cost_items

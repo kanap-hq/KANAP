@@ -1,0 +1,186 @@
+import type { EntityManager } from 'typeorm';
+import { escapeLikePattern } from '../../common/ag-grid-filtering';
+import { withHashJoins } from '../../inventory/inventory-statement';
+import { assetInServiceSql } from '../../technologies/technology-reach.service';
+import { exploitedSql, severeSql } from '../vulnerability-reach-counts';
+import { packageCvesSql } from './package-counts';
+import type { DoubtReason } from './package-judge';
+
+/**
+ * The packages to update of the Linux servers, read for the screens, their export and the assistant from
+ * what the judgement wrote (`package_updates`). A line is a source package of a release at one version,
+ * with the version to install and the servers that have it.
+ */
+
+/** The filters of the vulnerabilities page, as a package reads them (`VulnerabilitiesService.packageFilters`). */
+export type PackageFilters = {
+  /** Conditions on a flaw: `tv.cve_id`, `c` (its CVE), `r` (its CVE.org record). `$1` of `params` is the tenant. */
+  where: string[];
+  params: unknown[];
+  /** Looked for in the name, the packages and the release of the line, and in the number and the summary of its flaws. */
+  text: string | null;
+  /** The servers of each filter on assets or applications. */
+  on: string[][];
+};
+
+export type FlawFigures = { total: number; exploited: number; severe: number };
+
+/** What says which package a line is about. */
+export type UpdatedPackage = {
+  /** The distribution and its version, `Ubuntu 24.04`. */
+  release: string;
+  /** The source package, whose name and version the distribution's advisories give. */
+  name: string;
+  /** The packages of that source the servers have. */
+  packages: string[];
+  kernel: boolean;
+  /** Why some of its flaws are to be confirmed. */
+  reasons: DoubtReason[];
+  /** What Ubuntu fixes for the subscribers of Ubuntu Pro alone, and the version that does. */
+  reserved: (FlawFigures & { version: string | null }) | null;
+};
+
+export type PackageLine = {
+  id: string;
+  package: UpdatedPackage;
+  installed_version: string;
+  target_version: string | null;
+  asset_ids: string[];
+  open: FlawFigures;
+  /** Those the target closes. */
+  closed: FlawFigures;
+  to_confirm: number;
+};
+
+type Row = {
+  id: string; release: string; source: string; installed_version: string; kernel: boolean; packages: string[]; target_version: string | null; reserved_version: string | null;
+  reasons: DoubtReason[]; asset_ids: string[];
+} & Record<`${'cves' | 'doubtful' | 'reserved'}_${keyof FlawFigures}`, number>;
+
+/** The lines under the filters (`kept`), and their flaws that pass (`flaws`). `params` grows with what they need. */
+function keptSql(filters: PackageFilters, params: unknown[], only?: string): string {
+  const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
+  const like = filters.text ? push(`%${escapeLikePattern(filters.text)}%`) : null;
+  const where = [...filters.on.map((ids) => `p.asset_ids && ${push(ids)}::uuid[]`), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
+  return `kept AS MATERIALIZED (
+       SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
+         FROM package_updates p WHERE p.tenant_id = $1${where.map((clause) => ` AND ${clause}`).join('')}
+     ), flaws AS MATERIALIZED (
+       SELECT c.cve_id, COALESCE(${severeSql()}, false) AS severe, ${exploitedSql()} AS exploited,
+              ${like ? `(c.cve_id ILIKE ${like} OR COALESCE(NULLIF(btrim(c.summary), ''), r.summary) ILIKE ${like})` : 'true'} AS named
+         FROM (SELECT DISTINCT unnest(${packageCvesSql('kept')}) AS cve_id FROM kept) tv
+         JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
+         LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
+        ${filters.where.length > 0 ? `WHERE ${filters.where.join(' AND ')}` : ''}
+     )`;
+}
+
+/** Of one server, what to update first: exploited flaws closed, then severe ones, then all of them; what waits for Ubuntu Pro last. */
+export const firstPackage = (a: PackageLine, b: PackageLine): number => Number(a.target_version === null) - Number(b.target_version === null)
+  || b.closed.exploited - a.closed.exploited || b.closed.severe - a.closed.severe || b.closed.total - a.closed.total || b.to_confirm - a.to_confirm
+  || (a.package.name < b.package.name ? -1 : 1);
+
+const KINDS = [['cves', 'cves'], ['doubtful', 'doubtful_cves'], ['reserved', 'reserved_cves']] as const;
+
+/** The lines under the filters, unordered, each with at least one flaw that passes them. */
+export const readPackageLines = async (mg: EntityManager, tenantId: string, filters: PackageFilters, only?: string): Promise<PackageLine[]> => (
+  (await readPackageUpdates(mg, tenantId, filters, only)).lines);
+
+/** The same lines, with the distinct flaws open on them and those that an update closes. */
+export async function readPackageUpdates(mg: EntityManager, tenantId: string, filters: PackageFilters, only?: string): Promise<{ lines: PackageLine[]; open: string[]; closed: string[] }> {
+  const params = [...filters.params];
+  const kept = keptSql(filters, params, only);
+  const [{ rows, open, closed: closing }]: Array<{ rows: Row[] | null; open: string[] | null; closed: string[] | null }> = await withHashJoins(mg,
+    `WITH ${kept}, pairs AS MATERIALIZED (
+       SELECT p.id, p.kind, p.cve_id, f.severe, f.exploited
+         FROM (${KINDS.map(([kind, column]) => `SELECT id, named, '${kind}' AS kind, unnest(${column}) AS cve_id FROM kept`).join(' UNION ALL ')}) p
+         JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named)
+     ), figures AS (
+       SELECT p.id, ${KINDS.map(([kind]) => `count(*) FILTER (WHERE p.kind = '${kind}')::int AS ${kind}_total, count(*) FILTER (WHERE p.kind = '${kind}' AND p.exploited)::int AS ${kind}_exploited,
+              count(*) FILTER (WHERE p.kind = '${kind}' AND p.severe)::int AS ${kind}_severe`).join(', ')}
+         FROM pairs p GROUP BY p.id
+     ), distinct_flaws AS (
+       SELECT cve_id, bool_or(kind = 'cves') AS closed FROM pairs GROUP BY cve_id
+     ), standing AS MATERIALIZED (
+       SELECT k.id, array_agg(a.id) AS asset_ids FROM kept k CROSS JOIN LATERAL unnest(k.asset_ids) AS s(asset_id)
+         JOIN assets a ON a.tenant_id = $1 AND a.id = s.asset_id AND ${assetInServiceSql('a')} GROUP BY k.id
+     )
+     SELECT (SELECT array_agg(cve_id) FROM distinct_flaws) AS open, (SELECT array_agg(cve_id) FILTER (WHERE closed) FROM distinct_flaws) AS closed, (
+       SELECT json_agg(l) FROM (
+         SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, k.reasons, s.asset_ids, f.*
+           FROM kept k JOIN figures f ON f.id = k.id JOIN standing s ON s.id = k.id) l) AS rows`,
+    params,
+  );
+  const lines = (rows ?? []).map((row) => {
+    const of = (kind: (typeof KINDS)[number][0]): FlawFigures => ({ total: row[`${kind}_total`], exploited: row[`${kind}_exploited`], severe: row[`${kind}_severe`] });
+    const [closed, doubtful, reserved] = [of('cves'), of('doubtful'), of('reserved')];
+    return {
+      id: row.id,
+      package: {
+        release: row.release, name: row.source, packages: row.packages, kernel: row.kernel, reasons: row.reasons,
+        reserved: reserved.total > 0 ? { ...reserved, version: row.reserved_version } : null,
+      },
+      installed_version: row.installed_version,
+      target_version: row.target_version,
+      asset_ids: row.asset_ids,
+      open: { total: closed.total + doubtful.total + reserved.total, exploited: closed.exploited + doubtful.exploited + reserved.exploited, severe: closed.severe + doubtful.severe + reserved.severe },
+      closed,
+      to_confirm: doubtful.total,
+    };
+  });
+  return { lines, open: open ?? [], closed: closing ?? [] };
+}
+
+/** The distinct flaws of the packages under the filters, and those an update closes. */
+export async function readPackageCves(mg: EntityManager, tenantId: string, filters: PackageFilters): Promise<{ open: string[]; closed: string[] }> {
+  const params = [...filters.params];
+  const rows: Array<{ cve_id: string; closed: boolean }> = await withHashJoins(mg,
+    `WITH ${keptSql(filters, params)}, pairs AS (
+       SELECT DISTINCT named, false AS closed, unnest(doubtful_cves || reserved_cves) AS cve_id FROM kept UNION SELECT named, true, unnest(cves) FROM kept
+     )
+     SELECT f.cve_id, bool_or(p.closed) AS closed FROM pairs p JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named) GROUP BY f.cve_id`,
+    params,
+  );
+  return { open: rows.map((row) => row.cve_id), closed: rows.filter((row) => row.closed).map((row) => row.cve_id) };
+}
+
+/** The flaws of one line under the filters, by what becomes of them. */
+export async function readPackageFlaws(mg: EntityManager, tenantId: string, filters: PackageFilters, id: string): Promise<{ closed: string[]; to_confirm: string[]; reserved: string[] }> {
+  const params = [...filters.params];
+  const [row] = await mg.query(
+    `WITH ${keptSql(filters, params, id)}
+     SELECT ${KINDS.map(([kind, column]) => `ARRAY(SELECT f.cve_id FROM flaws f WHERE f.cve_id = ANY(k.${column}) AND (k.named OR f.named)) AS ${kind}`).join(', ')} FROM kept k`,
+    params,
+  );
+  return { closed: row?.cves ?? [], to_confirm: row?.doubtful ?? [], reserved: row?.reserved ?? [] };
+}
+
+/** The Linux servers in service whose packages are known and were not examined, among `on` or all of them. */
+export async function serversNotExamined(mg: EntityManager, tenantId: string, on: string[][]): Promise<number> {
+  const [row] = await mg.query(
+    `SELECT count(DISTINCT h.asset_id)::int AS n FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id AND ${assetInServiceSql('a')}
+      WHERE h.tenant_id = $1 AND h.package_check->>'state' <> 'examined'${on.map((_, at) => ` AND h.asset_id = ANY($${at + 2}::uuid[])`).join('')}`,
+    [tenantId, ...on],
+  );
+  return Number(row?.n ?? 0);
+}
+
+/** A package to update that has a CVE, for the CVE's own panel. */
+export type PackageWithCve = {
+  id: string; release: string; name: string; installed_version: string; target_version: string | null; reserved_version: string | null;
+  /** What an update does of it there. */
+  outcome: 'closed' | 'to_confirm' | 'reserved';
+  asset_ids: string[];
+};
+
+export async function packagesWithCve(mg: EntityManager, tenantId: string, cveId: string): Promise<PackageWithCve[]> {
+  return mg.query(
+    `SELECT p.id, p.release, p.source AS name, p.installed_version, p.target_version, p.reserved_version,
+            CASE WHEN $2 = ANY(p.cves) THEN 'closed' WHEN $2 = ANY(p.doubtful_cves) THEN 'to_confirm' ELSE 'reserved' END AS outcome, s.asset_ids
+       FROM package_updates p
+       CROSS JOIN LATERAL (SELECT array_agg(a.id) AS asset_ids FROM assets a WHERE a.tenant_id = $1 AND a.id = ANY(p.asset_ids) AND ${assetInServiceSql('a')}) s
+      WHERE p.tenant_id = $1 AND $2 = ANY(${packageCvesSql('p')}) AND s.asset_ids IS NOT NULL
+      ORDER BY cardinality(s.asset_ids) DESC, p.release, p.source, p.installed_version`,
+    [tenantId, cveId],
+  );
+}

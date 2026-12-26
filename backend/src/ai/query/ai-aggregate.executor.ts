@@ -4,7 +4,7 @@ import { AiPolicyService } from '../ai-policy.service';
 import { FxRateService } from '../../currency/fx-rate.service';
 import { convertTurnovers, turnoverMissingItems, TurnoverFxMissingItem, yearRateSetId } from '../../spend/allocation-distribution';
 import { listAiTechnologies, listAiTechnologyVersions, resolveAiActionReach, resolveAiApplicationsReach } from './ai-technologies.query';
-import { listAiVulnerabilities, readAiTechnologySearches, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
+import { listAiVulnerabilities, readAiLinuxPackagesNote, readAiTechnologySearches, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
 import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, actionsVisibility } from './ai-support.query';
 import { EndOfSupportService } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService, type PermissionLevel, type Resource } from '../../permissions/permissions.service';
@@ -1994,11 +1994,12 @@ export class AiAggregateExecutor {
     context: AiExecutionContextWithManager,
     entityType: AiQueryEntityType,
     filters: unknown,
-  ): Promise<Pick<AiAggregateResult, 'feeds' | 'technology_search'>> {
+  ): Promise<Pick<AiAggregateResult, 'feeds' | 'technology_search' | 'linux_packages'>> {
     if (entityType !== 'vulnerabilities') return {};
     const searches = await readAiTechnologySearches(context.manager, context.tenantId, filters);
     return {
       feeds: await readAiVulnerabilityFeeds(context.manager),
+      ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
       ...(searches.length ? { technology_search: searches } : {}),
     };
   }

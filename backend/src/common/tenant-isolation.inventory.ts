@@ -163,6 +163,8 @@ export const TENANT_SCOPED_TABLES = [
   'notification_dedupe',
   'onboarding_dismissals',
   'onboarding_steps',
+  'package_update_counts',
+  'package_updates',
   'portfolio_activities',
   'portfolio_categories',
   'portfolio_cost_items',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLog } from '../audit/audit.service';
+import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
@@ -78,7 +79,10 @@ const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
  */
 @Injectable()
 export class InventoryReadingService {
-  constructor(private readonly names: InventoryNamesService) {}
+  constructor(
+    private readonly names: InventoryNamesService,
+    private readonly cpeEvents: TechnologyCpeEvents,
+  ) {}
 
   /** The whole reading of a source at once. */
   async read(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, reading: { complete: boolean; filename?: string | null }): Promise<ReadingCounts> {
@@ -219,6 +223,7 @@ export class InventoryReadingService {
     const counts = { ...reading.counts, software };
     if (reading.complete && reading.read.length > 0) counts.servers_missing = await this.missingHosts(mg, tenantId, source, reading.read);
     await this.recognizeAgain(mg, tenantId);
+    await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     await writeAuditLog(mg, {
       table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
       after: { source, filename: reading.filename ?? null, complete: reading.complete, counts }, userId: opts.userId ?? null, ...opts.audit,

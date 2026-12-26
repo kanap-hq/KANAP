@@ -130,6 +130,7 @@ export class InventoryApplyService {
       state = await this.state(scope, opts, rights, unmarked);
       announced = await this.describe(state, scope, opts);
     }
+    await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     const id = randomUUID();
     const said = { ...announced, refused: refusals(refused) };
     const report = { ...said, digest: undefined, scope: { software_ids: scope.software_ids ?? null, server_ids: scope.server_ids ?? null, source: scope.source ?? null, decided: scope.decided ?? false } };
