@@ -225,6 +225,10 @@
       "empty": "Noch keine Assets."
     },
     "technologies": {
+      "identifiers": {
+        "none": "Ohne Kennung",
+        "some": "Mit Kennung"
+      },
       "title": "Technologien",
       "newTechnology": "Neue Technologie",
       "empty": "Noch keine Technologien.",
@@ -566,9 +570,15 @@
         "noLongerMatches": "Trifft nicht mehr zu",
         "see": "Ansehen",
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
-        "notInstalledList_one": "Nicht installiert: {{versions}}",
-        "notInstalledList_other": "Nicht installiert: {{versions}}",
-        "notInstalledHint": "Schwachstellen werden nur für Versionen gesucht, die auf einem Server installiert oder von einer Anwendung deklariert sind.",
+        "unused": "Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.",
+        "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.",
+        "addIdentifier": "Kennung hinzufügen",
+        "cveOrgNotRead": "Die CVE.org-Liste wurde noch nicht gelesen.",
+        "retired": "Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.",
+        "unusedVersions": "Nicht verwendete Versionen",
+        "unusedVersionsHint": "Veröffentlichte Schwachstellen der Versionen, die kein Server und keine Anwendung verwendet. Sie lösen keine Warnung aus.",
+        "publishedLoading": "Veröffentlichte Schwachstellen werden gelesen…",
+        "publishedFailed": "Die veröffentlichten Schwachstellen konnten nicht geladen werden.",
         "columns": {
           "openHint": "{{severity}}: noch zu prüfende CVE. Die Summe zählt alle Status.",
           "total": "Gesamt"
@@ -2592,6 +2602,20 @@
       }
     },
     "technology": {
+      "moves": {
+        "line": "Auf {{from}}: {{links}}. Der Katalog enthält {{to}}.",
+        "servers_one": "{{count}} Server",
+        "servers_other": "{{count}} Server",
+        "applications_one": "{{count}} Anwendung",
+        "applications_other": "{{count}} Anwendungen",
+        "hidden": "Anwendungen, die Sie nicht lesen dürfen, bleiben auf {{from}}.",
+        "move": "Auf {{to}} verschieben"
+      },
+      "suggestion": {
+        "line": "Diese Technologie ähnelt {{name}} ({{editor}}) im Katalog.",
+        "attach": "Zuordnen",
+        "hint": "Fügt die Kennungen, Versionen und Supportdaten aus dem Katalog hinzu. Der Name bleibt so, wie Sie ihn eingegeben haben."
+      },
       "loading": "Technologie wird geladen…",
       "notFound": "Technologie nicht gefunden.",
       "untitled": "Technologie ohne Namen",
