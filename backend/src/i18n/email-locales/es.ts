@@ -181,6 +181,8 @@ export const es: EmailStrings = {
       unknownVersion: 'versión no indicada (potencialmente afectada)',
       view: 'Abrir las vulnerabilidades',
       more: 'Y {{count}} más: abra la página para verlas todas.',
+      ruledOut: 'Anunciadas antes y descartadas desde entonces: {{list}}.',
+      ruledOutMore: ' y {{count}} más',
     },
     weeklyReview: {
       subject: 'Su semana {{range}} en {{organisation}}',

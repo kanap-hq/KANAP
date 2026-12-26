@@ -18,7 +18,7 @@ import { VulnerabilityNotificationsService } from '../vulnerability-notification
 
 // The Kadratis advisories feed (lot V5b of 26.12.5) against a real database, in transactions rolled
 // back at the end: the file accepted or refused, its data kept, its state on the External feeds page;
-// its rows beside those of the NVD, its withdrawals, its detail; no e-mail for a row it alone keeps.
+// its rows beside those of the NVD, its withdrawals, its detail; its e-mails, each version told once.
 // Two tenants on the matching: the other one's rows are never touched.
 
 const [NEW, KNOWN, GONE] = ['CVE-2098-10001', 'CVE-2098-10002', 'CVE-2098-10003'];
@@ -100,7 +100,7 @@ async function testRefusals() {
     // The backup key signs as well as the current one; what the file no longer lists goes.
     assert.equal((await feed.collect(runtime(next, signature(next, backup)))).status, 'updated');
     assert.deepEqual(await held(runner), [GONE]);
-    assert.deepEqual([(await sourceRow(runner)).last_error, (await sourceRow(runner)).cursor], [null, { generated_at: '2026-12-27T10:00:00Z' }]);
+    assert.deepEqual([(await sourceRow(runner)).last_error, (await sourceRow(runner)).cursor], [null, { generated_at: '2026-12-27T10:00:00Z', first_generated_at: '2026-12-26T10:00:00Z' }]);
   });
 }
 
@@ -174,8 +174,8 @@ async function seed(runner: QueryRunner, tag: string, label: string, catalogKey:
 async function nvd(runner: QueryRunner, id: string, end: string | null = null) {
   await runner.query(
     `INSERT INTO vulnerability_cves (cve_id, summary, cvss_score, severity, cvss_version, published_at, nvd_status, cisa_kev)
-     VALUES ($1, 'Spec flaw', 9.8, 'critical', '3.1', now() - interval '2 days', 'Analyzed', true)
-     ON CONFLICT (cve_id) DO UPDATE SET summary = EXCLUDED.summary, severity = EXCLUDED.severity, published_at = EXCLUDED.published_at, nvd_status = EXCLUDED.nvd_status, cisa_kev = true`, [id]);
+     VALUES ($1, 'Spec flaw', 9.8, 'critical', '3.1', now() - interval '2 days', 'Analyzed', false)
+     ON CONFLICT (cve_id) DO UPDATE SET summary = EXCLUDED.summary, severity = EXCLUDED.severity, published_at = EXCLUDED.published_at, nvd_status = EXCLUDED.nvd_status`, [id]);
   await runner.query(
     `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, version_end, end_including, vulnerable)
      VALUES ($1, $2, 'cpe:2.3:' || $2 || ':*:*:*:*:*:*:*:*', $3, CASE WHEN $3::text IS NULL THEN NULL ELSE false END, true)`, [id, PRODUCT, end]);
@@ -283,37 +283,222 @@ async function testRejectedCve() {
   });
 }
 
-async function testNoEmailForTheFeedAlone() {
-  await inRolledBackTransaction(async (runner) => {
-    const preferences = { getForUser: async () => ({ ...DEFAULT_NOTIFICATION_PREFERENCES, emails_enabled: true }) };
-    const notifier = new VulnerabilityNotificationsService(new NotificationsService(undefined as any, undefined as any, undefined as any, preferences as any));
-    // A product matched before the run, so that a new row of the NVD is announced: the check below bites.
-    await nvd(runner, GONE);
-    const s = await seed(runner, 'feed-mail', '13.2.1');
-    await matcher.matchTenant(runner.manager, s.tenantId);
-    await runner.query(`UPDATE technology_vulnerabilities SET detected_at = now() - interval '9 days', updated_at = now() - interval '9 days', verdict_at = now() - interval '9 days' WHERE tenant_id = $1`, [s.tenantId]);
-    const since = new Date((await runner.query(`SELECT now() AS t`))[0].t).toISOString();
+const NOTIFIER = new VulnerabilityNotificationsService(new NotificationsService(undefined as any, undefined as any, undefined as any,
+  { getForUser: async () => ({ ...DEFAULT_NOTIFICATION_PREFERENCES, emails_enabled: true }) } as any));
+const now = async (runner: QueryRunner) => new Date((await runner.query(`SELECT now() AS t`))[0].t).toISOString();
+const daysAgo = (days: number) => `${new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19)}Z`;
 
-    // Critical, exploited, published two days ago, on a known product: every way of announcing it is open.
+/** What a run finds was written before it: its rows and its records move back a day. */
+async function nextDay(runner: QueryRunner, tenantId: string) {
+  await runner.query(
+    `UPDATE technology_vulnerabilities SET detected_at = detected_at - interval '1 day', verdict_at = verdict_at - interval '1 day',
+            newly_concerned_at = newly_concerned_at - interval '1 day', updated_at = updated_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+  await runner.query(`UPDATE technologies SET created_at = created_at - interval '1 day' WHERE tenant_id = $1`, [tenantId]);
+}
+
+/** One run of the feed for a tenant: the file, the matching, the claim. Its e-mails as `CVE: versions`, one per line. */
+async function run(runner: QueryRunner, tenantId: string, bytes: Buffer | null): Promise<string[]> {
+  await setTenant(runner, tenantId);
+  await nextDay(runner, tenantId);
+  if (bytes) assert.equal((await feedOn(runner).collect(runtime(bytes))).error, undefined);
+  const { rated } = await matcher.matchTenant(runner.manager, tenantId);
+  const digests = await NOTIFIER.claim(runner.manager, tenantId, await now(runner), (rated ?? []).map((cveId) => ({ cveId, before: null })));
+  return digests.flatMap((digest) => [
+    ...digest.items.map((item) => `${item.cveId}: ${item.versions.join(', ')}`),
+    ...(digest.ruledOut ?? []).map((item) => `${item.cveId} ruled out`),
+  ]);
+}
+
+/** A CVE the cache knows, published two days ago, that no source ties to the product yet. */
+const described = (runner: QueryRunner, id: string, severity = 'critical', exploited = false, days = 2) => runner.query(
+  `INSERT INTO vulnerability_cves (cve_id, summary, cvss_score, severity, cvss_version, published_at, nvd_status, cisa_kev)
+   VALUES ($1, 'Spec flaw', 9.8, $2, '3.1', now() - make_interval(days => $4::int), 'Analyzed', $3)`, [id, severity, exploited, days]);
+async function setNumber(runner: QueryRunner, tenantId: string, number: string | null) {
+  await setTenant(runner, tenantId);
+  await runner.query(`UPDATE asset_technologies SET installed_version = $2 WHERE tenant_id = $1`, [tenantId, number]);
+}
+const [FIRST, SECOND, THIRD, FOURTH] = [daysAgo(4), daysAgo(3), daysAgo(2), daysAgo(1)];
+const added = (cve: string, at: string, patch: Record<string, unknown> = {}) => entry(cve, { added_at: at, ...patch });
+
+/** Grafana 13.2 with 13.2.1 on the link, CVE-2026-142621: the publisher's bounds leave 13.2 out, then the feed names it. */
+async function testOneEmailForGrafana() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-grafana', '13.2');
+    const other = await seed(runner, 'mail-other', '13.2');
+    await setNumber(runner, s.tenantId, '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    await described(runner, NEW);
     await runner.query(
-      `INSERT INTO vulnerability_cves (cve_id, summary, cvss_score, severity, cvss_version, published_at, nvd_status, cisa_kev, kev_added_at)
-       VALUES ($1, 'Spec flaw', 9.8, 'critical', '3.1', now() - interval '2 days', 'Analyzed', true, current_date)`, [NEW]);
-    await feedOn(runner).collect(runtime(file([entry(NEW)])));
+      `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, version_start, start_including, version_end, end_including, vulnerable)
+       VALUES ($1, $2, 'cpe:2.3:' || $2 || ':*:*:*:*:*:*:*:*', '13.1.0', true, '13.1.13', false, true)`, [NEW, PRODUCT]);
+    assert.deepEqual(await run(runner, s.tenantId, file([], { generated_at: FIRST })), [], 'first pass: 13.2.1 is not named');
+    const withEntry = file([added(NEW, SECOND)], { generated_at: SECOND });
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), [`${NEW}: 13.2.1`], 'second pass: the feed names its fix');
+    assert.deepEqual(await run(runner, s.tenantId, withEntry), []);
+    // The NVD follows, then the server changes number and stays concerned: told already.
+    await nvd(runner, NEW, '13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+    await setNumber(runner, s.tenantId, '13.2.3');
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+    // Updated to 13.2.9: ruled out, which sends nothing by itself.
+    await setNumber(runner, s.tenantId, '13.2.9');
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+    assert.deepEqual((await rowsOf(runner, s.tenantId)).map((row: any) => row[0]), [GONE]);
+    // The next e-mail says so, once.
+    await described(runner, KNOWN);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND), added(KNOWN, THIRD, { fixed: ['13.2.10'] })], { generated_at: THIRD })),
+      [`${KNOWN}: 13.2.9`, `${NEW} ruled out`]);
+    // The fix was incomplete: 13.2.9 is concerned for the first time.
+    await runner.query(`UPDATE vulnerability_cve_matches SET version_end = '13.2.10' WHERE cve_id = $1`, [NEW]);
+    const again = file([added(NEW, SECOND, { fixed: ['13.2.10'] }), added(KNOWN, THIRD, { fixed: ['13.2.10'] })], { generated_at: FOURTH });
+    assert.deepEqual(await run(runner, s.tenantId, again), [`${NEW}: 13.2.9`]);
+    assert.deepEqual(await run(runner, s.tenantId, again), []);
+    // The other tenant is matched for the first time, on its own rows and claims.
+    await setTenant(runner, other.tenantId);
+    assert.equal((await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'vulnerability_notifications' AND tenant_id = $1`, [other.tenantId]))[0].n, 0);
+  });
+}
+
+/** Two servers of one version: the fix of one is not the fix of the other. */
+async function testEachNumberOnce() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-numbers', '13.2');
+    await setNumber(runner, s.tenantId, '13.2.1');
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV patched'), s.tech, s.v);
+    await runner.query(`UPDATE asset_technologies SET installed_version = '13.2.9' WHERE tenant_id = $1 AND installed_version IS NULL`, [s.tenantId]);
     await matcher.matchTenant(runner.manager, s.tenantId);
-    assert.equal((await rowsOf(runner, s.tenantId)).length, 2);
-    const mails = async () => [
-      ...await notifier.candidates(runner.manager, s.tenantId, since, [{ cveId: NEW, before: null }]),
-      ...await notifier.owedExploitedCandidates(runner.manager, s.tenantId, since),
-      ...await notifier.nowExploitedCandidates(runner.manager, s.tenantId, [NEW]),
-    ].map((candidate) => candidate.item.cveId);
-    assert.deepEqual(await mails(), [], 'brought by the feed alone: no e-mail');
-    // A later run sees the same row as old: still nothing, by the severity raised either.
-    await runner.query(`UPDATE technology_vulnerabilities SET detected_at = now() - interval '1 day' WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW]);
-    assert.deepEqual(await mails(), []);
-    // The NVD names the product in turn: the usual rules apply again.
+    await described(runner, NEW);
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND)], { generated_at: SECOND })), [`${NEW}: 13.2.1`], '13.2.9 has the fix');
+    // The row is there: its cleared number becomes concerned.
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND, { fixed: ['13.2.10'] })], { generated_at: THIRD })), [`${NEW}: 13.2.9`]);
+    // Withdrawn, then back: every version was told.
+    await run(runner, s.tenantId, file([], { generated_at: FOURTH }));
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND, { fixed: ['13.2.10'] })], { generated_at: daysAgo(0) })), []);
+  });
+}
+
+/** The first file accepted is history, whatever becomes of the run that read it; the next source still tells it once. */
+async function testFirstFileIsSilent() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-first', '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    for (const id of [NEW, KNOWN]) await described(runner, id);
+    const first = file([added(NEW, daysAgo(5)), added(KNOWN, daysAgo(5))], { generated_at: FIRST });
+    // A refused first read, then one whose run stops before the matching: neither uses up the silence.
+    assert.equal((await feedOn(runner).collect(runtime(first, signature(first, stranger)))).status, 'refused');
+    assert.equal((await feedOn(runner).collect(runtime(first))).status, 'updated');
+    assert.deepEqual(await run(runner, s.tenantId, first), []);
+    assert.equal((await rowsOf(runner, s.tenantId)).length, 3);
+    // The NVD names one of them in turn: news then, once.
     await nvd(runner, NEW);
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${NEW}: 13.2.1`]);
+    assert.deepEqual(await run(runner, s.tenantId, null), []);
+  });
+}
+
+/** The days run from the entry, whose CVE may be older; a row another source keeps has its own date; a product new to the feed brings its past. */
+async function testDaysOfAnEntry() {
+  await inRolledBackTransaction(async (runner) => {
+    const old = [11, 12, 13, 14, 15].map((n) => `CVE-2098-100${n}`);
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'mail-days', '13.2.1');
     await matcher.matchTenant(runner.manager, s.tenantId);
-    assert.deepEqual(new Set(await mails()), new Set([NEW]));
+    for (const id of old) await described(runner, id, 'critical', false, 200);
+    await run(runner, s.tenantId, file([], { generated_at: daysAgo(60) }));
+    // The product enters the feed with its past: only its recent CVE is told.
+    await described(runner, NEW);
+    const base = [added(old[0], daysAgo(40)), added(old[1], SECOND)];
+    assert.deepEqual(await run(runner, s.tenantId, file([added(old[2], daysAgo(50)), ...base], { generated_at: SECOND })), [`${old[1]}: 13.2.1`],
+      'an entry of the last 30 days, on a CVE 200 days old; not the entry of 40 days');
+    await runner.query(`DELETE FROM vulnerability_vendor_fixes`);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(old[3], THIRD), added(NEW, THIRD)], { generated_at: THIRD })), [`${NEW}: 13.2.1`]);
+    // Kept by the NVD too: its publication counts.
+    await runner.query(`INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, vulnerable) VALUES ($1, $2, 'cpe:2.3:' || $2 || ':*:*:*:*:*:*:*:*', true)`, [old[4], PRODUCT]);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(old[3], THIRD), added(old[4], FOURTH)], { generated_at: FOURTH })), []);
+  });
+}
+
+/** The settings of the workspace hold for the feed's rows; an exploited CVE always goes; one nobody has rated waits for its severity. */
+async function testSettingsOnTheFeed() {
+  await inRolledBackTransaction(async (runner) => {
+    const [HIGH, KEV] = ['CVE-2098-10021', 'CVE-2098-10022'];
+    const s = await seed(runner, 'mail-settings', '13.0.4');
+    const set = (value: Record<string, unknown>) => runner.query(
+      `UPDATE tenants SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{it_ops}', jsonb_build_object('vulnerabilities', $2::jsonb)) WHERE id = $1`, [s.tenantId, JSON.stringify(value)]);
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await described(runner, HIGH, 'high');
+    await described(runner, KEV, 'low', true);
+    // To confirm: 13.0 is older than the first fixed branch.
+    await set({ mail_to_confirm: false });
+    assert.deepEqual(await run(runner, s.tenantId, file([added(HIGH, SECOND), added(KEV, SECOND)], { generated_at: SECOND })), [`${KEV}: 13.0.4`]);
+    const fixed = { fixed: ['13.0.9'] };
+    await set({ mail_min_severity: 'critical' });
+    await described(runner, KNOWN, 'high');
+    await described(runner, NEW);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(HIGH, SECOND), added(KNOWN, THIRD, fixed), added(NEW, THIRD, fixed)], { generated_at: THIRD })), [`${NEW}: 13.0.4`]);
+    // Known to nobody but the feed: its row waits, and the publisher's record sends it.
+    await set({});
+    const last = file([added(NEW, THIRD, fixed), added(GONE, FOURTH, fixed)], { generated_at: FOURTH });
+    assert.deepEqual(await run(runner, s.tenantId, last), []);
+    await runner.query(
+      `INSERT INTO vulnerability_cve_records (cve_id, state, assigner, severity, cvss_score, published_at, updated_at) VALUES ($1, 'published', 'spec', 'high', 8.1, now(), now())`, [GONE]);
+    assert.deepEqual(await run(runner, s.tenantId, last), [`${GONE}: 13.0.4`]);
+    assert.deepEqual(await run(runner, s.tenantId, last), []);
+  });
+}
+
+/** Told before it was exploited, withdrawn when it became so, back on another number: one line, "now known to be exploited". */
+async function testOwedOnAnotherNumber() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'mail-owed', '13.2');
+    await setNumber(runner, s.tenantId, '13.2.1');
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await described(runner, NEW);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(NEW, SECOND)], { generated_at: SECOND })), [`${NEW}: 13.2.1`]);
+    assert.deepEqual(await run(runner, s.tenantId, file([], { generated_at: THIRD })), []);
+    await runner.query(`UPDATE vulnerability_cves SET cisa_kev = true, kev_added_at = current_date WHERE cve_id = $1`, [NEW]);
+    assert.deepEqual(await NOTIFIER.claimNowExploited(runner.manager, s.tenantId, [NEW]), [], 'nothing while it is withdrawn');
+    await setNumber(runner, s.tenantId, '13.2.3');
+    await nextDay(runner, s.tenantId);
+    await feedOn(runner).collect(runtime(file([added(NEW, SECOND)], { generated_at: FOURTH })));
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    const claim = async () => (await NOTIFIER.claim(runner.manager, s.tenantId, await now(runner))).flatMap((digest) => digest.items);
+    assert.deepEqual((await claim()).map((item) => [item.cveId, item.nowExploited, item.versions]), [[NEW, true, ['13.2.3']]]);
+    assert.deepEqual(await claim(), [], 'once');
+    assert.deepEqual(await NOTIFIER.claimNowExploited(runner.manager, s.tenantId, [NEW]), []);
+  });
+}
+
+/** An e-mail from before the versions were kept told of every version its row had then. */
+async function testEarlierEmails() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, NEW);
+    const s = await seed(runner, 'mail-earlier', '13.2');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    const [{ user_id: user }] = await runner.query(`SELECT user_id FROM technology_owners WHERE tenant_id = $1`, [s.tenantId]);
+    await runner.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref, created_at)
+       VALUES ($1, 'vulnerability_notifications', $2::uuid, 'create', jsonb_build_object('key', concat_ws(':', $3::text, $2::text, $4::text), 'recipient_user_id', $3::text, 'cve_id', $4::text, 'exploited', false), 'system', 'vulnerability-feed', now() - interval '3 days')`,
+      [s.tenantId, s.tech, user, NEW]);
+    // The row the update finds, with a number entered since.
+    await runner.query(`UPDATE technology_vulnerabilities SET newly_concerned_at = '-infinity' WHERE tenant_id = $1`, [s.tenantId]);
+    await setNumber(runner, s.tenantId, '13.2.1');
+    const raised = [{ cveId: NEW, before: 'low' }];
+    const claim = async () => (await NOTIFIER.claim(runner.manager, s.tenantId, await now(runner), raised)).flatMap((digest) => digest.items.map((item) => item.versions));
+    await nextDay(runner, s.tenantId);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    assert.deepEqual(await claim(), [], 'the update sends nothing again');
+    // A version whose row came after that e-mail was not told.
+    const later = await version(runner, s.tenantId, s.tech, '13.1');
+    await installed(runner, s.tenantId, await asset(runner, s.tenantId, 'SRV later'), s.tech, later);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    await runner.query(`UPDATE technology_vulnerabilities SET detected_at = now() - interval '1 day' WHERE tenant_id = $1 AND technology_version_id = $2`, [s.tenantId, later]);
+    assert.deepEqual(await claim(), [['13.1']]);
+    assert.deepEqual(await claim(), []);
   });
 }
 
@@ -324,6 +509,12 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['the feed adds, clarifies and withdraws', testMatching],
   ['a branch without a fix', testBranchWithoutFix],
   ['a rejected CVE', testRejectedCve],
-  ['no e-mail for the feed alone', testNoEmailForTheFeedAlone],
+  ['one e-mail for Grafana 13.2.1', testOneEmailForGrafana],
+  ['each number is told once', testEachNumberOnce],
+  ['the first file is silent', testFirstFileIsSilent],
+  ['the days of an entry', testDaysOfAnEntry],
+  ['the settings hold for the feed', testSettingsOnTheFeed],
+  ['a message owed, on another number', testOwedOnAnotherNumber],
+  ['the e-mails from before the update', testEarlierEmails],
 ];
 void runSpecs('kadratis feed', specs);

@@ -56,12 +56,19 @@ export type VulnerabilityCandidate = {
   /** `exploited`: the CVE entered a catalog of exploited CVE after its row was found, announced once on its own. */
   event?: 'exploited';
   item: VulnerabilityDigestItem;
+  /**
+   * For each version of the item, in its order: from when (milliseconds) an e-mail that did not say
+   * its versions told of this one; null: never.
+   */
+  toldFrom: Array<number | null>;
 };
 
 /** What one recipient is told at the end of a run of the feed. */
 export type VulnerabilityDigest = {
   recipient: { userId: string; email: string; locale: string | null };
   items: VulnerabilityDigestItem[];
+  /** Announced to this person before, and ruled out since by a source. */
+  ruledOut?: Array<{ cveId: string; technologyName: string }>;
 };
 
 interface NotificationRecipient {
@@ -1409,11 +1416,12 @@ export class NotificationsService {
    * caller's transaction (the run's matching), before any email goes out:
    * - only the recipients whose preferences let them through (emails on, Technologies ›
    *   vulnerabilities on) are kept and recorded;
-   * - each recipient hears of a CVE on a technology once: the claim is a system row of the
-   *   tenant's audit log (`vulnerability_notifications`, key user:technology:CVE, plus `:exploited`
-   *   for the entry of an already found CVE into a catalog of exploited CVE), so a row deleted
-   *   and found again later, or a second run, sends nothing twice; the advisory lock serialises
-   *   two claims of the tenant;
+   * - each recipient hears of a CVE on a technology once per version: the claim is a system row of
+   *   the tenant's audit log (`vulnerability_notifications`, key user:technology:CVE, with the
+   *   `versions` it told of; plus `:exploited`, once for the CVE, when an already found CVE enters a
+   *   catalog of exploited CVE), so a row deleted and found again later, or a second run, sends
+   *   nothing twice. A claim without `versions` comes from before they were kept (`toldFrom`); the
+   *   advisory lock serialises two claims of the tenant;
    * - one digest per recipient, every CVE of a technology listed once with its versions.
    */
   async claimVulnerabilityDigests(
@@ -1436,31 +1444,53 @@ export class NotificationsService {
       [VULNERABILITY_NOTIFICATION_LOCK_NAMESPACE, tenantId],
     );
     const keys = optedIn.map(keyOf);
-    const sent: Array<{ key: string }> = await manager.query(
-      `SELECT after_json->>'key' AS key FROM audit_log
+    const sent: Array<{ key: string; versions: Array<string | null> | null; sent_at: Date }> = await manager.query(
+      `SELECT after_json->>'key' AS key, after_json->'versions' AS versions, created_at AS sent_at FROM audit_log
         WHERE tenant_id = $1 AND table_name = 'vulnerability_notifications'
           AND record_id = ANY($2::uuid[]) AND after_json->>'key' = ANY($3::text[])`,
       [tenantId, Array.from(new Set(optedIn.map((c) => c.technologyId))), keys],
     );
-    // Already sent, or twice in this run: kept once (a Set, linear in the number of candidates).
-    const seen = new Set(sent.map((row) => row.key));
-    const fresh = optedIn.filter((_c, index) => {
-      if (seen.has(keys[index])) return false;
-      seen.add(keys[index]);
-      return true;
+    // Already sent, or twice in this run: kept once (Maps, linear in the number of candidates).
+    const told = new Map<string, Set<string | null>>();
+    const undetailed = new Map<string, number>();
+    for (const row of sent) {
+      if (row.versions) told.set(row.key, new Set([...(told.get(row.key) ?? []), ...row.versions]));
+      else undetailed.set(row.key, Math.max(undetailed.get(row.key) ?? 0, new Date(row.sent_at).getTime()));
+    }
+    const fresh = optedIn.flatMap((candidate, index) => {
+      const key = keys[index];
+      const known = told.get(key) ?? new Set<string | null>();
+      const before = undetailed.get(key);
+      const untold = candidate.item.versions.filter((version, i) => {
+        const from = candidate.toldFrom[i];
+        return !known.has(version) && !(before !== undefined && from !== null && before >= from);
+      });
+      // An event is told once, whatever the versions.
+      if (candidate.event ? known.size > 0 || before !== undefined : untold.length === 0) return [];
+      told.set(key, new Set([...known, ...candidate.item.versions]));
+      return [candidate.event ? candidate : { ...candidate, item: { ...candidate.item, versions: untold } }];
     });
     if (fresh.length === 0) return [];
     await manager.query(
       `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
        SELECT $1::uuid, 'vulnerability_notifications', r.technology_id, 'create',
-              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id, 'exploited', r.exploited),
+              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id, 'exploited', r.exploited, 'versions', r.versions::jsonb),
               'system', 'vulnerability-feed'
-         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[], $6::boolean[]) AS r(key, user_id, technology_id, cve_id, exploited)`,
-      [tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId), fresh.map((c) => c.item.exploited)],
+         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[], $6::boolean[], $7::text[]) AS r(key, user_id, technology_id, cve_id, exploited, versions)`,
+      [tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId), fresh.map((c) => c.item.exploited), fresh.map((c) => JSON.stringify(c.item.versions))],
     );
 
     const digests = new Map<string, VulnerabilityDigest>();
+    const lines = new Map<string, VulnerabilityDigestItem>();
     for (const c of fresh) {
+      // New for a version and now known to be exploited, in one run: one line.
+      const line = `${c.userId}:${c.technologyId}:${c.item.cveId}`;
+      const same = lines.get(line);
+      if (same) {
+        Object.assign(same, { nowExploited: true, versions: c.item.versions });
+        continue;
+      }
+      lines.set(line, c.item);
       const digest = digests.get(c.userId);
       if (digest) digest.items.push(c.item);
       else digests.set(c.userId, { recipient: { userId: c.userId, email: c.email, locale: c.locale }, items: [c.item] });
@@ -1479,6 +1509,7 @@ export class NotificationsService {
     for (const digest of digests) {
       const content = buildVulnerabilityDigestEmail({
         items: digest.items,
+        ruledOut: digest.ruledOut,
         pageUrl,
         branding,
         locale: resolveEmailLocale(digest.recipient.locale),

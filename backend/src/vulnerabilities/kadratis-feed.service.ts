@@ -46,7 +46,7 @@ export function defaultKadratisRuntime(): KadratisRuntime {
   };
 }
 
-type Cursor = { generated_at?: string; signature_misses?: number };
+type Cursor = { generated_at?: string; first_generated_at?: string; signature_misses?: number };
 
 /**
  * The Kadratis advisories feed (lot V5b of 26.12.5): the fixes the vendors announce in their release
@@ -59,7 +59,9 @@ type Cursor = { generated_at?: string; signature_misses?: number };
  * or with one malformed entry changes nothing, and the reason goes to `last_error`, which the
  * External feeds page shows. A file accepted replaces every row in one transaction with its date
  * (`cursor.generated_at`): an entry withdrawn from the feed goes, and the matching then drops only
- * the rows no other source keeps.
+ * the rows no other source keeps. The date of the first file accepted stays
+ * (`cursor.first_generated_at`): what it held is history, and sends no e-mail
+ * (`vulnerability-notifications.service.ts`), whatever happens to the run that read it.
  *
  * The host caches the file and its signature apart: a new file with the previous signature is
  * ordinary for a few minutes. The first mismatch in a row says nothing (`cursor.signature_misses`);
@@ -159,9 +161,10 @@ export class KadratisFeedService {
       }
       await mg.query(
         `UPDATE vulnerability_feed_sources
-            SET last_success_at = now(), last_attempt_at = now(), last_error = NULL, cursor = jsonb_build_object('generated_at', $2::text)
+            SET last_success_at = now(), last_attempt_at = now(), last_error = NULL,
+                cursor = jsonb_build_object('generated_at', $2::text, 'first_generated_at', $3::text)
           WHERE source = $1`,
-        [KADRATIS_SOURCE, feed.generatedAt],
+        [KADRATIS_SOURCE, feed.generatedAt, held?.cursor?.first_generated_at ?? feed.generatedAt],
       );
       return { status: same ? 'not_modified' : 'updated', fixes: feed.fixes.length };
     });

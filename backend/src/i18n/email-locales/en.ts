@@ -187,6 +187,8 @@ export const en = {
       unknownVersion: 'version not recorded (potentially concerned)',
       view: 'Open the vulnerabilities',
       more: 'And {{count}} more: open the page to see them all.',
+      ruledOut: 'Announced earlier and ruled out since: {{list}}.',
+      ruledOutMore: ' and {{count}} more',
     },
     weeklyReview: {
       subject: 'Your week {{range}} on {{organisation}}',

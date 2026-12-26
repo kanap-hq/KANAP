@@ -1038,15 +1038,18 @@ export type VulnerabilityDigestItem = {
 
 /** The lines of a vulnerability email; the others are counted and left to the page. */
 export const VULNERABILITY_DIGEST_MAX_ITEMS = 25;
+/** The CVE ruled out since an earlier email, on one line; the others are counted. */
+const RULED_OUT_MAX_ITEMS = 10;
 
 /**
  * The vulnerabilities newly found on the technologies a user owns for IT (from the severity the
  * workspace set, or known to be exploited): one email per recipient and per run of the feed, every CVE listed once
  * per technology, at most `VULNERABILITY_DIGEST_MAX_ITEMS` lines then "and N more" (the button
- * comes before the list).
+ * comes before the list). `ruledOut`: announced to this person before and ruled out since, on one line.
  */
 export function buildVulnerabilityDigestEmail(params: {
   items: VulnerabilityDigestItem[];
+  ruledOut?: Array<{ cveId: string; technologyName: string }>;
   pageUrl: string;
   branding?: EmailBranding;
   locale?: string;
@@ -1075,6 +1078,12 @@ export function buildVulnerabilityDigestEmail(params: {
   const shown = params.items.slice(0, VULNERABILITY_DIGEST_MAX_ITEMS);
   const more = count - shown.length;
   const moreText = more > 0 ? interpolate(s.more, { count: more }) : null;
+  const ruledOut = params.ruledOut ?? [];
+  const ruledOutMore = ruledOut.length - RULED_OUT_MAX_ITEMS;
+  const ruledOutText = ruledOut.length === 0 ? null : interpolate(s.ruledOut, {
+    list: ruledOut.slice(0, RULED_OUT_MAX_ITEMS).map((item) => `${item.cveId} (${item.technologyName})`).join(', ')
+      + (ruledOutMore > 0 ? interpolate(s.ruledOutMore, { count: ruledOutMore }) : ''),
+  });
   const rows = shown.map((item) => buildItemRow(
     `<span style="font-family:${EMAIL_MONO_FONT};">${escapeHtml(item.cveId)}</span> · ${escapeHtml(item.technologyReference)} ${escapeHtml(item.technologyName)}`,
     [escapeHtml(severityOf(item)), escapeHtml(versionsOf(item)), shortSummary(item.summary) ? escapeHtml(shortSummary(item.summary)) : null]
@@ -1091,6 +1100,7 @@ export function buildVulnerabilityDigestEmail(params: {
     ${buildActionButtons(buttons, pc)}
     ${rows}
     ${moreText ? `<p style="margin:8px 0 0 0;font-size:13px;line-height:20px;color:${EMAIL_TOKENS.textSecondary};">${escapeHtml(moreText)}</p>` : ''}
+    ${ruledOutText ? `<p style="margin:8px 0 0 0;font-size:13px;line-height:20px;color:${EMAIL_TOKENS.textSecondary};">${escapeHtml(ruledOutText)}</p>` : ''}
   `;
   const wrapper = emailWrapper(body, { preferencesUrl, branding: params.branding, locale: params.locale });
 
@@ -1102,6 +1112,7 @@ export function buildVulnerabilityDigestEmail(params: {
       versionsOf(item),
     ].join(' · ')),
     moreText,
+    ruledOutText,
     buttonsText(strings, buttons),
     buildManagePreferencesText(params.locale, preferencesUrl),
   ]);
