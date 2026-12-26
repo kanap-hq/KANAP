@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { DataSource, EntityManager } from 'typeorm';
+import type { DataSource, EntityManager, QueryRunner } from 'typeorm';
 
 const logger = new Logger('TenantRunLock');
 
@@ -9,25 +9,67 @@ export const INVENTORY_RUN = 'netbox-sync';
 export type TenantRunLock = { release: () => Promise<void> };
 
 /**
- * Takes the lock of a run made of many transactions. Session-scoped, on a connection of its own, so
- * that a process that stops frees it. Null when another run already holds it.
+ * The one connection that holds every run lock of this process. A run may wait minutes for the server it
+ * reads: with a connection each, a few slow servers would leave none for the requests of the others.
  */
-export async function takeTenantRunLock(dataSource: DataSource, run: string, tenantId: string): Promise<TenantRunLock | null> {
-  const key = `${run}:${tenantId}`;
-  const runner = dataSource.createQueryRunner();
-  await runner.connect();
-  /**
-   * Gives the lock back. If the unlock fails, the session may still hold it, and returning that session
-   * to the pool would block every later run on this tenant: the connection is destroyed instead, which
-   * ends the session and the lock with it.
-   */
-  const release = async () => {
+class LockSession {
+  private runner: Promise<QueryRunner> | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+  /** The runs that hold it, or ask for it. */
+  private users = 0;
+  /** It ended, or may hold a lock nobody can give back: the next run opens another one. */
+  broken = false;
+
+  constructor(private readonly dataSource: DataSource) {}
+
+  async take(key: string): Promise<boolean> {
+    this.users += 1;
+    let taken = false;
     try {
-      await runner.query('SELECT pg_advisory_unlock(hashtext($1))', [key]);
-      await runner.release();
-      return;
+      const [lock] = await this.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked', key);
+      taken = lock?.locked === true;
+      return taken;
     } catch (error) {
-      logger.error(`The lock ${key} could not be released; dropping the connection. ${(error as Error)?.message ?? error}`);
+      this.broken = true;
+      throw error;
+    } finally {
+      if (!taken) await this.leave();
+    }
+  }
+
+  async release(key: string): Promise<void> {
+    try {
+      await this.query('SELECT pg_advisory_unlock(hashtext($1))', key);
+    } catch (error) {
+      this.broken = true;
+      logger.error(`The lock ${key} could not be released; its connection is dropped. ${(error as Error)?.message ?? error}`);
+    }
+    await this.leave();
+  }
+
+  private query(sql: string, key: string): Promise<any[]> {
+    const next = this.queue.then(async () => {
+      this.runner ??= (async () => { const runner = this.dataSource.createQueryRunner(); await runner.connect(); return runner; })();
+      return (await this.runner).query(sql, [key]);
+    });
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * The last run gives the connection back. One that may still hold a lock never goes back to the pool,
+   * where it would block every later run of the tenant: it is ended, and the lock with it.
+   */
+  private async leave(): Promise<void> {
+    this.users -= 1;
+    if (this.users > 0 || !this.runner) return;
+    const opened = this.runner;
+    this.runner = null;
+    const runner = await opened.catch(() => null);
+    if (!runner) return;
+    if (!this.broken) {
+      await runner.release().catch(() => undefined);
+      return;
     }
     try {
       const raw = (runner as unknown as { databaseConnection?: { release?: (err?: unknown) => void; end?: () => void } }).databaseConnection;
@@ -37,16 +79,50 @@ export async function takeTenantRunLock(dataSource: DataSource, run: string, ten
     } catch {
       // Nothing left to try; the pool will reap the connection on its own.
     }
-  };
-  try {
-    const [lock] = await runner.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [key]);
-    if (lock?.locked === true) return { release };
-  } catch (error) {
-    await release();
-    throw error;
   }
-  await runner.release().catch(() => undefined);
-  return null;
+}
+
+/** The runs of this process: a session may take its own lock again, so they are told apart here first. */
+const processes = new WeakMap<DataSource, { session: LockSession | null; running: Set<string> }>();
+
+/**
+ * Takes the lock of a run made of many transactions. Held by a session, so that a process that stops
+ * frees it. Null when another run already holds it.
+ */
+export async function takeTenantRunLock(dataSource: DataSource, run: string, tenantId: string): Promise<TenantRunLock | null> {
+  const key = `${run}:${tenantId}`;
+  let own = processes.get(dataSource);
+  if (!own) processes.set(dataSource, own = { session: null, running: new Set() });
+  const { running } = own;
+  if (running.has(key)) return null;
+  running.add(key);
+  let held: LockSession | null = null;
+  try {
+    for (;;) {
+      const known = own.session;
+      const session: LockSession = known && !known.broken ? known : (own.session = new LockSession(dataSource));
+      try {
+        if (await session.take(key)) held = session;
+        break;
+      } catch (error) {
+        // The server ended the session of the other runs: this one has another.
+        if (session !== known) throw error;
+      }
+    }
+  } finally {
+    if (!held) running.delete(key);
+  }
+  if (!held) return null;
+  const session = held;
+  let released = false;
+  return {
+    release: async () => {
+      if (released) return;
+      released = true;
+      await session.release(key);
+      running.delete(key);
+    },
+  };
 }
 
 /** Whether a run holds the lock now. A stored "running" without it is a run that was cut. */
