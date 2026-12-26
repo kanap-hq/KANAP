@@ -5,11 +5,11 @@ import { readAnswers, type Batch, type ServerQuestion, type SoftwareQuestion } f
 /** The doubts the server settles whatever the model says: each of these answers would be wrong for some names. */
 type Known = { name: string; same_publisher?: boolean | null; exact_name?: boolean };
 
-function softwareAnswer(name: string, candidates: Known[], answer: string, kind?: string): string | null {
+function softwareAnswer(name: string, candidates: Known[], answer: string, kind?: string, more: object = {}): string | null {
   const item = {
     id: 'one', name, publisher: 'Contoso', versions: [], platforms: [], reason: 'name_close',
     candidates: candidates.map((known, at) => ({ kind: 'catalog', same_publisher: true, exact_name: false, ...known, choice: `key-${at + 1}` })),
-    choices: [...candidates.map((_, at) => `key-${at + 1}`), SET_ASIDE, ASK_PERSON],
+    choices: [...candidates.map((_, at) => `key-${at + 1}`), SET_ASIDE, ASK_PERSON], ...more,
   } as unknown as SoftwareQuestion;
   return read({ kind: 'software', items: [item] }, answer, kind);
 }
@@ -32,6 +32,15 @@ function testAnAgentIsNoServer() {
   }
   assert.equal(softwareAnswer('Fabrikam Backup Agents', [{ name: 'Fabrikam Backup Agent' }], 'c1'), 'key-1');
   assert.equal(softwareAnswer('Fabrikam Backup', [{ name: 'Fabrikam Backup Agent' }], 'c1'), ASK_PERSON);
+}
+
+function testAClientIsNoServer() {
+  const linked = (platforms: string[], candidate = 'Nextcloud') => softwareAnswer('Nextcloud', [{ name: candidate, exact_name: true }], 'c1', undefined, { reason: 'client', platforms });
+  assert.equal(linked(['Debian 12']), 'key-1');
+  for (const platforms of [['Windows Server 2022'], ['Debian 12', 'Microsoft Windows Server 2019'], []]) {
+    assert.equal(linked(platforms), ASK_PERSON);
+    assert.equal(linked(platforms, 'Nextcloud Desktop Client'), 'key-1');
+  }
 }
 
 function testWhatIsSetAside() {
@@ -57,7 +66,7 @@ function testWhatIsNoAnswer() {
   for (const answer of ['c2', 'c0', 'key-1', 'create', '']) assert.equal(softwareAnswer('Fabrikam Backup', [{ name: 'Fabrikam Backup' }], answer), null, answer);
 }
 
-for (const test of [testAnAgentIsNoServer, testWhatIsSetAside, testAServerOfAnotherEnvironment, testWhatIsNoAnswer]) {
+for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testWhatIsSetAside, testAServerOfAnotherEnvironment, testWhatIsNoAnswer]) {
   test();
   console.log(`ok ${test.name}`);
 }

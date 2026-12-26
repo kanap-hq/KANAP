@@ -27,8 +27,10 @@ type AsideKind = keyof typeof ASIDE_KINDS;
 const CERTAIN_KINDS: readonly AsideKind[] = ['driver', 'update', 'language_pack', 'library'];
 
 /** What makes another software of a name: an agent is never the server it reports to, whatever the model says. */
-const ROLE = /\b(agent|client|console|viewer|connector|plug-?in|add-?in|driver|forwarder|probe)s?\b/gi;
+const ROLE = /\b(agent|client|console|viewer|connector|plug-?in|add-?in|driver|forwarder|probe|desktop)s?\b/gi;
 const rolesOf = (name: string) => [...new Set([...name.matchAll(ROLE)].map(([, role]) => role.toLowerCase().replace('-', '')))].sort().join();
+/** A product whose client has the name of its server (`client`, the shipped rules): their servers run on Linux, so on Windows it is the client. */
+const isAClient = (item: SoftwareQuestion) => item.reason === 'client' && (item.platforms.length === 0 || item.platforms.some((system) => /windows/i.test(system)));
 /** A domain that names an environment (`erp.dev.example.com`): the record of the same short name may be another machine. */
 const ENVIRONMENT = /^(dev|devel|development|test|tst|qa|qualif|recette|rec|uat|int|integration|preprod|ppd|pre|staging|stg|sandbox|sbx|lab|demo|old|bak|backup|dr|pra)\d*$/i;
 
@@ -64,7 +66,7 @@ ${Object.entries(ASIDE_KINDS).map(([kind, meaning]) => `  - "${kind}": ${meaning
 A wrong product is much worse than a question left to a person. Answer "${PERSON}" when:
 - the candidate is another product of the same maker, a product of another maker with a similar name, or a wider suite the software is only a part of;
 - the software is an agent, a client, a console, a viewer or a tool, and the candidate is the server or the platform it talks to. The candidate of an agent is right only when it is that agent; the candidate of a client is right only when it is that client;
-- the same name is used for a client and for a server, and nothing in the item (the system, the package, the version) tells which one is installed;
+- the same name is used for a client and for a server, and nothing in the item (the system, the package, the version) tells which one is installed. On Windows it is the client;
 - two different products are equally possible. Several candidates that are the same product by the same maker are not a doubt: take the technology the company already follows, else the product of the catalog, else the published one;
 - the publisher contradicts the candidate and you do not know that the maker was bought or renamed;
 - you do not know the software. A name you do not know is a real product until proved otherwise: it is never "${ASIDE}";
@@ -159,7 +161,7 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   const candidate = item.candidates[Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1];
   if (!candidate || !item.choices.includes(candidate.choice)) return null;
   const doubt = 'versions' in item
-    ? rolesOf(item.name) !== rolesOf(candidate.name)
+    ? (isAClient(item) ? !/\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) !== rolesOf(candidate.name))
     : (item.fqdn ?? '').split('.').slice(1).some((label) => ENVIRONMENT.test(label));
   return doubt ? ASK_PERSON : candidate.choice;
 }
