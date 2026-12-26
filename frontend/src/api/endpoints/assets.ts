@@ -36,9 +36,9 @@ export interface Asset {
  * Only `linked` and `missing` rows are returned.
  */
 export interface AssetExternalLink {
-  source: 'netbox';
-  external_type: 'device' | 'vm';
-  external_url: string;
+  source: string;
+  external_type: string;
+  external_url: string | null;
   state: 'linked' | 'ambiguous' | 'missing' | 'ignored' | 'error';
   /** Raw Netbox status; absent on payloads from an older backend. */
   external_status?: string | null;
@@ -49,6 +49,8 @@ export interface AssetExternalLink {
    */
   managed_fields?: string[] | null;
   last_synced_at: string | null;
+  /** What this inventory says otherwise than the record. */
+  differs?: Array<{ field: string; recorded: string; read: string }>;
 }
 
 /**

@@ -23,14 +23,14 @@ function RecordName({ to, name, reference }: { to: string; name: string; referen
 }
 
 /** What the inventory and the records say differently. Apply changes none of it: the person settles it on the record. */
-export default function DifferencesList() {
+export default function DifferencesList({ source }: { /** One source alone. */ source?: string }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const [kind, setKind] = React.useState('');
   const [page, setPage] = React.useState(1);
   const list = useQuery({
-    queryKey: [...INVENTORY_KEY, 'differences', kind, page],
-    queryFn: () => inventoryApi.differences({ ...(kind ? { kind } : {}), page, limit: LIMIT }),
+    queryKey: [...INVENTORY_KEY, 'differences', source ?? '', kind, page],
+    queryFn: () => inventoryApi.differences({ ...(kind ? { kind } : {}), ...(source ? { source } : {}), page, limit: LIMIT }),
     placeholderData: keepPreviousData,
   });
   const subject = (row: InventoryDifference) => {
@@ -65,7 +65,10 @@ export default function DifferencesList() {
             <tbody>
               {list.data.items.map((row, index) => (
                 <tr key={`${row.kind}:${row.server.id}:${index}`} className="row">
-                  <td>{t(`${K}differences.kinds.${row.kind}`, { defaultValue: row.kind })}</td>
+                  <td>
+                    {t(`${K}differences.kinds.${row.kind}`, { defaultValue: row.kind })}
+                    {row.in_netbox && <div className="quiet">{t(`${K}differences.stillInNetbox`)}</div>}
+                  </td>
                   <td>{row.server.asset ? <RecordName to={`/it/assets/${row.server.asset.reference ?? row.server.asset.id}`} name={row.server.asset.name} reference={row.server.asset.reference} /> : row.server.name}</td>
                   <td>{subject(row)}</td>
                   <td className="mono">{row.recorded?.installed_version ?? row.recorded?.version}</td>

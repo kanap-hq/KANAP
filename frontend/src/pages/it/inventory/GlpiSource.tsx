@@ -1,0 +1,76 @@
+import React from 'react';
+import { Box, Button } from '@mui/material';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
+import { inventoryApi, type InventoryGlpi, type InventorySummary } from '../../../api/endpoints/inventory';
+import { WorkingLabel } from '../../../components/design';
+import { useLocale } from '../../../i18n/useLocale';
+import { formatShortDateTime } from '../../../lib/dateFormat';
+import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { K } from './inventoryText';
+
+const GLPI_KEY = ['glpi-inventory'] as const;
+const POLL_MS = 3000;
+
+/** Whether the inventory of GLPI is read, and its last reading, followed while one runs. */
+export function useGlpiInventory() {
+  return useQuery({
+    queryKey: GLPI_KEY,
+    queryFn: inventoryApi.glpi,
+    refetchInterval: (query) => (query.state.data?.last.status === 'running' ? POLL_MS : false),
+  });
+}
+
+/** Reads GLPI, or leads to the setting that turns its reading on. */
+export function GlpiReadButton({ glpi, onRefused }: { glpi: InventoryGlpi; onRefused: (message: string | null) => void }) {
+  const { t } = useTranslation(['it', 'errors']);
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = React.useState(false);
+  if (!glpi.enabled) return <Button variant="action" component={RouterLink} to="/admin/integrations">{t('pages.netbox.actions.openSettings')}</Button>;
+  const read = async () => {
+    setAsking(true);
+    onRefused(null);
+    try {
+      queryClient.setQueryData(GLPI_KEY, await inventoryApi.readGlpi());
+    } catch (error) {
+      onRefused(getApiErrorMessage(error, t, t(`${K}glpi.readFailed`)));
+      void queryClient.invalidateQueries({ queryKey: GLPI_KEY });
+    } finally {
+      setAsking(false);
+    }
+  };
+  const busy = asking || glpi.last.status === 'running';
+  return (
+    <Button variant="action" disabled={busy} aria-busy={busy || undefined} onClick={() => { void read(); }}>
+      <WorkingLabel working={busy}>{t(`${K}glpi.read`)}</WorkingLabel>
+    </Button>
+  );
+}
+
+/** When GLPI was last read, what it held, and what that reading could not say. */
+export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined }) {
+  const { t } = useTranslation(['it', 'errors']);
+  const locale = useLocale();
+  const { last } = glpi;
+  const source = t(`${K}sources.glpi`);
+  const lines = [
+    read?.last_read_at
+      ? t(`${K}source.line`, { source, date: formatShortDateTime(read.last_read_at, locale), count: read.servers, installations: read.installations })
+      : t(`${K}source.neverRead`, { source }),
+    // Without a server, the empty list says it.
+    !glpi.enabled && read && t(`${K}glpi.off`),
+    last.status === 'running' && t(`${K}glpi.running`),
+    last.status === 'failure' && t(`${K}glpi.failed`, {
+      date: formatShortDateTime(last.finished_at ?? last.started_at ?? '', locale),
+      cause: t(`errors:${last.error_code ?? 'glpi_inventory_failed'}`),
+    }),
+    (last.applied ?? 0) > 0 && t(`${K}glpi.applied`, { count: last.applied ?? 0 }),
+    ...last.notices.map(({ code, count }) => t(`${K}glpi.notices.${code}`, { count: count ?? 0 })),
+  ];
+  return (
+    <Box role="status" sx={{ mt: -1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+      {lines.filter(Boolean).map((line) => <div key={String(line)}>{line}</div>)}
+    </Box>
+  );
+}

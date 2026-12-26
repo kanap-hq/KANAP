@@ -134,7 +134,12 @@ export function serverRow(row: InventoryServer, key: string, words: RowWords, se
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
       </>
     ),
-    reason: <Reason row={row} words={words} settled={settled} />,
+    reason: (
+      <>
+        <Reason row={row} words={words} settled={settled} />
+        {(row.netbox === 'unknown' || row.netbox === 'missing') && <div className="quiet">{t(`${K}netbox.${row.netbox}`)}</div>}
+      </>
+    ),
     actions: settled ? [] : actionsOf(row),
   };
 }

@@ -33,7 +33,9 @@
         "appToken": "App token",
         "enabled": "Enable GLPI ticket import",
         "url": "GLPI URL",
-        "userToken": "User token"
+        "userToken": "User token",
+        "inventory": "Read the software inventory",
+        "inventoryAuto": "Update automatically"
       },
       "messages": {
         "testFailed": "GLPI connection test failed."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "The address you open GLPI with, for example https://glpi.example.com. Its API must be on: in GLPI, Setup > General > API, Enable Rest API.",
         "userToken": "In GLPI, open your preferences (your name at the top right), then Remote access keys, and copy the API token. If it is empty, tick Regenerate and save.",
-        "appToken": "Optional. In GLPI, Setup > General > API, open the API client Kadratis connects through and copy its application token. Leave empty if the client has none."
+        "appToken": "Optional. In GLPI, Setup > General > API, open the API client Kadratis connects through and copy its application token. Leave empty if the client has none.",
+        "inventory": "The servers of GLPI and their software are listed in IT > Inventory import, where you decide what becomes a record. Nothing is written in GLPI.",
+        "inventoryAuto": "Every 6 hours, reads GLPI and updates what you have already decided. What is new waits for you. It starts after the first reading you start yourself."
       }
     },
     "keys": {
@@ -3227,7 +3231,8 @@
       "trial-signup-retention": "Deletes the trial sign-ups left unused for more than 90 days.",
       "trial-workspace-expiry": "Deletes the workspaces whose trial ended more than 30 days ago without a subscription, and erases the discovery call note and date 60 days after the call.",
       "vulnerability-feed": "Reads the vulnerabilities published by the NVD and CVE.org, and matches them with each workspace.",
-      "vulnerability-signals": "Reads which known vulnerabilities are exploited (CISA and the EU), their EPSS score and their EUVD identifier."
+      "vulnerability-signals": "Reads which known vulnerabilities are exploited (CISA and the EU), their EPSS score and their EUVD identifier.",
+      "glpi-inventory-read": "Reads the software inventory of the connected GLPI and updates the servers already decided."
     },
     "actions": {
       "runNow": "Run now",

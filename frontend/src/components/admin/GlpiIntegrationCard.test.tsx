@@ -13,6 +13,12 @@ vi.mock('../../api', () => ({
   default: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 
+const inventory = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
+vi.mock('../../api/client', () => ({ api: inventory }));
+const access = vi.hoisted(() => ({ infrastructure: true }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => access.infrastructure }) }));
+const INVENTORY = { connected: true, enabled: false, auto_sync: false, read_once: false, last: { status: 'never', notices: [] } };
+
 const SETTINGS = {
   chat_enabled: true,
   mcp_enabled: true,
@@ -54,7 +60,31 @@ function renderCard() {
 describe('GlpiIntegrationCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    access.infrastructure = true;
+    inventory.get.mockResolvedValue(INVENTORY);
+    inventory.put.mockImplementation(async (_url: string, body: object) => ({ ...INVENTORY, ...body }));
     mockSettings();
+  });
+
+  it('reads the inventory on request only, the automatic update after it, without touching the connection', async () => {
+    renderCard();
+    const reads = await screen.findByRole('checkbox', { name: 'Read the software inventory' });
+    const auto = screen.getByRole('checkbox', { name: 'Update automatically' });
+    expect(reads).not.toBeChecked();
+    expect(auto).toBeDisabled();
+    fireEvent.click(reads);
+    fireEvent.click(auto);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(inventory.put).toHaveBeenCalledWith('/inventory/glpi', { enabled: true, auto_sync: true }));
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('shows no inventory choice to a person who does not administer the infrastructure', async () => {
+    access.infrastructure = false;
+    renderCard();
+    await screen.findByLabelText('GLPI URL');
+    expect(screen.queryByRole('checkbox', { name: 'Read the software inventory' })).not.toBeInTheDocument();
+    expect(inventory.get).not.toHaveBeenCalled();
   });
 
   it('shows the saved connection: last test, tokens as dots, where to find each value', async () => {

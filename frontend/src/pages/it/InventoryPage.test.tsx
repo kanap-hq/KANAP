@@ -575,6 +575,86 @@ describe('Inventory import', () => {
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
 
+  describe('GLPI beside the files', () => {
+    const last = { status: 'success' as const, trigger: 'manual' as const, started_at: '2026-12-26T10:42:00Z', finished_at: '2026-12-26T10:43:00Z', applied: null, notices: [], error_code: null };
+    const connected = (more: Partial<FakeInventory['glpi']> = {}) => { server.glpi = { connected: true, enabled: true, auto_sync: false, read_once: true, last, ...more }; };
+    const source = (name: string) => within(screen.getByRole('tablist', { name: 'Inventory source' })).getByRole('tab', { name });
+    beforeEach(() => {
+      server = new FakeInventory([GRAFANA(), aSoftware('g1', 'Redis', { sources: ['glpi'], state: 'ready', target: { kind: 'catalog', key: 'redis', name: 'Redis', editor: null } })], [PAR(), aServer('h9', 'SRV-GLPI', { source: 'glpi', netbox: 'unknown' })]);
+      connected();
+    });
+
+    it('has a view of its own, and reads, previews and applies it alone', async () => {
+      show('/it/inventory?source=glpi');
+      const row = within(await rowOf('SRV-GLPI'));
+      expect(row.getByText('Netbox does not know it.')).toBeInTheDocument();
+      expect(names()).toEqual(['SRV-GLPI']);
+      expect(source('GLPI')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText(/^GLPI, read on .*: 1 server, 973 installations$/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Load a file' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (1)' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'What will change' }));
+      await waitFor(() => expect(dialog.getByRole('button', { name: 'Apply' })).toBeEnabled());
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1', source: 'glpi' }]));
+      expect(sent('POST /inventory/preview')).toEqual([{ source: 'glpi' }]);
+      expect(sent('GET /inventory/software').every((params) => params.source === 'glpi')).toBe(true);
+    });
+
+    it('keeps the files on their view', async () => {
+      show();
+      await rowOf('SRV-PAR-01');
+      expect(source('File')).toHaveAttribute('aria-selected', 'true');
+      expect(names()).toEqual(['SRV-PAR-01', 'Grafana']);
+      expect(screen.getByRole('button', { name: 'Load a file' })).toBeInTheDocument();
+      fireEvent.click(source('GLPI'));
+      await rowOf('SRV-GLPI');
+    });
+
+    it('reads GLPI on demand, follows the reading, then shows what it found', async () => {
+      server = new FakeInventory();
+      server.read = false;
+      connected({ read_once: false, last: { ...last, status: 'never', trigger: null, started_at: null, finished_at: null } });
+      show();
+      expect(await screen.findByText(/^Read GLPI: Kadratis recognises/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Read now' }));
+      expect(await screen.findByText('Reading GLPI…')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Read now' })).toBeDisabled();
+      server.servers = [{ ...aServer('h9', 'SRV-GLPI', { source: 'glpi' }), ruled: {} }];
+      server.read = true;
+      connected({ last: { ...last, notices: [{ code: 'partial_account' }, { code: 'hidden_software', count: 4 }] } });
+      await act(async () => { await client.invalidateQueries({ queryKey: ['glpi-inventory'] }); });
+      await rowOf('SRV-GLPI');
+      expect(screen.getByText(/does not see every computer/)).toBeInTheDocument();
+      expect(screen.getByText(/^4 installations are of software/)).toBeInTheDocument();
+    });
+
+    it('says why a reading failed, and a refusal to start another', async () => {
+      connected({ last: { ...last, status: 'failure', error_code: 'glpi_inventory_right_missing' } });
+      server.once.set('POST /inventory/glpi/read', { status: 409, data: { statusCode: 409, code: 'glpi_inventory_running', message: 'x' } });
+      show('/it/inventory?source=glpi');
+      expect(await screen.findByText(/^The last reading, on .*, failed\. The GLPI account cannot read the inventory\./)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Read now' }));
+      expect(await screen.findByText('An inventory is already being read. Wait for it to finish.')).toBeInTheDocument();
+    });
+
+    it('leads to the setting when the inventory of a connected GLPI is not read', async () => {
+      server = new FakeInventory([GRAFANA()], [PAR()]);
+      connected({ enabled: false });
+      show('/it/inventory?source=glpi');
+      expect(await screen.findByText(/^The inventory of GLPI is not read/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open the integration settings' })).toHaveAttribute('href', '/admin/integrations');
+      expect(screen.queryByRole('button', { name: 'Read now' })).not.toBeInTheDocument();
+    });
+
+    it('shows no GLPI view when it is not connected', async () => {
+      server = new FakeInventory([GRAFANA()], [PAR()]);
+      show('/it/inventory?source=glpi');
+      await rowOf('Grafana');
+      expect(screen.queryByRole('tab', { name: 'GLPI' })).not.toBeInTheDocument();
+    });
+  });
+
   it('starts with a file when nothing was ever read', async () => {
     server = new FakeInventory();
     server.read = false;
@@ -595,9 +675,12 @@ describe('Inventory import', () => {
   });
 
   it('says a failed reading and tries again', async () => {
-    server.once.set('GET /inventory/summary', { status: 500, data: {} });
+    const answers = server.handle.bind(server);
+    let down = true;
+    server.handle = (method, path, ...sentWith) => (down && path === '/inventory/summary' ? { status: 500, data: {} } : answers(method, path, ...sentWith));
     show();
     expect(await screen.findByText('The inventory could not be loaded.')).toBeInTheDocument();
+    down = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await rowOf('Grafana');
   });

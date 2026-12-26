@@ -209,7 +209,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
     };
   };
   const remote = (key: string, found: NetboxRecordRow[] | undefined, total: number, label: string, actions: ReviewAction[]): ReviewSection & { items: Item[] } => {
-    const items = (found ?? []).map((record): Item => ({ record, held: false, row: recordRow(record, `record:${record.id}`, { t, notice }, record.asset ? actions : actions.filter((action) => action !== 'retire')) }));
+    const items = (found ?? []).map((record): Item => ({ record, held: false, row: recordRow(record, `record:${record.id}`, { t, notice }, record.asset && !record.seen_by_glpi ? actions : actions.filter((action) => action !== 'retire')) }));
     return { key, items, rows: items.map(({ row }) => row), total, page: pages[key] ?? 1, limit: LIMIT, onPage: (next) => setPage(key, next), label };
   };
   const missingTotal = missingRecords ? missingQuery.data?.total ?? 0 : 0;
