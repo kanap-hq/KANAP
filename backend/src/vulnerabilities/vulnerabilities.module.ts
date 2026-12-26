@@ -1,9 +1,11 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduledTasksModule } from '../admin/scheduled-tasks/scheduled-tasks.module';
 import { AuditModule } from '../audit/audit.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { Tenant } from '../tenants/tenant.entity';
 import { UsersModule } from '../users/users.module';
 import { CveListFeedService } from './cve-list-feed.service';
 import { NvdFeedService } from './nvd-feed.service';
@@ -19,6 +21,8 @@ import { VulnerabilitiesService } from './vulnerabilities.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { VulnerabilityReachService } from './vulnerability-reach.service';
 import { VulnerabilityNotificationsService } from './vulnerability-notifications.service';
+import { VulnerabilitySettingsController } from './vulnerability-settings.controller';
+import { VulnerabilitySettingsService } from './vulnerability-settings.service';
 
 /**
  * Vulnerabilities (lot T6a): the NVD feed into the platform cache, the CVE.org list, the matching
@@ -26,9 +30,9 @@ import { VulnerabilityNotificationsService } from './vulnerability-notifications
  * `VULNERABILITY_FEED_ENABLED`.
  */
 @Module({
-  imports: [AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
-  controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController],
-  providers: [VulnerabilitySignalsService, CveListFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityNotificationsService, VulnerabilityFeedGuard],
+  imports: [TypeOrmModule.forFeature([Tenant]), AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
+  controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, VulnerabilitySettingsController],
+  providers: [VulnerabilitySignalsService, CveListFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
   exports: [VulnerabilitiesService, VulnerabilityMatchService],
 })
 export class VulnerabilitiesModule {}

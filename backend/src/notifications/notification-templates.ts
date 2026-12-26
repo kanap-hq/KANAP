@@ -1040,8 +1040,8 @@ export type VulnerabilityDigestItem = {
 export const VULNERABILITY_DIGEST_MAX_ITEMS = 25;
 
 /**
- * The vulnerabilities newly found on the technologies a user owns for IT (critical or high, or
- * known to be exploited): one email per recipient and per run of the feed, every CVE listed once
+ * The vulnerabilities newly found on the technologies a user owns for IT (from the severity the
+ * workspace set, or known to be exploited): one email per recipient and per run of the feed, every CVE listed once
  * per technology, at most `VULNERABILITY_DIGEST_MAX_ITEMS` lines then "and N more" (the button
  * comes before the list).
  */

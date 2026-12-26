@@ -1085,6 +1085,18 @@
         "lists": "Lists",
         "netbox": "Netbox"
       },
+      "vulnerabilities": {
+        "loadFailed": "The vulnerability settings could not be loaded.",
+        "operatingSystemsHint": "When the vulnerabilities of a server's operating system are counted and sent by email",
+        "operatingSystemsOptions": {
+          "when_known": "When the exact version is known",
+          "always": "Always",
+          "never": "Never"
+        },
+        "mailMinSeverityHint": "The lowest severity sent. A vulnerability known to be exploited is always sent",
+        "mailToConfirm": "Vulnerabilities to confirm",
+        "mailToConfirmHint": "Those the known version of the technology cannot settle"
+      },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",
       "groups": {

@@ -441,11 +441,13 @@ The NVD feed needs the way out to the NVD (`https://services.nvd.nist.gov`) or t
 | `config/features.ts` | `VULNERABILITY_FEED_ENABLED` | Env value when set, else the value set on Administration › Installation › External feeds (`installation_feed_settings`), otherwise `!SINGLE_TENANT`. Rewritten by the installation settings snapshot when it changes, without a restart. `NVD_API_KEY` follows the same order (the stored key is encrypted) |
 | `installation/installation-settings.controller.ts` | `PATCH admin/installation/feeds` | Commits, refreshes the snapshot of the process before answering, then starts the first reading of a feed switched on (`vulnerability-feed` and `vulnerability-signals`, or `technology-catalog`) |
 | `vulnerabilities/vulnerabilities.controller.ts` | `VulnerabilityFeedGuard` on `vulnerabilities` and `technologies/:id/vulnerabilities` | 403 `FEATURE_DISABLED` when off |
+| `vulnerabilities/vulnerability-settings.controller.ts` | `VulnerabilityFeedGuard` on `it-ops/settings/vulnerabilities` | 403 `FEATURE_DISABLED` when off |
 | `vulnerabilities/nvd-feed.service.ts` | `vulnerability-feed` scheduled task (default every 6 hours, minute 20), and the notifications of each run | Registered in both modes. The handler reads the switch first: off, it returns `{ skipped: true, reason }` as a success and records no read attempt, so no request leaves for the NVD and no vulnerability email goes out; Run now answers as for any task |
 | `vulnerabilities/vulnerability-signals.service.ts` | `vulnerability-signals` scheduled task (minute 50 of every sixth hour) | Registered in both modes; skipped as a success while the feed is off. Updates the cached CVE from CISA, the EU KEV, EPSS and the EUVD mapping. One source failing leaves its columns and does not fail the task |
 | `technologies/technologies.service.ts` | `vulnerabilities_to_review`, `vulnerabilities_severe` (GET /technologies, rows that alert) | `null` when off |
 | `config/config.controller.ts` | `vulnerabilityFeed` | `Features.VULNERABILITY_FEED_ENABLED` in `@Get('public')` |
 | `frontend/src/config/FeaturesContext.tsx` | `vulnerabilityFeed` | False until `GET /config/public` says otherwise |
+| `frontend/src/pages/it/ItOperationsSettingsPage.tsx` | `features.vulnerabilityFeed` | Vulnerabilities tab of the IT settings absent when off |
 | `frontend/src/App.tsx` | Route `/it/vulnerabilities` | Not registered when `features.vulnerabilityFeed` is off |
 | `frontend/src/components/Layout.tsx` | `features.vulnerabilityFeed` | IT › Operations › Vulnerabilities navigation entry hidden when off |
 | `frontend/src/pages/it/VulnerabilitiesPage.tsx` | `features.vulnerabilityFeed` | The page (list grid, change of state in bulk, side panel) renders nothing when off |
