@@ -381,7 +381,8 @@ export default function ProtectedRoute() {
         }
         requirement = null;
       } else {
-        requirement = seg ? { resource: itAliases[seg] || seg, level: 'reader' } : null;
+        // The inventory import (`netbox` is its former address) is its administrator's, as its API.
+        requirement = seg ? { resource: itAliases[seg] || seg, level: seg === 'inventory' || seg === 'netbox' ? 'admin' : 'reader' } : null;
       }
     } else if (path.startsWith('/master-data/')) {
       const seg = path.split('/')[2] || null;

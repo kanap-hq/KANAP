@@ -18,10 +18,10 @@ import type { ApplicationRights, NamedApplication } from './inventory-applicatio
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
-import { isVersionName, LET_GO, pendingSql } from './inventory-plan';
+import { filledNumbers, isVersionName, LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
-  boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
+  boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { usableSerial, type ObservedHost } from './server-recognition';
@@ -36,15 +36,17 @@ const HISTORY = 50;
 
 /** A machine that has its record, or gets one on Apply; the others are to decide. */
 const PLACED = `(h.state = 'linked' AND a.id IS NOT NULL OR h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR h.proposal->>'action' = 'link' AND a.id IS NOT NULL))`;
+/** An installation Apply has something to write for: not written yet, or whose exact number it fills on the link of somebody else (`numbersToFill`). */
+const toWriteSql = (i: string, fills: string): string => `(${pendingSql(i)} OR ${i}.id = ANY(${fills}::uuid[]))`;
 /**
  * The software of the machines that count, neither set aside nor missing: how many machines, how many
- * installations are not written, how many machines to decide hold them back, and how many of these Apply would write now: on a machine that has its
+ * installations are not written (`fills`: those Apply would only write the exact number of), how many machines to decide hold them back, and how many of these Apply would write now: on a machine that has its
  * record or gets one, and for an application, with the only deployment of the environment or already there.
  */
-const SEEN = `SELECT i.software_id, count(DISTINCT i.host_id)::int AS servers, count(*) FILTER (WHERE ${pendingSql('i')})::int AS pending,
+const seenSql = (fills: string): string => `SELECT i.software_id, count(DISTINCT i.host_id)::int AS servers, count(*) FILTER (WHERE ${toWriteSql('i', fills)})::int AS pending,
          count(*) FILTER (WHERE i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL)::int AS written,
-         count(DISTINCT i.host_id) FILTER (WHERE ${pendingSql('i')} AND ${PLACED} IS NOT TRUE)::int AS servers_to_decide,
-         count(*) FILTER (WHERE ${pendingSql('i')} AND ${PLACED}
+         count(DISTINCT i.host_id) FILTER (WHERE ${toWriteSql('i', fills)} AND ${PLACED} IS NOT TRUE)::int AS servers_to_decide,
+         count(*) FILTER (WHERE ${toWriteSql('i', fills)} AND ${PLACED}
            AND (p.id IS NULL
              OR EXISTS (SELECT 1 FROM app_asset_assignments aa WHERE aa.tenant_id = i.tenant_id AND aa.asset_id = a.id
                           AND aa.app_instance_id IN (SELECT d.id FROM app_instances d WHERE d.tenant_id = i.tenant_id AND d.application_id = p.application_id))
@@ -92,7 +94,11 @@ const noteOf = (value: unknown): string | null => boundedText(value, INVENTORY_L
 type SoftwareRow = {
   id: string; publisher: string | null; name: string; package_format: string | null; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null;
   decided_at: Date | null; decided_as: 'kad' | 'person' | null; decided_by_name: string | null; decision_note: string | null; for_person: boolean; servers: number; pending: number; written: number; servers_to_decide: number;
+  /** The exact numbers Apply fills on the links of others. */
+  fills: NumbersToFill;
 };
+type NumbersToFill = Array<{ id: string; host_id: string; number: string }>;
+const idsToFill = (fills: ReadonlyMap<string, NumbersToFill>): string[] => Array.from(fills.values()).flatMap((rows) => rows.map(({ id }) => id));
 type ServerRow = {
   id: string; source: string; external_id: string; name: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[]; state: string; reason: string;
   asset_id: string | null; asset_reference: string | null; asset_name: string | null;
@@ -138,8 +144,9 @@ export class InventoryListsService {
     const { manager: mg, tenantId } = opts;
     const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
     type Count = { state: string; reason: string; count: number };
+    const fills = await this.applying.numbersToFill(opts, source);
     const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
-      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source],
+      `WITH seen AS (${seenSql('$3')}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source, idsToFill(fills)],
     );
     const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
     const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null }>>(mg,
@@ -189,12 +196,12 @@ export class InventoryListsService {
     const { page, limit } = pageOf(query);
     const installations = await withoutNestedLoops<Array<{ host_id: string; name: string; asset_id: string | null; asset_reference: string | null; asset_name: string | null; version: string; first_seen_at: Date; missing_since: Date | null; applied: boolean; total: number }>>(mg,
       `SELECT h.id AS host_id, h.external_name AS name, a.id AS asset_id, a.asset_reference, a.name AS asset_name, i.version, i.first_seen_at, i.missing_since,
-              (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL) AND NOT ${pendingSql('i')} AS applied, count(*) OVER ()::int AS total
+              (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL) AND NOT ${toWriteSql('i', '$5')} AS applied, count(*) OVER ()::int AS total
          FROM inventory_installations i
          JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id
          LEFT JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id
         WHERE i.tenant_id = $1 AND i.software_id = $2 ORDER BY lower(h.external_name), h.id, i.version LIMIT $3 OFFSET $4`,
-      [tenantId, id, limit, (page - 1) * limit],
+      [tenantId, id, limit, (page - 1) * limit, row.fills.map((fill) => fill.id)],
     );
     const [shown] = await this.showSoftware([row], opts, rights);
     return {
@@ -250,6 +257,7 @@ export class InventoryListsService {
     const show = decision.action === 'accept' ? await this.presenter(rows.flatMap((row) => row.candidates), mg, tenantId, rights) : null;
     const note = noteOf(body.note);
     const changes: Array<Parameters<typeof writeSoftware>[2][number]> = [];
+    let left_links = 0;
     for (const row of rows) {
       const next = show ? row.candidates.find((candidate) => show(candidate)) ?? null : target;
       if (show && !next) skipped.push({ id: row.id, reason: 'no_candidate' });
@@ -258,9 +266,9 @@ export class InventoryListsService {
     }
     if (changes.length > 0) {
       await writeSoftware(mg, tenantId, changes, { as: 'person', userId });
-      await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id));
+      left_links = await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id), opts);
     }
-    return this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights);
+    return { ...await this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights), left_links };
   }
 
   async undoSoftware(body: { ids?: unknown }, opts: InventoryOpts, rights: ApplicationRights) {
@@ -270,12 +278,19 @@ export class InventoryListsService {
     const rows = await this.software(opts, { ids });
     const decided = rows.filter((row) => row.decided_at).map(({ id }) => id);
     const skipped = ids.filter((id) => !decided.includes(id)).map((id) => ({ id, reason: rows.some((row) => row.id === id) ? 'not_decided' : 'not_found' }));
+    let left_links = 0;
     if (decided.length > 0) {
       await writeSoftware(mg, tenantId, decided.map((id) => ({ id, state: 'to_decide', reason: 'unknown', ...targetColumns(null) })), null);
       await this.reading.recognizeAgain(mg, tenantId, decided);
-      await this.detachSoftware(mg, tenantId, decided);
+      left_links = await this.detachSoftware(mg, tenantId, decided, opts);
+      // Found again by the rules, the software keeps its links: the number a person had let it fill is asked again.
+      const held = await withoutNestedLoops<Array<{ link_id: string }>>(mg,
+        `SELECT DISTINCT i.link_id FROM inventory_installations i WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND i.link_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM inventory_installations o WHERE o.tenant_id = $1 AND o.link_id = i.link_id AND o.missing_since IS NULL AND NOT o.software_id = ANY($2::uuid[]))`, [tenantId, decided],
+      );
+      await this.applying.giveNumbersBack(held.map(({ link_id }) => link_id), opts);
     }
-    return this.softwareChanged(rows, decided, skipped, opts, rights);
+    return { ...await this.softwareChanged(rows, decided, skipped, opts, rights), left_links };
   }
 
   async decideServers(body: { ids?: unknown; decision?: unknown; note?: unknown }, opts: InventoryOpts) {
@@ -519,9 +534,11 @@ export class InventoryListsService {
 
   // ==================== INSIDE ====================
 
-  private software({ manager: mg, tenantId }: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null; waiting?: boolean }): Promise<SoftwareRow[]> {
-    return withoutNestedLoops(mg,
-      `WITH seen AS (${SEEN})
+  private async software(opts: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null; waiting?: boolean }): Promise<SoftwareRow[]> {
+    const { manager: mg, tenantId } = opts;
+    const fills = await this.applying.numbersToFill(opts, filter.source as InventorySource | null | undefined);
+    const rows = await withoutNestedLoops<SoftwareRow[]>(mg,
+      `WITH seen AS (${seenSql('$8')})
        SELECT s.id, s.publisher, s.name, s.package_format, ${SOFTWARE_STATE} AS state, ${SOFTWARE_REASON} AS reason, s.candidates,
               CASE WHEN ${LOST} THEN NULL ELSE s.target END AS target, s.decided_at, s.decided_as, ${PERSON} AS decided_by_name, s.decision_note,
               (s.for_person OR s.decided_as IS NOT DISTINCT FROM 'person' OR ${LOST} IS TRUE OR s.reason IN ('target_deleted', 'refused')) AS for_person,
@@ -531,8 +548,9 @@ export class InventoryListsService {
         WHERE s.tenant_id = $1 AND ($3::text IS NULL OR ${SOFTWARE_STATE} = $3) AND ($4::text IS NULL OR s.name ILIKE $4 OR s.publisher ILIKE $4)
           AND ($5::uuid[] IS NULL OR s.id = ANY($5::uuid[])) AND ($6::text IS NULL OR COALESCE(s.decided_as, 'rule') = $6)
           AND ($7::text IS NULL OR ${SOFTWARE_REASON} = $7)${filter.waiting ? ` AND ${WAITING}` : ''}`,
-      [tenantId, filter.source ?? null, filter.state ?? null, filter.q ? `%${escapeLikePattern(filter.q)}%` : null, filter.ids ?? null, filter.decidedBy ?? null, filter.reason ?? null],
+      [tenantId, filter.source ?? null, filter.state ?? null, filter.q ? `%${escapeLikePattern(filter.q)}%` : null, filter.ids ?? null, filter.decidedBy ?? null, filter.reason ?? null, idsToFill(fills)],
     );
+    return rows.map((row) => ({ ...row, fills: fills.get(row.id) ?? [] }));
   }
 
   private serversSql(): string {
@@ -542,12 +560,14 @@ export class InventoryListsService {
   }
 
   /** How much software each machine has, and how much of it is not written, the set aside one left out. */
-  private async installedOn(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<(id: string) => { software: number; pending: number }> {
+  private async installedOn(rows: readonly ServerRow[], opts: InventoryOpts): Promise<(id: string) => { software: number; pending: number }> {
+    const { manager: mg, tenantId } = opts;
+    const fills = rows.length === 0 ? new Map<string, NumbersToFill>() : await this.applying.numbersToFill(opts);
     const counts = rows.length === 0 ? [] : await withoutNestedLoops<Array<{ host_id: string; software: number; pending: number }>>(mg,
-      `SELECT i.host_id, count(*)::int AS software, count(*) FILTER (WHERE s.state <> 'set_aside' AND ${pendingSql('i')})::int AS pending
+      `SELECT i.host_id, count(*)::int AS software, count(*) FILTER (WHERE s.state <> 'set_aside' AND ${toWriteSql('i', '$3')})::int AS pending
          FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
         WHERE i.tenant_id = $1 AND i.host_id = ANY($2::uuid[]) AND i.missing_since IS NULL GROUP BY i.host_id`,
-      [tenantId, rows.map(({ id }) => id)],
+      [tenantId, rows.map(({ id }) => id), idsToFill(fills)],
     );
     const found = new Map(counts.map((row) => [row.host_id, row]));
     return (id) => found.get(id) ?? { software: 0, pending: 0 };
@@ -590,7 +610,7 @@ export class InventoryListsService {
         id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden ? null : row.decision_note, for_person: row.for_person, target,
         candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
-        pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
+        fills: numbersOf(row.fills), pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
       };
     });
   }
@@ -598,15 +618,27 @@ export class InventoryListsService {
   /** Which texts say no version (`latest`): no digit, and no version of what the software is, or would be, has that name (`versionRead`). */
   private async unreadableVersions(rows: readonly SoftwareRow[], versionsOf: (id: string) => string[], { manager: mg, tenantId }: InventoryOpts): Promise<(id: string, version: string) => boolean> {
     const targets = rows.filter(({ id }) => versionsOf(id).some((version) => !/\d/.test(version))).flatMap((row) => { const target = leadOf(row); return target ? [{ id: row.id, target }] : []; });
-    const technologies = targets.flatMap(({ target }) => (target.kind === 'technology' ? [target.id] : []));
+    const technologies = targets.flatMap(({ id, target }) => (target.kind === 'technology' ? [{ id, technology: target.id }] : []));
     const keys = targets.flatMap(({ target }) => (target.kind === 'catalog' ? [target.key] : []));
     const labels: Array<{ technology_id: string; label: string }> = technologies.length === 0 ? [] : await mg.query(
-      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies],
+      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies.map(({ technology }) => technology)],
     );
     const products = keys.length > 0 ? await this.catalog.effectiveProducts(mg, Array.from(new Set(keys))) : new Map();
     const named = new Map(targets.map(({ id, target }) => [id, target.kind === 'technology' ? labels.filter(({ technology_id }) => technology_id === target.id)
       : target.kind === 'catalog' ? products.get(target.key)?.versions ?? [] : []]));
-    return (id, version) => !/\d/.test(version) && !isVersionName(named.get(id) ?? [], version);
+    // One that names a version counts for nothing on a server whose link has a number (`planGroup`).
+    const ignored: Array<{ key: string }> = technologies.length === 0 ? [] : await mg.query(
+      `SELECT DISTINCT i.software_id || '|' || i.version AS key
+         FROM unnest($2::uuid[], $3::uuid[]) AS w(software_id, technology_id)
+         JOIN inventory_installations i ON i.tenant_id = $1 AND i.software_id = w.software_id AND i.missing_since IS NULL AND i.version <> '' AND i.version !~ '[0-9]'
+         JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.state = 'linked'
+         JOIN asset_technologies at ON at.tenant_id = i.tenant_id AND at.asset_id = h.asset_id AND at.technology_id = w.technology_id AND (i.link_id IS NULL OR i.link_id = at.id)
+         LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
+        WHERE at.installed_version IS NOT NULL OR v.label ~ '[0-9]'`,
+      [tenantId, technologies.map(({ id }) => id), technologies.map(({ technology }) => technology)],
+    );
+    const beside = new Set(ignored.map(({ key }) => key));
+    return (id, version) => !/\d/.test(version) && (beside.has(`${id}|${version}`) || !isVersionName(named.get(id) ?? [], version));
   }
 
   private async showServers(rows: readonly ServerRow[], opts: InventoryOpts, updates: ReadonlyMap<string, ServerUpdate> | null = null) {
@@ -801,19 +833,25 @@ export class InventoryListsService {
     return !asset ? 'asset_not_found' : asset.is_cluster ? 'asset_is_cluster' : asset.taken ? 'record_taken' : null;
   }
 
-  /** Lets go of what was written for the software when it now becomes something else. The links stay, and are signalled. */
-  private async detachSoftware(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<void> {
-    await withoutNestedLoops(mg,
-      `UPDATE inventory_installations i SET ${LET_GO}
-         FROM inventory_software s
-        WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND s.tenant_id = i.tenant_id AND s.id = i.software_id
-          AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
-          AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
-          AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
-          AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
-                           WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)`,
-      [tenantId, ids],
+  /** Lets go of what was written for the software when it now becomes something else. The links stay, and are signalled (`link_left`): says how many the inventory follows no more. An exact number filled for it on the link of somebody else is emptied again. */
+  private async detachSoftware(mg: EntityManager, tenantId: string, ids: readonly string[], opts: InventoryOpts = { manager: mg, tenantId }): Promise<number> {
+    const [{ left, others }] = await withoutNestedLoops<Array<{ left: number; others: string[] }>>(mg,
+      `WITH held AS MATERIALIZED (
+         SELECT i.id, i.link_id FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
+          WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[])
+            AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
+            AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
+            AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
+            AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
+                             WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)),
+       gone AS (UPDATE inventory_installations i SET ${LET_GO} FROM held WHERE i.tenant_id = $1 AND i.id = held.id)
+       SELECT count(*) FILTER (WHERE at.source = $3)::int AS left, COALESCE(array_agg(at.id::text) FILTER (WHERE at.source <> $3), '{}') AS others FROM asset_technologies at
+        WHERE at.tenant_id = $1 AND at.id IN (SELECT link_id FROM held)
+          AND NOT EXISTS (SELECT 1 FROM inventory_installations o WHERE o.tenant_id = $1 AND o.link_id = at.id AND o.missing_since IS NULL AND o.id NOT IN (SELECT id FROM held))`,
+      [tenantId, ids, INVENTORY_LINK_SOURCE],
     );
+    await this.applying.giveNumbersBack(others, opts);
+    return left;
   }
 
   private async softwareChanged(before: readonly SoftwareRow[], ids: readonly string[], skipped: Array<{ id: string; reason: string }>, opts: InventoryOpts, rights: ApplicationRights) {
@@ -838,6 +876,9 @@ export class InventoryListsService {
       [tenantId, ids, INVENTORY_LINK_SOURCE],
     );
     if (ids.length > 0) {
+      for (const source of INVENTORY_SOURCES) {
+        await this.applying.giveNumbersBack(moved.filter(({ row }) => row.source === source).flatMap(({ row }) => Array.from(filledNumbers(row.proposal.filled ?? []).keys())), opts, source);
+      }
       await mg.query(
         `UPDATE asset_external_links h SET state = CASE WHEN w.proposal->>'action' = 'set_aside' THEN 'ignored' ELSE 'ambiguous' END, asset_id = NULL, proposal = w.proposal,
                 candidate_asset_ids = CASE WHEN w.candidates IS NULL THEN h.candidate_asset_ids ELSE ARRAY(SELECT jsonb_array_elements_text(w.candidates)::uuid) END, updated_at = now()
@@ -883,6 +924,14 @@ export class InventoryListsService {
     };
     return rows.map((row) => ({ at: row.at, by: row.by, before: said(row.before), after: said(row.after) }));
   }
+}
+
+/** The exact numbers Apply fills for a software, each with its servers: the first ones, and how many. */
+function numbersOf(fills: NumbersToFill): { items: Array<{ number: string; servers: number }>; total: number } {
+  const servers = new Map<string, Set<string>>();
+  for (const { number, host_id } of fills) servers.set(number, (servers.get(number) ?? new Set()).add(host_id));
+  const items = Array.from(servers, ([number, { size }]) => ({ number, servers: size })).sort((a, b) => b.servers - a.servers || (a.number < b.number ? -1 : 1));
+  return { items: items.slice(0, VERSIONS_SHOWN), total: items.length };
 }
 
 /** The product a row is counted for: what it becomes, or its first candidate that is no application. */

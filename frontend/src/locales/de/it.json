@@ -1045,7 +1045,9 @@
         "existingServer": "Vorhandener Server",
         "systemChange": "{{from}} wird zu {{to}}",
         "systemNew": "Betriebssystem: {{to}}",
-        "completes": "Zu ergänzen: {{fields}}"
+        "completes": "Zu ergänzen: {{fields}}",
+        "number": "Genaue Nummer einzutragen: {{numbers}}",
+        "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1276,9 +1278,10 @@
         "empty": "Keine Abweichung dieser Art.",
         "kinds": {
           "version_differs": "Andere Version",
-          "number_missing": "Genaue Version fehlt in Kadratis",
+          "numbers_differ": "Mehrere genaue Nummern gelesen",
           "operating_system_differs": "Anderes Betriebssystem",
           "software_missing": "Nicht mehr gelesen",
+          "link_left": "Wird nicht mehr aktualisiert",
           "link_removed": "Verknüpfung von einer Person gelöscht",
           "operating_system_removed": "Betriebssystem von einer Person gelöscht",
           "server_missing": "Server nicht mehr gelesen",

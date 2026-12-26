@@ -53,9 +53,11 @@ You can load the export of another tool as it is. Only its column of server name
 
 ### Versions without a number
 
-A tool sometimes writes `latest`, `installed` or `unknown` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**. The version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+A tool sometimes writes a word such as `latest` or `installed` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**: "latest: not a version number, ignored". `n/a`, `unknown`, `none` and the like count as an empty cell, and the row shows no version.
 
-When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name.
+In both cases, the version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+
+When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name. A server whose record already has a version number keeps that number.
 
 ### The file lists every server
 
@@ -91,12 +93,15 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 **Differences** appears when the inventory and your records disagree. **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
 
+An exact number left empty on the record is under **Ready**: see [Exact numbers](#exact-numbers).
+
 | Difference | What it means |
 |------------|---------------|
-| **Another version** | A link entered by a person, or by another source, names another version. |
-| **Exact version missing in Kadratis** | A link entered by a person, or by another source, has the right version without its exact number. The row gives the number read: enter it on the server to compare the vulnerabilities precisely. |
-| **Another operating system** | The record of the server names another operating system. |
-| **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
+| **Another version** | A link entered by a person, or by another source, names another version, or has another exact number. |
+| **Several exact numbers read** | A link has the right version without its exact number, and the inventory reads several for it on the same server. The row gives them, and none is written: enter the right one on the server. |
+| **Another operating system** | The record of the server names another operating system, or a person entered another exact number for it. |
+| **No longer read** | The inventory had written this link, and no longer sees the software, or that version of it, on the server. The date says since when the software is gone. |
+| **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. Remove it from the server if it is wrong. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
 | **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
@@ -116,6 +121,8 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | **Take back** | | Cancels a decision under **Ready** or **Set aside**. The row goes back to what Kadratis had found. On a row Kadratis set aside itself, you choose what it is. |
 
 The up and down arrows move from row to row. Tick several rows to accept them, set them aside or link them to one technology together.
+
+Taking back, setting aside or changing a row already applied removes no link from your records. The links it had written stay as they are, the message says how many, and they show under **Differences** as **No longer updated**. Choose the same technology again, and the next **Apply** updates them as before. Only an exact number an import had filled on a link entered by a person is emptied again.
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
@@ -161,13 +168,25 @@ What an inventory brings for the first time sends no email. A vulnerability publ
 
 ## Apply
 
-1. Click **Apply**. The **What will change** window lists the servers, technologies, versions and links to write, with their names. Nothing is written yet.
+1. Click **Apply**. The **What will change** window lists the servers, technologies, versions, links and operating systems to write, with their names. Each line shows the first names, up to a hundred on request, and the total. Nothing is written yet.
 2. Click **Apply** in the window to write them.
 3. The **Import report** says what was written.
 
 If the inventory changed while you were reading, nothing is written: the window shows the new list and you confirm again.
 
 What still waits for a decision is left for the next time. You can apply as often as you like.
+
+### Exact numbers
+
+When a person left an exact number empty, an import fills it once you press **Apply**, and keeps it up to date at the next imports. It never overwrites a number a person entered.
+
+For example, you entered Grafana 13.2 on a server, without its exact number, and the inventory reads 13.2.9. The row is under **Ready** and says "Exact number to fill: 13.2.9". For an operating system, it is in **Servers to update**. You can set it aside like any other row.
+
+- **Apply** writes the number and nothing else. The version, the note and the author of the link stay, and the history of the server says which import filled the number.
+- The next imports keep the number up to date, through **Ready** and **Apply**. They never remove the link, and never change its version.
+- As soon as you change or empty the number, it is yours. An import no longer writes it, and another number read shows under **Differences**.
+- When you take back the software or the server, a number filled by an import is emptied again. One you entered stays.
+- The automatic update of GLPI waits for your first **Apply** on a link you entered. After that, it keeps the number up to date by itself.
 
 ### Refused rows
 
@@ -184,7 +203,7 @@ Load a new file, or read GLPI again, whenever you want fresh versions. Only what
 - **Updated operating system**: the server shows under **Ready**, in **Servers to update**, and **Apply** writes the new version.
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
 - **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
-- **Links entered by a person**: an import never changes them. If the version differs, it shows under **Differences**.
+- **Links entered by a person**: an import only fills their [exact number](#exact-numbers) when it is empty, once you apply it. If the version differs, it shows under **Differences**.
 - **Technologies you removed from a server**: they do not come back on that server.
 - **What you set aside**: it stays aside.
 
@@ -221,7 +240,7 @@ Each one gives what it knows best:
 | Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
 | Operating system and its version | GLPI | GLPI |
 | Software | GLPI | GLPI |
-| What a person entered | Kept | Kept |
+| What a person entered | Kept (GLPI fills an empty exact number, on **Apply**) | Kept (GLPI fills an empty exact number, on **Apply**) |
 
 - A server Netbox does not have shows **Netbox does not know it.**
 - When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.

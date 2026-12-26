@@ -1,3 +1,4 @@
+// @database-spec
 import * as assert from 'node:assert/strict';
 import { glpiWorld, readGlpi, runGlpiSpec, type GlpiWorld } from './glpi.fixtures';
 import { asset, names, rowsOf, serverNamed, softwareNamed } from './inventory.fixtures';
@@ -227,6 +228,21 @@ async function staysInItsTenant(world: GlpiWorld) {
   } finally { await other.runner.release(); }
 }
 
+/** The reading ends between the two looks of the status: its state, then its lock. It was not cut. */
+async function endsWhileAsked(world: GlpiWorld) {
+  room(world);
+  const { h: { controller }, ctx, mg, tenantId } = world;
+  await readGlpi(world);
+  const state = (status: string) => mg.query(`UPDATE ai_adapter_configs SET metadata_json = jsonb_set(metadata_json, '{sync_state,status}', to_jsonb($2::text)) WHERE tenant_id = $1 AND provider_kind = 'inventory' AND provider_key = 'glpi'`, [tenantId, status]);
+  await state('running');
+  const manager = Object.create(ctx.manager as object, { query: { value: async (sql: string, params?: unknown[]) => {
+    if (sql.includes('pg_locks')) await state('success');
+    return ctx.manager!.query(sql, params);
+  } } });
+  const { last } = await controller.glpiStatus({ ...ctx, manager });
+  assert.deepEqual([last.status, last.error_code], ['success', null]);
+}
+
 async function writesNoMail(world: GlpiWorld) {
   room(world);
   await readGlpi(world);
@@ -237,5 +253,5 @@ async function writesNoMail(world: GlpiWorld) {
 }
 
 void runGlpiSpec('inventory-glpi', [
-  readsWholeTables, namesWhatTheAgentMarks, secondReadingWritesNothing, pagesMoveWhileRead, cutReadingWritesNothing, saysWhyItFailed, whatIsNotSeenIsNotGone, anotherMachineUnderTheNumber, offUntilAsked, oneRunAtATime, staysInItsTenant, writesNoMail,
+  readsWholeTables, namesWhatTheAgentMarks, secondReadingWritesNothing, pagesMoveWhileRead, cutReadingWritesNothing, saysWhyItFailed, whatIsNotSeenIsNotGone, anotherMachineUnderTheNumber, offUntilAsked, oneRunAtATime, endsWhileAsked, staysInItsTenant, writesNoMail,
 ]);

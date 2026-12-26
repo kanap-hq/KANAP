@@ -53,9 +53,11 @@ Sie können den Export eines anderen Werkzeugs unverändert laden. Nur seine Spa
 
 ### Versionen ohne Nummer
 
-Ein Werkzeug schreibt manchmal `latest`, `installed` oder `unknown` statt einer Nummer. Kadratis legt dafür keine Version an, und die Zeile sagt es vor dem **Anwenden**. Die Version und die genaue Nummer, die schon im Datensatz stehen, bleiben erhalten. Ein Server, der die Software noch nicht hatte, erhält sie mit unbekannter Version.
+Ein Werkzeug schreibt manchmal ein Wort wie `latest` oder `installed` statt einer Nummer. Kadratis legt dafür keine Version an, und die Zeile sagt es vor dem **Anwenden**: „latest: keine Versionsnummer, ignoriert“. `n/a`, `unknown`, `none` und Ähnliches zählen als leere Zelle, und die Zeile zeigt keine Version.
 
-Wenn eine Version Ihrer Technologie einen Namen ohne Ziffer hat, etwa `XP`, wird sie an diesem Namen erkannt.
+In beiden Fällen bleiben die Version und die genaue Nummer, die schon im Datensatz stehen, erhalten. Ein Server, der die Software noch nicht hatte, erhält sie mit unbekannter Version.
+
+Wenn eine Version Ihrer Technologie einen Namen ohne Ziffer hat, etwa `XP`, wird sie an diesem Namen erkannt. Ein Server, dessen Datensatz bereits eine Versionsnummer hat, behält diese Nummer.
 
 ### Die Datei enthält alle Server
 
@@ -91,12 +93,15 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 
 **Abweichungen** erscheint, wenn das Inventar und Ihre Datensätze nicht übereinstimmen. **Anwenden** ändert daran nichts. Öffnen Sie den Server oder die Technologie aus der Zeile und berichtigen Sie den Datensatz, wenn das Inventar recht hat.
 
+Eine im Datensatz leer gelassene genaue Nummer steht unter **Bereit**: siehe [Genaue Nummern](#genaue-nummern).
+
 | Abweichung | Was es bedeutet |
 |------------|---------------|
-| **Andere Version** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung nennt eine andere Version. |
-| **Genaue Version fehlt in Kadratis** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung hat die richtige Version ohne ihre genaue Nummer. Die Zeile nennt die gelesene Nummer: Tragen Sie sie am Server ein, um die Schwachstellen genau zu vergleichen. |
-| **Anderes Betriebssystem** | Der Datensatz des Servers nennt ein anderes Betriebssystem. |
-| **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software nicht mehr auf dem Server. Das Datum zeigt, seit wann. |
+| **Andere Version** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung nennt eine andere Version oder eine andere genaue Nummer. |
+| **Mehrere genaue Nummern gelesen** | Eine Verknüpfung hat die richtige Version ohne ihre genaue Nummer, und das Inventar liest auf demselben Server mehrere dafür. Die Zeile nennt sie, und keine wird geschrieben: Tragen Sie die richtige am Server ein. |
+| **Anderes Betriebssystem** | Der Datensatz des Servers nennt ein anderes Betriebssystem, oder eine Person hat dafür eine andere genaue Nummer eingetragen. |
+| **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software oder diese Version davon nicht mehr auf dem Server. Das Datum zeigt, seit wann die Software fehlt. |
+| **Wird nicht mehr aktualisiert** | Das Inventar hatte diese Verknüpfung geschrieben, dann hat jemand die Entscheidung zur Software oder zum Server aufgehoben, sie aussortiert oder etwas anderes gewählt. Die Verknüpfung bleibt unverändert im Datensatz, und Importe ändern sie nicht mehr. Entfernen Sie sie vom Server, wenn sie falsch ist. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
 | **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
 | **Server nicht mehr gelesen** | GLPI oder eine Datei, die alle Server enthält, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn noch führt. |
@@ -116,6 +121,8 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 | **Aufheben** | | Hebt eine Entscheidung unter **Bereit** oder **Aussortiert** auf. Die Zeile kehrt zu dem zurück, was Kadratis gefunden hatte. Bei einer Zeile, die Kadratis selbst aussortiert hat, wählen Sie, worum es sich handelt. |
 
 Mit den Pfeiltasten nach oben und unten gehen Sie von Zeile zu Zeile. Wählen Sie mehrere Zeilen aus, um sie zusammen anzunehmen, auszusortieren oder mit einer Technologie zu verknüpfen.
+
+Wenn Sie eine bereits angewendete Zeile aufheben, aussortieren oder ändern, wird keine Verknüpfung aus Ihren Datensätzen entfernt. Die Verknüpfungen, die sie geschrieben hatte, bleiben unverändert, die Meldung nennt ihre Anzahl, und sie erscheinen unter **Abweichungen** als **Wird nicht mehr aktualisiert**. Wählen Sie dieselbe Technologie erneut, und das nächste **Anwenden** aktualisiert sie wie zuvor. Nur eine genaue Nummer, die ein Import in einer von einer Person erfassten Verknüpfung eingetragen hatte, wird wieder geleert.
 
 Ihre Entscheidungen werden sofort gespeichert. Sie können die Seite verlassen und später zurückkommen. **Rückgängig** funktioniert, bis Sie anwenden, eine Datei laden oder die Seite verlassen. Danach verwenden Sie **Aufheben**.
 
@@ -142,13 +149,25 @@ Was ein Inventar zum ersten Mal bringt, löst keine E-Mail aus. Eine später ver
 
 ## Anwenden
 
-1. Klicken Sie auf **Anwenden**. Das Fenster **Was sich ändert** listet die Server, Technologien, Versionen und Verknüpfungen auf, die geschrieben werden, mit ihren Namen. Noch ist nichts geschrieben.
+1. Klicken Sie auf **Anwenden**. Das Fenster **Was sich ändert** listet die Server, Technologien, Versionen, Verknüpfungen und Betriebssysteme auf, die geschrieben werden, mit ihren Namen. Jede Zeile zeigt die ersten Namen, auf Wunsch bis zu hundert, und die Gesamtzahl. Noch ist nichts geschrieben.
 2. Klicken Sie im Fenster auf **Anwenden**, um sie zu schreiben.
 3. Der **Importbericht** zeigt, was geschrieben wurde.
 
 Wenn sich das Inventar während des Lesens geändert hat, wird nichts geschrieben: Das Fenster zeigt die neue Liste, und Sie bestätigen erneut.
 
 Was noch auf eine Entscheidung wartet, bleibt für das nächste Mal. Sie können so oft anwenden, wie Sie möchten.
+
+### Genaue Nummern
+
+Wenn eine Person eine genaue Nummer leer gelassen hat, trägt ein Import sie ein, sobald Sie auf **Anwenden** klicken, und hält sie bei den nächsten Importen aktuell. Er überschreibt nie eine Nummer, die eine Person eingetragen hat.
+
+Ein Beispiel: Sie haben Grafana 13.2 auf einem Server erfasst, ohne die genaue Nummer, und das Inventar liest 13.2.9. Die Zeile steht unter **Bereit** und zeigt „Genaue Nummer einzutragen: 13.2.9“. Bei einem Betriebssystem steht sie in **Zu aktualisierende Server**. Sie können sie wie jede andere Zeile aussortieren.
+
+- **Anwenden** schreibt nur die Nummer. Die Version, die Notiz und der Autor der Verknüpfung bleiben, und die Historie des Servers sagt, welcher Import die Nummer eingetragen hat.
+- Die nächsten Importe halten die Nummer aktuell, über **Bereit** und **Anwenden**. Sie entfernen nie die Verknüpfung und ändern nie ihre Version.
+- Sobald Sie die Nummer ändern oder leeren, gehört sie Ihnen. Ein Import schreibt sie nicht mehr, und eine andere gelesene Nummer erscheint unter **Abweichungen**.
+- Wenn Sie die Entscheidung zur Software oder zum Server aufheben, wird eine von einem Import eingetragene Nummer wieder geleert. Eine von Ihnen eingetragene bleibt.
+- Die automatische Aktualisierung aus GLPI wartet bei einer von Ihnen erfassten Verknüpfung auf Ihr erstes **Anwenden**. Danach hält sie die Nummer von selbst aktuell.
 
 ### Abgelehnte Zeilen
 
@@ -165,7 +184,7 @@ Laden Sie eine neue Datei oder lesen Sie GLPI erneut, wann immer Sie aktuelle Ve
 - **Aktualisiertes Betriebssystem**: Der Server erscheint unter **Bereit**, in **Zu aktualisierende Server**, und **Anwenden** schreibt die neue Version.
 - **Aktualisierte Software**: Sie wechselt zu **Bereit**, und **Anwenden** schreibt die neue Version auf den Server.
 - **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. Sie entscheiden, ob Sie sie entfernen.
-- **Von einer Person erfasste Verknüpfungen**: Ein Import ändert sie nie. Weicht die Version ab, erscheint sie unter **Abweichungen**.
+- **Von einer Person erfasste Verknüpfungen**: Ein Import trägt nur ihre [genaue Nummer](#genaue-nummern) ein, wenn sie leer ist und sobald Sie es anwenden. Weicht die Version ab, erscheint sie unter **Abweichungen**.
 - **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück.
 - **Was Sie aussortiert haben**: Es bleibt aussortiert.
 
@@ -202,7 +221,7 @@ Jedes liefert, was es am besten kennt:
 | Name, Typ, Standort, Rack, Seriennummer, IP-Adresse | Netbox | GLPI füllt, was leer ist (Hostname, Seriennummer, IP-Adresse, Rack) |
 | Betriebssystem und seine Version | GLPI | GLPI |
 | Software | GLPI | GLPI |
-| Was eine Person eingegeben hat | Bleibt erhalten | Bleibt erhalten |
+| Was eine Person eingegeben hat | Bleibt erhalten (GLPI trägt eine leere genaue Nummer ein, beim **Anwenden**) | Bleibt erhalten (GLPI trägt eine leere genaue Nummer ein, beim **Anwenden**) |
 
 - Bei einem Server, den Netbox nicht hat, steht **Netbox kennt ihn nicht.**
 - Wenn ein Server aus einem der beiden verschwindet, wird er gemeldet. Sie können ihn stilllegen, sobald auch das andere ihn nicht mehr sieht.

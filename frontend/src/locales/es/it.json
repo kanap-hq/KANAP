@@ -1045,7 +1045,9 @@
         "existingServer": "Servidor existente",
         "systemChange": "{{from}} pasa a {{to}}",
         "systemNew": "Sistema operativo: {{to}}",
-        "completes": "Por completar: {{fields}}"
+        "completes": "Por completar: {{fields}}",
+        "number": "Número exacto por completar: {{numbers}}",
+        "systemNumber": "{{from}}, número exacto por completar: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1276,9 +1278,10 @@
         "empty": "Ninguna diferencia de este tipo.",
         "kinds": {
           "version_differs": "Otra versión",
-          "number_missing": "Falta la versión exacta en Kadratis",
+          "numbers_differ": "Varios números exactos leídos",
           "operating_system_differs": "Otro sistema operativo",
           "software_missing": "Ya no se lee",
+          "link_left": "Ya no se actualiza",
           "link_removed": "Vínculo eliminado por una persona",
           "operating_system_removed": "Sistema eliminado por una persona",
           "server_missing": "Servidor que ya no se lee",

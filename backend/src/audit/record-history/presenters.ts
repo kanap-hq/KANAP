@@ -12,6 +12,7 @@ import { taskRelatedFamily } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds, setStates } from './values';
+import { numberFromInventory } from '../../common/link-provenance';
 import { LEVEL_RANK, normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
 
 /**
@@ -88,6 +89,8 @@ export type RecordHistoryChange = {
   member?: unknown;
   /** What an `installed_version` change is the exact number of: the technology, the asset or the application of the link. */
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
+  /** The inventory that filled it on the link of somebody else (`file`, `glpi`). */
+  filled_by?: string;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -1096,7 +1099,8 @@ function installedVersionChanges(row: AuditRow, on: RecordHistoryChange['on']): 
   const before = isPlainObject(row.before_json) ? row.before_json.installed_version ?? null : null;
   const after = isPlainObject(row.after_json) ? row.after_json.installed_version ?? null : null;
   if (before === after) return [];
-  return [{ field: 'installed_version', ...(isPlainObject(row.before_json) ? { before } : {}), after, on }];
+  const link = isPlainObject(row.after_json) ? { source: String(row.after_json.source ?? ''), source_ref: row.after_json.source_ref == null ? null : String(row.after_json.source_ref) } : null;
+  return [{ field: 'installed_version', ...(isPlainObject(row.before_json) ? { before } : {}), after, on, ...(link?.source && after !== null && numberFromInventory(link) ? { filled_by: link.source_ref! } : {}) }];
 }
 
 /** The technology an `asset_technologies` row installs on this asset, from `record_id`. */

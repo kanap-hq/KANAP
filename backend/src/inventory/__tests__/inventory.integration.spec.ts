@@ -5,6 +5,7 @@ import {
   software, softwareNamed, technology, withoutCveList,
   type Harness, type World,
 } from './inventory.fixtures';
+import { inventoryDisagreements } from '../server-disagreements';
 
 // The software inventory from its reading to its links (lot V6a of 26.12.5): nothing reaches the
 // records before Apply, a person is asked in doubt, and what a person typed is never changed.
@@ -131,6 +132,7 @@ async function testNextPasses(world: World) {
   assert.deepEqual(await difference(world), [['software_missing', 'brest-app', 'Microsoft Edge']]);
   const report = await apply(world);
   assert.deepEqual([report.links.updated, report.links.created, report.differences], [2, 0, 1]);
+  assert.deepEqual(report.links.items.map(({ action, technology: of, version, server }) => [action, of, version, server]).sort(), [['update', 'Microsoft Edge', '140.0.3485.66', 'brest-app'], ['update', 'Thunderbird', '141.0', 'brest-app']], 'by name');
   assert.deepEqual(await edges(), [['138.0', '138.0.3351.55'], ['140.0', '140.0.3485.66']]);
   const followed = (await linksOf(world, srv)).filter((row) => row.technology === 'Thunderbird');
   assert.deepEqual(followed.map((row) => [row.version, row.number]), [['141.0', '141.0']]);
@@ -273,28 +275,6 @@ async function testUnreadableVersions(world: World) {
   assert.deepEqual([await linksOf(old), await linksOf(fresh)], [before, [{ name: 'Grafana', label: 'Rolling', number: null }, { name: 'Ubuntu', label: 'Rolling', number: null }]]);
 }
 
-/** A link of a person on the version read, without its number: the number is said, and not written. */
-async function testMissingNumber(world: World) {
-  const srv = await asset(world, 'guerande-1');
-  const mariadb = await technology(world, 'MariaDB', 'MariaDB Foundation', ['10.11']);
-  const debian = await technology(world, 'Debian', 'Debian', ['12']);
-  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [debian.id]);
-  for (const { id: technologyId, versions, system } of [{ ...mariadb, system: false }, { ...debian, system: true }]) {
-    await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, is_operating_system, source) VALUES ($1, $2, $3, $4, $5, 'manual')`, [world.tenantId, srv, technologyId, versions[0], system]);
-  }
-  const mark = async () => JSON.stringify(await world.mg.query(`SELECT ctid, * FROM asset_technologies WHERE tenant_id = $1 ORDER BY id`, [world.tenantId]));
-  const before = await mark();
-  await read(world, [host('guerande-1', [software('MariaDB Foundation', 'MariaDB', '10.11.13')], {}, { name: 'Debian GNU/Linux 12 (bookworm)', version: '12.5' })]);
-  const said = async () => (await world.h.controller.differences({ kind: 'number_missing' }, world.ctx)).items.map(({ technology: of, recorded, read: found }) => [of?.name ?? null, recorded, found]);
-  const wanted = [['MariaDB', { version: '10.11', installed_version: null, source: 'manual' }, { version: '10.11.13' }], [null, { version: 'Debian 12', installed_version: null, source: 'manual' }, { version: '12.5' }]];
-  assert.deepEqual(await said(), wanted);
-  assert.equal((await world.h.controller.preview({}, world.ctx)).differences, 2);
-  await apply(world);
-  assert.deepEqual([await mark(), await said()], [before, wanted], 'nothing is written, and it is still said');
-  await world.mg.query(`UPDATE asset_technologies SET installed_version = CASE WHEN is_operating_system THEN '12.5' ELSE '10.11.13' END WHERE tenant_id = $1`, [world.tenantId]);
-  assert.deepEqual(await difference(world), []);
-}
-
 /** `Ubuntu 22.04`, typed by hand, beside the `22.04 LTS` of the catalog: one system, whoever says which. */
 async function testOneSystemTwoLabels(world: World) {
   const ubuntu = await technology(world, 'Ubuntu', 'Canonical', ['22.04', '22.04 LTS', '24.04 LTS']);
@@ -391,7 +371,7 @@ async function testDecisions(world: World) {
   assert.equal((await softwareNamed(world, 'Alpha Tool')).state, 'ready');
   await apply(world);
   assert.deepEqual((await linksOf(world, srv)).map((row) => row.technology), ['Alpha', 'Alpha Pro']);
-  assert.deepEqual(await difference(world), [['software_missing', 'rennes-app', 'Alpha']]);
+  assert.deepEqual(await difference(world), [['link_left', 'rennes-app', 'Alpha']]);
 
   // The technology deleted: a question again, before any reading.
   await world.mg.query(`DELETE FROM asset_technologies WHERE tenant_id = $1`, [world.tenantId]);
@@ -774,11 +754,89 @@ async function testSystemAlone(world: World) {
   }
 }
 
+/** A software already applied, taken back, set aside or made something else: its links stay, and are not said to be read no more. */
+async function testDecisionAfterApply(world: World) {
+  const { controller } = world.h;
+  const servers = ['plouay-1', 'plouay-2'];
+  for (const name of servers) await asset(world, name);
+  const list = (more: Array<[string, string]> = [['Alpha Tool', '1.0.3'], ['Beta Tool', '2.0.1']]) => servers.map((name) => host(name, more.map(([tool, version]) => software('Contoso', tool, version))));
+  const target = { action: 'link', target: { kind: 'new', name: 'Alpha', editor: 'Contoso' } };
+  await read(world, list());
+  await decide(world, 'Alpha Tool', target);
+  await decide(world, 'Beta Tool', target);
+  await apply(world);
+  const links = () => world.mg.query(`SELECT ctid, * FROM asset_technologies WHERE tenant_id = $1 ORDER BY id`, [world.tenantId]);
+  const written = await links();
+  assert.equal(written.length, 4);
+  const said = async () => (await controller.differences({}, world.ctx)).items.map((row: any) => [row.kind, row.server.name, row.recorded.installed_version, !!row.since]);
+  const kept = servers.map((name) => ['link_left', name, '1.0.3', false]);
+  const { id: alpha } = await softwareNamed(world, 'Alpha Tool');
+
+  // Taken back: a question again. Another software of the same technology stays on the server, with another version.
+  assert.equal((await controller.undoSoftware({ ids: [alpha] }, world.ctx) as any).left_links, 2);
+  assert.deepEqual(await said(), kept);
+  assert.equal((await controller.preview({}, world.ctx)).differences, 2);
+  await read(world, list());
+  assert.deepEqual([await said(), await links()], [kept, written], 'another reading of the same says the same, and no link moved');
+  // Decided the same again: the next Apply follows them, there is nothing to look at.
+  await decide(world, 'Alpha Tool', target);
+  assert.deepEqual(await said(), []);
+  await apply(world);
+  assert.deepEqual([await said(), (await links()).map(({ id: link }: { id: string }) => link)], [[], written.map(({ id: link }: { id: string }) => link)]);
+
+  // Set aside, then something else, applied.
+  assert.equal((await controller.decideSoftware({ ids: [alpha], decision: { action: 'set_aside' } }, world.ctx) as any).left_links, 2);
+  assert.deepEqual(await said(), kept);
+  await decide(world, 'Alpha Tool', { action: 'link', target: { kind: 'new', name: 'Alpha Pro', editor: 'Contoso' } });
+  await apply(world);
+  assert.deepEqual([await said(), (await links()).length], [kept, 6]);
+
+  // What the reading holds no more is said so, with its date.
+  await read(world, list([['Alpha Tool', '1.0.3']]));
+  assert.deepEqual((await said()).filter(([, , number]) => number === '2.0.1'), servers.map((name) => ['software_missing', name, '2.0.1', true]));
+}
+
+/** `latest`, stored as a version by hand or by an import: never in the place of a number, for a software as for an operating system. */
+async function testStoredWord(world: World) {
+  const [old, fresh] = [await asset(world, 'morgat-1'), await asset(world, 'morgat-2')];
+  await published(world.mg, 'Grafana Labs', 'Grafana');
+  const ubuntu = await technology(world, 'Ubuntu', 'Canonical', ['22.04', 'latest']);
+  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [ubuntu.id]);
+  const list = (version: string, system: string, more: string[] = []) => [
+    host('morgat-1', [software('Grafana Labs', 'Grafana', version)], {}, { name: 'Ubuntu', version: system }), ...more.map((text) => host('morgat-2', [software('Grafana Labs', 'Grafana', text)], {}, { name: 'Ubuntu', version: text })),
+  ];
+  for (const source of ['file', 'glpi'] as const) {
+    await read(world, list('13.2.1', '22.04.5'), true, source);
+    await apply(world);
+    const [{ id: grafana }] = await world.mg.query(`SELECT id FROM technologies WHERE tenant_id = $1 AND name = 'Grafana'`, [world.tenantId]);
+    await world.mg.query(`INSERT INTO technology_versions (tenant_id, technology_id, label) SELECT $1, $2, 'latest' WHERE NOT EXISTS (SELECT 1 FROM technology_versions WHERE technology_id = $2 AND label = 'latest')`, [world.tenantId, grafana]);
+    const before = await linksOf(world, old);
+    assert.deepEqual(before.map(({ version, number }) => [version, number]), [['13.2', '13.2.1'], ['22.04', '22.04.5']]);
+    await read(world, list('latest', 'latest'), true, source);
+    assert.deepEqual((await softwareNamed(world, 'Grafana')).versions, [{ version: 'latest', servers: 1, unreadable: true }], 'said before Apply');
+    const preview = await world.h.controller.preview({}, world.ctx);
+    assert.deepEqual([preview.versions.created, preview.links.updated, preview.operating_systems.written, preview.differences], [0, 0, 0, 0], source);
+    await apply(world);
+    assert.deepEqual([await linksOf(world, old), await difference(world)], [before, []], source);
+    assert.deepEqual(await inventoryDisagreements(world.mg, world.tenantId, old, world.h.get('technologies/operating-system.service', 'OperatingSystemService')), new Map());
+    // A number read again is written again.
+    await read(world, list('13.2.4', '22.04.6'), true, source);
+    await apply(world);
+    assert.deepEqual((await linksOf(world, old)).map(({ version, number }) => [version, number]), [['13.2', '13.2.4'], ['22.04', '22.04.6']]);
+    await world.mg.query(`DELETE FROM asset_external_links WHERE tenant_id = $1`, [world.tenantId]);
+    await world.mg.query(`DELETE FROM asset_technologies WHERE tenant_id = $1`, [world.tenantId]);
+  }
+  // A server with nothing yet takes the version of that name.
+  await read(world, list('13.2.1', '22.04.5', ['latest']));
+  await apply(world);
+  assert.deepEqual((await linksOf(world, fresh)).map(({ version, number }) => [version, number]), [['latest', null], ['latest', null]]);
+}
+
 async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testMissingNumber, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

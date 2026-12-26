@@ -72,8 +72,8 @@ const serversOf = (items: readonly Item[]) => items.flatMap((item) => (item.kind
  */
 export default function InventoryPage() {
   const { hasLevel } = useAuth();
-  // The IT menu opens to a reader of the infrastructure; an import is its administrator's.
-  return hasLevel('infrastructure', 'admin') ? <Sources /> : <ForbiddenPage />;
+  // As its route (`ProtectedRoute`).
+  return hasLevel('infrastructure', 'admin') ? <Sources /> : <ForbiddenPage resource="infrastructure" level="admin" />;
 }
 
 /** The source reviewed: what the files and the connectors saw, or the objects of a connected Netbox. */

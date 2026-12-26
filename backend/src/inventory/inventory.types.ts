@@ -1,5 +1,6 @@
 import type { AuditSourceOptions } from '../audit/audit.service';
 import type { EntityManager } from 'typeorm';
+import { INVENTORY_REFS } from '../common/link-provenance';
 
 /**
  * What an inventory says, the one format every source gives (lot V6a of 26.12.5): a file, or GLPI. A source maps its own words to it and knows nothing else of what follows.
@@ -41,7 +42,7 @@ export const SOFTWARE_COMPONENTS = ['system', 'built_in', 'update'] as const;
 export type SoftwareComponent = (typeof SOFTWARE_COMPONENTS)[number];
 
 /** The sources of an inventory. Netbox keeps its own pass (`netbox/`) and enters the same lists later. */
-export const INVENTORY_SOURCES = ['file', 'glpi'] as const;
+export const INVENTORY_SOURCES = INVENTORY_REFS;
 export type InventorySource = (typeof INVENTORY_SOURCES)[number];
 /** `external_type` of the machines of an inventory in `asset_external_links`. */
 export const INVENTORY_HOST_TYPE = 'computer';

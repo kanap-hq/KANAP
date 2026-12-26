@@ -152,7 +152,7 @@ export class FakeInventory {
       }
       items.push(row);
     });
-    return { updated: items.length, skipped, items, ...(kind === 'servers' ? { left_links: 0 } : {}) };
+    return { updated: items.length, skipped, items, left_links: 0 };
   }
 
   private plan(): InventoryApplication {
@@ -164,8 +164,11 @@ export class FakeInventory {
       servers: { created: creates.length, linked: servers.length - creates.length, asked: 0, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset, same_as: null })) },
       technologies: { created: fresh.length, items: fresh.slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) },
       versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
-      links: { created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0 },
-      operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0 },
+      links: {
+        created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0,
+        items: software.slice(0, 100).map(({ target }) => ({ action: 'create' as const, technology: named(target), version: '2.4.58', server: 'SRV-01' })),
+      },
+      operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })) },
       applications: { assigned: 0, withheld: 0, items: [] },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,

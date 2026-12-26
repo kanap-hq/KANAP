@@ -1,3 +1,4 @@
+// @database-spec
 import * as assert from 'node:assert/strict';
 import { readGlpi, runGlpiSpec, type GlpiWorld } from './glpi.fixtures';
 import { asset, linksOf, rowsOf, serverNamed, softwareNamed, technology } from './inventory.fixtures';

@@ -1,3 +1,4 @@
+// @database-spec
 import * as assert from 'node:assert/strict';
 import { readGlpiInventory } from '../glpi/glpi-inventory.reader';
 import { glpiWorld, readGlpi, runGlpiSpec, type GlpiWorld } from './glpi.fixtures';
@@ -311,7 +312,11 @@ async function holdsNoConnection(world: GlpiWorld) {
   try {
     const pool = world.h.dataSource.driver as unknown as { master: { totalCount: number; idleCount: number } };
     const active = () => pool.master.totalCount - pool.master.idleCount;
+    // The reading of the test before says its end, then gives its connection back.
+    const settle = async () => { for (let i = 0; i < 100 && active() > worlds.length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 20); }); };
+    await settle();
     const alone = active();
+    assert.equal(alone, worlds.length, 'one connection for each workspace of the test');
     let waiting = 0;
     let most = 0;
     let go = () => undefined as void;
@@ -326,7 +331,7 @@ async function holdsNoConnection(world: GlpiWorld) {
     for (const { h: { controller }, ctx } of worlds) while ((await controller.glpiStatus(ctx)).last.status === 'running') await new Promise((resolve) => { setTimeout(resolve, 20); });
     assert.equal(waiting, worlds.length);
     assert.equal(most - alone, 1, 'the locks of every reading, on one connection');
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    await settle();
     assert.equal(active(), alone, 'given back');
     for (const { h: { controller }, ctx } of worlds) assert.equal((await controller.glpiStatus(ctx)).last.status, 'success');
   } finally { for (const { runner } of others) await runner.release(); }

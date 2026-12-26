@@ -1,3 +1,4 @@
+import { numberFromInventorySql } from '../common/link-provenance';
 import { inServiceSql } from '../technologies/technology-reach.service';
 import { KADRATIS_SOURCE } from './vendor-fixes';
 
@@ -12,9 +13,9 @@ import { KADRATIS_SOURCE } from './vendor-fixes';
 /** When the last run that ended began (`nvd-feed.service.ts`): what a link created later concerns was never looked at. */
 export const LAST_RUN = `SELECT (cursor->>'completed_run_at')::timestamptz FROM vulnerability_feed_sources WHERE source = 'nvd'`;
 
-/** When an inventory wrote the first of the links `link` grouped together; always, when another source wrote one of them. */
+/** When an inventory wrote the first of the links `link` grouped together, or filled their exact number; always, when another source wrote one of them. */
 export const writtenAtSql = (link: string) =>
-  `min(CASE WHEN ${link}.source = 'agent' AND ${link}.source_ref IS NOT NULL THEN COALESCE(${link}.observed_at, ${link}.created_at) ELSE '-infinity' END)`;
+  `min(CASE WHEN (${link}.source = 'agent' AND ${link}.source_ref IS NOT NULL) OR ${numberFromInventorySql(link)} THEN COALESCE(${link}.observed_at, ${link}.created_at) ELSE '-infinity' END)`;
 
 /** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at), each number of a version once per kind of link. */
 export const linksInUseSql = (tenant: string, technologies: string) => `

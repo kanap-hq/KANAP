@@ -83,14 +83,15 @@ export default function ApplicationSummary({ plan, ahead = false }: { plan: Inve
   const servers = (action: 'create' | 'link') => plan.servers.items.filter((item) => item.action === action).map((item) => (
     item.same_as ? t(`${K}apply.sameAs`, { name: item.name, other: item.same_as.name }) : item.asset?.name ?? item.name
   ));
+  const links = (action: 'create' | 'update') => plan.links.items?.filter((item) => item.action === action).map(({ technology, version, server }) => `${[technology, version].filter(Boolean).join(' ')} (${server})`);
   const lines: Line[] = [
     { key: 'apply.serversCreated', count: plan.servers.created, names: servers('create') },
     { key: 'apply.serversLinked', count: plan.servers.linked, names: servers('link') },
     { key: 'apply.technologies', count: plan.technologies.created, names: plan.technologies.items.map(({ target }) => targetName(t, target)) },
     { key: 'apply.versions', count: plan.versions.created, names: plan.versions.items.map(({ technology, label }) => `${technology} ${label}`) },
-    { key: 'apply.linksCreated', count: plan.links.created },
-    { key: 'apply.linksUpdated', count: plan.links.updated },
-    { key: 'apply.operatingSystems', count: plan.operating_systems.written },
+    { key: 'apply.linksCreated', count: plan.links.created, names: links('create') },
+    { key: 'apply.linksUpdated', count: plan.links.updated, names: links('update') },
+    { key: 'apply.operatingSystems', count: plan.operating_systems.written, names: plan.operating_systems.items?.map(({ system, server }) => `${system} (${server})`) },
     {
       key: 'apply.completed',
       count: plan.completed?.servers ?? 0,
