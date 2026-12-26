@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
-import { NotifyProvider } from '../../components/notify/NotifyProvider';
+import { NotifyContext, NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
 import { aServer, aSoftware, FakeInventory } from '../../test/fakeInventoryServer';
+import { useInventoryDecisions } from './inventory/useInventoryDecisions';
 import InventoryPage from './InventoryPage';
 
 const net = vi.hoisted(() => ({ server: null as null | { handle: (...args: any[]) => { status: number; data: any } } }));
@@ -257,6 +258,47 @@ describe('Inventory import', () => {
       await waitFor(() => expect(current()).toBe('Nginx'));
       press('z');
       await waitFor(() => expect(names()).toEqual(['Grafana', 'Nginx', 'Oddity']));
+    });
+
+    it('takes the notice away with its own decision, and leaves the one before alone', async () => {
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+      expect(current()).toBe('Grafana');
+      press('a');
+      expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
+      press('e');
+      expect(await screen.findByText('Nginx: set aside')).toBeInTheDocument();
+      press('z');
+      await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s2'] }]));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument());
+      expect(screen.queryByText('Nginx: set aside')).not.toBeInTheDocument();
+      expect(server.software.find(({ id }) => id === 's1')!.state).toBe('ready');
+    });
+
+    it('undoes from a notice the decision it names, even when another was taken since', async () => {
+      const shown: Array<{ message: string; undo?: () => void | Promise<void> }> = [];
+      const Probe = () => {
+        const { decide } = useInventoryDecisions({ onRestored: () => undefined });
+        return <>{server.software.map((row) => <button key={row.id} type="button" onClick={() => void decide([{ kind: 'software', rows: [{ ...row }], decision: { action: 'set_aside' } }], () => row.name)}>{row.name}</button>)}</>;
+      };
+      net.server = server;
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <NotifyContext.Provider value={(options) => { shown.push(options); return () => undefined; }}><Probe /></NotifyContext.Provider>
+        </QueryClientProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Grafana' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana']));
+      fireEvent.click(screen.getByRole('button', { name: 'Nginx' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana', 'Nginx']));
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
+      // Once: it does not go on to the others.
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
     });
 
     it('opens the choice with C and gives nothing to A without a proposal', async () => {
