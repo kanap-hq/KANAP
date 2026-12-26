@@ -8,6 +8,7 @@ import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { recordHistoryEntry } from '../../audit/record-history.inventory';
 import { presentItem, type AuditRow, type PageContext } from '../../audit/record-history/presenters';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { VulnerabilityMatchService } from '../../vulnerabilities/vulnerability-match.service';
 import { TechnologiesController } from '../technologies.controller';
 import { TechnologyLinksService } from '../technology-links.service';
 import { TechnologyReachService } from '../technology-reach.service';
@@ -127,7 +128,84 @@ async function testMoves() {
   });
 }
 
+const DECIDED = [1, 2, 3, 4, 5].map((n) => `CVE-2096-5300${n}`);
+
+/** The rows of the technology by version and CVE, as a person sees them. */
+const rowsOf = (runner: QueryRunner, tenantId: string, technologyId: string, versionId: string) => runner.query(
+  `SELECT cve_id, state, note, matching, detected_at::text AS detected_at FROM technology_vulnerabilities
+    WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = $3 ORDER BY cve_id`,
+  [tenantId, technologyId, versionId],
+);
+
+async function testDecisionsFollow() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'vmove-dec');
+    const audit: AuditEntry[] = [];
+    const service = links(audit, []);
+    const matcher = new VulnerabilityMatchService();
+    const opts = { manager: runner.manager, tenantId };
+    const product = 'o:kanap:v1-move';
+    const ubuntu = await technology(runner, tenantId, 1, 'Ubuntu', 'operating_system');
+    await runner.query(`UPDATE technologies SET cpe_products = $3::text[] WHERE tenant_id = $1 AND id = $2`, [tenantId, ubuntu, [product]]);
+    const typed = await version(runner, tenantId, ubuntu, '22.04');
+    const lts = await catalogVersion(runner, tenantId, ubuntu, '22.04 LTS');
+    for (const id of DECIDED) {
+      await runner.query(
+        `INSERT INTO vulnerability_cves (cve_id, summary, severity, published_at, nvd_status) VALUES ($1, 'Spec flaw', 'high', now(), 'Analyzed') ON CONFLICT (cve_id) DO NOTHING`,
+        [id],
+      );
+      await runner.query(
+        `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, vulnerable, version_end, end_including)
+         VALUES ($1, $2, $3, true, '23', false)`,
+        [id, product, `cpe:2.3:${product}:*:*:*:*:*:*:*:*`],
+      );
+    }
+    const a = await asset(runner, tenantId, 'a');
+    await installed(runner, tenantId, a, ubuntu, typed);
+    await matcher.matchTenant(runner.manager, tenantId, ubuntu);
+
+    const decide = (versionId: string, cve: string, state: string, note: string | null) => runner.query(
+      `UPDATE technology_vulnerabilities SET state = $4, note = $5, state_changed_at = now()
+        WHERE tenant_id = $1 AND technology_version_id = $2 AND cve_id = $3`,
+      [tenantId, versionId, cve, state, note],
+    );
+    const [one1, two, three, four, five] = DECIDED;
+    await decide(typed, one1, 'handled', 'patched');
+    await decide(typed, two, 'not_affected', null);
+    await decide(typed, three, 'handled', 'on the typed one');
+    await decide(typed, five, 'to_review', 'ask the vendor');
+    // The catalog version already has rows, one of them decided by a person.
+    const b = await asset(runner, tenantId, 'b');
+    await installed(runner, tenantId, b, ubuntu, lts);
+    await matcher.matchTenant(runner.manager, tenantId, ubuntu);
+    await runner.query(`DELETE FROM technology_vulnerabilities WHERE tenant_id = $1 AND technology_version_id = $2 AND cve_id = $3`, [tenantId, lts, two]);
+    await decide(lts, three, 'not_affected', null);
+    const before = await rowsOf(runner, tenantId, ubuntu, typed);
+
+    await service.moveToVersion(ubuntu, { from_version_id: typed, to_version_id: lts }, opts, {});
+    const moved = await rowsOf(runner, tenantId, ubuntu, lts);
+    assert.deepEqual(moved.map((row: any) => [row.cve_id, row.state, row.note]), [
+      [one1, 'handled', 'patched'],
+      [two, 'not_affected', null],
+      [three, 'not_affected', 'on the typed one'],
+      [four, 'to_review', null],
+      [five, 'to_review', 'ask the vendor'],
+    ], 'decisions and notes follow; a decision already on the catalog version stays');
+    assert.equal(moved[1].detected_at, before[1].detected_at, 'not a new finding: nothing to announce again');
+    assert.deepEqual(audit.filter((entry) => entry.table === 'technology_vulnerabilities').map((entry) => (entry.after as any).cve_id).sort(),
+      [one1, two, three, five]);
+
+    // The matching that follows the move keeps them, and keeps the old rows as a trace only.
+    await matcher.matchTenant(runner.manager, tenantId, ubuntu);
+    assert.deepEqual((await rowsOf(runner, tenantId, ubuntu, lts)).map((row: any) => [row.state, row.matching]),
+      [['handled', true], ['not_affected', true], ['not_affected', true], ['to_review', true], ['to_review', true]]);
+    assert.deepEqual((await rowsOf(runner, tenantId, ubuntu, typed)).map((row: any) => [row.cve_id, row.matching]),
+      [[one1, false], [two, false], [three, false]]);
+  });
+}
+
 runSpecs('version-moves.integration.spec', [
   ['the routes: a reader reads, a member moves', async () => testRoutes()],
   ['offered, moved by the gesture only, audited, matched again', testMoves],
+  ['the decisions and notes on vulnerabilities follow the links', testDecisionsFollow],
 ]).catch((error) => { console.error(error); process.exit(1); });

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { TechnologyCpeEvents } from './technology-cpe-events';
+import { lockTechnologyMatching, TechnologyCpeEvents } from './technology-cpe-events';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { AuditService, type AuditEntry, type AuditSourceOptions } from '../audit/audit.service';
@@ -882,17 +882,81 @@ export class TechnologyLinksService {
    * an import or NetBox goes on managing it. A server or an application already linked to the catalog
    * version keeps that link, which takes the notes it lacks and the operating system mark. Each link
    * is audited with both labels (the record history names them), and the technology is matched again.
+   * The decisions and notes on the vulnerabilities of the typed version follow (`carryDecisions`).
    */
   async moveToVersion(idOrRef: string, body: { from_version_id?: unknown; to_version_id?: unknown }, opts: LinkOpts, applications: ApplicationsReach) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    // Before the rows, as the deletion of a version: not while a matching writes vulnerability rows.
+    await lockTechnologyMatching(mg, tenantId, tech.id);
     const move = (await this.pendingVersionMoves(mg, tenantId, tech.id, applications))
       .find((item) => item.from.id === body?.from_version_id && item.to.id === body?.to_version_id);
     if (!move) throw new ConflictException('This move no longer applies. Reload the page.');
     const servers = await this.moveSide('asset', tech.id, move, opts, null);
     const declared = applications ? await this.moveSide('application', tech.id, move, opts, applications) : 0;
-    if (servers + declared > 0) await this.linksChanged(mg, tenantId, tech.id);
+    if (servers + declared > 0) {
+      await this.carryDecisions(tech.id, move, opts);
+      await this.linksChanged(mg, tenantId, tech.id);
+    }
     return { ok: true, servers, applications: declared };
+  }
+
+  /**
+   * The two writings are one release: what a person decided or noted on a vulnerability of the typed
+   * version holds on the catalog version. Its row there takes the state when it is still to review and
+   * the note when it has none; a row it does not have yet is created with its detection date, so that
+   * the matching does not find it as new. The rows of the typed version are left to the matching,
+   * which keeps a decided one as a trace once nothing uses the version.
+   */
+  private async carryDecisions(technologyId: string, move: { from: { id: string }; to: { id: string } }, opts: LinkOpts): Promise<void> {
+    const { manager: mg, tenantId } = opts;
+    type Row = Record<string, any>;
+    const columns = 'id, technology_id, technology_version_id, cve_id, state, note, state_changed_by, state_changed_at';
+    // Locked in the matching's order, as a change of state locks them.
+    const rows: Row[] = await mg.query(
+      `SELECT ${columns} FROM technology_vulnerabilities
+        WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id = ANY($3::uuid[])
+        ORDER BY technology_version_id NULLS LAST, cve_id FOR UPDATE`,
+      [tenantId, technologyId, [move.from.id, move.to.id]],
+    );
+    const onTarget = new Map(rows.filter((row) => row.technology_version_id === move.to.id).map((row) => [row.cve_id, row]));
+    const log = (action: 'create' | 'update', before: Row | null, after: Row) => this.audit.log(this.auditEntry(
+      { table: 'technology_vulnerabilities', recordId: String(after.id), action, before, after, userId: opts.userId ?? null }, opts,
+    ), { manager: mg });
+    for (const row of rows) {
+      if (row.technology_version_id !== move.from.id || (row.state === 'to_review' && !row.note)) continue;
+      const target = onTarget.get(row.cve_id);
+      if (!target) {
+        const [created] = await mg.query(
+          `INSERT INTO technology_vulnerabilities
+             (tenant_id, technology_id, technology_version_id, cve_id, match_basis, match_sources, matching, detected_at,
+              state, note, state_changed_by, state_changed_at)
+           SELECT tenant_id, technology_id, $3, cve_id, match_basis, match_sources, matching, detected_at,
+                  state, note, state_changed_by, state_changed_at
+             FROM technology_vulnerabilities WHERE tenant_id = $1 AND id = $2
+           RETURNING ${columns}`,
+          [tenantId, row.id, move.to.id],
+        );
+        await log('create', null, created);
+        continue;
+      }
+      const decides = target.state === 'to_review' && row.state !== 'to_review';
+      const notes = !target.note && !!row.note;
+      if (!decides && !notes) continue;
+      // An UPDATE answers [rows, rowCount], RETURNING included.
+      const [[after]] = await mg.query(
+        `UPDATE technology_vulnerabilities t
+            SET state = CASE WHEN $4::boolean THEN s.state ELSE t.state END,
+                state_changed_by = CASE WHEN $4::boolean THEN s.state_changed_by ELSE t.state_changed_by END,
+                state_changed_at = CASE WHEN $4::boolean THEN s.state_changed_at ELSE t.state_changed_at END,
+                note = COALESCE(t.note, s.note)
+           FROM technology_vulnerabilities s
+          WHERE t.tenant_id = $1 AND t.id = $2 AND s.tenant_id = $1 AND s.id = $3
+          RETURNING ${columns.split(', ').map((column) => `t.${column}`).join(', ')}`,
+        [tenantId, target.id, row.id, decides],
+      );
+      await log('update', target, after);
+    }
   }
 
   private async pendingVersionMoves(mg: EntityManager, tenantId: string, technologyId: string, applications: ApplicationsReach) {

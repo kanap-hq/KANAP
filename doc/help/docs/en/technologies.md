@@ -188,7 +188,7 @@ The check adds the new versions, CPE product identifiers and CVE.org names of th
 Two lines of the **Overview** tab connect what you typed by hand to the catalog. They show with the Member level on infrastructure:
 
 - **A technology that looks like a catalog entry**: above the versions, for example "This looks like VMware vSphere (Broadcom) in the catalog." **Attach** adds the identifiers and the versions it lacks, with their dates, and the publisher and the description when they are empty. The technology keeps its name, family, hosting type and links. When several entries could fit, no line shows.
-- **Links on a typed version that the catalog has under a close label**: under the versions, for example "On 22.04: 3 servers. The catalog has 22.04 LTS." **Move to 22.04 LTS** moves them with their notes. A server or an application already linked to the catalog version keeps that link, and the one on the typed version is removed. The link kept takes over the notes when it has none, and the operating system mark. The typed version stays in the table, and the applications you cannot read stay on it. The history shows the move.
+- **Links on a typed version that the catalog has under a close label**: under the versions, for example "On 22.04: 3 servers. The catalog has 22.04 LTS." **Move to 22.04 LTS** moves them with their notes. The decisions and notes on their vulnerabilities follow. A server or an application already linked to the catalog version keeps that link, and the one on the typed version is removed. The link kept takes over the notes when it has none, and the operating system mark. The typed version stays in the table, and the applications you cannot read stay on it. The history shows the move.
 
 #### Vulnerability identifiers
 
