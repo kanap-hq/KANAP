@@ -3628,6 +3628,7 @@ export class KnowledgeService {
       'title',
       'status',
       'item_number',
+      'item_ref',
       'published_at',
       'review_due_at',
       'current_version_number',
@@ -3641,11 +3642,14 @@ export class KnowledgeService {
     // Text sorts alphabetically, case and accents ignored (`textSortKey`), on the expressions the
     // output aliases name (an alias cannot take a collation). The library column of the screen
     // (`library_key`) follows the library bar order: the shipped libraries show in the reader's
-    // language, so an order on the stored English name would look random.
+    // language, so an order on the stored English name would look random. The reference column
+    // (`item_ref`) sorts by its number, not by the text `DOC-1`, `DOC-10`, `DOC-2`.
     const textExpression = KNOWLEDGE_TEXT_SORTS[sortField];
     const sortExpression = sortField === 'library_key'
       ? 'dl.display_order'
-      : textExpression ? (await textSortKey(manager))(textExpression) : `d.${sortField}`;
+      : sortField === 'item_ref'
+        ? 'd.item_number'
+        : textExpression ? (await textSortKey(manager))(textExpression) : `d.${sortField}`;
     const secondarySortExpression = sortField === 'library_key'
       ? (await textSortKey(manager))(KNOWLEDGE_TEXT_SORTS.library_name)
       : null;
@@ -3721,7 +3725,7 @@ export class KnowledgeService {
     }
 
     const documentTypeNameFilter = (filters as any)?.document_type_name;
-    if (documentTypeNameFilter?.filterType === 'set' && Array.isArray(documentTypeNameFilter.values) && documentTypeNameFilter.values.length > 0) {
+    if (documentTypeNameFilter?.filterType === 'set' && Array.isArray(documentTypeNameFilter.values)) {
       const hasNull = documentTypeNameFilter.values.includes(null);
       const nonNull = documentTypeNameFilter.values.filter((value: any) => value !== null);
       if (hasNull && nonNull.length > 0) {
@@ -3730,6 +3734,9 @@ export class KnowledgeService {
         qb.andWhere('dtype.name IS NULL');
       } else if (nonNull.length > 0) {
         qb.andWhere('dtype.name = ANY(:documentTypeNames)', { documentTypeNames: nonNull });
+      } else {
+        // Nothing ticked keeps no document.
+        qb.andWhere('1=0');
       }
     }
 
@@ -3807,16 +3814,19 @@ export class KnowledgeService {
 
     // CheckboxSetFilter: multi-value status filter
     const statusFilter = (filters as any)?.status;
-    if (statusFilter?.filterType === 'set' && Array.isArray(statusFilter.values) && statusFilter.values.length > 0) {
+    if (statusFilter?.filterType === 'set' && Array.isArray(statusFilter.values)) {
       const validStatuses = statusFilter.values.filter((s: string) => isDocumentStatus(String(s)));
       if (validStatuses.length > 0) {
         qb.andWhere('d.status = ANY(:statusValues)', { statusValues: validStatuses });
+      } else {
+        // Nothing ticked, or no known status, keeps no document.
+        qb.andWhere('1=0');
       }
     }
 
     // CheckboxSetFilter: folder_name
     const folderNameFilter = (filters as any)?.folder_name;
-    if (folderNameFilter?.filterType === 'set' && Array.isArray(folderNameFilter.values) && folderNameFilter.values.length > 0) {
+    if (folderNameFilter?.filterType === 'set' && Array.isArray(folderNameFilter.values)) {
       const hasNull = folderNameFilter.values.includes(null);
       const nonNull = folderNameFilter.values.filter((v: any) => v !== null);
       if (hasNull && nonNull.length > 0) {
@@ -3825,12 +3835,14 @@ export class KnowledgeService {
         qb.andWhere('f.name IS NULL');
       } else if (nonNull.length > 0) {
         qb.andWhere('f.name = ANY(:folderNames)', { folderNames: nonNull });
+      } else {
+        qb.andWhere('1=0');
       }
     }
 
     // CheckboxSetFilter: template_name
     const templateNameFilter = (filters as any)?.template_name;
-    if (templateNameFilter?.filterType === 'set' && Array.isArray(templateNameFilter.values) && templateNameFilter.values.length > 0) {
+    if (templateNameFilter?.filterType === 'set' && Array.isArray(templateNameFilter.values)) {
       const hasNull = templateNameFilter.values.includes(null);
       const nonNull = templateNameFilter.values.filter((v: any) => v !== null);
       if (hasNull && nonNull.length > 0) {
@@ -3839,12 +3851,14 @@ export class KnowledgeService {
         qb.andWhere('td.title IS NULL');
       } else if (nonNull.length > 0) {
         qb.andWhere('td.title = ANY(:templateNames)', { templateNames: nonNull });
+      } else {
+        qb.andWhere('1=0');
       }
     }
 
     // CheckboxSetFilter: library_name
     const libraryNameFilter = (filters as any)?.library_name;
-    if (libraryNameFilter?.filterType === 'set' && Array.isArray(libraryNameFilter.values) && libraryNameFilter.values.length > 0) {
+    if (libraryNameFilter?.filterType === 'set' && Array.isArray(libraryNameFilter.values)) {
       const hasNull = libraryNameFilter.values.includes(null);
       const nonNull = libraryNameFilter.values.filter((v: any) => v !== null);
       if (hasNull && nonNull.length > 0) {
@@ -3853,6 +3867,8 @@ export class KnowledgeService {
         qb.andWhere('dl.name IS NULL');
       } else if (nonNull.length > 0) {
         qb.andWhere('dl.name = ANY(:libraryNames)', { libraryNames: nonNull });
+      } else {
+        qb.andWhere('1=0');
       }
     }
 
@@ -3864,21 +3880,23 @@ export class KnowledgeService {
       ['folder_key', KNOWLEDGE_FOLDER_KEY_SQL, 'folderKeys'],
     ] as const) {
       const keyFilter = (filters as any)?.[field];
-      if (keyFilter?.filterType !== 'set' || !Array.isArray(keyFilter.values) || keyFilter.values.length === 0) continue;
+      if (keyFilter?.filterType !== 'set' || !Array.isArray(keyFilter.values)) continue;
       const hasNull = keyFilter.values.includes(null);
       const nonNull = keyFilter.values.filter((v: any) => v !== null).map((v: any) => String(v));
       if (hasNull && nonNull.length > 0) {
         qb.andWhere(`(${expression} = ANY(:${param}) OR ${expression} IS NULL)`, { [param]: nonNull });
       } else if (hasNull) {
         qb.andWhere(`${expression} IS NULL`);
-      } else {
+      } else if (nonNull.length > 0) {
         qb.andWhere(`${expression} = ANY(:${param})`, { [param]: nonNull });
+      } else {
+        qb.andWhere('1=0');
       }
     }
 
     // CheckboxSetFilter: primary_owner_name
     const ownerNameFilter = (filters as any)?.primary_owner_name;
-    if (ownerNameFilter?.filterType === 'set' && Array.isArray(ownerNameFilter.values) && ownerNameFilter.values.length > 0) {
+    if (ownerNameFilter?.filterType === 'set' && Array.isArray(ownerNameFilter.values)) {
       const hasNull = ownerNameFilter.values.includes(null);
       const nonNull = ownerNameFilter.values.filter((v: any) => v !== null);
       const subquery = `(SELECT COALESCE(NULLIF(trim(concat_ws(' ', u2.first_name, u2.last_name)), ''), u2.email, c2.user_id::text)
@@ -3892,6 +3910,8 @@ export class KnowledgeService {
         qb.andWhere(`${subquery} IS NULL`);
       } else if (nonNull.length > 0) {
         qb.andWhere(`${subquery} = ANY(:ownerNames)`, { ownerNames: nonNull });
+      } else {
+        qb.andWhere('1=0');
       }
     }
 
@@ -3904,7 +3924,9 @@ export class KnowledgeService {
     const orderBy = (target: typeof qb) => {
       target.orderBy(sortExpression, direction);
       if (secondarySortExpression) target.addOrderBy(secondarySortExpression, direction);
-      target.addOrderBy('d.item_number', 'DESC');
+      // The tie-break is keyed on the same expression as a sort by number: adding it would
+      // overwrite the primary sort instead of breaking ties.
+      if (sortExpression !== 'd.item_number') target.addOrderBy('d.item_number', 'DESC');
     };
     return { qb, orderBy };
   }
