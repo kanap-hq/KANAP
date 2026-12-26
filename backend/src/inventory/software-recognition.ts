@@ -1,0 +1,173 @@
+import { isBareProductName, readProductName, sameReadProduct, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from './software-rules';
+import type { SoftwareReason, SoftwareTarget } from './inventory.types';
+import { isPackage, type SoftwareIdentity } from './software-name';
+
+/** A product a software may be: a technology of the tenant, an entry of the catalog, a name of CVE.org or an application. */
+export type Named = { target: SoftwareTarget; read: ReadProductName; weight: number };
+
+export type Recognition = {
+  state: 'to_decide' | 'ready' | 'set_aside';
+  reason: SoftwareReason;
+  reason_params: Record<string, string>;
+  target: SoftwareTarget | null;
+  /** The best first, five at most. */
+  candidates: SoftwareTarget[];
+};
+
+export const CANDIDATE_LIMIT = 5;
+
+/** Names found by their words, so that a software is not compared with every product. */
+export class NameIndex {
+  private readonly byKey = new Map<string, Named[]>();
+
+  constructor(names: readonly Named[]) {
+    for (const name of names) {
+      for (const key of nameKeys(name.read)) {
+        const list = this.byKey.get(key);
+        if (list) list.push(name);
+        else this.byKey.set(key, [name]);
+      }
+    }
+  }
+
+  /** What bears one of the names of `read`: the caller compares them. */
+  sharing(read: ReadProductName): Named[] {
+    return Array.from(new Set(nameKeys(read).flatMap((key) => this.byKey.get(key) ?? [])));
+  }
+
+  /** What bears the start of the name, the longest first: `Microsoft Office LTSC Standard` finds `Microsoft Office`. */
+  startOf(read: ReadProductName): Named[] {
+    for (let length = read.words.length - 1; length > 0; length -= 1) {
+      const start = read.words.slice(0, length);
+      if (isBareProductName(start.join(' '))) continue;
+      const found = this.sharing({ brand: read.brand, words: start });
+      if (found.length > 0) return found;
+    }
+    return [];
+  }
+}
+
+const starts = (words: readonly string[], start: readonly string[]) => start.length > 0 && start.every((word, index) => words[index] === word);
+
+/** The spellings one product is found by: its words, with and without its publisher's in front. */
+export function nameKeys(read: ReadProductName): string[] {
+  if (read.words.length === 0) return [];
+  const keys = [read.words.join(' ')];
+  if (starts(read.words, read.brand)) {
+    if (read.words.length > read.brand.length) keys.push(read.words.slice(read.brand.length).join(' '));
+  } else if (read.brand.length > 0) keys.push([...read.brand, ...read.words].join(' '));
+  return keys;
+}
+
+/** The keys to read on CVE.org for a software: its spellings, and the start of its name for the close ones. */
+export function cveProductKeys(read: ReadProductName): string[] {
+  const keys = nameKeys(read);
+  for (let length = read.words.length - 1; length > 1; length -= 1) keys.push(...nameKeys({ brand: read.brand, words: read.words.slice(0, length) }));
+  return Array.from(new Set(keys.filter((key) => !isBareProductName(key) || key === keys[0])));
+}
+
+export type RecognitionNames = {
+  technologies: NameIndex;
+  catalog: NameIndex;
+  cve: NameIndex;
+  applications: NameIndex;
+  /**
+   * The target of a catalog entry: the technology that carries it, or the entry; null when the catalog no
+   * longer holds it. `sure` is false when a technology of the workspace has the name of the entry for another product.
+   */
+  ofCatalog: (key: string) => { target: SoftwareTarget; sure: boolean } | null;
+  /** The target of a published name, when the CVE.org list holds it. */
+  ofCve: (vendor: string, product: string) => SoftwareTarget | null;
+};
+
+export const targetKey = (target: SoftwareTarget): string => {
+  if (target.kind === 'catalog') return `catalog:${target.key}`;
+  if (target.kind === 'cve_name') return `cve:${target.vendor}\0${target.product}`.toLowerCase();
+  return target.kind === 'new' ? `new:${target.name}`.toLowerCase() : `${target.kind}:${target.id}`;
+};
+
+/** The targets of a list, each once, the heaviest first inside a tier. */
+function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
+  const kept = new Map<string, SoftwareTarget>();
+  for (const tier of tiers) {
+    for (const name of [...tier].sort((a, b) => b.weight - a.weight)) if (!kept.has(targetKey(name.target))) kept.set(targetKey(name.target), name.target);
+  }
+  return Array.from(kept.values());
+}
+
+/**
+ * What a software is, from the shipped rules, then from the names of the workspace, of the catalog and
+ * of CVE.org. One sure answer is ready; anything else is a question, with what it may be and why. Sure
+ * is: the same product name **and** the same publisher. An application of the workspace that bears the
+ * name is always a question: only a person knows which of the two it is.
+ */
+export function recognize(software: SoftwareIdentity, names: RecognitionNames): Recognition {
+  const setAside = (reason: SoftwareReason): Recognition => ({ state: 'set_aside', reason, reason_params: {}, target: null, candidates: [] });
+  if (software.component) return setAside(software.component === 'system' ? 'system_component' : software.component === 'built_in' ? 'built_in_app' : 'update');
+
+  const read = readProductName({ vendor: software.publisher, product: software.name });
+  const rule = ruleFor(isPackage(software) ? PACKAGE_RULES : SOFTWARE_RULES, software.name, software.publisher);
+  if (rule && 'set_aside' in rule.outcome) return setAside(rule.outcome.set_aside);
+  if (rule && 'catalog' in rule.outcome) {
+    const entry = names.ofCatalog(rule.outcome.catalog);
+    if (entry) return entry.sure ? ready(entry.target, 'rule') : ask('publisher_differs', [entry.target]);
+  }
+  if (software.package_format && !(rule && 'ask' in rule.outcome)) {
+    return setAside(/^lib|-(?:dev|devel|libs?|common|data|doc)$/.test(software.name.toLowerCase()) ? 'library' : 'distribution_package');
+  }
+
+  const tiers = [
+    { reason: 'technology_name' as const, found: names.technologies.sharing(read) },
+    { reason: 'catalog_name' as const, found: names.catalog.sharing(read) },
+    { reason: 'cve_name' as const, found: names.cve.sharing(read) },
+  ];
+  const publisherKnown = read.brand.length > 0;
+  const alike = targetsOf(...tiers.map((tier) => tier.found));
+  const ruled = rule && 'cve' in rule.outcome && rule.outcome.cve ? names.ofCve(rule.outcome.cve.vendor, rule.outcome.cve.product) : null;
+  // The technology is named as the servers write it, not as CVE.org keeps it.
+  const known = ruled?.kind === 'cve_name' ? { ...ruled, name: software.name } : ruled;
+  if (rule && 'ask' in rule.outcome) return ask(rule.outcome.ask, known ? [known, ...alike.filter((target) => targetKey(target) !== targetKey(known))] : alike);
+  for (const tier of tiers) {
+    // The technologies of the workspace come before what a rule says of CVE.org.
+    if (known && tier.reason !== 'technology_name') return ready(known, 'rule');
+    // The spellings of one published name are one product; two technologies or two entries are not.
+    const same = tier.found.filter((name) => name.read.brand.length > 0 && sameReadProduct(read, name.read));
+    const targets = targetsOf(same);
+    if (!publisherKnown) break;
+    // A technology of the workspace has the name and no publisher, or another one: never a second one beside it unasked.
+    if (targets.length === 0 && tier.reason === 'technology_name' && tier.found.length > 0) return ask('publisher_differs', alike);
+    if (targets.length === 0) continue;
+    if (tier.reason === 'cve_name') return ready(inItsOwnWriting(targets[0]), tier.reason);
+    if (targets.length === 1) return ready(targets[0], tier.reason);
+    return ask('several_candidates', targets);
+  }
+  if (alike.length > 0) return ask(publisherKnown ? 'publisher_differs' : 'publisher_missing', alike);
+  const close = targetsOf(names.technologies.startOf(read), names.catalog.startOf(read), names.cve.startOf(read));
+  return close.length > 0 ? ask('name_close', close) : ask('unknown', []);
+
+  /** `KeePassXC`, where CVE.org says `keepassxc`. */
+  function inItsOwnWriting(target: SoftwareTarget): SoftwareTarget {
+    return target.kind === 'cve_name' && target.name.toLowerCase() === software.name.toLowerCase() ? { ...target, name: software.name } : target;
+  }
+  function ask(reason: SoftwareReason, candidates: SoftwareTarget[]): Recognition {
+    const applications = sameNamed();
+    return {
+      state: 'to_decide',
+      reason: applications.length > 0 ? 'also_application' : reason,
+      reason_params: {},
+      target: null,
+      candidates: [...candidates.slice(0, Math.max(1, CANDIDATE_LIMIT - applications.length)), ...applications].slice(0, CANDIDATE_LIMIT),
+    };
+  }
+  function ready(target: SoftwareTarget, reason: SoftwareReason): Recognition {
+    const applications = sameNamed(target);
+    if (applications.length > 0) return ask(reason, [target]);
+    return { state: 'ready', reason, reason_params: {}, target, candidates: [target] };
+  }
+  /** The applications that bear the name of the software, or of what it would become. */
+  function sameNamed(target?: SoftwareTarget): SoftwareTarget[] {
+    const named = target && 'name' in target ? [readProductName({ vendor: target.kind === 'cve_name' ? target.vendor : target.editor, product: target.name })] : [];
+    return targetsOf([read, ...named].flatMap((name) => names.applications.sharing(name)));
+  }
+}

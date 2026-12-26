@@ -65,7 +65,7 @@ const SEPARATORS: readonly CsvSeparator[] = [',', ';', '\t'];
 export const CSV_FILE_EMPTY_MESSAGE = 'The file is empty.';
 
 /** The refusal of a file past the row cap, in words only: a caller that codes it recognises it by this text. */
-export const rowCapMessage = (): string => `This file has more than ${CSV_ROW_CAP.toLocaleString('en-US')} rows.`;
+export const rowCapMessage = (max: number = CSV_ROW_CAP): string => `This file has more than ${max.toLocaleString('en-US')} rows.`;
 
 /**
  * Rows the .xlsx reader counts and this layer then skips as blank (a row of cells holding only spaces),
@@ -96,9 +96,9 @@ export async function readCsv(input: Buffer | string, schema: CsvReadSchema): Pr
   const separator = chooseSeparator(opened.record);
   if (!separator) return baseResult(decoded.encoding, null, ['The separator could not be read from the header.']);
 
-  const parsed = await parseRecords(text, separator, schema.keepsGuardedDash === true);
+  const parsed = await parseRecords(text, separator, schema.keepsGuardedDash === true, schema.maxRows);
   if (parsed.capped) {
-    return baseResult(decoded.encoding, separator, [rowCapMessage()]);
+    return baseResult(decoded.encoding, separator, [rowCapMessage(schema.maxRows)]);
   }
   if (parsed.error) return baseResult(decoded.encoding, separator, [parsed.error]);
   const rows = parsed.rows.map((row) => ({ line: row.line, cells: row.cells.map(textCell) }));
@@ -116,13 +116,14 @@ export async function readSheet(input: Buffer, schema: CsvReadSchema): Promise<S
   // With the imports in CSV only (`IMPORT_XLSX` off), a workbook meets the CSV decoder and its sentence.
   if (!isWorkbookBytes(input)) return { ...(await readCsv(input, schema)), format: 'csv' };
   validateSchema(schema);
+  const cap = schema.maxRows ?? CSV_ROW_CAP;
   let grid: XlsxGrid;
   try {
-    grid = await readXlsxGridAsync(input, { maxValueRows: CSV_ROW_CAP + 1 + XLSX_BLANK_ROW_MARGIN });
+    grid = await readXlsxGridAsync(input, { maxValueRows: cap + 1 + XLSX_BLANK_ROW_MARGIN });
   } catch (error) {
     if (!(error instanceof XlsxReadError)) throw error;
     // Past the row cap: the CSV file's refusal, word for word.
-    if (error.limit === 'maxValueRows') return { ...baseResult('utf-8', null, [rowCapMessage()]), format: 'xlsx' };
+    if (error.limit === 'maxValueRows') return { ...baseResult('utf-8', null, [rowCapMessage(cap)]), format: 'xlsx' };
     return { ...baseResult('utf-8', null, [error.message]), format: 'xlsx', fileErrorCode: error.code };
   }
   const sheet = { format: 'xlsx' as const, sheetName: grid.sheetName, sheetCount: grid.sheetCount };
@@ -136,7 +137,7 @@ export async function readSheet(input: Buffer, schema: CsvReadSchema): Promise<S
     if (cells.every(isBlank)) continue;
     if (rows.length > 0) {
       dataRows += 1;
-      if (dataRows > CSV_ROW_CAP) return { ...baseResult('utf-8', null, [rowCapMessage()]), ...sheet };
+      if (dataRows > cap) return { ...baseResult('utf-8', null, [rowCapMessage(cap)]), ...sheet };
     }
     rows.push({ line: index + 1, cells });
   }
@@ -458,6 +459,7 @@ function parseRecords(
   text: string,
   separator: CsvSeparator,
   keepsGuardedDash: boolean,
+  maxRows: number = CSV_ROW_CAP,
 ): Promise<{ rows: RawRow[]; error: string | null; capped: boolean }> {
   return new Promise((resolve) => {
     const rows: RawRow[] = [];
@@ -479,7 +481,7 @@ function parseRecords(
       if (cells.every((cell) => cell === '')) return;
       if (rows.length > 0) {
         dataRows += 1;
-        if (dataRows > CSV_ROW_CAP) {
+        if (dataRows > maxRows) {
           capped = true;
           parser.destroy();
           finish(null);

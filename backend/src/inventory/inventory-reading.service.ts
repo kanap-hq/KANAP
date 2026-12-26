@@ -1,0 +1,408 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
+import { writeAuditLog } from '../audit/audit.service';
+import { InventoryNamesService } from './inventory-names.service';
+import {
+  boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_REPORT_TABLE, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
+} from './inventory.types';
+import { recognizeServer, type ObservedHost, type ServerRecognition } from './server-recognition';
+import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
+import { recognize, targetKey } from './software-recognition';
+
+/** What a reading found and changed, as its report says it. */
+export type ReadingCounts = {
+  servers: number;
+  software: number;
+  installations: number;
+  /** Installations new, whose version changed, and no longer there. */
+  added: number;
+  updated: number;
+  missing: number;
+  servers_added: number;
+  servers_missing: number;
+};
+
+export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, installations: 0, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 });
+
+type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
+type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; missing: boolean };
+
+/** What becomes of a machine (`asset_external_links.proposal`). Without `action`: to decide. */
+export type Proposal = {
+  by: 'rule' | 'person';
+  reason: string;
+  action?: 'link' | 'create' | 'set_aside';
+  asset_id?: string;
+  asset?: { kind: string; environment: string; location_id: string };
+  /** When a person decided, and since when a complete reading leaves it out. */
+  at?: string;
+  missing_since?: string;
+};
+
+const HOSTS_PER_BATCH = 100;
+
+/** Readings, decisions and applications of one tenant run one after the other. */
+export async function lockInventory(mg: EntityManager, tenantId: string): Promise<void> {
+  await mg.query(`SELECT pg_advisory_xact_lock(hashtext('software-inventory:' || $1))`, [tenantId]);
+}
+
+const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
+  item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));
+
+/**
+ * Takes in what an inventory says (`inventory.types.ts`), whatever the source: the machines go to
+ * `asset_external_links`, the software and its installations to the two inventory tables. Nothing is
+ * written on a server, a technology or an application: that is `InventoryApplyService`.
+ *
+ * A source reads by batches of machines, in one transaction or several: `readHosts` for each, then
+ * `finish` once, which recognises what is new and signs the reading. Only the differences are
+ * written: a reading that changes nothing leaves its report and nothing else.
+ */
+@Injectable()
+export class InventoryReadingService {
+  constructor(private readonly names: InventoryNamesService) {}
+
+  /** The whole reading of a source at once. */
+  async read(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, reading: { complete: boolean; filename?: string | null }): Promise<ReadingCounts> {
+    const total = noReading();
+    for (let start = 0; start < hosts.length; start += HOSTS_PER_BATCH) {
+      const counts = await this.readHosts(source, hosts.slice(start, start + HOSTS_PER_BATCH), opts);
+      for (const key of Object.keys(total) as Array<keyof ReadingCounts>) total[key] += counts[key];
+    }
+    return this.finish(source, opts, { ...reading, counts: total, read: hosts.flatMap(({ host }) => boundedText(host.external_id, INVENTORY_LIMITS.externalId) ?? []) });
+  }
+
+  /** One batch of machines with all their software: what a machine no longer lists is gone from it. */
+  async readHosts(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts): Promise<ReadingCounts> {
+    const { manager: mg, tenantId } = opts;
+    await lockInventory(mg, tenantId);
+    const counts = noReading();
+    const wanted = new Map<string, { observed: ObservedHost; software: Map<string, { identity: SoftwareIdentity; versions: Set<string> }> }>();
+    const identities = new Map<string, SoftwareIdentity>();
+    for (const { host, os, software } of hosts) {
+      const externalId = boundedText(host.external_id, INVENTORY_LIMITS.externalId);
+      const name = boundedText(host.name, INVENTORY_LIMITS.host);
+      if (!externalId || !name) continue;
+      const seen = new Map<string, { identity: SoftwareIdentity; versions: Set<string> }>();
+      for (const item of software) {
+        const identity = softwareIdentity(item);
+        if (!identity) continue;
+        const known = identities.get(identity.key);
+        // A part of the system for one machine and a program for another: it is a program.
+        if (!known) identities.set(identity.key, identity);
+        else if (known.component && !identity.component) known.component = null;
+        const entry = seen.get(identity.key) ?? { identity, versions: new Set<string>() };
+        entry.versions.add(softwareVersion(item) ?? '');
+        seen.set(identity.key, entry);
+      }
+      // A version read beside "no version" says more: the empty one is dropped.
+      for (const { versions } of seen.values()) if (versions.size > 1) versions.delete('');
+      wanted.set(externalId, {
+        observed: {
+          name, fqdn: boundedText(host.fqdn, INVENTORY_LIMITS.host), serial: boundedText(host.serial, INVENTORY_LIMITS.host), kind: boundedText(host.kind, INVENTORY_LIMITS.kind),
+          os: { name: boundedText(os?.name, INVENTORY_LIMITS.name), version: boundedText(os?.version, INVENTORY_LIMITS.version), build: boundedText(os?.build, INVENTORY_LIMITS.version) },
+        },
+        software: seen,
+      });
+    }
+    counts.servers = wanted.size;
+    counts.software = identities.size;
+    const softwareIds = await this.storeSoftware(mg, tenantId, Array.from(identities.values()));
+    const hostIds = await this.storeHosts(mg, tenantId, source, wanted, counts);
+
+    const stored: StoredInstallation[] = await mg.query(
+      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
+         FROM inventory_installations WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
+      [tenantId, Array.from(hostIds.values())],
+    );
+    const before = new Map<string, StoredInstallation[]>();
+    for (const row of stored) {
+      const key = `${row.host_id}|${row.software_id}`;
+      const list = before.get(key);
+      if (list) list.push(row);
+      else before.set(key, [row]);
+    }
+    const inserted: Array<{ host_id: string; software_id: string; version: string }> = [];
+    const changed: Array<{ id: string; version: string }> = [];
+    const back: string[] = [];
+    const gone: string[] = [];
+    const dropped: string[] = [];
+    const leaves = (rows: readonly StoredInstallation[]) => {
+      for (const row of rows) {
+        if (!row.written) dropped.push(row.id);
+        else if (!row.missing) gone.push(row.id);
+      }
+    };
+    for (const [externalId, host] of wanted) {
+      const hostId = hostIds.get(externalId)!;
+      for (const [softwareKey, { versions }] of host.software) {
+        const softwareId = softwareIds.get(softwareKey)!;
+        const key = `${hostId}|${softwareId}`;
+        const rows = before.get(key) ?? [];
+        before.delete(key);
+        counts.installations += versions.size;
+        for (const row of rows) if (versions.has(row.version) && row.missing) back.push(row.id);
+        const left = rows.filter((row) => !versions.has(row.version));
+        const news = Array.from(versions).filter((version) => !rows.some((row) => row.version === version)).sort();
+        // An update: the row follows the version, so that its link does too.
+        for (const version of news) {
+          const row = left.find((item) => item.written) ?? left[0];
+          if (!row) { inserted.push({ host_id: hostId, software_id: softwareId, version }); continue; }
+          left.splice(left.indexOf(row), 1);
+          changed.push({ id: row.id, version });
+        }
+        leaves(left);
+      }
+    }
+    for (const rows of before.values()) leaves(rows);
+
+    if (inserted.length > 0) {
+      await mg.query(
+        `INSERT INTO inventory_installations (tenant_id, host_id, software_id, version)
+         SELECT $1, host_id, software_id, version FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS i(host_id, software_id, version)`,
+        [tenantId, inserted.map((row) => row.host_id), inserted.map((row) => row.software_id), inserted.map((row) => row.version)],
+      );
+    }
+    if (changed.length > 0) {
+      // An application carries no version of its own on a server: nothing to write again for it.
+      await mg.query(
+        `UPDATE inventory_installations i SET version = c.version, missing_since = NULL,
+                applied_version = CASE WHEN i.assignment_id IS NOT NULL THEN c.version ELSE i.applied_version END
+           FROM unnest($2::uuid[], $3::text[]) AS c(id, version) WHERE i.tenant_id = $1 AND i.id = c.id`,
+        [tenantId, changed.map((row) => row.id), changed.map((row) => row.version)],
+      );
+    }
+    if (back.length > 0) await mg.query(`UPDATE inventory_installations SET missing_since = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, back]);
+    if (gone.length > 0) await mg.query(`UPDATE inventory_installations SET missing_since = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, gone]);
+    if (dropped.length > 0) await mg.query(`DELETE FROM inventory_installations WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, dropped]);
+    counts.added = inserted.length + back.length;
+    counts.updated = changed.length;
+    counts.missing = gone.length + dropped.length;
+    return counts;
+  }
+
+  /**
+   * Ends a reading: the machines a complete one no longer lists are missing, the software nobody
+   * decided on is recognised with what the workspace holds now, and the report is written.
+   */
+  async finish(
+    source: InventorySource,
+    opts: InventoryOpts,
+    reading: { complete: boolean; read: readonly string[]; counts: ReadingCounts; filename?: string | null },
+  ): Promise<ReadingCounts> {
+    const { manager: mg, tenantId } = opts;
+    await lockInventory(mg, tenantId);
+    // The batches count the software each one lists: here, all of the reading's, once.
+    const [{ software }]: Array<{ software: number }> = await mg.query(
+      `SELECT count(DISTINCT i.software_id)::int AS software FROM inventory_installations i
+         JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.source = $2 AND h.external_type = $3 AND h.external_id = ANY($4::text[])
+        WHERE i.tenant_id = $1 AND i.missing_since IS NULL`,
+      [tenantId, source, INVENTORY_HOST_TYPE, reading.read],
+    );
+    const counts = { ...reading.counts, software };
+    if (reading.complete && reading.read.length > 0) counts.servers_missing = await this.missingHosts(mg, tenantId, source, reading.read);
+    await this.recognizeAgain(mg, tenantId);
+    await writeAuditLog(mg, {
+      table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
+      after: { source, filename: reading.filename ?? null, complete: reading.complete, counts }, userId: opts.userId ?? null, ...opts.audit,
+    });
+    return counts;
+  }
+
+  private async storeSoftware(mg: EntityManager, tenantId: string, identities: readonly SoftwareIdentity[]): Promise<Map<string, string>> {
+    const keys = identities.map((item) => item.key);
+    const read = async () => (await mg.query(
+      `SELECT id, software_key, component FROM inventory_software WHERE tenant_id = $1 AND software_key = ANY($2::text[])`, [tenantId, keys],
+    )) as Array<{ id: string; software_key: string; component: string | null }>;
+    let rows = await read();
+    const known = new Set(rows.map((row) => row.software_key));
+    const added = identities.filter((item) => !known.has(item.key));
+    if (added.length > 0) {
+      await mg.query(
+        `INSERT INTO inventory_software (tenant_id, software_key, publisher, name, package_format, component, state, reason)
+         SELECT $1, i.key, i.publisher, i.name, i.package_format, i.component, 'to_decide', 'unknown'
+           FROM jsonb_to_recordset($2::jsonb) AS i(key text, publisher text, name text, package_format text, component text)`,
+        [tenantId, JSON.stringify(added)],
+      );
+      rows = [...rows, ...(await read()).filter((row) => !known.has(row.software_key))];
+    }
+    // A program for a machine at least: the mark never comes back, or two machines would write it in turn.
+    const programs = new Set(identities.filter((item) => !item.component).map((item) => item.key));
+    const unmarked = rows.filter((row) => row.component && programs.has(row.software_key)).map((row) => row.id);
+    if (unmarked.length > 0) await mg.query(`UPDATE inventory_software SET component = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, unmarked]);
+    return new Map(rows.map((row) => [row.software_key, row.id]));
+  }
+
+  /** Writes the machines that are new or that say something else, and proposes a record for those nobody decided on. */
+  private async storeHosts(
+    mg: EntityManager, tenantId: string, source: InventorySource, wanted: ReadonlyMap<string, { observed: ObservedHost }>, counts: ReadingCounts,
+  ): Promise<Map<string, string>> {
+    const stored = await this.hosts(mg, tenantId, source);
+    const byExternalId = new Map(stored.map((row) => [row.external_id, row]));
+    const { index, assets } = await this.names.servers(mg, tenantId);
+    // A record belongs to one machine of a source: the one it is linked to, or the one a person said.
+    const holders = new Map<string, string>();
+    for (const row of stored) {
+      const assetId = row.asset_id ?? row.proposal.asset_id;
+      if (assetId && (row.state === 'linked' || row.state === 'missing' || row.proposal.by === 'person')) holders.set(assetId, row.external_id);
+    }
+    type Reading = { row?: StoredHost; observed: ObservedHost; state: string; proposal: Proposal; candidates: string[]; asset_id: string | null };
+    const readings = new Map<string, Reading>();
+    const claims = new Map<string, string[]>();
+    const claim = (assetId: string | null, externalId: string) => { if (assetId) claims.set(assetId, [...(claims.get(assetId) ?? []), externalId]); };
+    for (const row of stored) if (!wanted.has(row.external_id)) claim(claimOf(row), row.external_id);
+    for (const [externalId, { observed }] of wanted) {
+      const row = byExternalId.get(externalId);
+      const linked = row?.asset_id && (row.state === 'linked' || row.state === 'missing') ? row.asset_id : null;
+      if (linked) {
+        readings.set(externalId, { row, observed, state: 'linked', proposal: withoutMissing(row!.proposal), candidates: [], asset_id: linked });
+      } else if (row?.proposal.by === 'person' && !(row.proposal.action === 'link' && !assets.has(row.proposal.asset_id!))) {
+        readings.set(externalId, { row, observed, state: row.proposal.action === 'set_aside' ? 'ignored' : 'ambiguous', proposal: withoutMissing(row.proposal), candidates: row.candidate_asset_ids, asset_id: null });
+      } else {
+        const found = recognizeServer(observed, index, assets, (assetId) => holders.has(assetId) && holders.get(assetId) !== externalId);
+        const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted';
+        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: proposed(found), candidates: found.candidates, asset_id: null };
+        if (lost) reading.proposal = { by: 'rule', reason: 'asset_deleted' };
+        readings.set(externalId, reading);
+        claim(found.assetId, externalId);
+      }
+    }
+    // Two machines the rules give one record: neither is sure, whichever was read first.
+    for (const [assetId, claimants] of claims) {
+      if (claimants.length < 2) continue;
+      for (const externalId of claimants) {
+        const reading = readings.get(externalId) ?? { ...byExternalId.get(externalId)!, row: byExternalId.get(externalId) };
+        readings.set(externalId, { ...reading, state: 'ambiguous', proposal: { by: 'rule', reason: reading.proposal.reason === 'asset_deleted' ? 'asset_deleted' : 'record_taken' }, candidates: [assetId] });
+      }
+    }
+    const written: Array<{ external_id: string; name: string; state: string; observed: ObservedHost; proposal: Proposal; candidates: string[]; asset_id: string | null }> = [];
+    for (const [externalId, { row, observed, state, proposal, candidates, asset_id }] of readings) {
+      if (row && row.state === state && stable([row.observed, row.proposal, row.candidate_asset_ids]) === stable([observed, proposal, candidates])) continue;
+      if (!row) counts.servers_added += 1;
+      written.push({ external_id: externalId, name: observed.name, state, observed, proposal, candidates, asset_id });
+    }
+    if (written.length > 0) {
+      // `managed_fields` empty: the inventory holds no field of the record, so its page locks none.
+      await mg.query(
+        `INSERT INTO asset_external_links AS l (tenant_id, source, external_type, external_id, external_name, state, asset_id, observed, proposal, candidate_asset_ids, managed_fields, last_seen_at)
+         SELECT $1, $2, $3, w.external_id, w.name, w.state, w.asset_id, w.observed, w.proposal,
+                ARRAY(SELECT jsonb_array_elements_text(w.candidates)::uuid), '{}', now()
+           FROM jsonb_to_recordset($4::jsonb) AS w(external_id text, name text, state text, asset_id uuid, observed jsonb, proposal jsonb, candidates jsonb)
+         ON CONFLICT (tenant_id, source, external_type, external_id) DO UPDATE
+            SET external_name = EXCLUDED.external_name, state = EXCLUDED.state, asset_id = EXCLUDED.asset_id, observed = EXCLUDED.observed, proposal = EXCLUDED.proposal,
+                candidate_asset_ids = EXCLUDED.candidate_asset_ids, last_seen_at = now(), updated_at = now()`,
+        [tenantId, source, INVENTORY_HOST_TYPE, JSON.stringify(written)],
+      );
+    }
+    const ids: Array<{ id: string; external_id: string }> = await mg.query(
+      `SELECT id, external_id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_type = $3 AND external_id = ANY($4::text[])`,
+      [tenantId, source, INVENTORY_HOST_TYPE, Array.from(wanted.keys())],
+    );
+    return new Map(ids.map((row) => [row.external_id, row.id]));
+  }
+
+  /** What the rules say of machines a person takes their decision back on. */
+  async proposeAgain<T extends { id: string; source: string; external_id: string; observed: ObservedHost }>(mg: EntityManager, tenantId: string, rows: readonly T[]) {
+    if (rows.length === 0) return [];
+    const { index, assets } = await this.names.servers(mg, tenantId);
+    const changes: Array<{ row: T; proposal: Proposal; candidates: string[] }> = [];
+    const again = new Set(rows.map(({ id }) => id));
+    const holders = new Set<string>();
+    for (const source of new Set(rows.map((row) => row.source))) {
+      for (const host of await this.hosts(mg, tenantId, source as InventorySource)) if (!again.has(host.id)) holders.add(`${source}|${host.asset_id ?? host.proposal.asset_id ?? claimOf(host)}`);
+    }
+    for (const row of rows) {
+      const found = recognizeServer(row.observed, index, assets, (assetId) => holders.has(`${row.source}|${assetId}`));
+      if (found.assetId) holders.add(`${row.source}|${found.assetId}`);
+      changes.push({ row, proposal: proposed(found), candidates: found.candidates });
+    }
+    return changes;
+  }
+
+  private hosts(mg: EntityManager, tenantId: string, source: InventorySource): Promise<StoredHost[]> {
+    return mg.query(
+      `SELECT id, external_id, asset_id, state, observed, proposal, candidate_asset_ids FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_type = $3 ORDER BY external_id`,
+      [tenantId, source, INVENTORY_HOST_TYPE],
+    );
+  }
+
+  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it. */
+  private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
+    const kept = new Set(read);
+    const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !kept.has(row.external_id));
+    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && (row.asset_id || row.proposal.by === 'person')).map((row) => row.id);
+    const left = absent.filter((row) => !row.asset_id && row.proposal.by !== 'person').map((row) => row.id);
+    if (signalled.length > 0) {
+      await mg.query(
+        `UPDATE asset_external_links SET state = 'missing', proposal = proposal || jsonb_build_object('missing_since', now()), updated_at = now()
+          WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+        [tenantId, signalled],
+      );
+    }
+    if (left.length > 0) await mg.query(`DELETE FROM asset_external_links WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, left]);
+    return signalled.length + left.length;
+  }
+
+  /**
+   * What the software nobody decided on is, with the rules, the catalog and the workspace of today.
+   * One already tied to a technology or an application keeps it: the past decision comes first. A
+   * target deleted since is a question again.
+   */
+  async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; decided: boolean }> = await mg.query(
+      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target, decided_at IS NOT NULL AS decided
+         FROM inventory_software
+        WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
+          AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
+            OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL))
+        ORDER BY id`,
+      [tenantId, ids ?? null],
+    );
+    if (rows.length === 0) return;
+    const names = await this.names.load(mg, tenantId, rows);
+    const changed = rows.flatMap((row) => {
+      const found = recognize(row, names);
+      const next = row.decided ? { ...found, state: 'to_decide' as const, reason: 'target_deleted' as const, target: null } : found;
+      const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
+        && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
+      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) }];
+    });
+    if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
+  }
+}
+
+/** The record the rules give a machine, or gave it before another one asked for the same. */
+const claimOf = ({ asset_id, proposal, candidate_asset_ids }: StoredHost): string | null =>
+  (asset_id || proposal.by === 'person' ? null : proposal.asset_id ?? (proposal.reason === 'record_taken' ? candidate_asset_ids[0] ?? null : null));
+
+const proposed = (found: ServerRecognition): Proposal => ({
+  by: 'rule', reason: found.reason, ...(found.state === 'ready' ? { action: 'link' as const, asset_id: found.assetId! } : found.state === 'set_aside' ? { action: 'set_aside' as const } : {}),
+});
+
+const withoutMissing = ({ missing_since: _, ...proposal }: Proposal): Proposal => proposal;
+
+/** The columns that say what a software becomes. */
+export function targetColumns(target: SoftwareTarget | null) {
+  return {
+    target_kind: target?.kind ?? null,
+    target,
+    technology_id: target?.kind === 'technology' ? target.id : null,
+    application_id: target?.kind === 'application' ? target.id : null,
+  };
+}
+
+type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[] } & ReturnType<typeof targetColumns>;
+
+export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { userId: string | null } | null): Promise<void> {
+  await mg.query(
+    `UPDATE inventory_software s
+        SET state = c.state, reason = c.reason, candidates = COALESCE(c.candidates, s.candidates), target_kind = c.target_kind,
+            target = NULLIF(c.target, 'null'::jsonb), technology_id = c.technology_id, application_id = c.application_id,
+            decided_by = CASE WHEN $3 = 'person' THEN $4::uuid WHEN $3 = 'rule' THEN NULL ELSE s.decided_by END,
+            decided_at = CASE WHEN $3 = 'person' THEN now() WHEN $3 = 'rule' THEN NULL ELSE s.decided_at END
+       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid)
+      WHERE s.tenant_id = $1 AND s.id = c.id`,
+    [tenantId, JSON.stringify(changes), decided === undefined ? 'keep' : decided ? 'person' : 'rule', decided?.userId ?? null],
+  );
+}

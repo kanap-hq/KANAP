@@ -1,0 +1,156 @@
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { ImportRoute } from '../audit/security-events';
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermissionGuard } from '../auth/permission.guard';
+import { RequireLevel } from '../auth/require-level.decorator';
+import { csvExportFormat } from '../common/csv/csv-export.service';
+import { csvExportBody } from '../common/csv/send-csv-export';
+import { languageOf } from '../common/csv-sheet';
+import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
+import { hasLevel } from '../common/relations/relations-access';
+import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
+import { csvImportMulterOptions } from '../common/upload';
+import { requireManager, UUID_RE } from '../technologies/technology-rows';
+import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
+import { applicationRights, type ApplicationRights } from './inventory-applications';
+import { InventoryFileService } from './inventory-file.service';
+import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
+import type { InventoryOpts } from './inventory.types';
+
+/** Who asks, in their request's transaction. */
+const optsOf = (ctx: TenantRequest): InventoryOpts => ({ manager: requireManager(ctx.manager), tenantId: ctx.tenantId, userId: ctx.userId || null });
+
+/** The applications the person reads, a Business Contributor's own only, and whether they may write their servers. */
+async function rightsOf(ctx: TenantRequest): Promise<ApplicationRights> {
+  const manager = requireManager(ctx.manager);
+  const access = hasLevel(ctx, 'applications', 'reader')
+    ? { scope: await resolveBusinessContributorScopeForUser({ manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin }, 'applications', 'reader') }
+    : null;
+  return applicationRights(manager, ctx.tenantId, access, hasLevel(ctx, 'applications', 'member'));
+}
+
+function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
+  const ids = (value: unknown, field: string): string[] | undefined => {
+    if (value == null) return undefined;
+    if (!Array.isArray(value) || value.length === 0 || value.length > 5000 || !value.every((id) => UUID_RE.test(String(id)))) throw new BadRequestException(`${field} must be a list of identifiers.`);
+    return Array.from(new Set(value.map(String)));
+  };
+  return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids') };
+}
+
+/**
+ * The software inventory (lot V6a of 26.12.5, `doc/api-reference.md`): one screen for every source, a
+ * file today, GLPI next, then Netbox. Its rights are those of the Netbox integration.
+ */
+@UseGuards(JwtAuthGuard, PermissionGuard)
+@RequireLevel('infrastructure', 'admin')
+@Controller('inventory')
+export class InventoryController {
+  constructor(
+    private readonly lists: InventoryListsService,
+    private readonly applying: InventoryApplyService,
+    private readonly files: InventoryFileService,
+  ) {}
+
+  @Get('summary')
+  summary(@Tenant() ctx: TenantRequest) {
+    return this.lists.summary(optsOf(ctx));
+  }
+
+  @Get('software')
+  async software(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.listSoftware(query ?? {}, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Post('software/decide')
+  async decideSoftware(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.decideSoftware(body, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Post('software/undo')
+  async undoSoftware(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.undoSoftware(body, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Get('software/:id')
+  async softwareDetail(@Param('id') id: string, @Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.softwareDetail(id, query ?? {}, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Get('servers')
+  servers(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.listServers(query ?? {}, optsOf(ctx));
+  }
+
+  @Post('servers/decide')
+  decideServers(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.decideServers(body, optsOf(ctx));
+  }
+
+  @Post('servers/undo')
+  undoServers(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.undoServers(body, optsOf(ctx));
+  }
+
+  @Get('servers/:id')
+  async serverDetail(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.lists.serverDetail(id, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Get('differences')
+  async differences(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    const rights = await rightsOf(ctx);
+    return showDifferences(await this.applying.differences(optsOf(ctx), rights), query ?? {}, rights);
+  }
+
+  @LongRunningRequest(BULK_WRITE_TIMEOUTS)
+  @Post('preview')
+  async preview(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    const rights = await rightsOf(ctx);
+    return nameApplications(await this.applying.preview(scopeOf(body), optsOf(ctx), rights), rights);
+  }
+
+  /** Everything or nothing: the request's transaction. */
+  @LongRunningRequest(BULK_WRITE_TIMEOUTS)
+  @Post('apply')
+  async apply(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    const rights = await rightsOf(ctx);
+    const digest = typeof body?.digest === 'string' ? body.digest : undefined;
+    return nameApplications(await this.applying.apply({ ...scopeOf(body), digest }, optsOf(ctx), rights), rights);
+  }
+
+  @Get('reports')
+  reports(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.reports(query ?? {}, optsOf(ctx));
+  }
+
+  @Get('reports/:id')
+  async report(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.lists.report(id, optsOf(ctx), await rightsOf(ctx));
+  }
+
+  @Get('file/export')
+  async template(@Query('language') languageRaw: string | undefined, @Query('format') formatRaw: unknown, @Res() res: Response, @Tenant() ctx: TenantRequest) {
+    const language = await languageOf(requireManager(ctx.manager), ctx.tenantId, ctx.userId || null, languageRaw);
+    res.send(await csvExportBody(res, this.files.template(language, csvExportFormat(formatRaw, 'template'))));
+  }
+
+  /** Checks an inventory file, or loads it with `dryRun=false`: the lists are filled, the records wait for Apply. */
+  @LongRunningRequest(BULK_WRITE_TIMEOUTS)
+  @ImportRoute('software_inventory')
+  @Post('file/import')
+  @UseInterceptors(FileInterceptor('file', csvImportMulterOptions))
+  async import(
+    @UploadedFile() file: Express.Multer.File,
+    @Query('dryRun') dryRun: string | undefined,
+    @Query('complete') complete: string | undefined,
+    @Query('language') languageRaw: string | undefined,
+    @Tenant() ctx: TenantRequest,
+  ) {
+    const language = await languageOf(requireManager(ctx.manager), ctx.tenantId, ctx.userId || null, languageRaw);
+    return this.files.import({ file, dryRun: String(dryRun ?? 'true').toLowerCase() !== 'false', complete: String(complete ?? 'false').toLowerCase() === 'true', language }, optsOf(ctx));
+  }
+}

@@ -238,6 +238,8 @@ TENANT_TABLES=(
   interface_middleware_applications
   interface_owners
   interfaces
+  inventory_installations
+  inventory_software
   item_sequences
   location_contacts
   location_links

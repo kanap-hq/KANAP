@@ -1,0 +1,78 @@
+import * as assert from 'node:assert/strict';
+import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
+import { branchOf, isPending, operatingSystemOf, planGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
+import { recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
+
+// What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
+
+const version = (label: string, id: string | null = label): PlanVersion => ({ id, label, cpe_version: null, build_prefixes: null });
+const seen = (id: string, number: string, more: Partial<PlanInstallation> = {}): PlanInstallation => ({ id, host_id: 'h', software_name: 'x', package_format: null, version: number, link_id: null, applied_version: null, ...more });
+const link = (id: string, label: string | null, installed: string | null, source = 'agent', ref: string | null = 'file'): PlanLink => ({ id, technology_version_id: label, label, cpe_version: null, build_prefixes: null, installed_version: installed, source, source_ref: ref });
+const plan = (installations: PlanInstallation[], links: PlanLink[] = [], versions = [version('2.4'), version('2.2')]) => planGroup({ source: 'file', versions, installations, links });
+
+// ---- The branch of a number ------------------------------------------------------------------------
+assert.deepEqual(branchOf([version('2.4'), version('2')], '2.4.58-1ubuntu8.21', 'apache2'), { label: '2.4', id: '2.4' }, 'the most precise, inside the package version');
+assert.deepEqual(branchOf([version('10.11')], '1:10.11.13-0ubuntu0.24.04.1', 'mariadb-server'), { label: '10.11', id: '10.11' });
+assert.deepEqual(branchOf([version('10.0'), version('9.5')], '11.0.7', 'GLPI'), { label: '11.0', id: null }, 'a branch nobody has takes the shape of the others');
+assert.deepEqual(branchOf([version('139'), version('138')], '140.0.3485.54', 'Browser'), { label: '140', id: null });
+assert.deepEqual(branchOf([], '26.218.1108', 'Tool'), { label: '26.218', id: null });
+assert.deepEqual(branchOf([version('2019'), version('2022')], '15.0.2000.5', 'Microsoft SQL Server 2019'), { label: '2019', id: '2019' }, 'the release of the name, when no number begins with it');
+assert.equal(branchOf([version('1.0')], null, 'Tool'), null);
+
+// ---- What an application writes ----------------------------------------------------------------------
+assert.deepEqual(plan([seen('i', '2.4.58')]).writes, [{ link_id: null, label: '2.4', version_id: '2.4', installed_version: '2.4.58', installations: ['i'] }]);
+assert.equal(plan([seen('i', '2.4.58', { package_format: 'deb' })]).writes[0].installed_version, '2.4.58 (deb)', 'a package says it is one');
+assert.equal(plan([seen('a', '2.4.58'), seen('b', '2.2.1')]).writes.length, 2, 'two versions of a software on a server are two links');
+assert.deepEqual(plan([seen('a', '2.4.58'), seen('b', '2.4.52')]).writes.map((write) => [write.installed_version, write.installations]), [['2.4.52', ['a', 'b']]], 'two numbers of a branch are one link, at the older');
+assert.equal(plan([seen('a', '2:2.4+93ubuntu2'), seen('b', '2.4.58-1ubuntu8.21')]).writes[0].installed_version, '2.4.58-1ubuntu8.21', 'a number that says more is kept');
+assert.deepEqual(plan([seen('i', '')]).writes.map(({ label, installed_version }) => [label, installed_version]), [[null, null]]);
+const settled = seen('i', '2.4.58', { link_id: 'l', applied_version: '2.4.58' });
+assert.deepEqual(plan([settled], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], removed: [], unchanged: 1 }, 'nothing to write twice');
+assert.deepEqual(plan([{ ...settled, version: '2.4.60' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, installed_version }) => [link_id, installed_version]), [['l', '2.4.60']], 'the link follows the version');
+assert.deepEqual(plan([{ ...settled, version: '2.2.9' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, label }) => [link_id, label]), [['l', '2.2']], 'and the branch');
+assert.deepEqual(plan([{ ...settled, link_id: null }]), { writes: [], held: [], removed: ['i'], unchanged: 0 }, 'a link a person deleted is not written again');
+
+// A link of a person, or of another source, speaks for the software: nothing is written.
+for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agent', 'glpi']] as const) {
+  const same = plan([seen('i', '2.4.58-1ubuntu8.21')], [link('l', '2.4', '2.4.58', source, ref)]);
+  assert.deepEqual([same.writes, same.held], [[], [{ installation_id: 'i', link_id: 'l', differs: false }]], source);
+  assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.2', '2.2.1', source, ref)]).held[0].differs, true);
+  assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)]).held[0].differs, false, 'the branch alone agrees');
+}
+
+assert.deepEqual([[null, null, '1'], ['l', '1', '1'], ['l', '1', '2'], [null, '1', '1'], ['l', null, '1']].map(([link_id, applied_version, number]) => isPending({ link_id, applied_version, version: number! })), [true, false, true, false, false]);
+
+// ---- Operating systems -------------------------------------------------------------------------------
+const os = (name: string, number: string | null = null, build: string | null = null) => { const found = operatingSystemOf({ name, version: number, build }); return found && [found.label, found.installed_version]; };
+assert.deepEqual(os('Microsoft Windows 11 Professionnel', '25H2', '26200.9711'), ['Windows 11', '10.0.26200.9711']);
+assert.deepEqual(os('Microsoft Windows Server 2022 Standard', '21H2', '10.0.20348.2402'), ['Windows Server 2022', '10.0.20348.2402']);
+assert.deepEqual(os('Microsoft® Windows Server® 2012 R2 Datacenter', '6.3.9600'), ['Windows Server 2012 R2', null]);
+assert.deepEqual(os('Ubuntu 24.04.4 LTS', '24.04.4 LTS (Noble Numbat)'), ['Ubuntu 24.04', '24.04.4']);
+assert.deepEqual(os('Debian GNU/Linux 12 (bookworm)', '12.5'), ['Debian 12', '12.5']);
+assert.deepEqual(os('Red Hat Enterprise Linux', '9.4 (Plow)'), ['Red Hat Enterprise Linux 9', '9.4']);
+assert.equal(os(''), null);
+
+// ---- Which record a machine is -----------------------------------------------------------------------
+const record = (id: string, name: string, more: Partial<ExistingAsset> = {}): ExistingAsset => ({
+  id, name, asset_reference: null, status: 'active', kind: 'vm', location_id: null, sub_location_id: null, hostname: null, domain: null, fqdn: null, operating_system: null,
+  ip_addresses: null, serial_number: null, manufacturer: null, model: null, rack_location: null, rack_unit: null, ...more,
+} as ExistingAsset);
+const machine = (name: string, more: Partial<ObservedHost> = {}): ObservedHost => ({ name, fqdn: null, serial: null, kind: null, os: { name: null, version: null, build: null }, ...more });
+function find(host: ObservedHost, records: ExistingAsset[], taken: string[] = []) {
+  const found = recognizeServer(host, buildMatcherIndex(records), new Map(records.map((row) => [row.id, row as KnownAsset])), (id) => taken.includes(id));
+  return [found.state, found.reason, found.assetId ?? found.candidates.join()];
+}
+assert.deepEqual(find(machine('renamed', { serial: 'cz1234abcd' }), [record('a', 'old', { serial_number: 'CZ1234ABCD' })]), ['ready', 'serial', 'a']);
+assert.deepEqual(find(machine('APP-01'), [record('a', 'app-01')]), ['ready', 'name', 'a']);
+assert.deepEqual(find(machine('app-01'), [record('a', 'app-01'), record('b', 'APP-01')]), ['to_decide', 'several_candidates', 'a,b']);
+assert.deepEqual(find(machine('app-01.north.test'), [record('a', 'app-01')])[0], 'to_decide', 'a short name is not a full one');
+assert.deepEqual(find(machine('app-01'), [record('a', 'app-01')], ['a']), ['to_decide', 'record_taken', 'a']);
+assert.deepEqual(find(machine('app-01'), [record('a', 'app-01', { status: 'retired' })]), ['to_decide', 'record_retired', 'a']);
+assert.deepEqual(find(machine('app-01', { serial: 'SN-0001' }), [record('a', 'app-01', { serial_number: 'SN-0002' })]), ['to_decide', 'record_differs', 'a']);
+assert.deepEqual(find(machine('new', { kind: 'QEMU' }), []), ['to_decide', 'unknown_server', ''], 'a virtual machine is a question');
+assert.deepEqual(find(machine('new', { kind: 'Tower' }), []), ['to_decide', 'unknown_server', '']);
+assert.deepEqual(find(machine('new', { kind: 'Notebook' }), []), ['set_aside', 'workstation', '']);
+assert.deepEqual(find(machine('pc-7', { kind: 'Notebook' }), [record('a', 'pc-7')]), ['ready', 'name', 'a'], 'a workstation that has its record');
+assert.deepEqual(['0000', 'Not Specified', 'To be filled by O.E.M.', '', null, 'CZ1234ABCD'].map(usableSerial), [null, null, null, null, null, 'CZ1234ABCD']);
+
+console.log('software inventory plan: ok');

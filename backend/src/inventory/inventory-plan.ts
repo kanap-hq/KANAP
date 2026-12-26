@@ -1,0 +1,187 @@
+import { installedVersionFits, type VersionPrefixes } from '../technologies/installed-version';
+import { packagedNumber, packageVersion } from '../technologies/package-version';
+import { matchVersionLabel } from '../technologies/version-label-match';
+import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
+import { INVENTORY_LINK_SOURCE } from './inventory.types';
+import type { ObservedHost } from './server-recognition';
+
+/**
+ * What an application writes, worked out before anything is written: the preview shows it, Apply does
+ * it, and the differences are what it leaves alone. Pure: the services bring the rows.
+ */
+
+/** A version of the technology a link would name; `id` null: of a catalog entry not adopted yet. */
+export type PlanVersion = VersionPrefixes & { id: string | null };
+export type PlanInstallation = {
+  id: string;
+  host_id: string;
+  software_name: string;
+  package_format: string | null;
+  version: string;
+  link_id: string | null;
+  applied_version: string | null;
+};
+export type PlanLink = {
+  id: string;
+  technology_version_id: string | null;
+  label: string | null;
+  cpe_version: string | null;
+  build_prefixes: string[] | null;
+  installed_version: string | null;
+  source: string;
+  source_ref: string | null;
+};
+/** One technology on one server, with everything the inventory reads of it there. */
+export type PlanGroup = { source: string; versions: readonly PlanVersion[]; installations: readonly PlanInstallation[]; links: readonly PlanLink[] };
+
+export type LinkWrite = {
+  /** The link to change; null: a new one. */
+  link_id: string | null;
+  /** The version by its label, null without one; `version_id` when the technology has it already. */
+  label: string | null;
+  version_id: string | null;
+  installed_version: string | null;
+  installations: string[];
+};
+export type GroupPlan = {
+  writes: LinkWrite[];
+  /** Installations a link of another source, or of a person, speaks for: nothing is written for them. */
+  held: Array<{ installation_id: string; link_id: string; differs: boolean }>;
+  /** Installations whose link a person deleted: not written again. */
+  removed: string[];
+  unchanged: number;
+};
+
+/** Nothing written yet for this version, or another version since. */
+export function isPending(row: Pick<PlanInstallation, 'version' | 'link_id' | 'applied_version'>): boolean {
+  return row.applied_version == null ? row.link_id == null : row.link_id != null && row.applied_version !== row.version;
+}
+
+/** `isPending`, in SQL, for a row of `inventory_installations` not missing. */
+export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL
+  THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL ELSE ${i}.link_id IS NOT NULL AND ${i}.applied_version <> ${i}.version END)`;
+
+export function planGroup(group: PlanGroup): GroupPlan {
+  const plan: GroupPlan = { writes: [], held: [], removed: [], unchanged: 0 };
+  const ours = group.links.filter((link) => link.source === INVENTORY_LINK_SOURCE && link.source_ref === group.source);
+  const others = group.links.filter((link) => !ours.includes(link));
+  const present = group.installations.filter((item) => {
+    if (item.applied_version != null && item.link_id == null) plan.removed.push(item.id);
+    return item.applied_version == null || item.link_id != null;
+  });
+  if (others.length > 0) {
+    for (const item of present) {
+      const agreeing = others.find((link) => agrees(item, link));
+      const link = agreeing ?? others.find(({ id }) => id === item.link_id) ?? others[0];
+      plan.held.push({ installation_id: item.id, link_id: link.id, differs: !agreeing });
+    }
+    return plan;
+  }
+
+  // Two numbers of one branch are one link, which keeps the older: the flaws of the server are its.
+  const branches = new Map<string, { label: string | null; id: string | null; number: string | null; items: PlanInstallation[] }>();
+  for (const item of present) {
+    const number = item.version ? packageVersion(item.version, item.package_format) : null;
+    const branch = branchOf(group.versions, number, item.software_name);
+    const key = branch?.label.toLowerCase() ?? '';
+    const known = branches.get(key);
+    if (!known) branches.set(key, { label: branch?.label ?? null, id: branch?.id ?? null, number: branch ? number : null, items: [item] });
+    else {
+      known.items.push(item);
+      if (number && known.number && older(number, known.number)) known.number = number;
+    }
+  }
+  const free = new Set(ours);
+  const wanted = Array.from(branches.values()).map((branch) => {
+    const link = ours.find((item) => (item.label?.toLowerCase() ?? '') === (branch.label?.toLowerCase() ?? '')) ?? null;
+    if (link) free.delete(link);
+    return { branch, link };
+  });
+  for (const { branch, link: same } of wanted) {
+    // The link of an installation that changed branch follows it; a link nothing explains is left, and signalled.
+    const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item)) ?? null;
+    if (link) free.delete(link);
+    if (link && link === same && link.installed_version === branch.number && branch.items.every((item) => item.link_id === link.id && !isPending(item))) plan.unchanged += 1;
+    else plan.writes.push({ link_id: link?.id ?? null, label: branch.label, version_id: branch.id, installed_version: branch.number, installations: branch.items.map(({ id }) => id) });
+  }
+  return plan;
+}
+
+/** Whether a link somebody else wrote says what the inventory reads: the same branch, and the same number when it has one. */
+function agrees(item: PlanInstallation, link: PlanLink): boolean {
+  if (!item.version) return true;
+  if (link.installed_version) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
+  return !!link.label && installedVersionFits(packageVersion(item.version, item.package_format), { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });
+}
+
+/** The older of two numbers, and of `8.3` and `8.3.6` the one that says more. */
+function older(a: string, b: string): boolean {
+  const [one, other] = [packagedNumber(a) ?? a, packagedNumber(b) ?? b];
+  if (one.startsWith(`${other}.`) || other.startsWith(`${one}.`)) return one.length > other.length;
+  return (compareVersions(one, other) ?? 0) < 0;
+}
+
+const prefixesOf = (version: PlanVersion): string[] =>
+  (version.build_prefixes?.length ? version.build_prefixes : [version.cpe_version ?? '', version.label.trim().split(/\s+/)[0]]);
+
+/**
+ * The branch of a number among the versions of its technology: the most precise that begins it, else the
+ * release the software's name says (`SQL Server 2019`). A branch nobody has yet takes the shape of the
+ * others (`11.0` beside `10.0`), two parts when there is none. Null without a number nor a release.
+ */
+export function branchOf(versions: readonly PlanVersion[], number: string | null, softwareName: string): { label: string; id: string | null } | null {
+  const plain = number ? packagedNumber(number) ?? number : null;
+  if (plain) {
+    const fitting = versions.filter((version) => installedVersionFits(plain, version))
+      .map((version) => ({ version, length: Math.max(...prefixesOf(version).filter((prefix) => plain.toLowerCase().startsWith(prefix.trim().toLowerCase())).map((prefix) => prefix.trim().length)) }))
+      .sort((a, b) => b.length - a.length);
+    if (fitting.length === 1 || (fitting.length > 1 && fitting[0].length > fitting[1].length)) return { label: fitting[0].version.label, id: fitting[0].version.id };
+  }
+  const release = /\s(\d[\w.]*(?: (?:R\d|SP\d))?)$/i.exec(softwareName)?.[1];
+  if (release) {
+    const named = matchVersionLabel(versions, release);
+    if (named.kind !== 'none') return { label: named.row.label, id: named.row.id };
+  }
+  if (!plain) return null;
+  const segments = versionSegments(plain);
+  if (!segments) return { label: plain, id: null };
+  const shapes = versions.filter((version) => !version.build_prefixes?.length).map((version) => /^\d+(?:\.\d+)*$/.exec(version.label.trim())?.[0].split('.').length).filter((length): length is number => !!length);
+  const depth = shapes.length > 0 ? mostFrequent(shapes) : 2;
+  return { label: segments.slice(0, depth).join('.'), id: null };
+}
+
+function mostFrequent(values: readonly number[]): number {
+  const counts = new Map<number, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return Array.from(counts).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+}
+
+/** Distributions whose version is their first number, or their first two. */
+const LINUX: ReadonlyArray<readonly [RegExp, string, number]> = [
+  [/^ubuntu\b/i, 'Ubuntu', 2], [/^debian\b/i, 'Debian', 1], [/^red hat enterprise linux\b/i, 'Red Hat Enterprise Linux', 1], [/^rocky linux\b/i, 'Rocky Linux', 1],
+  [/^almalinux\b/i, 'AlmaLinux', 1], [/^centos stream\b/i, 'CentOS Stream', 1], [/^centos\b/i, 'CentOS', 1], [/^oracle linux\b/i, 'Oracle Linux', 1],
+  [/^amazon linux\b/i, 'Amazon Linux', 1], [/^alpine linux\b/i, 'Alpine Linux', 2],
+];
+
+/**
+ * The operating system of a machine as Kadratis names it, and its exact number: `Ubuntu 24.04.4 LTS`
+ * is `Ubuntu 24.04`, 24.04.4; a Windows build (`26200.9711`) is written whole (`10.0.26200.9711`).
+ */
+export function operatingSystemOf(os: ObservedHost['os']): { label: string; installed_version: string | null } | null {
+  const name = String(os.name ?? '').replace(/[®™]|\((?:r|tm)\)/gi, '').replace(/^microsoft\s+/i, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  const version = String(os.version ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+  const windows = /^windows (server )?(\d{4}|\d+(?:\.\d+)?|vista|xp)( r2)?/i.exec(name);
+  if (windows) {
+    const label = `Windows ${windows[1] ? 'Server ' : ''}${windows[2]}${windows[3] ? ' R2' : ''}`;
+    const build = [os.build, os.version].map((value) => /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(String(value ?? '').trim())?.[1]).find(Boolean);
+    return { label, installed_version: build ? `10.0.${build}` : null };
+  }
+  const linux = LINUX.find(([pattern]) => pattern.test(name));
+  const number = /\d+(?:\.\d+)*/.exec(version)?.[0] ?? /\d+(?:\.\d+)*/.exec(name)?.[0] ?? null;
+  if (linux && number) {
+    const release = number.split('.').slice(0, linux[2]).join('.');
+    return { label: `${linux[1]} ${release}`, installed_version: number === release ? null : number };
+  }
+  return { label: version && !name.toLowerCase().includes(version.toLowerCase()) ? `${name} ${version}` : name, installed_version: null };
+}

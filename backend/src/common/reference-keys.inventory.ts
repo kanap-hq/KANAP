@@ -79,7 +79,7 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   // deleting a user removes their key there too (UsersDeleteService).
   'portfolio_project_opex.covered_user_ids': 'Team members a budget line covers in the project costs (jsonb list). Deleting a user removes it from the lists (UsersDeleteService).',
   'asset_external_links.candidate_asset_ids':
-    'Match candidates (uuid[]) recomputed at every Netbox sync; the reader drops the ids of assets that are gone.',
+    'Match candidates (uuid[]) recomputed at every Netbox sync and every reading of an inventory; the readers drop the ids of assets that are gone.',
   'allocation_rules.company_ids':
     'List of companies (uuid[]). A company named here cannot be deleted: the company delete check counts the ' +
     'default allocation methods that spread over it (companies/company-usages.ts).',

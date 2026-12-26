@@ -89,6 +89,8 @@ export interface CsvReadSchema {
    * Unset, the guard is undone as on any other cell.
    */
   keepsGuardedDash?: boolean;
+  /** The data rows the file may carry, `CSV_ROW_CAP` unless its import takes more (an inventory). */
+  maxRows?: number;
 }
 
 export interface CsvFieldColumn {
