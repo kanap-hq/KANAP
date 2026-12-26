@@ -129,7 +129,7 @@ async function testReplacedAndRemoved(world: World) {
   assert.deepEqual((await s.updates.list({}, s.opts, ALL)).items.map((item) => [item.containers, item.applications]), [[2, 2]], 'one line for the two applications');
   assert.equal((await s.reach.ofApplication(shop, s.opts, ALL)).packages[0].containers!.length, 1, 'each shows its own');
 
-  const newer = await s.controller.put(shop, upload(syftFile({ ...WEB, tag: '1.28-alpine', packages: [['musl', '1.2.5-r0'], ['openssl', '3.3.6-r0']] })), world.ctx);
+  const newer = await s.controller.put(shop, upload(syftFile({ ...WEB, tag: '1.28-alpine', packages: [['musl', '1.2.5-r0'], ['openssl', '3.3.6-r0']] })), world.ctx, { same_image: 'replace' });
   assert.equal(newer.replaced, true);
   const waiting = await s.reach.ofApplication(shop, s.opts, ALL);
   assert.deepEqual([waiting.containers!.map((one) => [one.version, one.check]), waiting.packages], [[['1.28-alpine', null]], []], 'what the file before said is gone at once');
@@ -176,7 +176,7 @@ async function testWithServers(world: World) {
   for (const server of [one, two]) await world.mg.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) SELECT $1, i.id, $3, 'web' FROM app_instances i WHERE i.tenant_id = $1 AND i.application_id = $2`, [world.tenantId, shop, server]);
   await s.controller.put(shop, upload(syftFile(WEB)), world.ctx);
   // The same package at the same version, on the server and in an image built on the same release.
-  await s.controller.put(shop, upload(trivyFile({ image: 'worker', tag: '2', system: ['debian', '12.7'], type: 'deb', packages: [['openssl', '3.0.14-1~deb12u2'], ['libssl3', '3.0.14-1~deb12u2']] })), world.ctx);
+  await s.controller.put(shop, upload(trivyFile({ image: 'worker', tag: '2', system: ['debian', '12.7'], type: 'deb', packages: [['libc6', '2.36-9+deb12u4'], ['openssl', '3.0.14-1~deb12u2'], ['libssl3', '3.0.14-1~deb12u2']] })), world.ctx);
   await s.controller.put(shop, upload(trivyFile({ image: 'tools', system: ['rocky', '9.3'], type: 'rpm', packages: [['openssl', '3.0.7-27.el9']] })), world.ctx);
   await s.publish();
   const found = await s.reach.ofApplication(shop, s.opts, ALL);
@@ -187,6 +187,86 @@ async function testWithServers(world: World) {
   assert.deepEqual([list.servers_not_examined, list.containers_not_examined], [1, 1]);
   assert.deepEqual(list.items.map((item) => [item.package!.release, item.servers, item.containers, item.applications]).sort(), [['Alpine Linux 3.20', 0, 1, 1], ['Debian 12', 1, 1, 1]]);
   assert.equal((await s.reach.ofAsset(one, s.opts)).totals!.open, 1, 'the server has its own flaws only');
+}
+
+/** Without the library every system has, a file does not list a system: nothing in it is said to be examined. */
+async function testNotASystem(world: World) {
+  const s = services(world);
+  await flaws(world);
+  const shop = await application(world, 'Shop');
+  const system = { type: 'operating-system', name: 'alpine', version: '3.20.3' };
+  const files: Array<[name: string, components: unknown[]]> = [
+    ['npm-alone', [{ type: 'library', name: 'a', version: '1', purl: 'pkg:npm/a@1' }]],
+    ['no-address', [{ type: 'library', name: 'openssl', version: '3.3.4-r0' }]],
+    ['busybox', [{ type: 'library', name: 'busybox', version: '1.36.1-r29', purl: 'pkg:apk/alpine/busybox@1.36.1-r29?distro=alpine-3.20.3' }]],
+  ];
+  for (const [name, components] of files) await s.controller.put(shop, upload({ bomFormat: 'CycloneDX', components: [system, ...components] }, `${name}.cdx.json`), world.ctx);
+  await s.controller.put(shop, upload(syftFile(WEB)), world.ctx);
+  await s.publish();
+  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state]), [['busybox', 'partial'], ['nginx', 'examined'], ['no-address', 'partial'], ['npm-alone', 'partial']]);
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, ALL, null) as any;
+  assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [3, ['examined', 'partial', 'partial', 'partial']], 'the assistant says the same');
+}
+
+/** Files at the limit, and one that cannot be judged: neither stops the other containers nor the servers. */
+async function testNoneStopsTheOthers(world: World) {
+  const files = alpine();
+  const debian = release('Debian 12');
+  for (const index of debian.indexes) files.set(indexAddress(index), packageList([['openssl', '3.0.15-1~deb12u1'], ['libc6', '2.36-9+deb12u4', 'glibc']]));
+  files.set(ADVISORY_FILES.debian, zip([record(`DEBIAN-${cve(1)}`, [cve(1)], [{ name: 'openssl', ecosystem: 'Debian:12', fixed: '3.0.15-1~deb12u1' }])]));
+  const s = services(world, files);
+  await flaws(world);
+  const deb = (name: string, version: string) => software('Debian', name, version, { package_format: 'deb' });
+  const server = await asset(world, 'SRV-1');
+  await read(world, [host('SRV-1', [deb('libc6', '2.36-9+deb12u4'), deb('openssl', '3.0.14-1~deb12u2')], {}, { name: 'Debian GNU/Linux 12 (bookworm)', version: '12', build: null })]);
+  await decideServer(world, 'SRV-1', { action: 'link', asset_id: server });
+  await apply(world);
+  const shop = await application(world, 'Shop');
+  const put = (name: string, packages: string) => world.mg.query(
+    `INSERT INTO application_sboms (tenant_id, application_id, name, file_name, system, packages) VALUES ($1, $2, $3, 'x.json', 'Debian 12', '[["libc6", "2.36-9+deb12u4"], ["openssl", "3.0.14-1~deb12u2"]]'::jsonb || ${packages})`, [world.tenantId, shop, name]);
+  for (const name of ['large-1', 'large-2', 'large-3']) await put(name, `(SELECT jsonb_agg(jsonb_build_array('${name}-' || n, '1-1')) FROM generate_series(1, 49998) AS g(n))`);
+  await s.publish();
+  const states = async () => (await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check?.state]);
+  assert.deepEqual(await states(), [['large-1', 'examined'], ['large-2', 'examined'], ['large-3', 'examined']]);
+  const updates = async () => (await s.updates.list({}, s.opts, ALL)).items.map((item) => [item.package!.name, item.servers, item.containers]);
+  assert.deepEqual(await updates(), [['openssl', 1, 3]]);
+
+  await world.mg.query(`DELETE FROM application_sboms WHERE tenant_id = $1 AND name <> 'large-1'`, [world.tenantId]);
+  await put('broken', `'[["openssl"]]'`);
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual([await states(), await updates(), (await s.updates.list({}, s.opts, ALL)).containers_not_examined], [[['broken', 'failed'], ['large-1', 'examined']], [['openssl', 1, 1]], 1]);
+}
+
+/** Two tags of one image: what the file would replace is named, and the person chooses. */
+async function testSameImage(world: World) {
+  const s = services(world);
+  const shop = await application(world, 'Shop');
+  const file = (tag: string, at: string | null, name = 'postgres') => upload({
+    bomFormat: 'CycloneDX', metadata: { ...(at ? { timestamp: at } : {}), component: { type: 'container', name: `${name}:${tag}` } },
+    components: [{ type: 'operating-system', name: 'alpine', version: '3.20.3' }, { type: 'library', name: 'musl', version: '1.2.5-r1', purl: 'pkg:apk/alpine/musl@1.2.5-r1' }],
+  });
+  const put = (tag: string, at: string | null, choice?: Record<string, string>) => s.controller.put(shop, file(tag, at), world.ctx, choice);
+  const asked = async (tag: string, at: string | null, choice?: Record<string, string>) => {
+    const error: any = await put(tag, at, choice).then(() => assert.fail('asked'), (caught) => caught);
+    assert.deepEqual([error.getStatus(), error.getResponse().code], [409, 'CONTAINER_LIST_SAME_IMAGE']);
+    return error.getResponse().params;
+  };
+  const held = async () => (await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => one.version).sort();
+  const first = await put('15', '2026-12-03T10:00:00Z');
+  assert.deepEqual(await asked('16', '2026-12-20T10:00:00Z'), { id: first.id, name: 'postgres:15', date: '2026-12-03T10:00:00.000Z', file_name: 'postgres:16', file_date: '2026-12-20T10:00:00.000Z', older: false });
+  assert.deepEqual(await held(), ['15'], 'nothing is saved before the choice');
+  const second = await put('16', '2026-12-20T10:00:00Z', { same_image: 'keep' });
+  assert.deepEqual([second.replaced, await held()], [false, ['15', '16']]);
+
+  // The same tag first, else the latest; and an older file says so.
+  const older = await asked('15', '2026-11-30T10:00:00Z');
+  assert.deepEqual([older.id, older.older], [first.id, true]);
+  assert.equal((await asked('17', '2026-12-22T10:00:00Z')).id, second.id);
+  // The one that was named, and no other that took its place since.
+  assert.equal((await asked('17', '2026-12-22T10:00:00Z', { same_image: 'replace', replaces: first.id })).id, second.id);
+  assert.deepEqual([(await put('17', '2026-12-22T10:00:00Z', { same_image: 'replace', replaces: second.id })).replaced, await held()], [true, ['15', '17']]);
+  await refused(world, () => put('18', null, { same_image: 'other' }), 400);
+  assert.equal((await s.controller.put(shop, file('1', null, 'redis'), world.ctx, { same_image: 'replace' })).replaced, false, 'nothing to replace');
 }
 
 async function testRefusals(world: World) {
@@ -211,4 +291,4 @@ async function testRefusals(world: World) {
   assert.equal((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.length, 1);
 }
 
-void runInventorySpec('application containers', [testAnApplication, testReplacedAndRemoved, testWithServers, testRefusals]);
+void runInventorySpec('application containers', [testAnApplication, testReplacedAndRemoved, testWithServers, testNotASystem, testNoneStopsTheOthers, testSameImage, testRefusals]);

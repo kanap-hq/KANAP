@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as path from 'node:path';
 import type { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
@@ -41,14 +41,25 @@ const MESSAGES: Record<ContainerListRefusal, string> = {
   no_component: 'This file has no package.',
 };
 
+/**
+ * What to do with a file whose image the application already holds, under this tag or another: take the place of the
+ * container it holds, or stand beside it. Without an answer nothing is saved, and the refusal says which one would go
+ * (`SameImage`). `replaces`: its id, so that no other goes if the application changed since.
+ */
+export type SameImageChoice = { same_image?: unknown; replaces?: unknown };
+/** The container a file would replace, and whether that file is older. Its date is that of its list, else the day it was put there. */
+export type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean };
+
+const imageName = (name: string, version: string | null) => (version ? `${name}:${version}` : name);
+
 /** What the history of the application keeps of a container, under the names its fields have there: the packages are in the file, by hundreds. */
 type Kept = { application_id: string; name: string; version: string | null; original_filename: string; operating_system: string | null; packages: number; others: Record<string, number>; generated_at: string | null };
 
 /**
  * The containers of an application, from the lists of components (SBOM, CycloneDX in JSON) a person puts
  * on it. The file is read once and not kept: its packages are, and compared each day with what their
- * distribution publishes (`LinuxPackagesService`), without the person doing anything more. A file of the same image replaces the
- * one held.
+ * distribution publishes (`LinuxPackagesService`), without the person doing anything more. For a file of an image the
+ * application already holds, the person says whether it replaces the first or both stay.
  */
 @Injectable()
 export class ApplicationContainersService {
@@ -59,14 +70,17 @@ export class ApplicationContainersService {
       `SELECT s.id, s.name, s.version, s.file_name, s.system, jsonb_array_length(s.packages) AS packages, s.others, s.package_check AS check, s.generated_at, s.imported_at,
               NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS imported_by
          FROM application_sboms s LEFT JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.imported_by
-        WHERE s.tenant_id = $1 AND s.application_id = $2 ORDER BY lower(s.name), s.id`,
+        WHERE s.tenant_id = $1 AND s.application_id = $2 ORDER BY lower(s.name), s.version, s.imported_at, s.id`,
       [tenantId, applicationId],
     );
     return rows.map((row) => ({ ...row, others: Object.entries(row.others).map(([kind, count]) => ({ kind, count })).sort((a, b) => Number(a.kind === 'other') - Number(b.kind === 'other') || b.count - a.count || (a.kind < b.kind ? -1 : 1)) }));
   }
 
-  /** Reads a file and puts its container on the application, in the place of the one of the same image. */
-  async put(applicationId: string, file: Express.Multer.File | undefined, { manager: mg, tenantId, userId }: VulnOpts): Promise<{ id: string; replaced: boolean }> {
+  /** Reads a file and puts its container on the application, in the place of the one of the same image or beside it, as `choice` says. */
+  async put(applicationId: string, file: Express.Multer.File | undefined, { manager: mg, tenantId, userId }: VulnOpts, choice: SameImageChoice = {}): Promise<{ id: string; replaced: boolean }> {
+    if (choice.same_image && choice.same_image !== 'replace' && choice.same_image !== 'keep') {
+      throw new BadRequestException({ message: '`same_image` is "replace" or "keep".', code: 'CONTAINER_LIST_CHOICE' });
+    }
     const bytes = uploadedBytes(file);
     const fileName = boundedText(fixMulterFilename(file!.originalname), INVENTORY_LIMITS.name) ?? 'bom.json';
     const list = await readContainerList(bytes).catch((error): never => {
@@ -76,8 +90,21 @@ export class ApplicationContainersService {
     // `web.cdx.json`: without a name inside, the file's own says which container it is.
     const name = list.name ?? (path.basename(fileName).replace(/(?:[._-](?:cdx|bom|sbom|cyclonedx))*\.json$/i, '') || fileName);
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext('application-containers'), hashtext($1))`, [applicationId]);
-    const held: Array<{ id: string; same: boolean }> = await mg.query(`SELECT id, name = $3 AS same FROM application_sboms WHERE tenant_id = $1 AND application_id = $2`, [tenantId, applicationId, name]);
-    const previous = held.find((row) => row.same);
+    const held: Array<{ id: string; same: boolean; version: string | null; generated_at: Date | null; imported_at: Date }> = await mg.query(
+      `SELECT id, name = $3 AS same, version, generated_at, imported_at FROM application_sboms WHERE tenant_id = $1 AND application_id = $2
+        ORDER BY (version IS NOT DISTINCT FROM $4) DESC, COALESCE(generated_at, imported_at) DESC, id`,
+      [tenantId, applicationId, name, list.version],
+    );
+    // The same tag before another, then the latest list.
+    const same = held.find((row) => row.same);
+    if (same && (!choice.same_image || (choice.same_image === 'replace' && choice.replaces && choice.replaces !== same.id))) {
+      const params: SameImage = {
+        id: same.id, name: imageName(name, same.version), date: (same.generated_at ?? same.imported_at).toISOString(), file_name: imageName(name, list.version), file_date: list.generated_at,
+        older: !!list.generated_at && !!same.generated_at && Date.parse(list.generated_at) < same.generated_at.getTime(),
+      };
+      throw new ConflictException({ message: `This application already holds ${params.name}: send \`same_image\` with "replace" or "keep".`, code: 'CONTAINER_LIST_SAME_IMAGE', params });
+    }
+    const previous = choice.same_image === 'keep' ? undefined : same;
     if (!previous && held.length >= CONTAINERS_MAX) {
       throw new BadRequestException({ message: `An application holds ${CONTAINERS_MAX} containers at most.`, code: 'CONTAINER_LIST_TOO_MANY_CONTAINERS', params: { max: CONTAINERS_MAX } });
     }

@@ -35,7 +35,6 @@ async function testReplayAndRollback() {
     assert.deepEqual([await sources(), (await runner.query(`SELECT id FROM application_sboms`)).map((row: any) => row.id)], [['musl', 'openssl'], [one.sbom]], 'a replay keeps everything, and a workspace sees its own');
     await assert.rejects(underSavepoint(runner, () => runner.query(`INSERT INTO application_sboms (tenant_id, application_id, name, file_name) VALUES ($1, $2, 'x', 'x.json')`, [two.tenantId, two.app])), /row-level security/);
     await assert.rejects(underSavepoint(runner, () => runner.query(`INSERT INTO application_sboms (tenant_id, application_id, name, file_name) VALUES ($1, $2, 'x', 'x.json')`, [one.tenantId, two.app])), /foreign key/, 'nor on the application of another workspace');
-    await assert.rejects(underSavepoint(runner, () => runner.query(`INSERT INTO application_sboms (tenant_id, application_id, name, file_name) VALUES ($1, $2, 'web', 'x.json')`, [one.tenantId, one.app])), /name_key/);
     await assert.rejects(underSavepoint(runner, () => line(runner, one.tenantId, 'none', [], [])), /assets_check/, 'a line has a server or a container');
 
     await noTenant(runner);

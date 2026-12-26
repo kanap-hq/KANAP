@@ -15,9 +15,16 @@ import { containerName, type ApplicationContainer } from '../vulnerabilities/lin
 
 const K = 'pages.vulnerabilities.packages.container';
 
+/** The container a file would replace, as the API names it before it saves anything. */
+type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean };
+const sameImageOf = (error: unknown): SameImage | null => {
+  const data = (error as { response?: { data?: { code?: unknown; params?: SameImage } } } | null)?.response?.data;
+  return data?.code === 'CONTAINER_LIST_SAME_IMAGE' && data.params ? data.params : null;
+};
+
 /**
  * The containers of an application, each from a CycloneDX file put here: its image, its system, what was
- * examined of it and what was not. A newer file of the same image takes the place of the one before.
+ * examined of it and what was not. For a second file of an image, the person chooses which containers stay.
  */
 export default function ApplicationContainers({ applicationId, containers, canEdit }: { applicationId: string; containers: ApplicationContainer[]; canEdit: boolean }) {
   const { t } = useTranslation(['it', 'common']);
@@ -28,12 +35,32 @@ export default function ApplicationContainers({ applicationId, containers, canEd
   const [error, setError] = React.useState<string | null>(null);
   const done = () => queryClient.invalidateQueries({ queryKey: ['vulnerabilities'] });
   const failed = (e: unknown) => setError(getApiErrorMessage(e, t, t(`${K}.failed`)));
+  /** Closing the dialog leaves this file out. */
+  const choose = async (same: SameImage): Promise<Record<string, string> | null> => {
+    const date = formatShortDate(same.date, locale);
+    const outcome = await dialogs.confirmOutcome({
+      title: t(`${K}.same.title`),
+      message: t(`${K}.same.${same.older ? 'older' : 'replaces'}`, { file: same.file_name, name: same.name, date, fileDate: same.file_date ? formatShortDate(same.file_date, locale) : '' }),
+      confirmLabel: t(`${K}.same.replace`),
+      cancelLabel: t(`${K}.same.keep`),
+      stayLabel: t('common:buttons.cancel'),
+    });
+    return outcome === 'confirm' ? { same_image: 'replace', replaces: same.id } : outcome === 'cancel' ? { same_image: 'keep' } : null;
+  };
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
       for (const file of files) {
-        const form = new FormData();
-        form.append('file', file);
-        await api.post(`/applications/${applicationId}/containers`, form);
+        const send = (choice: Record<string, string> = {}) => {
+          const form = new FormData();
+          for (const [field, value] of Object.entries(choice)) form.append(field, value);
+          form.append('file', file);
+          return api.post(`/applications/${applicationId}/containers`, form);
+        };
+        let choice: Record<string, string> | null = {};
+        while (choice) {
+          const asked: SameImage | null = await send(choice).then(() => null, (e) => sameImageOf(e) ?? Promise.reject(e));
+          choice = asked && await choose(asked);
+        }
       }
     },
     onMutate: () => setError(null),

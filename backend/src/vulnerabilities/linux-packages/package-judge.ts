@@ -79,6 +79,8 @@ const KERNEL_SOURCE = /^linux(?:$|-(?!firmware|base|atm|container|wlan|ftpd|igd|
 /** Not software: the keys of the repositories, which rpm lists as packages. */
 const RPM_KEY = 'gpg-pubkey';
 
+/** One by one: a call takes only so many arguments. */
+const add = (into: string[], cves: readonly string[]) => { for (const cve of cves) into.push(cve); };
 const nothing = (): PackageVerdict => ({ target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] });
 
 /** What is known of one release: the lists of its packages, and its advisories. It answers for each package once per version. */
@@ -340,18 +342,18 @@ export class ReleaseJudge {
         if (kept || place === 'fixed') continue;
         const earlier = fix.from !== undefined && (this.compare(version, fix.from) ?? 0) < 0;
         if (place === 'affected' && !earlier) {
-          verdict.cves.push(...fix.cves);
+          add(verdict.cves, fix.cves);
           targets.push(this.highest(fix.fixed));
         } else {
-          verdict.doubtful.push(...fix.cves);
+          add(verdict.doubtful, fix.cves);
           doubts.push(this.highest(fix.fixed));
           reasons.add(earlier ? 'later_versions' : place === 'between' ? 'several_fixes' : 'version_unknown');
         }
       } else if (fix.reserved.length > 0) {
         if (kept) continue;
-        verdict.reserved.push(...fix.cves);
+        add(verdict.reserved, fix.cves);
         reservedTargets.push(this.highest(fix.reserved));
-      } else verdict.unfixed.push(...fix.cves);
+      } else add(verdict.unfixed, fix.cves);
     }
     const goal = targets.length > 0 ? targets : doubts;
     return { ...verdict, target: goal.length > 0 ? this.highest(goal) : null, reservedTarget: reservedTargets.length > 0 ? this.highest(reservedTargets) : null, reasons: [...reasons] };
@@ -364,7 +366,7 @@ export class ReleaseJudge {
     const doubts: string[] = [];
     const reservedTargets: string[] = [];
     const doubt = (cves: string[], reason: DoubtReason, fixes: readonly string[]) => {
-      verdict.doubtful.push(...cves);
+      add(verdict.doubtful, cves);
       reasons.add(reason);
       if (fixes.length > 0 && reason !== 'module') doubts.push(this.highest(fixes));
     };
@@ -396,13 +398,13 @@ export class ReleaseJudge {
         if (main === null) {
           if (this.place(held, extended) === 'fixed') continue;
           if (this.release.source === 'suse') {
-            verdict.reserved.push(...fix.cves);
+            add(verdict.reserved, fix.cves);
             reservedTargets.push(this.highest(extended));
           } else doubt(fix.cves, 'extended_support', extended);
         } else if (streamed) doubt(fix.cves, 'extended_support', fixed);
         else if (main === 'between') doubt(fix.cves, 'several_fixes', fixed);
         else {
-          verdict.cves.push(...fix.cves);
+          add(verdict.cves, fix.cves);
           targets.push(this.highest(fixed));
         }
       }

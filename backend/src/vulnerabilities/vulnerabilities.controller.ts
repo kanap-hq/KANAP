@@ -13,7 +13,7 @@ import { throwFeatureDisabled } from '../common/feature-gates';
 import { Features } from '../config/features';
 import { hasLevel } from '../technologies/technologies.controller';
 import { requireManager } from '../technologies/technology-rows';
-import { ApplicationContainersService } from './application-containers.service';
+import { ApplicationContainersService, type SameImageChoice } from './application-containers.service';
 import { CveNamesService } from './cve-names.service';
 import { vulnerabilityHomeSummary } from './vulnerability-home-summary';
 import { VulnerabilitiesService, type ApplicationsAccess, type VulnerabilityFilters, type VulnOpts } from './vulnerabilities.service';
@@ -222,9 +222,9 @@ export class ApplicationContainersController {
   @RequireLevel('applications', 'member')
   @Post()
   @UseInterceptors(FileInterceptor('file', { limits: multipartLimits(ATTACHMENT_MAX_BYTES) }))
-  async put(@Param('id') id: string, @UploadedFile() file: Express.Multer.File | undefined, @Tenant() ctx: TenantRequest) {
+  async put(@Param('id') id: string, @UploadedFile() file: Express.Multer.File | undefined, @Tenant() ctx: TenantRequest, @Body() choice?: SameImageChoice) {
     const application = await this.reach.readApplication(requireManager(ctx.manager), ctx.tenantId, id, await applicationsAccess(ctx));
-    return this.svc.put(application.id, file, opts(ctx));
+    return this.svc.put(application.id, file, opts(ctx), choice);
   }
 
   @RequireLevel('applications', 'member')

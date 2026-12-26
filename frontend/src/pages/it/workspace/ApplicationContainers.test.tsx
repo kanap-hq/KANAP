@@ -56,6 +56,7 @@ describe('ApplicationContainers', () => {
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: 'Rocky Linux 9' } })] }, /the advisories of Rocky Linux 9 are not read/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: null } })] }, /does not name a Linux distribution/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'partial' } })] }, /the file lists only part of the packages of this image/],
+      [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
       [{ containers: [container()] }, /Not examined: 1,412 npm/],
       [{ containers: [], servers_not_examined: [{ id: 's-1', name: 'SRV-1' }] }, /The packages of 1 server are not examined: SRV-1/],
     ];
@@ -79,6 +80,34 @@ describe('ApplicationContainers', () => {
     post.mockRejectedValue({ response: { status: 400, data: { code: 'CONTAINER_LIST_SPDX', message: 'server text' } } });
     choose(new File(['{}'], 'c.json'));
     expect(await screen.findByRole('alert')).toHaveTextContent('This file is in SPDX format. Export the list in CycloneDX JSON format.');
+  });
+
+  it('names the container a file of the same image replaces, and offers to keep both', async () => {
+    const same = { id: 'c-1', name: 'postgres:15', date: '2026-12-03T10:00:00.000Z', file_name: 'postgres:16', file_date: '2026-12-20T10:00:00.000Z', older: false };
+    const refusal = (params: object) => ({ response: { status: 409, data: { code: 'CONTAINER_LIST_SAME_IMAGE', message: 'server text', params } } });
+    const fields = () => post.mock.calls.map(([, form]) => [((form as FormData).get('file') as File).name, (form as FormData).get('same_image'), (form as FormData).get('replaces')]);
+    show({ containers: [container()] });
+    post.mockRejectedValueOnce(refusal(same));
+    choose(new File(['{}'], 'a.json'), new File(['{}'], 'b.json'));
+    let dialog = await screen.findByRole('dialog', { name: 'Same image' });
+    expect(dialog).toHaveTextContent('postgres:16 replaces postgres:15, of 3 Dec 26.');
+    expect(post).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(fields()).toEqual([['a.json', null, null], ['a.json', 'replace', 'c-1'], ['b.json', null, null]]));
+
+    post.mockClear().mockRejectedValueOnce(refusal({ ...same, file_date: '2026-11-30T10:00:00.000Z', older: true }));
+    choose(new File(['{}'], 'c.json'));
+    dialog = await screen.findByRole('dialog', { name: 'Same image' });
+    expect(dialog).toHaveTextContent('postgres:16, of 30 Nov 26, is older than postgres:15, of 3 Dec 26, that it replaces.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep both' }));
+    await waitFor(() => expect(fields()).toEqual([['c.json', null, null], ['c.json', 'keep', null]]));
+
+    post.mockClear().mockRejectedValueOnce(refusal(same));
+    choose(new File(['{}'], 'd.json'));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Same image' })).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(fields()).toEqual([['d.json', null, null]]);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('removes a container after a confirmation', async () => {

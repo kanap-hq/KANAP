@@ -22,7 +22,7 @@ export type LinuxPackage = {
 
 /** What a record says of the packages of a server or of a container (`PackageCheck`). */
 export type PackageCheck = {
-  state: 'examined' | 'partial' | 'not_examined' | 'not_read';
+  state: 'examined' | 'partial' | 'not_examined' | 'not_read' | 'failed';
   /** Null: the file of a container does not name its system. */
   release: string | null;
   packages: number;
