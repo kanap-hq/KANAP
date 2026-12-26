@@ -131,6 +131,7 @@ async function testNextPasses(world: World) {
   assert.deepEqual(await difference(world), [['software_missing', 'brest-app', 'Microsoft Edge']]);
   const report = await apply(world);
   assert.deepEqual([report.links.updated, report.links.created, report.differences], [2, 0, 1]);
+  assert.deepEqual(report.links.items.map(({ action, technology: of, version, server }) => [action, of, version, server]).sort(), [['update', 'Microsoft Edge', '140.0.3485.66', 'brest-app'], ['update', 'Thunderbird', '141.0', 'brest-app']], 'by name');
   assert.deepEqual(await edges(), [['138.0', '138.0.3351.55'], ['140.0', '140.0.3485.66']]);
   const followed = (await linksOf(world, srv)).filter((row) => row.technology === 'Thunderbird');
   assert.deepEqual(followed.map((row) => [row.version, row.number]), [['141.0', '141.0']]);

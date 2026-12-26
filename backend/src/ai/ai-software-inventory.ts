@@ -68,7 +68,8 @@ export async function softwareInventoryAnswer({ lists, applying }: SoftwareInven
     case 'differences': return showDifferences(await applying.differences(opts, rights, input.source), { ...query, source: undefined }, rights);
     case 'preview': {
       const { digest: _digest, ...preview } = await nameApplications(await applying.preview({ source: input.source }, opts, rights), rights);
-      return preview;
+      const { links, operating_systems } = preview;
+      return { ...preview, links: { ...links, items: links.items.slice(0, query.limit) }, operating_systems: { ...operating_systems, items: operating_systems.items.slice(0, query.limit) } };
     }
     case 'reports': return id ? lists.report(id, opts, rights) : lists.reports(query, opts);
   }

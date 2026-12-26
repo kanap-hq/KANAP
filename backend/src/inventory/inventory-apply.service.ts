@@ -504,6 +504,7 @@ export class InventoryApplyService {
     const created = new Map<string, { target: SoftwareTarget; servers: Set<string> }>();
     const versions = new Map<string, { technology: string; label: string }>();
     const links = { created: 0, updated: 0, unchanged: 0 };
+    const items: Record<'create' | 'update', LinkItem[]> = { create: [], update: [] };
     for (const { host, target, plan, links: own } of state.groups) {
       const key = targetKey(target);
       if (target.kind !== 'technology') {
@@ -527,7 +528,7 @@ export class InventoryApplyService {
       linked.map((host) => [host.id, host.proposal.action, host.proposal.asset_id ?? [host.name, host.proposal.asset]]),
       state.doubts.map(({ host, reason, candidates }) => [host.id, reason, candidates]),
       state.groups.map(({ host, target, plan }) => [host.id, targetKey(target), plan.writes.map((write) => [write.link_id, write.label, write.installed_version])]),
-      state.systems.filter((system) => system.state === 'write').map((system) => [system.host.id, system.label, system.installed_version]),
+      written.map((system) => [system.host.id, system.label, system.installed_version]),
       state.fields.filter(toFill).map(({ host, fills }) => [host.id, fills]),
       assigned.map((item) => [item.host.id, item.instance_id]),
     ])).digest('hex');
@@ -556,9 +557,12 @@ export class InventoryApplyService {
       },
       technologies: { created: created.size, items: Array.from(created.values()).slice(0, ITEMS).map(({ target, servers }) => ({ target, servers: servers.size })) },
       versions: { created: versions.size, items: Array.from(versions.values()).slice(0, ITEMS) },
-      links,
+      links: { ...links, items: [...items.create, ...items.update] },
       completed: { servers: state.fields.filter(toFill).length, items: state.fields.filter(toFill).slice(0, ITEMS).map(({ host, fills }) => ({ id: host.id, name: host.name, asset: assetOf(host), fields: Object.keys(fills) as Fill[] })) },
-      operating_systems: { written, unchanged: state.systems.filter((system) => system.state === 'unchanged').length },
+      operating_systems: {
+        written: written.length, unchanged: state.systems.filter((system) => system.state === 'unchanged').length,
+        items: written.slice(0, ITEMS).map(({ host, label, installed_version }) => ({ server: assetOf(host)?.name ?? host.name, system: numbered(label, installed_version) })),
+      },
       applications: {
         assigned: assigned.length,
         withheld: state.assignments.filter((item) => item.state === 'withheld').length,
@@ -867,27 +871,44 @@ export class InventoryApplyService {
     }));
   }
 
-  /** The machines a complete reading no longer lists, and the links the inventory wrote that it reads no more. */
+  /**
+   * The machines a complete reading no longer lists, and the links the inventory wrote that no installation holds any more:
+   * `software_missing` when it reads the software no more, or another version of it, `link_left` when a decision let go of
+   * the link (`LET_GO`). One the next Apply takes up again is neither.
+   */
   private async leftBehind(mg: EntityManager, tenantId: string): Promise<Difference[]> {
     const rows = await withoutNestedLoops<Array<{
       kind: DifferenceKind; source: string; host_id: string | null; host_name: string | null; asset_id: string; asset_reference: string | null; asset_name: string;
       technology_id: string | null; item_number: number | null; technology_name: string | null; version: string | null; installed_version: string | null; since: Date | null; in_netbox: boolean;
     }>>(mg,
-      `SELECT 'server_missing' AS kind, h.source, h.id AS host_id, h.external_name AS host_name, a.id AS asset_id, a.asset_reference, a.name AS asset_name,
+      `WITH loose AS MATERIALIZED (
+         SELECT at.id, at.source_ref, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, h.id AS host_id, h.external_name
+           FROM asset_technologies at
+           LEFT JOIN asset_external_links h ON h.tenant_id = at.tenant_id AND h.source = at.source_ref AND h.asset_id = at.asset_id AND h.observed IS NOT NULL
+          WHERE at.tenant_id = $1 AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref IS NOT NULL AND NOT at.is_operating_system AND h.state IS DISTINCT FROM 'missing'
+            AND NOT EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = at.tenant_id AND i.link_id = at.id AND i.missing_since IS NULL))
+       SELECT 'server_missing' AS kind, h.source, h.id AS host_id, h.external_name AS host_name, a.id AS asset_id, a.asset_reference, a.name AS asset_name,
               NULL::uuid AS technology_id, NULL::int AS item_number, NULL AS technology_name, NULL AS version, NULL AS installed_version, (h.proposal->>'missing_since')::timestamptz AS since,
               EXISTS (SELECT 1 FROM asset_external_links n WHERE n.tenant_id = h.tenant_id AND n.asset_id = a.id AND n.source = 'netbox' AND n.state = 'linked') AND ${netboxReadSql('$1')} AS in_netbox
          FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id
         WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'missing'
        UNION ALL
-       SELECT 'software_missing', at.source_ref, h.id, h.external_name, a.id, a.asset_reference, a.name, t.id, t.item_number, t.name, v.label, at.installed_version,
-              (SELECT max(i.missing_since) FROM inventory_installations i WHERE i.tenant_id = at.tenant_id AND i.link_id = at.id), false
-         FROM asset_technologies at
-         JOIN assets a ON a.tenant_id = at.tenant_id AND a.id = at.asset_id
-         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
-         LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
-         LEFT JOIN asset_external_links h ON h.tenant_id = at.tenant_id AND h.source = at.source_ref AND h.asset_id = at.asset_id AND h.observed IS NOT NULL
-        WHERE at.tenant_id = $1 AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref IS NOT NULL AND NOT at.is_operating_system AND h.state IS DISTINCT FROM 'missing'
-          AND NOT EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = at.tenant_id AND i.link_id = at.id AND i.missing_since IS NULL)
+       SELECT CASE WHEN g.since IS NULL AND (r.held OR NOT r.followed) THEN 'link_left' ELSE 'software_missing' END, at.source_ref, at.host_id, at.external_name, a.id, a.asset_reference, a.name,
+              t.id, t.item_number, t.name, v.label, at.installed_version, g.since, false
+         FROM loose at
+         JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
+         LEFT JOIN technology_versions v ON v.tenant_id = $1 AND v.id = at.technology_version_id
+        CROSS JOIN LATERAL (SELECT max(i.missing_since) AS since FROM inventory_installations i WHERE i.tenant_id = $1 AND i.link_id = at.id) g
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(bool_or(l.technology_id = at.technology_id), false) AS followed,
+                 COALESCE(bool_or(l.technology_id IS DISTINCT FROM at.technology_id AND i.version = regexp_replace(at.installed_version, ' \\([a-z]+\\)$', '')), false) AS held,
+                 COALESCE(bool_or(s.state = 'ready' AND s.technology_id = at.technology_id AND i.link_id IS NULL AND i.applied_to IS NULL), false) AS next
+            FROM inventory_installations i
+            JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
+            LEFT JOIN asset_technologies l ON l.tenant_id = i.tenant_id AND l.id = i.link_id
+           WHERE i.tenant_id = $1 AND i.host_id = at.host_id AND i.missing_since IS NULL) r
+        WHERE g.since IS NOT NULL OR NOT r.next
         ORDER BY 1, 7, 10`,
       [tenantId],
     );

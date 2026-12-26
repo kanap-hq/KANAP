@@ -177,8 +177,9 @@ export type InventoryApplication = {
   };
   technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
   versions: { created: number; items: Array<{ technology: string; label: string }> };
-  links: { created: number; updated: number; unchanged: number };
-  operating_systems: { written: number; unchanged: number };
+  /** `items`: the first hundred created, then the first hundred updated. Absent from the reports kept before, as those of the operating systems. */
+  links: { created: number; updated: number; unchanged: number; items?: Array<{ action: 'create' | 'update'; technology: string; version: string | null; server: string }> };
+  operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
   applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
   waiting: { software: number; servers: number; installations: number };

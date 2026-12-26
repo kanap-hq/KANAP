@@ -428,6 +428,8 @@ describe('Inventory import', () => {
       const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
       expect((await plan.findByText('server created')).closest('li')).toHaveTextContent('1server createdSRV-01');
       expect(plan.getByText('technology created').closest('li')).toHaveTextContent('Apache HTTP Server');
+      expect(plan.getByText(/created between/).closest('li')).toHaveTextContent('Apache HTTP Server 2.4.58 (SRV-01)');
+      expect(plan.getByText(/^operating systems? updated/).closest('li')).toHaveTextContent('Debian 13 (SRV-01)');
       expect(sent('POST /inventory/apply')).toEqual([]);
       fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
       const report = within(await screen.findByRole('dialog', { name: 'Import report' }));

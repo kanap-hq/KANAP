@@ -142,7 +142,7 @@ What an inventory brings for the first time sends no email. A vulnerability publ
 
 ## Apply
 
-1. Click **Apply**. The **What will change** window lists the servers, technologies, versions and links to write, with their names. Nothing is written yet.
+1. Click **Apply**. The **What will change** window lists the servers, technologies, versions, links and operating systems to write, with their names. Each line shows the first names, up to a hundred on request, and the total. Nothing is written yet.
 2. Click **Apply** in the window to write them.
 3. The **Import report** says what was written.
 
