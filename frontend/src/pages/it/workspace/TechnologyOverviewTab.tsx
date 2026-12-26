@@ -43,6 +43,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
+import TechnologyVersionMoves from './TechnologyVersionMoves';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
@@ -1134,6 +1135,14 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
         onChanged={onVersionsChanged}
         onError={onError}
       />
+      {canManage && technology.versions.some((version) => version.catalog_key) && technology.versions.some((version) => !version.catalog_key) && (
+        <TechnologyVersionMoves
+          technologyId={technology.id}
+          versionKey={technology.versions.map((version) => `${version.id}:${version.label}`).join('|')}
+          onMoved={onVersionsChanged}
+          onError={onError}
+        />
+      )}
       <VulnerabilityIdentifiers
         open={identifiersOpen}
         onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}

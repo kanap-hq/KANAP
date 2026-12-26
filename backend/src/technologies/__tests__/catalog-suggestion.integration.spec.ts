@@ -69,7 +69,7 @@ async function testAttach() {
     const server = await asset(runner, tenantId, 'esx-01');
     await installed(runner, tenantId, server, typed.id, v8);
 
-    const before = await catalogSuggestionFor(catalog, typed.reference, opts);
+    const before = await catalogSuggestionFor(catalog, typed.reference!, opts);
     assert.deepEqual(before.suggestion, { key: 'vsphere', name: 'VMware vSphere', editor: 'Broadcom' });
     await assert.rejects(() => linkCatalogSuggestion(catalog, typed.id, 'fortios', opts), /no longer applies/);
 

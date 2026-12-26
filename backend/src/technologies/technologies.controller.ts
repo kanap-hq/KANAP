@@ -223,6 +223,22 @@ export class TechnologiesController {
     return linkCatalogSuggestion(this.catalog, id, body?.catalog_key, { ...this.opts(ctx), language: body?.language });
   }
 
+  /** The typed versions the catalog writes otherwise, with what is linked to them (`versionMoves`). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/version-moves')
+  async versionMoves(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.links.versionMoves(id, this.opts(ctx), await this.applicationsReach(ctx));
+  }
+
+  /** Moves the links of one typed version, `{ from_version_id, to_version_id }`, to the catalog version. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/version-moves')
+  async moveToVersion(@Param('id') id: string, @Body() body: { from_version_id?: string; to_version_id?: string }, @Tenant() ctx: TenantRequest) {
+    return this.links.moveToVersion(id, body, this.opts(ctx), await this.applicationsReach(ctx));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get('attachments/:attachmentId')
