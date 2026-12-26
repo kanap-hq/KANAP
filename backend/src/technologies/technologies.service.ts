@@ -1,8 +1,6 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { addedCpeProducts, lockTechnologyMatching, TechnologyCpeEvents } from './technology-cpe-events';
 import type { EntityManager } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { allocateItemNumbers } from '../common/item-number.service';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
@@ -11,6 +9,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { unreferencedPaths } from '../common/storage-path-refs';
 import { validateUploadedFile } from '../common/upload-validation';
 import { fixMulterFilename } from '../common/upload';
+import { newStoredFile } from '../common/storage/storage-key';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
 import { TechnologyReachService } from './technology-reach.service';
@@ -1043,7 +1042,7 @@ export class TechnologiesService {
     );
   }
 
-  /** Stored as the applications' attachments are: `files/<tenant>/technologies/<id>/<uuid>_<name>`. */
+  /** Stored as the applications' attachments are: `files/<tenant>/technologies/<id>/<uuid>.<extension>`. */
   async uploadAttachment(idOrRef: string, file: Express.Multer.File, opts: Opts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef);
@@ -1053,14 +1052,13 @@ export class TechnologiesService {
     const decodedName = fixMulterFilename(file.originalname);
     const validated = validateUploadedFile({ originalName: decodedName, mimeType: (file as any).mimetype, buffer: buf, size: (file as any).size });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join('files', tenantId, 'technologies', tech.id, stored);
+    const { storedName, key } = newStoredFile([tenantId, 'technologies', tech.id], validated.extension);
     await this.storage.putObject({ key, body: buf, contentType: validated.mimeType, contentLength: validated.size, sse: 'AES256' });
     const [saved] = await mg.query(
       `INSERT INTO technology_attachments (tenant_id, technology_id, original_filename, stored_filename, mime_type, size, storage_path)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, technology_id, original_filename, stored_filename, mime_type, size, storage_path, uploaded_at`,
-      [tenantId, tech.id, originalName, stored, validated.mimeType || null, validated.size, key],
+      [tenantId, tech.id, originalName, storedName, validated.mimeType || null, validated.size, key],
     );
     await this.audit.log({ table: 'technology_attachments', recordId: saved.id, action: 'create', before: null, after: saved, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
     return saved;

@@ -46,7 +46,7 @@ async function testRefusedRoleListCreatesNothing(users: any, dataSource: DataSou
 async function testCreatedWithEveryRole(users: any, dataSource: DataSource, s: Seed) {
   await inRequest(dataSource, s, async (runner) => {
     const created = await users.create(
-      { email: s.email('new-ua'), first_name: 'New', role_ids: [s.roles.budgetReader, s.roles.contact] },
+      { email: s.email('new-ua'), first_name: 'New', role_ids: [s.roles.budgetReader, s.roles.userAdmin] },
       req(runner, s, 'ua'),
     );
     assert.equal(created.role_id, s.roles.budgetReader, 'the first role is the main role');
@@ -58,7 +58,7 @@ async function testCreatedWithEveryRole(users: any, dataSource: DataSource, s: S
     assert.equal(entry?.user_id, s.users.ua, 'the creation is the creator\'s in the history');
     assert.deepEqual(await heldRoles(runner, created.id), [
       { role_id: s.roles.budgetReader, is_primary: true },
-      { role_id: s.roles.contact, is_primary: false },
+      { role_id: s.roles.userAdmin, is_primary: false },
     ].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.role_id.localeCompare(b.role_id)), 'every role given');
     // An administrator gives every role.
     const byAdmin = await users.create(
@@ -82,10 +82,10 @@ async function testRoleListCodes(users: any, dataSource: DataSource, s: Seed) {
       BadRequestException, 'ROLE_NOT_FOUND', 'PATCH /users/:id (unknown role)');
     refusedWith(await caught(users.setUserRoles(target, { role_ids: [randomUUID()] }, req(runner, s, 'admin'))),
       BadRequestException, 'ROLE_NOT_FOUND', 'PUT /users/:id/roles (unknown role)');
-    const result = await users.setUserRoles(target, { role_ids: [s.roles.budgetReader, s.roles.contact, s.roles.budgetReader] }, req(runner, s, 'admin'));
-    assert.deepEqual(result.items.map((item: { id: string }) => item.id), [s.roles.budgetReader, s.roles.contact], 'a role named twice counts once');
-    const created = await users.create({ email: s.email('twice'), role_ids: [s.roles.contact, s.roles.contact] }, req(runner, s, 'ua'));
-    assert.deepEqual(await heldRoles(runner, created.id), [{ role_id: s.roles.contact, is_primary: true }]);
+    const result = await users.setUserRoles(target, { role_ids: [s.roles.budgetReader, s.roles.userAdmin, s.roles.budgetReader] }, req(runner, s, 'admin'));
+    assert.deepEqual(result.items.map((item: { id: string }) => item.id), [s.roles.budgetReader, s.roles.userAdmin], 'a role named twice counts once');
+    const created = await users.create({ email: s.email('twice'), role_ids: [s.roles.budgetReader, s.roles.budgetReader] }, req(runner, s, 'ua'));
+    assert.deepEqual(await heldRoles(runner, created.id), [{ role_id: s.roles.budgetReader, is_primary: true }]);
   });
 }
 

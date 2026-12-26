@@ -28,6 +28,8 @@ import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations
 import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseInviteSignIn } from './invite-sign-in';
+import { isContactRole } from '../roles/system-roles';
+import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
 import {
   assertKeepsAnActiveAdministrator,
   assertPersonWithinActorRights,
@@ -62,16 +64,6 @@ function assertRoleIdList(raw: unknown) {
   if (!Array.isArray(raw) || raw.some((rid: unknown) => typeof rid !== 'string' || !USER_ID_RE.test(rid))) {
     throw new BadRequestException({ code: 'ROLE_IDS_INVALID', message: 'role_ids must be a list of role ids.' });
   }
-}
-
-/**
- * The audit snapshot of a person's roles, from a list whose first role is the main one: the roles in
- * name order, so that the same roles read the same whatever their order, and the main role by its
- * name, so that a change of the main role alone is a change of the entry.
- */
-function rolesAuditSnapshot(list: Array<{ id: string; name: string | null }>) {
-  const roles = [...list].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.id.localeCompare(b.id));
-  return { roles, primary_role: list[0]?.name ?? null };
 }
 
 function toUserLookup(user: User | null | undefined) {
@@ -189,11 +181,11 @@ export class UsersController {
     const roleList = await this.readRoleList(null, body.role_ids, req);
     await assertRoleGrantWithinActorRights(req?.queryRunner?.manager ?? this.userRepo.manager, roleGrant, null, roleList.roleIds);
     const created = await this.svc.createUser(
-      { ...profile, role_id: roleList.legacyRoleId },
+      { ...profile, role_id: roleList.mainRoleId },
       { manager: req?.queryRunner?.manager, roleGrant, actorUserId },
     );
-    await this.writeRoles(created.id, roleList, req);
-    return { ...created, role_id: roleList.legacyRoleId };
+    await writePersonRoles(req?.queryRunner?.manager ?? this.userRepo.manager, this.audit, created.id, roleList, actorUserId);
+    return { ...created, role_id: roleList.mainRoleId };
   }
 
   @Patch('me')
@@ -221,7 +213,17 @@ export class UsersController {
     if (has('role_ids')) assertRoleIdList(body.role_ids);
     // The person's row is locked before their rights are read (see lockPeople).
     await lockPeople(manager, [userId]);
-    const roleList = canManageUsers && has('role_ids') ? await this.readRoleList(userId, body.role_ids, req) : null;
+    let roleIds: string[] | null = canManageUsers && has('role_ids') ? body.role_ids : null;
+    // `role_id` alone replaces the main role: the former one goes, the additional roles stay.
+    if (canManageUsers && !roleIds && body?.role_id) {
+      const person = await manager.getRepository(User).findOne({ where: { id: userId }, select: { id: true, role_id: true } });
+      if (person && (person.role_id !== body.role_id || (await peopleHoldingAFormerMainRole(manager, [userId])).has(userId))) {
+        const main = await manager.getRepository(Role).findOne({ where: { id: body.role_id } });
+        if (!main) throw roleNotFound();
+        roleIds = withMainRole(main, (await readAdditionalRoleIds(manager, [userId])).get(userId) ?? []);
+      }
+    }
+    const roleList = roleIds ? await this.readRoleList(userId, roleIds, req) : null;
     // A person does not change a person who has more rights than they do (their own profile aside).
     if (canManageUsers && userId !== req.user?.sub) {
       await assertPersonWithinActorRights(manager, roleGrantActorOf(req), userId);
@@ -233,15 +235,14 @@ export class UsersController {
       await assertRoleGrantWithinActorRights(manager, roleGrantActorOf(req), userId, roleList.roleIds);
     }
     // The workspace keeps an enabled Administrator: the status or the roles of the last one stay.
-    if (canManageUsers && (has('status') || has('role_id') || roleList)) {
+    if (canManageUsers && (has('status') || roleList)) {
       const change: PersonChange = { userId };
       if (has('status')) change.status = body.status;
-      if (has('role_id')) change.mainRoleId = body.role_id;
       if (roleList) change.roleIds = roleList.roleIds;
       await assertKeepsAnActiveAdministrator(manager, [change]);
     }
-    // With `role_ids`, the main role is the first of them (`writeRoles`): a `role_id` beside them is
-    // not written first, so the one change of the main role is said once.
+    // The main role is written with the other roles (`writePersonRoles`), never with the profile, so
+    // its one change is said once. With `role_ids`, it is the first of them.
     const { role_id: _mainRole, ...withoutMainRole } = body ?? {};
     const saved = await this.svc.updateUser(
       userId,
@@ -250,93 +251,42 @@ export class UsersController {
       { manager: req?.queryRunner?.manager },
     );
     if (!roleList) return saved;
-    await this.writeRoles(userId, roleList, req);
-    return { ...saved, role_id: roleList.legacyRoleId };
+    await writePersonRoles(manager, this.audit, userId, roleList, req.user?.sub ?? null);
+    return { ...saved, role_id: roleList.mainRoleId };
   }
 
   /**
    * The roles a request sets on `userId` (`PUT /users/:id/roles`, `role_ids` of `PATCH /users/:id`;
    * null for the person `POST /users` creates), checked before anything is written: an empty list
    * falls back to the Contact system role, and a person does not take away their own last role.
+   * Contact is no role (see `person-roles.ts`): it is taken out of the list.
    */
-  private async readRoleList(userId: string | null, raw: unknown, req: any): Promise<{ roleIds: string[]; roles: Role[]; legacyRoleId: string }> {
+  private async readRoleList(userId: string | null, raw: unknown, req: any): Promise<{ roleIds: string[]; mainRoleId: string }> {
     const manager = req?.queryRunner?.manager;
     const roleRepo = manager ? manager.getRepository(Role) : this.roleRepo;
     const userRepo = manager ? manager.getRepository(User) : this.userRepo;
     // Empty list is allowed: the user keeps no app access and falls back to
     // the Contact system role (same state as a freshly provisioned SSO user).
     // A role named twice counts once (the first place keeps the order: the first role is the main one).
-    const roleIds: string[] = Array.isArray(raw) ? [...new Set(raw as string[])] : [];
-    if (roleIds.length === 0 && req.user?.sub === userId) {
-      throw new BadRequestException('You cannot remove your own last role.');
-    }
+    const requested: string[] = Array.isArray(raw) ? [...new Set(raw as string[])] : [];
     // Validate all roles exist
-    const roles = roleIds.length > 0 ? await roleRepo.find({ where: roleIds.map(rid => ({ id: rid })) }) : [];
-    if (roles.length !== roleIds.length) throw roleNotFound();
+    const roles = requested.length > 0 ? await roleRepo.find({ where: requested.map(rid => ({ id: rid })) }) : [];
+    if (roles.length !== requested.length) throw roleNotFound();
+    const contactIds = new Set(roles.filter(isContactRole).map((role: Role) => role.id));
+    const roleIds = requested.filter((id) => !contactIds.has(id));
+    if (roleIds.length === 0 && req.user?.sub === userId) {
+      throw new BadRequestException({ code: 'OWN_LAST_ROLE', message: OWN_LAST_ROLE_MESSAGE });
+    }
     if (userId && !(await userRepo.findOne({ where: { id: userId } }))) throw new BadRequestException('User not found');
     // Legacy role_id column is NOT NULL: first role, or the Contact system
     // role when the list is empty (no roles = no access -> pending).
-    let legacyRoleId = roleIds[0];
-    if (!legacyRoleId) {
+    let mainRoleId = roleIds[0];
+    if (!mainRoleId) {
       const contact = await roleRepo.findOne({ where: { role_name: 'Contact' } as any });
       if (!contact) throw new BadRequestException('Cannot clear roles: the Contact system role is missing.');
-      legacyRoleId = contact.id;
+      mainRoleId = contact.id;
     }
-    return { roleIds, roles, legacyRoleId };
-  }
-
-  /** Replaces the roles of `userId` with a checked list (`readRoleList`), and audits the change. */
-  private async writeRoles(userId: string, list: { roleIds: string[]; roles: Role[]; legacyRoleId: string }, req: any) {
-    const manager = req?.queryRunner?.manager;
-    const userRoleRepo = manager ? manager.getRepository(UserRole) : this.userRoleRepo;
-    const userRepo = manager ? manager.getRepository(User) : this.userRepo;
-    const user = await userRepo.findOne({ where: { id: userId } });
-    if (!user) throw new BadRequestException('User not found');
-    const { roleIds, roles } = list;
-
-    // Snapshot current roles for the audit trail before replacing them, the main one first.
-    const previousRoles = await userRoleRepo.find({
-      where: { user_id: userId },
-      relations: ['role'],
-      order: { is_primary: 'DESC', created_at: 'ASC' },
-    });
-
-    // Delete existing user roles
-    await userRoleRepo.delete({ user_id: userId });
-
-    // Create new user roles (first role is considered primary for backwards compat)
-    for (let i = 0; i < roleIds.length; i++) {
-      await userRoleRepo.save(userRoleRepo.create({
-        tenant_id: user.tenant_id,
-        user_id: userId,
-        role_id: roleIds[i],
-        is_primary: i === 0,
-      }));
-    }
-
-    const previousMainRole = user.role_id;
-    user.role_id = list.legacyRoleId;
-    await userRepo.save(user);
-    // The main role is a right of its own: its change is the person's, as every writer of it says.
-    if (previousMainRole !== list.legacyRoleId) {
-      await this.audit.log(
-        { table: 'users', recordId: userId, action: 'update', before: { role_id: previousMainRole }, after: { role_id: list.legacyRoleId }, userId: req.user?.sub ?? null },
-        manager ? { manager } : undefined,
-      );
-    }
-
-    // Role assignment changes a user's effective permissions — always audit it.
-    await this.audit.log(
-      {
-        table: 'user_roles',
-        recordId: userId,
-        action: 'update',
-        before: rolesAuditSnapshot(previousRoles.map((ur: UserRole) => ({ id: ur.role_id, name: ur.role?.role_name ?? null }))),
-        after: rolesAuditSnapshot(roleIds.map((rid) => ({ id: rid, name: roles.find((r: Role) => r.id === rid)?.role_name ?? null }))),
-        userId: req.user?.sub ?? null,
-      },
-      manager ? { manager } : undefined,
-    );
+    return { roleIds, mainRoleId };
   }
 
   @ReservedToUnscopedDataAccess()
@@ -435,20 +385,7 @@ export class UsersController {
   @RequireLevel('users', 'admin')
   async getUserRoles(@Param('id') id: string, @Req() req: any) {
     const userId = userIdParam(id);
-    const manager = req?.queryRunner?.manager;
-    const repo = manager ? manager.getRepository(UserRole) : this.userRoleRepo;
-    const userRoles = await repo.find({
-      where: { user_id: userId },
-      relations: ['role'],
-      order: { is_primary: 'DESC', created_at: 'ASC' },
-    });
-    return {
-      items: userRoles.map((ur: UserRole) => ({
-        id: ur.role_id,
-        name: ur.role?.role_name ?? null,
-        is_primary: ur.is_primary,
-      })),
-    };
+    return { items: await readPersonRoles(req?.queryRunner?.manager ?? this.userRoleRepo.manager, userId) };
   }
 
   @ReservedToUnscopedDataAccess()
@@ -473,7 +410,7 @@ export class UsersController {
     // The workspace keeps an enabled Administrator.
     await assertKeepsAnActiveAdministrator(manager ?? this.userRoleRepo.manager, [{ userId, roleIds: list.roleIds }]);
 
-    await this.writeRoles(userId, list, req);
+    await writePersonRoles(manager ?? this.userRoleRepo.manager, this.audit, userId, list, req.user?.sub ?? null);
 
     return this.getUserRoles(userId, req);
   }

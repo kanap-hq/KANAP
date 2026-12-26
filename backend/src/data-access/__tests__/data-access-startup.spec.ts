@@ -341,6 +341,38 @@ async function testStartupOnDataSource(): Promise<void> {
   console.log('  startup on the application pool: available, kept: OK');
 }
 
+/**
+ * A request's read: the check runs on the connection the request holds (the pool has no other),
+ * under the application role or the limited one, answers the same, and leaves the transaction as it
+ * was: its role, its writes, its read-write mode.
+ */
+async function testCheckOnTheRequestConnection(): Promise<void> {
+  for (const limited of [false, true]) {
+    const dataSource = new DataSource({ type: 'postgres', url: APP_URL, extra: { max: 1, connectionTimeoutMillis: 2_000 } });
+    await dataSource.initialize();
+    const runner = dataSource.createQueryRunner();
+    try {
+      await runner.connect();
+      await runner.startTransaction();
+      await runner.query(`SELECT set_config('app.spec_marker', 'kept', true)`);
+      if (limited) await runner.query(`SET LOCAL ROLE ${LIMITED_ROLE}`);
+      const state = async () => (await runner.query(
+        `SELECT current_user::text AS role, current_setting('app.spec_marker') AS marker, current_setting('transaction_read_only') AS read_only`))[0];
+      const before = await state();
+      assert.equal(before.role === LIMITED_ROLE, limited);
+      const both = await Promise.all([dataAccessAvailability(dataSource, runner.manager), dataAccessAvailability(dataSource, runner.manager)]);
+      assert.deepEqual(both[0], { available: true, missing: [] }, `limited ${limited}`);
+      assert.equal(both[1], both[0], 'concurrent reads share one check');
+      assert.deepEqual(await state(), before, 'the transaction is as it was');
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+      await dataSource.destroy();
+    }
+  }
+  console.log("  check on the request's connection, limited or not: OK");
+}
+
 async function main(): Promise<void> {
   const adminUrl = adminUrlForAppDatabase();
   if (!adminUrl) {
@@ -363,6 +395,7 @@ async function main(): Promise<void> {
     await testForeignRelations(admin);
     await testLockTimeout(admin, holder);
     await testStartupOnDataSource();
+    await testCheckOnTheRequestConnection();
     assert.equal(await roleExists(admin), true, 'the role is still in place');
     console.log('data-access-startup.spec: all passed');
   } finally {

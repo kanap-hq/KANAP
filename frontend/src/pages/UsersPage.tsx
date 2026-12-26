@@ -142,7 +142,8 @@ export default function UsersPage() {
   const handleRowDisable = async (row: any) => {
     closeRowMenu();
     const okToGo = await dialogs.confirm({
-      message: t('users.messages.disableConfirm', { name: userDisplayName(row) }),
+      // A contact and an invited person have no access to lose.
+      message: t(row.status === 'enabled' ? 'users.messages.disableConfirm' : 'users.messages.disableWithoutAccountConfirm', { name: userDisplayName(row) }),
       confirmLabel: t('users.actions.disable'),
       intent: 'danger',
     });
@@ -510,11 +511,13 @@ export default function UsersPage() {
             if (row) setUserDialog({ mode: 'edit', id: row.id, name: userDisplayName(row), tab: 'access' });
           }}>{t('users.actions.dataAccess')}</MenuItem>
         )}
-        {menuRowChangeable && (menuRow?.status === 'enabled' ? (
-          <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowDisable(menuRow)}>{t('users.actions.disable')}</MenuItem>
-        ) : (
+        {/* An invited person and a contact are neither enabled nor disabled: both changes apply. */}
+        {menuRowChangeable && menuRow?.status !== 'enabled' && (
           <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowEnable(menuRow)}>{t('users.actions.enable')}</MenuItem>
-        ))}
+        )}
+        {menuRowChangeable && menuRow?.status !== 'disabled' && (
+          <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowDisable(menuRow)}>{t('users.actions.disable')}</MenuItem>
+        )}
         {menuRowChangeable && !menuRow?.external_auth_provider && (
           <MenuItem sx={{ fontSize: 13 }} onClick={() => menuRow && handleRowInvite(menuRow)}>{t('users.actions.sendInvite')}</MenuItem>
         )}

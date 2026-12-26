@@ -81,6 +81,7 @@ const content: TrialContent = {
     progressRedirecting: 'Weiterleitung zum Passwort-Setzen …',
     successPrefix: 'Arbeitsbereich bereit!',
     redirectNote: 'Startet die Weiterleitung nicht, klicken Sie den Button unten.',
+    inProgress: 'Ihr Arbeitsbereich wird bereits erstellt. Ist diese Seite in einem anderen Tab geöffnet, kehren Sie dorthin zurück: Dort legen Sie Ihr Passwort fest. Warten Sie andernfalls eine Minute, öffnen Sie die im Formular gewählte Adresse und nutzen Sie „Passwort vergessen“. Funktioniert die Adresse nicht, öffnen Sie den Aktivierungslink erneut.',
   },
 
   expired: {

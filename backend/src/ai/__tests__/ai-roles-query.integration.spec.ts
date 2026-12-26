@@ -363,6 +363,43 @@ async function testTheWordsFollowTheProfile(h: Harness, runner: QueryRunner, s: 
   assert.equal('label' in roles.groups[0], false, 'a kind of role keeps its code');
 }
 
+/**
+ * The assistant and the MCP server read the four statuses the users list shows: an invited person and
+ * a contact are found, named as the screen names them, and counted, by a users administrator and by
+ * a reader of users alike.
+ */
+async function testEveryStatusOfAPerson(h: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query(`UPDATE users SET locale = NULL WHERE id = $1`, [s.users.unlimited]);
+  const ids: Record<string, string> = {};
+  for (const status of ['invited', 'contact', 'disabled']) {
+    ids[status] = await insertId(runner,
+      `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, $3, 'Status', $4, $3)`,
+      [s.tenantId, `status-${status}-${s.tenantId.slice(0, 8)}@example.test`, status, s.roles.contact]);
+  }
+  const readersRole = await insertId(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Users reader probe')`, [s.tenantId]);
+  await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'users', 'reader')`, [s.tenantId, readersRole]);
+  const reader = await insertId(runner,
+    `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Users', 'Reader', $3, 'enabled')`,
+    [s.tenantId, `users-reader-${s.tenantId.slice(0, 8)}@example.test`, readersRole]);
+
+  for (const surface of ['mcp', 'chat'] as const) {
+    for (const userId of [s.users.unlimited, reader]) {
+      const context = { ...ctx(runner, s, 'unlimited'), userId, surface };
+      for (const [status, filter] of [['invited', 'invited'], ['invited', 'Invité'], ['contact', 'contact'], ['disabled', 'disabled']]) {
+        const found = await h.tools.execute(context, 'query_entities', { entity_type: 'users', filters: { status: [filter] } });
+        assert.deepEqual(found.items.map((item: any) => item.id), [ids[status]], `${surface}: status "${filter}"`);
+      }
+    }
+  }
+  const values = await h.tools.execute(ctx(runner, s, 'unlimited'), 'get_filter_values', { entity_type: 'users', fields: ['status'] });
+  for (const status of ['contact', 'invited', 'enabled', 'disabled']) assert.ok(JSON.stringify(values).includes(status), `filter values: ${status}`);
+  const groups = await h.tools.execute(ctx(runner, s, 'unlimited'), 'aggregate_entities', { entity_type: 'users', group_by: 'status' });
+  assert.deepEqual(
+    groups.groups.filter((group: any) => group.key !== 'enabled').map((group: any) => [group.key, group.count, typeof group.key_name]).sort(),
+    [['contact', 1, 'string'], ['disabled', 1, 'string'], ['invited', 1, 'string']],
+  );
+}
+
 async function run() {
   const harness = await createHarness();
   try {
@@ -378,6 +415,7 @@ async function run() {
       await testTheWordsFollowTheProfile(harness, runner, s);
       await testTheUserCountIsTheScreens(harness, runner, s);
       await testTheExecutorsCheckTheRight(harness, runner, s);
+      await testEveryStatusOfAPerson(harness, runner, s);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

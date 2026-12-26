@@ -81,6 +81,7 @@ const content: TrialContent = {
     progressRedirecting: 'Redirigiendo para definir tu contraseña…',
     successPrefix: '¡Espacio de trabajo listo!',
     redirectNote: 'Si la redirección no se inicia automáticamente, haz clic en el botón de abajo.',
+    inProgress: 'Tu espacio de trabajo ya se está creando. Si esta página está abierta en otra pestaña, vuelve a ella: allí defines tu contraseña. Si no, espera un minuto, abre la dirección que elegiste en el formulario y usa «Contraseña olvidada». Si la dirección no funciona, abre de nuevo el enlace de activación.',
   },
 
   expired: {

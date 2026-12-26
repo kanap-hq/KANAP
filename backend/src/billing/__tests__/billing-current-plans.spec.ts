@@ -5,6 +5,7 @@ import { CreateCheckoutSessionDto } from '../billing.controller';
 import { StripeConfigService } from '../stripe/stripe.config';
 import { Subscription, SubscriptionType } from '../subscription.entity';
 import { GTC_VERSION } from '../terms';
+import { Tenant } from '../../tenants/tenant.entity';
 import { User } from '../../users/user.entity';
 
 /**
@@ -98,6 +99,7 @@ function createService(sub: Partial<Subscription> = {}) {
         };
         return { createQueryBuilder: () => qb };
       }
+      if (entity === Tenant) return tenants;
       throw new Error('Unexpected repository');
     },
   };

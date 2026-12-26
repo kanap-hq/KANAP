@@ -180,13 +180,12 @@ export async function assertPersonWithinActorRights(manager: EntityManager, acto
 
 /**
  * A write on a person, as the last-administrator check reads it: the person deleted, or their
- * status, their main role (`users.role_id`, the other roles kept) or all their roles set.
+ * status or all their roles set.
  */
 export type PersonChange = {
   userId: string;
   deleted?: boolean;
   status?: string | null;
-  mainRoleId?: string | null;
   roleIds?: string[];
 };
 
@@ -235,7 +234,7 @@ export async function lastActiveAdministratorsLeaving(manager: EntityManager, ch
     const status = change.status !== undefined ? change.status : user.status;
     if (status !== 'enabled') return false;
     const roles = change.roleIds ?? [
-      change.mainRoleId !== undefined ? change.mainRoleId : user.role_id,
+      user.role_id,
       ...others.filter((row) => row.user_id === user.id).map((row) => row.role_id),
     ];
     return roles.some((roleId) => !!roleId && admin.has(roleId));

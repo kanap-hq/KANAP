@@ -1,11 +1,13 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { User } from './user.entity';
 import { Role } from '../roles/role.entity';
 import { RolesService } from '../roles/roles.service';
 import { isReservedRoleName, isSystemRoleName } from '../roles/system-roles';
 import { UserRole } from './user-role.entity';
+import { accountOfAddress, addressKey } from './account-address';
+import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
 import * as argon2 from 'argon2';
 import { parsePagination, parseExportPagination } from '../common/pagination';
 import { orderListQuery, textSortKey } from '../common/list-sort';
@@ -217,7 +219,7 @@ async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exc
     .createQueryBuilder('u')
     .select('u.id')
     .where('u.tenant_id = app_current_tenant()')
-    .andWhere('lower(u.email) = lower(:email)', { email: value });
+    .andWhere('lower(btrim(u.email)) = lower(:email)', { email: value });
   const existing = exceptUserId ? await lookup.andWhere('u.id <> :exceptUserId', { exceptUserId }).getOne() : await lookup.getOne();
   if (existing) throw userEmailTaken();
 }
@@ -859,22 +861,26 @@ export class UsersService {
     return result;
   }
 
-  findByEmail(email: string, opts?: { manager?: EntityManager }) {
-    const repo = this.getRepo(opts?.manager);
-    return repo.findOne({ where: { email }, relations: ['role'] });
+  /** The account of the workspace an address names, and its role (`accountOfAddress`), or null. */
+  findByEmail(email: string, opts?: { manager?: EntityManager }): Promise<User | null> {
+    return this.findAccount(this.getRepo(opts?.manager).createQueryBuilder('u'), email);
   }
 
   /**
-   * Sign-in only: the user and its role, with the password hash that no other read of a user
-   * selects (`select: false` on the column).
+   * Sign-in only: the account `findByEmail` finds, with the password hash that no other read of a
+   * user selects (`select: false` on the column).
    */
-  findByEmailForSignIn(email: string, opts?: { manager?: EntityManager }) {
-    return this.getRepo(opts?.manager)
-      .createQueryBuilder('u')
-      .addSelect('u.password_hash')
+  findByEmailForSignIn(email: string, opts?: { manager?: EntityManager }): Promise<User | null> {
+    return this.findAccount(this.getRepo(opts?.manager).createQueryBuilder('u').addSelect('u.password_hash'), email);
+  }
+
+  private async findAccount(qb: SelectQueryBuilder<User>, email: string): Promise<User | null> {
+    const accounts = await qb
       .leftJoinAndSelect('u.role', 'role')
-      .where('u.email = :email', { email })
-      .getOne();
+      .where('u.tenant_id = app_current_tenant()')
+      .andWhere('(u.email = :typed OR lower(btrim(u.email)) = :key)', { typed: String(email ?? '').trim(), key: addressKey(email) })
+      .getMany();
+    return accountOfAddress(accounts, email);
   }
 
   /**
@@ -1344,7 +1350,7 @@ export class UsersService {
     const matches = (): Promise<Array<{ id: string; address: string }>> => fileEmails.length
       ? repo.manager.query(
         `SELECT u.id, file.address FROM unnest($1::text[]) AS file(address)
-           JOIN users u ON u.tenant_id = app_current_tenant() AND lower(u.email) = lower(file.address)`,
+           JOIN users u ON u.tenant_id = app_current_tenant() AND lower(btrim(u.email)) = lower(file.address)`,
         [fileEmails],
       )
       : Promise.resolve([]);
@@ -1504,22 +1510,6 @@ export class UsersService {
       };
     }
 
-    // The load creates the roles the file names, once its rows are known good.
-    // A check creates nothing and answers with `rolesToCreate` instead.
-    if (!dryRun) {
-      for (const name of rolesToCreate) {
-        const created = await this.rolesService.createRole({ role_name: name, role_description: `${name} role` }, { manager: opts?.manager });
-        if (!created) {
-          return {
-            ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0,
-            errors: [{ row: 0, message: `Unknown role '${name}'` }],
-            rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
-          };
-        }
-        roleByName.get(name.toLowerCase())!.id = created.id;
-      }
-    }
-
     // Deduplicate by email (lowercased)
     const uniqueByEmail = new Map<string, Normalized>();
     for (const item of normalized) {
@@ -1529,20 +1519,27 @@ export class UsersService {
     const unique = Array.from(uniqueByEmail.values());
 
     // Count inserts, updates and unchanged rows. A row equal to the stored user is
-    // unchanged and is not written: no save, no audit line. The import writes only
-    // columns of `users` (the role as `role_id`), so those columns are all it compares.
+    // unchanged and is not written: no save, no audit line. The file carries the main
+    // role alone: it changes when the row names another one than `role_id`, or when a former main
+    // role an earlier import left behind still counts.
     // A role the load still has to create has no id yet: the row is an update.
     // `cleared` counts the stored values the rows empty (`-`, and the department another company drops).
     let inserted = 0;
     let updated = 0;
     let unchanged = 0;
     let cleared = 0;
+    const holdingAFormerRole = await peopleHoldingAFormerMainRole(
+      opts?.manager ?? repo.manager,
+      unique.filter((item) => !!item.existing && !!item.role).map((item) => item.existing!.id),
+    );
+    const changesMainRole = (item: Normalized) => !!item.existing && !!item.role
+      && (item.role.id !== item.existing.role_id || holdingAFormerRole.has(item.existing.id));
     const toWrite: Normalized[] = [];
     for (const item of unique) {
       const existing = item.existing;
       if (!existing) {
         inserted += 1;
-      } else if (this.importRowUnchanged(existing, item)) {
+      } else if (!changesMainRole(item) && sameStoredValues(existing as unknown as Record<string, unknown>, item.values)) {
         unchanged += 1;
         continue;
       } else {
@@ -1552,13 +1549,24 @@ export class UsersService {
       }
       toWrite.push(item);
     }
-    // The status and main role a row leaves a stored person with: the row's, else the stored ones.
-    const mergedStatus = (item: Normalized) => item.values.status ?? item.existing?.status ?? null;
-    const mergedRoleId = (item: Normalized) => (item.role ? item.role.id : item.existing?.role_id ?? null);
+    // The role of a row is the main role. When it changes, the former one goes and the additional
+    // roles, which the file does not carry, stay.
+    const additionalRoles = await readAdditionalRoleIds(
+      opts?.manager ?? repo.manager,
+      toWrite.filter(changesMainRole).map((item) => item.existing!.id),
+    );
+    /** The roles of a stored person whose main role changes. A role the load still has to create reads ''. */
+    const rolesAfter = (item: Normalized) => withMainRole(
+      { id: item.role!.id ?? '', role_name: item.role!.name }, additionalRoles.get(item.existing!.id)!,
+    );
+    // As on the record, a person does not take away their own last role: the row is refused.
+    const refused: { row: number; message: string }[] = toWrite
+      .filter((item) => !!userId && item.existing?.id === userId && changesMainRole(item) && rolesAfter(item).length === 0)
+      .map((item) => rowError(lineOf.get(item) ?? 0, 'role', 'OWN_LAST_ROLE', OWN_LAST_ROLE_MESSAGE));
+    const ownLastRole = refused.length > 0 ? userId : null;
     // A row changes no person who has more rights than the one importing, and leaves an enabled
     // Administrator: the row is refused.
     if (roleGrant) {
-      const refused: { row: number; message: string }[] = [];
       for (const item of toWrite) {
         if (item.existing && await personAboveActorRights(opts?.manager ?? repo.manager, roleGrant, item.existing.id)) {
           refused.push(rowError(lineOf.get(item) ?? 0, 'email', 'PERSON_ABOVE_OWN_RIGHTS', PERSON_ABOVE_OWN_RIGHTS_MESSAGE));
@@ -1570,20 +1578,37 @@ export class UsersService {
         opts?.manager ?? repo.manager,
         toWrite.filter((item) => !!item.existing).map((item) => ({
           userId: item.existing!.id,
-          status: mergedStatus(item),
-          mainRoleId: mergedRoleId(item),
+          status: item.values.status ?? item.existing!.status,
+          // A role the load still has to create (a check) is not the Administrator role.
+          ...(changesMainRole(item) ? { roleIds: rolesAfter(item).filter((id) => id !== '') } : {}),
         })),
       ));
       for (const item of toWrite) {
-        if (item.existing && leaving.has(item.existing.id)) {
+        if (item.existing && item.existing.id !== ownLastRole && leaving.has(item.existing.id)) {
           refused.push(rowError(lineOf.get(item) ?? 0, 'email', 'LAST_ADMINISTRATOR', LAST_ADMINISTRATOR_MESSAGE));
         }
       }
-      if (refused.length > 0) {
-        return {
-          ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0, errors: refused,
-          rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
-        };
+    }
+    if (refused.length > 0) {
+      return {
+        ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0, errors: refused,
+        rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
+      };
+    }
+    // The load creates the roles the file names, once no row is refused any more: a refused file
+    // answers without an error, so what it wrote would stay. A check creates nothing and answers
+    // with `rolesToCreate` instead.
+    if (!dryRun) {
+      for (const name of rolesToCreate) {
+        const created = await this.rolesService.createRole({ role_name: name, role_description: `${name} role` }, { manager: opts?.manager });
+        if (!created) {
+          return {
+            ok: false, dryRun, total: read.rows.length, inserted: 0, updated: 0, unchanged: 0,
+            errors: [{ row: 0, message: `Unknown role '${name}'` }],
+            rolesToCreate: [], ignoredColumns: read.ignoredColumns, notices: read.notices,
+          };
+        }
+        roleByName.get(name.toLowerCase())!.id = created.id;
       }
     }
     // A role the file gives (a new person, or a main role that changes) stays within the rights of
@@ -1604,14 +1629,12 @@ export class UsersService {
 
     // Commit: upsert by email
     let processed = 0;
+    const createdIds: string[] = [];
     for (const item of toWrite) {
       const { existing } = item;
-      // The role is a lookup of this import, not a column: only its id is written.
-      // A check leaves an id unset and writes nothing; a load resolved them all above.
-      const body = { ...item.values, ...(item.role ? { role_id: item.role.id ?? undefined } : {}) };
       if (existing) {
         const before = { ...existing };
-        const next = { ...existing, ...body } as User;
+        const next = { ...existing, ...item.values } as User;
         const saved = await repo.save(next);
         processed += 1;
         if (this.audit) {
@@ -1627,9 +1650,21 @@ export class UsersService {
             { manager: opts?.manager ?? repo.manager },
           );
         }
+        if (changesMainRole(item)) {
+          // Written with the other roles, never with the row's values: its one change is said once.
+          await writePersonRoles(
+            opts?.manager ?? repo.manager,
+            this.audit,
+            existing.id,
+            { roleIds: rolesAfter(item), mainRoleId: item.role!.id! },
+            userId ?? null,
+          );
+        }
       } else {
-        const created = repo.create({ email: item.email, ...body, password_hash: null, mfa_enabled: false });
+        // A new person always has a role, whose id the load resolved above.
+        const created = repo.create({ email: item.email, ...item.values, role_id: item.role!.id!, password_hash: null, mfa_enabled: false });
         const saved = await repo.save(created);
+        createdIds.push(saved.id);
         processed += 1;
         if (this.audit) {
           await this.audit.log(
@@ -1646,22 +1681,21 @@ export class UsersService {
         }
       }
     }
+    // A person the import creates holds their role in a row, as one created on the screen; Contact is
+    // no role, and has none (see `person-roles.ts`).
+    if (createdIds.length > 0) {
+      await (opts?.manager ?? repo.manager).query(
+        `INSERT INTO user_roles (tenant_id, user_id, role_id, is_primary)
+         SELECT u.tenant_id, u.id, u.role_id, true
+           FROM users u JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
+          WHERE u.tenant_id = app_current_tenant() AND u.id = ANY($1::uuid[]) AND lower(trim(r.role_name)) <> 'contact'`,
+        [createdIds],
+      );
+    }
     return {
       ok: true, dryRun: false, total: read.rows.length, inserted, updated, unchanged, cleared, processed, errors: [],
       rolesToCreate, ignoredColumns: read.ignoredColumns, notices: read.notices,
     };
-  }
-
-  /** Whether a CSV row sets only what the stored user already holds, its resolved role included. */
-  private importRowUnchanged(
-    existing: User,
-    item: { role: { id: string | null } | null; values: Record<string, unknown> },
-  ): boolean {
-    if (item.role && !item.role.id) return false;
-    return sameStoredValues(existing as unknown as Record<string, unknown>, {
-      ...item.values,
-      ...(item.role ? { role_id: item.role.id } : {}),
-    });
   }
 
   async enableUser(id: string, actorId?: string | null, opts?: { manager?: EntityManager; roleGrant?: RoleGrantActor }) {

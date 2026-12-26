@@ -90,6 +90,15 @@ describe('picker options: one line, the description in a delayed tooltip', () =>
     await expectOneLineWithHint(option, 'Editor', 'Edits budget lines');
   });
 
+  it('MultiRoleSelect: Contact, the absence of a role, is not offered', async () => {
+    apiGet.mockResolvedValue({ data: { items: [
+      { id: 'c', role_name: 'Contact', role_description: null, is_system: true },
+      { id: 'r1', role_name: 'Editor', role_description: null },
+    ] } });
+    renderField(<MultiRoleSelect value={[]} onChange={() => undefined} />);
+    expect((await openList())).toHaveLength(1);
+  });
+
   it('SupplierSelect: the ERP id and the disabled status stay on the name line, with no tooltip', async () => {
     apiGet.mockResolvedValue({
       data: {

@@ -251,7 +251,7 @@ async function testPreviewAndConvert() {
     assert.deepEqual(servers.map((s: any) => s.asset_id), [...seeded.servers].sort(), 'three servers, once each; not the disabled instance\'s');
     assert.ok(servers.every((s: any) => s.technology_version_id === null && s.source === 'manual' && s.notes === 'Converted from APP-7'));
     const [file] = await runner.query(`SELECT storage_path, original_filename FROM technology_attachments WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, technology.id]);
-    assert.equal(file.storage_path, `files/${tenantId}/technologies/${technology.id}/u1_design.txt`);
+    assert.match(file.storage_path, new RegExp(`^files/${tenantId}/technologies/${technology.id}/[0-9a-f-]{36}\\.txt$`), 'a new id and the extension');
     assert.equal(file.original_filename, 'design.txt');
     assert.equal(storage.objects.get(file.storage_path)?.toString(), 'design', 'copied before the commit');
     assert.ok(storage.objects.has(seeded.original), 'the original stays until the commit');
@@ -276,6 +276,43 @@ async function testPreviewAndConvert() {
     await svc.settleFiles(files, true);
     assert.ok(!storage.objects.has(seeded.original), 'the original goes after the commit');
     assert.ok(storage.objects.has(file.storage_path));
+  });
+}
+
+/**
+ * The key of a copy owes nothing to the stored name, and an original that another record names stays
+ * after the commit (here an image of the application shown by a document).
+ */
+async function testFilesOfOtherRecordsStay() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'conv-shared');
+    const storage = memoryStorage();
+    const svc = conversion([], storage);
+    const seeded = await seedLinkedApplication(runner, tenantId, storage);
+    await runner.query(
+      `INSERT INTO document_attachments (tenant_id, document_id, original_filename, stored_filename, storage_path, size) VALUES ($1, $2, 'design.txt', 'u1_design.txt', $3, 6)`,
+      [tenantId, seeded.managed.document, seeded.original]);
+    // Two attachments under one stored name, one of them written with folders in it.
+    const names = ['same.txt', 'x/../../same.txt'];
+    for (const [index, stored] of names.entries()) {
+      const key = `files/${tenantId}/applications/${seeded.app}/earlier-${index}`;
+      storage.objects.set(key, Buffer.from(`earlier ${index}`));
+      await runner.query(
+        `INSERT INTO application_attachments (tenant_id, application_id, original_filename, stored_filename, storage_path, size) VALUES ($1, $2, $3, $4, $5, 9)`,
+        [tenantId, seeded.app, `Été ${index}.txt`, stored, key]);
+    }
+    const { technology, files } = await svc.convert(seeded.app, { family: 'hypervisor' }, { manager: runner.manager, tenantId });
+    const copies: Array<{ original_filename: string; storage_path: string }> = await runner.query(
+      `SELECT original_filename, storage_path FROM technology_attachments WHERE tenant_id = $1 AND technology_id = $2 ORDER BY original_filename COLLATE "C"`, [tenantId, technology.id]);
+    assert.deepEqual(copies.map((row) => row.original_filename), ['design.txt', 'Été 0.txt', 'Été 1.txt'], 'the names shown stay');
+    for (const row of copies) {
+      assert.match(row.storage_path, new RegExp(`^files/${tenantId}/technologies/${technology.id}/[0-9a-f-]{36}\\.txt$`));
+    }
+    assert.deepEqual(copies.map((row) => storage.objects.get(row.storage_path)?.toString()), ['design', 'earlier 0', 'earlier 1']);
+
+    await svc.settleFiles(files, true);
+    assert.equal(storage.objects.get(seeded.original)?.toString(), 'design', 'the file the document names stays');
+    assert.ok(![...storage.objects.keys()].some((key) => key.includes('/earlier-')), 'the others go');
   });
 }
 
@@ -637,6 +674,7 @@ void runSpecs('application conversion', [
   ['hosting type from the model, the sites, then the servers', testHostingType],
   ['an application on a cluster installs on its members', testOnCluster],
   ['each refusal', testRefusals],
+  ['the files other records name stay', testFilesOfOtherRecordsStay],
   ['a file missing at the copy', testMissingFileAtCopy],
   ['a failure in the middle loses nothing', testFailureInTheMiddle],
   ['a server assigned during the conversion is not lost unseen', testAssignmentDuringConversion],

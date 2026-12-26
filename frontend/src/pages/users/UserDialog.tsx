@@ -145,12 +145,11 @@ export default function UserDialog({
       if (!invite) return false;
     }
     setIdentityError(undefined);
-    const { role_ids, ...userPayload } = values;
     try {
       if (isNew) {
         // The person and their roles in one request: a refused role creates nothing, so no
         // invitation leaves either.
-        const created = await api.post<{ id: string }>('/users', { ...userPayload, role_ids });
+        const created = await api.post<{ id: string }>('/users', values);
         const newId = created.data?.id;
         refreshPerson(newId);
         if (newId && invite) {
@@ -167,8 +166,8 @@ export default function UserDialog({
         return true;
       }
       if (personId == null) return false;
-      // The profile and the roles in one request: a refusal of either writes neither.
-      await api.patch(`/users/${personId}`, rolesUnread ? userPayload : { ...userPayload, role_ids });
+      // The profile and the roles, when they changed, in one request: a refusal of either writes neither.
+      await api.patch(`/users/${personId}`, values);
       refreshPerson(personId);
       return true;
     } catch (e: any) {
@@ -180,7 +179,7 @@ export default function UserDialog({
       );
       return false;
     }
-  }, [confirmInvite, isNew, onSaved, personId, refreshPerson, rolesUnread, t]);
+  }, [confirmInvite, isNew, onSaved, personId, refreshPerson, t]);
 
   const handleSave = React.useCallback(async (intent: UserFormIntent) => {
     if (saving) return;

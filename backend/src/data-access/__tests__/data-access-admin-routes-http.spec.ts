@@ -1055,6 +1055,21 @@ async function testImportExport(app: INestApplication) {
   assert.equal((await auditRows()).length, beforeImport + 1, 'no audit for an unchanged person');
   console.log('  re-import of the same file: no write, no audit: OK');
 
+  // Two accounts that differ by case alone: the exact address names its own, another spelling neither.
+  const twin = async (email: string): Promise<string> => inTenant(async () => (await client.query(
+    `INSERT INTO users (tenant_id, email, role_id, status, data_access_mode) SELECT tenant_id, $2, role_id, 'enabled', 'limited' FROM users WHERE id = $1 RETURNING id`,
+    [s.persons.paul, email],
+  )).rows[0].id);
+  const twins = [await twin(`Twin-${tag}@example.invalid`), await twin(`twin-${tag}@example.invalid`)];
+  const twinFile = (email: string) => formOf(`email,type,node,access\n${email},company,Alpha France ${tag},read`);
+  const exactTwin = await callForm(app, 'data-access/import?dryRun=false&language=en', extra.manager, twinFile(`Twin-${tag}@example.invalid`));
+  assert.equal(exactTwin.body.updated, 1, exactTwin.text);
+  assert.deepEqual([(await nodeRows(twins[0])).length, (await nodeRows(twins[1])).length], [1, 0], 'the exact address wins');
+  const noTwin = await callForm(app, 'data-access/import?dryRun=false&language=en', extra.manager, twinFile(`TWIN-${tag}@example.invalid`));
+  assert.equal(noTwin.body.ok, false, noTwin.text);
+  assert.deepEqual(noTwin.body.errors.map((error: any) => [error.column, error.code]), [['email', 'CSV_NAME_AMBIGUOUS']]);
+  await inTenant(() => client.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [twins]));
+
   const errorsCsv = [
     'email,type,node,access',
     `unknown@example.invalid,company,Alpha France ${tag},read`,

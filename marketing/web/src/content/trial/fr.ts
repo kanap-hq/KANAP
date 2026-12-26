@@ -81,6 +81,7 @@ const content: TrialContent = {
     progressRedirecting: 'Redirection pour définir votre mot de passe…',
     successPrefix: 'Espace de travail prêt !',
     redirectNote: 'Si la redirection ne démarre pas automatiquement, cliquez sur le bouton ci-dessous.',
+    inProgress: 'Votre espace de travail est déjà en cours de création. Si cette page est ouverte dans un autre onglet, retournez-y : vous y définirez votre mot de passe. Sinon, attendez une minute, ouvrez l\'adresse choisie dans le formulaire et utilisez « Mot de passe oublié ». Si l\'adresse ne répond pas, ouvrez à nouveau le lien d\'activation.',
   },
 
   expired: {

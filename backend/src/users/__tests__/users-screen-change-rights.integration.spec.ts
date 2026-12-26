@@ -159,10 +159,10 @@ async function run() {
     assert.ok(Object.values(await grantable(admin)).every((value) => value === true), 'roles read by an administrator');
 
     // The profile and the roles in one request.
-    await users.update(s.users.peer, { first_name: 'Both', role_ids: [s.roles.budgetReader, s.roles.contact] }, ua);
+    await users.update(s.users.peer, { first_name: 'Both', role_ids: [s.roles.budgetReader, s.roles.userAdmin] }, ua);
     const both = await row(runner, s.users.peer);
     assert.equal(both.first_name, 'Both', 'profile written');
-    assert.deepEqual(both.roles, [s.roles.budgetReader, s.roles.contact].sort(), 'roles written');
+    assert.deepEqual(both.roles, [s.roles.budgetReader, s.roles.userAdmin].sort(), 'roles written');
     assert.equal(both.role_id, s.roles.budgetReader, 'main role is the first one');
 
     await refusedWith(
@@ -171,14 +171,16 @@ async function run() {
     );
     assert.deepEqual(await row(runner, s.users.peer), both, 'a refused role writes neither the profile nor the roles');
 
-    await refusedWith(() => users.update(s.users.ua, { first_name: 'Nobody', role_ids: [] }, ua), BadRequestException, null, 'own last role');
+    for (const roles of [{ role_ids: [] }, { role_ids: [s.roles.contact] }, { role_id: s.roles.contact }]) {
+      await refusedWith(() => users.update(s.users.ua, { first_name: 'Nobody', ...roles }, ua), BadRequestException, 'OWN_LAST_ROLE', `own last role: ${JSON.stringify(roles)}`);
+    }
     assert.equal((await row(runner, s.users.ua)).first_name, 'ua', 'own last role: profile not written');
 
     // The last enabled Administrator keeps their role, and their profile stays as it was.
     await users.update(s.users.admin2, { status: 'disabled' }, admin);
     const lastBefore = await row(runner, s.users.admin);
     await refusedWith(
-      () => users.update(s.users.admin, { first_name: 'Last', role_ids: [s.roles.contact] }, admin),
+      () => users.update(s.users.admin, { first_name: 'Last', role_ids: [s.roles.budgetReader] }, admin),
       ConflictException, 'LAST_ADMINISTRATOR', 'last Administrator',
     );
     assert.deepEqual(await row(runner, s.users.admin), lastBefore, 'last Administrator: nothing written');
@@ -200,11 +202,11 @@ async function run() {
     assert.deepEqual(await row(runner, s.users.peer), peerBefore, 'invalid role_ids: nothing written');
 
     // `role_id` and `role_ids` together: the list sets the roles, the main role is checked too.
-    await users.update(s.users.peer, { first_name: 'Combo', role_id: s.roles.contact, role_ids: [s.roles.budgetReader, s.roles.contact] }, ua);
+    await users.update(s.users.peer, { first_name: 'Combo', role_id: s.roles.contact, role_ids: [s.roles.budgetReader, s.roles.userAdmin] }, ua);
     const combo = await row(runner, s.users.peer);
     assert.equal(combo.first_name, 'Combo');
     assert.equal(combo.role_id, s.roles.budgetReader, 'the first of role_ids is the main role');
-    assert.deepEqual(combo.roles, [s.roles.budgetReader, s.roles.contact].sort());
+    assert.deepEqual(combo.roles, [s.roles.budgetReader, s.roles.userAdmin].sort());
     await refusedWith(
       () => users.update(s.users.peer, { first_name: 'Combo2', role_id: s.roles.budgetAdmin, role_ids: [s.roles.budgetReader] }, ua),
       ForbiddenException, 'MODULE_RIGHT_REQUIRED', 'role_id above the giver beside role_ids',
@@ -219,7 +221,7 @@ async function run() {
       END $$`);
     await runner.query(`CREATE TRIGGER refuse_roles_write BEFORE INSERT ON user_roles FOR EACH ROW EXECUTE FUNCTION pg_temp.refuse_roles_write()`);
     await runner.query('SAVEPOINT request');
-    const late = await users.update(s.users.peer, { first_name: 'Late', role_ids: [s.roles.contact] }, admin).then(() => null, (e: unknown) => e);
+    const late = await users.update(s.users.peer, { first_name: 'Late', role_ids: [s.roles.budgetAdmin] }, admin).then(() => null, (e: unknown) => e);
     await runner.query('ROLLBACK TO SAVEPOINT request');
     await runner.query('DROP TRIGGER refuse_roles_write ON user_roles');
     assert.match(String((late as Error)?.message), /profile already Late/, 'the profile was written before the refusal');
