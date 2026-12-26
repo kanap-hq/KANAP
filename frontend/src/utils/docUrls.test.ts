@@ -49,6 +49,11 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/it/inventory', 'fr', '?source=netbox&list=linked')).toBe('https://doc.kadratis.com/fr/netbox/');
   });
 
+  it('opens the inventory import manual from the review of servers and software', () => {
+    expect(getDocUrl('/it/inventory')).toBe('https://doc.kadratis.com/inventory-import/');
+    expect(getDocUrl('/it/inventory', 'es', '?list=ready')).toBe('https://doc.kadratis.com/es/inventory-import/');
+  });
+
   it('opens the data access manual from the administration page', () => {
     expect(getDocUrl('/admin/data-access')).toBe('https://doc.kadratis.com/data-access/');
     expect(getDocUrl('/admin/data-access', 'fr')).toBe('https://doc.kadratis.com/fr/data-access/');

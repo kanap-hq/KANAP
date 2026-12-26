@@ -7,10 +7,10 @@ The split of responsibility is deliberate. Netbox stays the reference for the eq
 ## Where to find it
 
 - Module: **IT Landscape**
-- Path: **IT Landscape > Settings**, **Netbox** tab
-- Route: `/it/settings/netbox`. The former addresses `/it/settings?tab=netbox` and `/it/netbox` open the same tab.
+- Path: **IT Landscape > Inventory import**, **Netbox** view, to review and apply. The matches are in **IT Landscape > Settings**, **Netbox** tab.
+- Route: `/it/inventory?source=netbox` for the review, `/it/settings/netbox` for the matches. The former address `/it/netbox` opens the review, and `/it/settings?tab=netbox` opens the tab.
 - Connection settings: **Administration > Integrations**
-- Permission: `infrastructure:admin`, for both the connection card and the **Netbox** tab. With this permission, the **Settings** entry of the IT Landscape menu appears even if you cannot see the lists of the **Lists** tab.
+- Permission: `infrastructure:admin`, for the connection card, the review and the **Netbox** tab. With this permission, the **Settings** entry of the IT Landscape menu appears even if you cannot see the lists of the **Lists** tab.
 - Available in the cloud and in the on-premise edition. There is no feature flag to turn on.
 
 ---
@@ -49,7 +49,7 @@ The information icon beside a field says where to find its value.
 
 ## Choose what is imported
 
-On the **Netbox** tab, open **Mappings**. Four tables sit there. The first two decide the whole scope of the import.
+The **Netbox** tab of **IT Landscape > Settings** holds four tables. The first two decide the whole scope of the import.
 
 - **Netbox roles > Asset type**. Each device role Netbox knows about gets an asset type, or **Do not import**.
 - **Netbox sites > Location**. Each Netbox site gets one of your locations, or **Do not import**.
@@ -60,7 +60,7 @@ An asset type chosen for a role is in use while the match is saved. The **Asset 
 
 One extra row sits with the roles: **Virtual machines**. Every virtual machine Netbox holds goes through that single row, whatever role Netbox gives it, so one decision covers the lot. A virtual machine takes its site from its cluster when it does not carry one itself.
 
-Each row shows how many devices and virtual machines it covers, so you can see what a choice is about to bring in. When a Netbox name clearly matches one of yours, the row is pre-filled and marked **Suggested**. A suggestion is only a proposal: nothing is used until it is saved. A choice saves itself as soon as you make it. A suggestion is saved only when you keep it. While suggestions wait, a notice at the top of the tab says how many, with **Keep the suggestions** next to it. If you press **Synchronise now** before any role or any site is saved, the preview says so and sends you back to this tab instead of listing every object as skipped.
+Each row shows how many devices and virtual machines it covers, so you can see what a choice is about to bring in. When a Netbox name clearly matches one of yours, the row is pre-filled and marked **Suggested**. A suggestion is only a proposal: nothing is used until it is saved. A choice saves itself as soon as you make it. A suggestion is saved only when you keep it. While suggestions wait, a notice at the top of the tab says how many, with **Keep the suggestions** next to it. As long as no role or no site is saved, the review says so and sends you back to this tab.
 
 Mapping a site also brings its Netbox Locations across as sub-locations of the location you chose. Only the top-level Locations of that site, and only the ones an imported device actually sits in. An equipment parked deeper, in "Building A > Floor 1 > Room 101", is attached to "Building A": Kadratis records where equipment is at the level of a site and a building, not a room. There is nothing to configure for this.
 
@@ -82,15 +82,15 @@ The **Clusters** section matches each Netbox cluster with a cluster in your work
 
 At the next run, each virtual machine of a matched cluster is added to the **Contains** relations of the corresponding cluster. A technology installed on the cluster then reaches the machine and the applications hosted on it. A machine whose only change is its cluster shows under **To update**, with a **Cluster** line. A machine the run creates joins its cluster at once.
 
-When a member host of the matched cluster contains the machine today, attaching it to the cluster replaces the host's link. The preview shows it on the machine's row, with a **Placement** line from the host to the cluster. See [Virtual machines on a cluster](assets.md#virtual-machines-on-a-cluster).
+When a member host of the matched cluster contains the machine today, attaching it to the cluster replaces the host's link. The review shows it on the machine's row, with a **Placement** line from the host to the cluster. See [Virtual machines on a cluster](assets.md#virtual-machines-on-a-cluster).
 
 Apart from that, the import only adds:
 
-- A machine already in another cluster stays there. The preview says so on the machine's row, so you can remove that relation by hand if it is out of date.
+- A machine already in another cluster stays there. The **What will change** window says so before you apply, so you can remove that relation by hand if it is out of date.
 - Changing a match adds the machines to the new cluster and keeps them in the old one.
 - A machine you take out of its cluster comes back at the next run, as long as it sits in that Netbox cluster and the match exists. To take it out for good, remove the match first, then the relation.
 
-A Netbox cluster left on **No match** attaches nothing and does not block the import. The preview mentions it once. A match on an asset that was deleted, retired or is no longer a cluster attaches nothing either, and every run reports it as a warning. It does not stop you from saving the other matches.
+A Netbox cluster left on **No match** attaches nothing and does not block the import. The **What will change** window mentions it once. A match on an asset that was deleted, retired or is no longer a cluster attaches nothing either, and every run reports it as a warning. It does not stop you from saving the other matches.
 
 The hosts are not attached: cluster members stay yours to manage from the cluster's page. If the API token cannot read clusters, the section says so and the rest of the tab keeps working.
 
@@ -98,31 +98,43 @@ The hosts are not attached: cluster members stay yours to manage from the cluste
 
 ## The first synchronisation
 
-Press **Synchronise now**. Kadratis reads Netbox and shows **Review before applying** before writing anything.
+On the **Netbox** tab, press **Synchronise now**, or open **IT Landscape > Inventory import** and choose **Netbox**. Kadratis reads Netbox and shows what it found, without writing anything. **Read Netbox again** refreshes the lists.
 
-The preview is grouped:
+The objects are sorted into four lists.
 
-- **Sub-locations**: the shared rows the run creates, adopts or renames, listed once each with the location they belong to and how many equipment end up in them. Renaming a Location in Netbox shows up here as one line, not as every asset moving.
-- **To create**: objects with no counterpart in your workspace. They will be created.
-- **To update**: objects matched to an existing asset that differs. Nothing is changed yet, the values are written when you apply. Each one lists the fields that change, field by field, as `before → after`.
-- **Needs a decision**: objects Kadratis will not decide on its own. Nothing happens to them until you settle them, here or later on the page.
-- **Skipped**: objects out of scope, counted by reason (role not mapped, site not mapped, no name in Netbox, ignored by you). The first 20 objects of each reason are named, then the count of the others.
-- **Missing from Netbox**: assets a previous run linked whose Netbox object is gone.
-- **Warnings**: values Netbox reports that Kadratis could not take over, for example an operating system Kadratis cannot find among its technologies. An object with nothing to change but something to report appears here too.
+**To decide**
 
-Read it, then press **Apply**. Objects that are already identical are counted as unchanged and not touched at all. A large inventory is reviewed in batches of 500. **Apply this batch** writes only what the preview lists; everything else is left exactly as it is. The page then says how many objects still wait and offers **Review the next batch**, until nothing is left. Nothing you have not been shown is ever created or updated by a run you start yourself. Objects out of scope sit apart, under **Skipped**, so they never take the place of an object you need to read. The filter at the top narrows the list to an object or an asset name.
+- **Needs a decision**: objects Kadratis will not decide on its own. Nothing happens to them until you settle them.
+- **Could not be saved**: objects a previous run could not write, with the reason. They are tried again on the next **Apply**.
+- **Missing from Netbox**: assets a previous run linked whose Netbox object is gone. See [Missing from Netbox](#missing-from-netbox).
 
-### Correct the preview before applying
+**Ready**
 
-Kadratis can only recognise an asset through its serial number, its host name or its name. Equipment you renamed, with none of these in common, shows up under **To create** and would be created a second time. The preview lets you settle that first. A row Kadratis proposes something for has a button, **Link instead** under **To create** and **To update**, **Decide** on objects that need a decision. An object already linked by an earlier run has none: it is settled, and the row only shows what changes. A first match says what it rests on ("Recognised by its serial number"), so you can tell a wrong one. The button opens these choices:
+- **To create**: objects with no counterpart in your workspace.
+- **To update**: objects matched to an existing asset that differs. Each one lists the fields that change, as `before → after`.
+- **Settled by you**: objects you chose to leave out. **Apply** records the choice.
+- **No longer in Netbox**: assets whose object has just disappeared. **Apply** notes it, then you decide what becomes of the asset.
 
-- **Link to an existing asset**: search for the asset and pick it. The row moves to **To update** and shows what Netbox will change on that asset, field by field, so you still read before you apply.
-- **Create a new asset**: for an object under **Needs a decision**, or one Kadratis matched to the wrong asset.
-- **Do not import this object**: the object is left out of this synchronisation and the next ones. Nothing happens to any asset. It moves to **Settled by you** in the preview and, once applied, to **Ignored** on the page, where you can take it back later.
+**Set aside** groups the objects that are left out by reason: role not mapped, site not mapped, no name in Netbox, ignored by you. Click a reason to see the first names. **Linked** lists the objects already tied to an asset.
 
-A row you decided on says so and offers **Undo**. When several objects under **Needs a decision** have a single suggested asset, **Link the N objects that have a single suggestion** settles them all at once. They move to **To update**, where you read what changes before applying.
+### Correct the lists before applying
 
-Nothing is written while you decide. Your choices are applied with everything else when you press **Apply**, and they hold afterwards: the automatic synchronisation follows the links you made. Closing the preview discards them.
+Kadratis recognises an asset by its serial number, its host name or its name. Equipment you renamed, with none of these in common, shows up under **To create** and would be created a second time. Settle that first. A first match says what it rests on ("Recognised by its serial number"), so you can tell a wrong one.
+
+- **Accept**: takes the asset proposed, when there is only one.
+- **Choose something else**: search for the right asset, or choose **New asset**. A linked object moves to **To update** and shows what Netbox will change on that asset.
+- **Set aside**: the object is left out of this synchronisation and the next ones. No asset changes. After **Apply**, it is under **Set aside**, in **Ignored by you**.
+- **Take back**: cancels your decision.
+
+Tick several rows to accept them or set them aside together. The keys and **Undo** are the same as for the software: see [Decide](inventory-import.md#decide). An object already linked by an earlier run has no button: it is settled, and the row only shows what changes.
+
+Your decisions are kept in the open browser tab until you apply. Closing the tab loses them. Once applied, they hold: the automatic synchronisation follows the links you made.
+
+### Apply
+
+Press **Apply**. The **What will change** window gives the number of objects to create and update, the sub-locations concerned and the warnings, for example an operating system Kadratis cannot find among its technologies. Press **Apply** in the window to write them. Objects that are already identical are not touched.
+
+A large inventory is reviewed in batches of 500. The button is then **Apply this batch**, and the next batch is read by itself when the first is written. A synchronisation you start only creates or updates objects you were shown.
 
 Applying runs in the background. The page follows it and refreshes on its own when it finishes.
 
@@ -184,7 +196,7 @@ The asset page also carries a **Source** line: when the last synchronisation hap
 
 **A dot is only a domain when you say so.** A Netbox name is split into a host name and a domain when it ends with a DNS suffix from your domain list in **IT Landscape > Settings**. The longest suffix wins, so a name ending in `corp.example.com` takes that domain rather than `example.com`. Anything else is simply a name: `dl3.robot-15ms.ie2000` becomes the host name as it stands, dots included, and the domain is left alone. Nothing is reported, because nothing is wrong. To have a suffix recognised, add the domain in the settings and the next run splits the name on its own.
 
-Assets imported before this rule, whose host name was cut at the first dot, are put back in line by the next run. The correction shows up in the preview as an ordinary host name change.
+Assets imported before this rule, whose host name was cut at the first dot, are put back in line by the next run. The correction shows up in the review as an ordinary host name change.
 
 **Renaming is understood.** A difference in case is not a rename. Neither is a domain suffix you declared: `PAR-ESX-01` and `par-esx-01.example.com` are the same machine as `par-esx-01` when `example.com` is one of your domains.
 
@@ -197,7 +209,7 @@ Assets imported before this rule, whose host name was cut at the first dot, are 
 | Decommissioning | Deprecated |
 | Anything else | Left unchanged, with a warning |
 
-**Offline, Failed and Paused stay visible.** The lifecycle remains Active, because the equipment is still in service on paper. Kadratis keeps the Netbox status and shows it as a notice: on the asset, next to its source ("Netbox status: Failed"), in the **Linked** list, and under **Warnings** in the preview. Changing only this status in Netbox never rewrites the asset.
+**Offline, Failed and Paused stay visible.** The lifecycle remains Active, because the equipment is still in service on paper. Kadratis keeps the Netbox status and shows it as a notice: on the asset, next to its source ("Netbox status: Failed"), in the **Linked** list, and among the warnings shown before you apply. Changing only this status in Netbox never rewrites the asset.
 
 A synchronisation never sets an asset to **Retired**. Retiring equipment is a decision you take, from the **Missing from Netbox** list.
 
@@ -215,7 +227,7 @@ A synchronisation never sets an asset to **Retired**. Retiring equipment is a de
 
 **Two Locations with the same name at one site.** Netbox allows "Local technique" and "local technique" side by side, Kadratis does not. The first one imported wins, and the other is reported as a warning. The same happens when two Netbox sites are mapped to the same location and both hold a Location of the same name.
 
-**If Netbox does not return its Locations**, the run carries on with the equipment and leaves every sub-location untouched, with a note in the preview saying so. A partial assignment would be worse than none.
+**If Netbox does not return its Locations**, the run carries on with the equipment and leaves every sub-location untouched, with a note saying so before you apply. A partial assignment would be worse than none.
 
 **A new asset takes the provider of its location** when that provider exists in your IT settings, and "Other" otherwise. Netbox has no notion of a hosting provider.
 
@@ -241,27 +253,20 @@ A manual run and a scheduled run cannot overlap: if one is already going, the ot
 
 ## The Netbox tab
 
-The **Netbox** tab of **IT Landscape > Settings** is where the work happens after the connection is set up. The strip at the top shows the last run: when it happened, whether it was started by hand or automatically, how long it took, its result, and how many objects are linked or need attention.
+The **Netbox** tab of **IT Landscape > Settings** shows the last run: when it happened, whether it was started by hand or automatically, how long it took, its result, and how many objects are linked or need attention. **Synchronise now** opens the review. Below are the four tables of matches.
 
-Below it, the **Objects** tab lists every Netbox object in scope, filtered by state.
+## The Linked list
 
-The **Type** column reads the asset type of the linked asset, "Physical server" or "Virtual machine" rather than the word "Device" for everything. An object with no asset yet shows its Netbox type in grey, because that is all there is to say about it so far. Next to the state filters, a search field narrows the list. It matches the Netbox name, the asset name and the asset reference, and the list follows the field a moment after you stop typing.
+In the review, **Linked** shows each object tied to an asset, with its type, its asset, the last message and the date it was last seen. The search field matches the Netbox name, the asset name and the asset reference. Click the name to open the object in Netbox, or the asset to open its record.
 
-| State | What it means | What you can do |
-|-------|---------------|-----------------|
-| **To decide** | Several assets could be this object, two objects reached the same asset, an asset has a similar name, or an asset already holds the object's IP address. | **Link to...** one of the candidates, **Create new asset**, or **Ignore**. |
-| **Missing from Netbox** | The object is gone from Netbox. The asset is untouched. | **Mark asset as retired**, **Ignore**, or leave it. |
-| **Errors** | The object could not be written, with the reason in the message column. | Fix the cause and run again, or **Ignore** the object. |
-| **Ignored** | You told Kadratis to leave this object alone. It is skipped by every run. | **Stop ignoring** puts it back in the list. When the record holds nothing to decide, it is removed instead and the object is judged afresh at the next synchronisation. |
-| **Linked** | The object and the asset are matched and up to date. | Open either side from the row. |
+## Missing from Netbox
 
-Each row links to the object in Netbox and to the asset, with its `AST-` reference.
+**Kadratis never deletes an asset.** When an object disappears from Netbox, the asset, its links and its history stay exactly as they are. The object is listed under **To decide**, in **Missing from Netbox**:
 
-Linking or creating from this page applies the Netbox values straight away. It reads that one object from Netbox, so it stays quick on a large inventory. Messages and warnings are shown in your own language.
+- **Retire now** sets the lifecycle of the asset to Retired and keeps everything else. It asks you to confirm, then writes at once, without waiting for **Apply**.
+- **Set aside** leaves the asset as it is and takes the object off the list.
 
-### Missing from Netbox
-
-**Kadratis never deletes an asset.** When an object disappears from Netbox, the asset, its links and its history stay exactly as they are, and the object is listed as missing so that you can decide. **Mark asset as retired** sets the lifecycle to Retired and keeps everything else.
+Under **Set aside**, in **Ignored by you**, **Take back** returns an object to the lists.
 
 Two safeguards apply. Nothing is reported as missing when the call to Netbox failed, or when Netbox returned an empty inventory: an outage is not a decommissioning. And an asset whose Netbox object disappeared is free again, so the same machine recreated in Netbox links back to it instead of creating a duplicate.
 
@@ -271,7 +276,7 @@ Two safeguards apply. Nothing is reported as missing when the call to Netbox fai
 
 A **Netbox synchronisation** tile is available on your personal dashboard. It is off by default. To turn it on, click **Customize the home page**, then **Add a tile** in the **IT landscape** section, and choose **Netbox synchronisation**. See [Customizing your dashboard](my-dashboard.md#customizing-the-budget-section). The tile needs `infrastructure:admin`, like the rest of the integration.
 
-The tile stays out of the way when there is nothing to do: one line saying the synchronisation is up to date, with the time of the last run. When something needs attention, it lists only what does, objects to decide, assets missing from Netbox, errors, or a failed run, and each line opens the matching filtered list.
+The tile stays out of the way when there is nothing to do: one line saying the synchronisation is up to date, with the time of the last run. When something needs attention, it lists only what does, objects to decide, assets missing from Netbox, errors, or a failed run, and each line opens the review where you settle it.
 
 ---
 
@@ -283,8 +288,8 @@ The tile stays out of the way when there is nothing to do: one line saying the s
 | This address points at a private network | The cloud edition only reaches public addresses. Either publish Netbox at an address Kadratis can reach, or run Kadratis on-premise next to it. |
 | The Netbox certificate could not be verified | Netbox presents a certificate Kadratis does not trust. Install a trusted certificate, or turn on **Ignore certificate errors** if the certificate is one of yours. |
 | The Netbox server did not answer in time | Netbox is slow, unreachable, or behind a firewall that drops the call. Check from the Kadratis server, then raise the request timeout if the instance is simply large. |
-| Objects show as skipped, reason "Role not mapped" or "Site not mapped" | Expected for anything you left on **Do not import**. If it was not meant to be skipped, map the role or the site and run again. |
-| A warning says an operating system is not in your catalogue | The Netbox platform has no match in **Mappings > Operating systems**, and its name matches no technology of the **Operating system** family and no operating system of the catalog. Match it in the Mappings tab, or add the technology in **IT Landscape > Technologies**, then run again. The operating system is left unchanged until you do. |
+| Objects are under **Set aside**, reason "Role not mapped" or "Site not mapped" | Expected for anything you left on **Do not import**. If you want them, map the role or the site and read Netbox again. |
+| A warning says an operating system is not in your catalogue | The Netbox platform has no match in **Mappings > Operating systems**, and its name matches no technology of the **Operating system** family and no operating system of the catalog. Match it there, or add the technology in **IT Landscape > Technologies**, then run again. The operating system is left unchanged until you do. |
 | "Netbox did not return its platforms" | The API token cannot read platforms. Give it permission on `dcim.platform` in Netbox, or leave it: the equipment still imports, and only the operating system matching is out of reach. |
 | An asset ends up with the whole Netbox name as its host name | The name does not end with a DNS suffix from your domain list, so Kadratis keeps it as it is. That is the expected result for a name whose dots are part of the name. If it really is a domain, add it in **IT Landscape > Settings** and run again. |
 | The run failed after a handful of objects | Ten objects in a row could not be saved, so the run stopped. The cause is usually the same for all of them, and the details are in the server log. |
@@ -300,7 +305,7 @@ The tile stays out of the way when there is nothing to do: one line saying the s
 
 - **Map first, synchronise second.** The mapping is the scope. Start with the roles and sites you are sure about, run once, and widen it afterwards.
 - **Declare your DNS suffixes first.** A Netbox name is only split into a host name and a domain when it ends with a suffix you hold in **IT Landscape > Settings**. Add the domains you use before the first run, and the names arrive already split.
-- **Read the preview on the first run.** It is the only run where every match is new, so it is the one worth reading line by line.
-- **Renamed equipment: check the To create list.** Anything you recognise there is about to be duplicated. Link it to its asset in the preview, or fill in its serial number or host name on that asset and open the preview again.
+- **Read the lists on the first run.** It is the only run where every match is new, so it is the one worth reading line by line.
+- **Renamed equipment: check the To create list.** Anything you recognise there is about to be duplicated. Link it to its asset with **Choose something else**, or fill in its serial number or host name on that asset and press **Read Netbox again**.
 - **Fill in the serial numbers.** It is the sturdiest match there is. Assets that carry a serial number survive renames on both sides without ever landing in **To decide**.
 - **Wait before turning the hourly run on.** Two clean manual runs in a row, the second one showing nothing to change, means the mapping and the matches are right.

@@ -50,6 +50,7 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/it\/locations/, 'locations'],
   [/^\/it\/assets\/[^/]+/, 'assets'],
   [/^\/it\/assets/, 'assets'],
+  [/^\/it\/inventory(?:\/|$)/, 'inventory-import'],
   [/^\/it\/technologies\/end-of-support/, 'end-of-support'],
   [/^\/it\/vulnerabilities/, 'vulnerabilities'],
   [/^\/it\/administration-view/, 'administration-view'],

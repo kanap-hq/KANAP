@@ -39,6 +39,8 @@ export type ReviewSection = {
   /** Empty when what holds the list has said it. */
   label: string;
   hint?: string;
+  /** Where to go from here, beside the label. */
+  action?: React.ReactNode;
   rows: readonly ReviewRow[];
   total: number;
   page: number;
@@ -265,6 +267,7 @@ export default function ReviewTable({
             {section.label && <tr className="section"><td colSpan={columns.length + 2}>
               {section.label}
               {section.hint && <Box component="span" sx={{ ml: 0.5, '& svg': { verticalAlign: '-2px' } }}><InfoHint text={section.hint} /></Box>}
+              {section.action && <Box component="span" sx={{ ml: 1.5 }}>{section.action}</Box>}
             </td></tr>}
             {section.rows.map((row) => (
               <Row

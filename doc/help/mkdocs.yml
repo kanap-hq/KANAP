@@ -116,6 +116,7 @@ plugins:
             Infrastructure: Infrastructure
             Locations: Sites
             Assets: Actifs
+            Inventory import: "Import de l'inventaire"
             Technologies: Technologies
             Connections: Connexions
             Connection Map: Carte des connexions
@@ -222,6 +223,7 @@ plugins:
             Infrastructure: Infrastruktur
             Locations: Standorte
             Assets: Assets
+            Inventory import: Inventarimport
             Technologies: Technologien
             Connections: Verbindungen
             Connection Map: Verbindungskarte
@@ -328,6 +330,7 @@ plugins:
             Infrastructure: Infraestructura
             Locations: Ubicaciones
             Assets: Activos
+            Inventory import: "Importación del inventario"
             Technologies: Tecnologías
             Connections: Conexiones
             Connection Map: Mapa de conexiones
@@ -444,6 +447,7 @@ nav:
       - Interface Map: interface-map.md
     - Infrastructure:
       - Assets: assets.md
+      - Inventory import: inventory-import.md
       - Connections: connections.md
       - Connection Map: connection-map.md
       - Administration zones: administration-view.md

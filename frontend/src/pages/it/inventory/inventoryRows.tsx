@@ -28,7 +28,7 @@ function Reason({ row, words, settled }: { row: InventorySoftware | InventorySer
   if (row.decided_by === 'kad') return <><KadName t={t} />{' · '}{row.decision_note || reasonText(t, row)}</>;
   const yours = words.kad && row.for_person && row.state === 'to_decide';
   // "Yours to decide: the record is retired." says the reason with it.
-  const saidOnce = yours && ['target_deleted', 'asset_deleted', 'record_retired'].includes(row.reason);
+  const saidOnce = yours && ['target_deleted', 'asset_deleted', 'record_retired', 'refused'].includes(row.reason);
   return (
     <>
       {saidOnce ? yoursText(t, row.reason) : reasonText(t, row)}
@@ -41,7 +41,8 @@ function Reason({ row, words, settled }: { row: InventorySoftware | InventorySer
 /** What the person may do with a row, by its list. A row a rule settled has no decision to take back. */
 function actionsOf(row: InventorySoftware | InventoryServer): ReviewAction[] {
   if (row.state === 'set_aside') return ['take_back'];
-  if (row.state === 'ready') return row.decided_by === 'rule' ? ['choose', 'set_aside'] : ['take_back', 'choose', 'set_aside'];
+  // Recognised, whether Apply writes it now or once its servers are decided.
+  if (row.state === 'ready' || row.state === 'applied') return row.decided_by === 'rule' ? ['choose', 'set_aside'] : ['take_back', 'choose', 'set_aside'];
   // A software without a proposal has nothing to accept; a server without one is created.
   return 'versions' in row && row.candidates.length === 0 ? ['choose', 'set_aside'] : ['accept', 'choose', 'set_aside'];
 }
@@ -77,7 +78,12 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
         )}
       </>
     ),
-    reason: <Reason row={row} words={words} settled={settled} />,
+    reason: (
+      <>
+        <Reason row={row} words={words} settled={settled} />
+        {row.state === 'applied' && row.servers_to_decide > 0 && <div className="quiet">{t(`${K}waiting.servers`, { count: row.servers_to_decide })}</div>}
+      </>
+    ),
     servers: formatCount(row.servers, locale),
     vulnerabilities: row.state === 'set_aside' ? null : <Vulnerabilities row={row} t={t} locale={locale} />,
     actions: settled ? [] : actionsOf(row),
