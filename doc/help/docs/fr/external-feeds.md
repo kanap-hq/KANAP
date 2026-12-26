@@ -1,6 +1,6 @@
 # Flux externes
 
-La page Flux externes active ou désactive les sources publiques que Kadratis lit : les vulnérabilités publiées, la liste CVE.org et le catalogue des technologies. Elle indique quand chacune a été lue pour la dernière fois et contient la clé NVD.
+La page Flux externes active ou désactive les sources publiques que Kadratis lit : les vulnérabilités publiées, la liste CVE.org, les correctifs annoncés par les éditeurs et le catalogue des technologies. Elle indique quand chacune a été lue pour la dernière fois et contient la clé NVD.
 
 ## Où la trouver
 
@@ -25,11 +25,25 @@ Activer les vulnérabilités ou le catalogue des technologies lance aussitôt la
 
 Sur le service hébergé, désactiver les vulnérabilités demande d'abord une confirmation, car leurs pages, colonnes et alertes disparaissent de tous les espaces de travail. **Annuler** ou **Échap** les laisse activées. Les données déjà lues sont conservées.
 
+### Correctifs annoncés par les éditeurs { #vendor-fixes }
+
+**Correctifs annoncés par les éditeurs (Kadratis)** est lu toutes les 6 heures avec les vulnérabilités, dans le cloud et sur site. Cette source n'a pas d'interrupteur à elle : tant que les vulnérabilités sont activées, elle s'affiche sous la liste CVE.org.
+
+- **Ce qu'elle lit** : un seul fichier public, publié et signé par Kadratis. Pour un produit et une vulnérabilité, le fichier dit dans quelles versions l'éditeur l'a corrigée, avec la page et le passage des notes de version qui l'annoncent.
+- **Ce qu'elle couvre** : certains produits seulement, dont les éditeurs publient leurs notes de version sur GitHub. Un produit ou une vulnérabilité absents ne disent rien : votre version peut être concernée ou non.
+- **Ce qui est envoyé** : rien sur vos technologies. Kadratis télécharge le fichier entier, puis le compare à vos versions sur son propre serveur.
+- **D'où elle vient** : `raw.githubusercontent.com`. Sur site, `KADRATIS_FEED_URL` désigne un miroir (voir [Configuration on-premise](on-premise/configuration.md#optional-vulnerabilities)).
+- **Ce qui est refusé** : un fichier abîmé, mal signé ou plus ancien que le dernier lu. Les correctifs déjà lus sont conservés, et une ligne donne la raison.
+
+Voir [Comment Kadratis les trouve](vulnerabilities.md#comment-kanap-les-trouve) pour l'effet sur vos vulnérabilités.
+
 ### État des lectures
 
 Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lecture réussie, ou **Pas encore lu**. Quand une lecture plus récente a échoué, une deuxième ligne donne sa date et sa cause. Pendant une lecture, la ligne indique **Lecture en cours…**. Les lignes se mettent à jour toutes les 30 secondes.
 
-Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org n'a pas de tâche à elle ; elle est lue par la tâche `vulnerability-feed`.
+Les correctifs annoncés par les éditeurs ont une ligne de plus : la date et l'heure où leur fichier a été écrit. Au-delà de 24 heures, la ligne passe en orange et indique que les nouveaux correctifs n'arrivent plus : la publication du fichier, ou votre miroir, s'est arrêtée. Les correctifs déjà lus comptent toujours.
+
+Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org et les correctifs annoncés par les éditeurs n'ont pas de tâche à eux ; ils sont lus par la tâche `vulnerability-feed`.
 
 ## Clé NVD
 
@@ -54,6 +68,7 @@ Une source activée demande un accès HTTPS sortant, port 443, de l'API vers ces
 |--------|----------|
 | Vulnérabilités | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | Liste CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Correctifs annoncés par les éditeurs | `raw.githubusercontent.com` |
 | Catalogue des technologies | `endoflife.date` |
 
 Voir [Règles de pare-feu](on-premise/configuration.md#regles-de-pare-feu) pour la liste complète.

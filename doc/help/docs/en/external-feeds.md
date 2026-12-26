@@ -1,6 +1,6 @@
 # External feeds
 
-The External feeds page turns on or off the public sources Kadratis reads: the published vulnerabilities, the CVE.org list and the technology catalog. It shows when each one was last read, and holds the NVD key.
+The External feeds page turns on or off the public sources Kadratis reads: the published vulnerabilities, the CVE.org list, the fixes announced by vendors and the technology catalog. It shows when each one was last read, and holds the NVD key.
 
 ## Where to find it
 
@@ -25,11 +25,25 @@ Turning on the vulnerabilities or the technology catalog starts the first readin
 
 On the hosted service, turning the vulnerabilities off asks for a confirmation first, because their pages, columns and alerts disappear from every workspace. **Cancel** or **Escape** keeps them on. The data already read is kept.
 
+### Fixes announced by vendors { #vendor-fixes }
+
+**Fixes announced by vendors (Kadratis)** is read every 6 hours with the vulnerabilities, in the cloud and on-premise. It has no switch of its own: while the vulnerabilities are on, it shows under the CVE.org list.
+
+- **What it reads**: one public file, published and signed by Kadratis. For a product and a vulnerability, the file says in which versions the vendor fixed it, with the page and the passage of the release notes that announce it.
+- **What it covers**: some products only, whose vendors publish their release notes on GitHub. A missing product or vulnerability says nothing: your version may be concerned or not.
+- **What is sent**: nothing about your technologies. Kadratis downloads the whole file, then compares it with your versions on its own server.
+- **Where it comes from**: `raw.githubusercontent.com`. On-premise, `KADRATIS_FEED_URL` names a mirror (see [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities)).
+- **What is refused**: a file that is damaged, wrongly signed or older than the last one read. The fixes already read are kept, and a line gives the reason.
+
+See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the effect on your vulnerabilities.
+
 ### State of the readings
 
 Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
 
-When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list has no task of its own; it is read by the `vulnerability-feed` task.
+The fixes announced by vendors have one more line: the date and time their file was written. Past 24 hours, the line turns orange and says that new fixes no longer arrive: the publication of the file, or your mirror, has stopped. The fixes already read still count.
+
+When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list and the fixes announced by vendors have no task of their own; they are read by the `vulnerability-feed` task.
 
 ## NVD key
 
@@ -54,6 +68,7 @@ A source that is on needs outbound HTTPS, port 443, from the API to these addres
 |--------|-----------|
 | Vulnerabilities | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | CVE.org list | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Fixes announced by vendors | `raw.githubusercontent.com` |
 | Technology catalog | `endoflife.date` |
 
 See [Firewall rules](on-premise/configuration.md#firewall-rules) for the full list.
