@@ -484,8 +484,8 @@ async function testEarlierEmails() {
       `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref, created_at)
        VALUES ($1, 'vulnerability_notifications', $2::uuid, 'create', jsonb_build_object('key', concat_ws(':', $3::text, $2::text, $4::text), 'recipient_user_id', $3::text, 'cve_id', $4::text, 'exploited', false), 'system', 'vulnerability-feed', now() - interval '3 days')`,
       [s.tenantId, s.tech, user, NEW]);
-    // The row the update finds, with a number entered since.
-    await runner.query(`UPDATE technology_vulnerabilities SET newly_concerned_at = '-infinity' WHERE tenant_id = $1`, [s.tenantId]);
+    // The row the update finds, gone since that e-mail, with a number entered since.
+    await runner.query(`UPDATE technology_vulnerabilities SET newly_concerned_at = '-infinity', matching = false WHERE tenant_id = $1`, [s.tenantId]);
     await setNumber(runner, s.tenantId, '13.2.1');
     const raised = [{ cveId: NEW, before: 'low' }];
     const claim = async () => (await NOTIFIER.claim(runner.manager, s.tenantId, await now(runner), raised)).flatMap((digest) => digest.items.map((item) => item.versions));
