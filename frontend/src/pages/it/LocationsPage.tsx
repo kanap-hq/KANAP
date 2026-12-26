@@ -15,7 +15,7 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortInstantDate } from '../../lib/dateFormat';
-import { setListFiltersParam } from '../../lib/listContext';
+import { setListFiltersParam, getWithListContext } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
 type LocationRow = {
   id: string;
@@ -51,6 +51,36 @@ export default function LocationsPage() {
   );
 
   const countryName = useCountryName();
+
+  // A set filter's values, from the server: the values the column displays, so the
+  // country shows its name and the provider its catalog label or operating company.
+  const countryLabel = useCallback((code: string) => `${countryName(code)} (${code.toUpperCase()})`, [countryName]);
+  const providerLabel = useCallback((value: string) => {
+    const known = (byField.serverProvider || []).some((opt) => opt.code === value);
+    return known ? labelFor('serverProvider', value) || value : value;
+  }, [byField.serverProvider, labelFor]);
+
+  const getLocationFilterValues = useCallback((
+    field: string,
+    opts?: { labelFn?: (value: string) => string },
+  ) => {
+    const emptyLabel = t('common:filters.blank');
+    return async ({ context }: any) => {
+      const queryState = context?.getQueryState?.() ?? {};
+      const filters = { ...(queryState.filters || {}) };
+      delete filters[field];
+      const params: Record<string, any> = { fields: field };
+      if (queryState.q) params.q = queryState.q;
+      if (Object.keys(filters).length > 0) params.filters = JSON.stringify(filters);
+      const res = await getWithListContext('/locations/filter-values', params);
+      const values = (res.data?.[field] || []) as Array<string | null>;
+      const options = values.map((value) => value == null
+        ? { value, label: emptyLabel }
+        : { value, label: opts?.labelFn ? opts.labelFn(String(value)) : String(value) });
+      options.sort((a, b) => (a.label || '').localeCompare(b.label || ''));
+      return options;
+    };
+  }, [t]);
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const buildWorkspaceSearch = useCallback(() => {
@@ -112,6 +142,12 @@ export default function LocationsPage() {
       headerName: t('pages.locations.columns.providerCompany'),
       field: 'provider',
       minWidth: 200,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: {
+        getValues: getLocationFilterValues('provider', { labelFn: providerLabel }),
+        labelFormatter: (value: string | null) => (value == null ? t('common:filters.blank') : providerLabel(value)),
+      },
       valueGetter: (params) => {
         const row = params.data as LocationRow | undefined;
         if (!row) return '';
@@ -130,6 +166,12 @@ export default function LocationsPage() {
       headerName: t('pages.locations.columns.country'),
       field: 'country_iso',
       width: 180,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: {
+        getValues: getLocationFilterValues('country_iso', { labelFn: countryLabel }),
+        labelFormatter: (value: string | null) => (value == null ? t('common:filters.blank') : countryLabel(value)),
+      },
       valueFormatter: (p) => {
         const raw = (p.value || '').toString().toUpperCase();
         if (!raw) return '';

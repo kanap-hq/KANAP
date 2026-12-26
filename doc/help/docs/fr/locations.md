@@ -36,7 +36,7 @@ La liste vous donne un aperçu consultable de chaque site enregistré.
 
 **Filtrage** :
 - Recherche rapide : Recherche en texte libre sur toutes les lignes
-- Filtres de colonnes : Filtres texte sur Référence, Nom et Ville ; filtre d'ensemble sur Type d'hébergement
+- Filtres de colonnes : Filtres texte sur Référence, Nom et Ville ; listes de valeurs à cocher sur Type d'hébergement, Fournisseur / Société et Pays
 
 **Actions** :
 - **Ajouter un site** : Créer un nouveau site (nécessite `locations:member`)

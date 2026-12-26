@@ -309,7 +309,7 @@ export class AnalyticsCategoriesService {
     const ctx = await this.context(opts, userId ?? null);
     const name = normalizeAnalyticsName(body?.name);
     const axis = await this.resolveAxisForNewValue(ctx, body?.axis_id);
-    const lifecycle = resolveAnalyticsLifecycle(null, body);
+    const lifecycle = resolveAnalyticsLifecycle(undefined, body);
     const values: AnalyticsCategoryValues = {
       axis_id: axis.id,
       name,

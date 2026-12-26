@@ -369,4 +369,51 @@ function asset(overrides: Partial<ExistingAsset> = {}): ExistingAsset {
   assert.equal(plan.writes.size, 0, 'an automatic run has nothing to write for this object');
 }
 
+{
+  // Short name on the Netbox side: `dl3` shares only the first label of
+  // `DL3.ROBOT-15MS.IE2000`, so it is offered, never linked by itself.
+  const long = [asset({ id: 'a1', name: 'DL3.ROBOT-15MS.IE2000', hostname: 'dl3.robot-15ms.ie2000', fqdn: 'dl3.robot-15ms.ie2000' })];
+  const match = matchNetboxObject(
+    mapNetboxObject(device({ id: 9, name: 'dl3' }), MAP_OPTIONS),
+    null,
+    buildMatcherIndex(long),
+  );
+  assert.equal(match.assetId, null);
+  assert.equal(match.matchedBy, null);
+  assert.deepEqual(match.candidateAssetIds, ['a1']);
+  assert.equal(match.suggestedByName, 'dl3');
+}
+
+{
+  // Short name on the asset side, at the name level: the asset a person
+  // created as `srv01` is offered for `srv01.unknown.lan`, not linked.
+  const short = [asset({ id: 'asset-short', name: 'srv01', hostname: null, domain: null, fqdn: null })];
+  const match = matchNetboxObject(
+    mapNetboxObject(device({ name: 'srv01.unknown.lan' }), MAP_OPTIONS),
+    null,
+    buildMatcherIndex(short),
+  );
+  assert.equal(match.assetId, null);
+  assert.equal(match.matchedBy, null);
+  assert.deepEqual(match.candidateAssetIds, ['asset-short']);
+  assert.equal(match.suggestedByName, 'srv01');
+}
+
+{
+  // An asset carrying the name exactly, next to a lookalike: only the exact
+  // one is retained, the resemblance does not make it ambiguous.
+  const both = [
+    asset({ id: 'lookalike', name: 'DL3.ROBOT-15MS.IE2000', hostname: 'dl3.robot-15ms.ie2000', fqdn: 'dl3.robot-15ms.ie2000' }),
+    asset({ id: 'exact', name: 'dl3', hostname: 'dl3', fqdn: 'dl3' }),
+  ];
+  const match = matchNetboxObject(
+    mapNetboxObject(device({ id: 9, name: 'dl3' }), MAP_OPTIONS),
+    null,
+    buildMatcherIndex(both),
+  );
+  assert.equal(match.matchedBy, 'fqdn');
+  assert.equal(match.assetId, 'exact');
+  assert.deepEqual(match.candidateAssetIds, []);
+}
+
 console.log('netbox hostname/domain rule: ok');

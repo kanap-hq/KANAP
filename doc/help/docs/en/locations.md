@@ -36,7 +36,7 @@ The list gives you a searchable overview of every registered location.
 
 **Filtering**:
 - Quick search: Free-text search across all rows
-- Column filters: Text filters on Reference, Name, and City; set filter on Hosting Type
+- Column filters: Text filters on Reference, Name, and City; lists of values to tick on Hosting Type, Provider / Company, and Country
 
 **Actions**:
 - **Add Location**: Create a new location (requires `locations:member`)

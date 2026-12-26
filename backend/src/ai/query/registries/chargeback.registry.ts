@@ -44,7 +44,7 @@ function field(name: string, definition: AiFilterFieldDef): AiFilterFieldDef {
 /**
  * Reporting › Global chargeback, read through the screen's service (`query/ai-chargeback.query.ts`):
  * the rows of its "Detailed allocations" table, each beneficiary company (`level` company, with its
- * paid, net and indicators), then its departments (`level` department) and its costs without a
+ * paid, net and indicators; also a company that only pays, from the companies table), then its departments (`level` department) and its costs without a
  * department (`level` common). Amounts in the reporting currency, rounded to the cent. Listed,
  * filtered, grouped, sorted and paged in memory; the `aggregate` block is descriptive and never reads
  * its empty base table. A row has no detail of its own: the lines charged to a company are the family
@@ -74,7 +74,7 @@ export const chargebackRegistry: AiEntityFilterRegistry = {
       ai: 'level',
       grid: 'level',
       type: 'set',
-      description: 'company: the company\'s total row (its consumed amount, paid, net and indicators); department: one of its departments; common: its costs without a department. A company\'s department and common rows add up to its company row: a group adds up the company rows, or the department and common rows when grouped by department, when a department is filtered or when the filters keep no company row; a group by level gives each level once. The count of a group is a count of these rows, not of budget lines.',
+      description: 'company: the company\'s total row (its consumed amount, paid, net and indicators; a company that pays without being charged has only this row, its amount 0 and no indicators); department: one of its departments; common: its costs without a department. A company\'s department and common rows add up to its company row: a group adds up the company rows, or the department and common rows when grouped by department, when a department is filtered or when the filters keep no company row; a group by level gives each level once. The count of a group is a count of these rows, not of budget lines.',
       values: [...AI_CHARGEBACK_LEVELS],
       discoverable: true,
       sortable: true,

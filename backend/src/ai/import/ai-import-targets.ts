@@ -341,7 +341,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       name: text('name', undefined, true),
       company_name: reference('company_name', 'a company by name', true),
       supplier_name: reference('supplier_name', 'a supplier by name', true),
-      cost_center: reference('cost_center', 'a cost center by name'),
+      cost_center: reference('cost_center', 'a cost center by name, or by its code'),
       start_date: date('start_date', true),
       duration_months: number('duration_months', 'months'),
       auto_renewal: { column: 'auto_renewal', kind: 'boolean' } as AiImportColumnSpec,

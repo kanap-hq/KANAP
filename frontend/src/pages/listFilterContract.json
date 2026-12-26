@@ -429,8 +429,8 @@
       "location_reference": "text",
       "name": "text",
       "hosting_type": "set",
-      "provider": "text",
-      "country_iso": "text",
+      "provider": "set",
+      "country_iso": "set",
       "city": "text",
       "created_at": "date"
     },

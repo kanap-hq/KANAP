@@ -563,7 +563,7 @@ export default function ContractsPage() {
     { field: 'end_date', headerName: t('contracts.columns.end'), width: 120, defaultHidden: true, ...DATE_COLUMN_FILTER, valueFormatter: (p) => formatShortDate(p.value, locale) },
     { field: 'cancellation_deadline', headerName: t('contracts.columns.cancelBy'), width: 140, defaultHidden: true, ...DATE_COLUMN_FILTER, valueFormatter: (p) => formatShortDate(p.value, locale) },
     { field: 'billing_frequency', headerName: t('contracts.columns.billing'), width: 120, defaultHidden: true },
-    { colId: 'latest_task_text', headerName: t('contracts.columns.task'), flex: 1, minWidth: 200, defaultHidden: true, valueGetter: (p) => {
+    { colId: 'latest_task_text', headerName: t('contracts.columns.task'), flex: 1, minWidth: 200, defaultHidden: true, sortable: false, valueGetter: (p) => {
       const t = p.data?.latest_task; if (!t) return ''; const s = t.status || ''; const d = (t.description || '').toString(); const short = d.length > 40 ? `${d.slice(0,40)}…` : d; return s ? `${s}: ${short}` : short;
     } },
   ], [linkCell, locale, t, canReadBudget, budgetChoice.year]);

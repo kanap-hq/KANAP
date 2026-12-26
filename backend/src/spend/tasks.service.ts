@@ -337,20 +337,44 @@ function buildWhereConditions(
       )`;
       return true;
     }
-    if (model?.filter) {
-      pushLike(model.filter);
-      whereConditions += ` AND EXISTS (
+    // A visible link, with an optional name predicate. The negative operators keep
+    // the tasks with a visible link whose names do not match: a task with no link
+    // (its visible label is empty) matches neither, as the compiler's rule.
+    const linkExists = (predicate?: string) => `EXISTS (
         SELECT 1
         FROM ${table} rel
         JOIN ${targetTable} target ON target.id = rel.${column} AND target.tenant_id = rel.tenant_id
         WHERE rel.task_id = t.id
           AND rel.tenant_id = t.tenant_id
-          AND target.${nameColumn} ILIKE $${params.length}
+          ${predicate ? `AND ${predicate}` : ''}
           AND ${targetVisible('target')}
       )`;
+    const type = String(model.type || 'contains');
+    if (type === 'blank') {
+      whereConditions += ` AND NOT ${linkExists()}`;
       return true;
     }
-    return false;
+    if (type === 'notBlank') {
+      whereConditions += ` AND ${linkExists()}`;
+      return true;
+    }
+    const raw = model?.filter ?? model?.value;
+    if (raw == null || raw === '') return false;
+    const literal = escapeLikePattern(String(raw));
+    const pattern = type === 'equals' || type === 'notEqual' ? String(raw)
+      : type === 'startsWith' ? `${literal}%`
+      : type === 'endsWith' ? `%${literal}`
+      : `%${literal}%`;
+    params.push(pattern);
+    const p = `$${params.length}`;
+    const namePredicate = type === 'equals' || type === 'notEqual'
+      ? `target.${nameColumn} = ${p}` : `target.${nameColumn} ILIKE ${p}`;
+    if (type === 'notEqual' || type === 'notContains') {
+      whereConditions += ` AND ${linkExists()} AND NOT ${linkExists(namePredicate)}`;
+    } else {
+      whereConditions += ` AND ${linkExists(namePredicate)}`;
+    }
+    return true;
   };
 
   // Apply scope filters (assigneeUserId, involvedUserId or teamId)
@@ -383,96 +407,50 @@ function buildWhereConditions(
 
   // Apply filters from AG Grid
   if (!shouldSkip('status') && filters.status) {
-    if (!applySetFilter(filters.status, 't.status') && filters.status?.filter) {
-      const filterType = filters.status.type || 'contains';
-      if (filterType === 'equals') {
-        params.push(filters.status.filter);
-        whereConditions += ` AND t.status = $${params.length}`;
-      } else if (filterType === 'notEqual') {
-        params.push(filters.status.filter);
-        whereConditions += ` AND t.status != $${params.length}`;
-      } else if (filterType === 'notContains') {
-        pushLike(filters.status.filter);
-        whereConditions += ` AND t.status NOT ILIKE $${params.length}`;
-      } else {
-        // contains (default)
-        pushLike(filters.status.filter);
-        whereConditions += ` AND t.status ILIKE $${params.length}`;
-      }
+    if (!applySetFilter(filters.status, 't.status')) {
+      applyCompiled(compileAgFilterCondition(filters.status, { expression: 't.status' }, namedParam));
     }
   }
 
-  if (!shouldSkip('title') && filters.title?.filter) {
-    pushLike(filters.title.filter);
-    whereConditions += ` AND t.title ILIKE $${params.length}`;
+  if (!shouldSkip('title') && filters.title) {
+    applyCompiled(compileAgFilterCondition(filters.title, { expression: 't.title' }, namedParam));
   }
 
-  if (!shouldSkip('related_object_name') && filters.related_object_name?.filter) {
-    pushLike(filters.related_object_name.filter);
-    const p = `$${params.length}`;
-    const clauses = [
-      // A line of either nature (join `si`).
-      readsModule('budget') && `(t.related_object_type = 'spend_item' AND si.product_name ILIKE ${p})`,
-      readsModule('contracts') && `(t.related_object_type = 'contract' AND ${contractLabelSql('c')} ILIKE ${p})`,
-      readsModule('projects') && `(t.related_object_type = 'project' AND ${projectField('pp.name')} ILIKE ${p})`,
-      readsModule('incidents') && `(t.related_object_type = 'incident' AND ${incidentRelatedLabelSql('inc')} ILIKE ${p})`,
-      readsModule('budget') && `(${TASK_HIDDEN_LINE_REFERENCE_SQL}) ILIKE ${p}`,
-    ].filter(Boolean);
-    whereConditions += clauses.length > 0 ? ` AND (\n      ${clauses.join(' OR\n      ')}\n    )` : ' AND 1=0';
+  if (!shouldSkip('related_object_name') && filters.related_object_name) {
+    // One expression of the label the person sees (empty where the module or the
+    // participation hides it), then the compiler: a negative operator then keeps
+    // only the visible labels that do not match, and tells nothing of the others.
+    const shown = {
+      budget: readsModule('budget'),
+      contracts: readsModule('contracts'),
+      incidents: readsModule('incidents'),
+      project: projectField('pp.name'),
+    };
+    applyCompiled(compileAgFilterCondition(filters.related_object_name, { expression: taskRelatedNameSortSql(shown) }, namedParam));
   }
 
   if (!shouldSkip('task_type_name') && filters.task_type_name) {
-    if (!applySetFilter(filters.task_type_name, 'tt.name') && filters.task_type_name?.filter) {
-      const filterType = filters.task_type_name.type || 'contains';
-      if (filterType === 'equals') {
-        params.push(filters.task_type_name.filter);
-        whereConditions += ` AND tt.name = $${params.length}`;
-      } else if (filterType === 'notEqual') {
-        params.push(filters.task_type_name.filter);
-        whereConditions += ` AND tt.name != $${params.length}`;
-      } else if (filterType === 'notContains') {
-        pushLike(filters.task_type_name.filter);
-        whereConditions += ` AND tt.name NOT ILIKE $${params.length}`;
-      } else {
-        pushLike(filters.task_type_name.filter);
-        whereConditions += ` AND tt.name ILIKE $${params.length}`;
-      }
+    if (!applySetFilter(filters.task_type_name, 'tt.name')) {
+      applyCompiled(compileAgFilterCondition(filters.task_type_name, { expression: 'tt.name' }, namedParam));
     }
   }
 
   if (!shouldSkip('related_object_type') && filters.related_object_type) {
-    if (!applySetFilter(filters.related_object_type, 't.related_object_type') && filters.related_object_type?.filter) {
-      const filterType = filters.related_object_type.type || 'contains';
-      if (filterType === 'equals') {
-        params.push(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type = $${params.length}`;
-      } else if (filterType === 'notEqual') {
-        params.push(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type != $${params.length}`;
-      } else if (filterType === 'notContains') {
-        pushLike(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type NOT ILIKE $${params.length}`;
-      } else {
-        pushLike(filters.related_object_type.filter);
-        whereConditions += ` AND t.related_object_type ILIKE $${params.length}`;
-      }
+    if (!applySetFilter(filters.related_object_type, 't.related_object_type')) {
+      applyCompiled(compileAgFilterCondition(filters.related_object_type, { expression: 't.related_object_type' }, namedParam));
     }
   }
 
   if (!shouldSkip('phase_name') && filters.phase_name) {
     // The phase of a project the person does not see reads as empty, as on the task.
-    const phaseName = () => projectField('phase.name');
-    if (!applySetFilter(filters.phase_name, phaseName) && filters.phase_name?.filter) {
-      const expression = phaseName();
-      pushLike(filters.phase_name.filter);
-      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
+    if (!applySetFilter(filters.phase_name, () => projectField('phase.name'))) {
+      applyCompiled(compileAgFilterCondition(filters.phase_name, { expression: projectField('phase.name') }, namedParam));
     }
   }
 
   if (!shouldSkip('source_name') && filters.source_name) {
-    if (!applySetFilter(filters.source_name, 'ps.name') && filters.source_name?.filter) {
-      pushLike(filters.source_name.filter);
-      whereConditions += ` AND ps.name ILIKE $${params.length}`;
+    if (!applySetFilter(filters.source_name, 'ps.name')) {
+      applyCompiled(compileAgFilterCondition(filters.source_name, { expression: 'ps.name' }, namedParam));
     }
   }
 
@@ -521,84 +499,85 @@ function buildWhereConditions(
     }
   }
 
-  if (!shouldSkip('labels') && filters.labels?.filter) {
-    pushLike(filters.labels.filter);
-    whereConditions += ` AND EXISTS (
-      SELECT 1
-      FROM jsonb_array_elements_text(t.labels) AS lbl(value)
-      WHERE lbl.value ILIKE $${params.length}
-    )`;
-  }
-
-  if (!shouldSkip('category_name') && filters.category_name) {
-    if (!applySetFilter(filters.category_name, 'pc.name') && filters.category_name?.filter) {
-      pushLike(filters.category_name.filter);
-      whereConditions += ` AND pc.name ILIKE $${params.length}`;
-    }
-  }
-
-  if (!shouldSkip('stream_name') && filters.stream_name) {
-    if (!applySetFilter(filters.stream_name, 'pst.name') && filters.stream_name?.filter) {
-      pushLike(filters.stream_name.filter);
-      whereConditions += ` AND pst.name ILIKE $${params.length}`;
-    }
-  }
-
-  if (!shouldSkip('company_name') && filters.company_name) {
-    if (!applySetFilter(filters.company_name, 'comp.name') && filters.company_name?.filter) {
-      pushLike(filters.company_name.filter);
-      whereConditions += ` AND comp.name ILIKE $${params.length}`;
-    }
-  }
-
-  if (!shouldSkip('priority_level') && filters.priority_level) {
-    if (!applySetFilter(filters.priority_level, 't.priority_level') && filters.priority_level?.filter) {
-      const filterType = filters.priority_level.type || 'equals';
-      if (filterType === 'equals') {
-        params.push(filters.priority_level.filter);
-        whereConditions += ` AND t.priority_level = $${params.length}`;
-      } else {
-        pushLike(filters.priority_level.filter);
-        whereConditions += ` AND t.priority_level ILIKE $${params.length}`;
+  if (!shouldSkip('labels') && filters.labels) {
+    const type = String(filters.labels.type || 'contains');
+    if (type === 'blank') {
+      whereConditions += ' AND COALESCE(jsonb_array_length(t.labels), 0) = 0';
+    } else if (type === 'notBlank') {
+      whereConditions += ' AND COALESCE(jsonb_array_length(t.labels), 0) > 0';
+    } else {
+      const raw = filters.labels.filter ?? filters.labels.value;
+      if (raw != null && raw !== '') {
+        const literal = escapeLikePattern(String(raw));
+        const pattern = type === 'equals' || type === 'notEqual' ? String(raw)
+          : type === 'startsWith' ? `${literal}%` : type === 'endsWith' ? `%${literal}` : `%${literal}%`;
+        params.push(pattern);
+        const p = `$${params.length}`;
+        const hasLabel = (predicate: string) => `EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements_text(t.labels) AS lbl(value)
+          WHERE ${predicate}
+        )`;
+        const labelPredicate = type === 'equals' || type === 'notEqual' ? `lbl.value = ${p}` : `lbl.value ILIKE ${p}`;
+        // A task with no label matches neither negative operator, as the compiler's rule.
+        whereConditions += type === 'notEqual' || type === 'notContains'
+          ? ` AND COALESCE(jsonb_array_length(t.labels), 0) > 0 AND NOT ${hasLabel(labelPredicate)}`
+          : ` AND ${hasLabel(labelPredicate)}`;
       }
     }
   }
 
+  if (!shouldSkip('category_name') && filters.category_name) {
+    if (!applySetFilter(filters.category_name, 'pc.name')) {
+      applyCompiled(compileAgFilterCondition(filters.category_name, { expression: 'pc.name' }, namedParam));
+    }
+  }
+
+  if (!shouldSkip('stream_name') && filters.stream_name) {
+    if (!applySetFilter(filters.stream_name, 'pst.name')) {
+      applyCompiled(compileAgFilterCondition(filters.stream_name, { expression: 'pst.name' }, namedParam));
+    }
+  }
+
+  if (!shouldSkip('company_name') && filters.company_name) {
+    if (!applySetFilter(filters.company_name, 'comp.name')) {
+      applyCompiled(compileAgFilterCondition(filters.company_name, { expression: 'comp.name' }, namedParam));
+    }
+  }
+
+  if (!shouldSkip('priority_level') && filters.priority_level) {
+    if (!applySetFilter(filters.priority_level, 't.priority_level')) {
+      applyCompiled(compileAgFilterCondition(filters.priority_level, { expression: 't.priority_level' }, namedParam));
+    }
+  }
+
   if (!shouldSkip('assignee_name') && filters.assignee_name) {
-    if (!applySetFilter(filters.assignee_name, `COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email)`) && filters.assignee_name?.filter) {
-      pushLike(filters.assignee_name.filter);
-      whereConditions += ` AND (u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`;
+    const expression = `COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email)`;
+    if (!applySetFilter(filters.assignee_name, expression)) {
+      applyCompiled(compileAgFilterCondition(filters.assignee_name, { expression }, namedParam));
     }
   }
 
   if (!shouldSkip('creator_name') && filters.creator_name) {
-    if (!applySetFilter(filters.creator_name, `COALESCE(NULLIF(TRIM(CONCAT(uc.first_name, ' ', uc.last_name)), ''), uc.email)`) && filters.creator_name?.filter) {
-      pushLike(filters.creator_name.filter);
-      whereConditions += ` AND (uc.first_name ILIKE $${params.length} OR uc.last_name ILIKE $${params.length} OR uc.email ILIKE $${params.length})`;
+    const expression = `COALESCE(NULLIF(TRIM(CONCAT(uc.first_name, ' ', uc.last_name)), ''), uc.email)`;
+    if (!applySetFilter(filters.creator_name, expression)) {
+      applyCompiled(compileAgFilterCondition(filters.creator_name, { expression }, namedParam));
     }
   }
 
-  if (!shouldSkip('project_name') && filters.project_name?.filter && readsModule('projects')) {
-    const projectName = projectField('pp.name');
-    pushLike(filters.project_name.filter);
-    whereConditions += ` AND ${projectName} ILIKE $${params.length}`;
+  if (!shouldSkip('project_name') && filters.project_name && readsModule('projects')) {
+    applyCompiled(compileAgFilterCondition(filters.project_name, { expression: projectField('pp.name') }, namedParam));
   }
 
   if (!shouldSkip('project_stream_name') && filters.project_stream_name) {
-    const projectStream = () => projectField('project_pst.name');
-    if (!applySetFilter(filters.project_stream_name, projectStream) && filters.project_stream_name?.filter) {
-      const expression = projectStream();
-      pushLike(filters.project_stream_name.filter);
-      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
+    if (!applySetFilter(filters.project_stream_name, () => projectField('project_pst.name'))) {
+      applyCompiled(compileAgFilterCondition(filters.project_stream_name, { expression: projectField('project_pst.name') }, namedParam));
     }
   }
 
   if (!shouldSkip('project_category_name') && filters.project_category_name) {
-    const projectCategory = () => projectField('project_pc.name');
-    if (!applySetFilter(filters.project_category_name, projectCategory) && filters.project_category_name?.filter) {
-      const expression = projectCategory();
-      pushLike(filters.project_category_name.filter);
-      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
+    if (!applySetFilter(filters.project_category_name, () => projectField('project_pc.name'))) {
+      applyCompiled(compileAgFilterCondition(filters.project_category_name, { expression: projectField('project_pc.name') }, namedParam));
     }
   }
 
@@ -619,9 +598,8 @@ function buildWhereConditions(
     applyCompiled(compileAgFilterCondition(filters.priority_score, { expression: TASK_PRIORITY_SCORE_SQL, dataType: 'number' }, namedParam));
   }
 
-  if (!shouldSkip('description') && filters.description?.filter) {
-    pushLike(filters.description.filter);
-    whereConditions += ` AND t.description ILIKE $${params.length}`;
+  if (!shouldSkip('description') && filters.description) {
+    applyCompiled(compileAgFilterCondition(filters.description, { expression: 't.description' }, namedParam));
   }
 
   // The quick search on the name of the object a task belongs to, in the modules the person reads.
