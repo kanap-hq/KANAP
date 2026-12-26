@@ -37,7 +37,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 ![Ein Bericht](images/budget-example-3.webp)
 
-**Was Sie tun.** Wechseln Sie zwischen OPEX und CAPEX, ändern Sie **Jahr**, **Metrik** oder **Anzahl Top**. Klicken Sie auf eine Zeile der Ergebnisse, um sie zu öffnen.
+**Was Sie tun.** Wechseln Sie zwischen OPEX und CAPEX, ändern Sie **Jahr**, **Metrik** oder **Angezeigte Positionen**. Klicken Sie auf eine Zeile der Ergebnisse, um sie zu öffnen.
 
 **Was Sie sehen.** Die größten Zeilen des Jahres mit ihrem Anteil am Gesamtbetrag, als Diagramm und als Tabelle. Exportieren Sie die Tabelle, speichern Sie das Diagramm als PNG oder drucken Sie den Bericht.
 

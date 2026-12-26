@@ -332,6 +332,7 @@ export default function TaskDetailHeader({
                   <DeleteIconButton onClick={onDelete} />
                 )}
 
+                {saveStatus !== undefined && isCompact && <SaveStatus status={saveStatus} />}
                 <IconButton
                   onClick={onClose}
                   size="small"
@@ -340,7 +341,6 @@ export default function TaskDetailHeader({
                 >
                   <CloseIcon sx={{ fontSize: 18 }} />
                 </IconButton>
-                {saveStatus !== undefined && isCompact && <SaveStatus status={saveStatus} />}
               </>
             )}
           </Box>

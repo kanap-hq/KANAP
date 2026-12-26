@@ -1759,6 +1759,7 @@ The title, summary and content of a `published` document, or of one that already
 - GET `/tasks/:id` — single task with joined names **[Requires: tasks:reader]**
 - PATCH `/tasks/:id` — update task by id (non-project target route) **[Requires: tasks:member]**
   - Body: `{ title?, description?, status?, priority_level?, start_date?, due_date?, assignee_user_id?, task_type_id?, phase_id?, source_id?, category_id?, stream_id?, company_id?, related_object_type?, related_object_id? }`
+  - A `due_date` before `start_date` answers 400 when the request changes one of the two; the CSV import and the assistant follow the same rule.
   - Context change is supported when `related_object_type` and `related_object_id` are provided together.
   - Allowed targets on this route:
     - `(related_object_type, related_object_id) = (null, null)` → standalone
@@ -1956,6 +1957,7 @@ The cost of the time of a project or a request, recomputed at each read (nothing
   - A contributor (`portfolio_projects:contributor` without `member`) may change `purpose`, `planned_start` and `planned_end` only. Any other key, `scheduling_mode`, `deadline` and `not_before` included, is refused with `403` `MODULE_RIGHT_REQUIRED` (`params: { resource: 'portfolio_projects', level: 'member' }`), naming the refused keys.
   - `scheduling_mode`: `collaborative` (the team works on the project together, the default) or `independent` (each contributor on their own). Another value is refused (`400`); a blank or null value keeps the stored mode.
   - `deadline` (the date the project must be delivered by) and `not_before` (the project starts no earlier than this date): `YYYY-MM-DD` or `null`. A `not_before` after the `deadline` is refused with `400` `{ code: 'not_before_after_deadline', params: { notBefore, deadline } }`, on the resulting values (a date sent alone is compared with the other one stored); equal days are accepted. `planned_start`, `planned_end`, `deadline` and `not_before` hold a real day or `null`: anything else is refused with `400` `{ code: 'date_invalid', params: { field } }`; a date-time keeps its day. The same rules apply to `POST /portfolio/projects`, to `POST /portfolio/requests/:id/convert` (which reads both dates from its body only), to the projects import and to Kad.
+  - A `planned_end` before `planned_start` answers 400, for a project and for a phase, when the request changes one of the two. The CSV imports and the assistant follow the same rule.
   - Auto-writes `type='change'` history for tracked fields.
   - Tracked keys: `name`, `scheduling_mode`, `purpose`, `source_id`, `category_id`, `stream_id`, `company_id`, `department_id`, `business_sponsor_id`, `business_lead_id`, `it_sponsor_id`, `it_lead_id`, `planned_start`, `planned_end`, `deadline`, `not_before`, `execution_progress`, `estimated_effort_it`, `estimated_effort_business`, `actual_effort_it`, `actual_effort_business`, `it_effort_allocation_mode`, `business_effort_allocation_mode`.
   - Status is still written via the dedicated status/decision flow (`changed_fields.status`), preserving existing decision/notification behavior.

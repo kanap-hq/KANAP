@@ -398,7 +398,15 @@ export default function TasksPage() {
           event.preventDefault();
           navigate(href);
         }}
-        sx={{ display: 'flex', alignItems: 'center', color: 'inherit', '&:visited, &:hover': { color: 'inherit' }, ...wholeCellLinkSx }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          // As tall as a line of the row, so that a dot or a number sits level with the plain cells.
+          '&::before': { content: '"\\200b"' },
+          color: 'inherit',
+          '&:visited, &:hover': { color: 'inherit' },
+          ...wholeCellLinkSx,
+        }}
       >
         {content}
       </Link>

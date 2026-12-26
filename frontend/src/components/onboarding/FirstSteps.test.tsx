@@ -521,6 +521,21 @@ describe('StepHint', () => {
     expect(hint).toHaveTextContent('Here is an application record. Explore the properties panel and the tabs');
   });
 
+  it('says there is no record to show, also once the list has written its filters in its address', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'portfolio', mode: 'example' });
+    function List() {
+      const navigate = useNavigate();
+      React.useEffect(() => {
+        navigate('/portfolio/requests?step=portfolio_request&sort=priority_score%3ADESC', { replace: true });
+      }, [navigate]);
+      return null;
+    }
+    renderAt({ pathname: '/portfolio/requests', search: '?step=portfolio_request', state: { onboardingEmpty: true } }, <><List />{page}</>);
+    const hint = await screen.findByRole('region', { name: 'A request and its score' });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('sort='));
+    expect(hint).toHaveTextContent('No request to show you yet.');
+  });
+
   it('waits for "Done" with your own data on a step that creates nothing, then opens the next step', async () => {
     env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'own_data' });
     renderAt('/master-data/companies?step=own_company', page);

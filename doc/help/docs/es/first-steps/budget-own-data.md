@@ -42,7 +42,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Presupuesto > Informes > Top líneas**
 
-**Qué hacer.** Compruebe que los filtros siguen sus datos: **Año**, OPEX o CAPEX, **Cantidad top**. Añada más líneas para enriquecer los informes.
+**Qué hacer.** Compruebe que los filtros siguen sus datos: **Año**, OPEX o CAPEX, **Líneas mostradas**. Añada más líneas para enriquecer los informes.
 
 **Qué ve.** Sus mayores líneas del año con su parte del total. Un clic en una línea la abre.
 

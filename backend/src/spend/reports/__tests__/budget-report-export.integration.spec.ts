@@ -462,7 +462,7 @@ async function testDeltaGroupTables(runner: QueryRunner, f: Fixture): Promise<vo
     const deltaSheets = workbook(deltaFile.body());
     assert.deepEqual(dataSheet(deltaSheets), written(delta), 'increases and decreases = the screen table');
     const deltaParameters = deltaSheets.get('Parameters')!.map(trim);
-    for (const pair of [['Source year', String(Y)], ['Source metric', 'Budget'], ['Destination year', String(Y + 1)], ['Destination metric', 'Budget'], ['Increase or decrease', 'Both'], ['Top count', '10']]) {
+    for (const pair of [['Source year', String(Y)], ['Source metric', 'Budget'], ['Destination year', String(Y + 1)], ['Destination metric', 'Budget'], ['Increase or decrease', 'Both'], ['Lines shown', '10']]) {
       assert.ok(deltaParameters.some((row) => row[0] === pair[0] && row[1] === pair[1]), `parameter ${pair.join(': ')}`);
     }
     assert.match(deltaFile.headers['Content-Disposition'], new RegExp(`filename="top2-1-all-delta-${Y}-budget-to-${Y + 1}-budget-decrease-increase-`));

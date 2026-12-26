@@ -30,8 +30,8 @@ export async function writeTaskColumns(
     if (value === undefined || FIXED_COLUMNS.has(key) || !columns.has(key)) continue;
     set[key] = value;
   }
-  assertDateOrder(TASK_DATES, { ...task, ...set }, task);
   if (Object.keys(set).length > 0) {
+    assertDateOrder(TASK_DATES, { ...task, ...set }, task);
     const result = await repo.update({ id: task.id, tenant_id: task.tenant_id } as any, set as any);
     // A limited person's write the policies hid (task read through its object or as an observer).
     await assertTaskWritten(repo.manager, result?.affected);
