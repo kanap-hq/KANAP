@@ -1265,7 +1265,7 @@ function renewalChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
   return changes;
 }
 
-/** A vulnerability row: its CVE, its state and its note, in words. */
+/** A vulnerability row: its CVE, its state, the versions that put it back to review and its note, in words. */
 function vulnerabilityChanges(row: AuditRow): RecordHistoryChange[] {
   const before = isPlainObject(row.before_json) ? row.before_json : {};
   const after = isPlainObject(row.after_json) ? row.after_json : {};
@@ -1276,6 +1276,9 @@ function vulnerabilityChanges(row: AuditRow): RecordHistoryChange[] {
   if (!deepEqual(before.state, after.state)) {
     changes.push({ field: 'vulnerability_state', before: before.state ?? null, after: after.state ?? null });
   }
+  // Written by the matching alone (`vulnerability-match.service.ts`); a link without a number has no name on a row without a version.
+  const concerned = Array.isArray(after.newly_concerned_versions) ? after.newly_concerned_versions.filter((name) => typeof name === 'string') : [];
+  if (concerned.length > 0) changes.push({ field: 'newly_concerned_versions', after: concerned });
   if (!deepEqual(before.note, after.note)) {
     changes.push({ field: 'note', before: before.note ?? null, after: after.note ?? null });
   }
