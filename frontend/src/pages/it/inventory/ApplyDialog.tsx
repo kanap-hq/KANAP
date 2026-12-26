@@ -7,7 +7,8 @@ import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMess
 import ApplicationSummary, { writesOf } from './ApplicationSummary';
 import { K } from './inventoryText';
 
-type Refused = { response?: { data?: { preview?: InventoryPreview } } };
+/** `server`: the one whose record was refused, for a refusal of a record. */
+type Refused = { response?: { data?: { preview?: InventoryPreview; server?: string } } };
 
 /** What Apply will change, then what it changed. Nothing is written on a plan the person has not read. */
 export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => void; onClose: () => void }) {
@@ -36,11 +37,14 @@ export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => v
       setReport(await inventoryApi.apply(plan.digest));
       onApplied();
     } catch (failure) {
-      const next = (failure as Refused).response?.data?.preview;
+      const { preview: next, server } = (failure as Refused).response?.data ?? {};
       if (getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]) === 'inventory_changed' && next) {
         setPlan(next);
         setError(t(`${K}apply.changed`));
-      } else setError(getApiErrorMessage(failure, t, t(`${K}apply.failed`)));
+      } else {
+        const message = getApiErrorMessage(failure, t, t(`${K}apply.failed`));
+        setError(server ? t(`${K}apply.refused`, { server, message }) : message);
+      }
     } finally {
       setApplying(false);
     }

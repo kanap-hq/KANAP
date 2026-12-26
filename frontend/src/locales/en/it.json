@@ -1020,6 +1020,7 @@
         "changed": "The inventory has changed. Here is what will change now.",
         "previewFailed": "The preview could not be calculated. Try again.",
         "failed": "Nothing was written. Try again.",
+        "refused": "Nothing was written. {{server}}: {{message}}",
         "calculating": "Calculating…",
         "showMore_one": "Show {{count, count}} more",
         "showMore_other": "Show {{count, count}} more",

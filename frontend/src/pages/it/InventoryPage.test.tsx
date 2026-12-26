@@ -172,6 +172,15 @@ describe('Inventory import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept SRV-LYO-01' }));
     expect(await screen.findByText('1 left unchanged: another machine of the source has the record.')).toBeInTheDocument();
     await rowOf('SRV-LYO-01');
+    // A new file makes it out of date.
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    web.post.mockImplementation((_url: string, _form: FormData, { params }: any) => Promise.resolve({ data: { ok: true, dryRun: params.dryRun, total: 1, inserted: 1, updated: 0, unchanged: 0, errors: [], warnings: [], ignoredColumns: [] } }));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
+    fireEvent.click(dialog.getByRole('button', { name: 'Load' }));
+    await waitFor(() => expect(screen.queryByText(/left unchanged/)).not.toBeInTheDocument());
   });
 
   it('asks type, environment and location once for a group with new servers', async () => {
@@ -439,6 +448,17 @@ describe('Inventory import', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
       await screen.findByRole('dialog', { name: 'Import report' });
       expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1' }, { digest: 'v2' }]);
+    });
+
+    it('names the server whose record was refused', async () => {
+      server = READY();
+      show();
+      await screen.findByText('Everything is decided.');
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
+      await screen.findByText('technology created');
+      server.once.set('POST /inventory/apply', { status: 409, data: { code: 'asset_name_taken', message: 'SRV-01: An asset already has this name: AST-6', params: { name: 'SRV-01', ref: 'AST-6' }, server: 'SRV-01' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(await screen.findByText('Nothing was written. SRV-01: An asset already has this name: AST-6.')).toBeInTheDocument();
     });
 
     it('says a failed preview, and offers nothing to apply', async () => {

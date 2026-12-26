@@ -166,8 +166,8 @@ export function useInventoryDecisions({ onRestored }: { onRestored: (key: string
     return chain.current;
   }, [mine, notify, refresh, run, t, undo]);
 
-  /** After Apply, nothing is left to put back. */
-  const forget = React.useCallback(() => { history.current = []; }, []);
+  /** After Apply or a new file, nothing is left to put back and what was refused is out of date. */
+  const forget = React.useCallback(() => { history.current = []; setRefusal(null); }, []);
 
   return { leaving, mine, refusal, setRefusal, decide, undo, forget, refresh };
 }
