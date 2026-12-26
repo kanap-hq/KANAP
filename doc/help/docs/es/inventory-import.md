@@ -53,9 +53,11 @@ Puede cargar la exportación de otra herramienta tal como está. Solo su columna
 
 ### Versiones sin número
 
-Una herramienta escribe a veces `latest`, `installed` o `unknown` en lugar de un número. Kadratis no crea ninguna versión para ello, y la fila lo indica antes de **Aplicar**. La versión y el número exacto que ya están en la ficha se conservan. Un servidor que no tenía el software lo recibe con una versión desconocida.
+Una herramienta escribe a veces una palabra como `latest` o `installed` en lugar de un número. Kadratis no crea ninguna versión para ello, y la fila lo indica antes de **Aplicar**: «latest: no es un número de versión, se ignora». `n/a`, `unknown`, `none` y similares cuentan como una celda vacía, y la fila no muestra ninguna versión.
 
-Cuando una versión de su tecnología tiene un nombre sin cifras, como `XP`, se reconoce por ese nombre.
+En ambos casos, la versión y el número exacto que ya están en la ficha se conservan. Un servidor que no tenía el software lo recibe con una versión desconocida.
+
+Cuando una versión de su tecnología tiene un nombre sin cifras, como `XP`, se reconoce por ese nombre. Un servidor cuya ficha ya tiene un número de versión conserva ese número.
 
 ### El archivo incluye todos los servidores
 
@@ -91,12 +93,15 @@ En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha r
 
 **Diferencias** aparece cuando el inventario y sus fichas no dicen lo mismo. **Aplicar** no cambia nada de ello. Abra el servidor o la tecnología desde la fila y corrija la ficha si el inventario tiene razón.
 
+Un número exacto que se dejó vacío en la ficha está en **Listo**: vea [Números exactos](#numeros-exactos).
+
 | Diferencia | Qué significa |
 |------------|---------------|
-| **Otra versión** | Un vínculo introducido por una persona, o escrito por otra fuente, indica otra versión. |
-| **Falta la versión exacta en Kadratis** | Un vínculo introducido por una persona, o escrito por otra fuente, tiene la versión correcta sin su número exacto. La fila da el número leído: introdúzcalo en el servidor para comparar con precisión las vulnerabilidades. |
-| **Otro sistema operativo** | La ficha del servidor indica otro sistema operativo. |
-| **Ya no se lee** | El inventario había escrito este vínculo y ya no ve el software en el servidor. La fecha indica desde cuándo. |
+| **Otra versión** | Un vínculo introducido por una persona, o escrito por otra fuente, indica otra versión u otro número exacto. |
+| **Varios números exactos leídos** | Un vínculo tiene la versión correcta sin su número exacto, y el inventario lee varios para él en el mismo servidor. La fila los da y no se escribe ninguno: introduzca el correcto en el servidor. |
+| **Otro sistema operativo** | La ficha del servidor indica otro sistema operativo, o una persona introdujo otro número exacto para él. |
+| **Ya no se lee** | El inventario había escrito este vínculo y ya no ve el software, o esa versión del software, en el servidor. La fecha indica desde cuándo falta el software. |
+| **Ya no se actualiza** | El inventario había escrito este vínculo y después alguien retomó el software o el servidor, lo descartó o eligió otra cosa. El vínculo se queda como estaba en la ficha, y las importaciones ya no lo cambian. Quítelo del servidor si es incorrecto. |
 | **Vínculo eliminado por una persona** | Alguien quitó la tecnología del servidor y el inventario la sigue viendo. |
 | **Sistema eliminado por una persona** | Lo mismo, para el sistema operativo. |
 | **Servidor que ya no se lee** | GLPI, o un archivo que incluye todos los servidores, ya no menciona este. **Sigue en Netbox** significa que Netbox todavía lo tiene. |
@@ -116,6 +121,8 @@ En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha r
 | **Retomar** | | Anula una decisión en **Listo** o **Descartado**. La fila vuelve a lo que Kadratis había encontrado. En una fila descartada por Kadratis, usted elige qué es. |
 
 Las flechas arriba y abajo pasan de una fila a otra. Marque varias filas para aceptarlas, descartarlas o vincularlas juntas a una misma tecnología.
+
+Retomar, descartar o cambiar una fila ya aplicada no quita ningún vínculo de sus fichas. Los vínculos que había escrito se quedan como están, el mensaje indica cuántos son, y aparecen en **Diferencias** como **Ya no se actualiza**. Elija de nuevo la misma tecnología, y el próximo **Aplicar** los actualiza como antes. Solo se vacía de nuevo un número exacto que una importación había completado en un vínculo introducido por una persona.
 
 Sus decisiones se guardan a medida que las toma. Puede salir de la página y volver más tarde. **Deshacer** funciona hasta que aplica, carga un archivo o sale de la página. Después, use **Retomar**.
 
@@ -142,13 +149,25 @@ Lo que un inventario aporta por primera vez no envía ningún correo. Una vulner
 
 ## Aplicar
 
-1. Haga clic en **Aplicar**. La ventana **Qué va a cambiar** enumera los servidores, las tecnologías, las versiones y los vínculos que se van a escribir, con sus nombres. Todavía no se ha escrito nada.
+1. Haga clic en **Aplicar**. La ventana **Qué va a cambiar** enumera los servidores, las tecnologías, las versiones, los vínculos y los sistemas operativos que se van a escribir, con sus nombres. Cada línea muestra los primeros nombres, hasta cien si lo pide, y el total. Todavía no se ha escrito nada.
 2. Haga clic en **Aplicar** en la ventana para escribirlos.
 3. El **Informe de la importación** indica lo que se ha escrito.
 
 Si el inventario ha cambiado mientras leía, no se escribe nada: la ventana muestra la nueva lista y usted confirma de nuevo.
 
 Lo que aún espera una decisión se deja para la próxima vez. Puede aplicar tantas veces como quiera.
+
+### Números exactos
+
+Cuando una persona dejó vacío un número exacto, una importación lo completa una vez que usted hace clic en **Aplicar**, y lo mantiene al día en las próximas importaciones. Nunca sobrescribe un número introducido por una persona.
+
+Por ejemplo, usted introdujo Grafana 13.2 en un servidor, sin su número exacto, y el inventario lee 13.2.9. La fila está en **Listo** e indica «Número exacto por completar: 13.2.9». Para un sistema operativo, está en **Servidores por actualizar**. Puede descartarla como cualquier otra fila.
+
+- **Aplicar** escribe el número y nada más. La versión, la nota y el autor del vínculo se conservan, y el historial del servidor indica qué importación completó el número.
+- Las próximas importaciones mantienen el número al día, a través de **Listo** y **Aplicar**. Nunca quitan el vínculo ni cambian su versión.
+- En cuanto usted cambia o vacía el número, es suyo. Una importación ya no lo escribe, y otro número leído aparece en **Diferencias**.
+- Cuando retoma el software o el servidor, un número completado por una importación se vacía de nuevo. Uno que usted introdujo se conserva.
+- La actualización automática de GLPI espera su primer **Aplicar** en un vínculo que usted introdujo. Después, mantiene el número al día por sí sola.
 
 ### Filas rechazadas
 
@@ -165,7 +184,7 @@ Cargue un nuevo archivo, o vuelva a leer GLPI, cuando quiera versiones al día. 
 - **Sistema operativo actualizado**: el servidor aparece en **Listo**, dentro de **Servidores por actualizar**, y **Aplicar** escribe la nueva versión.
 - **Software actualizado**: pasa a **Listo**, y **Aplicar** escribe la nueva versión en el servidor.
 - **Software desaparecido**: el vínculo se queda en la ficha y aparece en **Diferencias**. Usted decide si lo quita.
-- **Vínculos introducidos por una persona**: una importación nunca los cambia. Si la versión es distinta, aparece en **Diferencias**.
+- **Vínculos introducidos por una persona**: una importación solo completa su [número exacto](#numeros-exactos) cuando está vacío, una vez que usted lo aplica. Si la versión es distinta, aparece en **Diferencias**.
 - **Tecnologías que usted quitó de un servidor**: no vuelven a ese servidor.
 - **Lo que usted descartó**: sigue descartado.
 
@@ -202,7 +221,7 @@ Cada uno aporta lo que mejor conoce:
 | Nombre, tipo, ubicación, rack, número de serie, dirección IP | Netbox | GLPI rellena lo que está vacío (nombre de host, número de serie, dirección IP, rack) |
 | Sistema operativo y su versión | GLPI | GLPI |
 | Software | GLPI | GLPI |
-| Lo que ha introducido una persona | Se conserva | Se conserva |
+| Lo que ha introducido una persona | Se conserva (GLPI completa un número exacto vacío, con **Aplicar**) | Se conserva (GLPI completa un número exacto vacío, con **Aplicar**) |
 
 - Un servidor que Netbox no tiene muestra **Netbox no lo conoce.**
 - Cuando un servidor desaparece de uno de los dos, se señala. Puede retirarlo cuando el otro tampoco lo vea.

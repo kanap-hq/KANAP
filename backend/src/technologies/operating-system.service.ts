@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { clustersWithMembers, osClusterWithMembersRefusal } from '../assets/asset-rules';
 import { allocateItemNumbers } from '../common/item-number.service';
-import { linkProvenance, provenanceParams, type LinkSource } from '../common/link-provenance';
+import { linkProvenance, numberFromInventory, provenanceParams, type LinkSource } from '../common/link-provenance';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveHostingType } from './hosting-type';
 import { TechnologyCatalogService, type CatalogProduct, type CatalogVersion } from './catalog/technology-catalog.service';
@@ -367,7 +367,8 @@ export class OperatingSystemService {
       && marked.technology_id === resolved.technology_id
       && marked.technology_version_id === versionId
       && marked.source === provenance.source
-      && marked.source_ref === provenance.source_ref
+      // An exact number an inventory filled stays its own as long as nobody writes another one.
+      && (marked.source_ref === provenance.source_ref || (!provenance.source_ref && numberFromInventory(marked)))
       && (given === undefined || given === marked.installed_version)
     ) {
       return { ok: true, link_id: marked.id, changed: false };

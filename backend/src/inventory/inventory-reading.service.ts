@@ -42,7 +42,7 @@ export type Proposal = {
   /** A person took a decision back: Kad does not answer in their place. */
   for_person?: true;
   missing_since?: string;
-  /** The fields of the record this machine filled, or tried to: never again. */
+  /** The fields of the record this machine filled, or tried to: never again. The exact numbers it filled on the links of others too (`filledNumber`). */
   filled?: string[];
 };
 

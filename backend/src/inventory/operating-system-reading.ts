@@ -13,23 +13,34 @@ export type SystemRead = {
   /** The technology is the workspace's already. */
   known: boolean;
   installed_version: string | null;
+  /** Named by a text without a digit (`rolling`): what the machine says without it. */
+  unworded?: SystemRead;
 };
 export type RecordedSystem = { /** The technology and its version. */ label: string; technology: string };
 
 /**
  * The operating system of a machine, by the rules of its technology (`OperatingSystemService`). A text
- * without a digit is a version only when the technology has one of that name: `Ubuntu`, "latest" is Ubuntu.
+ * without a digit is a version only when the technology has one of that name: `Ubuntu`, "latest" is Ubuntu. The record has its say too (`besideRecord`).
  */
 export async function readSystem(systems: Pick<OperatingSystemService, 'preview'>, mg: EntityManager, tenantId: string, os: ObservedHost['os']): Promise<SystemRead | null> {
   const said = operatingSystemOf(os);
   if (!said) return null;
+  const plain = systemRead(said, await systems.preview(mg, tenantId, said.label));
   const worded = said.worded ? await systems.preview(mg, tenantId, said.worded) : null;
-  const named = worded?.version && worded.version.how !== 'created' ? worded : null;
-  const found = named ?? await systems.preview(mg, tenantId, said.label);
+  return worded?.version && worded.version.how !== 'created' ? { ...systemRead(said, worded), unworded: plain } : plain;
+}
+
+function systemRead(said: { label: string; installed_version: string | null }, found: Awaited<ReturnType<OperatingSystemService['preview']>>): SystemRead {
   if (!found) return { label: said.label, technology: said.label, versioned: false, known: false, installed_version: said.installed_version };
   const version = found.version && (found.version.how !== 'created' || /\d/.test(found.version.label)) ? found.version.label : null;
   const technology = found.version ? found.label.slice(0, -(found.version.label.length + 1)) : found.label;
   return { label: version ? found.label : technology, technology, versioned: !!version, known: found.technology === 'tenant', installed_version: said.installed_version };
+}
+
+/** What a machine says beside its record: a text without a digit says no version where the record has a number. */
+export function besideRecord(read: SystemRead, recorded: (RecordedSystem & { installed_version?: string | null }) | null): SystemRead {
+  const numbered = !!recorded && (!!recorded.installed_version || /\d/.test(recorded.label.slice(recorded.technology.length)));
+  return numbered && read.unworded ? read.unworded : read;
 }
 
 /** Whether a record says the system a machine says: the same branch, or its technology when the machine gives no version. */

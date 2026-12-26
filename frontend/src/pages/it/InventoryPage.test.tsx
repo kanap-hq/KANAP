@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
-import { NotifyProvider } from '../../components/notify/NotifyProvider';
+import { NotifyContext, NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
 import { aServer, aSoftware, FakeInventory } from '../../test/fakeInventoryServer';
+import { useInventoryDecisions } from './inventory/useInventoryDecisions';
 import InventoryPage from './InventoryPage';
 
 const net = vi.hoisted(() => ({ server: null as null | { handle: (...args: any[]) => { status: number; data: any } } }));
@@ -92,6 +93,7 @@ describe('Inventory import', () => {
     access.infrastructure = 'reader';
     show();
     expect(server.calls).toEqual([]);
+    expect(screen.getByText(/You need the “Admin” right on “Infrastructure”/)).toBeInTheDocument();
     expect(screen.queryByText('Inventory import')).not.toBeInTheDocument();
   });
 
@@ -257,6 +259,47 @@ describe('Inventory import', () => {
       await waitFor(() => expect(current()).toBe('Nginx'));
       press('z');
       await waitFor(() => expect(names()).toEqual(['Grafana', 'Nginx', 'Oddity']));
+    });
+
+    it('takes the notice away with its own decision, and leaves the one before alone', async () => {
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+      expect(current()).toBe('Grafana');
+      press('a');
+      expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
+      press('e');
+      expect(await screen.findByText('Nginx: set aside')).toBeInTheDocument();
+      press('z');
+      await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s2'] }]));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument());
+      expect(screen.queryByText('Nginx: set aside')).not.toBeInTheDocument();
+      expect(server.software.find(({ id }) => id === 's1')!.state).toBe('ready');
+    });
+
+    it('undoes from a notice the decision it names, even when another was taken since', async () => {
+      const shown: Array<{ message: string; undo?: () => void | Promise<void> }> = [];
+      const Probe = () => {
+        const { decide } = useInventoryDecisions({ onRestored: () => undefined });
+        return <>{server.software.map((row) => <button key={row.id} type="button" onClick={() => void decide([{ kind: 'software', rows: [{ ...row }], decision: { action: 'set_aside' } }], () => row.name)}>{row.name}</button>)}</>;
+      };
+      net.server = server;
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <NotifyContext.Provider value={(options) => { shown.push(options); return () => undefined; }}><Probe /></NotifyContext.Provider>
+        </QueryClientProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Grafana' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana']));
+      fireEvent.click(screen.getByRole('button', { name: 'Nginx' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana', 'Nginx']));
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
+      // Once: it does not go on to the others.
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
     });
 
     it('opens the choice with C and gives nothing to A without a proposal', async () => {
@@ -428,6 +471,8 @@ describe('Inventory import', () => {
       const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
       expect((await plan.findByText('server created')).closest('li')).toHaveTextContent('1server createdSRV-01');
       expect(plan.getByText('technology created').closest('li')).toHaveTextContent('Apache HTTP Server');
+      expect(plan.getByText(/created between/).closest('li')).toHaveTextContent('Apache HTTP Server 2.4.58 (SRV-01)');
+      expect(plan.getByText(/^operating systems? updated/).closest('li')).toHaveTextContent('Debian 13 (SRV-01)');
       expect(sent('POST /inventory/apply')).toEqual([]);
       fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
       const report = within(await screen.findByRole('dialog', { name: 'Import report' }));
@@ -602,7 +647,7 @@ describe('Inventory import', () => {
     }, {
       kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
     }, {
-      kind: 'number_missing', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13' }, since: null,
+      kind: 'numbers_differ', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13, 10.11.14' }, since: null,
     }, {
       kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
     }];
@@ -613,7 +658,7 @@ describe('Inventory import', () => {
     expect(row.getByText('8.3.1')).toBeInTheDocument();
     expect(row.getByText('8.3.6')).toBeInTheDocument();
     const number = within(screen.getByRole('link', { name: 'MariaDB' }).closest('tr')!);
-    expect([number.getByText('Exact version missing in Kadratis'), number.getByText('10.11'), number.getByText('10.11.13')]).toHaveLength(3);
+    expect([number.getByText('Several exact numbers read'), number.getByText('10.11'), number.getByText('10.11.13, 10.11.14')]).toHaveLength(3);
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
@@ -791,6 +836,21 @@ describe('Inventory import', () => {
     show();
     fireEvent.click(await tab(/Ready/));
     expect(within(await rowOf('Redis')).getByText('latest: not a version number, ignored')).toBeInTheDocument();
+  });
+
+  it('says the exact number Apply fills on a link of a person, for a software and for an operating system', async () => {
+    const target = { kind: 'technology' as const, id: 't1', reference: 'TEC-1', name: 'Grafana', editor: null };
+    server = new FakeInventory([
+      aSoftware('s1', 'Grafana', { state: 'ready', target, fills: { items: [{ number: '13.2.9', servers: 1 }], total: 1 } }),
+      aSoftware('s2', 'MariaDB', { state: 'ready', target, fills: { items: [{ number: '10.11.13', servers: 3 }, { number: '10.11.9', servers: 1 }], total: 4 } }),
+    ], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } },
+    })]);
+    show('/it/inventory?list=ready');
+    expect(await rowOf('Grafana')).toHaveTextContent('Exact number to fill: 13.2.9');
+    expect(await rowOf('MariaDB')).toHaveTextContent('Exact number to fill: 10.11.13, 10.11.9 · 2 other versions');
+    expect(await rowOf('SRV-DB-01')).toHaveTextContent('Ubuntu 22.04 LTS, exact number to fill: 22.04.5');
   });
 
   it('says a failed reading and tries again', async () => {

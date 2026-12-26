@@ -1045,7 +1045,9 @@
         "existingServer": "Serveur existant",
         "systemChange": "{{from}} devient {{to}}",
         "systemNew": "Système d'exploitation : {{to}}",
-        "completes": "À compléter : {{fields}}"
+        "completes": "À compléter : {{fields}}",
+        "number": "Numéro exact à remplir : {{numbers}}",
+        "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1276,9 +1278,10 @@
         "empty": "Aucune différence de ce type.",
         "kinds": {
           "version_differs": "Autre version",
-          "number_missing": "Version exacte absente de Kadratis",
+          "numbers_differ": "Plusieurs numéros exacts lus",
           "operating_system_differs": "Autre système d’exploitation",
           "software_missing": "N’est plus lu",
+          "link_left": "N’est plus mis à jour",
           "link_removed": "Lien supprimé par une personne",
           "operating_system_removed": "Système supprimé par une personne",
           "server_missing": "Serveur qui n’est plus lu",

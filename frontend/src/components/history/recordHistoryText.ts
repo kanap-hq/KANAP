@@ -68,6 +68,8 @@ export type RecordHistoryChange = {
   access?: string;
   /** The other end of a technology link whose exact number changed (`installed_version`). */
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
+  /** The inventory that filled that number on a link it did not write. */
+  filled_by?: string;
 };
 export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
@@ -997,8 +999,11 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   if (change.field === 'dimension') return dimensionLine(change, context);
   // The exact number of a link, with the server, the application or the technology it belongs to.
   if (change.field === 'installed_version' && (isReference(change.on) || isHiddenReference(change.on))) {
+    const name = `${auditFieldLabel(change.field, context.t, context.table)}, ${namedValue(change.on, 'record', context.t)}`;
     return {
-      label: `${auditFieldLabel(change.field, context.t, context.table)}, ${namedValue(change.on, 'record', context.t)}`,
+      label: change.filled_by
+        ? context.t('auditLogs.history.numberFilledBy', { name, source: context.t(`it:pages.inventory.sources.${change.filled_by}`, { defaultValue: change.filled_by }) })
+        : name,
       ...(has(change, 'before') ? { before: historyValueText(change.before, change.field, context) } : {}),
       after: historyValueText(change.after, change.field, context),
     };

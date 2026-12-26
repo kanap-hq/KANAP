@@ -1357,6 +1357,7 @@
       "message_name": "Message"
     },
     "history": {
+      "numberFilledBy": "{{name}}, valeur remplie par un import ({{source}})",
       "empty": "Aucun historique",
       "error": "L'historique n'a pas pu être chargé",
       "loadMore": "Charger plus",

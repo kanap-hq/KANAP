@@ -298,6 +298,8 @@ describe('history lines', () => {
     const on = { kind: 'asset', id: ID, label: 'srv-db-01', reference: 'AST-12' };
     expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '13.2.7', after: '13.2.9', on }]), context))
       .toEqual([{ label: 'Exact version, srv-db-01 (AST-12)', before: '13.2.7', after: '13.2.9' }]);
+    expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: null, after: '13.2.9', on, filled_by: 'glpi' }]), context))
+      .toEqual([{ label: 'Exact version, srv-db-01 (AST-12), filled by an import (GLPI)', before: '—', after: '13.2.9' }]);
     expect(historyLines(item({ kind: 'asset' }, [{ field: 'installed_version', before: '10.10', after: null, on: { hidden: true, kind: 'application' } }]), context))
       .toEqual([{ label: 'Exact version, an application', before: '10.10', after: '—' }]);
   });

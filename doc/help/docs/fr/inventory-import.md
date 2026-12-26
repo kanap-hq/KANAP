@@ -53,9 +53,11 @@ Vous pouvez charger l'export d'un autre outil tel quel. Seule sa colonne des nom
 
 ### Versions sans numéro
 
-Un outil écrit parfois `latest`, `installed` ou `unknown` à la place d'un numéro. Kadratis ne crée pas de version pour cela, et la ligne le dit avant **Appliquer**. La version et le numéro exact déjà présents sur la fiche restent. Un serveur qui n'avait pas ce logiciel le reçoit avec une version inconnue.
+Un outil écrit parfois un mot comme `latest` ou `installed` à la place d'un numéro. Kadratis ne crée pas de version pour cela, et la ligne le dit avant **Appliquer** : « latest : pas un numéro de version, ignoré ». `n/a`, `unknown`, `none` et les mots de ce genre comptent comme une cellule vide, et la ligne n'indique aucune version.
 
-Quand une version de votre technologie porte un nom sans chiffre, comme `XP`, elle est reconnue par ce nom.
+Dans les deux cas, la version et le numéro exact déjà présents sur la fiche restent. Un serveur qui n'avait pas ce logiciel le reçoit avec une version inconnue.
+
+Quand une version de votre technologie porte un nom sans chiffre, comme `XP`, elle est reconnue par ce nom. Un serveur dont la fiche a déjà un numéro de version garde ce numéro.
 
 ### Le fichier donne tous les serveurs
 
@@ -91,12 +93,15 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 
 **Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien. Ouvrez le serveur ou la technologie depuis la ligne, et corrigez la fiche si l'inventaire a raison.
 
+Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros exacts](#numeros-exacts).
+
 | Différence | Ce que cela signifie |
 |------------|---------------|
-| **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version. |
-| **Version exacte absente de Kadratis** | Un lien saisi par une personne, ou écrit par une autre source, a la bonne version sans son numéro exact. La ligne donne le numéro lu : saisissez-le sur le serveur pour comparer précisément les vulnérabilités. |
-| **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation. |
-| **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel sur le serveur. La date dit depuis quand. |
+| **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version, ou un autre numéro exact. |
+| **Plusieurs numéros exacts lus** | Un lien a la bonne version sans son numéro exact, et l'inventaire en lit plusieurs pour lui sur le même serveur. La ligne les donne, et aucun n'est écrit : saisissez le bon sur le serveur. |
+| **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation, ou une personne a saisi un autre numéro exact pour lui. |
+| **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel, ou cette version du logiciel, sur le serveur. La date dit depuis quand le logiciel a disparu. |
+| **N'est plus mis à jour** | L'inventaire avait écrit ce lien, puis quelqu'un a repris le logiciel ou le serveur, l'a écarté ou a choisi autre chose. Le lien reste tel quel sur la fiche, et les imports ne le modifient plus. Retirez-le du serveur s'il est faux. |
 | **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
 | **Système supprimé par une personne** | De même, pour le système d'exploitation. |
 | **Serveur qui n'est plus lu** | GLPI, ou un fichier qui donne tous les serveurs, ne mentionne plus celui-ci. **Toujours dans Netbox** veut dire que Netbox l'a encore. |
@@ -116,6 +121,8 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 | **Reprendre** | | Annule une décision dans **Prêt** ou **Écarté**. La ligne revient à ce que Kadratis avait trouvé. Sur une ligne écartée par Kadratis, vous choisissez ce que c'est. |
 
 Les flèches haut et bas passent d'une ligne à l'autre. Cochez plusieurs lignes pour les accepter, les écarter ou les lier ensemble à une même technologie.
+
+Reprendre, écarter ou modifier une ligne déjà appliquée ne retire aucun lien de vos fiches. Les liens qu'elle avait écrits restent tels quels, le message dit combien, et ils apparaissent dans **Différences** sous **N'est plus mis à jour**. Choisissez de nouveau la même technologie, et le prochain **Appliquer** les met à jour comme avant. Seul un numéro exact qu'un import avait rempli sur un lien saisi par une personne est vidé.
 
 Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la page et revenir plus tard. **Annuler** fonctionne tant que vous n'avez pas appliqué, chargé un fichier ou quitté la page. Ensuite, utilisez **Reprendre**.
 
@@ -142,13 +149,25 @@ Ce qu'un inventaire apporte pour la première fois n'envoie aucun e-mail. Une vu
 
 ## Appliquer
 
-1. Cliquez sur **Appliquer**. La fenêtre **Ce qui va changer** liste les serveurs, les technologies, les versions et les liens à écrire, avec leurs noms. Rien n'est encore écrit.
+1. Cliquez sur **Appliquer**. La fenêtre **Ce qui va changer** liste les serveurs, les technologies, les versions, les liens et les systèmes d'exploitation à écrire, avec leurs noms. Chaque ligne montre les premiers noms, jusqu'à cent si vous le demandez, et le total. Rien n'est encore écrit.
 2. Cliquez sur **Appliquer** dans la fenêtre pour les écrire.
 3. Le **Bilan de l'import** dit ce qui a été écrit.
 
 Si l'inventaire a changé pendant votre lecture, rien n'est écrit : la fenêtre montre la nouvelle liste et vous confirmez de nouveau.
 
 Ce qui attend encore une décision est laissé pour la fois suivante. Vous pouvez appliquer aussi souvent que vous le voulez.
+
+### Numéros exacts
+
+Quand une personne a laissé un numéro exact vide, un import le remplit une fois que vous cliquez sur **Appliquer**, et le tient à jour aux imports suivants. Il n'écrase jamais un numéro saisi par une personne.
+
+Par exemple, vous avez saisi Grafana 13.2 sur un serveur, sans son numéro exact, et l'inventaire lit 13.2.9. La ligne est dans **Prêt** et indique « Numéro exact à remplir : 13.2.9 ». Pour un système d'exploitation, elle est dans **Serveurs à mettre à jour**. Vous pouvez l'écarter comme toute autre ligne.
+
+- **Appliquer** écrit le numéro et rien d'autre. La version, la note et l'auteur du lien restent, et l'historique du serveur dit quel import a rempli le numéro.
+- Les imports suivants tiennent le numéro à jour, en passant par **Prêt** et **Appliquer**. Ils ne retirent jamais le lien et ne changent jamais sa version.
+- Dès que vous modifiez ou videz le numéro, il est à vous. Un import ne l'écrit plus, et un autre numéro lu apparaît dans **Différences**.
+- Quand vous reprenez le logiciel ou le serveur, un numéro rempli par un import est vidé. Un numéro que vous avez saisi reste.
+- La mise à jour automatique de GLPI attend votre premier **Appliquer** sur un lien que vous avez saisi. Ensuite, elle tient le numéro à jour toute seule.
 
 ### Lignes refusées
 
@@ -165,7 +184,7 @@ Chargez un nouveau fichier, ou relisez GLPI, quand vous voulez des versions à j
 - **Système d'exploitation mis à jour** : le serveur apparaît sous **Prêt**, dans **Serveurs à mettre à jour**, et **Appliquer** écrit la nouvelle version.
 - **Logiciels mis à jour** : ils passent dans **Prêt**, et **Appliquer** écrit la nouvelle version sur le serveur.
 - **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. Vous décidez de le retirer ou non.
-- **Liens saisis par une personne** : un import ne les modifie jamais. Si la version diffère, elle apparaît dans **Différences**.
+- **Liens saisis par une personne** : un import remplit seulement leur [numéro exact](#numeros-exacts) quand il est vide, une fois que vous l'appliquez. Si la version diffère, elle apparaît dans **Différences**.
 - **Technologies que vous avez retirées d'un serveur** : elles ne reviennent pas sur ce serveur.
 - **Ce que vous avez écarté** : cela reste écarté.
 
@@ -202,7 +221,7 @@ Chacun donne ce qu'il connaît le mieux :
 | Nom, type, site, baie, numéro de série, adresse IP | Netbox | GLPI remplit ce qui est vide (nom d'hôte, numéro de série, adresse IP, baie) |
 | Système d'exploitation et sa version | GLPI | GLPI |
 | Logiciels | GLPI | GLPI |
-| Ce qu'une personne a saisi | Conservé | Conservé |
+| Ce qu'une personne a saisi | Conservé (GLPI remplit un numéro exact vide, avec **Appliquer**) | Conservé (GLPI remplit un numéro exact vide, avec **Appliquer**) |
 
 - Un serveur absent de Netbox porte la mention **Netbox ne le connaît pas.**
 - Quand un serveur disparaît de l'un des deux, il est signalé. Vous pouvez le retirer une fois que l'autre ne le voit plus non plus.

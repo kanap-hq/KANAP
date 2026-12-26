@@ -1045,7 +1045,9 @@
         "existingServer": "Existing server",
         "systemChange": "{{from}} becomes {{to}}",
         "systemNew": "Operating system: {{to}}",
-        "completes": "To complete: {{fields}}"
+        "completes": "To complete: {{fields}}",
+        "number": "Exact number to fill: {{numbers}}",
+        "systemNumber": "{{from}}, exact number to fill: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1276,9 +1278,10 @@
         "empty": "No difference of this kind.",
         "kinds": {
           "version_differs": "Another version",
-          "number_missing": "Exact version missing in Kadratis",
+          "numbers_differ": "Several exact numbers read",
           "operating_system_differs": "Another operating system",
           "software_missing": "No longer read",
+          "link_left": "No longer updated",
           "link_removed": "Link deleted by a person",
           "operating_system_removed": "Operating system deleted by a person",
           "server_missing": "Server no longer read",

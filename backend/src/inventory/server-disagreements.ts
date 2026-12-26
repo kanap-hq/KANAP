@@ -3,7 +3,7 @@ import type { OperatingSystemService } from '../technologies/operating-system.se
 import { operatingSystemLabelSql } from '../technologies/operating-system-codes';
 import { systemsHeldByGlpi } from './glpi/glpi-hold';
 import { INVENTORY_HOST_TYPE } from './inventory.types';
-import { readSystem, sameSystem } from './operating-system-reading';
+import { besideRecord, readSystem, sameSystem } from './operating-system-reading';
 import { fieldDifferences, serverRecords, type FieldDifference } from './server-fields';
 import type { ObservedHost } from './server-recognition';
 
@@ -22,8 +22,10 @@ export async function inventoryDisagreements(mg: EntityManager, tenantId: string
   );
   if (!glpi) return found;
   const said: Disagreement[] = fieldDifferences(glpi.observed, (await serverRecords(mg, tenantId, [assetId])).get(assetId)!);
-  const read = await readSystem(systems, mg, tenantId, glpi.observed.os);
-  if (read && glpi.recorded && !sameSystem(systems, read, { label: glpi.recorded, technology: glpi.technology! })) said.push({ field: 'operating_system', recorded: glpi.recorded, read: read.label });
+  const recorded = glpi.recorded ? { label: glpi.recorded, technology: glpi.technology! } : null;
+  const system = await readSystem(systems, mg, tenantId, glpi.observed.os);
+  const read = system && besideRecord(system, recorded);
+  if (read && recorded && !sameSystem(systems, read, recorded)) said.push({ field: 'operating_system', recorded: recorded.label, read: read.label });
   if (said.length > 0) found.set('glpi', said);
   return found;
 }

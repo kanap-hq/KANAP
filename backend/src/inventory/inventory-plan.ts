@@ -1,5 +1,6 @@
 import { installedVersionFollows, type VersionPrefixes } from '../technologies/installed-version';
 import { packagedNumber, packageVersion } from '../technologies/package-version';
+import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
 import { boundedText, INVENTORY_LINK_SOURCE, type InventorySource } from './inventory.types';
@@ -31,9 +32,17 @@ export type PlanLink = {
   installed_version: string | null;
   source: string;
   source_ref: string | null;
+  /** The last number an inventory filled on this link, whatever became of it (`filledNumbers`). */
+  filled?: string | null;
 };
 /** One technology on one server, with everything the inventory reads of it there. `removed`: a person deleted a link of this technology on this server. */
-export type PlanGroup = { source: string; versions: readonly PlanVersion[]; installations: readonly PlanInstallation[]; links: readonly PlanLink[]; removed?: boolean };
+export type PlanGroup = {
+  source: string; versions: readonly PlanVersion[]; installations: readonly PlanInstallation[]; links: readonly PlanLink[]; removed?: boolean;
+  /** What the other inventories read of it on the same record. */
+  beside?: readonly PlanInstallation[];
+  /** Nobody is there to say yes: a number a person has not applied once waits. */
+  decided?: boolean;
+};
 
 /**
  * Whether a source may change what is written: its own links, and those a file wrote when it is a
@@ -59,11 +68,15 @@ export type LinkWrite = {
 export type GroupPlan = {
   writes: LinkWrite[];
   /** Installations a link of another source, or of a person, speaks for: nothing is written for them. */
-  held: Array<{ installation_id: string; link_id: string; differs: boolean; /** The number read, that a link of the same version does not have: shown, and not written. */ number?: string }>;
+  held: Array<{ installation_id: string; link_id: string; differs: boolean; /** The several numbers read for a link of the same version: none is written. */ numbers?: string[] }>;
+  /** The exact numbers to write on links somebody else wrote, and nothing else of them. */
+  fills: NumberFill[];
   /** Installations of a product a person took off the server: not written again. */
   removed: string[];
   unchanged: number;
 };
+
+export type NumberFill = { link_id: string; /** The version the number is of. */ version_id: string | null; from: string | null; number: string; installations: string[] };
 
 /** Nothing written yet for this version, or another version since. */
 export function isPending(row: Pick<PlanInstallation, 'version' | 'link_id' | 'applied_version'>): boolean {
@@ -79,16 +92,29 @@ export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AN
   THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL ELSE ${i}.link_id IS NOT NULL AND ${i}.applied_version <> ${i}.version END)`;
 
 export function planGroup(group: PlanGroup): GroupPlan {
-  const plan: GroupPlan = { writes: [], held: [], removed: [], unchanged: 0 };
+  const plan: GroupPlan = { writes: [], held: [], fills: [], removed: [], unchanged: 0 };
   const ours = group.links.filter((link) => speaksFor(group.source, link));
   const others = group.links.filter((link) => !ours.includes(link));
   if (others.length > 0) {
-    for (const item of group.installations) {
-      const agreeing = others.filter((link) => agrees(group.versions, item, link));
-      const link = agreeing.find(({ installed_version }) => installed_version) ?? agreeing[0] ?? others.find(({ id }) => id === item.link_id) ?? others[0];
-      const { number } = versionRead(group.versions, item);
-      const lacking = agreeing.length > 0 && !link.installed_version && link.source !== INVENTORY_LINK_SOURCE && !!number && !!link.label && saysMore(number, link.label);
-      plan.held.push({ installation_id: item.id, link_id: link.id, differs: agreeing.length === 0, ...(lacking ? { number: number! } : {}) });
+    const read = new Map<string, Array<{ id: string; number: string; own: boolean }>>();
+    const speakerOf = (item: PlanInstallation) => {
+      const agreeing = others.filter((link) => agrees(group, item, link));
+      return { link: agreeing.find(({ installed_version }) => installed_version) ?? agreeing[0] ?? null, number: versionRead(group.versions, item).number };
+    };
+    for (const [items, own] of [[group.installations, true], [group.beside ?? [], false]] as const) {
+      for (const item of items) {
+        const { link, number } = speakerOf(item);
+        if (own) plan.held.push({ installation_id: item.id, link_id: (link ?? others.find(({ id }) => id === item.link_id) ?? others[0]).id, differs: !link });
+        if (link?.label && number && saysMore(number, link.label)) read.set(link.id, [...(read.get(link.id) ?? []), { id: item.id, number, own }]);
+      }
+    }
+    for (const link of others) {
+      const said = read.get(link.id) ?? [];
+      const answer = numberFor(group, link, said);
+      const own = new Set(said.filter((item) => item.own).map(({ id }) => id));
+      if (own.size === 0 || !answer) continue;
+      if ('number' in answer) plan.fills.push({ link_id: link.id, version_id: link.technology_version_id, from: link.installed_version, number: answer.number, installations: Array.from(own) });
+      else for (const item of plan.held) if (own.has(item.installation_id)) Object.assign(item, 'numbers' in answer ? answer : { differs: true });
     }
     return plan;
   }
@@ -106,8 +132,12 @@ export function planGroup(group: PlanGroup): GroupPlan {
   const followed = new Map<string, Branch>();
   for (const item of group.installations) {
     const { number, word } = versionRead(group.versions, item);
-    const found = branchOf(group.versions, number ?? word, item.software_name);
-    if (!found) { silent.push(item); continue; }
+    const own = ours.find(({ id }) => id === item.link_id);
+    // A word says nothing beside a number.
+    const heard = own ? !isNumbered(own) : !ours.some(isNumbered);
+    const found = branchOf(group.versions, number ?? (heard ? word : null), item.software_name);
+    // Nor does the release of a name in the place of the number its link has.
+    if (!found || (!number && own?.installed_version && !sameLabel(own.label, found.label))) { silent.push(item); continue; }
     const branch = branchNamed(found.label, found.id);
     branch.items.push(item);
     if (number && (!branch.number || older(number, branch.number))) branch.number = number;
@@ -122,14 +152,14 @@ export function planGroup(group: PlanGroup): GroupPlan {
   }
   const free = new Set(ours);
   const wanted = Array.from(branches.values()).map((branch) => {
-    const link = ours.find((item) => (item.label?.toLowerCase() ?? '') === (branch.label?.toLowerCase() ?? '')) ?? null;
+    const link = ours.find((item) => sameLabel(item.label, branch.label)) ?? null;
     if (link) free.delete(link);
     return { branch, link };
   });
   for (const { branch, link: same } of wanted) {
     // The link of an installation that changed branch follows it, and so does the one a file wrote for another version; a link nothing explains is left, and signalled.
     const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item))
-      ?? (group.removed ? null : ours.find((item) => free.has(item) && (item.source_ref !== group.source || branch.label === null))) ?? null;
+      ?? (group.removed ? null : ours.find((item) => free.has(item) && (branch.label === null || (item.source_ref !== group.source && (branch.number || !item.installed_version))))) ?? null;
     if (link) free.delete(link);
     // What the source does not say never erases what the record has: its version, nor its number while the version stays.
     const { label, id, number } = branch.label === null && link
@@ -141,6 +171,34 @@ export function planGroup(group: PlanGroup): GroupPlan {
   }
   return plan;
 }
+
+/** Whether an inventory follows the number of a link somebody else wrote: one filled it, a person applied it, and nobody wrote on the link since. */
+const followsNumber = (source: string, link: Pick<PlanLink, 'source' | 'source_ref' | 'filled'>): boolean =>
+  !!link.filled && numberFromInventory(link) && (link.source_ref === source || (link.source_ref === FILE && source !== FILE));
+
+/**
+ * What becomes of the exact number of a link somebody else wrote, whose version is the one read. Empty, it is
+ * filled once a person applies it; filled, it follows what the inventory that filled it reads. Typed, changed or
+ * emptied by a person, it is theirs: another number is a difference. Several numbers for one link are
+ * never written. Null: there is nothing to say.
+ */
+export function numberFor({ source, decided }: Pick<PlanGroup, 'source' | 'decided'>, link: Pick<PlanLink, 'installed_version' | 'source' | 'source_ref' | 'filled'>, read: ReadonlyArray<{ number: string; own: boolean }>): { number: string } | { numbers: string[] } | { differs: true } | null {
+  if (link.source === INVENTORY_LINK_SOURCE) return null;
+  const follows = followsNumber(source, link);
+  if (!follows && link.installed_version) return null;
+  const numbers = Array.from(new Set(read.filter(({ own }) => own || !follows).map(({ number }) => number)));
+  if (!follows && link.filled) return read.some(({ number, own }) => own && number !== link.filled) ? { differs: true } : null;
+  if (numbers.length > 1) return { numbers: numbers.sort((a, b) => compareVersions(packagedNumber(a) ?? a, packagedNumber(b) ?? b) ?? 0) };
+  if (numbers.length === 0 || numbers[0] === link.installed_version || (decided && (!follows || link.source_ref !== source))) return null;
+  return { number: numbers[0] };
+}
+
+/** How a machine keeps the numbers filled from it (`Proposal.filled`), and what they were, by link. */
+export const filledNumber = (linkId: string, number: string): string => `${NUMBER}${linkId}:${number}`;
+export const filledNumbers = (filled: readonly string[]): Map<string, string> =>
+  new Map(filled.filter((item) => item.startsWith(NUMBER)).map((item) => { const [, link, ...number] = item.split(':'); return [link, number.join(':')]; }));
+export const withoutNumber = (filled: readonly string[], linkId: string): string[] => filled.filter((item) => !item.startsWith(filledNumber(linkId, '')));
+const NUMBER = 'number:';
 
 /** Whether a number says more than the version of its link: `22.04.5` on `22.04 LTS`, and not `22.04`. */
 export function saysMore(number: string, label: string): boolean {
@@ -159,16 +217,20 @@ export function versionRead(versions: readonly PlanVersion[], { version, package
 }
 export const isVersionName = (versions: ReadonlyArray<{ label: string }>, text: string): boolean => versions.some(({ label }) => label.trim().toLowerCase() === text.trim().toLowerCase());
 
+/** Whether a link has a number, in its version or beside it: a text without a digit never takes its place. */
+const isNumbered = (link: Pick<PlanLink, 'label' | 'installed_version'>): boolean => !!link.installed_version || /\d/.test(link.label ?? '');
+const sameLabel = (a: string | null, b: string | null): boolean => (a?.toLowerCase() ?? '') === (b?.toLowerCase() ?? '');
+
 /** Whether a link says something else than what the source writes. */
 export const rewrites = (source: string, versionId: string | null, number: string | null, link: PlanLink): boolean =>
   link.technology_version_id !== versionId || link.installed_version !== number || link.source_ref !== source;
 
 /** Whether a link somebody else wrote says what the inventory reads: the same branch, and the same number when it has one. */
-function agrees(versions: readonly PlanVersion[], item: PlanInstallation, link: PlanLink): boolean {
+function agrees({ source, versions }: Pick<PlanGroup, 'source' | 'versions'>, item: PlanInstallation, link: PlanLink): boolean {
   const { number, word } = versionRead(versions, item);
-  if (!number) return !word || isVersionName(link.label ? [{ label: link.label }] : [], word);
-  if (link.installed_version) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
-  // A link without a number: a difference is said when the number is one of another version.
+  if (!number) return !word || isNumbered(link) || isVersionName(link.label ? [{ label: link.label }] : [], word);
+  if (link.installed_version && !followsNumber(source, link)) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
+  // A link without a number, or whose number follows: a difference is said when the number is one of another version.
   return !!link.label && installedVersionFollows(number, true, { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });
 }
 

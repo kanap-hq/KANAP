@@ -75,7 +75,7 @@ async function testWrittenBack(world: World) {
     `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, source)
      SELECT $1, $2, t.id, v.id, 'manual' FROM technologies t JOIN technology_versions v ON v.technology_id = t.id AND v.label = '10.11' WHERE t.tenant_id = $1 AND t.name = 'MariaDB'`, [world.tenantId, srv],
   );
-  assert.deepEqual(await difference(world), [['number_missing', 'concarneau', 'MariaDB']], 'only the number the person did not give');
+  assert.deepEqual(await difference(world), []);
   await apply(world);
   // And deletes it: the inventory had found it there, it does not put its own instead.
   await removeLink(world, srv, 'MariaDB');

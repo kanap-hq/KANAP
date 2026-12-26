@@ -311,7 +311,10 @@ async function holdsNoConnection(world: GlpiWorld) {
   try {
     const pool = world.h.dataSource.driver as unknown as { master: { totalCount: number; idleCount: number } };
     const active = () => pool.master.totalCount - pool.master.idleCount;
+    // The reading of the test before says its end, then gives its connection back.
+    for (let i = 0; i < 100 && active() > worlds.length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 20); });
     const alone = active();
+    assert.equal(alone, worlds.length, 'one connection for each workspace of the test');
     let waiting = 0;
     let most = 0;
     let go = () => undefined as void;

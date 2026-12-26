@@ -1357,6 +1357,7 @@
       "message_name": "Nachricht"
     },
     "history": {
+      "numberFilledBy": "{{name}}, durch einen Import ausgefüllt ({{source}})",
       "empty": "Noch kein Verlauf",
       "error": "Der Verlauf konnte nicht geladen werden",
       "loadMore": "Mehr laden",
