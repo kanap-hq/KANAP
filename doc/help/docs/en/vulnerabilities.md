@@ -98,6 +98,8 @@ The reach through another asset stays visible, without being counted: in the sid
 
 ## The list
 
+Two buttons at the top of the page switch between the **Vulnerabilities**, one by one, and the updates **To update** (see [What to update first](#to-update)).
+
 The list uses the standard grid: one row per technology, version and vulnerability. Actively exploited vulnerabilities come first, then the most severe. A vulnerability that concerns three versions of SQL Server gives three rows, each with its own state. It opens on the rows **To review** that are in the alerts: clear the filter of the **State** column to see the other states.
 
 A line above the grid says when Kadratis last read each source: **Data read**, then the NVD, the publishers (CVE.org) and the exploitation catalogues (CISA KEV, EU KEV, EPSS and EUVD). The NVD, the publishers, CISA KEV, EU KEV and EUVD show the day and time of the last read. EPSS shows the day of its scores. A source that is off is left out. A warning follows on the same line when the last read of a source failed, or when a source has not been read for more than 3 days. The data of that source may then be out of date.
@@ -136,6 +138,63 @@ A line above the grid says when Kadratis last read each source: **Data read**, t
 **In use in the estate**: `?estate=1` keeps the vulnerabilities of the technologies installed on an asset in service or declared by an application in service. The links of the dashboard's **Vulnerabilities in your estate** tile to CVEs open the page with it. A line above the grid shows **In use in the estate · remove**. **remove** clears it.
 
 **Reset filters** also clears these two filters. The export and a change of state in bulk follow them.
+
+## What to update first { #to-update }
+
+One update often closes hundreds of vulnerabilities. **To update**, at the top of the page, turns the list into a work plan: each line names a version in place, the version to move to, and what the move closes. Start with the first line. The updates that close the most exploited vulnerabilities come first, then those that close the most critical or high ones, then those that concern the most servers. The lines without a version to move to come last.
+
+There is one line per technology, version and exact number installed. Two servers on 13.2.1 and 13.2.4 give two lines. The view counts the vulnerabilities **To review** that are in the alerts, as the list does when it opens.
+
+| Column | What it shows |
+|---|---|
+| **Technology** | The technology to update |
+| **Installed** | The version in place, with its [exact number](#exact-version) when it is recorded, for example `13.2.1` or `10.0.20348.2000 (2022)`. **Not recorded** when no version is named |
+| **Update to** | The version to move to. `13.2.9` alone stays in the version installed. `8.2 (8.2.37)` names another version, then its number |
+| **Closed** | How many vulnerabilities the update closes |
+| **Exploited** | How many of them are actively exploited |
+| **Critical or high** | How many of them are critical or high |
+| **Servers** | The servers to update |
+| **Applications** | The applications concerned. `3 (+1)` means that one more is concerned and that you cannot view it |
+| **To confirm** | The vulnerabilities the sources do not settle for the new version |
+| **Left open** | The vulnerabilities still open in the new version |
+| **End of support** | The end of support of the version in place |
+
+The line at the bottom gives the number of updates, and how many distinct vulnerabilities they close together. A vulnerability present on several lines counts once there.
+
+### How the version is chosen
+
+Kadratis proposes only versions that the NVD or the publishers' records name as fixed:
+
+- **In the version installed first**: the smallest number that closes every vulnerability this version has a fix for. For example, from 13.2.1 to 13.2.9.
+- **In a later version otherwise**: when the sources name no fix in the version installed, Kadratis looks at the later versions recorded on the technology whose support has not ended. It takes the one that closes the most, and the nearest one when several close as many.
+- **No fix named by the sources**: neither search found a version. A fix may still exist: check with the publisher.
+- **Version not recorded**: record the version on the servers and applications to get a proposal.
+
+When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more".
+
+### Closed, to confirm, left open
+
+- **Closed**: the sources show that the new version has the fix.
+- **To confirm**: the sources do not say clearly. They disagree, they say nothing of the new version, or they give no limit: a record that lists every version of a product as concerned, without the version that fixes it, stays here. These vulnerabilities are not counted as closed. Check the publisher's advisory.
+- **Left open**: a source gives limits, and the new version is still inside them.
+
+Without a version to move to, **To confirm** and **Left open** describe the version in place, and the closed columns stay empty.
+
+### The side panel and the filters
+
+Click a line to open its side panel. It lists the servers, the applications, then the vulnerabilities under **Closed**, **To confirm** and **Left open**: the first 200 of each, exploited then most severe first. Click a CVE to open its own panel.
+
+The filters follow you from one view to the other, with the search box, **Published** and **Exploited only**. For example, filter **Servers** on one server to see the updates it needs, or **Severity** on **Critical** to count only what closes critical vulnerabilities. A line above the grid, **Also filtered by**, names the filters that have no column in this view, and **remove** clears them. The **State** and **Alerts** filters do not apply here. You change a state in the list or in the panel of a CVE.
+
+**Export** downloads the lines under the filters as a CSV or Excel file, in the same order. The file adds the open vulnerabilities of each line and the later version that would close more. `?view=updates` in the address opens the page on this view.
+
+Once a server is updated, record its new exact version. The vulnerabilities it closed no longer count for this server.
+
+### What to keep in mind
+
+- **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
+- **Linux packages**: a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
+- **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many.
 
 ## Changing the state of several rows
 
@@ -222,6 +281,8 @@ The recipients are the IT owners of the technology whose account is enabled and 
 ## Ask the assistant
 
 [Kad](ai-assistant.md) reads the vulnerabilities with the same rights as this page. It counts rows and distinct CVE, as the page does, keeps the technologies in use in the estate when you ask, and says when Kadratis last read each source. For a technology, it says that there is no known vulnerability only after a search that succeeded, and otherwise gives the reason. Ask, for example: "How many critical vulnerabilities are to review on PostgreSQL, by version?" or "Which exploited CVE reach APP-4?"
+
+Kad also answers from the **To update** view, with the same lines in the same order. Ask, for example: "What should we update first?" or "Which updates does AST-12 need?" It gives the version to move to, what it closes, what stays to confirm or open, and the servers and applications concerned.
 
 With `infrastructure:member`, Kad also changes the state of rows, and every change comes as a preview that you approve:
 
