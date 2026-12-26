@@ -416,7 +416,8 @@ With the Member level on infrastructure, Kad also writes, and every change comes
 
 - Adopt a catalog entry, complete a technology of the same name typed by hand, attach one to the entry its page proposes, or create a technology the catalog does not know. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it.
 - Change the fields of the technology.
-- Link it to servers and applications, or remove these links. To move links to a catalog version, prefer the **Move to** button of this page: it keeps the notes, and it also works for an operating system, which Kad does not link.
+- Link it to servers and applications, or remove these links. An operating system is recorded on the server's page.
+- Move the links of a typed version to the catalog version, as the **Move to** button of this page does, for an operating system too. The preview names both versions and counts the servers and applications. A move cannot be undone.
 - Add versions and change their labels, dates and notes.
 - Add or remove IT owners, business owners and support contacts.
 - Add, change or remove web links.

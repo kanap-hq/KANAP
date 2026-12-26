@@ -416,7 +416,8 @@ Con el nivel Miembro en la infraestructura, Kad también escribe, y cada cambio 
 
 - Adoptar una entrada del catálogo, completar una tecnología del mismo nombre introducida a mano, vincular una a la entrada que propone su página o crear una tecnología que el catálogo no conoce. Para una entrada del catálogo que ya está en sus tecnologías, aunque se haya renombrado, Kad no prepara una segunda tecnología: nombra la suya con su referencia y su nombre actual, y ofrece abrirla o modificarla.
 - Cambiar los campos de la tecnología.
-- Vincularla a servidores y aplicaciones, o quitar esos vínculos. Para pasar vínculos a una versión del catálogo, use mejor el botón **Mover a** de esta página: conserva las notas y sirve también para un sistema operativo, que Kad no vincula.
+- Vincularla a servidores y aplicaciones, o quitar esos vínculos. Un sistema operativo se registra en la página del servidor.
+- Pasar los vínculos de una versión introducida a mano a la versión del catálogo, como el botón **Mover a** de esta página, también para un sistema operativo. La vista previa nombra las dos versiones y cuenta los servidores y las aplicaciones. Este movimiento no se puede deshacer.
 - Añadir versiones y cambiar sus etiquetas, fechas y notas.
 - Añadir o quitar responsables de TI, responsables de negocio y contactos de soporte.
 - Añadir, cambiar o quitar enlaces web.

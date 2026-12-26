@@ -4571,7 +4571,7 @@ export class AiQueryExecutor {
       // Published flaws of the versions nothing uses: read for information, nothing to review.
       unused_versions_published_vulnerabilities: published?.map(({ version_id: _version, ...version }) => version) ?? null,
       catalog_suggestion: suggestion ? { name: suggestion.name, publisher: suggestion.editor } : null,
-      // Links on a typed version the catalog also has: `update_technology_links` moves them.
+      // Links on a typed version the catalog also has: `update_technology_links` moves them (`move_to_catalog_version`).
       // Applications the person cannot read are never counted as none.
       version_moves: moves.map((move) => ({
         from: move.from.label, to: move.to.label, servers: move.servers,

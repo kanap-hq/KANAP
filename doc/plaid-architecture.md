@@ -559,6 +559,13 @@ names a technology the tenant does not have, the model prepares one
 the catalog holds is adopted with its dates and found by the link, otherwise
 the link creates it as in lot 3.
 
+`move_to_catalog_version` (`from`, optional `to`), on its own, is the technology
+page's **Move to**: `TechnologyLinksService.versionMoves` and `moveToVersion`,
+with the same rights and reach on applications, for every family, operating
+systems included. The card names both versions, counts what moves and says when
+applications stay because the person cannot read them. Approval refuses a move
+that no longer exists or whose links changed. It has no undo.
+
 ### Technology people, web links and vulnerability alerts (write)
 
 `update_technology_people` (chat only, preview and approval) changes the owners

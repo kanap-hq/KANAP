@@ -416,7 +416,8 @@ Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änder
 
 - Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen, eine Technologie dem Eintrag zuordnen, den ihre Seite vorschlägt, oder eine Technologie anlegen, die der Katalog nicht kennt. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
 - Die Felder der Technologie ändern.
-- Sie mit Servern und Anwendungen verknüpfen oder diese Verknüpfungen entfernen. Um Verknüpfungen auf eine Katalogversion zu verschieben, nutzen Sie besser die Schaltfläche **Auf … verschieben** dieser Seite: Sie behält die Notizen und gilt auch für ein Betriebssystem, das Kad nicht verknüpft.
+- Sie mit Servern und Anwendungen verknüpfen oder diese Verknüpfungen entfernen. Ein Betriebssystem wird auf der Seite des Servers erfasst.
+- Die Verknüpfungen einer erfassten Version auf die Katalogversion verschieben, wie die Schaltfläche **Auf … verschieben** dieser Seite, auch für ein Betriebssystem. Die Vorschau nennt beide Versionen und zählt die Server und Anwendungen. Eine Verschiebung lässt sich nicht rückgängig machen.
 - Versionen hinzufügen und ihre Bezeichnungen, Daten und Notizen ändern.
 - IT-Verantwortliche, Business-Verantwortliche und Support-Kontakte hinzufügen oder entfernen.
 - Weblinks hinzufügen, ändern oder entfernen.

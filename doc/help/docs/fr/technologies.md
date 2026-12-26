@@ -416,7 +416,8 @@ Avec le niveau Membre sur l'infrastructure, Kad écrit aussi, et chaque modifica
 
 - Adopter une entrée du catalogue, compléter une technologie du même nom saisie à la main, en rattacher une à l'entrée que sa page propose, ou créer une technologie que le catalogue ne connaît pas. Pour une entrée du catalogue déjà présente dans vos technologies, même renommée, Kad ne prépare pas de seconde technologie : il nomme la vôtre avec sa référence et son nom actuel, et propose de l'ouvrir ou de la modifier.
 - Modifier les champs de la technologie.
-- La lier à des serveurs et à des applications, ou retirer ces liens. Pour faire passer des liens à une version du catalogue, préférez le bouton **Déplacer vers** de cette page : il garde les notes, et vaut aussi pour un système d'exploitation, que Kad ne lie pas.
+- La lier à des serveurs et à des applications, ou retirer ces liens. Un système d'exploitation s'enregistre sur la page du serveur.
+- Faire passer les liens d'une version saisie à la version du catalogue, comme le bouton **Déplacer vers** de cette page, y compris pour un système d'exploitation. L'aperçu nomme les deux versions et compte les serveurs et les applications. Ce déplacement ne s'annule pas.
 - Ajouter des versions et changer leurs libellés, leurs dates et leurs notes.
 - Ajouter ou retirer des responsables IT, des responsables métier et des contacts de support.
 - Ajouter, modifier ou retirer des liens web.
