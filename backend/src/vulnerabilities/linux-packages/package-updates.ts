@@ -57,7 +57,18 @@ type Row = {
   reasons: DoubtReason[]; asset_ids: string[];
 } & Record<`${'cves' | 'doubtful' | 'reserved'}_${keyof FlawFigures}`, number>;
 
-/** The lines under the filters (`kept`), and their flaws that pass (`flaws`). `params` grows with what they need. */
+/**
+ * `r`, the CVE.org record of a flaw the cache holds without a score or a summary: the screens read
+ * nothing of the others, and joining the whole list of CVE.org (450,000 records) took longer than the rest.
+ */
+const NEEDED_RECORD = `LEFT JOIN LATERAL (
+           SELECT o.* FROM vulnerability_cve_records o WHERE o.cve_id = c.cve_id AND (c.cvss_score IS NULL OR NULLIF(c.summary, '') IS NULL) OFFSET 0) r ON true`;
+
+/**
+ * The lines under the filters (`kept`), and their flaws that pass (`flaws`). `params` grows with what
+ * they need. The summaries are searched without the case of plain letters only ("C"): they are in
+ * English, and the rules of a language double the time on 25,000 of them.
+ */
 function keptSql(filters: PackageFilters, params: unknown[], only?: string): string {
   const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
   const like = filters.text ? push(`%${escapeLikePattern(filters.text)}%`) : null;
@@ -67,10 +78,10 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
          FROM package_updates p WHERE p.tenant_id = $1${where.map((clause) => ` AND ${clause}`).join('')}
      ), flaws AS MATERIALIZED (
        SELECT c.cve_id, COALESCE(${severeSql()}, false) AS severe, ${exploitedSql()} AS exploited,
-              ${like ? `(c.cve_id ILIKE ${like} OR COALESCE(NULLIF(btrim(c.summary), ''), r.summary) ILIKE ${like})` : 'true'} AS named
+              ${like ? `(c.cve_id ILIKE ${like} OR COALESCE(NULLIF(c.summary, ''), r.summary) COLLATE "C" ILIKE ${like})` : 'true'} AS named
          FROM (SELECT DISTINCT unnest(${packageCvesSql('kept')}) AS cve_id FROM kept) tv
          JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
-         LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
+         ${NEEDED_RECORD}
         ${filters.where.length > 0 ? `WHERE ${filters.where.join(' AND ')}` : ''}
      )`;
 }
