@@ -18,6 +18,7 @@ import { compareVersionLabels, versionOrderSql } from '../technologies/version-o
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf, productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
+import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
 import { severityOf, VULNERABILITY_STATES, type MatchBasis, type VulnerabilityState } from './vulnerability-rules';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
@@ -1343,13 +1344,15 @@ export class VulnerabilitiesService {
    * the version, as every count (`vulnerability-reach-counts.ts`); an asset the graph carries the
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
    * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
-   * `versions_excluded` and `versions_included` count every version.
+   * `versions_excluded` and `versions_included` count every version. `search`: what was looked up
+   * (`vulnerability-search-state.ts`), so that the screen never reads an empty list as "none".
    */
   async summary(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef);
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     const products = await this.productStates(mg, tech.cpe_products);
+    const search = (await vulnerabilitySearchStates(mg, tenantId, [tech.id])).get(tech.id) as VulnerabilitySearchState;
     // One statement: the direct links ($1 tenant, $2 this technology) and the rows ($3). A technology
     // with no version and no link still returns `cves` through the left join (the pad row has a null
     // `installed`). The servers are the assets in service, clusters excluded, whose direct link names the version
@@ -1478,6 +1481,7 @@ export class VulnerabilitiesService {
       ...counts,
       collecting: products.some((product) => product.status === 'pending'),
       products,
+      search,
       cves: Number(rows[0]?.cves ?? 0),
       versions: rows.filter((row) => row.installed != null).map((row) => ({
         version_id: row.technology_version_id,

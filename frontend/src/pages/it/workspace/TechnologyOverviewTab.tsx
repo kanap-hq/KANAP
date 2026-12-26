@@ -1022,6 +1022,12 @@ function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveN
     t('workspace.technology.identifiers.cpeCount', { count: cpeCount }),
     ...(cveNamesShown ? [t('workspace.technology.identifiers.cveNameCount', { count: cveNameCount })] : []),
   ].join(' · ');
+  // A link from the Compliance tab ("Add one") lands here.
+  React.useEffect(() => {
+    if (window.location.hash !== `#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`) return;
+    document.getElementById(TECHNOLOGY_IDENTIFIERS_ANCHOR)?.scrollIntoView({ block: 'start' });
+  }, []);
+
   return (
     <Box id={TECHNOLOGY_IDENTIFIERS_ANCHOR} sx={{ scrollMarginTop: 16 }}>
       <Typography component="h2" sx={{ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>

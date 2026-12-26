@@ -34,6 +34,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   versions_included: 2,
   collecting: false,
   products: [],
+  search: 'searched',
   cves: 3,
   versions: [
     version({}),
@@ -206,7 +207,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says in one line that the search is under way while a product is being collected', async () => {
     getMock.mockResolvedValue({
-      data: summary({ collecting: true, products: [{ product: 'a:apache:tomcat', status: 'pending' }], versions: [], cves: 0 }),
+      data: summary({ collecting: true, search: 'collecting', products: [{ product: 'a:apache:tomcat', status: 'pending' }], versions: [], cves: 0 }),
     } as any);
     renderSection(true);
     expect(await screen.findByText('Searching for vulnerabilities…')).toBeTruthy();
@@ -216,7 +217,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says the search could not be completed when the product collection failed', async () => {
     getMock.mockResolvedValue({
-      data: summary({ collecting: false, products: [{ product: 'a:apache:tomcat', status: 'failed' }], versions: [], cves: 0 }),
+      data: summary({ collecting: false, search: 'failed', products: [{ product: 'a:apache:tomcat', status: 'failed' }], versions: [], cves: 0 }),
     } as any);
     renderSection(true);
     expect((await screen.findByTestId('technology-vulnerabilities-failed')).textContent).toBe('The search for vulnerabilities could not be completed.');
@@ -228,6 +229,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     getMock.mockResolvedValue({
       data: summary({
         collecting: true,
+        search: 'collecting',
         products: [{ product: 'a:apache:tomcat', status: 'pending' }, { product: 'a:apache:httpd', status: 'failed' }],
         versions: [],
         cves: 0,
@@ -242,6 +244,42 @@ describe('TechnologyVulnerabilitiesSection', () => {
     getMock.mockResolvedValue({ data: summary({ versions: [], cves: 0 }) } as any);
     renderSection(true);
     expect(await screen.findByText('No known vulnerability concerns this technology.')).toBeTruthy();
+  });
+
+  it.each([
+    ['unused', 'No server or application uses this technology yet.'],
+    ['no_identifier', 'No vulnerability can be looked up: this technology has no identifier.'],
+    ['collecting', 'Searching for vulnerabilities…'],
+    ['failed', 'The search for vulnerabilities could not be completed.'],
+    ['cve_org_not_read', 'The CVE.org feed has not been read yet.'],
+    ['retired', 'Retired technology: vulnerabilities are not looked up.'],
+  ])('says why and never "none known" when the search state is %s', async (search, sentence) => {
+    const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
+    getMock.mockResolvedValue({
+      data: summary({ search, cves: 0, versions: [version({ open: zero, total: 0 })] }),
+    } as any);
+    renderSection(false);
+    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(screen.queryByText('No known vulnerability concerns this technology.')).toBeNull();
+    // No line of dots and no "0" next to the title: both would read as "none".
+    expect(screen.queryByRole('table', { name: 'Vulnerabilities' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).not.toMatch(/^Vulnerabilities0/);
+    expect(screen.queryByRole('link', { name: 'Add one' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See everything on the Vulnerabilities page' })).toBeNull();
+  });
+
+  it('gives a member the way to add the missing identifier', async () => {
+    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', cves: 0, versions: [] }) } as any);
+    renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
+    const link = await screen.findByRole('link', { name: 'Add one' });
+    expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-vulnerability-identifiers');
+  });
+
+  it('keeps the lines already found while the search is not complete', async () => {
+    getMock.mockResolvedValue({ data: summary({ search: 'failed' }) } as any);
+    renderSection(true);
+    expect(await screen.findByRole('table', { name: 'Vulnerabilities' })).toBeTruthy();
+    expect(screen.getByTestId('technology-vulnerabilities-failed')).toBeTruthy();
   });
 
   it('shows dots and no See for an installed version with no vulnerability', async () => {

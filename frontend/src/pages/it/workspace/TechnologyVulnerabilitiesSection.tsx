@@ -8,7 +8,7 @@ import api from '../../../api';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { SEVERITIES, versionText } from '../vulnerabilities/vulnerabilityTypes';
-import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
+import { TECHNOLOGY_IDENTIFIERS_ANCHOR, TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
 export type { VulnerabilityOpenCounts };
@@ -31,6 +31,10 @@ export type TechnologyVulnerabilityVersion = {
   total: number;
 };
 
+/** What was looked up (`vulnerability-search-state.ts`): only `searched` lets an empty list mean "none known". */
+export type VulnerabilitySearchState =
+  | 'searched' | 'unused' | 'no_identifier' | 'collecting' | 'failed' | 'cve_org_not_read' | 'retired';
+
 type VulnerabilitySectionData = {
   technology: { id: string; name?: string; reference: string | null };
   technology_alerts?: boolean;
@@ -39,6 +43,7 @@ type VulnerabilitySectionData = {
   /** True while a CPE product of the technology has never been collected. */
   collecting?: boolean;
   products?: Array<{ product: string; status: 'collected' | 'pending' | 'failed' }>;
+  search: VulnerabilitySearchState;
   /** Distinct CVE of the technology, across versions. */
   cves?: number;
   versions: TechnologyVulnerabilityVersion[];
@@ -54,6 +59,16 @@ function alertsBanner(data: VulnerabilitySectionData | undefined, t: TFunction):
   if (data.technology_alerts !== false && excludedVersions > 0) return t('pages.vulnerabilities.section.alerts.versionsExcluded', { count: excludedVersions });
   return null;
 }
+
+/** The one sentence of a state where nothing, or not everything, was looked up. */
+const STATE_SENTENCES: Record<Exclude<VulnerabilitySearchState, 'searched'>, string> = {
+  unused: 'pages.vulnerabilities.section.unused',
+  no_identifier: 'pages.vulnerabilities.section.noIdentifier',
+  collecting: 'pages.vulnerabilities.section.searching',
+  failed: 'pages.vulnerabilities.section.searchFailed',
+  cve_org_not_read: 'pages.vulnerabilities.section.cveOrgNotRead',
+  retired: 'pages.vulnerabilities.section.retired',
+};
 
 /** A neutral table link: underline and teal on hover only. */
 const seeLinkSx = { color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } } as const;
@@ -95,18 +110,20 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     },
   });
   const data = query.data;
-  const searching = Boolean(data?.collecting) || (data?.products ?? []).some((product) => product.status === 'pending');
   const versions = data?.versions ?? [];
-  // A product whose last collection failed, and no version to show: the empty line would say nothing is known.
-  const searchFailed = !searching && versions.length === 0 && (data?.products ?? []).some((product) => product.status === 'failed');
+  const search = data?.search;
+  const cves = data?.cves ?? 0;
   // Only the versions in use get a line; the others are named once, under the table.
   const installed = versions.filter((row) => row.installed);
   const notInstalled = versions.filter((row) => !row.installed);
+  // A line of dots reads as "none known": only a successful search shows one.
+  const showInstalled = installed.length > 0 && (installed.some((row) => row.total > 0) || (search === 'searched' && cves > 0));
   // The page's technology filter takes the reference: a raw id would show in it.
   const technologyRef = data?.technology?.reference ?? data?.technology?.id ?? technologyId;
   const banner = alertsBanner(data, t);
   // The address keeps the list context of the workspace (its search), as its other links do.
-  const settingsHref = `/it/technologies/${encodeURIComponent(technologyRef)}/overview${location.search}#${TECHNOLOGY_VERSIONS_ANCHOR}`;
+  const overviewHref = `/it/technologies/${encodeURIComponent(technologyRef)}/overview${location.search}`;
+  const settingsHref = `${overviewHref}#${TECHNOLOGY_VERSIONS_ANCHOR}`;
   const pageBase = `/it/vulnerabilities?technology=${encodeURIComponent(technologyRef)}`;
   // The page opens on "To review" by default; `state=all` shows every state, as the title count and Total do.
   // A version with CVE still to review opens on them, one whose CVE are all reviewed on every state.
@@ -190,7 +207,8 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   return (
     <RelationsSection
       title={t('pages.vulnerabilities.section.title')}
-      count={data ? data.cves ?? 0 : undefined}
+      // No "0" next to the title when nothing was looked up.
+      count={data && (search === 'searched' || cves > 0) ? cves : undefined}
       actions={canEdit ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           {result && <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{result}</Typography>}
@@ -213,18 +231,29 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           )}
         </Typography>
       )}
-      {searching && <RelationsEmpty><span role="status">{t('pages.vulnerabilities.section.searching')}</span></RelationsEmpty>}
-      {data && versions.length === 0 && !searching && (
+      {search && search !== 'searched' && (
         <RelationsEmpty>
-          {searchFailed
-            ? <span role="status" data-testid="technology-vulnerabilities-failed">{t('pages.vulnerabilities.section.searchFailed')}</span>
-            : t('pages.vulnerabilities.section.empty')}
+          <span
+            role={search === 'collecting' || search === 'failed' ? 'status' : undefined}
+            data-testid={search === 'failed' ? 'technology-vulnerabilities-failed' : 'technology-vulnerabilities-state'}
+          >
+            {t(STATE_SENTENCES[search])}
+          </span>
+          {search === 'no_identifier' && canEdit && (
+            <>
+              {' '}
+              <Link component={RouterLink} to={`${overviewHref}#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`} underline="hover">
+                {t('pages.vulnerabilities.section.addIdentifier')}
+              </Link>
+            </>
+          )}
         </RelationsEmpty>
       )}
+      {search === 'searched' && cves === 0 && <RelationsEmpty>{t('pages.vulnerabilities.section.empty')}</RelationsEmpty>}
       {query.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.loadFailed')}</RelationsEmpty>}
       {versions.length > 0 && (
         <>
-          {installed.length > 0 && (
+          {showInstalled && (
             <RelationsTable
               columns={columns}
               rows={installed}
@@ -243,11 +272,13 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
               </Typography>
             </Tooltip>
           )}
-          <Box sx={{ mt: 1 }}>
-            <Link component={RouterLink} to={`${pageBase}&alerts=all&state=all`} underline="hover" sx={{ fontSize: 13 }}>
-              {t('pages.vulnerabilities.section.seeAll')}
-            </Link>
-          </Box>
+          {cves > 0 && (
+            <Box sx={{ mt: 1 }}>
+              <Link component={RouterLink} to={`${pageBase}&alerts=all&state=all`} underline="hover" sx={{ fontSize: 13 }}>
+                {t('pages.vulnerabilities.section.seeAll')}
+              </Link>
+            </Box>
+          )}
         </>
       )}
     </RelationsSection>
