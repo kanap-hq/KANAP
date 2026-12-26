@@ -2598,6 +2598,11 @@
       }
     },
     "technology": {
+      "suggestion": {
+        "line": "This looks like {{name}} ({{editor}}) in the catalog.",
+        "attach": "Attach",
+        "hint": "Adds its identifiers, versions and support dates. The name stays as you wrote it."
+      },
       "loading": "Loading technology…",
       "notFound": "Technology not found.",
       "untitled": "Untitled technology",

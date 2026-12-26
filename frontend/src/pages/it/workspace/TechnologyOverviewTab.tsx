@@ -42,6 +42,7 @@ import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
@@ -1124,6 +1125,9 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
           placeholder={t('workspace.technology.placeholders.description')}
         />
       </Box>
+      {canManage && !technology.catalog_key && technology.lifecycle !== 'retired' && (
+        <TechnologyCatalogSuggestion technology={technology} onAttached={onVersionsChanged} onError={onError} />
+      )}
       <VersionsTable
         technology={technology}
         canManage={canManage}
