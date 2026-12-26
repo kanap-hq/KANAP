@@ -178,7 +178,7 @@ L'e-mail aux responsables IT annonce une vulnérabilité exploitée quelle que s
 
 ## Export
 
-**Exporter** télécharge les vulnérabilités qui répondent aux filtres dans un fichier CSV ou Excel, une ligne par ligne de la grille, dans son ordre, dans la langue de votre écran. Dans le fichier Excel, les scores, l'EPSS et les dates sont des valeurs qu'Excel sait trier et filtrer. Sa colonne **Match** donne `Version in range`, `To confirm: the sources disagree`, `Version not comparable`, `Version unknown`, `Ruled out` ou `No longer matches`. La colonne **Source**, juste après, donne `NVD`, `CVE.org` ou `NVD, CVE.org`. Au-delà de 10 000 vulnérabilités, resserrez d'abord les filtres.
+**Exporter** télécharge les vulnérabilités qui répondent aux filtres dans un fichier CSV ou Excel, une ligne par ligne de la grille, dans son ordre. Le séparateur du fichier CSV et le nom de la feuille suivent la langue de votre écran. Les titres des colonnes et les valeurs fixes sont en anglais dans toutes les langues. Dans le fichier Excel, les scores, l'EPSS et les dates sont des valeurs qu'Excel sait trier et filtrer. Sa colonne **Match** donne `Version in range` (**Concernée** à l'écran), `To confirm: the sources disagree` (**À confirmer : les sources divergent**), `Version not comparable` (**À confirmer : version non comparable**), `Version unknown` (**Potentiellement concernée**), `Ruled out` (**Écartée**) ou `No longer matches` (**Ne correspond plus**). Sa colonne **State** donne `To review` (**À traiter**), `Handled` (**Traitée**) ou `Not affected` (**Non concernée**). La colonne **Source** donne `NVD`, `CVE.org` ou `NVD, CVE.org`. Au-delà de 10 000 vulnérabilités, resserrez d'abord les filtres.
 
 ## Notifications par e-mail
 
