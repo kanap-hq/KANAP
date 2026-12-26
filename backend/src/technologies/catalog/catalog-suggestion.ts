@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../../audit/audit.service';
 import { accentFreeKey, nameWords } from '../../common/name-matching';
+import { productRelease } from '../../vulnerabilities/vulnerability-rules';
 import { readTechnology } from '../technology-rows';
 import type { CatalogProduct, TechnologyCatalogService } from './technology-catalog.service';
 
@@ -13,7 +14,9 @@ import type { CatalogProduct, TechnologyCatalogService } from './technology-cata
  *
  * Clear means: the same name, case and accents aside; else the same name once the publisher's
  * leading words are set aside on both sides and the spacing ignored ("vSphere" for "VMware
- * vSphere", "Microsoft SQL Server" for "SQL Server", "NodeJS" for "Node.js"). A remainder made of
+ * vSphere", "Microsoft SQL Server" for "SQL Server", "NodeJS" for "Node.js"). The entry's products
+ * as the NVD and CVE.org name them count like its name ("VMware ESXi" for "VMware vSphere"), those
+ * of one release aside. A remainder made of
  * common words only ("Linux", "Server") says nothing. A publisher typed on the technology that
  * shares no word with the entry's rules it out. No likeness score, and no proposal as soon as two
  * entries answer.
@@ -21,8 +24,10 @@ import type { CatalogProduct, TechnologyCatalogService } from './technology-cata
 
 /** Words that name no product on their own. */
 const COMMON_WORDS = new Set([
-  'client', 'cloud', 'database', 'desktop', 'engine', 'enterprise', 'gateway', 'linux', 'manager', 'office',
-  'os', 'platform', 'runtime', 'server', 'service', 'services', 'studio',
+  'access', 'application', 'backup', 'client', 'cloud', 'controller', 'data', 'database', 'delivery', 'desktop', 'edition',
+  'engine', 'enterprise', 'environment', 'firewall', 'firmware', 'foundation', 'gateway', 'infra', 'linux', 'management',
+  'manager', 'monitoring', 'network', 'office', 'os', 'platform', 'relational', 'runtime', 'security', 'server', 'service',
+  'services', 'software', 'studio', 'virtual', 'web',
 ]);
 
 /** The words that name an entry's publisher: its editor, the vendor of its CPE products and of its CVE.org names. */
@@ -32,6 +37,14 @@ function vendorWords(product: CatalogProduct): Set<string> {
     ...product.cpe_products.map((cpe) => cpe.split(':')[1] ?? ''),
     ...(product.cve_names ?? []).map((name) => name.vendor),
   ].flatMap((value) => (accentFreeKey(value) === 'n/a' ? [] : nameWords(value))));
+}
+
+/** What else names the entry: its CPE products and its CVE.org names, those of one release aside. */
+function productNames(product: CatalogProduct): string[] {
+  return [
+    ...product.cpe_products.filter((cpe) => !productRelease(cpe)).map((cpe) => cpe.split(':')[2] ?? ''),
+    ...(product.cve_names ?? []).filter((name) => !name.version).map((name) => name.product),
+  ];
 }
 
 /** The name without its leading publisher words, joined; at least one word stays. */
@@ -61,9 +74,9 @@ export function suggestCatalogEntry(
   const close = published.filter((product) => {
     const vendors = vendorWords(product);
     const typed = withoutPublisher(technology.name, vendors);
-    const listed = withoutPublisher(product.name, vendors);
     if (typed.every((word) => COMMON_WORDS.has(word))) return false;
-    return typed.join('') !== '' && typed.join('') === listed.join('');
+    return typed.join('') !== '' && [product.name, ...productNames(product)]
+      .some((listed) => typed.join('') === withoutPublisher(listed, vendors).join(''));
   });
   return close.length === 1 ? close[0] : null;
 }

@@ -30,8 +30,28 @@ function testClearOrNothing() {
   assert.equal(proposed('NodeJS'), 'nodejs');
 
   assert.equal(proposed('vSphere', 'Contoso'), null, 'another publisher rules it out');
-  assert.equal(proposed('VMware ESXi'), null, 'no entry of that name');
+  // An entry also answers to the products the NVD and CVE.org name it by.
+  assert.equal(proposed('VMware ESXi'), 'vsphere');
+  assert.equal(proposed('ESXi'), 'vsphere');
+  assert.equal(proposed('VMware ESXi', 'Contoso'), null, 'another publisher rules it out');
   assert.equal(proposed('SAP HANA'), null);
+  // The vSphere entry as the catalog ships it: an ESXi host is one of its products.
+  const vsphere: CatalogProduct = {
+    key: 'vsphere', name: 'VMware vSphere', editor: 'Broadcom', family: 'hypervisor', mode: 'installed',
+    cpe_products: ['a:vmware:vcenter_server', 'o:vmware:esxi'], source_url: null, versions: [],
+  };
+  const among = (name: string, products: CatalogProduct[]) => suggestCatalogEntry({ name, editor: null }, products, NOTHING)?.key ?? null;
+  assert.equal(among('VMware ESXi', [vsphere]), 'vsphere', 'by its CPE product');
+  assert.equal(among('vCenter Server', [vsphere]), 'vsphere');
+  assert.equal(among('VMware ESXi', [{ ...vsphere, cpe_products: [], cve_names: [{ vendor: 'VMware', product: 'ESXi' }] }]), 'vsphere', 'by its CVE.org name');
+  assert.equal(among('VMware ESXi', [vsphere, { ...vsphere, key: 'other', name: 'Other suite' }]), null, 'two entries: none');
+  // A product named for one release does not name the entry.
+  // Generic product names of the NVD and CVE.org say nothing either.
+  for (const generic of ['Web', 'Security', 'Firewall', 'Network Security', 'Enterprise Edition', 'Backup Server', 'Virtual Environment']) {
+    assert.equal(proposed(generic), null, generic);
+  }
+  assert.equal(proposed('SQL Server 2019'), null);
+  assert.equal(proposed('Windows Server 2012 R2'), null);
   assert.equal(proposed('Linux'), null, 'a common word names no product');
   assert.equal(proposed('Server'), null);
   assert.equal(proposed('Billing gateway'), null);
