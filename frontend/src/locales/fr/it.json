@@ -524,6 +524,7 @@
         "via": "via {{name}}",
         "stateOf": "État de {{version}}",
         "noteOf": "Note sur {{version}}",
+        "reopened": "Revenue à traiter le {{date}}, versions nouvellement concernées : {{versions}}",
         "notePlaceholder": "ex. corrigé le 12 mars",
         "serversInAlerts_one": "{{count}} serveur, dont {{alerting}} dans les alertes",
         "serversInAlerts_other": "{{count}} serveurs, dont {{alerting}} dans les alertes",
