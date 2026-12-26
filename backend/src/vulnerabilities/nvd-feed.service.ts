@@ -396,7 +396,6 @@ export class NvdFeedService implements OnModuleInit {
       summary.kadratis = kadratis;
       if (kadratis.error) summary.errors.push(`Kadratis: ${kadratis.error}`);
     }
-    const raised = Array.from(this.raisedCves, ([cveId, before]) => ({ cveId, before }));
     const notified = await this.notifiedTenantIds();
     const matched: string[] = [];
     for (const tenantId of await this.tenantIds()) {
@@ -405,6 +404,7 @@ export class NvdFeedService implements OnModuleInit {
         summary.tenants_matched += 1;
         summary.rows_added += result.added;
         summary.rows_removed += result.removed;
+        for (const cveId of result.rated ?? []) if (!this.raisedCves.has(cveId)) this.raisedCves.set(cveId, null);
         matched.push(tenantId);
       } catch (error: any) {
         summary.errors.push(`Matching of tenant ${tenantId}: ${error?.message ?? error}`);
@@ -414,6 +414,7 @@ export class NvdFeedService implements OnModuleInit {
     // downloaded, before the mails read them. A new medium CVE already exploited is announced
     // at this run, not left to the signals task.
     await this.applyKnownSignals();
+    const raised = Array.from(this.raisedCves, ([cveId, before]) => ({ cveId, before }));
     for (const tenantId of matched) {
       if (!notified.has(tenantId)) continue;
       try {

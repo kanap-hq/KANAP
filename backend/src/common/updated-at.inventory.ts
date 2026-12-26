@@ -37,7 +37,7 @@ export const UPDATED_AT_TABLES: Readonly<Record<string, readonly string[]>> = {
   tasks: ['creator_id'],
   technologies: ['catalog_state'],
   technology_versions: [],
-  technology_vulnerabilities: ['state_changed_by', 'match_basis', 'cleared_versions', 'alerting_versions', 'verdict_source', 'verdict_at', 'verdict_fixed_version'],
+  technology_vulnerabilities: ['state_changed_by', 'match_basis', 'cleared_versions', 'alerting_versions', 'verdict_source', 'verdict_at', 'verdict_fixed_version', 'newly_concerned_at'],
   users: ['last_login_at', 'external_synced_at', 'password_hash', 'mfa_secret'],
   working_day_profiles: ['status'],
 };
@@ -62,6 +62,7 @@ export const UPDATED_AT_TECHNICAL_REASONS: Readonly<Record<string, string>> = {
   verdict_source: 'which source the last matching followed; whether the row still matches carries the change',
   verdict_at: 'day of the last matching verdict, kept beside it',
   verdict_fixed_version: 'the fix a source names, read again at every matching',
+  newly_concerned_at: 'when the matching last found a version concerned that was not, for the e-mails',
   catalog_state: 'memory of the catalog synchronization (what it last applied); the columns it fills carry the change',
   last_login_at: 'sign-in stamp',
   external_synced_at: 'directory synchronization stamp',
