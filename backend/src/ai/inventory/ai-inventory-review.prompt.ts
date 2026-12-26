@@ -14,7 +14,7 @@ export type Batch = { kind: 'software'; items: SoftwareQuestion[] } | { kind: 's
  * answer that does not say what it recognised is left to a person.
  */
 export const ASIDE_KINDS = {
-  driver: 'a driver of a device or a hardware utility shipped with it',
+  driver: 'a driver of a device',
   update: 'a patch, a hotfix or a service pack of another product',
   language_pack: 'a language pack, a help pack, fonts or dictionaries of another product',
   plugin: 'a plug-in, an add-in, an extension or a connector that only runs inside another product',
@@ -23,6 +23,14 @@ export const ASIDE_KINDS = {
   bundled_part: 'a technical part that another product installs with itself and that has no use alone',
 } as const;
 type AsideKind = keyof typeof ASIDE_KINDS;
+/** With a product of the same publisher among the candidates, the name may only be an edition of it: these kinds say what it is beyond doubt. */
+const CERTAIN_KINDS: readonly AsideKind[] = ['driver', 'update', 'language_pack', 'library'];
+
+/** What makes another software of a name: an agent is never the server it reports to, whatever the model says. */
+const ROLE = /\b(agent|client|console|viewer|connector|plug-?in|add-?in|driver|forwarder|probe)s?\b/gi;
+const rolesOf = (name: string) => [...new Set([...name.matchAll(ROLE)].map(([, role]) => role.toLowerCase().replace('-', '')))].sort().join();
+/** A domain that names an environment (`erp.dev.example.com`): the record of the same short name may be another machine. */
+const ENVIRONMENT = /^(dev|devel|development|test|tst|qa|qualif|recette|rec|uat|int|integration|preprod|ppd|pre|staging|stg|sandbox|sbx|lab|demo|old|bak|backup|dr|pra)\d*$/i;
 
 /** `person` and `aside` for the model; a candidate is `c1`, `c2`: never an identifier, which it could copy wrong. */
 const PERSON = 'person';
@@ -60,7 +68,7 @@ A wrong product is much worse than a question left to a person. Answer "${PERSON
 - two different products are equally possible. Several candidates that are the same product by the same maker are not a doubt: take the technology the company already follows, else the product of the catalog, else the published one;
 - the publisher contradicts the candidate and you do not know that the maker was bought or renamed;
 - you do not know the software. A name you do not know is a real product until proved otherwise: it is never "${ASIDE}";
-- the software is a real product that people install and use for itself, and no candidate is that product. A small tool, a browser, a database, an agent of security, of backup or of monitoring are real products: never "${ASIDE}".
+- the software is a real product that people install and use for itself, and no candidate is that product. A small tool, a browser, a database, a hardware administration tool, an agent of security, of backup or of monitoring are real products: never "${ASIDE}". A product whose name also says its version, its edition, its architecture or the system it was built for is still that product, never a part of it.
 
 When an application of the company has the name of the software too: choose the technology or the product when one of them is the software itself (a database, a server, a tool, a monitoring or a development platform), since it carries the versions and the vulnerabilities; choose the application for a business software (accounting, payroll, sales, a tool made for the company) that no other candidate is.
 
@@ -73,7 +81,7 @@ export const serverPrompt = (language: SeedLanguage): string => `You review the 
 ${DATA_RULE}
 
 The answer is one of:
-- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, one record only fits, and their systems do not contradict each other;
+- the \`id\` of a record ("c1", "c2"...) when the machine IS that server: the first label of its full name is exactly the name of the record, the rest of its full name names no environment (dev, test, qa), one record only fits, and their systems do not contradict each other;
 - "${PERSON}" in every other case.
 
 Giving a machine the record of another one merges two servers: it is much worse than a question left to a person. Answer "${PERSON}" when the names differ by a number, a letter, an environment (prod, test, old, new, bak) or a site; when two records fit; when the systems are of different families; when only a part of the name is alike.
@@ -123,8 +131,7 @@ export function payloadOf(batch: Batch): Record<string, unknown> {
 /**
  * The answers of the model, as `answerAsKad` takes them, which checks each one again. What does not fit
  * the question is no answer (`missing`): an item it does not have, a candidate that is not of its list,
- * two answers for one item. A component without its kind, or a product known under this very name and
- * publisher set aside, is a doubt: a person's, with what the model says of it.
+ * two answers for one item. What the rules above call a doubt goes to a person, with what the model says of it.
  */
 export function readAnswers(batch: Batch, raw: RawAnswers): { answers: KadAnswer[]; missing: string[] } {
   const answers: KadAnswer[] = [];
@@ -144,9 +151,15 @@ function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: Raw
   if (said === PERSON) return ASK_PERSON;
   if (said === ASIDE) {
     if (!item.choices.includes(SET_ASIDE)) return ASK_PERSON;
-    const known = 'versions' in item && item.candidates.some(({ exact_name, same_publisher }) => exact_name && same_publisher === true);
-    return !known && Object.keys(ASIDE_KINDS).includes((kind ?? '').trim() as AsideKind) ? SET_ASIDE : ASK_PERSON;
+    const known = 'versions' in item ? item.candidates.filter(({ same_publisher }) => same_publisher === true) : [];
+    const as = (kind ?? '').trim() as AsideKind;
+    const certain = known.length > 0 ? CERTAIN_KINDS.includes(as) && !known.some(({ exact_name }) => exact_name) : Object.keys(ASIDE_KINDS).includes(as);
+    return certain ? SET_ASIDE : ASK_PERSON;
   }
   const candidate = item.candidates[Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1];
-  return candidate && item.choices.includes(candidate.choice) ? candidate.choice : null;
+  if (!candidate || !item.choices.includes(candidate.choice)) return null;
+  const doubt = 'versions' in item
+    ? rolesOf(item.name) !== rolesOf(candidate.name)
+    : (item.fqdn ?? '').split('.').slice(1).some((label) => ENVIRONMENT.test(label));
+  return doubt ? ASK_PERSON : candidate.choice;
 }
