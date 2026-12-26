@@ -185,7 +185,7 @@ describe('GlpiIntegrationCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Remove the GLPI connection?')).toBeInTheDocument();
-    expect(screen.getByText('Its address and saved tokens are deleted, and tickets can no longer be imported. Tickets already imported stay.')).toBeInTheDocument();
+    expect(screen.getByText('Its address and saved tokens are deleted, tickets can no longer be imported and the inventory is no longer read. Imported tickets stay, and so do the records and versions already written.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByText('Remove the GLPI connection?')).not.toBeInTheDocument());
     expect(api.patch).not.toHaveBeenCalled();

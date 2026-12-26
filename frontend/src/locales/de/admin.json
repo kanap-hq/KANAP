@@ -28,7 +28,7 @@
       "retentionDuration": "Dauer (Tage)"
     },
     "glpi": {
-      "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
+      "description": "Verbinden Sie GLPI, damit {{agent}} die von Ihnen bestätigten Tickets als Aufgaben importieren kann und das Software-Inventar Ihrer Server gelesen wird.",
       "fields": {
         "appToken": "App-Token",
         "enabled": "GLPI-Ticketimport aktivieren",
@@ -3722,7 +3722,7 @@
     "secretAddressChanged": "Die Adresse hat sich geändert: Geben Sie den Wert erneut ein.",
     "removeConnection": {
       "title": "Verbindung {{name}} entfernen?",
-      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, und Tickets können nicht mehr importiert werden. Bereits importierte Tickets bleiben erhalten.",
+      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, Tickets können nicht mehr importiert werden, und das Inventar wird nicht mehr gelesen. Importierte Tickets bleiben erhalten, ebenso die bereits geschriebenen Datensätze und Versionen.",
       "prtg": "Die Adresse und der gespeicherte Schlüssel werden gelöscht. Monitoring-Agenten können PRTG nicht mehr auslesen.",
       "netbox": "Die Adresse und das gespeicherte Token werden gelöscht, und die automatische Synchronisierung endet. Bereits Synchronisiertes bleibt erhalten."
     },
