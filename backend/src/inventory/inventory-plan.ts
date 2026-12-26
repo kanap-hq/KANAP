@@ -106,8 +106,12 @@ export function planGroup(group: PlanGroup): GroupPlan {
   const followed = new Map<string, Branch>();
   for (const item of group.installations) {
     const { number, word } = versionRead(group.versions, item);
-    const found = branchOf(group.versions, number ?? word, item.software_name);
-    if (!found) { silent.push(item); continue; }
+    const own = ours.find(({ id }) => id === item.link_id);
+    // A word says nothing beside a number.
+    const heard = own ? !isNumbered(own) : !ours.some(isNumbered);
+    const found = branchOf(group.versions, number ?? (heard ? word : null), item.software_name);
+    // Nor does the release of a name in the place of the number its link has.
+    if (!found || (!number && own?.installed_version && !sameLabel(own.label, found.label))) { silent.push(item); continue; }
     const branch = branchNamed(found.label, found.id);
     branch.items.push(item);
     if (number && (!branch.number || older(number, branch.number))) branch.number = number;
@@ -122,14 +126,14 @@ export function planGroup(group: PlanGroup): GroupPlan {
   }
   const free = new Set(ours);
   const wanted = Array.from(branches.values()).map((branch) => {
-    const link = ours.find((item) => (item.label?.toLowerCase() ?? '') === (branch.label?.toLowerCase() ?? '')) ?? null;
+    const link = ours.find((item) => sameLabel(item.label, branch.label)) ?? null;
     if (link) free.delete(link);
     return { branch, link };
   });
   for (const { branch, link: same } of wanted) {
     // The link of an installation that changed branch follows it, and so does the one a file wrote for another version; a link nothing explains is left, and signalled.
     const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item))
-      ?? (group.removed ? null : ours.find((item) => free.has(item) && (item.source_ref !== group.source || branch.label === null))) ?? null;
+      ?? (group.removed ? null : ours.find((item) => free.has(item) && (branch.label === null || (item.source_ref !== group.source && (branch.number || !item.installed_version))))) ?? null;
     if (link) free.delete(link);
     // What the source does not say never erases what the record has: its version, nor its number while the version stays.
     const { label, id, number } = branch.label === null && link
@@ -159,6 +163,10 @@ export function versionRead(versions: readonly PlanVersion[], { version, package
 }
 export const isVersionName = (versions: ReadonlyArray<{ label: string }>, text: string): boolean => versions.some(({ label }) => label.trim().toLowerCase() === text.trim().toLowerCase());
 
+/** Whether a link has a number, in its version or beside it: a text without a digit never takes its place. */
+const isNumbered = (link: Pick<PlanLink, 'label' | 'installed_version'>): boolean => !!link.installed_version || /\d/.test(link.label ?? '');
+const sameLabel = (a: string | null, b: string | null): boolean => (a?.toLowerCase() ?? '') === (b?.toLowerCase() ?? '');
+
 /** Whether a link says something else than what the source writes. */
 export const rewrites = (source: string, versionId: string | null, number: string | null, link: PlanLink): boolean =>
   link.technology_version_id !== versionId || link.installed_version !== number || link.source_ref !== source;
@@ -166,7 +174,7 @@ export const rewrites = (source: string, versionId: string | null, number: strin
 /** Whether a link somebody else wrote says what the inventory reads: the same branch, and the same number when it has one. */
 function agrees(versions: readonly PlanVersion[], item: PlanInstallation, link: PlanLink): boolean {
   const { number, word } = versionRead(versions, item);
-  if (!number) return !word || isVersionName(link.label ? [{ label: link.label }] : [], word);
+  if (!number) return !word || isNumbered(link) || isVersionName(link.label ? [{ label: link.label }] : [], word);
   if (link.installed_version) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
   // A link without a number: a difference is said when the number is one of another version.
   return !!link.label && installedVersionFollows(number, true, { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });

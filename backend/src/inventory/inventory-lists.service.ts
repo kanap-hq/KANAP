@@ -555,15 +555,27 @@ export class InventoryListsService {
   /** Which texts say no version (`latest`): no digit, and no version of what the software is, or would be, has that name (`versionRead`). */
   private async unreadableVersions(rows: readonly SoftwareRow[], versionsOf: (id: string) => string[], { manager: mg, tenantId }: InventoryOpts): Promise<(id: string, version: string) => boolean> {
     const targets = rows.filter(({ id }) => versionsOf(id).some((version) => !/\d/.test(version))).flatMap((row) => { const target = leadOf(row); return target ? [{ id: row.id, target }] : []; });
-    const technologies = targets.flatMap(({ target }) => (target.kind === 'technology' ? [target.id] : []));
+    const technologies = targets.flatMap(({ id, target }) => (target.kind === 'technology' ? [{ id, technology: target.id }] : []));
     const keys = targets.flatMap(({ target }) => (target.kind === 'catalog' ? [target.key] : []));
     const labels: Array<{ technology_id: string; label: string }> = technologies.length === 0 ? [] : await mg.query(
-      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies],
+      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies.map(({ technology }) => technology)],
     );
     const products = keys.length > 0 ? await this.catalog.effectiveProducts(mg, Array.from(new Set(keys))) : new Map();
     const named = new Map(targets.map(({ id, target }) => [id, target.kind === 'technology' ? labels.filter(({ technology_id }) => technology_id === target.id)
       : target.kind === 'catalog' ? products.get(target.key)?.versions ?? [] : []]));
-    return (id, version) => !/\d/.test(version) && !isVersionName(named.get(id) ?? [], version);
+    // One that names a version counts for nothing on a server whose link has a number (`planGroup`).
+    const ignored: Array<{ key: string }> = technologies.length === 0 ? [] : await mg.query(
+      `SELECT DISTINCT i.software_id || '|' || i.version AS key
+         FROM unnest($2::uuid[], $3::uuid[]) AS w(software_id, technology_id)
+         JOIN inventory_installations i ON i.tenant_id = $1 AND i.software_id = w.software_id AND i.missing_since IS NULL AND i.version <> '' AND i.version !~ '[0-9]'
+         JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.state = 'linked'
+         JOIN asset_technologies at ON at.tenant_id = i.tenant_id AND at.asset_id = h.asset_id AND at.technology_id = w.technology_id AND (i.link_id IS NULL OR i.link_id = at.id)
+         LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
+        WHERE at.installed_version IS NOT NULL OR v.label ~ '[0-9]'`,
+      [tenantId, technologies.map(({ id }) => id), technologies.map(({ technology }) => technology)],
+    );
+    const beside = new Set(ignored.map(({ key }) => key));
+    return (id, version) => !/\d/.test(version) && (beside.has(`${id}|${version}`) || !isVersionName(named.get(id) ?? [], version));
   }
 
   private async showServers(rows: readonly ServerRow[], opts: InventoryOpts, updates: ReadonlyMap<string, ServerUpdate> | null = null) {

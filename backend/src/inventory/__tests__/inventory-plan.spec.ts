@@ -88,6 +88,19 @@ assert.deepEqual([branchOf(words, 'xp', 'Windows'), branchOf(words, 'Vista', 'Wi
 assert.deepEqual(plan([seen('i', 'Vista')], [], words).writes.map((write) => [write.label, write.installed_version]), [['Vista', null]]);
 assert.deepEqual(plan([seen('i', 'Vista')], [link('l', 'XP', null, 'manual', null)], words).held[0].differs, true);
 
+// Whatever the technology names its versions, a word never takes the place of a number, nor empties one.
+const stored = [version('13.2'), version('latest')];
+const numberedLink = link('l', '13.2', '13.2.1');
+const written = (item: PlanInstallation, links: PlanLink[] = [numberedLink], more: Partial<PlanGroup> = {}) => plan([item], links, stored, more).writes.map((write) => [write.link_id, write.label, write.installed_version]);
+for (const more of [{ link_id: 'l', applied_version: '13.2.1' }, {}]) assert.deepEqual(written(seen('i', 'latest', more)), [['l', '13.2', '13.2.1']]);
+assert.deepEqual(written(seen('i', 'latest', { link_id: 'l', applied_version: '13.2.1' }), [link('l', '13.2', null)]), [['l', '13.2', null]], 'a version without its exact number is one too');
+assert.deepEqual(written(seen('i', 'latest'), undefined, { source: 'glpi' }), [['l', '13.2', '13.2.1']], 'nor the one a file wrote, for a connection');
+assert.deepEqual(plan([seen('i', 'latest')], [link('l', '13.2', '13.2.1', 'manual', null)], stored).held, [{ installation_id: 'i', link_id: 'l', differs: false }]);
+assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: 'latest' })], [numberedLink], stored).unchanged, 1);
+assert.deepEqual([written(seen('i', 'latest'), []), written(seen('i', '13.2.4', { link_id: 'l', applied_version: 'latest' }), [link('l', 'latest', null)])], [[[null, 'latest', null]], [['l', '13.2', '13.2.4']]], 'a new link takes the name, and a number takes its place');
+// The release its name gives is no reason to empty a number either.
+assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: '10.1.4', software_name: 'Reader 11' })], [link('l', '10.1', '10.1.4')], [version('10.1'), version('11')]).writes.map((write) => [write.link_id, write.label, write.installed_version]), [['l', '10.1', '10.1.4']]);
+
 // ---- Operating systems -------------------------------------------------------------------------------
 const os = (name: string, number: string | null = null, build: string | null = null) => { const found = operatingSystemOf({ name, version: number, build }); return found && [found.label, found.installed_version]; };
 assert.deepEqual(os('Microsoft Windows 11 Professionnel', '25H2', '26200.9711'), ['Windows 11', '10.0.26200.9711']);

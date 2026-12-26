@@ -21,7 +21,7 @@ import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp } from '../netbox/netbox-mapper';
 import { glpiReadSql, netboxReadSql, personAppliedGlpi, systemsHeldByGlpi } from './glpi/glpi-hold';
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField } from './server-fields';
-import { readSystem, sameSystem, type SystemRead } from './operating-system-reading';
+import { besideRecord, readSystem, sameSystem, type SystemRead } from './operating-system-reading';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
 import { targetKey } from './software-recognition';
 
@@ -443,19 +443,20 @@ export class InventoryApplyService {
     const written = new Set(once.map(({ id }) => id));
     const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
     const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
-    return read.map(({ host, ...system }) => {
+    return read.map(({ host, ...said }) => {
       const key = hostKey(host);
       const current = byAsset.get(key) ?? null;
+      const system = besideRecord(said, current);
       const same = !!current && sameSystem(this.operatingSystems, system, current);
       // The record keeps the name it has for the same system, and a number the source does not give.
       const label = same ? current.label : system.label;
       const given = same && !system.versioned && label !== system.label ? null : system.installed_version;
       const installed_version = given ?? (same ? current.installed_version : null);
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
-      const said = !current ? (written.has(key) ? 'removed' : 'write')
+      const outcome = !current ? (written.has(key) ? 'removed' : 'write')
         : !speaks(host, current) ? (same ? 'unchanged' : 'differs')
           : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
-      const state = said === 'write' && decided && !system.known ? 'waits' : said;
+      const state = outcome === 'write' && decided && !system.known ? 'waits' : outcome;
       if (state === 'write') byAsset.set(key, { asset_id: key, label, technology: system.technology, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
       return { host, label, installed_version, current, state };
     });
