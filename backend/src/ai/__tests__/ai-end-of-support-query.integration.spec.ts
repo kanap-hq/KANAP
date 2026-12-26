@@ -386,6 +386,10 @@ async function testSupportDeadlinesMatchTheRoute(harness: Harness, runner: Query
   assert.ok(ai.items.every((item: any) => /^(?:APP|AST|TEC)-\d+$/.test(String(item.ref))), 'every subject carries its reference');
   assert.doesNotMatch(JSON.stringify(ai.items.map(({ id: _id, ...rest }: any) => rest)), UUID_IN_TEXT);
   assert.ok(ai.items.every((item: any) => /^\d{4}-\d{2}-\d{2}$/.test(item.metadata.date)), 'dates as YYYY-MM-DD');
+  // Found by the name a person gives it: the technology and its version together.
+  const versioned = ai.items.find((item: any) => item.metadata.version);
+  const named = await harness.executor.execute(context, { entity_type: 'support_deadlines', q: `${versioned.metadata.subject_name} ${versioned.metadata.version}`, filters: { horizon_months: ['12'] } });
+  assert.ok(named.items.length > 0 && named.items.some((item: any) => item.id === versioned.id));
 
   const onlyApplications = await harness.executor.execute(context, {
     entity_type: 'support_deadlines', filters: { horizon_months: ['12'], subject_type: ['application'] }, limit: 100,

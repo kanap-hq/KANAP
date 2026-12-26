@@ -175,7 +175,8 @@ function matchesSearch(row: SupportRow, q: string | undefined): boolean {
   if (!needle) return true;
   const values = isGap(row)
     ? [row.subject_name, row.subject_reference, row.related_reference, row.related_name, row.version]
-    : [row.item_name, row.item_reference, row.version];
+    // "PostgreSQL 13", as the deadline is named.
+    : [`${row.item_name} ${row.version ?? ''}`, row.item_reference];
   return values.some((value) => value != null && String(value).toLowerCase().includes(needle));
 }
 
