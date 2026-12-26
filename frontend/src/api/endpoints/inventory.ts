@@ -105,6 +105,8 @@ export type InventoryServer = {
   software: number;
   pending: number;
   missing_since: string | null;
+  /** What Apply changes on its record, beside its software. Asked for with `updates`. */
+  updates?: { operating_system?: { from: string | null; to: string } } | null;
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
@@ -120,6 +122,8 @@ export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
+  /** Servers of `applied` whose record Apply changes, beside their software. */
+  servers_to_update?: number;
   /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
   waiting_for_server: number;
   decided_by_kad: { software: number; servers: number };
@@ -133,6 +137,8 @@ export type InventoryListParams = {
   state?: InventoryServerState;
   /** Those `waiting_for_server` counts. */
   waiting?: boolean;
+  /** Those `servers_to_update` counts. */
+  updates?: boolean;
   source?: string;
   decided_by?: InventoryDecidedBy;
   reason?: string;

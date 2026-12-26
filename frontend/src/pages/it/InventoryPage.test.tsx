@@ -525,6 +525,24 @@ describe('Inventory import', () => {
     });
   });
 
+  it('counts and shows the servers that keep their record and change of operating system', async () => {
+    server = new FakeInventory([], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { operating_system: { from: 'Windows Server 2022 (10.0.20348.4405)', to: 'Windows Server 2022 (10.0.20348.5000)' } },
+    })]);
+    show('/it/inventory?list=ready');
+    expect(await screen.findByText('Servers to update (1)')).toBeInTheDocument();
+    expect(await rowOf('SRV-DB-01')).toHaveTextContent('Windows Server 2022 (10.0.20348.4405) becomes Windows Server 2022 (10.0.20348.5000)');
+    expect(await tab(/^Ready \(1\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (1)' }));
+    const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
+    expect(await plan.findByText(/operating system/)).toBeInTheDocument();
+    fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Import report' })).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Apply (0)' })).toBeDisabled();
+    expect(screen.queryByText(/Servers to update/)).not.toBeInTheDocument();
+  });
+
   it('lists apart what waits for a decision on its servers, out of the count of Apply', async () => {
     server = new FakeInventory([
       aSoftware('r1', 'Apache', { state: 'ready', target: { kind: 'catalog', key: 'apache', name: 'Apache HTTP Server', editor: null } }),
