@@ -44,7 +44,10 @@ async function testWholePath(world: World) {
   assert.deepEqual(await names(world, 'ready'), ['Mozilla Thunderbird']);
   assert.deepEqual(await names(world, 'applied'), ['apache2', 'mariadb-server', 'php8.3']);
   const waits = await softwareNamed(world, 'apache2');
-  assert.deepEqual([waits.pending, waits.written, waits.servers, waits.reason], [2, 0, 2, 'rule']);
+  assert.deepEqual([waits.pending, waits.written, waits.servers, waits.servers_to_decide, waits.reason], [2, 0, 2, 2, 'rule']);
+  const waiting = await controller.software({ waiting: 'true', sort: 'name' }, world.ctx);
+  assert.deepEqual([waiting.total, waiting.items.map(({ name }) => name)], [3, ['apache2', 'mariadb-server', 'php8.3']]);
+  assert.equal((await controller.software({ waiting: 'true', state: 'ready' }, world.ctx)).total, 0);
   assert.deepEqual(await names(world, 'to_decide'), ['7-Zip', 'Contoso Billing', 'semaphore']);
   assert.deepEqual(await names(world, 'set_aside'), ['adduser', 'libssl3t64', 'Photos', 'Security Update for Windows (KB5000001)']);
   const zip = await softwareNamed(world, '7-Zip');
@@ -55,6 +58,7 @@ async function testWholePath(world: World) {
   const known = await serverNamed(world, 'NANTES-DESK');
   assert.deepEqual([known.state, known.reason, known.asset.id], ['ready', 'name', desk]);
   assert.deepEqual((await controller.summary(world.ctx)).software, { to_decide: 3, ready: 1, set_aside: 4, applied: 3 });
+  assert.equal((await controller.summary(world.ctx)).waiting_for_server, 3);
 
   // First application: the only server that has a record. The others wait, and are counted.
   const first = await controller.preview({}, world.ctx);
@@ -86,6 +90,7 @@ async function testWholePath(world: World) {
   ]);
   assert.deepEqual([(await names(world, 'ready')).length, (await names(world, 'to_decide')).length], [0, 0]);
   assert.equal((await names(world, 'applied')).length, 6);
+  assert.equal((await controller.summary(world.ctx)).waiting_for_server, 0);
   const detail = await controller.softwareDetail(zip.id, {}, world.ctx);
   assert.deepEqual([detail.state, detail.installations.total, detail.installations.items[0].applied, detail.history[0].by], ['applied', 1, true, 'Ada Martin']);
   const reports = await controller.reports({ kind: 'apply' }, world.ctx);
@@ -513,6 +518,7 @@ async function testApplications(world: World) {
   // No deployment for the test server: a person's to say. `applications.version` is not this server's.
   const left = (await controller.differences({}, world.ctx)).items;
   assert.deepEqual(left.map((item) => [item.kind, item.server.name, (item.application as any).name]), [['no_deployment', 'auray-test', 'Orion ERP']]);
+  assert.equal((await world.h.controller.summary(world.ctx)).waiting_for_server, 0, 'a deployment is wanted there, no decision on a server');
   assert.equal(JSON.stringify(await controller.differences({}, outsider)).includes('Orion ERP'), false);
   assert.equal(JSON.stringify(await controller.report(report.id!, outsider)).includes('Orion ERP'), false);
   // A new version of the application on the server writes nothing.
