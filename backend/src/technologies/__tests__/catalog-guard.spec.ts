@@ -2,6 +2,9 @@ import * as assert from 'node:assert/strict';
 import { DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { CPE_PRODUCT_RE } from '../technology-rows';
 import { TechnologyCatalogService } from '../catalog/technology-catalog.service';
+import { matchingNames } from '../../vulnerabilities/cve-affected-rules';
+import { isBareProductName, publisherOf, sameProduct } from '../../vulnerabilities/cve-product-name';
+import { cveNameKey, type ParsedAffected } from '../../vulnerabilities/cve-record';
 import { cpeProduct } from '../../vulnerabilities/vulnerability-rules';
 
 // Guards of the shipped catalog: unique keys, families the tenants can list, and the fields that
@@ -136,6 +139,42 @@ function testHandTypedProducts() {
   }
 }
 
+/**
+ * VMware and Fortinet published exploited CVE under the vendor `n/a`, some with the only bound that
+ * keeps a version (CVE-2024-38812, vCenter Server below 8.0 U3b). A name without a vendor stands
+ * alone: it says the entry's product, its own name or that of a named publisher, never a generic
+ * word, and one entry only carries it. The comparison is exact on both sides, so another vendor's
+ * product of the same name stays out.
+ */
+function testNamesWithoutPublisher() {
+  const block = (vendor: string, product: string) => ({ vendor_key: cveNameKey(vendor), product_key: cveNameKey(product) }) as ParsedAffected;
+  const namesOf = (key: string) => (shipped.find((item) => item.key === key)!.cve_names ?? []).map((name) => ({ ...name }));
+  for (const [key, product] of [['vsphere', 'VMware vCenter Server'], ['vsphere', 'VMware ESXi'], ['fortios', 'Fortinet FortiOS']]) {
+    assert.equal(matchingNames(namesOf(key), block('n/a', product)).length, 1, `${key} reads n/a ${product}`);
+    assert.equal(matchingNames(namesOf(key), block('Another vendor', product)).length, 0, `${key} leaves another vendor's ${product}`);
+    assert.equal(matchingNames(namesOf(key), block('n/a', `${product} Tools`)).length, 0, `${key} leaves another product`);
+  }
+
+  const carriers = new Map<string, string>();
+  for (const product of shipped) {
+    const own = [
+      { vendor: product.editor, product: product.name },
+      ...(product.cve_names ?? []).filter((name) => publisherOf(name.vendor)),
+    ];
+    for (const name of product.cve_names ?? []) {
+      if (publisherOf(name.vendor)) continue;
+      const label = `${product.key}: ${name.product}`;
+      assert.equal(isBareProductName(name.product), false, `${label} is a generic word`);
+      // Failing the full name, it starts with a word of the entry's name (`ovirt-engine`) or of its publisher (`Mulesoft`).
+      const words = cveNameKey(`${product.name} ${product.editor}`).split(' ');
+      assert.ok(own.some((other) => sameProduct(other, name)) || words.includes(cveNameKey(name.product).split(' ')[0]), `${label} is not a name of the entry`);
+      const key = cveNameKey(name.product);
+      assert.equal(carriers.get(key) ?? product.key, product.key, `${label} is on two entries`);
+      carriers.set(key, product.key);
+    }
+  }
+}
+
 function main() {
   testUniqueKeys();
   testFamilies();
@@ -144,6 +183,7 @@ function main() {
   testNumberingOfTheCve();
   testEscapedSlashIdentifier();
   testHandTypedProducts();
+  testNamesWithoutPublisher();
   console.log('catalog-guard.spec: ok');
 }
 
