@@ -20,7 +20,7 @@ import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
-import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest } from './vulnerability-reach-counts';
+import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type RowKey } from './vulnerability-reach-counts';
 import { publishedCounts } from './vulnerability-published';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { systemAlertsOf } from './vulnerability-settings.service';
@@ -407,6 +407,30 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Record<
       || compareVersionLabels(a.version_label, b.version_label));
   }
   return list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+
+/** A row that counts, as the updates to make read it. */
+export type RowToUpdate = RowKey & {
+  cve_id: string;
+  severe: boolean;
+  exploited: boolean;
+  cleared_versions: string[];
+  counted_versions: string[] | null;
+  /** When the NVD and CVE.org were last read on this CVE, as one text. */
+  edition: string;
+};
+
+/** What one update changes: the links of one technology, one version and one exact number. */
+export const updateLinkKey = (link: LinkKey) => JSON.stringify([link.technology_id, link.technology_version_id, link.installed_version]);
+
+/** The grid's filter model, empty when it cannot be read. */
+function gridModelOf(raw: unknown): Record<string, any> {
+  try {
+    const model = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return model && typeof model === 'object' ? model : {};
+  } catch {
+    return {};
+  }
 }
 
 const rowKey = (technologyId: string, versionId: string | null) => `${technologyId}|${versionId ?? ''}`;
@@ -1018,7 +1042,53 @@ export class VulnerabilitiesService {
     return new Map(rows.map((r) => [r.cve_id, r]));
   }
 
-  private async visibleApplicationIds(mg: EntityManager, tenantId: string, ids: string[], scope?: ParticipationAccessScope): Promise<Set<string>> {
+  /**
+   * The rows that count (`countingRowSql`) under the filters of the page, for the updates to make
+   * (`vulnerability-updates.service.ts`): each version and CVE, with what sorts it and the links it
+   * concerns. The state and the alerts are no choice there: what is handled asks for no update.
+   * `subjects`: under a filter on assets or applications, the links of those (`updateLinkKey`), one set
+   * per filter, since a row may concern one number of its version and not the other.
+   * `only`: the rows of one version.
+   */
+  async rowsToUpdate(
+    filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, only?: RowKey,
+  ): Promise<{ rows: RowToUpdate[]; subjects: Array<Set<string>> }> {
+    const { manager: mg, tenantId } = opts;
+    const { state: _state, ...grid } = gridModelOf(filters.filters);
+    const params: unknown[] = [tenantId];
+    let where = await this.filterSql(mg, tenantId, { ...filters, state: undefined, alerts: 'included', filters: grid }, params, applications);
+    if (only) {
+      params.push(only.technology_id, only.technology_version_id);
+      where += ` AND tv.technology_id = $${params.length - 1}::uuid AND tv.technology_version_id IS NOT DISTINCT FROM $${params.length}::uuid`;
+    }
+    const rows: RowToUpdate[] = await mg.query(
+      `SELECT tv.technology_id, tv.technology_version_id, tv.cve_id, COALESCE(${severeSql()}, false) AS severe, ${EXPLOITED_SQL} AS exploited,
+              tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
+              concat(extract(epoch FROM c.fetched_at), '|', extract(epoch FROM r.fetched_at)) AS edition
+         ${this.rowsFrom}
+        WHERE tv.tenant_id = $1 AND ${countingRowSql()} ${where}
+        ORDER BY tv.cve_id`,
+      params,
+    );
+    const subjects: Array<Set<string>> = [];
+    for (const kind of ['asset', 'application'] as const) {
+      const ticked = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? grid[kind].values.map(String) : [];
+      for (const refs of [commaList(filters[kind]), ticked]) {
+        if (refs.length === 0) continue;
+        const { ids } = await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications);
+        const links: LinkKey[] = await mg.query(
+          `SELECT DISTINCT l.technology_id, l.technology_version_id, l.installed_version
+             FROM (${(kind === 'asset' ? assetCountLinksSql : applicationLinksSql)({ tenant: '$1', ids: '$2' })}) l`,
+          [tenantId, ids],
+        );
+        subjects.push(new Set(links.map(updateLinkKey)));
+      }
+    }
+    return { rows, subjects };
+  }
+
+  /** Those of these applications the user reads. */
+  async visibleApplicationIds(mg: EntityManager, tenantId: string, ids: string[], scope?: ParticipationAccessScope): Promise<Set<string>> {
     const wanted = Array.from(new Set(ids));
     if (wanted.length === 0) return new Set();
     const params: unknown[] = [tenantId, wanted];
