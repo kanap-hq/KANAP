@@ -66,7 +66,11 @@ export type Difference = {
   in_netbox?: boolean;
 };
 
+/** What Apply would change on the record of a machine: what it has, and what it gets. */
+export type ServerUpdate = { operating_system?: { from: string | null; to: string } };
+
 const ITEMS = 100;
+const numbered = (label: string, number: string | null): string => (number ? `${label} (${number})` : label);
 const hostKey = (host: HostRow) => host.asset_id ?? `host:${(host.same_as ?? host).id}`;
 const fresh = (host: HostRow) => host.state !== 'linked';
 /** What a link was written for (`applied_to`): the record, and the technology or the application. */
@@ -208,21 +212,20 @@ export class InventoryApplyService {
 
   // ==================== WHAT IS READY ====================
 
+  /** What Apply would change on the records the machines already have, beside their software, by machine: the lists count and show it. */
+  async updates({ manager: mg, tenantId }: InventoryOpts, { source }: { source?: InventorySource | null } = {}): Promise<Map<string, ServerUpdate>> {
+    const hosts = (await this.hosts(mg, tenantId, { source: source ?? undefined })).filter(({ asset_id }) => asset_id).sort(connectionsFirst);
+    if (hosts.length === 0) return new Map();
+    const systems = await this.systems(mg, tenantId, hosts);
+    return new Map(systems.filter(({ host, state }) => state === 'write' && !fresh(host)).map(({ host, shown, installed_version, current }) => [host.id, {
+      operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(shown, installed_version) },
+    }]));
+  }
+
   /** Everything an application reads, in a fixed number of queries, with what it would do. */
   private async state(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, unmarked: ReadonlySet<string> = new Set()): Promise<State> {
     const { manager: mg, tenantId } = opts;
-    const hosts = await withoutNestedLoops<HostRow[]>(mg,
-      `SELECT h.id, h.source, COALESCE(h.external_name, h.external_id) AS name, h.state, h.observed, h.proposal, a.id AS asset_id, a.name AS asset_name,
-              a.asset_reference, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, a.is_cluster, h.candidate_asset_ids, h.system_asset_id
-         FROM asset_external_links h
-         LEFT JOIN assets a ON a.tenant_id = h.tenant_id
-              AND a.id = CASE WHEN h.state = 'linked' THEN h.asset_id WHEN h.proposal->>'action' = 'link' THEN (h.proposal->>'asset_id')::uuid END
-        WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND ($2::uuid[] IS NULL OR h.id = ANY($2::uuid[])) AND ($3::text IS NULL OR h.source = $3) AND (NOT $4 OR h.state = 'linked')
-          AND ((h.state = 'linked' AND a.id IS NOT NULL)
-            OR (h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR (h.proposal->>'action' = 'link' AND a.id IS NOT NULL))))
-        ORDER BY lower(h.external_name), h.id`,
-      [tenantId, scope.server_ids ?? null, scope.source ?? null, !!scope.decided],
-    );
+    const hosts = await this.hosts(mg, tenantId, scope);
     const byId = new Map(hosts.map((host) => [host.id, host]));
     const rows = await withoutNestedLoops<InstallationRow[]>(mg,
       `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, s.name AS software_name, s.package_format, s.target
@@ -296,6 +299,22 @@ export class InventoryApplyService {
     const systems = await this.systems(mg, tenantId, wanted ? [] : acting.filter(({ id }) => !unmarked.has(id)).sort(connectionsFirst));
     const assignments = await this.planAssignments(mg, tenantId, kept.filter(({ target }) => target.kind === 'application'), rights, removed);
     return { hosts: acting, fields, doubts, groups, systems, assignments, names, completed };
+  }
+
+  /** The machines that have their record, or get one on Apply. */
+  private hosts(mg: EntityManager, tenantId: string, { server_ids, source, decided }: ApplyScope): Promise<HostRow[]> {
+    return withoutNestedLoops<HostRow[]>(mg,
+      `SELECT h.id, h.source, COALESCE(h.external_name, h.external_id) AS name, h.state, h.observed, h.proposal, a.id AS asset_id, a.name AS asset_name,
+              a.asset_reference, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, a.is_cluster, h.candidate_asset_ids, h.system_asset_id
+         FROM asset_external_links h
+         LEFT JOIN assets a ON a.tenant_id = h.tenant_id
+              AND a.id = CASE WHEN h.state = 'linked' THEN h.asset_id WHEN h.proposal->>'action' = 'link' THEN (h.proposal->>'asset_id')::uuid END
+        WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND ($2::uuid[] IS NULL OR h.id = ANY($2::uuid[])) AND ($3::text IS NULL OR h.source = $3) AND (NOT $4 OR h.state = 'linked')
+          AND ((h.state = 'linked' AND a.id IS NOT NULL)
+            OR (h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR (h.proposal->>'action' = 'link' AND a.id IS NOT NULL))))
+        ORDER BY lower(h.external_name), h.id`,
+      [tenantId, server_ids ?? null, source ?? null, !!decided],
+    );
   }
 
   /** The new records a person asked for that exist by now, or that another source of this application creates too (`placeNewServers`). */
@@ -708,8 +727,8 @@ export class InventoryApplyService {
       });
       if (target) resolved.set(system.label, target);
     }
-    // The record had one when the inventory was applied: a person who takes it off does not see it come back. Netbox takes off its own.
-    const known = state.systems.filter(({ host, state: status, current }) => host.system_asset_id !== host.asset_id && (status === 'write' || (!!current && (current.source !== INVENTORY_LINK_SOURCE || !!current.source_ref))));
+    // The record had one when the inventory was applied: a person who takes it off does not see it come back, whichever machine of the record goes elsewhere. Netbox takes off its own.
+    const known = state.systems.filter(({ host, state: status, current }) => host.system_asset_id !== host.asset_id && (status === 'write' || status === 'removed' || (!!current && (current.source !== INVENTORY_LINK_SOURCE || !!current.source_ref))));
     if (known.length > 0) await mg.query(`UPDATE asset_external_links SET system_asset_id = asset_id WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, known.map(({ host }) => host.id)]);
   }
 
@@ -785,7 +804,7 @@ export class InventoryApplyService {
     for (const { host, shown, installed_version, current, state: status } of state.systems) {
       if (status === 'removed') found.push({ ...base(host), kind: 'operating_system_removed', read: { version: shown } });
       if (status !== 'differs') continue;
-      found.push({ ...base(host), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: installed_version ? `${shown} (${installed_version})` : shown } });
+      found.push({ ...base(host), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(shown, installed_version) } });
     }
     for (const { host, differs } of state.fields) {
       for (const { field, recorded, read } of differs) found.push({ ...base(host), kind: `${field}_differs`, recorded: { version: recorded, installed_version: null, source: '' }, read: { version: read } });

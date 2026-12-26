@@ -132,6 +132,7 @@ export function serverRow(row: InventoryServer, key: string, words: RowWords, se
           </div>
         )}
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
+        {row.updates?.operating_system && <div>{t(`${K}proposal.${row.updates.operating_system.from ? 'systemChange' : 'systemNew'}`, row.updates.operating_system)}</div>}
       </>
     ),
     reason: (

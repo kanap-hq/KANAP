@@ -16,7 +16,7 @@ import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
-import type { Difference } from './inventory-apply.service';
+import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
@@ -124,12 +124,14 @@ export class InventoryListsService {
     private readonly cveNames: CveNamesService,
     private readonly itOps: ItOpsSettingsService,
     private readonly operatingSystems: OperatingSystemService,
+    private readonly applying: InventoryApplyService,
   ) {}
 
   // ==================== LISTS ====================
 
   /** `source`: the counts of one inventory alone. */
-  async summary({ manager: mg, tenantId }: InventoryOpts, sourceRaw?: unknown) {
+  async summary(opts: InventoryOpts, sourceRaw?: unknown) {
+    const { manager: mg, tenantId } = opts;
     const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
     type Count = { state: string; reason: string; count: number };
     const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
@@ -151,7 +153,7 @@ export class InventoryListsService {
     const counts = <T extends string>(rows: readonly Count[], states: readonly T[]) =>
       Object.fromEntries(states.map((state) => [state, rows.reduce((sum, row) => sum + (row.state === state ? row.count : 0), 0)])) as Record<T, number>;
     const asideFor = (rows: readonly Count[]): Record<string, number> => Object.fromEntries(rows.filter((row) => row.state === 'set_aside').map(({ reason, count }) => [reason, count]));
-    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad };
+    return { sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), servers_to_update: (await this.applying.updates(opts, { source })).size, waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0), set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad };
   }
 
   async listSoftware(query: Record<string, unknown>, opts: InventoryOpts, rights: ApplicationRights): Promise<Page<Awaited<ReturnType<InventoryListsService['showSoftware']>>[number]>> {
@@ -200,22 +202,23 @@ export class InventoryListsService {
   }
 
   async listServers(query: Record<string, unknown>, opts: InventoryOpts) {
-    const state = oneOf(query.state, [...INVENTORY_STATES, 'missing'] as const, 'state') ?? 'to_decide';
+    const updates = oneOf(query.updates == null ? null : String(query.updates), ['true', 'false'], 'updates') === 'true' ? await this.applying.updates(opts, { source: oneOf(query.source, INVENTORY_SOURCES, 'source') }) : null;
+    const state = oneOf(query.state, [...INVENTORY_STATES, 'missing'] as const, 'state') ?? (updates ? 'applied' : 'to_decide');
     const sort = oneOf(query.sort, ['name', 'software'], 'sort') ?? 'name';
     const direction = oneOf(query.direction, ['asc', 'desc'], 'direction') ?? (sort === 'name' ? 'asc' : 'desc');
     const { page, limit } = pageOf(query);
     const q = boundedText(query.q, 100);
     const rows: ServerRow[] = await opts.manager.query(
       `${this.serversSql()} AND ($3::text IS NULL OR ${SERVER_STATE} = $3) AND ($4::text IS NULL OR h.external_name ILIKE $4 OR h.observed->>'fqdn' ILIKE $4) AND ($5::text IS NULL OR h.proposal->>'by' = $5)
-          AND ($6::text IS NULL OR ${SERVER_REASON} = $6)
+          AND ($6::text IS NULL OR ${SERVER_REASON} = $6) AND ($7::uuid[] IS NULL OR h.id = ANY($7::uuid[]))
         ORDER BY lower(h.external_name) ${sort === 'name' && direction === 'desc' ? 'DESC' : 'ASC'}, h.id`,
-      [opts.tenantId, oneOf(query.source, INVENTORY_SOURCES, 'source'), state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason')],
+      [opts.tenantId, oneOf(query.source, INVENTORY_SOURCES, 'source'), state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys())],
     );
     if (sort === 'software') {
       const installed = await this.installedOn(rows, opts);
       rows.sort((a, b) => (installed(a.id).software - installed(b.id).software) * (direction === 'desc' ? -1 : 1));
     }
-    return { items: await this.showServers(rows.slice((page - 1) * limit, page * limit), opts), total: rows.length, page, limit };
+    return { items: await this.showServers(rows.slice((page - 1) * limit, page * limit), opts, updates), total: rows.length, page, limit };
   }
 
   async serverDetail(id: string, opts: InventoryOpts, rights: ApplicationRights) {
@@ -548,7 +551,7 @@ export class InventoryListsService {
     });
   }
 
-  private async showServers(rows: readonly ServerRow[], opts: InventoryOpts) {
+  private async showServers(rows: readonly ServerRow[], opts: InventoryOpts, updates: ReadonlyMap<string, ServerUpdate> | null = null) {
     const candidates = await this.recordFacts(rows, opts);
     const installed = await this.installedOn(rows, opts);
     const netbox = await this.knownToNetbox(rows, opts);
@@ -559,6 +562,7 @@ export class InventoryListsService {
       proposal: row.state === 'ready' ? { action: row.proposal.action, ...(row.proposal.asset ? { asset: row.proposal.asset } : {}) } : null,
       candidates: candidates.get(row.id)!, software: installed(row.id).software, pending: installed(row.id).pending, missing_since: row.proposal.missing_since ?? null,
       netbox: netbox(row),
+      ...(updates ? { updates: updates.get(row.id) ?? null } : {}),
     }));
   }
 
