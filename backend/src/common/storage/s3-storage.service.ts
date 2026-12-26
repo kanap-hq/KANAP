@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Readable } from 'stream';
 import { StorageService, PutObjectParams, GetObjectResult } from './storage.service';
+import { assertStorageKey } from './storage-key';
 import {
   S3Client,
   PutObjectCommand,
@@ -94,6 +95,7 @@ export class S3StorageService extends StorageService {
 
   async putObject(params: PutObjectParams): Promise<void> {
     if (!this.bucket) throw new Error('S3_BUCKET is not configured');
+    assertStorageKey(params.key, 'write');
     const metadata: Record<string, string> = {};
     for (const [key, value] of Object.entries(params.metadata ?? {})) {
       if (!value) continue;
@@ -146,6 +148,7 @@ export class S3StorageService extends StorageService {
 
   async getObjectStream(key: string): Promise<GetObjectResult> {
     if (!this.bucket) throw new Error('S3_BUCKET is not configured');
+    assertStorageKey(key, 'existing');
     try {
       const result = await this.client.send(new GetObjectCommand({
         Bucket: this.bucket,
@@ -164,6 +167,7 @@ export class S3StorageService extends StorageService {
 
   async headObject(key: string): Promise<{ contentType?: string | null; contentLength?: number | null; metadata?: Record<string, string> } | null> {
     if (!this.bucket) throw new Error('S3_BUCKET is not configured');
+    assertStorageKey(key, 'existing');
     try {
       const result = await this.client.send(new HeadObjectCommand({
         Bucket: this.bucket,
@@ -187,6 +191,7 @@ export class S3StorageService extends StorageService {
 
   async deleteObject(key: string): Promise<void> {
     if (!this.bucket) throw new Error('S3_BUCKET is not configured');
+    assertStorageKey(key, 'existing');
     try {
       await this.client.send(new DeleteObjectCommand({
         Bucket: this.bucket,

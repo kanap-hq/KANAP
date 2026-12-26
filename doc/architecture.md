@@ -178,6 +178,7 @@ An alert fires when the value is above its threshold. The latency thresholds are
 - All attachments are stored in S3-compatible object storage (Hetzner in the cloud) through the abstract `StorageService`, implemented by `S3StorageService` (AWS SDK v3, `backend/src/common/storage/`).
 - Cloud buckets per environment: `cio-dev`, `cio-qa`, `cio-prod`; location `nbg1`, endpoint `https://nbg1.your-objectstorage.com`.
 - Object keys are tenant-scoped and recorded in `storage_path` columns; the API streams downloads from S3.
+- A new attachment's key ends with a generated id and the validated extension. The uploaded file's own name is in `original_filename`, which the lists and the downloads show. Attachments stored before 26.12.5 keep their key, which may hold that name.
 - Tenant branding logos live under `files/<tenant-id>/branding/logo<ext>` and are served through `GET /public/branding/logo` so login and app-shell rendering work without a JWT.
 - Transport is TLS. Explicit per-request SSE headers are used where supported; otherwise uploads rely on bucket-default encryption.
 - Env: `FILES_STORAGE=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
