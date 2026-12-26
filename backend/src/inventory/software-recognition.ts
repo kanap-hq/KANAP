@@ -40,11 +40,29 @@ export class NameIndex {
     for (let length = read.words.length - 1; length > 0; length -= 1) {
       const start = read.words.slice(0, length);
       if (isBareProductName(start.join(' '))) continue;
-      const found = this.sharing({ brand: read.brand, words: start });
+      const part = { brand: read.brand, words: start };
+      const found = this.sharing(part).filter((name) => related(part, name, false));
       if (found.length > 0) return found;
     }
     return [];
   }
+}
+
+/** One word that never says which product it is: `server`, `agent` (`isBareProductName`), a platform, or a short one of those. A short name such as `Git` does. */
+const NO_PRODUCT = new Set(['windows', 'linux', 'unix', 'mac', 'macos', 'android', 'ios', 'sensor', 'api', 'app', 'cms', 'crm', 'erp', 'hub', 'sdk', 'web']);
+const isGeneric = (key: string): boolean => !key.includes(' ') && (NO_PRODUCT.has(key) || (key.length > 3 && isBareProductName(key)));
+const samePublisher = (a: readonly string[], b: readonly string[]) => starts(a, b) || starts(b, a);
+
+/**
+ * Whether a product found by a part of its name may be the software: the same publisher, the whole name
+ * when one of the two publishers is not known, or a word that says more than `server`. FileZilla Server
+ * is no Couchbase Server, and a sensor for Windows is not Windows.
+ */
+function related(read: ReadProductName, { read: other }: Named, whole = true): boolean {
+  if (samePublisher(read.brand, other.brand)) return true;
+  if (whole && (read.brand.length === 0 || other.brand.length === 0) && read.words.join(' ') === other.words.join(' ')) return true;
+  const keys = nameKeys(other);
+  return nameKeys(read).some((key) => keys.includes(key) && !isGeneric(key));
 }
 
 const starts = (words: readonly string[], start: readonly string[]) => start.length > 0 && start.every((word, index) => words[index] === word);
@@ -100,7 +118,7 @@ export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, 
   const others = names.map(readProductName);
   const publishers = others.filter(({ brand }) => brand.length > 0);
   return {
-    same_publisher: read.brand.length === 0 || publishers.length === 0 ? null : publishers.some(({ brand }) => starts(brand, read.brand) || starts(read.brand, brand)),
+    same_publisher: read.brand.length === 0 || publishers.length === 0 ? null : publishers.some(({ brand }) => samePublisher(brand, read.brand)),
     exact_name: others.some((other) => other.words.join(' ') === read.words.join(' ') || sameReadProduct(read, other)),
   };
 }
@@ -131,7 +149,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     const entry = names.ofCatalog(rule.outcome.catalog);
     if (entry) return entry.sure ? ready(entry.target, 'rule') : ask('publisher_differs', [entry.target]);
   }
-  if (software.package_format && !(rule && 'ask' in rule.outcome)) {
+  if (software.package_format && !(rule && ('ask' in rule.outcome || 'cve' in rule.outcome))) {
     return setAside(/^lib|-(?:dev|devel|libs?|common|data|doc)$/.test(software.name.toLowerCase()) ? 'library' : 'distribution_package');
   }
 
@@ -142,7 +160,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     { reason: 'cve_name' as const, found: names.cve.sharing(read) },
   ];
   const publisherKnown = read.brand.length > 0;
-  const alike = targetsOf(...tiers.map((tier) => tier.found));
+  const alike = targetsOf(...tiers.map((tier) => tier.found.filter((name) => related(read, name))));
   const ruled = rule && 'cve' in rule.outcome && rule.outcome.cve ? names.ofCve(rule.outcome.cve.vendor, rule.outcome.cve.product) : null;
   // The technology is named as the servers write it, not as CVE.org keeps it.
   const known = ruled?.kind === 'cve_name' ? { ...ruled, name: software.name } : ruled;
@@ -174,7 +192,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     const applications = sameNamed();
     return {
       state: 'to_decide',
-      reason: applications.length > 0 ? 'also_application' : reason,
+      reason: applications.length > 0 ? 'also_application' : reason === 'publisher_differs' && candidates.length === 0 ? 'unknown' : reason,
       target: null,
       candidates: [...candidates.slice(0, Math.max(1, CANDIDATE_LIMIT - applications.length)), ...applications].slice(0, CANDIDATE_LIMIT),
     };

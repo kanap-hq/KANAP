@@ -2,8 +2,9 @@ import { installedVersionFollows, type VersionPrefixes } from '../technologies/i
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
-import { INVENTORY_LINK_SOURCE, type InventorySource } from './inventory.types';
+import { boundedText, INVENTORY_LINK_SOURCE, type InventorySource } from './inventory.types';
 import type { ObservedHost } from './server-recognition';
+import { softwareVersion } from './software-name';
 
 /**
  * What an application writes, worked out before anything is written: the preview shows it, Apply does
@@ -11,7 +12,7 @@ import type { ObservedHost } from './server-recognition';
  */
 
 /** A version of the technology a link would name; `id` null: of a catalog entry not adopted yet. */
-export type PlanVersion = VersionPrefixes & { id: string | null };
+export type PlanVersion = VersionPrefixes & { id: string | null; /** What an inventory called it before a person renamed it (`renamedVersions`). */ called?: string[] };
 export type PlanInstallation = {
   id: string;
   host_id: string;
@@ -166,7 +167,8 @@ export function branchOf(versions: readonly PlanVersion[], number: string | null
   // `23.01` is written as it is read, and is the `23.1` a technology already has.
   const named = (label: string) => {
     const own = versions.find((version) => version.label.trim().toLowerCase() === label.toLowerCase())
-      ?? versions.find((version) => /^\d+(?:\.\d+)*$/.test(version.label.trim()) && compareVersions(version.label, label) === 0);
+      ?? versions.find((version) => /^\d+(?:\.\d+)*$/.test(version.label.trim()) && compareVersions(version.label, label) === 0)
+      ?? versions.find((version) => version.called?.includes(label.toLowerCase()));
     return own ? { label: own.label, id: own.id } : { label, id: null };
   };
   if (!versionSegments(plain)) return named(plain);
@@ -179,6 +181,17 @@ function mostFrequent(values: readonly number[]): number {
   const counts = new Map<number, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   return Array.from(counts).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+}
+
+/** Marks the versions a person renamed with the name their numbers would give them: they are not created again. */
+export function renamedVersions({ versions, installations, links }: Pick<PlanGroup, 'versions' | 'installations' | 'links'>): void {
+  for (const item of installations) {
+    const link = item.applied_version ? links.find(({ id, source }) => id === item.link_id && source === INVENTORY_LINK_SOURCE) : null;
+    const version = link?.technology_version_id ? versions.find(({ id }) => id === link.technology_version_id) : null;
+    if (!version) continue;
+    const branch = branchOf(versions, packageVersion(item.applied_version!, item.package_format), item.software_name);
+    if (branch && !branch.id) version.called = [...(version.called ?? []), branch.label.toLowerCase()];
+  }
 }
 
 /** Distributions whose version is their first number, or their first two. */
@@ -195,12 +208,32 @@ const LINUX: ReadonlyArray<readonly [RegExp, string, number]> = [
 export function operatingSystemOf(os: ObservedHost['os']): { label: string; installed_version: string | null } | null {
   const name = String(os.name ?? '').replace(/[®™]|\((?:r|tm)\)/gi, '').replace(/^microsoft\s+/i, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   if (!name) return null;
-  const version = String(os.version ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+  const version = softwareVersion({ name, version: String(os.version ?? '').replace(/\s*\([^)]*\)/g, '') }) ?? '';
   const windows = /^windows (server )?(\d{4}|\d+(?:\.\d+)?|vista|xp)( r2)?/i.exec(name);
   if (windows) {
     const label = `Windows ${windows[1] ? 'Server ' : ''}${windows[2]}${windows[3] ? ' R2' : ''}`;
     const build = [os.build, os.version].map((value) => /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(String(value ?? '').trim())?.[1]).find(Boolean);
     return { label, installed_version: build ? `10.0.${build}` : null };
+  }
+  // The releases of Windows Server between two years have the name of their half year, in the version alone.
+  if (/^windows server\b/i.test(name)) {
+    const release = /\b(\d\dH\d|1709|180[39]|190[39]|2004)\b/i.exec(`${name} ${version}`)?.[1];
+    const build = [os.build, os.version].map((value) => /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(String(value ?? '').trim())?.[1]).find(Boolean);
+    return { label: `Windows Server${release ? ` ${release.toUpperCase()}` : ''}`, installed_version: build ? `10.0.${build}` : null };
+  }
+  // The service pack is a part of the version: `15 SP5`, which its number writes `15.5`.
+  if (/^(?:suse linux enterprise server|sles)\b/i.test(name)) {
+    const [, named, namedPack] = /\b(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(name) ?? [];
+    const [, major = named, pack] = /^(1\d)(?:[\s.-]*(?:sp)?\s*(\d))?\b/i.exec(version) ?? [];
+    const service = namedPack ?? (!named || named === major ? pack : undefined);
+    const release = named ?? major;
+    return { label: `SUSE Linux Enterprise Server${release ? ` ${release}${service && service !== '0' ? ` SP${service}` : ''}` : ''}`, installed_version: null };
+  }
+  // `VMware ESXi 8.0.3 build-24022510` is ESXi 8.0, 8.0.3.
+  if (/^(?:vmware )?esxi?\b/i.test(name)) {
+    const number = /\d+(?:\.\d+)+/.exec(version)?.[0] ?? /\d+(?:\.\d+)+/.exec(name)?.[0] ?? null;
+    const release = number?.split('.').slice(0, 2).join('.');
+    return { label: `VMware ESXi${release ? ` ${release}` : ''}`, installed_version: number && number !== release ? number : null };
   }
   const linux = LINUX.find(([pattern]) => pattern.test(name));
   const number = /\d+(?:\.\d+)*/.exec(version)?.[0] ?? /\d+(?:\.\d+)*/.exec(name)?.[0] ?? null;
@@ -208,5 +241,7 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
     const release = number.split('.').slice(0, linux[2]).join('.');
     return { label: `${linux[1]} ${release}`, installed_version: number === release ? null : number };
   }
-  return { label: version && !name.toLowerCase().includes(version.toLowerCase()) ? `${name} ${version}` : name, installed_version: null };
+  // A text no record takes is cut: a name of 200 characters, a version of 90 after it.
+  const said = version && !name.toLowerCase().includes(version.toLowerCase()) ? ` ${version}` : '';
+  return { label: `${boundedText(name, 200 - said.length)}${said}`, installed_version: null };
 }

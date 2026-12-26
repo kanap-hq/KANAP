@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
-import { branchOf, isPending, operatingSystemOf, planGroup, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
-import { recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
+import { branchOf, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
+import { isWorkstation, recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
 
 // What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
 
@@ -22,6 +22,11 @@ assert.equal(branchOf([version('1.0')], null, 'Tool'), null);
 assert.deepEqual([branchOf([], '23.01', '7-Zip'), branchOf([version('23.1')], '23.01', '7-Zip'), branchOf([version('23.1'), version('23.01')], '23.01.2', '7-Zip'), branchOf([version('24.08')], '23.01', '7-Zip')], [
   { label: '23.01', id: null }, { label: '23.1', id: '23.1' }, { label: '23.01', id: '23.01' }, { label: '23.01', id: null },
 ], 'a version is written as it is read, and is one the technology already has');
+// A version a person renamed is still the one its links were written for, for a new number and for another server.
+const renamed: PlanVersion[] = [{ ...version('Apache 2.4 (main)'), id: 'v' }];
+const onIt = [seen('i', '2.4.60', { link_id: 'l', applied_version: '2.4.58' })];
+renamedVersions({ versions: renamed, installations: onIt, links: [{ ...link('l', 'Apache 2.4 (main)', '2.4.58'), technology_version_id: 'v' }] });
+assert.deepEqual([branchOf(renamed, '2.4.60', 'Apache'), branchOf(renamed, '2.6.1', 'Apache')], [{ label: 'Apache 2.4 (main)', id: 'v' }, { label: '2.6', id: null }]);
 assert.deepEqual(branchOf([version('RC')], 'rc', 'Tool'), { label: 'RC', id: 'RC' }, 'as the technology compares its labels');
 
 // ---- What an application writes ----------------------------------------------------------------------
@@ -68,12 +73,29 @@ assert.deepEqual(os('Ubuntu 24.04.4 LTS', '24.04.4 LTS (Noble Numbat)'), ['Ubunt
 assert.deepEqual(os('Debian GNU/Linux 12 (bookworm)', '12.5'), ['Debian 12', '12.5']);
 assert.deepEqual(os('Red Hat Enterprise Linux', '9.4 (Plow)'), ['Red Hat Enterprise Linux 9', '9.4']);
 assert.equal(os(''), null);
+// The service pack, the update and the half year are where each publisher writes them.
+for (const [name, number] of [['SUSE Linux Enterprise Server 15 SP5', '15.5'], ['SUSE Linux Enterprise Server', '15-SP5'], ['SLES', '15.5'], ['SUSE Linux Enterprise Server 15 SP5', '15'], ['SUSE Linux Enterprise Server 15 SP5', null]] as const) {
+  assert.deepEqual(os(name, number), ['SUSE Linux Enterprise Server 15 SP5', null], `${name} ${number}`);
+}
+assert.deepEqual([os('SUSE Linux Enterprise Server 16.0', '16.0'), os('SLES', '12')], [['SUSE Linux Enterprise Server 16', null], ['SUSE Linux Enterprise Server 12', null]]);
+assert.deepEqual([os('VMware ESXi', '8.0.3 build-24022510'), os('VMware ESXi 7.0.3', '7.0.3'), os('ESXi 6.7'), os('VMware ESXi')], [['VMware ESXi 8.0', '8.0.3'], ['VMware ESXi 7.0', '7.0.3'], ['VMware ESXi 6.7', null], ['VMware ESXi', null]]);
+assert.deepEqual([os('Microsoft Windows Server Datacenter', '23H2', '25398.1189'), os('Windows Server Standard', '10.0.17134'), os('Windows Server 2022 Datacenter', '21H2')], [['Windows Server 23H2', '10.0.25398.1189'], ['Windows Server', '10.0.17134'], ['Windows Server 2022', null]]);
+assert.deepEqual([os('Appliance', 'n/a'), os('FortiOS', '7.4')], [['Appliance', null], ['FortiOS 7.4', null]]);
+const long = os('x'.repeat(300), '9'.repeat(90))![0]!;
+assert.deepEqual([long.length, long.endsWith(` ${'9'.repeat(90)}`)], [200, true]);
 
 // ---- Which record a machine is -----------------------------------------------------------------------
 const record = (id: string, name: string, more: Partial<ExistingAsset> = {}): ExistingAsset => ({
   id, name, asset_reference: null, status: 'active', kind: 'vm', location_id: null, sub_location_id: null, hostname: null, domain: null, fqdn: null, operating_system: null,
   ip_addresses: null, serial_number: null, manufacturer: null, model: null, rack_location: null, rack_unit: null, ...more,
 } as ExistingAsset);
+// What no manufacturer gave to one machine is no serial number.
+for (const text of ['0123456789', '1234567890', '987654321', 'SerialNumber', 'System Serial Number', 'INVALID', 'O.E.M.', 'To be filled by O.E.M.', 'FFFFFFFF', '00000000-0000-0000-0000-000000000000', 'Not Provided', 'Not Specified',
+  'VMware', 'QEMU', 'Default string', 'None', 'N/A', 'xxxxxxxx', 'ABCDEFGH', '0123456789ABCDEF', 'Chassis 1', 'S/N', '....', '12345678', 'Unknown', '\u65e0\u5e8f\u5217\u53f7', '']) assert.equal(usableSerial(text), null, text);
+for (const text of ['CZ1234ABCD', '5CG1234XYZ', 'BCDFGHJ', 'VMware-42 1a 2b 3c 4d 5e 6f 70-81 92 a3 b4 c5 d6 e7 f8', '4c4c4544-0042-3510-8052-b4c04f4a4d32', 'PF2ABCDE', '9876-1234-5678-9012', 'Parallels-1A 2B 3C 4D']) assert.equal(usableSerial(text), text);
+assert.deepEqual(['Poste de travail', 'PC', 'Laptop', 'All in One', 'Station de travail'].map((kind) => isWorkstation({ name: 'x', fqdn: null, serial: null, kind, os: { name: 'Windows 11', version: null, build: null } })), [true, true, true, true, true]);
+assert.deepEqual(['PC Server', 'Serveur', 'QEMU', 'VMware Virtual Platform', null].map((kind) => isWorkstation({ name: 'x', fqdn: null, serial: null, kind, os: { name: null, version: null, build: null } })), [false, false, false, false, false]);
+
 const machine = (name: string, more: Partial<ObservedHost> = {}): ObservedHost => ({ name, fqdn: null, serial: null, kind: null, os: { name: null, version: null, build: null }, ...more });
 function find(host: ObservedHost, records: ExistingAsset[], taken: string[] = []) {
   const found = recognizeServer(host, buildMatcherIndex(records), new Map(records.map((row) => [row.id, row as KnownAsset])), (id) => taken.includes(id));
@@ -81,6 +103,8 @@ function find(host: ObservedHost, records: ExistingAsset[], taken: string[] = []
 }
 assert.deepEqual(find(machine('renamed', { serial: 'cz1234abcd' }), [record('a', 'old', { serial_number: 'CZ1234ABCD' })]), ['ready', 'serial', 'a']);
 assert.deepEqual(find(machine('APP-01'), [record('a', 'app-01')]), ['ready', 'name', 'a']);
+assert.deepEqual(find(machine('app-01', { serial: 'CZ1234ABCD' }), [record('a', 'old', { serial_number: 'CZ1234ABCD' }), record('b', 'app-01')]), ['to_decide', 'record_differs', 'a,b'], 'the serial number says one record, the name another');
+assert.deepEqual(find(machine('app-01', { serial: 'CZ1234ABCD' }), [record('a', 'app-01', { serial_number: 'CZ1234ABCD' }), record('b', 'app-01.lab', { fqdn: 'app-01.lab' })]), ['ready', 'serial', 'a']);
 assert.deepEqual(find(machine('app-01'), [record('a', 'app-01'), record('b', 'APP-01')]), ['to_decide', 'several_candidates', 'a,b']);
 assert.deepEqual(find(machine('app-01.north.test'), [record('a', 'app-01')])[0], 'to_decide', 'a short name is not a full one');
 assert.deepEqual(find(machine('app-01'), [record('a', 'app-01')], ['a']), ['to_decide', 'record_taken', 'a']);

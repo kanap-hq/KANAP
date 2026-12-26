@@ -7,7 +7,7 @@ import { readProductName } from '../../vulnerabilities/cve-product-name';
 import { catalogSuggester } from '../inventory-names.service';
 import type { InventorySoftware, SoftwareTarget } from '../inventory.types';
 import { boundedText } from '../inventory.types';
-import { nameWithoutVariant, softwareIdentity } from '../software-name';
+import { nameWithoutVariant, softwareIdentity, softwareVersion } from '../software-name';
 import { factsOf, NameIndex, recognize, type Named, type RecognitionNames } from '../software-recognition';
 import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from '../software-rules';
 
@@ -124,6 +124,16 @@ assert.deepEqual(summary(read({ name: 'semaphore', version: '2.18.20' })), ['to_
 assert.deepEqual(summary(read({ publisher: 'KeePassXC Team', name: 'KeePassXC', version: '2.7.12' })), ['to_decide', 'publisher_differs', 1]);
 assert.deepEqual(summary(read({ publisher: 'Nmap Project', name: 'Npcap OEM', version: '1.60' })), ['to_decide', 'unknown', 0]);
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome Beta', version: '1' })), ['to_decide', 'name_close', 1]);
+// Another publisher's product that shares a word such as `server` or `windows` is no candidate: accepting a page of questions would take it.
+const absurd = names({ catalog: [catalog('couchbase', 'Couchbase', 'Couchbase Server'), catalog('windows', 'Microsoft', 'Windows'), catalog('backup-exec', 'Veritas', 'Backup Exec')], technologies: [technology('t1', 'Northwind', 'Northwind Monitoring')] });
+for (const seen of [{ publisher: 'FileZilla', name: 'FileZilla Server' }, { publisher: 'CrowdStrike, Inc.', name: 'CrowdStrike Windows Sensor' }, { name: 'Windows Sensor' }, { publisher: 'Contoso', name: 'Contoso Monitoring' }]) {
+  assert.deepEqual(summary(read(seen, absurd)), ['to_decide', 'unknown', 0], seen.name);
+}
+assert.deepEqual(summary(read({ publisher: 'Symantec Corporation', name: 'Symantec Backup Exec' }, absurd)), ['to_decide', 'publisher_differs', 1], 'a product that changed hands keeps its candidate');
+assert.deepEqual(summary(read({ publisher: 'Northwind', name: 'Northwind Monitoring Console' }, absurd)), ['to_decide', 'name_close', 1], 'the same publisher');
+assert.deepEqual(summary(read({ publisher: 'The Git Development Community', name: 'Git' }, names({ catalog: [catalog('git', 'Software Freedom Conservancy', 'Git')] }))), ['to_decide', 'publisher_differs', 1], 'a short name is a name');
+// The program of the workstation, under the name of the server.
+assert.deepEqual(summary(read({ publisher: '8x8 Inc.', name: 'Jitsi Meet' })).slice(0, 2), ['to_decide', 'client']);
 const twins = names({ technologies: [technology('t1', 'Contoso', 'Editor'), technology('t2', 'Contoso', 'Contoso Editor')] });
 assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Editor' }, twins)), ['to_decide', 'several_candidates', 2]);
 
@@ -160,6 +170,11 @@ assert.deepEqual(summary(read({ publisher: 'Microsoft Corporation', name: 'Clock
 assert.deepEqual(summary(read({ name: 'KB5034441', component: 'update' })), ['set_aside', 'update', 0]);
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'libssl3t64', version: '3.0.13-0ubuntu3.18' })), ['set_aside', 'library', 0]);
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'bolt', version: '0.9.7-1' })), ['set_aside', 'distribution_package', 0]);
+assert.deepEqual(summary(read({ publisher: 'Microsoft Corporation', name: 'Windows Server Update Services 3.0 SP2' }))[0], 'to_decide', 'a product, whose name begins as the system');
+assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'netbeans', version: '12.1-3' }, names({ cve: [cve('Apache Software Foundation', 'Apache NetBeans', 1)] }))), ['ready', 'rule', 1]);
+assert.equal(read({ publisher: 'Ubuntu', name: 'netbeans', version: '12.1-3' }).state, 'to_decide');
+for (const version of ['n/a', 'Unknown', '-', 'N.A.']) assert.equal(softwareVersion({ name: 'Tool', version }), null, version);
+assert.equal(softwareVersion({ name: 'Tool', version: '1.0' }), '1.0');
 assert.deepEqual(summary(read({ name: 'Ubuntu 24.04.4 LTS', version: '24.04.4 LTS (Noble Numbat)' })), ['set_aside', 'operating_system', 0]);
 // The publisher `Ubuntu` on a package Ubuntu did not build: a question, because the rule knows the package.
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['to_decide', 'agent', 1]);

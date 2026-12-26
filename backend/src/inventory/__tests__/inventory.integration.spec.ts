@@ -422,7 +422,7 @@ async function testOneRecordForTwoSources(world: World) {
 
   // One after the other, in both orders; and beside a record that came since the decision, by hand or from another tool.
   for (const [name, first] of [['theix', 0], ['sarzeau', 1]] as const) {
-    const ids = await both(name, { serial: `SN-${name}` }, `${name}-2`);
+    const ids = await both(name, { serial: `SN-${name}-7` }, `${name}-2`);
     await create(...ids);
     await controller.apply({ server_ids: [ids[first]] }, world.ctx);
     const preview = await controller.preview({ server_ids: [ids[1 - first]] }, world.ctx);
@@ -432,9 +432,9 @@ async function testOneRecordForTwoSources(world: World) {
     assert.equal(await records(), before);
     await shared(ids);
   }
-  const [late] = await both('baden', { serial: 'SN-BADEN' });
+  const [late] = await both('baden', { serial: 'SN-BADEN-7' });
   await create(late);
-  const byHand = await asset(world, 'baden-1', { serial: 'SN-BADEN' });
+  const byHand = await asset(world, 'baden-1', { serial: 'SN-BADEN-7' });
   await controller.apply({ server_ids: [late] }, world.ctx);
   assert.equal(await shared([late]), byHand);
   const seen = await controller.serverDetail(late, world.ctx);
@@ -472,10 +472,10 @@ async function testOneRecordForTwoSources(world: World) {
   assert.equal(await records(), before += 1);
 
   // Two machines of one source for a record that came since: neither is sure.
-  await read(world, [host('damgan-a', [], { serial: 'SN-DAMGAN' }), host('damgan-b', [], { serial: 'SN-DAMGAN' })], false);
+  await read(world, [host('damgan-a', [], { serial: 'SN-DAMGAN-7' }), host('damgan-b', [], { serial: 'SN-DAMGAN-7' })], false);
   const twins = [await idOf('file', 'damgan-a'), await idOf('file', 'damgan-b')];
   await create(...twins);
-  await asset(world, 'damgan', { serial: 'SN-DAMGAN' });
+  await asset(world, 'damgan', { serial: 'SN-DAMGAN-7' });
   await controller.apply({ server_ids: twins }, world.ctx);
   for (const twin of twins) assert.deepEqual(await asked(twin), ['to_decide', 'record_taken', true, 1]);
   assert.equal(await records(), before + 1, 'the one written by hand');
@@ -629,19 +629,22 @@ async function testTwoAtOnce(h: Harness) {
   assert.deepEqual(counts, { assets: 2, links: 3, technologies: 2 });
 }
 
-/** A refusal at the last server leaves nothing of the ones before it. */
+/** A failure at the last server, which no record refused, leaves nothing of the ones before it. */
 async function testNothingByHalves(h: Harness) {
   const who = await committed(h, async (world) => {
     await asset(world, 'guer-1');
     await read(world, [host('guer-1', [software('Ubuntu', 'mariadb-server', '1:10.11.14-0ubuntu0.24.04.1')]), host('guer-2', [software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')], { kind: 'QEMU' })]);
     await decideServer(world, 'guer-2', createHere(world));
-    // The location the person chose is deleted before the application.
-    await world.mg.query(`UPDATE assets SET location_id = NULL WHERE tenant_id = $1`, [world.tenantId]);
-    await world.mg.query(`DELETE FROM locations WHERE id = $1`, [world.locationId]);
   });
   const marks = () => inTenant(h, who, (ctx) => rowsOf({ mg: ctx.manager!, tenantId: who.tenantId } as World));
   const before = await marks();
-  await assert.rejects(inTenant(h, who, (ctx) => h.controller.apply({}, ctx)), (error: any) => error.getStatus() < 500 && error.getResponse().server === 'guer-2');
+  const assets = h.get('assets/services', 'AssetsService');
+  assets.create = async () => { throw new Error('The connection was lost.'); };
+  try {
+    await assert.rejects(inTenant(h, who, (ctx) => h.controller.apply({}, ctx)), /connection was lost/);
+  } finally {
+    delete assets.create;
+  }
   assert.deepEqual(await marks(), before);
 }
 

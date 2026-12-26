@@ -21,22 +21,30 @@ export type ServerRecognition = {
 /** An asset as the cascade reads it, with what refuses a match. */
 export type KnownAsset = Pick<ExistingAsset, 'id' | 'name' | 'hostname' | 'fqdn' | 'serial_number' | 'status'>;
 
-/** What manufacturers and hypervisors write when they give no serial number. */
-const NO_SERIAL = /^(?:0+|1234\d*|n\/?a|none|null|unknown|not (?:specified|available|applicable)|default string|to be filled.*|system serial number|chassis serial number|empty|x+|-+|\.+)$/i;
-
+/**
+ * Whether a text is a serial number, and not what manufacturers and hypervisors write when they have
+ * none (`To be filled by O.E.M.`, `SerialNumber`, `0123456789`, `FFFFFFFF`). Judged by its form: one or
+ * two characters repeated, characters in their order, or words: without a digit, only letters without a
+ * vowel are a serial number, and a known word asks for a real number after it (`VMware-42 1a 2b 3c`).
+ */
 export function usableSerial(serial: string | null | undefined): string | null {
   const text = String(serial ?? '').trim();
-  return text.length < 4 || NO_SERIAL.test(text) ? null : text;
+  const plain = text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (plain.length < 4 || new Set(plain).size < 3 || IN_ORDER.some((order) => order.includes(plain)) || /^1234\d*$/.test(plain)) return null;
+  const digits = plain.replace(/\D/g, '').length;
+  return digits === 0 ? (/[aeiouy]/.test(plain) ? null : text) : digits < 4 && PLACEHOLDER.test(text) ? null : text;
 }
+const IN_ORDER = ['0123456789', 'abcdefghijklmnopqrstuvwxyz', '0123456789abcdef', '1234567890abcdef'].flatMap((order) => { const twice = order + order; return [twice, Array.from(twice).reverse().join('')]; });
+const PLACEHOLDER = /\b(?:n\/?a|none|null|empty|blank|unknown|undefined|unset|invalid|default|not|no|to be filled|o\.?e\.?m|system|chassis|base ?board|enclosure|serial ?(?:number|no)?|string|sample|example|test|vmware|virtualbox|qemu|kvm|xen|bochs|hyper-?v|parallels|virtual)\b/i;
 
 /** The host name a new record takes. */
 export const hostnameOf = ({ fqdn, name }: ObservedHost): string | null => [fqdn, name].find((value) => value && isValidHostname(value)) ?? null;
 
 /** The kinds that are a person's machine. A tower or a virtual machine says nothing: a question. */
-const WORKSTATION = /\b(?:laptop|notebook|desktop|workstation|all[- ]in[- ]one|tablet|convertible|detachable|portable|ultrabook|handheld|thin client|mini pc)\b/i;
+const WORKSTATION = /\b(?:laptop|notebook|desktop|workstation|all[- ]in[- ]one|tablet|convertible|detachable|portable|ultrabook|handheld|thin client|pc|personal computer|poste (?:de travail|client|utilisateur)|station de travail|ordinateur|tablette|arbeitsplatz(?:rechner)?|arbeitsstation|estaci[oó]n de trabajo|port[aá]til|sobremesa)\b/i;
 
 export function isWorkstation(host: ObservedHost): boolean {
-  return WORKSTATION.test(host.kind ?? '') && !/server/i.test(`${host.kind} ${host.os.name ?? ''}`);
+  return WORKSTATION.test(host.kind ?? '') && !/server|serveur|servidor/i.test(`${host.kind} ${host.os.name ?? ''}`);
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -52,8 +60,8 @@ function differs(host: ObservedHost, asset: KnownAsset): boolean {
 /**
  * Which record a machine is, by the cascade every inventory follows (`matchInventoryObject`: serial
  * number, full name, name). One record that nothing contradicts is ready. A name that only starts
- * alike, several records, a record another machine of the source holds, a retired one, or none: a
- * person decides. A workstation without a record is set aside, and one that has its record is read.
+ * alike, several records, a serial number and a name that are two records, a record another machine of
+ * the source holds, a retired one, or none: a person decides. A workstation without a record is set aside, and one that has its record is read.
  */
 export function recognizeServer(
   host: ObservedHost,
@@ -68,6 +76,10 @@ export function recognizeServer(
     if (takenBy(match.assetId)) return ask('record_taken', [match.assetId]);
     if (asset?.status === 'retired') return ask('record_retired', [match.assetId]);
     if (asset && differs(host, asset)) return ask('record_differs', [match.assetId]);
+    // The serial number says one record, and the name another one.
+    const named = match.matchedBy === 'serial' ? matchInventoryObject({ name: host.name, otherName: host.fqdn, serial: null }, index) : null;
+    const others = !named ? [] : named.assetId ? [named.assetId] : named.suggestedByName ? [] : named.candidateAssetIds;
+    if (others.length > 0 && !others.includes(match.assetId)) return ask('record_differs', [match.assetId, ...others].slice(0, 5));
     return { state: 'ready', reason: match.matchedBy as ServerReason, assetId: match.assetId, candidates: [match.assetId] };
   }
   if (match.candidateAssetIds.length > 0) return ask(match.suggestedByName ? 'short_name' : 'several_candidates', match.candidateAssetIds.slice(0, 5));
