@@ -94,6 +94,8 @@ export function rpmMajorOf(version: string): string | null {
 export const hasSuseForm = (version: string): boolean => /-\d+(?:\.\d+)+$/.test(version);
 /** The same, with the mark of the service pack it was built for: nobody else's. */
 export const hasSuseMark = (version: string): boolean => /-1[56]0\d00\.\d+(?:\.\d+)*$/.test(version);
+/** The service pack a package was built for: `150600` in `3.1.4-150600.5.24.1`. */
+export const suseStreamOf = (version: string): string | null => /-(1[56]0\d00)\.\d/.exec(version)?.[1] ?? null;
 
 /** A package of a module: several versions of the same software live side by side in one release. */
 export const isModular = (version: string): boolean => /module[+_]el/.test(version);

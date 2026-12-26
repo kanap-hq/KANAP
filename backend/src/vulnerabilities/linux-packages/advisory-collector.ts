@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { EventLoopShare } from '../../common/event-loop-share';
-import { hasSuseForm, replacesKernel, type LinuxRelease } from './linux-releases';
+import { replacesKernel, type LinuxRelease } from './linux-releases';
 
 /**
  * What the advisories of the distributions say of each package, kept small: read record by record from the
@@ -12,6 +13,8 @@ export type PackageFix = {
   fixed: string[];
   /** Fixes the main repository does not give: Ubuntu Pro, an extended stream of Red Hat, the long term support of SUSE. */
   reserved: string[];
+  /** SUSE: the fixes of the service packs before this one, which names none itself. A package left from one of them needs its fix. */
+  earlier?: string[];
   /** Alpine: the first version the flaw was published for, when it is not every version before the fix. */
   from?: string;
   cves: string[];
@@ -63,12 +66,10 @@ type OsvAffected = {
   versions?: string[];
   ecosystem_specific?: { urgency?: string; binaries?: Array<{ binary_name?: string }> };
 };
-/** SUSE names the packages of an update, each with its own version, under every one of its sources. */
-type SuseAffected = { ecosystem_specific?: { binaries?: Array<Record<string, string>> } };
 type OsvRecord = { id?: string; withdrawn?: string; upstream?: string[]; affected?: OsvAffected[] };
 
 export const CVE_ID = /^CVE-\d{4}-\d{4,}$/;
-const cvesOf = (record: OsvRecord) => (record.upstream ?? []).filter((id) => CVE_ID.test(id));
+export const cvesOf = (record: OsvRecord) => (record.upstream ?? []).filter((id) => CVE_ID.test(id));
 const fixesOf = (affected: OsvAffected) => (affected.ranges ?? []).flatMap((range) => (range.events ?? []).map((event) => event.fixed)).filter((value): value is string => !!value);
 
 const KERNEL_SOURCE = /^linux(?:-|$)/;
@@ -119,7 +120,7 @@ function endOfObject(text: string, from: number): number {
  * The entries of a record for the ecosystems wanted, found in its bytes: most of a record is about releases nobody
  * asked for, and only these entries are parsed.
  */
-function* entriesOf<T>(content: Buffer, wantedOf: (ecosystem: string) => T | undefined): Generator<{ wanted: T; start: number; end: number; at: number }> {
+export function* entriesOf<T>(content: Buffer, wantedOf: (ecosystem: string) => T | undefined): Generator<{ wanted: T; start: number; end: number; at: number }> {
   for (let at = content.indexOf(ECOSYSTEM); at >= 0;) {
     const next = content.indexOf(ECOSYSTEM, at + ECOSYSTEM.length);
     const wanted = wantedOf(valueAfter(content, at, ECOSYSTEM.length));
@@ -132,7 +133,7 @@ function* entriesOf<T>(content: Buffer, wantedOf: (ecosystem: string) => T | und
 }
 
 /** What precedes the entries (the flaws), and whether the record was withdrawn, wherever that is written. */
-function headOf(content: Buffer): OsvRecord {
+export function headOf(content: Buffer): OsvRecord {
   const head = JSON.parse(`${content.toString('utf8', 0, content.indexOf(AFFECTED)).replace(/,\s*$/, '')}}`) as OsvRecord;
   if (content.indexOf(WITHDRAWN) < 0 && (head.upstream || content.indexOf(UPSTREAM) < 0)) return head;
   const { withdrawn, upstream } = JSON.parse(content.toString('utf8')) as OsvRecord;
@@ -320,25 +321,23 @@ export class ApkAdvisoryCollector {
 }
 
 const REDHAT = /^Red Hat:(enterprise_linux|rhel_eus|rhel_eus_long_life|enterprise_linux_eus|rhel_aus|rhel_tus|rhel_e4s):(\d+)(?:\.\d+)?(?::|$)/;
-const DEBUG = /-debug(?:info|source)(?:-common)?$/;
-/**
- * A module, an extension or an edition of SUSE Linux Enterprise, and its service pack. The edition for NVIDIA has
- * packages of its own, and Package Hub is the community's (`SUSE:Package Hub 15 SP6`): neither is read.
- */
-const SUSE = /^SUSE:(?!Package Hub|.*NVIDIA)(?:Linux Enterprise (Server for SAP) applications|.+?) (1\d(?: SP\d|\.\d))(-LTSS)?$/i;
+export const DEBUG = /-debug(?:info|source)(?:-common)?$/;
+function earlierFixes(versions: ReadonlyMap<string, string[]> | null): PackageFix[] {
+  const fixes = new FixesByFlaw();
+  for (const [cve, fixed] of versions ?? []) fixes.add(cve, fixed, []);
+  return fixes.list().map(({ fixed, cves }) => ({ fixed: [], reserved: [], earlier: fixed, cves }));
+}
 
-type RpmEntry = { fixed: Map<string, string[][]>; reserved: Map<string, string[][]> };
+export type RpmEntry = { fixed: Map<string, string[][]>; reserved: Map<string, string[][]> };
 
-/** The advisories of Red Hat, AlmaLinux and SUSE: they name the packages one by one, each with the version that holds the fix. */
+/** The advisories of Red Hat, AlmaLinux and, below, SUSE (`suse-collector.ts`): they name the packages one by one, each with the version that holds the fix. */
 export class RpmAdvisoryCollector {
   /** Release, package, version that holds the fix: the lists of flaws, one per advisory, shared by all its packages. */
-  private readonly held = new Map<string, Map<string, RpmEntry>>();
+  protected readonly held = new Map<string, Map<string, RpmEntry>>();
   private readonly byEcosystem = new Map<string, string>();
-  /** What each ecosystem of SUSE is for each release: its own, or for the subscribers of LTSS. */
-  private readonly suse = new Map<string, Array<{ label: string; reserved: boolean }>>();
   records = 0;
 
-  constructor(private readonly releases: readonly LinuxRelease[]) {
+  constructor(releases: readonly LinuxRelease[]) {
     for (const release of releases) {
       this.held.set(release.label, new Map());
       this.byEcosystem.set(release.ecosystem, release.label);
@@ -362,47 +361,20 @@ export class RpmAdvisoryCollector {
     }
   }
 
-  /**
-   * One record of SUSE. A service pack is made of modules, one ecosystem each, and a server has some of them: they are
-   * read as one, as a package is built once for all. A few updates are of 20 MB: only the entries wanted are parsed.
-   */
-  readSuse(content: Buffer): void {
-    let head: OsvRecord | null = null;
-    let cves: string[] = [];
-    for (const { wanted, start, end } of entriesOf(content, (ecosystem) => this.suseReleases(ecosystem))) {
-      if (!head) {
-        head = headOf(content);
-        cves = cvesOf(head);
-        // A package built again with a corrected compiler names no flaw.
-        if (head.withdrawn || cves.length === 0) return;
-        this.records += 1;
-      }
-      const text = content.toString('utf8', start, end);
-      const { ecosystem_specific } = JSON.parse(text.slice(0, endOfObject(text, 0))) as SuseAffected;
-      for (const binaries of ecosystem_specific?.binaries ?? []) for (const [name, version] of Object.entries(binaries)) {
-        if (DEBUG.test(name) || !hasSuseForm(version)) continue;
-        for (const { label, reserved } of wanted) this.keep(label, name, version, cves, reserved);
-      }
-    }
-  }
-
-  private suseReleases(ecosystem: string): Array<{ label: string; reserved: boolean }> | undefined {
-    let found = this.suse.get(ecosystem);
-    if (!found) {
-      const [, sap, version, ltss] = SUSE.exec(ecosystem) ?? [];
-      // What SLES for SAP receives after the general support is what LTSS gives the others.
-      found = this.releases.filter((release) => release.ecosystem === version).map((release) => ({
-        label: release.label, reserved: !!ltss || (!!sap && release.reserved !== null && !/ for SAP /.test(release.label)),
-      }));
-      this.suse.set(ecosystem, found);
-    }
-    return found.length > 0 ? found : undefined;
-  }
-
-  private keep(label: string, name: string, version: string, cves: string[], reserved: boolean): void {
+  protected entryOf(label: string, name: string): RpmEntry {
     const packages = this.held.get(label)!;
     let entry = packages.get(name);
     if (!entry) packages.set(name, entry = { fixed: new Map(), reserved: new Map() });
+    return entry;
+  }
+
+  /** What the service packs before this release fixed in a package, and it does not name: SUSE alone. */
+  protected earlier(_release: string, _name: string, _entry: RpmEntry): ReadonlyMap<string, string[]> | null {
+    return null;
+  }
+
+  protected keep(label: string, name: string, version: string, cves: string[], reserved: boolean): void {
+    const entry = this.entryOf(label, name);
     const list = reserved ? entry.reserved : entry.fixed;
     const flaws = list.get(version);
     // One advisory names a package once per variant, architecture, module and source.
@@ -427,7 +399,8 @@ export class RpmAdvisoryCollector {
       for (const [name, entry] of packages) {
         await share.rest();
         const side = (list: Map<string, string[][]>) => Array.from(list, ([version, flaws]) => [version, flaws.map(numberOf).sort((a, b) => a - b)]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));
-        const key = JSON.stringify([side(entry.fixed), side(entry.reserved)]);
+        const earlier = this.earlier(release, name, entry);
+        const key = JSON.stringify([side(entry.fixed), side(entry.reserved), earlier && createHash('sha1').update(JSON.stringify([...earlier])).digest('base64')]);
         const names = groups.get(key);
         if (names) names.push(name);
         else groups.set(key, [name]);
@@ -439,7 +412,7 @@ export class RpmAdvisoryCollector {
         const fixes = new FixesByFlaw();
         for (const [version, lists] of entry.fixed) for (const cve of lists.flat()) fixes.add(cve, [version], []);
         for (const [version, lists] of entry.reserved) for (const cve of lists.flat()) fixes.add(cve, [], [version]);
-        yield { release, source: names[0], kernel: names.includes('kernel-core') || /^kernel(?:-|$)/.test(names[0]), binaries: names, versions: [], fixes: fixes.list() };
+        yield { release, source: names[0], kernel: names.includes('kernel-core') || /^kernel(?:-|$)/.test(names[0]), binaries: names, versions: [], fixes: [...fixes.list(), ...earlierFixes(this.earlier(release, names[0], entry))] };
       }
       packages.clear();
     }

@@ -84,7 +84,7 @@ function systemOf(name: unknown, version: unknown): string | null {
 /** The release the package itself names (`distro=alpine-3.20.3`); null without a number, as with `bookworm`. */
 function releaseOfPackage(purl: Purl): string | null {
   const [, name, version] = /^([a-z][a-z]*)-(\d[\w.]*)/i.exec(purl.qualifiers.get('distro') ?? '') ?? [];
-  return name && SYSTEMS.has(name.toLowerCase()) ? systemOf(name, version) : null;
+  return name && (SYSTEMS.has(name.toLowerCase()) || /^sles$/i.test(name)) ? systemOf(name, version) : null;
 }
 
 /** `docker.io/library/nginx:1.27-alpine@sha256:…`: the image and its tag. */

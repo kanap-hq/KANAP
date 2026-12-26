@@ -1,14 +1,14 @@
 import * as assert from 'node:assert/strict';
 import type { PackageAdvisories } from '../advisory-collector';
 import { ReleaseJudge, type PackageVerdict } from '../package-judge';
-import { debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+import { debian, record, release, rpm, suse, suseRecord, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
 
 // The judgement reads the advisories in the OSV format. What it says is held here to what each distribution
-// writes elsewhere of the same flaws, on 26 December 2026: the OVAL files of Canonical and of Red Hat, and
+// writes elsewhere of the same flaws, on 26 December 2026: the OVAL files of Canonical, Red Hat and SUSE, and
 // Debian's security tracker. The order of the versions is held to dpkg's and rpm's own tests (`package-version-order.spec.ts`).
 
-type Said = 'open' | 'fixed' | 'no fix';
-const saidOf = (verdict: PackageVerdict, cve: string): Said => (verdict.cves.includes(cve) ? 'open' : verdict.unfixed.includes(cve) ? 'no fix' : verdict.doubtful.includes(cve) ? assert.fail(`${cve} is to be confirmed`) : 'fixed');
+type Said = 'open' | 'fixed' | 'no fix' | 'subscribers';
+const saidOf = (verdict: PackageVerdict, cve: string): Said => (verdict.cves.includes(cve) ? 'open' : verdict.unfixed.includes(cve) ? 'no fix' : verdict.reserved.includes(cve) ? 'subscribers' : verdict.doubtful.includes(cve) ? assert.fail(`${cve} is to be confirmed`) : 'fixed');
 
 async function check(label: string, advisories: PackageAdvisories[], indexed: Array<[string, string[]]>, cases: Array<[name: string, cve: string, said: Record<string, Said>]>) {
   const judge = new ReleaseJudge(release(label), advisories);
@@ -71,6 +71,26 @@ async function main() {
   ]), [], [
     ['perl-App-cpanminus', 'CVE-2024-45321', { '1.7044-6.module+el8.10.0+22411+85254afd': 'fixed', '1.7044-6.module+el8.10.0+22411+409a293e': 'fixed', '1.7044-6.module+el8.10.0+22411+e14e3526': 'fixed' }],
   ]);
+
+  // suse.linux.enterprise.15-sp7.xml: "sudo less than 1.9.15p5-150600.3.9.1" (CVE-2025-32462), "kernel-default less than 6.4.0-150700.53.97.1"
+  // (CVE-2026-99771), and for CVE-2022-4450, which SP7 never had, the version it shipped with, 1.1.1w-150700.9.37. 15-sp4.xml:
+  // "libopenssl1_1 less than 1.1.1l-150400.7.22.1". 15-sp6.xml: "openssl-3 less than 3.1.4-150600.5.70.1" for 15 SP6-LTSS and SLES for SAP (CVE-2026-34182).
+  const M = 'SUSE:Linux Enterprise Module for Basesystem 15'; const SLES = 'SUSE Linux Enterprise Server 15';
+  const fixes = await suse([`${SLES} SP7`, `${SLES} SP6`], [
+    suseRecord('SUSE-SU-2025:02177-1', ['CVE-2025-32462'], [`${M} SP6`, `${M} SP7`], [{ sudo: '1.9.15p5-150600.3.9.1' }]),
+    suseRecord('SUSE-SU-2025:02179-1', ['CVE-2025-32462'], ['SUSE:Linux Enterprise Server 15 SP5-LTSS'], [{ sudo: '1.9.12p1-150500.7.13.1' }]),
+    suseRecord('SUSE-SU-2023:0311-1', ['CVE-2022-4450'], [`${M} SP4`], [{ libopenssl1_1: '1.1.1l-150400.7.22.1' }]),
+    suseRecord('SUSE-SU-2026:5762-1', ['CVE-2026-99771'], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.97.1' }]),
+    suseRecord('SUSE-RU-2026:5150-1', ['CVE-2026-34182'], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ 'openssl-3': '3.1.4-150600.5.70.1' }]),
+  ]);
+  const sp7 = await check(`${SLES} SP7`, fixes.filter((entry) => entry.release.endsWith('SP7')), [], [
+    ['sudo', 'CVE-2025-32462', { '1.9.15p5-150600.3.6.1': 'open', '1.9.15p5-150600.3.9.1': 'fixed', '1.9.12p1-150500.7.10.1': 'open' }],
+    ['libopenssl1_1', 'CVE-2022-4450', { '1.1.1l-150400.7.19.1': 'open', '1.1.1l-150400.7.22.1': 'fixed', '1.1.1w-150700.9.37': 'fixed' }],
+  ]);
+  for (const [build, expected] of [['94', 'open'], ['97', 'fixed']] as const) {
+    assert.equal(saidOf(sp7.judgeKernel(`6.4.0-150700.53.${build}-default`, [{ name: 'kernel-default', version: `6.4.0-150700.53.${build}.1`, publisher: null }])!.verdict, 'CVE-2026-99771'), expected, build);
+  }
+  await check(`${SLES} SP6`, fixes.filter((entry) => entry.release.endsWith('SP6')), [], [['openssl-3', 'CVE-2026-34182', { '3.1.4-150600.5.48.1': 'subscribers', '3.1.4-150600.5.70.1': 'fixed' }]]);
   console.log('distribution-references.spec: OK');
 }
 void main().catch((error) => { console.error(error); process.exit(1); });

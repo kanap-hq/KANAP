@@ -69,7 +69,7 @@ async function main() {
   assert.deepEqual(await suse([SP7], [
     suseRecord('SUSE-SU-2026:1-1', ['CVE-2026-0060'], [`${M} Basesystem 15 SP7`, `${M} Basesystem 15 SP6`], ssl('3.5.0-150700.5.56.1')),
     suseRecord('SUSE-SU-2026:2-1', ['CVE-2026-0061'], [`${M} Web and Scripting 15 SP7`, 'SUSE:Real Time Module 15 SP7'], [{ nginx: '1.21.5-150600.10.12.1' }]),
-    suseRecord('SUSE-SU-2026:3-1', ['CVE-2026-0062'], ['SUSE:Package Hub 15 SP7', 'SUSE:Linux Enterprise Server 15 SP5-LTSS', 'SUSE:Linux Enterprise Server 16.0'], [{ chromium: '143.0-1.2' }]),
+    suseRecord('SUSE-SU-2026:3-1', ['CVE-2026-0062'], ['SUSE:Package Hub 15 SP7', 'SUSE:Manager Client Tools 15', 'SUSE:Linux Enterprise Server 16.0'], [{ chromium: '143.0-1.2' }]),
     suseRecord('SUSE-SU-2026:4-1', [], [`${M} Basesystem 15 SP7`], [{ skopeo: '1.14.4-150300.11.31.1' }]),
     suseRecord('SUSE-SU-2026:5-1', ['CVE-2026-0063'], [`${M} Basesystem 15 SP7`], [{ curl: '8.14.1-150700.7.20.1' }], { withdrawn: '2026-01-01T00:00:00Z' }),
     suseRecord('SUSE-SU-2026:6-1', ['CVE-2026-0064'], [`${M} Basesystem 15 SP7`], [{ odd: '1.0-bp157.2.3.1' }]),
@@ -84,6 +84,19 @@ async function main() {
     [SP6, 'sudo', ['1.9.15p5-150600.3.9.1'], ['1.9.15p5-150600.3.15.1']],
     [SAP6, 'sudo', ['1.9.15p5-150600.3.9.1', '1.9.15p5-150600.3.15.1'], ['1.9.15p5-150600.3.15.1']],
   ], 'after the general support, for the subscribers of LTSS and for SLES for SAP');
+
+  // An upgraded server keeps packages of the service packs before: what they fixed, and this one never names, is kept apart.
+  const earlier = await suse([SP7], [
+    suseRecord('SUSE-SU-2023:1-1', ['CVE-2026-0068', 'CVE-2026-0060'], [`${M} Basesystem 15 SP4`, 'SUSE:Linux Enterprise Server 15 SP3-LTSS'], [{ libopenssl1_1: '1.1.1l-150400.7.22.1', 'openssl-3': '3.0.8-150400.4.20.1', 'kernel-livepatch-5_14_21-150400_24_33-default': '5-150400.2.2' }]),
+    suseRecord('SUSE-SU-2023:2-1', ['CVE-2026-0068'], ['SUSE:Linux Enterprise Server 15 SP2-LTSS'], [{ libopenssl1_1: '1.1.1d-150200.11.57.1' }]),
+    suseRecord('SUSE-SU-2026:1-1', ['CVE-2026-0060'], [`${M} Basesystem 15 SP7`], ssl('3.5.0-150700.5.56.1')),
+    suseRecord('SUSE-SU-2026:9-1', ['CVE-2026-0069'], ['SUSE:Linux Enterprise Server 16.0', 'SUSE:Manager Client Tools 15', 'SUSE:Package Hub 15 SP4'], [{ bash: '5.2.37-160000.3.1' }]),
+  ]);
+  assert.deepEqual(earlier.map(({ source, fixes }) => [source, fixes]), [
+    ['openssl-3', [{ fixed: ['3.5.0-150700.5.56.1'], reserved: [], cves: ['CVE-2026-0060'] }, { fixed: [], reserved: [], earlier: ['3.0.8-150400.4.20.1'], cves: ['CVE-2026-0068'] }]],
+    ['libopenssl3', [{ fixed: ['3.5.0-150700.5.56.1'], reserved: [], cves: ['CVE-2026-0060'] }]],
+    ['libopenssl1_1', [{ fixed: [], reserved: [], earlier: ['1.1.1d-150200.11.57.1', '1.1.1l-150400.7.22.1'], cves: ['CVE-2026-0068'] }, { fixed: [], reserved: [], earlier: ['1.1.1l-150400.7.22.1'], cves: ['CVE-2026-0060'] }]],
+  ]);
 
   // ---- Alpine
   assert.deepEqual(await apk(['Alpine Linux 3.20'], [

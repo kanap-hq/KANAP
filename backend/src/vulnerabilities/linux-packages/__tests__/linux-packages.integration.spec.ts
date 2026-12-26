@@ -10,7 +10,7 @@ import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.qu
 import { feedReadStates } from '../../../installation/feeds-installation-status';
 import { takeTenantRunLock } from '../../../common/tenant-run-lock';
 import { ADVISORY_FILES, indexAddress, LinuxAdvisoriesFeedService, type LinuxFeedRuntime } from '../linux-advisories-feed.service';
-import { packageList, record, release as releaseOf, tarXz, ubuntuRecord, zip } from './linux-advisories.fixtures';
+import { packageList, record, release as releaseOf, suseRecord, tarXz, ubuntuRecord, zip } from './linux-advisories.fixtures';
 import { DEFAULT_FILE_LIMITS } from '../public-files';
 import { vulnerabilityHomeSummary } from '../../vulnerability-home-summary';
 
@@ -511,4 +511,41 @@ async function testRedHat(world: World) {
   ], 'the kernel that runs is not known: the newest installed, to be confirmed');
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat]);
+/** SUSE: the modules of a service pack, the kernel that runs, LTSS, and who built a package, whichever server is read first. */
+async function testSuse(world: World) {
+  const s = await estate(world);
+  const M = 'SUSE:Linux Enterprise Module for Basesystem 15';
+  s.host.files.set(ADVISORY_FILES.suse, zip([
+    suseRecord('SUSE-SU-1', [cve(1)], [`${M} SP7`], [{ 'openssl-3': '3.5.0-150700.5.56.1', libopenssl3: '3.5.0-150700.5.56.1' }]),
+    suseRecord('SUSE-SU-2', [cve(5)], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.28.1' }]),
+    suseRecord('SUSE-SU-3', [cve(2)], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ sudo: '1.9.15p5-150600.3.15.1' }]),
+  ]));
+  const SUSE = 'SUSE LLC <https://www.suse.com/>';
+  const list = (publisher: string, ...more: Array<[string, string]>) => [['glibc', '2.38-150600.14.32.1'], ...more].map(([name, version]) => software(publisher, name, version, { package_format: 'rpm' }));
+  const sles = (name: string, publisher = SUSE) => host(name, list(publisher, ['openssl-3', '3.5.0-150700.5.45.2'], ['libopenssl3', '3.5.0-150700.5.45.2'], ['kernel-default', '6.4.0-150700.53.28.1'], ['kernel-default', '6.4.0-150700.53.16.1'], ['chromium', '143.0-bp157.2.3.1']), {},
+    { name: 'SUSE Linux Enterprise Server 15 SP7', version: '15.7', build: '6.4.0-150700.53.16-default' });
+  const sixth = (system: string) => host('SRV-2', list(SUSE, ['sudo', '1.9.15p5-150600.3.9.1']), {}, { name: system, version: '15.6', build: null });
+  const linesOf = async (at: number) => (await s.reach.ofAsset(s.servers[at], s.opts)).packages.map((line) => [line.package.name, line.target_version, line.closed.total, line.package.reasons, line.package.reserved && [line.package.reserved.total, line.package.reserved.version]]);
+  for (const first of [SUSE, 'Example Corp']) {
+    await world.mg.query(`DELETE FROM inventory_installations WHERE tenant_id = $1`, [world.tenantId]);
+    await world.mg.query(`DELETE FROM inventory_software WHERE tenant_id = $1`, [world.tenantId]);
+    await read(world, [host('SRV-2', list(first, ['openssl-3', '1.0-1']), {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null })], false);
+    await read(world, [sles('SRV-1')], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    assert.deepEqual(await linesOf(0), [['openssl-3', '3.5.0-150700.5.56.1', 1, [], null], ['kernel-default', '6.4.0-150700.53.28.1', 1, ['restart'], null]], `${first} first`);
+    const check = (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
+    assert.deepEqual([check.state, check.release, check.unrecognised_names, check.unfixed, check.kernel], ['examined', 'SUSE Linux Enterprise Server 15 SP7', ['chromium'], null, { known: true, name: 'kernel-default', version: '6.4.0-150700.53.16.1' }]);
+  }
+  // 15 SP6 after its general support: for the subscribers of LTSS, and an update like the others on SLES for SAP.
+  const said: unknown[] = [];
+  for (const system of ['SUSE Linux Enterprise Server 15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6']) {
+    await read(world, [sixth(system)], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    said.push(await linesOf(1));
+  }
+  assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
+}
+
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

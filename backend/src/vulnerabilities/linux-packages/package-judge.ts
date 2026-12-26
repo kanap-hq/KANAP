@@ -1,6 +1,6 @@
 import { packageBuilder } from '../../inventory/software-name';
 import type { PackageAdvisories } from './advisory-collector';
-import { debKernelKey, hasDebForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, hasDebForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, suseStreamOf, type LinuxRelease } from './linux-releases';
 import { withoutRebuild, type IndexedSource } from './package-index';
 import { comparePackageVersions, parseRpmVersion } from './package-version-order';
 
@@ -382,13 +382,32 @@ export class ReleaseJudge {
     const numbered = (fix: string) => build(/^\d+:/.test(fix) ? fix : `0:${fix}`);
     const unsure = epochs.size > 1 && held === version && !/^\d+:/.test(version);
     for (const fix of advisories.fixes) {
+      if (fix.earlier) {
+        // The fix of the service pack the package is from, else those of all of them.
+        const pack = suseStreamOf(version);
+        const own = fix.earlier.filter((one) => pack !== null && suseStreamOf(one) === pack);
+        const among = own.length > 0 ? own : fix.earlier;
+        const placed = this.place(version, among);
+        if (placed === 'affected') {
+          add(verdict.cves, fix.cves);
+          targets.push(this.highest(among));
+        } else if (placed !== 'fixed') doubt(fix.cves, placed === 'between' ? 'several_fixes' : 'version_unknown', among);
+        continue;
+      }
       const same = (one: string) => isModular(one) === modular;
       const fixed = fix.fixed.filter(same).map(numbered);
       const extended = fix.reserved.filter(same).map(numbered);
       // Fixed in another form of the package only: this one is not the package the advisory speaks of.
       if (fixed.length === 0 && extended.length === 0) continue;
       const main = fixed.length > 0 ? this.place(build(held), fixed) : null;
-      if (main === 'fixed' && !unsure) continue;
+      if (main === 'fixed' && !unsure) {
+        // SUSE corrects some flaws again after the general support, for the subscribers of LTSS.
+        if (this.release.source === 'suse' && extended.length > 0 && this.place(held, extended) !== 'fixed') {
+          add(verdict.reserved, fix.cves);
+          reservedTargets.push(this.highest(extended));
+        }
+        continue;
+      }
       if (modular) doubt(fix.cves, 'module', fixed);
       else if (unsure) doubt(fix.cves, 'epoch', fixed);
       else if (main === 'unknown') doubt(fix.cves, 'version_unknown', fixed);

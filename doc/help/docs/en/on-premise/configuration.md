@@ -478,7 +478,7 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 Notes:
 
 - The API needs outbound HTTPS, port 443, to `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` and `euvdservices.enisa.europa.eu`, or to your mirrors (see [Firewall rules](#firewall-rules)).
-- For Linux servers whose inventory lists their packages, and for the containers of the applications, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) and `dl-cdn.alpinelinux.org` (Alpine). Without them or a [mirror](#linux-packages-mirror), the packages are not examined and the record of each server or application says so.
+- For Linux servers whose inventory lists their packages, and for the containers of the applications, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) and `dl-cdn.alpinelinux.org` (Alpine). Without them or a [mirror](#linux-packages-mirror), the packages are not examined and the record of each server or application says so.
 - Reading the advisories of Ubuntu takes memory for less than a minute a day: about 150 MB more in the API, and 65 MB for the `unxz` program it runs in the same container.
 - An address that redirects the advisories or the package lists to another host is refused: `LINUX_PACKAGES_FEED_URL` names the final address of a mirror. An address with a user name and a password (`https://user:password@…`) is refused too, and the API says so when it starts.
 - Without a mirror, the CVE.org list comes from the GitHub releases: the full export at the first reading (about 640 MB, read in about a minute), then the daily changes, from 0.5 to 13 MB a day. The API needs outbound HTTPS, port 443, to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`.
@@ -501,6 +501,7 @@ Notes:
 | Each version of Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` and `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` for 12) |
 | Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
 | AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, once for all versions |
 | Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, once for all versions |
 | Each version of Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` and the same with `community` (`v3.22` for 3.22) |
 
