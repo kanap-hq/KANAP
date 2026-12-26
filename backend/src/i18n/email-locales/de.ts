@@ -181,7 +181,7 @@ export const de: EmailStrings = {
       unknownVersion: 'Version nicht erfasst (möglicherweise betroffen)',
       view: 'Schwachstellen öffnen',
       more: 'Und {{count}} weitere: Öffnen Sie die Seite, um alle zu sehen.',
-      ruledOut: 'Früher gemeldet und seither ausgeschlossen: {{list}}.',
+      ruledOut: 'Früher gemeldet und seither widerlegt: {{list}}.',
       ruledOutMore: ' und {{count}} weitere',
     },
     weeklyReview: {

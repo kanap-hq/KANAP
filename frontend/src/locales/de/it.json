@@ -621,9 +621,11 @@
           "kadratis": "Kadratis"
         },
         "filter": {
-          "both": "Beide"
+          "both": "Beide",
+          "nvdAndPublisher": "NVD und Hersteller"
         },
         "badgeHint": "NVD: die US-amerikanische Schwachstellendatenbank. Hersteller: der Eintrag, den der Hersteller auf CVE.org veröffentlicht hat.",
+        "badgeHintKadratis": "Kadratis: die Korrekturen, die Hersteller in ihren Versionshinweisen ankündigen.",
         "scoreFromPublisher": "Vom Hersteller veröffentlichte Bewertung: Die NVD hat sie noch nicht bewertet",
         "title": "Quellen",
         "nvdLabel": "NVD:",
@@ -678,6 +680,12 @@
             "modules": "Module {{list}}",
             "unnamed": "Eintrag des Herstellers"
           },
+          "vendor": {
+            "fixed": "Kadratis: behoben in {{version}}",
+            "older": "Kadratis: behoben ab {{next}}. Ihre Version, {{version}}, ist älter.",
+            "between": "Kadratis: behoben in {{before}} und ab {{next}}. Ihre Version, {{version}}, liegt dazwischen.",
+            "link": "Ankündigung des Herstellers"
+          },
           "status": {
             "affected_one": "betroffen",
             "affected_other": "betroffen",
@@ -694,12 +702,14 @@
           "never": "{{source}} noch nicht gelesen",
           "nvd": "NVD",
           "cve_org": "Hersteller (CVE.org)",
+          "kadratis": "Kadratis",
           "cisa_kev": "CISA KEV",
           "eu_kev": "EU KEV",
           "epss": "EPSS",
           "euvd": "EUVD",
           "failingNvd": "Das letzte Lesen der NVD ist fehlgeschlagen",
           "failingCveOrg": "Das letzte Lesen von CVE.org ist fehlgeschlagen",
+          "failingKadratis": "Das letzte Lesen der Kadratis-Hinweise ist fehlgeschlagen",
           "failingCisaKev": "Das letzte Lesen von CISA KEV ist fehlgeschlagen",
           "failingEuKev": "Das letzte Lesen von EU KEV ist fehlgeschlagen",
           "failingEpss": "Das letzte Lesen von EPSS ist fehlgeschlagen",
@@ -708,6 +718,8 @@
           "staleNvd_other": "Die NVD wurde seit {{count}} Tagen nicht gelesen",
           "staleCveOrg_one": "CVE.org wurde seit {{count}} Tag nicht gelesen",
           "staleCveOrg_other": "CVE.org wurde seit {{count}} Tagen nicht gelesen",
+          "staleKadratis_one": "Die Kadratis-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleKadratis_other": "Die Kadratis-Hinweise wurden seit {{count}} Tagen nicht gelesen",
           "staleCisaKev_one": "CISA KEV wurde seit {{count}} Tag nicht gelesen",
           "staleCisaKev_other": "CISA KEV wurde seit {{count}} Tagen nicht gelesen",
           "staleEuKev_one": "EU KEV wurde seit {{count}} Tag nicht gelesen",
@@ -762,12 +774,15 @@
         },
         "sources": {
           "nvd": "der NVD",
-          "cve_org": "CVE.org"
+          "cve_org": "CVE.org",
+          "kadratis": "Kadratis"
         },
         "concerned": "Laut {{source}} betroffen, seit {{date}}",
         "concernedFixed": "Laut {{source}} betroffen, seit {{date}}: behoben in {{version}}",
-        "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut der anderen Quelle nicht",
+        "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
         "notComparable": "Zu bestätigen seit {{date}}: Diese Version lässt sich nicht mit den Angaben von {{source}} vergleichen",
+        "vendorOlder": "Zu bestätigen seit {{date}}: behoben ab {{version}}, und diese Version ist älter",
+        "vendorSilent": "Zu bestätigen seit {{date}}: Die Ankündigungen des Herstellers sagen nicht, ob diese Version die Korrektur enthält",
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
         "ruledOut": "Von {{source}} widerlegt am {{date}}",
         "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
