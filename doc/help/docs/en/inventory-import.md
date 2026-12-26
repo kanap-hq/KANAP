@@ -181,8 +181,8 @@ Turn on **Update automatically** to have GLPI read every 6 hours. It starts afte
 ### When GLPI changes
 
 - **A computer added again.** GLPI gives it a new number. Kadratis recognises it by its serial number, or by its name when it has none, and keeps its record. The details of the server show the change under **Decisions**.
-- **Another GLPI address.** Read it once yourself. Servers are recognised the same way, and the others are back in **To decide**. Nothing is written automatically until you check the servers and press **Apply**.
-- **A reading that fails** changes nothing in Kadratis. One reading takes at most 20 minutes, 200 MB, and 300,000 rows per table of GLPI (the workstations and their software count too).
+- **Another GLPI address.** Read it once yourself. Servers are recognised the same way. The others are read as new servers, and those the new address does not have show under **Differences**. The automatic update waits until you check the servers and press **Apply**.
+- **A reading that fails.** Your records stay as they are. One reading takes at most 20 minutes, 200 MB, and 300,000 rows per table of GLPI (the workstations and their software count too).
 
 ### GLPI and Netbox together
 

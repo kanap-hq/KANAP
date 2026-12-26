@@ -1025,7 +1025,8 @@
         "newServer": "Servidor nuevo",
         "existingServer": "Servidor existente",
         "systemChange": "{{from}} pasa a {{to}}",
-        "systemNew": "Sistema operativo: {{to}}"
+        "systemNew": "Sistema operativo: {{to}}",
+        "completes": "Por completar: {{fields}}"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1280,6 +1281,7 @@
         "platforms": "Sistemas operativos",
         "publisher": "Editor",
         "change": "{{before}} → {{after}}",
+        "number": "número {{number}} en la fuente",
         "states": {
           "to_decide": "Por decidir",
           "ready": "Listo",
@@ -1293,6 +1295,7 @@
         "readFailed": "No se ha podido iniciar la lectura. Inténtelo de nuevo.",
         "running": "Leyendo GLPI…",
         "off": "El inventario de GLPI no se lee. Active su lectura en la configuración de la integración.",
+        "offForAdmin": "El inventario de GLPI no se lee. Un administrador de la configuración de IA puede activar su lectura en la configuración de la integración.",
         "first": "Lea GLPI: Kadratis reconoce los servidores y el software, y pregunta por el resto una sola vez.",
         "failed": "La última lectura, del {{date}}, ha fallado. {{cause}}",
         "applied_one": "{{count, count}} cambio escrito automáticamente, en lo que ya estaba decidido.",
@@ -1302,7 +1305,8 @@
           "hidden_software_one": "{{count, count}} instalación es de un software que la cuenta de GLPI no puede leer.",
           "hidden_software_other": "{{count, count}} instalaciones son de software que la cuenta de GLPI no puede leer.",
           "no_software": "GLPI ya no indica ningún software: nada se da por desinstalado.",
-          "no_computer": "GLPI no indica ningún ordenador para esta cuenta."
+          "no_computer": "GLPI no indica ningún ordenador para esta cuenta.",
+          "apply_first": "La dirección de GLPI ha cambiado: no se escribe nada automáticamente hasta que usted revise los servidores y aplique una vez."
         }
       },
       "netbox": {

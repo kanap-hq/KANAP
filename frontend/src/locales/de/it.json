@@ -1025,7 +1025,8 @@
         "newServer": "Neuer Server",
         "existingServer": "Vorhandener Server",
         "systemChange": "{{from}} wird zu {{to}}",
-        "systemNew": "Betriebssystem: {{to}}"
+        "systemNew": "Betriebssystem: {{to}}",
+        "completes": "Zu ergänzen: {{fields}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1280,6 +1281,7 @@
         "platforms": "Betriebssysteme",
         "publisher": "Hersteller",
         "change": "{{before}} → {{after}}",
+        "number": "Nummer {{number}} in der Quelle",
         "states": {
           "to_decide": "Zu entscheiden",
           "ready": "Bereit",
@@ -1293,6 +1295,7 @@
         "readFailed": "Das Lesen konnte nicht gestartet werden. Versuchen Sie es erneut.",
         "running": "GLPI wird gelesen…",
         "off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
+        "offForAdmin": "Das Inventar von GLPI wird nicht gelesen. Ein Administrator der KI-Einstellungen kann das Lesen in den Einstellungen der Integration einschalten.",
         "first": "Lesen Sie GLPI: Kadratis erkennt die Server und die Software und fragt nur einmal nach dem Rest.",
         "failed": "Das letzte Lesen am {{date}} ist fehlgeschlagen. {{cause}}",
         "applied_one": "{{count, count}} Änderung automatisch geschrieben, bei bereits Entschiedenem.",
@@ -1302,7 +1305,8 @@
           "hidden_software_one": "{{count, count}} Installation gehört zu einer Software, die das GLPI-Konto nicht lesen darf.",
           "hidden_software_other": "{{count, count}} Installationen gehören zu Software, die das GLPI-Konto nicht lesen darf.",
           "no_software": "GLPI nennt keine Software mehr: Nichts gilt als entfernt.",
-          "no_computer": "GLPI nennt für dieses Konto keinen Computer."
+          "no_computer": "GLPI nennt für dieses Konto keinen Computer.",
+          "apply_first": "Die Adresse von GLPI hat sich geändert: Es wird nichts automatisch geschrieben, bis Sie die Server geprüft und einmal angewendet haben."
         }
       },
       "netbox": {

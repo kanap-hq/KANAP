@@ -1025,7 +1025,8 @@
         "newServer": "Nouveau serveur",
         "existingServer": "Serveur existant",
         "systemChange": "{{from}} devient {{to}}",
-        "systemNew": "Système d'exploitation : {{to}}"
+        "systemNew": "Système d'exploitation : {{to}}",
+        "completes": "À compléter : {{fields}}"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1280,6 +1281,7 @@
         "platforms": "Systèmes d’exploitation",
         "publisher": "Éditeur",
         "change": "{{before}} → {{after}}",
+        "number": "numéro {{number}} dans la source",
         "states": {
           "to_decide": "À décider",
           "ready": "Prêt",
@@ -1293,6 +1295,7 @@
         "readFailed": "La lecture n’a pas pu démarrer. Réessayez.",
         "running": "Lecture de GLPI en cours…",
         "off": "L’inventaire de GLPI n’est pas lu. Activez sa lecture dans les paramètres de l’intégration.",
+        "offForAdmin": "L’inventaire de GLPI n’est pas lu. Un administrateur des paramètres d’IA peut activer sa lecture, dans les paramètres de l’intégration.",
         "first": "Lisez GLPI : Kadratis reconnaît les serveurs et les logiciels, et demande le reste une seule fois.",
         "failed": "La dernière lecture, le {{date}}, a échoué. {{cause}}",
         "applied_one": "{{count, count}} changement écrit automatiquement, sur ce qui était déjà décidé.",
@@ -1302,7 +1305,8 @@
           "hidden_software_one": "{{count, count}} installation concerne un logiciel que le compte GLPI ne peut pas lire.",
           "hidden_software_other": "{{count, count}} installations concernent des logiciels que le compte GLPI ne peut pas lire.",
           "no_software": "GLPI ne donne plus aucun logiciel : rien n’est considéré comme désinstallé.",
-          "no_computer": "GLPI ne donne aucun ordinateur pour ce compte."
+          "no_computer": "GLPI ne donne aucun ordinateur pour ce compte.",
+          "apply_first": "L’adresse de GLPI a changé : rien n’est écrit automatiquement tant que vous n’avez pas vérifié les serveurs et appliqué une fois."
         }
       },
       "netbox": {

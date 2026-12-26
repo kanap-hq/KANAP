@@ -176,7 +176,13 @@ Dans GLPI, le compte doit avoir le droit de lire les ordinateurs et les logiciel
 
 ### Mise à jour automatique
 
-Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs que vous avez déjà appliqués restent à jour : leur système d'exploitation, et les logiciels que vous avez déjà appliqués sur au moins un serveur. Les nouveaux serveurs et les nouveaux logiciels vous attendent dans les listes.
+Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs que vous avez déjà appliqués restent à jour : leur système d'exploitation, et les logiciels que vous avez déjà appliqués sur au moins un serveur. Les nouveaux serveurs et les nouveaux logiciels vous attendent dans les listes, tout comme un système d'exploitation qui n'est pas encore parmi vos technologies.
+
+### Quand GLPI change
+
+- **Un ordinateur ajouté de nouveau.** GLPI lui donne un nouveau numéro. Kadratis le reconnaît par son numéro de série, ou par son nom quand il n'en a pas, et garde sa fiche. Les détails du serveur montrent le changement sous **Décisions**.
+- **Une autre adresse GLPI.** Lisez-la une fois vous-même. Les serveurs sont reconnus de la même façon. Les autres sont lus comme de nouveaux serveurs, et ceux que la nouvelle adresse n'a pas apparaissent dans **Différences**. La mise à jour automatique attend que vous ayez vérifié les serveurs et cliqué sur **Appliquer**.
+- **Une lecture qui échoue.** Vos fiches restent telles quelles. Une lecture prend au plus 20 minutes, 200 Mo et 300 000 lignes par table de GLPI (les postes de travail et leurs logiciels comptent aussi).
 
 ### GLPI et Netbox ensemble
 
@@ -191,7 +197,7 @@ Chacun donne ce qu'il connaît le mieux :
 
 - Un serveur absent de Netbox porte la mention **Netbox ne le connaît pas.**
 - Quand un serveur disparaît de l'un des deux, il est signalé. Vous pouvez le retirer une fois que l'autre ne le voit plus non plus.
-- Quand GLPI est déconnecté ou que la lecture de son inventaire est désactivée, Netbox donne de nouveau le système d'exploitation à sa prochaine synchronisation.
+- Quand GLPI est déconnecté, que la lecture de son inventaire est désactivée ou qu'aucune lecture n'a réussi depuis sept jours, Netbox donne de nouveau le système d'exploitation à sa prochaine synchronisation.
 
 ## Netbox
 
