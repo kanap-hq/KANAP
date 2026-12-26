@@ -1171,6 +1171,7 @@ const CVE_NAMES = {
   ],
   "fortios": [
     { vendor: "Fortinet", product: "FortiOS", version: null },
+    { vendor: "n/a", product: "Fortinet FortiOS" },
   ],
   "gitlab": [
     { vendor: "GitLab", product: "GitLab", version: null },
