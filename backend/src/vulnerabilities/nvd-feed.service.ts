@@ -7,6 +7,7 @@ import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.
 import { withTenant } from '../common/tenant-runner';
 import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
+import { KadratisFeedService, type KadratisSummary } from './kadratis-feed.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
 import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
@@ -167,6 +168,8 @@ export type FeedSummary = {
   rows_removed: number;
   /** The CVE.org pass of this run, when that service is wired. */
   cve_org?: CveListSummary;
+  /** The Kadratis advisories feed read by this run. Absent when no key is shipped. */
+  kadratis?: KadratisSummary;
   /** The feed was turned off during the collection: the products left were not asked for. */
   turned_off?: true;
 };
@@ -286,6 +289,8 @@ export class NvdFeedService implements OnModuleInit {
     @Optional() private readonly cveList?: CveListFeedService,
     /** The switch as stored, read again at the head of a run and before each product (`feedOn`). */
     @Optional() private readonly installationSettings?: InstallationSettingsService,
+    /** The Kadratis advisories feed. Specs that build the service by hand leave it out. */
+    @Optional() private readonly kadratisFeed?: KadratisFeedService,
   ) {}
 
   /**
@@ -352,7 +357,7 @@ export class NvdFeedService implements OnModuleInit {
     return new Set(rows.map((r) => r.id));
   }
 
-  /** The scheduled run: collect the NVD, then CVE.org, match every tenant, stamp the signals, then tell the owners what is new. */
+  /** The scheduled run: collect the NVD, then CVE.org, then the Kadratis feed, match every tenant, stamp the signals, then tell the owners what is new. */
   async run(runtime: FeedRuntime = defaultRuntime()): Promise<FeedSummary> {
     this.raisedCves = new Set();
     try {
@@ -384,6 +389,12 @@ export class NvdFeedService implements OnModuleInit {
       }
     } catch (error: any) {
       summary.errors.push(`CVE.org: ${String(error?.message ?? error).slice(0, 300)}`);
+    }
+    // Before the matching, which reads it. It never throws: a refused file leaves the previous one.
+    const kadratis = await this.kadratisFeed?.collect();
+    if (kadratis && kadratis.status !== 'disabled') {
+      summary.kadratis = kadratis;
+      if (kadratis.error) summary.errors.push(`Kadratis: ${kadratis.error}`);
     }
     const raised = Array.from(this.raisedCves);
     const notified = await this.notifiedTenantIds();

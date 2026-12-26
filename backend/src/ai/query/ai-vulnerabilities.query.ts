@@ -117,7 +117,7 @@ const SEVERITY_RANK = (severity: string) =>
 
 export const VULNERABILITY_SEVERITIES = ['critical', 'high', 'medium', 'low', 'none'] as const;
 export const VULNERABILITY_ROW_STATES = ['to_review', 'handled', 'not_affected'] as const;
-export const VULNERABILITY_SOURCES = ['nvd', 'cve_org'] as const;
+export const VULNERABILITY_SOURCES = ['nvd', 'cve_org', 'kadratis'] as const;
 
 /** The values of `match_basis` on a row that no longer matches, as the page's Match filter. */
 export const VULNERABILITY_UNMATCHED_BASES = ['ruled_out', 'no_longer_matches'] as const;
@@ -512,7 +512,7 @@ export async function listAiVulnerabilities(
   };
 }
 
-const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org' };
+const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };
 
 /**
  * How fresh the feeds are, as the page's feed line (`vulnerabilityFeedSources`, `feedText.ts`):
@@ -529,5 +529,6 @@ export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>)
       // As text: the dispatcher's redaction (MCP and chat) walks objects and would empty a Date.
       last_success_at: feed.last_success_at ? new Date(feed.last_success_at).toISOString() : null,
       failing: feed.failing,
+      ...(feed.source === 'kadratis' ? { file_generated_at: feed.generated_at ?? null } : {}),
     }));
 }

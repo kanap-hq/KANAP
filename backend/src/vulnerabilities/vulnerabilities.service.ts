@@ -12,6 +12,7 @@ import type { CsvLanguage } from '../common/csv-sheet/types';
 import { typedTextRows, writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { readTechnology, technologyReference, UUID_RE } from '../technologies/technology-rows';
+import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
 import { gridTextClause, gridTextModel } from '../technologies/technologies.service';
 import { TechnologyReachService } from '../technologies/technology-reach.service';
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
@@ -20,6 +21,9 @@ import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql } from './vulnerability-reach-counts';
+import type { VendorFix } from './kadratis-feed-format';
+import type { CatalogBranches } from './vulnerability-arbitration';
+import { kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 
@@ -80,7 +84,8 @@ export type VulnerabilityFilters = {
   epss?: unknown;
   /**
    * Which feed produced the row. `nvd` keeps a row the NVD matched, `cve_org` a row CVE.org
-   * matched, `both` a row both matched. A row both matched stays in `nvd` and in `cve_org`.
+   * matched, `kadratis` a row the vendors' fixes concern, `both` a row the NVD and CVE.org both
+   * matched. A row several sources matched stays in each of them.
    */
   source?: unknown;
 };
@@ -188,9 +193,12 @@ type Row = {
   technology_item_number: number;
   editor: string | null;
   version_label: string | null;
+  /** The version as the matching reads it (`installedVersion`). */
+  version_cpe: string | null;
+  version_catalog_key: string | null;
   /** Whether this row alerts: the version's exception, or the technology's setting. */
   alerts: boolean;
-  /** The feeds that produced the row, as stored (`cve_org`, `nvd`, or both). */
+  /** The feeds that produced the row, as stored (`cve_org`, `nvd`, `kadratis`). */
   match_sources: string[] | null;
   /** The matching's last verdict: the source that decided, since when, and the fix it names. */
   verdict_source: MatchSource | null;
@@ -273,33 +281,38 @@ function estateChoice(value: unknown): boolean {
   throw new BadRequestException('estate must be 1 or 0.');
 }
 
-/** The feeds of a row, in a stable order (`cve_org`, then `nvd`). */
+/** The feeds of a row, in a stable order (`MATCH_SOURCES`). */
 function sortedSources(value: unknown): MatchSource[] {
   const raw = Array.isArray(value) ? value : [];
-  const found = new Set(raw.filter((item): item is MatchSource => item === 'nvd' || item === 'cve_org'));
-  return MATCH_SOURCES.filter((source) => found.has(source));
+  return MATCH_SOURCES.filter((source) => raw.includes(source));
 }
 
-/** The CSV cell: `NVD`, `CVE.org`, or `NVD, CVE.org`. */
+/** The CSV cell: the names of the sources, such as `NVD, CVE.org`. */
 function sourceLabel(sources: readonly MatchSource[]): string {
   const labels: string[] = [];
   if (sources.includes('nvd')) labels.push('NVD');
   if (sources.includes('cve_org')) labels.push('CVE.org');
+  if (sources.includes('kadratis')) labels.push('Kadratis');
   return labels.join(', ');
 }
 
-/** `nvd`, `cve_org` or `both`, or nothing. Anything else is a 400. */
-function sourceChoice(value: unknown): 'nvd' | 'cve_org' | 'both' | null {
+type SourceChoice = MatchSource | 'both';
+
+const isSourceChoice = (value: string): value is SourceChoice => value === 'both' || (MATCH_SOURCES as readonly string[]).includes(value);
+
+/** A source or `both`, or nothing. Anything else is a 400. */
+function sourceChoice(value: unknown): SourceChoice | null {
   const raw = String(value ?? '').trim().toLowerCase();
   if (!raw) return null;
-  if (raw === 'nvd' || raw === 'cve_org' || raw === 'both') return raw;
-  throw new BadRequestException('source must be nvd, cve_org or both.');
+  if (isSourceChoice(raw)) return raw;
+  throw new BadRequestException('source must be nvd, cve_org, kadratis or both.');
 }
 
-/** A row the named feed matched. `both` keeps a row both feeds matched. */
-const SOURCE_SQL: Record<'nvd' | 'cve_org' | 'both', string> = {
+/** A row the named feed matched. `both` keeps a row the NVD and CVE.org both matched. */
+const SOURCE_SQL: Record<SourceChoice, string> = {
   nvd: `'nvd' = ANY (tv.match_sources)`,
   cve_org: `'cve_org' = ANY (tv.match_sources)`,
+  kadratis: `'kadratis' = ANY (tv.match_sources)`,
   both: `tv.match_sources @> ARRAY['cve_org', 'nvd']::text[]`,
 };
 
@@ -375,8 +388,18 @@ function presentRow(r: Row) {
 
 type FeedMatch = { source: MatchSource; [key: string]: unknown };
 
+/** What the NVD and CVE.org name for a technology, and the vendor's fix with the catalog entry its branches are read in. */
+type TechnologyMatches = { nvd: FeedMatch[]; cve_org: FeedMatch[]; vendor: { fix: VendorFix; catalog: CatalogBranches } | null };
+
+/** The vendor's fix as this row's version reads it. */
+function vendorMatches(row: Row, vendor: TechnologyMatches['vendor']): FeedMatch[] {
+  if (!vendor) return [];
+  const version = { label: row.version_label, cpe_version: row.version_cpe, catalog_key: row.version_catalog_key };
+  return [{ source: 'kadratis', ...presentVendorFix(vendor.fix, version, vendor.catalog) }];
+}
+
 /** Rows of one CVE grouped per technology, versions by label (unknown version last). */
-function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Record<MatchSource, FeedMatch[]>>) {
+function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, TechnologyMatches>) {
   const byTech = new Map<string, { technology_id: string; reference: string | null; name: string; editor: string | null; versions: Array<ReturnType<typeof presentRow> & { matches: FeedMatch[] }> }>();
   for (const r of rows) {
     const entry = byTech.get(r.technology_id) ?? {
@@ -386,11 +409,12 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Record<
       editor: r.editor,
       versions: [],
     };
-    const prepared = matchesByTechnology.get(r.technology_id) ?? { cve_org: [], nvd: [] };
+    const prepared = matchesByTechnology.get(r.technology_id) ?? { cve_org: [], nvd: [], vendor: null };
     // A version the feed did not match carries none of that feed's criteria, unless the sources
-    // disagree on it or one of them ruled it out: both readings then show.
-    const bothReadings = !r.matching || r.match_basis === 'sources_disagree';
-    const matches = (bothReadings ? MATCH_SOURCES : sortedSources(r.match_sources)).flatMap((source) => prepared[source]);
+    // disagree on it or one of them ruled it out: every reading then shows.
+    const everyReading = !r.matching || r.match_basis === 'sources_disagree';
+    const matches = (everyReading ? MATCH_SOURCES : sortedSources(r.match_sources))
+      .flatMap((source) => (source === 'kadratis' ? vendorMatches(r, prepared.vendor) : prepared[source]));
     entry.versions.push({ ...presentRow(r), matches });
     byTech.set(r.technology_id, entry);
   }
@@ -573,26 +597,28 @@ function feedFailing(row: { last_error: string | null; last_attempt_at: Date | s
 
 /**
  * How fresh each feed is, as the page reads it (`GET /vulnerabilities/sources`, field `items`)
- * and the assistant (`feeds`). Both sources are always named, with null dates when no pass has
- * written a row. `failing` is true when the last attempt is newer than the last success and an
+ * and the assistant (`feeds`). The NVD and CVE.org are always named, with null dates when no pass
+ * has written a row; the Kadratis feed is named when this version ships a key to check it, with the
+ * date of the file it last read (`generated_at`). `failing` is true when the last attempt is newer than the last success and an
  * error was kept. The error text stays in the database: it can name a mirror.
  * `vulnerability_feed_sources` is a platform table, shared by every tenant: it has no tenant column.
- * The exploitation catalogues are `vulnerabilitySignalSources` (the route's `signals`). This
- * function stays on NVD and CVE.org: the assistant's type names only those two.
+ * The exploitation catalogues are `vulnerabilitySignalSources` (the route's `signals`).
  */
 export async function vulnerabilityFeedSources(mg: Pick<EntityManager, 'query'>) {
-  const rows: Array<{ source: string; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null }> = await mg.query(
-    `SELECT source, last_success_at, last_attempt_at, last_error
+  const sources = (['nvd', 'cve_org', 'kadratis'] as const).filter((source) => source !== 'kadratis' || kadratisFeedShipped());
+  const rows: Array<{ source: string; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; cursor: unknown }> = await mg.query(
+    `SELECT source, last_success_at, last_attempt_at, last_error, cursor
        FROM vulnerability_feed_sources
       WHERE source = ANY($1::text[])`,
-    [['nvd', 'cve_org']],
+    [sources],
   );
   const bySource = new Map(rows.map((row) => [row.source, row]));
   const enabled: Record<MatchSource, boolean> = {
     nvd: Features.VULNERABILITY_FEED_ENABLED,
     cve_org: cveListEnabled(),
+    kadratis: Features.VULNERABILITY_FEED_ENABLED,
   };
-  return (['nvd', 'cve_org'] as const).map((source) => {
+  return sources.map((source) => {
     const row = bySource.get(source);
     return {
       source,
@@ -600,6 +626,7 @@ export async function vulnerabilityFeedSources(mg: Pick<EntityManager, 'query'>)
       last_attempt_at: row?.last_attempt_at ?? null,
       failing: feedFailing(row),
       enabled: enabled[source],
+      ...(source === 'kadratis' ? { generated_at: kadratisGeneratedAt(row?.cursor) } : {}),
     };
   });
 }
@@ -829,7 +856,7 @@ export class VulnerabilitiesService {
    * `version` (labels, `null` for the rows without version), text filters on `cve_id` and
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
-   * together match every row) and on `source` (`nvd`, `cve_org`, `both`; an unknown value
+   * together match every row) and on `source` (`nvd`, `cve_org`, `kadratis`, `both`; an unknown value
    * matches nothing, several match the rows any of them would keep) and on `match` (the bases of
    * `MATCH_BASES` for the rows that match, `ruled_out` and `no_longer_matches` for those that no
    * longer do, which only these values bring back while to review); set filters on `asset` and
@@ -910,7 +937,7 @@ export class VulnerabilitiesService {
     if (sources) {
       const parts = sources
         .map((value) => value.toLowerCase())
-        .filter((value): value is 'nvd' | 'cve_org' | 'both' => value === 'nvd' || value === 'cve_org' || value === 'both')
+        .filter(isSourceChoice)
         .map((value) => SOURCE_SQL[value]);
       out.push(parts.length ? `(${parts.join(' OR ')})` : 'false');
     }
@@ -930,10 +957,10 @@ export class VulnerabilitiesService {
    * was not matched by (`groupByTechnology`). Nothing is stored.
    */
   private async sourceMatches(mg: EntityManager, tenantId: string, cveId: string, technologyIds: string[]) {
-    const map = new Map<string, Record<MatchSource, FeedMatch[]>>();
+    const map = new Map<string, TechnologyMatches>();
     if (technologyIds.length === 0) return map;
-    const techs: Array<{ id: string; cpe_products: string[] | null; cve_names: unknown }> = await mg.query(
-      `SELECT id, cpe_products, cve_names FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    const techs: Array<{ id: string; cpe_products: string[] | null; cve_names: unknown; catalog_key: string | null }> = await mg.query(
+      `SELECT id, cpe_products, cve_names, catalog_key FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, technologyIds],
     );
     const criteria: NvdCriterion[] = await mg.query(
@@ -949,10 +976,14 @@ export class VulnerabilitiesService {
         WHERE cve_id = $1`,
       [cveId],
     );
+    const { byProduct } = await vendorFixesOf(mg, techs.flatMap((tech) => tech.catalog_key ?? []), cveId);
+    const catalog = byProduct.size > 0 ? await effectiveCatalogProducts(mg, Array.from(byProduct.keys())) : null;
     for (const tech of techs) {
       const products = productsOf(tech.cpe_products);
       const names = readCveNames(tech.cve_names);
-      map.set(tech.id, { nvd: nvdMatches(criteria, products), cve_org: orgMatches(blocks, names, products) });
+      const fix = tech.catalog_key ? byProduct.get(tech.catalog_key)?.get(cveId) : undefined;
+      const entry = fix ? catalog?.get(fix.product) : undefined;
+      map.set(tech.id, { nvd: nvdMatches(criteria, products), cve_org: orgMatches(blocks, names, products), vendor: fix && entry ? { fix, catalog: entry } : null });
     }
     return map;
   }
@@ -969,6 +1000,7 @@ export class VulnerabilitiesService {
     tv.detected_at, tv.state_changed_at,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
     t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
+    v.cpe_version AS version_cpe, v.catalog_key AS version_catalog_key,
     ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
