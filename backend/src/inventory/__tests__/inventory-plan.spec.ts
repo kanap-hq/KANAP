@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
-import { branchOf, isPending, operatingSystemOf, planGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
+import { branchOf, isPending, operatingSystemOf, planGroup, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from '../inventory-plan';
 import { recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
 
 // What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
@@ -8,7 +8,7 @@ import { recognizeServer, usableSerial, type KnownAsset, type ObservedHost } fro
 const version = (label: string, id: string | null = label): PlanVersion => ({ id, label, cpe_version: null, build_prefixes: null });
 const seen = (id: string, number: string, more: Partial<PlanInstallation> = {}): PlanInstallation => ({ id, host_id: 'h', software_name: 'x', package_format: null, version: number, link_id: null, applied_version: null, ...more });
 const link = (id: string, label: string | null, installed: string | null, source = 'agent', ref: string | null = 'file'): PlanLink => ({ id, technology_version_id: label, label, cpe_version: null, build_prefixes: null, installed_version: installed, source, source_ref: ref });
-const plan = (installations: PlanInstallation[], links: PlanLink[] = [], versions = [version('2.4'), version('2.2')]) => planGroup({ source: 'file', versions, installations, links });
+const plan = (installations: PlanInstallation[], links: PlanLink[] = [], versions = [version('2.4'), version('2.2')], more: Partial<PlanGroup> = {}) => planGroup({ source: 'file', versions, installations, links, ...more });
 
 // ---- The branch of a number ------------------------------------------------------------------------
 assert.deepEqual(branchOf([version('2.4'), version('2')], '2.4.58-1ubuntu8.21', 'apache2'), { label: '2.4', id: '2.4' }, 'the most precise, inside the package version');
@@ -19,6 +19,10 @@ assert.deepEqual(branchOf([], '26.218.1108', 'Tool'), { label: '26.218', id: nul
 assert.deepEqual(branchOf([version('2019'), version('2022')], '15.0.2000.5', 'Microsoft SQL Server 2019'), { label: '2019', id: '2019' }, 'the release of the name, when no number begins with it');
 assert.deepEqual(branchOf([version('11'), version('9')], '10.1.4', 'Reader 11'), { label: '10', id: null }, 'a number of another version than the name says counts more than the name');
 assert.equal(branchOf([version('1.0')], null, 'Tool'), null);
+assert.deepEqual([branchOf([], '23.01', '7-Zip'), branchOf([version('23.1')], '23.01', '7-Zip'), branchOf([version('23.1'), version('23.01')], '23.01.2', '7-Zip'), branchOf([version('24.08')], '23.01', '7-Zip')], [
+  { label: '23.01', id: null }, { label: '23.1', id: '23.1' }, { label: '23.01', id: '23.01' }, { label: '23.01', id: null },
+], 'a version is written as it is read, and is one the technology already has');
+assert.deepEqual(branchOf([version('RC')], 'rc', 'Tool'), { label: 'RC', id: 'RC' }, 'as the technology compares its labels');
 
 // ---- What an application writes ----------------------------------------------------------------------
 assert.deepEqual(plan([seen('i', '2.4.58')]).writes, [{ link_id: null, label: '2.4', version_id: '2.4', installed_version: '2.4.58', installations: ['i'] }]);
@@ -31,7 +35,17 @@ const settled = seen('i', '2.4.58', { link_id: 'l', applied_version: '2.4.58' })
 assert.deepEqual(plan([settled], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], removed: [], unchanged: 1 }, 'nothing to write twice');
 assert.deepEqual(plan([{ ...settled, version: '2.4.60' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, installed_version }) => [link_id, installed_version]), [['l', '2.4.60']], 'the link follows the version');
 assert.deepEqual(plan([{ ...settled, version: '2.2.9' }], [link('l', '2.4', '2.4.58')]).writes.map(({ link_id, label }) => [link_id, label]), [['l', '2.2']], 'and the branch');
-assert.deepEqual(plan([{ ...settled, link_id: null }]), { writes: [], held: [], removed: ['i'], unchanged: 0 }, 'a link a person deleted is not written again');
+const removed = { removed: true };
+assert.deepEqual(plan([{ ...settled, link_id: null }, seen('new', '2.2.1')], [], undefined, removed), { writes: [], held: [], removed: ['i', 'new'], unchanged: 0 }, 'a link a person deleted is not written again, for another version neither');
+assert.deepEqual(plan([{ ...settled, version: '2.4.60' }, seen('gone', '2.2.1', { applied_version: '2.2.1' })], [link('l', '2.4', '2.4.58')], undefined, removed).writes.map(({ link_id, installations }) => [link_id, installations]), [['l', ['i']]], 'the link that stays follows its version');
+
+// A connection takes over what a file wrote, a file never what a connection wrote.
+const taken = (links: PlanLink[], more: Partial<PlanGroup> = {}) => plan([seen('i', '2.4.60')], links, undefined, { source: 'glpi', ...more }).writes.map(({ link_id, label }) => [link_id, label]);
+assert.deepEqual(taken([link('l', '2.4', '2.4.60')]), [['l', '2.4']]);
+assert.deepEqual(taken([link('l', '2.2', '2.2.1')]), [['l', '2.4']], 'whatever version the file said');
+assert.deepEqual(taken([link('l', '2.2', '2.2.1')], removed), [], 'but not to put back what a person deleted');
+assert.deepEqual(taken([link('l', '2.4', '2.4.58'), link('m', '2.2', null, 'manual', null)]), [], 'nor beside a link a person wrote');
+assert.deepEqual(plan([seen('i', '2.4.60')], [link('l', '2.4', '2.4.60', 'agent', 'glpi')], undefined, { source: 'glpi' }).writes.map(({ link_id }) => link_id), ['l'], 'the row takes its link');
 
 // A link of a person, or of another source, speaks for the software: nothing is written.
 for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agent', 'glpi']] as const) {

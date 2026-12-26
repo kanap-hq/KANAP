@@ -1,18 +1,16 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, asset, contextOf, createHarness, host, id, linksOf, names, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology, withoutCveList,
+  application, apply, asset, contextOf, createHarness, createHere, decide, decideServer, difference, host, id, linksOf, names, PROD, published, read, refused, rolledBack, rowsOf, seed, serverNamed,
+  software, softwareNamed, technology, withoutCveList,
   type Harness, type World,
 } from './inventory.fixtures';
 
 // The software inventory from its reading to its links (lot V6a of 26.12.5): nothing reaches the
 // records before Apply, a person is asked in doubt, and what a person typed is never changed.
 
-const PROD = { kind: 'virtual_machine', environment: 'prod' };
 /** Products CVE.org publishes and the catalog does not hold. */
 const browsers = async ({ mg }: Pick<World, 'mg'>) => { await published(mg, 'Mozilla', 'Thunderbird', 2); await published(mg, 'Microsoft', 'Microsoft Edge'); };
-const difference = async (world: World) => (await world.h.controller.differences({}, world.ctx)).items.map((row) => [row.kind, row.server.name, row.technology?.name ?? null] as const);
-const apply = (world: World, body: Record<string, unknown> = {}) => world.h.controller.apply(body, world.ctx);
 const audits = async ({ mg, tenantId }: World, table: string) => (await mg.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = $2`, [tenantId, table]))[0].n as number;
 
 /** Three machines, as a small company has them. */
@@ -27,14 +25,6 @@ const machines = () => [
     software('Microsoft Corporation', 'Security Update for Windows (KB5000001)', null, { component: 'update' }), software('Microsoft Corporation', 'Photos', '2024.1', { component: 'built_in' }),
   ], { kind: 'Desktop' }, { name: 'Microsoft Windows 11 Pro', version: '25H2', build: '26200.9711' }),
 ];
-
-async function decideServer(world: World, name: string, decision: Record<string, unknown>) {
-  return world.h.controller.decideServers({ ids: [(await serverNamed(world, name)).id], decision }, world.ctx);
-}
-async function decide(world: World, name: string, decision: Record<string, unknown>) {
-  return world.h.controller.decideSoftware({ ids: [(await softwareNamed(world, name)).id], decision }, world.ctx);
-}
-const createHere = (world: World) => ({ action: 'create', asset: { ...PROD, location_id: world.locationId } });
 
 /** The whole path, on a small company: what is ready, asked and set aside, then two applications. */
 async function testWholePath(world: World) {
@@ -149,6 +139,25 @@ async function testNextPasses(world: World) {
   await read(world, [db], false);
   assert.equal((await controller.summary(world.ctx)).servers.missing, 0);
   assert.equal((await serverNamed(world, 'brest-app')).state, 'applied');
+}
+
+/** A version with a zero in front is one version of its technology, whichever reading brings it. */
+async function testVersionLabels(world: World) {
+  await published(world.mg, '7-Zip', '7-Zip');
+  const list = (...found: Array<[string, string]>) => found.map(([name, number]) => host(name, [software('7-Zip', '7-Zip', number)]));
+  for (const name of ['plouay-1', 'plouay-2', 'plouay-3']) await asset(world, name);
+  await read(world, list(['plouay-1', '23.01'], ['plouay-2', '24.08']));
+  await apply(world);
+  await read(world, list(['plouay-1', '23.01'], ['plouay-2', '24.09'], ['plouay-3', '23.01']));
+  await apply(world);
+  const labels = async () => (await world.mg.query(`SELECT v.label FROM technology_versions v JOIN technologies t ON t.id = v.technology_id WHERE v.tenant_id = $1 AND t.name = '7-Zip' ORDER BY 1`, [world.tenantId])).map((row: { label: string }) => row.label);
+  assert.deepEqual(await labels(), ['23.01', '24.08', '24.09']);
+  // Written `23.1` by hand, it is the same one.
+  await world.mg.query(`UPDATE technology_versions SET label = '23.1' WHERE tenant_id = $1 AND label = '23.01'`, [world.tenantId]);
+  await asset(world, 'plouay-4');
+  await read(world, list(['plouay-4', '23.01']), false);
+  await apply(world);
+  assert.deepEqual(await labels(), ['23.1', '24.08', '24.09']);
 }
 
 /** The links and the operating system of a person or of another source are never changed: the disagreement is shown. */
@@ -598,7 +607,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

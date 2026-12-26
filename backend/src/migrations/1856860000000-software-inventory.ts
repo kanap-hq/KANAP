@@ -14,10 +14,13 @@ const TABLES = ['inventory_software', 'inventory_installations'] as const;
  *   a decision, what a next reading compares with, and what was written (`link_id`, `assignment_id`),
  *   which nothing else says: `asset_technologies` names a technology, not the software it came from,
  *   and has no row for the software set aside, that the security notices of the distributions need.
- *   `applied_version`: the version the inventory wrote itself. With `link_id` null, a person deleted
- *   that link since, and it is not written again; null with `link_id` set, another source holds it.
+ *   `applied_version`: the version read when the link was written, or found written by somebody else.
+ *   `applied_to`: the record and the product of that link (`<asset>|technology:<id>`, or
+ *   `application:<id>`). With no link any more, a person deleted it: no inventory writes that product
+ *   on that record again. A row written once is never deleted by a reading, or it would be forgotten.
  * - `asset_external_links` holds the machines of an inventory, as it holds those of Netbox: `observed`
- *   is what the source says of one, `proposal` what becomes of it on Apply. Both are null for Netbox.
+ *   is what the source says of one, `proposal` what becomes of it on Apply, `system_asset_id` the
+ *   record whose operating system came from it, for the same reason. The three are null for Netbox.
  *
  * Rerun-safe. `down()` drops the two tables and the machines of the inventories; the links they wrote
  * on the servers are the workspace's, and stay.
@@ -28,7 +31,9 @@ export class SoftwareInventory1856860000000 implements MigrationInterface {
   public async up(runner: QueryRunner): Promise<void> {
     await runner.query(`ALTER TABLE asset_external_links
       ADD COLUMN IF NOT EXISTS observed jsonb NULL,
-      ADD COLUMN IF NOT EXISTS proposal jsonb NULL`);
+      ADD COLUMN IF NOT EXISTS proposal jsonb NULL,
+      ADD COLUMN IF NOT EXISTS system_asset_id uuid NULL REFERENCES assets(id) ON DELETE SET NULL`);
+    await runner.query(`CREATE INDEX IF NOT EXISTS idx_asset_external_links_system_asset ON asset_external_links (system_asset_id)`);
 
     await runner.query(`
       CREATE TABLE IF NOT EXISTS inventory_software (
@@ -77,6 +82,7 @@ export class SoftwareInventory1856860000000 implements MigrationInterface {
         link_id uuid NULL REFERENCES asset_technologies(id) ON DELETE SET NULL,
         assignment_id uuid NULL REFERENCES app_asset_assignments(id) ON DELETE SET NULL,
         applied_version text NULL,
+        applied_to text NULL,
         first_seen_at timestamptz NOT NULL DEFAULT now(),
         missing_since timestamptz NULL,
         CONSTRAINT inventory_installations_version_check CHECK (char_length(version) <= 100)
@@ -112,6 +118,6 @@ export class SoftwareInventory1856860000000 implements MigrationInterface {
       await runner.query('DELETE FROM asset_external_links WHERE tenant_id = $1 AND observed IS NOT NULL', [tenant.id]);
     }
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [found ?? '']);
-    await runner.query(`ALTER TABLE asset_external_links DROP COLUMN IF EXISTS proposal, DROP COLUMN IF EXISTS observed`);
+    await runner.query(`ALTER TABLE asset_external_links DROP COLUMN IF EXISTS system_asset_id, DROP COLUMN IF EXISTS proposal, DROP COLUMN IF EXISTS observed`);
   }
 }

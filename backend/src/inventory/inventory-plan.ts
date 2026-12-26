@@ -2,7 +2,7 @@ import { installedVersionFollows, type VersionPrefixes } from '../technologies/i
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
-import { INVENTORY_LINK_SOURCE } from './inventory.types';
+import { INVENTORY_LINK_SOURCE, type InventorySource } from './inventory.types';
 import type { ObservedHost } from './server-recognition';
 
 /**
@@ -31,8 +31,18 @@ export type PlanLink = {
   source: string;
   source_ref: string | null;
 };
-/** One technology on one server, with everything the inventory reads of it there. */
-export type PlanGroup = { source: string; versions: readonly PlanVersion[]; installations: readonly PlanInstallation[]; links: readonly PlanLink[] };
+/** One technology on one server, with everything the inventory reads of it there. `removed`: a person deleted a link of this technology on this server. */
+export type PlanGroup = { source: string; versions: readonly PlanVersion[]; installations: readonly PlanInstallation[]; links: readonly PlanLink[]; removed?: boolean };
+
+/**
+ * Whether a source may change what is written: its own links, and those a file wrote when it is a
+ * connection, which knows the server better. A file never changes the link of a connection.
+ */
+export const speaksFor = (source: string, link: Pick<PlanLink, 'source' | 'source_ref'>): boolean =>
+  link.source === INVENTORY_LINK_SOURCE && (link.source_ref === source || (link.source_ref === FILE && source !== FILE));
+/** The connections first: what they say is there when a file is read. */
+export const connectionsFirst = <T extends { source: string }>(a: T, b: T): number => Number(a.source === FILE) - Number(b.source === FILE);
+const FILE: InventorySource = 'file';
 
 export type LinkWrite = {
   /** The link to change; null: a new one. */
@@ -49,7 +59,7 @@ export type GroupPlan = {
   writes: LinkWrite[];
   /** Installations a link of another source, or of a person, speaks for: nothing is written for them. */
   held: Array<{ installation_id: string; link_id: string; differs: boolean }>;
-  /** Installations whose link a person deleted: not written again. */
+  /** Installations of a product a person took off the server: not written again. */
   removed: string[];
   unchanged: number;
 };
@@ -59,20 +69,20 @@ export function isPending(row: Pick<PlanInstallation, 'version' | 'link_id' | 'a
   return row.applied_version == null ? row.link_id == null : row.link_id != null && row.applied_version !== row.version;
 }
 
+/** Lets go of what was written for a row `i` of `inventory_installations`, in SQL. What a person deleted stays known (`applied_to`). */
+export const LET_GO = `link_id = NULL, assignment_id = NULL, applied_version = NULL,
+  applied_to = CASE WHEN i.link_id IS NULL AND i.assignment_id IS NULL THEN i.applied_to END`;
+
 /** `isPending`, in SQL, for a row of `inventory_installations` not missing. */
 export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL
   THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL ELSE ${i}.link_id IS NOT NULL AND ${i}.applied_version <> ${i}.version END)`;
 
 export function planGroup(group: PlanGroup): GroupPlan {
   const plan: GroupPlan = { writes: [], held: [], removed: [], unchanged: 0 };
-  const ours = group.links.filter((link) => link.source === INVENTORY_LINK_SOURCE && link.source_ref === group.source);
+  const ours = group.links.filter((link) => speaksFor(group.source, link));
   const others = group.links.filter((link) => !ours.includes(link));
-  const present = group.installations.filter((item) => {
-    if (item.applied_version != null && item.link_id == null) plan.removed.push(item.id);
-    return item.applied_version == null || item.link_id != null;
-  });
   if (others.length > 0) {
-    for (const item of present) {
+    for (const item of group.installations) {
       const agreeing = others.find((link) => agrees(item, link));
       const link = agreeing ?? others.find(({ id }) => id === item.link_id) ?? others[0];
       plan.held.push({ installation_id: item.id, link_id: link.id, differs: !agreeing });
@@ -82,7 +92,7 @@ export function planGroup(group: PlanGroup): GroupPlan {
 
   // Two numbers of one branch are one link, which keeps the older: the flaws of the server are its.
   const branches = new Map<string, { label: string | null; id: string | null; number: string | null; items: PlanInstallation[] }>();
-  for (const item of present) {
+  for (const item of group.installations) {
     const number = item.version ? packageVersion(item.version, item.package_format) : null;
     const branch = branchOf(group.versions, number, item.software_name);
     const key = branch?.label.toLowerCase() ?? '';
@@ -100,14 +110,20 @@ export function planGroup(group: PlanGroup): GroupPlan {
     return { branch, link };
   });
   for (const { branch, link: same } of wanted) {
-    // The link of an installation that changed branch follows it; a link nothing explains is left, and signalled.
-    const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item)) ?? null;
+    // The link of an installation that changed branch follows it, and so does the one a file wrote for another version; a link nothing explains is left, and signalled.
+    const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item))
+      ?? (group.removed ? null : ours.find((item) => free.has(item) && item.source_ref !== group.source)) ?? null;
     if (link) free.delete(link);
-    if (link && link === same && link.installed_version === branch.number && branch.items.every((item) => item.link_id === link.id && !isPending(item))) plan.unchanged += 1;
+    if (!link && group.removed) plan.removed.push(...branch.items.map(({ id }) => id));
+    else if (link && link === same && !rewrites(group.source, branch.id, branch.number, link) && branch.items.every((item) => item.link_id === link.id && !isPending(item))) plan.unchanged += 1;
     else plan.writes.push({ link_id: link?.id ?? null, label: branch.label, version_id: branch.id, installed_version: branch.number, installations: branch.items.map(({ id }) => id) });
   }
   return plan;
 }
+
+/** Whether a link says something else than what the source writes. */
+export const rewrites = (source: string, versionId: string | null, number: string | null, link: PlanLink): boolean =>
+  link.technology_version_id !== versionId || link.installed_version !== number || link.source_ref !== source;
 
 /** Whether a link somebody else wrote says what the inventory reads: the same branch, and the same number when it has one. */
 function agrees(item: PlanInstallation, link: PlanLink): boolean {
@@ -147,11 +163,16 @@ export function branchOf(versions: readonly PlanVersion[], number: string | null
     if (named.kind !== 'none' && (!plain || installedVersionFollows(plain, true, named.row))) return { label: named.row.label, id: named.row.id };
   }
   if (!plain) return null;
-  const segments = versionSegments(plain);
-  if (!segments) return { label: plain, id: null };
+  // `23.01` is written as it is read, and is the `23.1` a technology already has.
+  const named = (label: string) => {
+    const own = versions.find((version) => version.label.trim().toLowerCase() === label.toLowerCase())
+      ?? versions.find((version) => /^\d+(?:\.\d+)*$/.test(version.label.trim()) && compareVersions(version.label, label) === 0);
+    return own ? { label: own.label, id: own.id } : { label, id: null };
+  };
+  if (!versionSegments(plain)) return named(plain);
   const shapes = versions.filter((version) => !version.build_prefixes?.length).map((version) => /^\d+(?:\.\d+)*$/.exec(version.label.trim())?.[0].split('.').length).filter((length): length is number => !!length);
   const depth = shapes.length > 0 ? mostFrequent(shapes) : 2;
-  return { label: segments.slice(0, depth).join('.'), id: null };
+  return named((/^\d+(?:\.\d+)*/.exec(plain)?.[0] ?? versionSegments(plain)!.join('.')).split('.').slice(0, depth).join('.'));
 }
 
 function mostFrequent(values: readonly number[]): number {

@@ -4,7 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { writeAuditLog } from '../audit/audit.service';
 import { InventoryNamesService } from './inventory-names.service';
 import {
-  boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
+  boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
 import { recognizeServer, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
@@ -120,7 +120,7 @@ export class InventoryReadingService {
     const hostIds = await this.storeHosts(mg, tenantId, source, wanted, counts);
 
     const stored: StoredInstallation[] = await mg.query(
-      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
+      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_to IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
          FROM inventory_installations WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
       [tenantId, Array.from(hostIds.values())],
     );
@@ -173,12 +173,13 @@ export class InventoryReadingService {
       );
     }
     if (changed.length > 0) {
-      // An application carries no version of its own on a server: nothing to write again for it.
+      // Nothing to write again when the link is another's, nor for an application, which has no version of its own on a server.
       await mg.query(
         `UPDATE inventory_installations i SET version = c.version, missing_since = NULL,
-                applied_version = CASE WHEN i.assignment_id IS NOT NULL THEN c.version ELSE i.applied_version END
+                applied_version = CASE WHEN i.assignment_id IS NOT NULL OR (i.link_id IS NOT NULL AND NOT EXISTS (
+                  SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref = $4)) THEN c.version ELSE i.applied_version END
            FROM unnest($2::uuid[], $3::text[]) AS c(id, version) WHERE i.tenant_id = $1 AND i.id = c.id`,
-        [tenantId, changed.map((row) => row.id), changed.map((row) => row.version)],
+        [tenantId, changed.map((row) => row.id), changed.map((row) => row.version), source],
       );
     }
     if (back.length > 0) await mg.query(`UPDATE inventory_installations SET missing_since = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, back]);
@@ -337,12 +338,19 @@ export class InventoryReadingService {
     );
   }
 
-  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it. */
+  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it, or something was written for it once. */
   private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
     const kept = new Set(read);
     const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !kept.has(row.external_id));
-    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && (row.asset_id || row.proposal.by === 'person')).map((row) => row.id);
-    const left = absent.filter((row) => !row.asset_id && row.proposal.by !== 'person').map((row) => row.id);
+    const written: Array<{ id: string }> = absent.length === 0 ? [] : await mg.query(
+      `SELECT id FROM asset_external_links h WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.host_id = h.id AND i.applied_to IS NOT NULL))`,
+      [tenantId, absent.map(({ id }) => id)],
+    );
+    const known = new Set(written.map(({ id }) => id));
+    const stays = (row: StoredHost) => !!row.asset_id || row.proposal.by === 'person' || known.has(row.id);
+    const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && stays(row)).map((row) => row.id);
+    const left = absent.filter((row) => !stays(row)).map((row) => row.id);
     if (signalled.length > 0) {
       await mg.query(
         `UPDATE asset_external_links SET state = 'missing', proposal = proposal || jsonb_build_object('missing_since', now()), updated_at = now()

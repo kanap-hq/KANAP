@@ -15,7 +15,7 @@ import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import type { Difference } from './inventory-apply.service';
-import { pendingSql } from './inventory-plan';
+import { LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
@@ -660,10 +660,11 @@ export class InventoryListsService {
   /** Lets go of what was written for the software when it now becomes something else. The links stay, and are signalled. */
   private async detachSoftware(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<void> {
     await mg.query(
-      `UPDATE inventory_installations i SET link_id = NULL, assignment_id = NULL, applied_version = NULL
+      `UPDATE inventory_installations i SET ${LET_GO}
          FROM inventory_software s
         WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND s.tenant_id = i.tenant_id AND s.id = i.software_id
           AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
+          AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
           AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
           AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
                            WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)`,
@@ -705,7 +706,7 @@ export class InventoryListsService {
         [tenantId, JSON.stringify(moved.map(({ row, proposal, candidates }) => ({ id: row.id, proposal, candidates })))],
       );
       await mg.query(
-        `UPDATE inventory_installations SET link_id = NULL, assignment_id = NULL, applied_version = NULL WHERE tenant_id = $1 AND host_id = ANY($2::uuid[])
+        `UPDATE inventory_installations i SET ${LET_GO} WHERE tenant_id = $1 AND host_id = ANY($2::uuid[])
             AND (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_version IS NOT NULL)`,
         [tenantId, ids],
       );
