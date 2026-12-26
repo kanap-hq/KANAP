@@ -143,6 +143,7 @@ SMTP ne fonctionne qu'en single-tenant et l'emporte sur Resend quand les deux so
 | `KEV_FEED_URL` | Adresse d'un miroir du catalogue CISA des vulnérabilités exploitées connues. | le miroir GitHub de la CISA (raw.githubusercontent.com) |
 | `EPSS_FEED_URL` | Adresse d'un miroir des scores EPSS du jour. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse d'un miroir de la base européenne des vulnérabilités de l'ENISA. | `https://euvdservices.enisa.europa.eu` |
+| `KADRATIS_FEED_URL` | Adresse d'un miroir des avis Kadratis : le dossier qui sert feed.json.gz et feed.json.gz.sig. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Lit la liste CVE.org avec les autres sources. false la désactive seule. Une valeur réglée sur la page s'applique aussitôt. Aussi réglable sur la page **Administration > Installation > Flux externes**. | la valeur enregistrée pour l'installation, sinon celle des vulnérabilités |
 | `CVE_LIST_EXPORT_URL` | Miroir de l'export complet de la liste CVE.org : une adresse http(s) ou le chemin d'un fichier dans le conteneur api. |  |
 | `CVE_LIST_RELEASES_URL` | Adresse de l'API des releases GitHub de la liste CVE.org. À changer seulement derrière un proxy qui la réécrit. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
