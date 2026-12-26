@@ -63,7 +63,7 @@ Eine Paginierung erscheint unter der Liste, wenn es mehr als 20 Ausführungen gi
 
 ## Aufgaben der externen Datenquellen
 
-Die Aufgabe `vulnerability-feed` (die NVD und die CVE.org-Liste) und die Aufgabe `vulnerability-signals` (CISA, ENISA und EPSS) stehen immer in der Liste, auch auf einer On-Premise-Installation. Solange die Schwachstellen unter [Externe Datenquellen](external-feeds.md) ausgeschaltet sind, endet eine Ausführung der einen oder anderen, geplant oder über **Jetzt ausführen**, sofort als Erfolg, mit Details, die sagen, dass der Schwachstellen-Abruf ausgeschaltet ist, und liest nichts.
+Die Aufgabe `vulnerability-feed` (die NVD, die CVE.org-Liste und die von Herstellern angekündigten Korrekturen) und die Aufgabe `vulnerability-signals` (CISA, ENISA und EPSS) stehen immer in der Liste, auch auf einer On-Premise-Installation. Solange die Schwachstellen unter [Externe Datenquellen](external-feeds.md) ausgeschaltet sind, endet eine Ausführung der einen oder anderen, geplant oder über **Jetzt ausführen**, sofort als Erfolg, mit Details, die sagen, dass der Schwachstellen-Abruf ausgeschaltet ist, und liest nichts.
 
 ## Tipps
 
