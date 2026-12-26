@@ -43,7 +43,7 @@ Pulsar **Escape** en el título de una tarea nueva, hacer clic en **Cancelar** o
 **Muy recomendado**:
   - **Descripción**: Descripción detallada de la tarea
   - **Asignado**: Quién es responsable
-  - **Fecha de vencimiento**: Cuándo debe completarse
+  - **Fecha de vencimiento**: Cuándo debe completarse. No puede ser anterior a la fecha de inicio
 
 ---
 
@@ -81,6 +81,7 @@ La cuadrícula de Tareas muestra todas las tareas de su organización.
 | **Contexto** | El tipo de entidad (Proyecto, Presupuesto, Contrato, Incidente o "Independiente"). Presupuesto abarca las líneas OPEX y CAPEX |
 | **Estado** | Estado actual con un punto de color |
 | **Puntuación** | Puntuación de prioridad calculada |
+| **Fecha de vencimiento** | Cuándo vence la tarea |
 | **Asignado** | Persona asignada |
 | **Clasificación** | Categoría del portafolio |
 | **Flujo** | Flujo del portafolio |
@@ -92,7 +93,6 @@ La cuadrícula de Tareas muestra todas las tareas de su organización.
 | **Entrada relacionada** | El nombre de la entidad vinculada (vacío para tareas independientes). Un contrato muestra su referencia y su nombre, como `CTR-3 · Acme support` |
 | **Fase** | Fase del proyecto (para tareas de proyecto) |
 | **Prioridad** | Nivel de prioridad |
-| **Fecha de vencimiento** | Cuándo vence la tarea |
 | **Creado** | Cuándo se creó la tarea |
 | **Última modificación** | Cuándo se actualizó la tarea por última vez |
 | **Descripción** | Texto de descripción de la tarea |
@@ -555,7 +555,7 @@ Hay tres modos de exportación disponibles:
 |-------------|-------------|-------|
 | `status` | Estado de la tarea | Acepta el código o el nombre, en cualquiera de los cuatro idiomas |
 | `start_date` | Fecha de inicio | Formato de fecha: AAAA-MM-DD |
-| `due_date` | Fecha de vencimiento | Formato de fecha: AAAA-MM-DD |
+| `due_date` | Fecha de vencimiento | Formato de fecha: AAAA-MM-DD. Se rechaza una fila cuyo vencimiento es anterior a la fecha de inicio |
 
 **Campos de personas**:
 

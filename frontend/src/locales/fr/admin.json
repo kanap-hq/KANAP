@@ -1829,7 +1829,8 @@
       "deployment": "Déploiement {{deployment}}",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} ajouté",
-      "interfaceJobDeleted": "Job {{name}} supprimé"
+      "interfaceJobDeleted": "Job {{name}} supprimé",
+      "hours": "{{hours}} h"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."

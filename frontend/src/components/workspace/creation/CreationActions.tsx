@@ -25,6 +25,9 @@ type Props = {
   done?: boolean;
 };
 
+/** How long Done takes no pointer: a press meant for Create lands within it. */
+export const DONE_SETTLE_MS = 1200;
+
 /**
  * The record shown around `from` (its page, else the whole screen) is being written: a leave now
  * would be followed by the page moving to the record, so the title's Escape waits as Cancel does.
@@ -45,7 +48,8 @@ export function isCreationWriting(from: Element | null): boolean {
  * labels (`useMissingAnnouncement`).
  *
  * Done is never reached from Create: a pointer click counts as Done only when its press began on
- * Done, and only as the first click of a series. The click on Create writes the record; it may
+ * Done, and only as the first click of a series, and not in the moment after the pill turned to Done: a
+ * complete draft writes itself, and the pointer may already be on its way to Create. The click on Create writes the record; it may
  * come back, and the pill turn to Done, between the two clicks of a double-click. A click from the
  * keyboard (detail 0) counts.
  */
@@ -53,8 +57,12 @@ export default function CreationActions({ onCreate, onCancel, busy = false, writ
   const { t } = useTranslation('common');
   const createRef = React.useRef<HTMLButtonElement>(null);
   const announcement = useMissingAnnouncement(createRef);
-  // What the pill said when the pointer last pressed it.
+  // Whether the pointer last pressed a pill that had said Done long enough to be read.
   const pressedOnDone = React.useRef(false);
+  const doneSince = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (done) doneSince.current = performance.now();
+  }, [done]);
 
   // Listens after the fields, which keep the keys they use (a comment sends itself), and before
   // the page's own save shortcut on the window.
@@ -96,7 +104,7 @@ export default function CreationActions({ onCreate, onCancel, busy = false, writ
         size="small"
         disabled={busy}
         onPointerDown={(event) => {
-          pressedOnDone.current = done;
+          pressedOnDone.current = done && performance.now() - doneSince.current >= DONE_SETTLE_MS;
           // Safari gives a pressed button no focus: the field being typed would not commit.
           event.currentTarget.focus();
         }}

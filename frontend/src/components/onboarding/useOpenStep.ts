@@ -82,7 +82,7 @@ export function useOpenStep() {
     };
     try {
       const opened = await find();
-      if (!opened) { navigate(href); return; }
+      if (!opened) { navigate(href, { state: { onboardingEmpty: true } satisfies StepLocationState }); return; }
       const state: StepLocationState = { onboardingRecord: opened.record ?? undefined };
       navigate(`${opened.path}?${STEP_PARAM}=${encodeURIComponent(stepKey)}`, { state });
     } catch {

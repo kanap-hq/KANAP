@@ -405,7 +405,7 @@ Sur une colonne vide, un clic sur un onglet bascule aussitôt. Sur une colonne q
 
 **Montant** :
 
-- **Montant annuel** : le total de la colonne pour l'année
+- **Montant annuel** : le total de la colonne pour l'année. Saisissez-le ou collez-le comme vous écrivez les nombres dans votre langue, avec ou sans espaces et devise (`12 500`, `1.250.000`, `650 000 €`). Un texte qui n'est pas un nombre, comme `12k`, est refusé avec un message et l'ancien montant reste
 - **Quand** : **Toute l'année**, **Une période** avec les dates **Du** et **Au**, ou **À une date** avec une seule **Date**
 - **Répartition** : **Linéaire** ou **4-4-5**. À une date, il n'y a pas de répartition : le mois de la date prend tout le montant
 - La carte de la colonne dit ce que vous obtenez, par exemple « Répartition linéaire » et « 9 mois, avril à décembre », ou « Le 10 févr. 26 ». Avec **Une période**, survolez l'icône d'information à côté des dates pour lire la règle du 15

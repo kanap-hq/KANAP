@@ -145,7 +145,8 @@
     "reviewStates": "Review states",
     "previousTask": "Previous task",
     "nextTask": "Next task",
-    "closeDialog": "Close dialog"
+    "closeDialog": "Close dialog",
+    "showColon": "Show:"
   },
   "yearTabs": {
     "single": "Year: {{year}}",
@@ -284,6 +285,7 @@
     }
   },
   "messages": {
+    "notANumber": "“{{text}}” cannot be read as a number.",
     "loadFailed": "Failed to load data",
     "saveFailed": "Failed to save preferences",
     "loadFailedRefresh": "Failed to load data. Please refresh the page.",
@@ -1756,6 +1758,7 @@
     },
     "firstSteps": {
       "title": "Your first five steps",
+      "titleFewer": "Your first steps",
       "progress": "{{done}}/{{total}}",
       "hide": "Hide the first steps",
       "markDone": "Mark as done",
@@ -1825,7 +1828,8 @@
         },
         "map_application": {
           "title": "An application record",
-          "hint": "Here is an application record. Explore the properties panel and the tabs to discover every facet of this key object."
+          "hint": "Here is an application record. Explore the properties panel and the tabs to discover every facet of this key object.",
+          "hintEmpty": "No application to show you yet. The record of an application gathers its properties, its environments and its relations."
         },
         "map_technologies": {
           "title": "Technologies, end of support and vulnerabilities",
@@ -1853,7 +1857,8 @@
         },
         "portfolio_request": {
           "title": "A request and its score",
-          "hint": "Here is a request, on its Scoring tab: the criteria and the computed score. Once approved, it becomes a project in one click."
+          "hint": "Here is a request, on its Scoring tab: the criteria and the computed score. Once approved, it becomes a project in one click.",
+          "hintEmpty": "No request to show you yet. A request holds the criteria of its evaluation and a calculated score; once approved, it becomes a project in one click."
         },
         "portfolio_import": {
           "title": "Your data",
@@ -1861,7 +1866,8 @@
         },
         "own_projects": {
           "title": "Your project",
-          "hint": "The project from the request is created. Explore its details: owners, project team, phases, effort…"
+          "hint": "The project from the request is created. Explore its details: owners, project team, phases, effort…",
+          "hintEmpty": "No project to show you yet. A project holds its purpose, its team, its phases and its relations: the request it comes from, its applications and its budget lines."
         },
         "own_request": {
           "title": "Your first request",
@@ -1881,7 +1887,8 @@
         },
         "portfolio_project": {
           "title": "The project born from the request",
-          "hint": "Here is a project born from a request: objective, team, phases, and under Relations the original request, its applications and its budget lines."
+          "hint": "Here is a project born from a request: objective, team, phases, and under Relations the original request, its applications and its budget lines.",
+          "hintEmpty": "No project to show you yet. A project holds its purpose, its team, its phases and its relations: the request it comes from, its applications and its budget lines."
         },
         "portfolio_tasks": {
           "title": "Tasks",

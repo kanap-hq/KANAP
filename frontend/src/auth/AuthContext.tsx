@@ -22,7 +22,7 @@ import { changeAppLanguage, detectBrowserLocale, LANGUAGE_OVERRIDE_STORAGE_KEY, 
 import { clearUserClientState } from './userClientState';
 import { isDataAccessLimited, isReservedInLimitedAccess, type DataAccessProfile } from './dataAccess';
 
-type PermissionLevel = 'reader' | 'contributor' | 'member' | 'manager' | 'admin';
+export type PermissionLevel = 'reader' | 'contributor' | 'member' | 'manager' | 'admin';
 type Claims = {
   isGlobalAdmin: boolean;
   isBillingAdmin: boolean;

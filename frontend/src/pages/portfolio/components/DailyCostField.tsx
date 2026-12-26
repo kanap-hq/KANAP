@@ -63,7 +63,7 @@ export default function DailyCostField({
   const commit = () => {
     if (readOnly) return;
     const text = draft.trim();
-    const next = text ? parseAmount(text) : null;
+    const next = text ? parseAmount(text, locale) : null;
     if (text && next == null) {
       setInvalid(true);
       return;

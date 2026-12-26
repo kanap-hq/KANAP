@@ -237,7 +237,7 @@ Identifique sus mayores líneas presupuestarias para un año dado.
 - **Medida**: **Importe** o **ETC** (consulte [Elegir importe o ETC](#elegir-importe-o-etc))
 - **Año**: Año anterior, actual o siguiente
 - **Métrica**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
-- **Cantidad top**: Cuántas líneas mostrar (predeterminado: 10, mínimo: 1)
+- **Líneas mostradas**: Cuántas líneas mostrar (predeterminado: 10, mínimo: 1)
 - **Tipo de gráfico**: Gráfico circular o gráfico de barras horizontales
 - **Excluir líneas**: marque las líneas que quiere dejar fuera
 - **Excluir cuentas**: marque las cuentas que quiere dejar fuera
@@ -278,7 +278,7 @@ Identifique los mayores cambios entre dos columnas presupuestarias (cualquier co
 - **Medida**: **Importe** o **ETC** (consulte [Elegir importe o ETC](#elegir-importe-o-etc))
 - **Año de origen** y **Métrica de origen**: La columna base de comparación
 - **Año de destino** y **Métrica de destino**: La columna objetivo de comparación
-- **Cantidad top**: Cuántas líneas mostrar por dirección (predeterminado: 10)
+- **Líneas mostradas**: Cuántas líneas mostrar por dirección (predeterminado: 10)
 - **Tipo de gráfico**: Gráfico circular (solo una dirección) o gráfico de barras horizontales
 - **Excluir líneas**: marque las líneas que quiere dejar fuera
 - **Excluir cuentas**: marque las cuentas que quiere dejar fuera

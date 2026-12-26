@@ -37,6 +37,7 @@ import { budgetLineIdsOfKind, CAPEX_ITEMS_NOT_FOUND, insertProjectBudgetLinks, l
 import { givenMembership, membershipReadLock, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
 import { appliedLinks, wroteLinks } from '../portfolio-link-writes.util';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
+import { assertDateOrder, PLANNED_DATES } from '../../common/date-order';
 import { assertProjectScheduleDates, projectDayOf, type ProjectDayField } from '../project-schedule-rules';
 
 const ACTUAL_DATE_FIELDS = ['actual_start', 'actual_end'] as const;
@@ -403,6 +404,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     });
 
     assertProjectScheduleDates(entity);
+    assertDateOrder(PLANNED_DATES, entity);
     entity.item_number = await this.itemNumberService.nextItemNumber('project', tenantId, mg);
     const saved = await repo.save(entity);
 
@@ -516,6 +518,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     });
 
     assertProjectScheduleDates(project);
+    assertDateOrder(PLANNED_DATES, project);
     project.item_number = await this.itemNumberService.nextItemNumber('project', tenantId, mg);
     const savedProject = await projectRepo.save(project);
 
@@ -696,12 +699,14 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     }
 
     // Timeline fields
+    const storedDates = { planned_start: existing.planned_start, planned_end: existing.planned_end };
     if (has('planned_start')) existing.planned_start = dayOf(body, 'planned_start');
     if (has('planned_end')) existing.planned_end = dayOf(body, 'planned_end');
     if (has('deadline')) existing.deadline = dayOf(body, 'deadline');
     if (has('not_before')) existing.not_before = dayOf(body, 'not_before');
     // On the resulting values: a change of one date is compared with the other one stored.
     if (has('deadline') || has('not_before')) assertProjectScheduleDates(existing);
+    assertDateOrder(PLANNED_DATES, existing, storedDates);
 
     // Effort fields
     if (has('estimated_effort_it')) existing.estimated_effort_it = body.estimated_effort_it ?? null;

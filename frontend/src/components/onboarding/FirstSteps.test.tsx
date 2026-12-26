@@ -29,6 +29,7 @@ import frOps from '../../locales/fr/ops.json';
 import deOps from '../../locales/de/ops.json';
 import esOps from '../../locales/es/ops.json';
 
+const rights = vi.hoisted(() => ({ hasLevel: (() => true) as (resource: string, level?: string) => boolean }));
 const env = vi.hoisted(() => ({
   summary: (() => Promise.resolve({ data: { items: [] } })) as (config?: unknown, url?: string) => Promise<unknown>,
   server: null as unknown as ReturnType<typeof import('../../test/fakeOnboardingServer').createFakeOnboardingServer>,
@@ -47,6 +48,7 @@ vi.mock('../../api', () => ({
 }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
+    hasLevel: rights.hasLevel,
     profile: { id: 'u1', email: 'ada@example.com' },
     claims: { isGlobalAdmin: true, isPlatformAdmin: false, permissions: {} },
     subscription: { status: 'trialing', is_subscription_healthy: true, trial_days_remaining: 9 },
@@ -116,6 +118,20 @@ describe('FirstStepsTile', () => {
     expect(links[0]).toHaveAttribute('href', '/ops/budget?step=budget_overview');
     expect(links[2]).toHaveAttribute('href', '/ai?step=budget_plaid');
     expect(screen.getByRole('button', { name: 'A budget line' })).toBeInTheDocument();
+  });
+
+  it('lists the steps the person has the right for, under a title without a number', async () => {
+    // A contributor to the portfolio: no report, no import.
+    rights.hasLevel = (resource, level) => ['portfolio_requests', 'portfolio_projects', 'tasks'].includes(resource) && level !== 'admin';
+    try {
+      env.server = createFakeOnboardingServer({ angle: 'portfolio', mode: 'example' });
+      renderAt('/', <FirstStepsTile />);
+      expect(await screen.findByText('Your first steps')).toBeInTheDocument();
+      expect(screen.getByText('0/3')).toBeInTheDocument();
+      expect(screen.queryByText('Your data')).not.toBeInTheDocument();
+    } finally {
+      rights.hasLevel = () => true;
+    }
   });
 
   it('opens the largest line of the year for the budget line step, named in its hint', async () => {
@@ -503,6 +519,21 @@ describe('StepHint', () => {
     ));
     const hint = await screen.findByRole('region', { name: 'An application record' });
     expect(hint).toHaveTextContent('Here is an application record. Explore the properties panel and the tabs');
+  });
+
+  it('says there is no record to show, also once the list has written its filters in its address', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'portfolio', mode: 'example' });
+    function List() {
+      const navigate = useNavigate();
+      React.useEffect(() => {
+        navigate('/portfolio/requests?step=portfolio_request&sort=priority_score%3ADESC', { replace: true });
+      }, [navigate]);
+      return null;
+    }
+    renderAt({ pathname: '/portfolio/requests', search: '?step=portfolio_request', state: { onboardingEmpty: true } }, <><List />{page}</>);
+    const hint = await screen.findByRole('region', { name: 'A request and its score' });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('sort='));
+    expect(hint).toHaveTextContent('No request to show you yet.');
   });
 
   it('waits for "Done" with your own data on a step that creates nothing, then opens the next step', async () => {

@@ -354,6 +354,14 @@
       "integrated_applications": "Anwendungen",
       "integrated_assets": "Assets",
       "integrated_incidents": "Vorfälle"
+    },
+    "types": {
+      "applicationOverview": "Anwendungsübersicht",
+      "requestPurpose": "Zweck der Anfrage",
+      "requestRisks": "Risiken und Gegenmaßnahmen der Anfrage",
+      "projectPurpose": "Zweck des Projekts",
+      "interfaceSpecification": "Schnittstellenspezifikation",
+      "incidentReview": "Vorfallanalyse"
     }
   },
   "typesManager": {

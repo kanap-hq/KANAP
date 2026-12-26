@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   TextField,
   FormControl,
@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../components/design';
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
+import DateEUField from '../../../components/fields/DateEUField';
 import { localTodayYmd } from '../../../lib/datetime';
 import { ACTIVE_TASK_STATUSES } from '../../tasks/task.constants';
 import { useNotify } from '../../../components/notify/NotifyProvider';
@@ -46,7 +47,7 @@ export default function QuickLogTimeModal({
   onClose,
 }: QuickLogTimeModalProps) {
   const queryClient = useQueryClient();
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'portfolio']);
   const notify = useNotify();
   const { profile, hasLevel } = useAuth();
   // Same rules as the server: project time and project task time need portfolio_projects:contributor
@@ -61,7 +62,10 @@ export default function QuickLogTimeModal({
   const [hours, setHours] = useState('');
   const [category, setCategory] = useState<'it' | 'business'>('it');
   const [notes, setNotes] = useState('');
+  const [loggedAt, setLoggedAt] = useState(localTodayYmd);
   const [error, setError] = useState<string | null>(null);
+  // The page may stay open past midnight: each opening starts on today.
+  useEffect(() => { if (open) setLoggedAt(localTodayYmd()); }, [open]);
 
   // Projects the user may log time on
   const { data: projectsData } = useQuery({
@@ -125,7 +129,7 @@ export default function QuickLogTimeModal({
           user_id: profile?.id,
           hours: hoursNum,
           notes: notes || undefined,
-          logged_at: localTodayYmd(),
+          logged_at: loggedAt,
         });
       } else {
         const projectIdForTask = selectedTask?.related_object_type === 'project' ? selectedTask.related_object_id : null;
@@ -137,7 +141,7 @@ export default function QuickLogTimeModal({
           user_id: profile?.id,
           hours: hoursNum,
           notes: notes.trim() || null,
-          logged_at: localTodayYmd(),
+          logged_at: loggedAt,
         });
       }
     },
@@ -180,6 +184,10 @@ export default function QuickLogTimeModal({
     const hoursNum = Number(hours);
     if (!Number.isInteger(hoursNum) || hoursNum <= 0) {
       setError(t('messages.validHoursRequired'));
+      return;
+    }
+    if (!loggedAt) {
+      setError(t('portfolio:dialogs.logTime.validation.dateRequired'));
       return;
     }
     logTimeMutation.mutate();
@@ -274,6 +282,13 @@ export default function QuickLogTimeModal({
           required
           inputProps={{ min: 1, step: 1 }}
           placeholder={t('dashboard.quickLogTime.hoursPlaceholder')}
+        />
+
+        <DateEUField
+          label={t('portfolio:dialogs.logTime.fields.date')}
+          valueYmd={loggedAt}
+          onChangeYmd={setLoggedAt}
+          required
         />
 
         <Box>

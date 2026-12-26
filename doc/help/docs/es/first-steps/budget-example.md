@@ -37,7 +37,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ![Un informe](images/budget-example-3.webp)
 
-**Qué hacer.** Cambie entre OPEX y CAPEX, modifique el **Año**, la **Métrica** o la **Cantidad top**. Haga clic en una línea de los resultados para abrirla.
+**Qué hacer.** Cambie entre OPEX y CAPEX, modifique el **Año**, la **Métrica** o la **Líneas mostradas**. Haga clic en una línea de los resultados para abrirla.
 
 **Qué ve.** Las mayores líneas del año con su parte del total, en gráfico y en tabla. Exporte la tabla, guarde el gráfico en PNG o imprima el informe.
 

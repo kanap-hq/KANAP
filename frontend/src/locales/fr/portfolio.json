@@ -820,7 +820,7 @@
         "actions": {
           "combineThree": "{{first}}, {{second}} et {{third}}",
           "combineTwo": "{{first}} et {{second}}",
-          "comment": "Commentaire",
+          "comment": "Commenter",
           "logHours": "Saisir {{hours}}\u00a0h",
           "setStatus": "Passer à « {{status}} »",
           "submit": "Soumettre",
@@ -2124,7 +2124,8 @@
         "tasks": "Créées il y a",
         "requests": "Créées il y a",
         "projects": "Créés il y a"
-      }
+      },
+      "scopeHint": "Tâches comptées ici : les tâches autonomes et celles des projets. Les tâches d'une ligne budgétaire, d'un contrat ou d'un incident n'y sont pas."
     },
     "timeLogged": {
       "title": "Temps saisi",

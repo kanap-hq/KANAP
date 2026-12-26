@@ -62,6 +62,15 @@ export default function StepHint({ workspace }: {
       return next;
     });
   }, [paramKey]);
+  // The step that found no record to open. Kept here: a list writes its filters in its address as
+  // it opens, and the state of the first address goes with it.
+  const [emptyStep, setEmptyStep] = React.useState<string | null>(null);
+  const arrival = location.state as StepLocationState | null;
+  React.useEffect(() => {
+    if (!paramKey || !arrival) return;
+    if (arrival.onboardingEmpty) setEmptyStep(paramKey);
+    else if (arrival.onboardingRecord) setEmptyStep(null);
+  }, [arrival, paramKey]);
   const key = paramKey ?? active?.key ?? null;
   const found = key && state ? state.steps.find((candidate) => candidate.key === key) ?? null : null;
   const screen = found && state ? stepScreen(found.key, state.angle) : null;
@@ -116,11 +125,13 @@ export default function StepHint({ workspace }: {
 
   // A record opened by its step is named in the hint, when the step has a sentence for it.
   const record = step ? (location.state as StepLocationState | null)?.onboardingRecord : undefined;
+  const emptyKey = step ? `onboarding.firstSteps.steps.${step.key}.hintEmpty` : '';
+  const empty = !!step && emptyStep === step.key && i18n.exists(`common:${emptyKey}`);
   const recordKey = step ? `onboarding.firstSteps.steps.${step.key}.hintRecord` : '';
   const hint = step && state
     ? (record && i18n.exists(`common:${recordKey}`)
       ? t(recordKey, { record })
-      : t(stepHintKey(step.key, state.angle)))
+      : t(empty ? emptyKey : stepHintKey(step.key, state.angle)))
     : '';
 
   // Pages sized to the window take the line's height off theirs (`stepLineHeight.ts`). Measured

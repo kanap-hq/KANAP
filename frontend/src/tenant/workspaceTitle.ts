@@ -2,6 +2,11 @@ import { useEffect } from 'react';
 import { PRODUCT_NAME } from '../config/product';
 
 let workspaceName = PRODUCT_NAME;
+let pageTitle: string | null = null;
+
+function show(): void {
+  document.title = pageTitle ? `${pageTitle} | ${workspaceName}` : workspaceName;
+}
 
 /**
  * Names the workspace in the tab title, and in the name iOS gives an installed app. TenantProvider
@@ -9,15 +14,23 @@ let workspaceName = PRODUCT_NAME;
  */
 export function setWorkspaceTitle(name: string): void {
   workspaceName = name;
-  document.title = name;
+  show();
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', name);
 }
 
-/** The tab title of a record page, "<title> | <workspace>", back to the workspace's name when it closes. */
-export function useRecordTitle(title: string | null): void {
+/**
+ * The tab title of a page, "<title> | <workspace>", back to the workspace's name when it closes. The
+ * shared frames call it (`PortfolioDetailWorkspaceShell`, `PageHeader`, `ReportLayout`): a page calls
+ * it itself only when it draws its own title.
+ */
+export function usePageTitle(title: string | null): void {
   useEffect(() => {
     if (!title) return undefined;
-    document.title = `${title} | ${workspaceName}`;
-    return () => { document.title = workspaceName; };
+    pageTitle = title;
+    show();
+    return () => {
+      pageTitle = null;
+      show();
+    };
   }, [title]);
 }

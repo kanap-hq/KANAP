@@ -1829,7 +1829,8 @@
       "deployment": "Despliegue {{deployment}}",
       "interfaceJob": "Trabajo {{name}}",
       "interfaceJobCreated": "Trabajo {{name}} añadido",
-      "interfaceJobDeleted": "Trabajo {{name}} eliminado"
+      "interfaceJobDeleted": "Trabajo {{name}} eliminado",
+      "hours": "{{hours}} h"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."

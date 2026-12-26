@@ -52,7 +52,6 @@ import {
 } from '../../utils/portfolioI18n';
 import { useLocale } from '../../i18n/useLocale';
 import { useTenant } from '../../tenant/TenantContext';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
 import { getScoreColor } from '../tasks/theme/taskDetailTokens';
 import { displayedRequestPriority } from './requestPriority';
 import { useEnabledCriterionIds } from './useEnabledCriterionIds';
@@ -195,7 +194,6 @@ export default function RequestWorkspacePage() {
   }, [data?.id, data?.name, data?.item_number, addToRecent]);
 
   // Browser tab title
-  useRecordTitle(data?.item_number && data?.name ? `REQ-${data.item_number} ${data.name}` : null);
 
   const requestMatchesCurrentRoute = React.useMemo(() => {
     const raw = String(idParam || '').trim();
@@ -944,7 +942,7 @@ export default function RequestWorkspacePage() {
         onTabChange={(nextTab) => onTabChange(null, nextTab as TabKey)}
         onTabClick={rememberTab}
         drawerStorageKey="kanap.request.drawerOpen"
-        backLabel={t('portfolio:requests.backToList')}
+        backLabel={t('portfolio:requests.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={requestReference}
         onCopyReference={requestReference ? () => { void navigator.clipboard?.writeText(requestReference); } : undefined}

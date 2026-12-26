@@ -1222,6 +1222,7 @@ export default function FlowReport() {
   return (
     <ReportLayout
       title={t('reports.flow.title')}
+      hint={t('reports.flow.scopeHint')}
       filters={(
         <>
           <ReportFilter label={t('reports.flow.filters.tasks')} width={170}>

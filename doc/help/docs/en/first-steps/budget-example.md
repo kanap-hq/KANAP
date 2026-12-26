@@ -37,7 +37,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ![A report](images/budget-example-3.webp)
 
-**What to do.** Switch between OPEX and CAPEX, change the **Year**, the **Metric** or the **Top count**. Click a line in the results to open it.
+**What to do.** Switch between OPEX and CAPEX, change the **Year**, the **Metric** or the **Lines shown**. Click a line in the results to open it.
 
 **What you see.** The largest lines of the year with their share of the total, as a chart and a table. Export the table, save the chart as a PNG or print the report.
 

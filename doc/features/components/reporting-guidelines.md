@@ -32,12 +32,12 @@ This document describes how the Reporting section is structured, what is impleme
 ## Phase 1 — Implemented Reports
 
 - Top OPEX (`/reports/top-opex`)
-  - Filters: Year, Top count (default 10), Chart type (Pie or Horizontal bar), item exclusions, account exclusions.
+  - Filters: Year, Lines shown (default 10), Chart type (Pie or Horizontal bar), item exclusions, account exclusions.
   - Chart: pie (default) or horizontal bar; both share tooltips (budget + share) and a footnote for total budget.
   - Table: Product, Budget (Y), Share of total; grid auto-sizes to display all rows. Snapshot totals (Top selection, Total budget) are rendered beneath the grid instead of pinned rows.
   - Layout: single column; chart full width, then table with summary cards.
 - Top OPEX Increase/Decrease (`/reports/opex-delta`)
-  - Filters: Year, Reference metric (Y-1 Budget/Landing), Mode (Increase/Decrease), Top count, Chart type, item exclusions, account exclusions.
+  - Filters: Year, Reference metric (Y-1 Budget/Landing), Mode (Increase/Decrease), Lines shown, Chart type, item exclusions, account exclusions.
   - Chart: pie or horizontal bar (shares the same tooltip logic); footnote shows total change of the selected top items.
   - Table: Product, Ref (Y-1), Budget (Y), Delta, % increase; grid auto-sizes (no pinned totals). Summary cards below the grid surface the top selection totals, gross change, and net change.
   - Sorting: by Delta (desc for Increase, asc for Decrease).
@@ -123,7 +123,7 @@ This document describes how the Reporting section is structured, what is impleme
 
 - Filters:
   - Year selector (previous, current, next) paired with a metric selector (`Budget`, `Revision`, `Follow-up`, `Landing`).
-  - Top count number input, chart type switcher, item/account exclusion pickers – laid out in a wrapped flex row with responsive gaps so double rows do not overlap on smaller widths.
+  - Lines shown number input, chart type switcher, item/account exclusion pickers – laid out in a wrapped flex row with responsive gaps so double rows do not overlap on smaller widths.
 - Data shaping:
   - Values come from the selected metric within the chosen year slot (`pickYearSlot`).
   - Totals panel and chart subtitles dynamically reflect the metric label so exports and tooltips remain accurate.

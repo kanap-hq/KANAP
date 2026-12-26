@@ -405,7 +405,7 @@ On an empty column, a click on a tab switches at once. On a column with amounts,
 
 **Amount**:
 
-- **Annual amount**: the total of the column for the year
+- **Annual amount**: the total of the column for the year. Type or paste it the way you write numbers in your language, with or without spaces and currency (`12,500`, `1 250 000`, `650,000 €`). A text that is not a number, such as `12k`, is refused with a message and the former amount stays
 - **When**: **Whole year**, **A period** with **From** and **To** dates, or **At a date** with a single **Date**
 - **Distribution**: **Flat** or **4-4-5**. At a date there is no distribution: the month of the date takes the whole amount
 - The card of the column says what you get, for example "Spread flat" and "9 months, April to December", or "On 10 Feb 26". With **A period**, hover the info icon next to the dates to read the 15th rule

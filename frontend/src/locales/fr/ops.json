@@ -1432,7 +1432,7 @@
       "metrics": "Métriques",
       "startYear": "Année de début",
       "endYear": "Année de fin",
-      "topCount": "Nombre de premiers",
+      "topCount": "Nombre de lignes affichées",
       "chartType": "Type de graphique",
       "pieChart": "Camembert",
       "horizontalBarChart": "Histogramme horizontal",
@@ -1466,7 +1466,7 @@
       "fteItemsAll": "Toutes les lignes",
       "fteItemsWith": "Lignes avec ETP",
       "dimension": "Dimension",
-      "analyticsAll": "Toutes",
+      "analyticsAll": "Toutes les valeurs",
       "analyticsNone": "Aucune valeur",
       "analyticsMissing": "Le filtre analytique n'a pas pu être appliqué. Retirez-le ou réessayez.",
       "clearAnalytics": "Retirer le filtre"

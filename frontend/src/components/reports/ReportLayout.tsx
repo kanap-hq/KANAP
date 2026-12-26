@@ -1,3 +1,5 @@
+import { usePageTitle } from '../../tenant/workspaceTitle';
+import InfoHint from '../workspace/InfoHint';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Box, Stack, Typography, IconButton, Tooltip, ThemeProvider, useTheme } from '@mui/material';
@@ -153,6 +155,7 @@ function useReportPrintMode() {
 
 export default function ReportLayout({
   title,
+  hint,
   subtitle,
   filters,
   actions,
@@ -163,6 +166,8 @@ export default function ReportLayout({
   children,
 }: {
   title: string;
+  /** What the report counts, on an icon beside its title. */
+  hint?: string;
   subtitle?: React.ReactNode;
   filters?: React.ReactNode;
   actions?: React.ReactNode;
@@ -182,6 +187,7 @@ export default function ReportLayout({
   const locale = useLocale();
   const screenTheme = useTheme();
   const { printing, requestPrint } = useReportPrintMode();
+  usePageTitle(title);
 
   // Auto-print when `?print=1` present, once the numbers are in.
   const autoPrinted = useRef(false);
@@ -207,6 +213,7 @@ export default function ReportLayout({
           <Stack direction="row" alignItems="baseline" justifyContent="space-between" spacing={2}>
             <Typography sx={{ fontSize: 22, fontWeight: 500, lineHeight: 1.3, color: 'kanap.text.primary' }}>
               {title}
+              {hint && !printing && <Box component="span" sx={{ ml: '6px' }}><InfoHint text={hint} /></Box>}
             </Typography>
             {printedOn && (
               <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', whiteSpace: 'nowrap' }}>

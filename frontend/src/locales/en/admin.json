@@ -1829,7 +1829,8 @@
       "deployment": "{{deployment}} deployment",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} added",
-      "interfaceJobDeleted": "Job {{name}} deleted"
+      "interfaceJobDeleted": "Job {{name}} deleted",
+      "hours": "{{hours}} h"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."

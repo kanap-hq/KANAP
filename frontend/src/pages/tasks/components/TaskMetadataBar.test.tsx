@@ -32,8 +32,9 @@ describe('TaskMetadataBar due date', () => {
 
     fireEvent.click(screen.getByText(/21 Mar/));
     const date = screen.getByPlaceholderText('dd/mm/yyyy') as HTMLInputElement;
-    await user.click(date);
-    await user.type(date, '15102026', { skipClick: true });
+    // The field has the focus and its date selected: the first key replaces it.
+    await waitFor(() => expect(date).toHaveFocus());
+    await user.keyboard('15102026');
     expect(onPatch).not.toHaveBeenCalled();
 
     // The popover closes on the save: the blur of that close must not save the date again.

@@ -52,7 +52,7 @@ La liste des projets est conçue pour répondre rapidement à deux questions : �
 | **Filière** | Filière du portefeuille |
 | **Société** | Classification société |
 | **Début** | Date de début planifiée |
-| **Fin** | Date de fin planifiée |
+| **Fin** | Date de fin planifiée. Elle ne peut pas précéder le début, pour le projet comme pour chacune de ses phases |
 | **Créé** | Date de création |
 
 **Colonnes supplémentaires** (masquées par défaut) :

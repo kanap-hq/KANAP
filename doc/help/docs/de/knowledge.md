@@ -28,6 +28,7 @@ Typische Muster:
 - Verwenden Sie die Bibliothek **Verwaltete Dokumente** für Dokumente, die aus einem anderen Arbeitsbereich stammen und teilweise dort gesteuert werden.
 
 Konsequenzen der Bibliothekswahl:
+- Wissen öffnet sich mit **Alle Bibliotheken**.
 - Die Bibliothek oder der Ordner, den Sie im Baum links auswählen, bestimmt, welche Dokumente Sie sehen und wo neue Dokumente angelegt werden.
 - In einer normalen Bibliothek verhalten sich Dokumente wie Standard-Wissensartikel.
 - In **Vorlagen** werden veröffentlichte Dokumente zu wiederverwendbaren Ausgangspunkten für neue Artikel und werden im Vorlagen-Picker nach Dokumenttyp gruppiert.

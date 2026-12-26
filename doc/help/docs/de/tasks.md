@@ -43,7 +43,7 @@ Wenn Sie auf **Neu** klicken, öffnet sich die Aufgabenseite mit einem leeren Ti
 **Dringend empfohlen**:
   - **Beschreibung**: Detaillierte Beschreibung der Aufgabe
   - **Verantwortlicher**: Wer ist verantwortlich
-  - **Fälligkeitsdatum**: Wann es abgeschlossen sein muss
+  - **Fälligkeitsdatum**: Wann es abgeschlossen sein muss. Es darf nicht vor dem Startdatum liegen
 
 ---
 
@@ -81,6 +81,7 @@ Das Aufgaben-Raster zeigt alle Aufgaben in Ihrer Organisation.
 | **Kontext** | Der Entitätstyp (Projekt, Budget, Vertrag, Vorfall oder „Eigenständig"). Budget umfasst OPEX- und CAPEX-Zeilen |
 | **Status** | Aktueller Zustand mit einem farbigen Punkt |
 | **Bewertung** | Berechneter Prioritätswert |
+| **Fälligkeitsdatum** | Wann die Aufgabe fällig ist |
 | **Verantwortlicher** | Zugewiesene Person |
 | **Klassifizierung** | Portfolio-Kategorie |
 | **Stream** | Portfolio-Stream |
@@ -92,7 +93,6 @@ Das Aufgaben-Raster zeigt alle Aufgaben in Ihrer Organisation.
 | **Verknüpfter Eintrag** | Der verknüpfte Entitätsname (leer für eigenständige Aufgaben). Ein Vertrag zeigt seine Referenz und seinen Namen, etwa `CTR-3 · Acme support` |
 | **Phase** | Projektphase (für Projektaufgaben) |
 | **Priorität** | Prioritätsstufe |
-| **Fälligkeitsdatum** | Wann die Aufgabe fällig ist |
 | **Erstellt** | Wann die Aufgabe erstellt wurde |
 | **Zuletzt geändert** | Wann die Aufgabe zuletzt aktualisiert wurde |
 | **Beschreibung** | Aufgabenbeschreibungstext |
@@ -555,7 +555,7 @@ Drei Exportmodi sind verfügbar:
 |------------|-------------|-------|
 | `status` | Aufgabenstatus | Akzeptiert den Code oder den Namen, in jeder der vier Sprachen |
 | `start_date` | Startdatum | Datumsformat: YYYY-MM-DD |
-| `due_date` | Fälligkeitsdatum | Datumsformat: YYYY-MM-DD |
+| `due_date` | Fälligkeitsdatum | Datumsformat: YYYY-MM-DD. Eine Zeile, deren Fälligkeit vor dem Startdatum liegt, wird abgelehnt |
 
 **Personenfelder**:
 

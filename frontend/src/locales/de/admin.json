@@ -390,7 +390,7 @@
       "companies": "Unternehmen",
       "contacts": "Kontakte",
       "contracts": "Verträge",
-      "contractComplianceRegister": "Konformitätsregister der Verträge",
+      "contractComplianceRegister": "Compliance-Register der Verträge",
       "costCenters": "Kostenstellen",
       "dataAccess": "Datenzugriff",
       "departments": "Abteilungen",
@@ -1829,7 +1829,8 @@
       "deployment": "Bereitstellung {{deployment}}",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} hinzugefügt",
-      "interfaceJobDeleted": "Job {{name}} gelöscht"
+      "interfaceJobDeleted": "Job {{name}} gelöscht",
+      "hours": "{{hours}} Std."
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2371,7 +2372,7 @@
       "investmentType": {
         "business_growth": "Geschäftswachstum",
         "capacity": "Kapazität",
-        "conformity": "Konformität",
+        "conformity": "Compliance",
         "other": "Sonstiges",
         "productivity": "Produktivität",
         "replacement": "Ersatz",

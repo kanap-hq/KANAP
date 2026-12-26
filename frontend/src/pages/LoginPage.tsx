@@ -223,7 +223,7 @@ export default function LoginPage() {
             )}
 
             <Stack spacing={1.5}>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Stack direction={{ xs: 'column-reverse', sm: 'row' }} gap={1.5}>
                 <Button
                   type="button"
                   variant="outlined"
@@ -235,7 +235,7 @@ export default function LoginPage() {
                 >
                   {t('common:buttons.cancel')}
                 </Button>
-                <Button type="submit" variant="outlined" fullWidth sx={{ whiteSpace: 'nowrap' }}>
+                <Button type="submit" variant={microsoftSignIn ? 'outlined' : 'contained'} fullWidth sx={{ whiteSpace: 'nowrap' }}>
                   {t('auth:login.submit')}
                 </Button>
               </Stack>

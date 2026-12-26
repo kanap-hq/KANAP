@@ -52,7 +52,7 @@ La lista de proyectos está diseñada para responder rápidamente a dos pregunta
 | **Línea** | Línea del portafolio |
 | **Empresa** | Clasificación de empresa |
 | **Inicio** | Fecha de inicio planificada |
-| **Fin** | Fecha de fin planificada |
+| **Fin** | Fecha de fin planificada. No puede ser anterior al inicio, ni en el proyecto ni en sus fases |
 | **Creado** | Fecha de creación |
 
 **Columnas adicionales** (ocultas por defecto):

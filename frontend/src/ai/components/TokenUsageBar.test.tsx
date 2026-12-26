@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it } from 'vitest';
 import TokenUsageBar from './TokenUsageBar';
@@ -18,6 +18,11 @@ function renderBar() {
       <TokenUsageBar usage={usage} lastRequestUsage={lastRequestUsage} />
     </ThemeProvider>,
   );
+}
+
+async function openDetails() {
+  fireEvent.mouseOver(screen.getByTestId('token-usage-bar').firstElementChild!);
+  return screen.findByRole('tooltip');
 }
 
 describe('TokenUsageBar labels', () => {
@@ -56,9 +61,12 @@ describe('TokenUsageBar labels', () => {
     renderBar();
     const bar = screen.getByTestId('token-usage-bar');
     expect(bar).toHaveTextContent('Volume processed: 16');
-    expect(bar).toHaveTextContent('Input tokens: 12');
-    expect(bar).toHaveTextContent('Output tokens: 4');
-    expect(bar).toHaveTextContent('Context of the last request: 7');
+    // The bar gives the total; the detail comes with the pointer or the keyboard.
+    expect(bar).not.toHaveTextContent('Input tokens');
+    const details = await openDetails();
+    expect(details).toHaveTextContent('Input tokens: 12');
+    expect(details).toHaveTextContent('Output tokens: 4');
+    expect(details).toHaveTextContent('Context of the last request: 7');
   });
 
   it('uses the French labels on the bar', async () => {
@@ -67,9 +75,10 @@ describe('TokenUsageBar labels', () => {
     const bar = screen.getByTestId('token-usage-bar');
     // French typography: a no-break space before the colon. A regular space would not match.
     expect(bar.textContent).toContain('Volume traité\u00a0: 16');
-    expect(bar.textContent).toContain('Tokens en entrée\u00a0: 12');
-    expect(bar.textContent).toContain('Tokens en sortie\u00a0: 4');
-    expect(bar.textContent).toContain('Contexte de la dernière requête\u00a0: 7');
+    const details = await openDetails();
+    expect(details.textContent).toContain('Tokens en entrée\u00a0: 12');
+    expect(details.textContent).toContain('Tokens en sortie\u00a0: 4');
+    expect(details.textContent).toContain('Contexte de la dernière requête\u00a0: 7');
   });
 
   it('omits the last-request context when that usage is missing', async () => {
@@ -80,6 +89,7 @@ describe('TokenUsageBar labels', () => {
       </ThemeProvider>,
     );
     expect(screen.getByTestId('token-usage-bar')).toHaveTextContent('Volume processed: 16');
+    expect(await openDetails()).toHaveTextContent('Output tokens: 4');
     expect(screen.queryByText(/Context of the last request/)).not.toBeInTheDocument();
   });
 });

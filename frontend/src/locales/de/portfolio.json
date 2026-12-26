@@ -820,7 +820,7 @@
         "actions": {
           "combineThree": "{{first}}, {{second}} & {{third}}",
           "combineTwo": "{{first}} & {{second}}",
-          "comment": "Kommentar",
+          "comment": "Kommentieren",
           "logHours": "{{hours}}\u00a0Std. erfassen",
           "setStatus": "Auf «{{status}}» setzen",
           "submit": "Absenden",
@@ -2124,7 +2124,8 @@
         "tasks": "Erstellt vor",
         "requests": "Erstellt vor",
         "projects": "Erstellt vor"
-      }
+      },
+      "scopeHint": "Hier gezählte Aufgaben: eigenständige Aufgaben und Projektaufgaben. Aufgaben einer Budgetposition, eines Vertrags oder eines Vorfalls sind nicht enthalten."
     },
     "timeLogged": {
       "title": "Erfasste Zeit",

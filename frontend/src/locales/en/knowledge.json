@@ -354,6 +354,14 @@
       "integrated_applications": "Applications",
       "integrated_assets": "Assets",
       "integrated_incidents": "Incidents"
+    },
+    "types": {
+      "applicationOverview": "Application Overview",
+      "requestPurpose": "Request Purpose",
+      "requestRisks": "Request Risks & Mitigations",
+      "projectPurpose": "Project Purpose",
+      "interfaceSpecification": "Interface Specification",
+      "incidentReview": "Incident review"
     }
   },
   "typesManager": {

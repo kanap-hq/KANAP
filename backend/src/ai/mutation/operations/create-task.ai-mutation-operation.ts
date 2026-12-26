@@ -1,3 +1,4 @@
+import { assertDateOrder, TASK_DATES } from '../../../common/date-order';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { validate as isUuid } from 'uuid';
@@ -252,6 +253,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     const applications = await this.resolveEntityArray(context, 'applications', input.applications || []);
     const assets = await this.resolveEntityArray(context, 'assets', input.assets || []);
 
+    assertDateOrder(TASK_DATES, input);
     return {
       targetEntityType: 'tasks',
       targetEntityId: null,

@@ -122,7 +122,7 @@ El panel permanece visible en todas las pestañas y guarda a medida que edita.
 
 - **Inicio**: cuándo empezó realmente el incidente
 - **Detectado**: cuándo se advirtió (obligatorio)
-- **Resuelto**: se rellena automáticamente al pasar el estado a Resuelto y sigue siendo editable mientras el incidente está abierto, para corregirlo a la hora real del restablecimiento
+- **Resuelto**: se rellena automáticamente al pasar el estado a Resuelto y sigue siendo editable mientras el incidente está abierto, para corregirlo a la hora real del restablecimiento. No puede ser anterior a la detección
 - **Cerrado**: de solo lectura, se marca al cerrar el incidente
 
 **Personas**: **Notificante** (quien lo registró) y **Responsable** (quien lo gestiona).

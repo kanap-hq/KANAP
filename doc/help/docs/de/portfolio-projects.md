@@ -52,7 +52,7 @@ Die Projektliste ist darauf ausgelegt, zwei Fragen schnell zu beantworten: „Wo
 | **Stream** | Portfolio-Stream |
 | **Unternehmen** | Unternehmensklassifizierung |
 | **Start** | Geplantes Startdatum |
-| **Ende** | Geplantes Enddatum |
+| **Ende** | Geplantes Enddatum. Es darf nicht vor dem Start liegen, weder beim Projekt noch bei seinen Phasen |
 | **Erstellt** | Erstellungsdatum |
 
 **Zusätzliche Spalten** (standardmäßig ausgeblendet):

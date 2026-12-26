@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../tenant/workspaceTitle';
 import type { TFunction } from 'i18next';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useNavigationType, useLocation } from 'react-router-dom';
@@ -61,6 +62,8 @@ import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx } from '.
 import {
   knowledgeFolderKeyLabel,
   knowledgeFolderName,
+  knowledgeDocumentTypeLabels,
+  knowledgeDocumentTypeName,
   knowledgeLibraryKeyLabels,
   knowledgeLibraryName,
 } from '../../utils/knowledgeNames';
@@ -183,7 +186,7 @@ function StatusCellRenderer(props: any) {
 
 export default function KnowledgePage() {
   const { hasLevel, profile } = useAuth();
-  const { t } = useTranslation(['knowledge', 'common']);
+  const { t } = useTranslation(['knowledge', 'common', 'nav']);
   const notify = useNotify();
   const locale = useLocale();
   const dialogs = useKanapDialogs();
@@ -547,10 +550,10 @@ export default function KnowledgePage() {
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
         filterParams: {
-        getValues: getDocFilterValues('document_type_name', { emptyLabel: t('shared.none') }),
+        getValues: getDocFilterValues('document_type_name', { labelMap: knowledgeDocumentTypeLabels(t), emptyLabel: t('shared.none') }),
       },
       cellRenderer: ClickableCell,
-      valueFormatter: (p: any) => p.value || t('shared.document'),
+      valueFormatter: (p: any) => knowledgeDocumentTypeName(t, p.value) || t('shared.document'),
     });
     nextColumns.push({
       field: 'current_version_number',
@@ -867,7 +870,7 @@ export default function KnowledgePage() {
     const groups: Array<{ typeName: string; items: TemplateListItem[] }> = [];
     const byType = new Map<string, TemplateListItem[]>();
     for (const item of templatesData?.items || []) {
-      const typeName = String(item.document_type_name || 'Document').trim() || 'Document';
+      const typeName = knowledgeDocumentTypeName(t, item.document_type_name) || 'Document';
       if (!byType.has(typeName)) byType.set(typeName, []);
       byType.get(typeName)!.push(item);
     }
@@ -1173,6 +1176,8 @@ export default function KnowledgePage() {
     : [library.name, place.folder === UNFILED ? t('shared.unfiled') : placeFolder && knowledgeFolderName(t, placeFolder)]
       .filter(Boolean)
       .join(' / ');
+
+  usePageTitle(t('nav:workspaces.knowledge'));
 
   // The place comes with the libraries: nothing is listed before it is known.
   if (librariesPending) return null;

@@ -2124,7 +2124,8 @@
         "tasks": "Created",
         "requests": "Created",
         "projects": "Created"
-      }
+      },
+      "scopeHint": "Tasks counted here: standalone tasks and project tasks. Tasks of a budget line, a contract or an incident are left out."
     },
     "timeLogged": {
       "title": "Time logged",

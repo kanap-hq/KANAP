@@ -45,7 +45,7 @@ import type { TaskStatus } from './task.constants';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useTenant } from '../../tenant/TenantContext';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
+import { usePageTitle } from '../../tenant/workspaceTitle';
 import { unsavedConfirm, useKanapDialogs } from '../../components/design';
 import {
   buildOriginPath,
@@ -210,6 +210,7 @@ export default function TaskWorkspacePage() {
   const queryClient = useQueryClient();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   const { hasLevel, profile } = useAuth();
   const { tenantSlug } = useTenant();
   const { addToRecent } = useRecentlyViewed();
@@ -276,6 +277,9 @@ export default function TaskWorkspacePage() {
   const [stillFollowing, setStillFollowing] = React.useState(false);
   const [initialized, setInitialized] = React.useState(false);
   const dirtyRef = React.useRef(false);
+  // The title or the description was typed since the task was read: a later read keeps the text on
+  // screen. It outlives "unsaved" (`dirty`), which ends with the save.
+  const typedRef = React.useRef(false);
   const createInitKeyRef = React.useRef<string | null>(null);
   const classificationTouchedRef = React.useRef({
     source_id: false,
@@ -298,6 +302,20 @@ export default function TaskWorkspacePage() {
   const savedDescriptionRef = React.useRef('');
   const savedTitleRef = React.useRef('');
   const descSavingRef = React.useRef(false);
+  const descSaveRef = React.useRef<Promise<void>>(Promise.resolve());
+  // The text on screen, for the saves that end after more typing.
+  const titleRef = React.useRef('');
+  titleRef.current = title;
+  const descriptionRef = React.useRef('');
+  descriptionRef.current = description;
+  /** Unsaved is a title or a description that differs from what is stored: every other field saves itself. */
+  const settleDirty = React.useCallback(() => {
+    const unsaved = titleRef.current.trim() !== savedTitleRef.current.trim()
+      || descriptionRef.current.trim() !== savedDescriptionRef.current.trim();
+    dirtyRef.current = unsaved;
+    setDirty(unsaved);
+    return unsaved;
+  }, []);
   const autoCommentFocusTaskRef = React.useRef<string | null>(null);
   const [isContentScrolled, setIsContentScrolled] = React.useState(false);
   const { data: classificationDefaults, isLoading: classificationDefaultsLoading } = useClassificationDefaults();
@@ -332,7 +350,7 @@ export default function TaskWorkspacePage() {
   }, [taskMatchesCurrentRoute, task?.id, task?.title, task?.item_number, addToRecent]);
 
   // Browser tab title
-  useRecordTitle(taskMatchesCurrentRoute && task?.item_number && task?.title ? `T-${task.item_number} ${task.title}` : null);
+  usePageTitle(taskMatchesCurrentRoute && task?.item_number && task?.title ? `T-${task.item_number} ${task.title}` : null);
 
   // The total through the task's own route, which names the task alone: it answers whoever reads the
   // task, whatever its project (one the person does not read, or the one it just left).
@@ -599,7 +617,7 @@ export default function TaskWorkspacePage() {
   React.useEffect(() => {
     if (task && taskMatchesCurrentRoute) {
       const taskChanged = hydratedTaskIdRef.current !== task.id;
-      if (taskChanged || !dirtyRef.current) {
+      if (taskChanged || !typedRef.current) {
         setTitle(task.title || '');
         setDescription(task.description || '');
         savedDescriptionRef.current = task.description || '';
@@ -607,6 +625,7 @@ export default function TaskWorkspacePage() {
       }
       setForm(buildTaskFormFromTask(task));
       if (taskChanged) {
+        typedRef.current = false;
         setDirty(false);
       }
       setInitialized(true);
@@ -895,13 +914,15 @@ export default function TaskWorkspacePage() {
       } catch (saveError) {
         pendingSidebarPatchCountRef.current = Math.max(0, pendingSidebarPatchCountRef.current - 1);
         setError(getApiErrorMessage(saveError, t, t('portfolio:workspace.task.messages.saveFailed')));
-        await refetch();
+        const stored = (await refetch())?.data as TaskData | undefined;
+        // The same answer as before renders nothing again: the refused value leaves the panel here.
+        if (stored && stored.id === snapshot.id && pendingSidebarPatchCountRef.current === 0) setForm(buildTaskFormFromTask(stored));
         return false;
       }
       return true;
     });
     sidebarSaveQueueRef.current = track(save).then(() => undefined);
-  }, [applyFormPatch, buildSidebarPatchRequest, invalidateTaskRelationQueries, isCreate, liveTask, queryClient, refetch, t, task, track]);
+  }, [applyFormPatch, buildSidebarPatchRequest, buildTaskFormFromTask, invalidateTaskRelationQueries, isCreate, liveTask, queryClient, refetch, t, task, track]);
 
   const handleEditSidebarPatch = React.useCallback((patch: Record<string, any>) => {
     if (!canManageCurrentTask) return;
@@ -966,13 +987,14 @@ export default function TaskWorkspacePage() {
         : `/tasks/${task.id}`;
       await track(api.patch(endpoint, { title: trimmed }));
       savedTitleRef.current = trimmed;
-      setDirty(false);
+      titleRef.current = trimmed;
+      if (!settleDirty()) typedRef.current = false;
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['task-activities', task.id] });
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('portfolio:workspace.task.messages.saveFailed')));
     }
-  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, t, track]);
+  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, settleDirty, t, track]);
 
   // Description autosave: patches only the description field
   const handleDescriptionAutosave = React.useCallback(async (descToSave: string) => {
@@ -988,8 +1010,11 @@ export default function TaskWorkspacePage() {
       const endpoint = isProject && task.related_object_id
         ? `/portfolio/projects/${task.related_object_id}/tasks/${task.id}`
         : `/tasks/${task.id}`;
-      await api.patch(endpoint, { description: trimmed });
+      const save = api.patch(endpoint, { description: trimmed });
+      descSaveRef.current = save.then(() => undefined, () => undefined);
+      await save;
       savedDescriptionRef.current = descToSave;
+      settleDirty();
       setDescSaveStatus('saved');
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['task-activities', task.id] });
@@ -1000,7 +1025,7 @@ export default function TaskWorkspacePage() {
     } finally {
       descSavingRef.current = false;
     }
-  }, [task, isCreate, canManageCurrentTask, queryClient, t]);
+  }, [task, isCreate, canManageCurrentTask, queryClient, settleDirty, t]);
 
   // Debounced description autosave: fires 2s after last change
   React.useEffect(() => {
@@ -1084,6 +1109,7 @@ export default function TaskWorkspacePage() {
       if (Object.keys(payload).length > 0) await api.patch(endpoint, payload);
       savedDescriptionRef.current = description;
       savedTitleRef.current = title.trim();
+      typedRef.current = false;
       setDirty(false);
       resetClassificationTouched();
       await refetch();
@@ -1151,6 +1177,8 @@ export default function TaskWorkspacePage() {
         descAutosaveTimerRef.current = null;
       }
       await waitForSidebarSaves();
+      // A description on its way to the server is not unsaved: its answer says so.
+      await descSaveRef.current;
       if (!dirtyRef.current) return true;
       const outcome = await dialogs.confirmOutcome({
         ...unsavedConfirm(t, 'saveAndLeave'),
@@ -1170,6 +1198,7 @@ export default function TaskWorkspacePage() {
           setDescription(task.description || '');
           setForm(buildTaskFormFromTask(task));
         }
+        typedRef.current = false;
         resetClassificationTouched();
         setDirty(false);
       }
@@ -1256,7 +1285,8 @@ export default function TaskWorkspacePage() {
       descAutosaveTimerRef.current = null;
     }
     await waitForSidebarSaves();
-    if (dirty) {
+    await descSaveRef.current;
+    if (dirtyRef.current) {
       const proceed = await dialogs.confirm(unsavedConfirm(t, 'saveAndLeave'));
       if (proceed) {
         setSaving(true);
@@ -1269,13 +1299,14 @@ export default function TaskWorkspacePage() {
           setDescription(task.description || '');
           setForm(buildTaskFormFromTask(task));
         }
+        typedRef.current = false;
         resetClassificationTouched();
         setDirty(false);
       }
     }
     const qs = cleanedSearchParams.toString();
     navigate(`/portfolio/tasks/${targetId}/${activeTab}${qs ? `?${qs}` : ''}`);
-  }, [activeTab, buildTaskFormFromTask, cleanedSearchParams, dialogs, dirty, handleSave, navigate, resetClassificationTouched, task, t, waitForSidebarSaves]);
+  }, [activeTab, buildTaskFormFromTask, cleanedSearchParams, dialogs, handleSave, navigate, resetClassificationTouched, task, t, waitForSidebarSaves]);
 
   // A tab change keeps the page: the pending description and side panel saves go first.
   const handleTabChange = React.useCallback(async (nextTab: string) => {
@@ -1423,6 +1454,7 @@ export default function TaskWorkspacePage() {
       clearTimeout(descAutosaveTimerRef.current);
       descAutosaveTimerRef.current = null;
     }
+    await descSaveRef.current;
     if ((description.trim() || null) !== (savedDescriptionRef.current.trim() || null)) {
       await handleDescriptionAutosave(description);
     }
@@ -1598,7 +1630,7 @@ export default function TaskWorkspacePage() {
             <MarkdownEditor
               key={`task-description:${editorKey || 'create'}:${descriptionResetNonce}`}
               value={description}
-              onChange={(val) => { setDescription(val); setDirty(true); }}
+              onChange={(val) => { descriptionRef.current = val; setDescription(val); typedRef.current = true; if (isCreate) setDirty(true); else settleDirty(); }}
               placeholder={t('portfolio:workspace.task.description.placeholder')}
               minRows={10}
               maxRows={26}
@@ -1708,7 +1740,7 @@ export default function TaskWorkspacePage() {
         onClose={handleBack}
         onConvertToRequest={() => setConvertToRequestOpen(true)}
         onDelete={handleDelete}
-        onTitleChange={(v) => { setTitle(v); setDirty(true); }}
+        onTitleChange={(v) => { titleRef.current = v; setTitle(v); typedRef.current = true; if (isCreate) setDirty(true); else settleDirty(); }}
         onTitleSave={(value) => {
           if (isCreate) {
             titleCreation.commit(value);
@@ -1782,7 +1814,7 @@ export default function TaskWorkspacePage() {
           data-creation-panel="main"
           data-primary-scroll={isMobile ? undefined : ''}
           tabIndex={isMobile ? undefined : -1}
-          sx={{ flex: isMobile ? 'none' : 1, minWidth: 0, overflow: isMobile ? 'visible' : 'auto', outline: 'none', pt: '8px', pl: 3, pr: isMobile ? 3 : '29px', pb: 3 }}
+          sx={{ flex: isMobile ? 'none' : 1, minWidth: 0, overflow: isMobile ? 'visible' : 'auto', outline: 'none', pt: '8px', pl: isCompact ? 2 : 3, pr: isCompact ? 2 : isMobile ? 3 : '29px', pb: 3 }}
           onScroll={handleMainContentScroll}
         >
           {isCreate ? <CreationPreview>{overview}</CreationPreview> : activeTab === 'overview' && overview}

@@ -42,7 +42,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Budget > Rapports > Top lignes**
 
-**Le geste.** Vérifiez que les filtres suivent vos saisies : **Année**, OPEX ou CAPEX, **Nombre de premiers**. Ajoutez des lignes pour enrichir les rapports.
+**Le geste.** Vérifiez que les filtres suivent vos saisies : **Année**, OPEX ou CAPEX, **Nombre de lignes affichées**. Ajoutez des lignes pour enrichir les rapports.
 
 **Ce que vous lisez.** Vos plus grosses lignes de l'année avec leur part du total. Un clic sur une ligne l'ouvre.
 
