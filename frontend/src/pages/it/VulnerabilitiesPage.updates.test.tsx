@@ -42,6 +42,12 @@ const UPDATE_DETAIL = {
   applications_list: [{ id: 'app-1', name: 'Portal', reference: 'APP-1' }],
   cves: { closed: [{ ...cve(1001), exploited: true }, cve(1002), cve(1003)], to_confirm: [cve(1004)], left: [cve(1005), cve(1006)] },
 };
+const PACKAGE = {
+  ...UPDATE, id: 'package:0b1c', technology: null, technology_version_id: null, version: null, installed_version: '3.0.13-0ubuntu3.4', support_end: null,
+  package: { release: 'Ubuntu 24.04', name: 'openssl', packages: ['libssl3t64', 'openssl'], kernel: false, reasons: ['several_fixes'], reserved: { total: 2, exploited: 0, severe: 1, version: '3.0.13-0ubuntu3.18+esm1' } },
+  target: { version: '3.0.13-0ubuntu3.18', technology_version_id: null, number: '3.0.13-0ubuntu3.18', support_end: null, same_version: true },
+  next: null, servers: 12, closed: { total: 6, exploited: 1, severe: 4 }, to_confirm: 1, left: 2,
+};
 const CVE_DETAIL = {
   cve_id: CVE, summary: 'Spec', cvss_score: 8, severity: 'high', cvss_version: '3.1', published_at: '2026-09-30T00:00:00.000Z',
   technologies: [], servers: 0, applications: 0, cvss_vector: null, reference_urls: [], servers_list: [], applications_list: [],
@@ -161,6 +167,63 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, id: 'package', installed_version: '2.4.57-2+deb12u1' } } as any);
     act(() => grid.props!.onCellClicked({ data: { ...UPDATE, id: 'package' } }));
     expect(await screen.findByText(PACKAGE)).toBeInTheDocument();
+  });
+
+  it('lists a package of a Linux distribution beside the technologies, with why a fix is not for everyone', async () => {
+    renderPage();
+    expect(column('technology').headerName).toBe('Technology or package');
+    expect(['technology', 'version', 'target', 'closed', 'exploited', 'severity', 'to_confirm', 'left', 'asset'].map((id) => cell(id, PACKAGE)))
+      .toEqual(['openssl (Ubuntu 24.04)', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18', '6', '1', '4', '1', '2', '12']);
+    const reserved = { ...PACKAGE, target: null, reason: 'reserved', closed: { total: 0, exploited: 0, severe: 0 } };
+    expect([cell('target', reserved), cell('closed', reserved)]).toEqual(['Fixed by Ubuntu Pro only', '']);
+
+    getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, ...PACKAGE } } as any);
+    act(() => grid.props!.onCellClicked({ data: PACKAGE }));
+    expect(await screen.findByRole('link', { name: 'SRV-WEB-02' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'openssl 3.0.13-0ubuntu3.4' })).toBeInTheDocument();
+    const summary = screen.getByTestId('update-summary');
+    for (const text of ['Closes 6 vulnerabilities: 1 exploited, 4 critical or high', 'Ubuntu 24.04, installed as libssl3t64, openssl', '2 vulnerabilities fixed for Ubuntu Pro subscribers only, in 3.0.13-0ubuntu3.18+esm1']) expect(summary).toHaveTextContent(text);
+    expect(within(summary).getByRole('link', { name: 'Source: Ubuntu security notices, Canonical (CC BY-SA 4.0)' })).toHaveAttribute('href', 'https://ubuntu.com/security/notices');
+    expect(within(summary).queryByText('Open the technology')).toBeNull();
+    expect(summary).not.toHaveTextContent(/may already ship the fix/);
+    expect(screen.getByText('The distribution published several fixes, and the installed version is between them.')).toBeInTheDocument();
+    expect(screen.getByText('Fixed by Ubuntu Pro only (2)')).toBeInTheDocument();
+  });
+
+  it('says what each view leaves to another place: the packages to the updates, a server not examined to its record', async () => {
+    renderPage('/it/vulnerabilities');
+    expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
+    act(() => grid.props!.onListAnswer({ total: 4, packages_cves: 1200 }));
+    const line = screen.getByTestId('vulnerabilities-aside');
+    expect(line).toHaveTextContent('1,200 more vulnerabilities on Linux packages, listed by package to update');
+    expect(textOf(grid.props!.emptyState)).toBe('No vulnerability to review on a technology.');
+    fireEvent.click(within(line).getByRole('button', { name: 'See the updates' }));
+    await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities/updates'));
+    expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
+    act(() => grid.props!.onListAnswer({ total: 4, servers_not_examined: 3 }));
+    expect(screen.getByTestId('vulnerabilities-aside')).toHaveTextContent('The packages of 3 servers are not examined: the record of each says why.');
+  });
+
+  it('shows the packages that have a vulnerability in its panel, and no empty list of technologies', async () => {
+    getMock.mockImplementation(async (url: string) => (url === `/vulnerabilities/${CVE}` ? {
+      data: {
+        ...CVE_DETAIL, servers: 12,
+        packages: [
+          { id: 'p-1', release: 'Ubuntu 24.04', name: 'openssl', installed_version: '3.0.13-0ubuntu3.4', target_version: '3.0.13-0ubuntu3.18', reserved_version: null, outcome: 'closed', servers: 12 },
+          { id: 'p-2', release: 'Ubuntu 20.04', name: 'openssl', installed_version: '1.1.1f-1ubuntu2.24', target_version: null, reserved_version: '1.1.1f-1ubuntu2.24+esm2', outcome: 'reserved', servers: 1 },
+        ],
+        servers_list: [{ asset_id: 'a-1', name: 'SRV-WEB-01', reference: 'AST-1', technology_id: null, technology_name: 'openssl', version_label: '3.0.13-0ubuntu3.4', via_asset_name: null }],
+      },
+    } : { data: { items: [] } }) as any);
+    renderPage('/it/vulnerabilities');
+    act(() => grid.props!.onCellClicked({ data: { id: 'r-1', cve_id: CVE }, column: { getColId: () => 'cve_id' } }));
+    const items = within(await screen.findByTestId('vulnerability-packages')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual([
+      'openssl 3.0.13-0ubuntu3.4 · Ubuntu 24.04 · update to 3.0.13-0ubuntu3.18 · 12 servers',
+      'openssl 1.1.1f-1ubuntu2.24 · Ubuntu 20.04 · fixed by Ubuntu Pro only, in 1.1.1f-1ubuntu2.24+esm2 · 1 server',
+    ]);
+    expect(screen.queryByText('Technologies and versions')).toBeNull();
+    expect(screen.getByTestId('vulnerability-servers')).toHaveTextContent('SRV-WEB-01 · openssl 3.0.13-0ubuntu3.4');
   });
 
   it('names a filter of the other view, and removes it alone', () => {

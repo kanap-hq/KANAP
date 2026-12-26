@@ -10,9 +10,11 @@ import ReachVulnerabilitiesSection, {
   REACH_VULNERABILITIES_ANCHOR,
   REACH_VULNERABILITIES_POLL_MS,
   reachVulnerabilitiesRefetchMs,
+  type ReachPackageRow,
   type ReachVulnerabilities,
   type ReachVulnerabilityRow,
 } from './ReachVulnerabilitiesSection';
+import type { PackageCheck } from '../vulnerabilities/linuxPackages';
 
 vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal<any>()), useNavigate: () => vi.fn() }));
 
@@ -346,6 +348,59 @@ describe('ReachVulnerabilitiesSection', () => {
       await i18n.changeLanguage('en');
       width.mockRestore();
     }
+  });
+
+  const pack = (name: string, over: Partial<ReachPackageRow> = {}): ReachPackageRow => ({
+    id: name, package: { release: 'Ubuntu 24.04', name, packages: [name], kernel: false, reasons: [], reserved: null },
+    installed_version: '1.0-1', target_version: '1.0-3', open: { total: 6, exploited: 1, severe: 4 }, closed: { total: 6, exploited: 1, severe: 4 }, to_confirm: 0, ...over,
+  });
+  const CHECK: PackageCheck = {
+    state: 'examined', release: 'Ubuntu 24.04', packages: 712, unrecognised: 12, unrecognised_names: ['docker-ce', 'grafana'], unfixed: 57, unfixed_kernel: 41,
+    kernel: { known: false, name: 'linux-image-6.8.0-31-generic', version: '6.8.0-31.31' },
+  };
+
+  it('lists the packages of a server to update, the first ones before a fold, and what was examined', () => {
+    const rows = [
+      pack('openssl', { package: { ...pack('openssl').package, reasons: ['several_fixes'], reserved: { total: 2, exploited: 0, severe: 1, version: '1.0-3+esm1' } }, to_confirm: 3 }),
+      ...Array.from({ length: 17 }, (_, index) => pack(`package-${index}`)),
+    ];
+    renderSection({ data: { rows: [], packages: rows, package_check: CHECK, totals: { open: 90, severe: 40, exploited_severe: 2 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Package', 'Installed', 'Update to', 'Exploited', 'Crit. or high', 'Closed', 'To confirm']);
+    expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => td.textContent)).toEqual(['openssl', '1.0-1', '1.0-3', '1', '4', '6', '3']);
+    expect(within(table).getByRole('link', { name: 'openssl' })).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12&q=openssl');
+    expect(within(table).queryByText('package-16')).toBeNull();
+    fireEvent.click(within(table).getByText('3 more packages'));
+    expect(within(table).getByText('package-16')).toBeInTheDocument();
+    // The count leads where the packages are.
+    expect(screen.getByTestId('reach-vulnerabilities-count')).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12');
+    const check = screen.getByTestId('reach-package-check');
+    for (const text of ['Ubuntu 24.04 · 700 packages examined', '12 not recognised', '57 known vulnerabilities without a fix, of which 41 in the kernel', 'the newest one installed is examined (6.8.0-31.31)']) expect(check).toHaveTextContent(text);
+    expect(within(check).getByRole('img', { name: /docker-ce, grafana and 10 more/ })).toBeInTheDocument();
+    expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
+  });
+
+  it('never says that nothing is to review on a server whose packages are not examined', () => {
+    const none = { rows: [], packages: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
+    const NOTHING = 'No vulnerability to review on this asset.';
+    for (const [state, text] of [['not_examined', /the advisories of SUSE 15 are not read/], ['partial', /only part of the packages/], ['not_read', /are to be read/]] as const) {
+      const { unmount } = renderSection({ data: { ...none, package_check: { ...CHECK, state, release: 'SUSE 15' } } });
+      expect(screen.getByRole('status')).toHaveTextContent(text);
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      unmount();
+    }
+    // Examined, and up to date: Red Hat publishes only what it fixed, which the line says.
+    renderSection({ data: { ...none, package_check: { ...CHECK, release: 'Red Hat Enterprise Linux 9', unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: { known: true, name: 'kernel', version: null } } } });
+    expect(screen.getByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByTestId('reach-package-check')).toHaveTextContent('only fixed vulnerabilities are published by this distribution');
+    expect(screen.getByTestId('reach-package-check')).toHaveTextContent('Kernel not examined');
+  });
+
+  it('names the servers of a package on an application, and counts them beyond two', () => {
+    const servers = ['web-01', 'web-02', 'web-03'].map((name) => ({ id: name, name }));
+    renderSection({ kind: 'application', subjectReference: 'APP-2', data: { rows: [], packages: [pack('curl', { servers: servers.slice(0, 2) }), pack('openssl', { servers })], package_check: null, totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const cells = within(screen.getByRole('table', { name: 'Linux packages to update' })).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent);
+    expect(cells).toEqual(['web-01, web-02', '3 servers']);
   });
 
   it('says in one line that nothing is to review', () => {

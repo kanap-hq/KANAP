@@ -4175,6 +4175,14 @@
     "vulnerabilities": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
     "cveList": "Published CVE list (CVE.org)",
     "kadratis": "Fixes announced by vendors (Kadratis)",
+    "distributions": {
+      "title": "Linux packages",
+      "hint": "Read for the distributions of the servers whose inventory lists their packages. These lists of packages stay on this installation.",
+      "ubuntu": "Ubuntu, by Canonical (CC BY-SA 4.0)",
+      "debian": "Debian, through OSV.dev (CC BY 4.0)",
+      "redhat": "Red Hat, through OSV.dev (CC BY 4.0)",
+      "almalinux": "AlmaLinux (MIT)"
+    },
     "technologyCatalog": "Technology catalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "The CVE.org list is read with the vulnerabilities: turn them on first.",
     "firstReadingStarted": "The first reading has started. It can take several minutes.",

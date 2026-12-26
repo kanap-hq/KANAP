@@ -10,6 +10,8 @@ import { formatShortDate } from '../../../lib/dateFormat';
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 export type MatchSource = 'nvd' | 'cve_org' | 'kadratis';
+/** A Linux distribution whose advisories say which packages to update. */
+export type Distribution = 'ubuntu' | 'debian' | 'redhat' | 'almalinux';
 export type AffectedStatus = 'affected' | 'unaffected' | 'unknown';
 
 /** One NVD bound: an exact version, or a range with optional ends. */
@@ -275,9 +277,7 @@ export function nvdState(status: string | null | undefined): NvdState {
 }
 
 /** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
-export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd';
-
-const FEED_SOURCES = new Set<string>(['nvd', 'cve_org', 'kadratis', 'cisa_kev', 'eu_kev', 'epss', 'euvd']);
+export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd' | Distribution;
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The locale suffix of a feed's warning (`failingNvd`, `staleCisaKev`). */
@@ -289,7 +289,12 @@ const AGE_SUFFIX: Record<FeedSourceName, string> = {
   eu_kev: 'EuKev',
   epss: 'Epss',
   euvd: 'Euvd',
+  ubuntu: 'Ubuntu',
+  debian: 'Debian',
+  redhat: 'RedHat',
+  almalinux: 'AlmaLinux',
 };
+const FEED_SOURCES = new Set<string>(Object.keys(AGE_SUFFIX));
 
 /** One feed or catalogue of `GET /vulnerabilities/sources`. */
 export type FeedSourceStatus = {
