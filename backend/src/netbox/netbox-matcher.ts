@@ -32,6 +32,9 @@ export type ExistingAsset = {
   model: string | null;
   rack_location: string | null;
   rack_unit: string | null;
+  /** GLPI wrote its operating system; `held`: and sees the server today, so that Netbox leaves it. */
+  os_from_glpi?: boolean;
+  os_held_by_glpi?: boolean;
 };
 
 export type NetboxMatchedBy = 'link' | 'serial' | 'fqdn' | 'name' | 'manual';

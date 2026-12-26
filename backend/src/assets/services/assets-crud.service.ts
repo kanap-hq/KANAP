@@ -15,6 +15,7 @@ import {
 import { LinkSource } from '../../common/link-provenance';
 import { operatingSystemLabelSql } from '../../technologies/operating-system-codes';
 import { installedVersionNeedsSystem, installedVersionOf, operatingSystemNumbersOf } from '../../technologies/installed-version';
+import { inventoryDisagreements } from '../../inventory/server-disagreements';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { assertAssetFqdnFree, assertAssetNameFree, assetBadRequest, assetNameKey, lockAssetNames } from '../asset-rules';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
@@ -120,7 +121,7 @@ export class AssetsCrudService extends AssetsBaseService {
   }
 
   /**
-   * Adds the external inventory objects this asset is linked to (Netbox today)
+   * Adds the external inventory objects this asset is linked to (Netbox, GLPI, a file)
    * so the workspace can show where the values come from. One tenant-filtered
    * query; rows an administrator ignored or that failed are not shown here.
    */
@@ -144,6 +145,7 @@ export class AssetsCrudService extends AssetsBaseService {
        ORDER BY source ASC, external_type ASC`,
       [tenantId, asset.id],
     );
+    const differs = await inventoryDisagreements(this.getManager(opts), tenantId, asset.id, this.operatingSystems);
     return {
       ...asset,
       external_links: rows.map((row) => ({
@@ -157,6 +159,8 @@ export class AssetsCrudService extends AssetsBaseService {
         // record predates the list, and the workspace then locks all of them.
         managed_fields: row.managed_fields ?? null,
         last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+        // What this inventory says otherwise than the record, both values.
+        differs: differs.get(row.source) ?? [],
       })),
     };
   }

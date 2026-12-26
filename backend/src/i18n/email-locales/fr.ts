@@ -183,6 +183,8 @@ export const fr: EmailStrings = {
       unknownVersion: 'version non renseignée (potentiellement concernée)',
       view: 'Ouvrir les vulnérabilités',
       more: 'Et {{count}} autres : ouvrez la page pour toutes les voir.',
+      ruledOut: 'Annoncées auparavant et écartées depuis : {{list}}.',
+      ruledOutMore: ' et {{count}} de plus',
     },
     weeklyReview: {
       subject: 'Votre semaine {{range}} sur {{organisation}}',

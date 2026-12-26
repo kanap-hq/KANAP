@@ -248,6 +248,53 @@ async function testRunMatchesTenants() {
   }
 }
 
+/** A run that stops between its matching and its e-mails: the next one looks from where it began. */
+async function testUnfinishedRun() {
+  const [tenant] = await dataSource.query(
+    `INSERT INTO tenants (slug, name, status, metadata, branding, created_at, updated_at)
+     VALUES ('nvd-unfinished-' || substr(md5(random()::text), 1, 8), 'Unfinished run', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now()) RETURNING id`);
+  class Notified extends SpecFeed { protected async notifiedTenantIds() { return new Set<string>([tenant.id]); } }
+  let since: Date | null = null;
+  let broken = false;
+  const run = async () => {
+    since = null;
+    const service = new Notified(dataSource, { register: () => false } as any, new VulnerabilityMatchService(), {
+      claim: async (_mg: unknown, tenantId: string, from: Date) => {
+        if (tenantId === tenant.id) since = new Date(from);
+        if (broken) throw new Error('spec: stopped');
+        return [];
+      },
+      send: async () => undefined,
+    } as any);
+    service.products = [];
+    const before = Date.now();
+    await service.run(runtime());
+    return before;
+  };
+  const cursor = async () => (await dataSource.query(`SELECT cursor FROM vulnerability_feed_sources WHERE source = 'nvd'`))[0].cursor;
+  try {
+    await run();
+    let state = await cursor();
+    assert.deepEqual([state.unfinished_since, typeof state.completed_run_at], [undefined, 'string']);
+    broken = true;
+    const stopped = await run();
+    broken = false;
+    assert.ok((await cursor()).unfinished_since, 'the e-mails of that run are owed');
+    const next = await run();
+    assert.ok(since! >= new Date(stopped - 5) && since! < new Date(next), 'the next run looks from the start of the one that stopped');
+    state = await cursor();
+    assert.equal(state.unfinished_since, undefined);
+    const third = await run();
+    assert.ok(since! >= new Date(third - 5));
+    // Forgotten after a week.
+    await dataSource.query(`UPDATE vulnerability_feed_sources SET cursor = cursor || jsonb_build_object('unfinished_since', now() - interval '8 days') WHERE source = 'nvd'`);
+    const late = await run();
+    assert.ok(since! >= new Date(late - 5));
+  } finally {
+    await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenant.id]);
+  }
+}
+
 /**
  * Collection on demand (lot T6b): a product new to the feed is collected once, right away, even
  * asked twice at the same time; a collected product is not asked again; nothing while the feed is off.
@@ -582,6 +629,7 @@ async function main() {
       ['product errors do not stop the run', testProductErrorsDoNotStop],
       ['windows of at most 120 days', testLongGap],
       ['matching after a run', testRunMatchesTenants],
+      ['a run that stops before its e-mails', testUnfinishedRun],
       ['collection on demand', testOnDemand],
       ['rematch after the first collection of new products', testRematchAfterFirstCollection],
       ['a second tenant asking for the same product is matched', testSecondTenantMatched],

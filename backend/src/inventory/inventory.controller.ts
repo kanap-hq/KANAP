@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { recordImport } from '../audit/import-events.interceptor';
@@ -15,13 +15,15 @@ import { hasLevel } from '../common/relations/relations-access';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest } from '../common/request-db-timeouts';
 import { analyzeAfterLargeImport } from '../spend/budget-import-statistics';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
+import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
+import { GlpiInventoryService } from './glpi/glpi-inventory.service';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
 import { InventoryKadService } from './inventory-kad.service';
 import { InventoryListsService, nameApplications, showDifferences } from './inventory-lists.service';
 import { INVENTORY_TABLES } from './inventory-statement';
-import type { InventoryOpts } from './inventory.types';
+import { INVENTORY_SOURCES, type InventoryOpts, type InventorySource } from './inventory.types';
 
 /** Who asks, in their request's transaction. */
 const optsOf = (ctx: TenantRequest): InventoryOpts => ({ manager: requireManager(ctx.manager), tenantId: ctx.tenantId, userId: ctx.userId || null });
@@ -41,12 +43,18 @@ function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
     if (!Array.isArray(value) || value.length === 0 || value.length > 5000 || !value.every((id) => UUID_RE.test(String(id)))) throw new BadRequestException(`${field} must be a list of identifiers.`);
     return Array.from(new Set(value.map(String)));
   };
-  return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids') };
+  return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids'), source: sourceOf(body?.source) };
+}
+
+function sourceOf(value: unknown): InventorySource | undefined {
+  if (value == null || value === '') return undefined;
+  if (!INVENTORY_SOURCES.includes(value as InventorySource)) throw new BadRequestException(`source must be one of: ${INVENTORY_SOURCES.join(', ')}.`);
+  return value as InventorySource;
 }
 
 /**
  * The software inventory (lot V6a of 26.12.5, `doc/api-reference.md`): one screen for every source, a
- * file today, GLPI next, then Netbox. Its rights are those of the Netbox integration.
+ * file or GLPI. Its rights are those of the Netbox integration.
  */
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @RequireLevel('infrastructure', 'admin')
@@ -57,11 +65,30 @@ export class InventoryController {
     private readonly applying: InventoryApplyService,
     private readonly files: InventoryFileService,
     private readonly kad: InventoryKadService,
+    private readonly glpiConfig: GlpiInventoryConfigService,
+    private readonly glpi: GlpiInventoryService,
   ) {}
 
+  /** Whether the inventory of GLPI is read, and its last reading. */
+  @Get('glpi')
+  glpiStatus(@Tenant() ctx: TenantRequest) {
+    return this.glpiConfig.view(requireManager(ctx.manager), ctx.tenantId);
+  }
+
+  @Put('glpi')
+  saveGlpi(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.glpiConfig.save(requireManager(ctx.manager), ctx.tenantId, body, ctx.userId || null);
+  }
+
+  /** Reads GLPI in the background: the lists are filled, the records wait for Apply. */
+  @Post('glpi/read')
+  readGlpi(@Tenant() ctx: TenantRequest) {
+    return this.glpi.start(requireManager(ctx.manager), ctx.tenantId, ctx.userId || null);
+  }
+
   @Get('summary')
-  async summary(@Tenant() ctx: TenantRequest) {
-    return this.lists.summary(optsOf(ctx), await rightsOf(ctx));
+  async summary(@Tenant() ctx: TenantRequest, @Query('source') source?: string) {
+    return this.lists.summary(optsOf(ctx), await rightsOf(ctx), source);
   }
 
   /** "Let Kad check": the questions he has not looked at yet, once this request has committed. */
@@ -115,7 +142,7 @@ export class InventoryController {
   @Get('differences')
   async differences(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     const rights = await rightsOf(ctx);
-    return showDifferences(await this.applying.differences(optsOf(ctx), rights), query ?? {}, rights);
+    return showDifferences(await this.applying.differences(optsOf(ctx), rights, sourceOf(query?.source)), { ...query, source: undefined }, rights);
   }
 
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)

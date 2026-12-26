@@ -154,6 +154,29 @@ describe('InstallationFeedsPage', () => {
     expect(screen.getByText('Scheduled task turned off: readings run on demand only.')).toBeInTheDocument();
   });
 
+  it('shows the Kadratis feed only where it exists, and warns when its file is over a day old', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true });
+    renderPage();
+    await screen.findAllByText('Not read yet');
+    expect(screen.queryByText('Fixes announced by vendors (Kadratis)')).toBeNull();
+    cleanup();
+    const kadratis = { ...READ_NEVER, last_success_at: '2026-12-26T08:15:00.000Z', generated_at: '2026-12-26T07:30:00Z', stale: false };
+    status = { ...status, kadratis };
+    renderPage();
+    const reading = within(await screen.findByTestId('kadratis-reading'));
+    expect(reading.getByText('Fixes announced by vendors (Kadratis)')).toBeInTheDocument();
+    expect(reading.getByText(/^File written on 26 Dec 26 at \d\d:\d\d( [AP]M)?$/)).toBeInTheDocument();
+    cleanup();
+    status = { ...status, kadratis: { ...kadratis, generated_at: '2026-12-24T07:30:00Z', stale: true } };
+    renderPage();
+    expect(await screen.findByText(/^File written on 24 Dec 26 .*over 24 hours old/)).toBeInTheDocument();
+    cleanup();
+    state = stateWith({ vulnerability_feed_enabled: false });
+    renderPage();
+    await screen.findAllByText('Not read yet');
+    expect(screen.queryByTestId('kadratis-reading')).toBeNull();
+  });
+
   it.each([
     ['accepted', true, 'The NVD accepts the key.'],
     ['refused', false, 'The NVD refuses the key.'],

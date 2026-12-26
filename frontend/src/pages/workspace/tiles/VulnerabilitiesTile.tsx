@@ -9,6 +9,12 @@ import DashboardTile from './DashboardTile';
 
 const VULNERABILITIES_PAGE = '/it/vulnerabilities';
 
+const STALE_LABELS = {
+  nvd: 'dashboard.tiles.vulnerabilitiesStaleNvd',
+  cve_org: 'dashboard.tiles.vulnerabilitiesStaleCveOrg',
+  kadratis: 'dashboard.tiles.vulnerabilitiesStaleKadratis',
+} as const;
+
 /** `GET /vulnerabilities/home-summary`. */
 export type VulnerabilityHomeSummary = {
   /** Null without the applications read right; `criticality` null when the catalog has no active level. */
@@ -16,7 +22,7 @@ export type VulnerabilityHomeSummary = {
   critical_published: { last_7_days: number; last_30_days: number };
   exploited: number;
   assets_with_severe: number;
-  stale_sources: Array<{ source: 'nvd' | 'cve_org'; last_success_at: string; days: number }>;
+  stale_sources: Array<{ source: keyof typeof STALE_LABELS; last_success_at: string; days: number }>;
 };
 
 const linkSx = {
@@ -99,7 +105,7 @@ export default function VulnerabilitiesTile() {
   ].filter((item) => item.count > 0) : [];
   const warnings = (data?.stale_sources ?? []).map((item) => ({
     key: item.source,
-    label: t(item.source === 'nvd' ? 'dashboard.tiles.vulnerabilitiesStaleNvd' : 'dashboard.tiles.vulnerabilitiesStaleCveOrg', { count: item.days }),
+    label: t(STALE_LABELS[item.source], { count: item.days }),
   }));
 
   return (

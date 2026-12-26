@@ -881,6 +881,13 @@ async function testNoticeUnknown() {
   assert.match(refused.headerError?.message ?? '', /mystery/);
   assert.doesNotMatch(refused.headerError?.message ?? '', /headcount_2031/);
   assert.equal(refused.rows.length, 0);
+
+  // A file another tool wrote: what is not read is left out and named, and only a missing column refuses it.
+  const request = { file: Buffer.from('Libelle,mystery,,Name\nAda,x,y,z\n'), fields: ['name', 'code'], fieldLabels: { name: { fr: 'Libellé' } }, keys: [['name']], language: 'en' as const };
+  const lenient = await readMasterDataFile({ ...request, lenientHeaders: true });
+  assert.deepEqual([lenient.headerError, lenient.ignoredColumns, lenient.rows[0]?.cells.name], [null, ['mystery', '#3', 'Name'], 'Ada']);
+  assert.equal((await readMasterDataFile({ ...request, file: Buffer.from('code,mystery\nA,x\n'), lenientHeaders: true })).headerError?.code, 'CSV_HEADER_MISSING_COLUMNS');
+  assert.ok((await readMasterDataFile(request)).headerError, 'any other file keeps its rules');
 }
 
 /** The header refusal names only the parts that apply, with a code per case for the interface. */

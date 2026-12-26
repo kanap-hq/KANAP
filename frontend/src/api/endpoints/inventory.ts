@@ -55,7 +55,7 @@ export type InventorySoftware = {
   /** The applications left out of `candidates`: the person cannot read them. */
   candidates_withheld: number;
   servers: number;
-  versions: Array<{ version: string | null; servers: number }>;
+  versions: Array<{ version: string | null; servers: number; /** A text that is no version (`latest`): Apply ignores it. */ unreadable?: true }>;
   versions_total: number;
   platforms: string[];
   /** Its installations not written yet, and those that are. */
@@ -105,8 +105,10 @@ export type InventoryServer = {
   software: number;
   pending: number;
   missing_since: string | null;
+  /** Whether Netbox has it too; null when Netbox is not there to know. */
+  netbox?: 'seen' | 'missing' | 'unknown' | null;
   /** What Apply changes on its record, beside its software. Asked for with `updates`. */
-  updates?: { operating_system?: { from: string | null; to: string } } | null;
+  updates?: { operating_system?: { from: string | null; to: string }; fields?: Array<{ field: string; to: string }> } | null;
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
@@ -187,6 +189,8 @@ export type InventoryApplication = {
   applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
   waiting: { software: number; servers: number; installations: number };
   differences: number;
+  /** The records whose empty fields are filled. Absent from the reports kept before. */
+  completed?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
   refused: { total: number; items: InventoryRefused[] };
 };
 export type InventoryPreview = InventoryApplication & { digest: string };
@@ -196,7 +200,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };
@@ -210,7 +214,8 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'number_missing', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
 ] as const;
 export type InventoryDifference = {
   kind: string;
@@ -220,6 +225,28 @@ export type InventoryDifference = {
   recorded: { version: string | null; installed_version: string | null; source: string | null } | null;
   read: { version: string | null } | null;
   since: string | null;
+  /** A server this source no longer reads, and Netbox still does. */
+  in_netbox?: boolean;
+};
+
+export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
+/** The reading of the inventory of GLPI: its connection is the one of the tickets. */
+export type InventoryGlpi = {
+  connected: boolean;
+  enabled: boolean;
+  auto_sync: boolean;
+  /** A person has read this GLPI once: the automatic reading waits for it. */
+  read_once: boolean;
+  last: {
+    status: 'never' | 'running' | 'success' | 'failure';
+    trigger: 'manual' | 'scheduled' | null;
+    started_at: string | null;
+    finished_at: string | null;
+    /** What the automatic reading wrote, of what was already decided. */
+    applied: number | null;
+    notices: InventoryGlpiNotice[];
+    error_code: string | null;
+  };
 };
 
 type HistoryState<T> = { state: string; decided_by: InventoryDecidedBy; note: string | null } & T;
@@ -235,11 +262,12 @@ export type InventorySoftwareDetail = InventorySoftware & {
   history: Array<InventoryHistoryEntry<{ target: InventoryTarget | { kind: 'product'; name: string } | null }>>;
 };
 export type InventoryServerDetail = InventoryServer & {
-  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
+  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
 export const inventoryApi = {
-  summary: (): Promise<InventorySummary> => api.get<InventorySummary>('/inventory/summary'),
+  /** `source`: one source alone, here and in the routes below. */
+  summary: (source?: string): Promise<InventorySummary> => api.get<InventorySummary>('/inventory/summary', source ? { params: { source } } : undefined),
 
   listSoftware: (params: InventoryListParams): Promise<InventoryPage<InventorySoftware>> =>
     api.get<InventoryPage<InventorySoftware>>('/inventory/software', { params }),
@@ -263,16 +291,23 @@ export const inventoryApi = {
 
   undoServers: (ids: string[]): Promise<InventoryDecisionAnswer<InventoryServer>> => api.post('/inventory/servers/undo', { ids }),
 
-  differences: (params: { kind?: string; page?: number; limit?: number }): Promise<InventoryPage<InventoryDifference>> =>
+  differences: (params: { kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryPage<InventoryDifference>> =>
     api.get('/inventory/differences', { params }),
 
-  preview: (): Promise<InventoryPreview> => api.post('/inventory/preview', {}),
+  preview: (source?: string): Promise<InventoryPreview> => api.post('/inventory/preview', source ? { source } : {}),
 
-  apply: (digest: string): Promise<InventoryApplied> => api.post('/inventory/apply', { digest }),
+  apply: (digest: string, source?: string): Promise<InventoryApplied> => api.post('/inventory/apply', { digest, ...(source ? { source } : {}) }),
 
   reports: (params: { page?: number; limit?: number }): Promise<InventoryPage<InventoryReportRow>> => api.get('/inventory/reports', { params }),
 
   report: (id: string): Promise<InventoryReport> => api.get(`/inventory/reports/${id}`),
+
+  glpi: (): Promise<InventoryGlpi> => api.get('/inventory/glpi'),
+
+  saveGlpi: (input: { enabled?: boolean; auto_sync?: boolean }): Promise<InventoryGlpi> => api.put('/inventory/glpi', input),
+
+  /** Starts a reading: `glpi` then follows it. */
+  readGlpi: (): Promise<InventoryGlpi> => api.post('/inventory/glpi/read', {}),
 
   runKad: (): Promise<{ started: boolean }> => api.post('/inventory/kad/run', {}),
 };

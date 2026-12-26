@@ -2,9 +2,9 @@
 
 The inventory import brings the software of your servers, with their exact versions, into your records. Your vulnerabilities are then compared with what really runs on each server: a flaw already fixed on a server no longer counts there.
 
-You load what an inventory saw. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
+The inventory comes from a file, from GLPI or from Netbox. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
 
-Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. The one exception is **Retire now**, on a Netbox object.
+Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are two exceptions: **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
 
 ## Where to find it
 
@@ -17,9 +17,10 @@ An application you cannot read shows as "An application you cannot see". Someone
 ## The sources
 
 - **File**: a CSV or Excel file, exported from any inventory tool or written by hand. It gives the servers and their software.
+- **GLPI**: the computers of a connected GLPI and their software, read directly. See [GLPI](#glpi) below.
 - **Netbox**: the devices and virtual machines of a connected Netbox. See [Netbox](#netbox) below.
 
-When Netbox is connected, a choice at the top of the page switches between **Servers and software** and **Netbox**. The line under the title gives the date of the last reading, with the number of servers and installations.
+When GLPI or Netbox is connected, a choice at the top of the page switches between the sources. Each view has its own lists, and **Apply** writes what the view shows. The line under the title gives the date of the last reading, with the number of servers and installations.
 
 ## Load a file
 
@@ -28,7 +29,7 @@ When Netbox is connected, a choice at the top of the page switches between **Ser
 3. Drop your file in the window. **Preflight check** reads it and says what it finds, without loading anything.
 4. Load it. The lists of the page fill up.
 
-A file holds up to 20 MB and 200,000 rows. When one row has an error, nothing is loaded and the window names the row.
+A file holds up to 20 MB and 200,000 rows. When one row has an error, nothing is loaded and the window names the row. Split a larger file into several, and leave **The file lists every server** unchecked for each of them.
 
 ### Columns
 
@@ -42,11 +43,19 @@ Write one row per software and server. Only the **Server** column is required. A
 | **Serial number** | The surest way to find the server among your assets. |
 | **Machine type** | For example `server` or `laptop`. It sets workstations apart. |
 | **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. |
-| **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. |
+| **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. A text such as `latest` or `installed` is not a version number: see [Versions without a number](#versions-without-a-number). |
 | **Package format** | For a Linux package: `deb`, `rpm` or `apk`. |
 | **Component** | `system`, `built_in` or `update` for a part of the operating system. Leave it empty for a program. |
 
-The titles are accepted in English, French, German and Spanish. What describes the server can stand on any of its rows.
+The titles are accepted in English, French, German and Spanish, with or without capitals, accents and spaces. What describes the server can stand on any of its rows.
+
+You can load the export of another tool as it is. Only its column of server names has to be titled **Server**. The columns Kadratis does not know are left out, and the check names them. When two columns have the same title, the first one is read.
+
+### Versions without a number
+
+A tool sometimes writes `latest`, `installed` or `unknown` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**. The version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+
+When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name.
 
 ### The file lists every server
 
@@ -66,11 +75,13 @@ Click the name of a row to see its servers, its versions and the decisions alrea
 
 **Ready** holds what the next **Apply** will write: what Kadratis recognised with certainty, and what you accepted. You can still change any of it.
 
+### Servers to update
+
+Under **Ready**, **Servers to update** lists the servers that already have a record and whose operating system is new or has changed, even if only its exact number did. Each row says what the record has and what **Apply** will write. An operating system entered by a person stays as it is: if it differs, it shows under **Differences**.
+
 ### Waiting for a server
 
-Under **Ready**, **Servers to update** lists the servers that already have their record and whose operating system changed since, even by its exact number alone. Each row says what the record has and what **Apply** will write.
-
-**Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. **Apply** writes nothing for it, and does not count it. A link takes you to the servers to decide.
+Under **Ready**, **Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. **Apply** writes nothing for it, and does not count it. A link takes you to the servers to decide.
 
 ### Set aside
 
@@ -83,11 +94,14 @@ Under **Ready**, **Servers to update** lists the servers that already have their
 | Difference | What it means |
 |------------|---------------|
 | **Another version** | A link entered by a person, or by another source, names another version. |
+| **Exact version missing in Kadratis** | A link entered by a person, or by another source, has the right version without its exact number. The row gives the number read: enter it on the server to compare the vulnerabilities precisely. |
 | **Another operating system** | The record of the server names another operating system. |
 | **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
-| **Server no longer read** | A file that lists every server no longer mentions this one. |
+| **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
+| **Netbox gives another operating system** | GLPI and Netbox disagree. The operating system read by GLPI is kept. |
+| **Another name**, **Another serial number**, **Another IP address**, **Another rack** | GLPI gives another value than the record. The page of the server shows both values too. |
 | **No deployment for this server** | The software is one of your applications, and it has no deployment in the environment of the server. |
 | **Several deployments possible** | The application has several deployments in that environment. Choose one on the application. |
 
@@ -161,18 +175,57 @@ A record can refuse a change, for example because its location was deleted or it
 
 ### Reports
 
-**Reports** keeps the history of the files loaded and the changes applied, with the date and the person.
+**Reports** keeps the history of the files loaded, the readings of GLPI and the changes applied, with the date and the person. Each line says what changed, for example the links created or updated, or that nothing did.
 
 ## The next import
 
-Load a new file whenever you want fresh versions. Only what is new asks for your attention.
+Load a new file, or read GLPI again, whenever you want fresh versions. Only what is new asks for your attention.
 
-- **Updated operating system**: the server shows under **Servers to update** in **Ready**, and **Apply** writes the new version.
+- **Updated operating system**: the server shows under **Ready**, in **Servers to update**, and **Apply** writes the new version.
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
 - **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
 - **Links entered by a person**: an import never changes them. If the version differs, it shows under **Differences**.
 - **Technologies you removed from a server**: they do not come back on that server.
 - **What you set aside**: it stays aside.
+
+## GLPI
+
+The **GLPI** view reads the inventory your GLPI agents already send. Nothing is written in GLPI.
+
+### Turn it on
+
+1. In **Administration > Integrations**, connect GLPI: its address and a user token. It is the same connection as the one used for tickets, and the inventory is read even when the ticket import is off.
+2. Turn on **Read the software inventory**, then save.
+3. In the inventory import, open the **GLPI** view and click **Read now**. The line under the title gives the date of the reading and what it found.
+
+In Kadratis, the GLPI card needs the permission `ai_settings:admin`, and its two inventory switches need `infrastructure:admin`.
+
+In GLPI, the account needs the right to read computers and software, on every entity. When it does not see every computer, the page says so, and the servers it cannot see are not reported as gone.
+
+### Automatic update
+
+Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers you have already applied up to date: their operating system, and the software you have already applied on at least one server. New servers and new software wait for you in the lists, and so does an operating system that is not among your technologies yet.
+
+### When GLPI changes
+
+- **A computer added again.** GLPI gives it a new number. Kadratis recognises it by its serial number, or by its name when it has none, and keeps its record. The details of the server show the change under **Decisions**.
+- **Another GLPI address.** Read it once yourself. Servers are recognised the same way. The others are read as new servers, and those the new address does not have show under **Differences**. The automatic update waits until you check the servers and press **Apply**.
+- **A reading that fails.** Your records stay as they are. One reading takes at most 20 minutes, 200 MB, and 300,000 rows per table of GLPI (the workstations and their software count too).
+
+### GLPI and Netbox together
+
+Each one gives what it knows best:
+
+| Information | Netbox and GLPI both know the server | GLPI alone knows it |
+|-------------|--------------------------------------|---------------------|
+| Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
+| Operating system and its version | GLPI | GLPI |
+| Software | GLPI | GLPI |
+| What a person entered | Kept | Kept |
+
+- A server Netbox does not have shows **Netbox does not know it.**
+- When a server disappears from one of the two, it is reported. You can retire it once the other no longer sees it either.
+- When GLPI is disconnected, when its inventory is turned off, or when it has not been read successfully for seven days, Netbox gives the operating system again at its next synchronisation.
 
 ## Netbox
 

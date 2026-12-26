@@ -3,6 +3,8 @@ import { TextField } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { aiAdminApi, type AiSettingsPayload } from '../../ai/aiApi';
+import { inventoryApi, type InventoryGlpi } from '../../api/endpoints/inventory';
+import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../design';
 import {
   ConnectionCard,
@@ -25,6 +27,11 @@ type GlpiForm = {
 };
 
 type Settings = AiSettingsPayload['settings'];
+/** Whether the inventory of this GLPI is read: a choice of its own, kept with the inventory. */
+type InventoryForm = Pick<InventoryGlpi, 'enabled' | 'auto_sync'>;
+
+const INVENTORY_KEY = ['glpi-inventory'];
+const NO_INVENTORY: InventoryForm = { enabled: false, auto_sync: false };
 
 const EMPTY_FORM: GlpiForm = { glpi_enabled: false, glpi_url: '', glpi_user_token: '', glpi_app_token: '' };
 
@@ -50,6 +57,14 @@ export function buildGlpiUpdatePayload(form: GlpiForm, settings: Settings): Reco
   return payload;
 }
 
+/** Only the choices that changed. */
+function buildInventoryUpdate(form: InventoryForm, saved: InventoryForm): Partial<InventoryForm> {
+  return {
+    ...(form.enabled !== saved.enabled ? { enabled: form.enabled } : {}),
+    ...(form.auto_sync !== saved.auto_sync ? { auto_sync: form.auto_sync } : {}),
+  };
+}
+
 function buildTestPayload(form: GlpiForm): Record<string, unknown> {
   return {
     glpi_url: normalizeNullableString(form.glpi_url),
@@ -58,7 +73,7 @@ function buildTestPayload(form: GlpiForm): Record<string, unknown> {
   };
 }
 
-/** The GLPI connection, read by the assistant to import tickets as tasks. */
+/** The GLPI connection: the assistant imports its tickets as tasks, and the inventory import reads its computers. */
 export default function GlpiIntegrationCard() {
   const { t } = useTranslation(['admin', 'common', 'errors']);
   const queryClient = useQueryClient();
@@ -75,9 +90,19 @@ export default function GlpiIntegrationCard() {
   });
   const settings = settingsQuery.data?.settings;
 
+  // The inventory is the infrastructure administrator's, as its import.
+  const managesInventory = useAuth().hasLevel('infrastructure', 'admin');
+  const inventoryQuery = useQuery({ queryKey: INVENTORY_KEY, queryFn: inventoryApi.glpi, enabled: managesInventory });
+  const savedInventory = inventoryQuery.data;
+  const [inventory, setInventory] = React.useState<InventoryForm>(NO_INVENTORY);
+  const inventoryUpdate = savedInventory ? buildInventoryUpdate(inventory, savedInventory) : {};
+
   React.useEffect(() => {
     if (settings) setForm(buildForm(settings));
   }, [settings]);
+  React.useEffect(() => {
+    if (savedInventory) setInventory({ enabled: savedInventory.enabled, auto_sync: savedInventory.auto_sync });
+  }, [savedInventory]);
 
   const editForm = (patch: Partial<GlpiForm>) => {
     setNotice(null);
@@ -85,17 +110,30 @@ export default function GlpiIntegrationCard() {
     setForm((prev) => ({ ...prev, ...patch }));
   };
 
+  const editInventory = (patch: Partial<InventoryForm>) => {
+    setNotice(null);
+    setInventory((prev) => ({ ...prev, ...patch }));
+  };
+  const refreshSaved = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['admin-ai-settings'] }),
+    queryClient.invalidateQueries({ queryKey: INVENTORY_KEY }),
+  ]);
+
   const saveMutation = useMutation({
     mutationFn: async (data: GlpiForm) => {
       if (!settings) throw new Error('Settings are not loaded.');
-      return aiAdminApi.updateSettings(buildGlpiUpdatePayload(data, settings));
+      const update = buildGlpiUpdatePayload(data, settings);
+      const saved = Object.keys(update).length > 0 ? await aiAdminApi.updateSettings(update) : null;
+      // After the connection: an inventory is only read from a GLPI that is connected.
+      if (Object.keys(inventoryUpdate).length > 0) queryClient.setQueryData(INVENTORY_KEY, await inventoryApi.saveGlpi(inventoryUpdate));
+      return saved;
     },
     onMutate: () => setNotice(null),
     onSuccess: async (data) => {
       setNotice({ tone: 'success', text: t('aiAdmin.messages.settingsSaved') });
-      setForm(buildForm(data.settings));
+      if (data) setForm(buildForm(data.settings));
       setSaveCount((count) => count + 1);
-      await queryClient.invalidateQueries({ queryKey: ['admin-ai-settings'] });
+      await refreshSaved();
     },
     onError: (error: unknown) => {
       setNotice({ tone: 'error', text: getApiErrorMessage(error, t, t('aiAdmin.messages.saveFailed')) });
@@ -130,7 +168,7 @@ export default function GlpiIntegrationCard() {
     },
   });
 
-  const dirty = !!settings && Object.keys(buildGlpiUpdatePayload(form, settings)).length > 0;
+  const dirty = !!settings && Object.keys({ ...buildGlpiUpdatePayload(form, settings), ...inventoryUpdate }).length > 0;
   // An emptied address removes the saved connection (address and tokens) on save.
   const removing = !!settings?.glpi_url && !form.glpi_url.trim();
   // The saved tokens only go to the saved address: a new one empties them on save.
@@ -170,7 +208,7 @@ export default function GlpiIntegrationCard() {
       onTest={() => testMutation.mutate(form)}
       testDisabled={removing || testValueMissing}
       onSave={() => { void handleSave(); }}
-      saveDisabled={userTokenMissing && form.glpi_enabled}
+      saveDisabled={userTokenMissing && (form.glpi_enabled || inventory.enabled)}
       loading={settingsQuery.isLoading}
       error={settingsQuery.isError
         ? getApiErrorMessage(settingsQuery.error, t, t('aiAdmin.messages.loadSettingsFailed'))
@@ -194,6 +232,24 @@ export default function GlpiIntegrationCard() {
             onChange={(checked) => editForm({ glpi_enabled: checked })}
             locked={locked}
           />
+          {savedInventory && (
+            <>
+              <ConnectionSwitchField
+                label={t('aiAdmin.glpi.fields.inventory')}
+                hint={t('aiAdmin.glpi.hints.inventory')}
+                checked={inventory.enabled}
+                onChange={(checked) => editInventory({ enabled: checked })}
+                locked={locked || !form.glpi_url.trim()}
+              />
+              <ConnectionSwitchField
+                label={t('aiAdmin.glpi.fields.inventoryAuto')}
+                hint={t('aiAdmin.glpi.hints.inventoryAuto')}
+                checked={inventory.auto_sync}
+                onChange={(checked) => editInventory({ auto_sync: checked })}
+                locked={locked || !inventory.enabled}
+              />
+            </>
+          )}
           <SettingField label={t('aiAdmin.glpi.fields.url')} hint={t('aiAdmin.glpi.hints.url')}>
             {({ aria }) => (
               <TextField

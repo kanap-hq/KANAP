@@ -621,6 +621,7 @@
     "filters": {
       "cve_id": "text",
       "severity": "set",
+      "match": "set",
       "exploited": "set",
       "cvss_score": "number",
       "epss": "number",
@@ -628,7 +629,6 @@
       "technology": "set",
       "version": "set",
       "source": "set",
-      "match": "set",
       "editor": "set",
       "asset": "set",
       "application": "set",
@@ -638,6 +638,7 @@
     "fields": [
       "cve_id",
       "severity",
+      "match_basis",
       "exploited",
       "cvss_score",
       "epss",
@@ -645,7 +646,6 @@
       "technology",
       "version",
       "match_sources",
-      "match_basis",
       "editor",
       "state",
       "note",

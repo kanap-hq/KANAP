@@ -1915,13 +1915,17 @@
     "technology_vulnerabilities": {
       "alerting_versions": null,
       "cleared_versions": null,
+      "concerned_versions": null,
       "cve_id": null,
       "detected_at": null,
       "id": null,
       "match_basis": null,
       "match_sources": null,
       "matching": null,
+      "newly_concerned_at": null,
+      "newly_concerned_versions": null,
       "note": null,
+      "reopened_at": null,
       "state": null,
       "state_changed_at": null,
       "state_changed_by": "user",
@@ -8391,6 +8395,9 @@
       "cleared_versions": {
         "kind": "_text"
       },
+      "concerned_versions": {
+        "kind": "_text"
+      },
       "cve_id": {
         "kind": "text"
       },
@@ -8415,8 +8422,17 @@
       "matching": {
         "kind": "boolean"
       },
+      "newly_concerned_at": {
+        "kind": "date"
+      },
+      "newly_concerned_versions": {
+        "kind": "_text"
+      },
       "note": {
         "kind": "text"
+      },
+      "reopened_at": {
+        "kind": "date"
       },
       "state": {
         "kind": "code",
@@ -8456,6 +8472,7 @@
         "kind": "code",
         "values": [
           "cve_org",
+          "kadratis",
           "nvd"
         ]
       }

@@ -281,6 +281,14 @@ describe('history lines', () => {
     expect(historyLines(item({ kind: 'vulnerability', label: 'CVE-2026-1234' }, [
       { field: 'vulnerability_state', before: 'to_review', after: 'handled' },
     ]), context)).toEqual([{ label: 'State', before: 'To review', after: 'Handled' }]);
+    // Put back to review by the matching: the versions that did it.
+    expect(historyLines(item({ kind: 'vulnerability', label: 'CVE-2026-1234' }, [
+      { field: 'vulnerability_state', before: 'handled', after: 'to_review' },
+      { field: 'newly_concerned_versions', after: ['13.2.3', '13.2.4'] },
+    ]), context)).toEqual([
+      { label: 'State', before: 'Handled', after: 'To review' },
+      { label: 'Newly concerned versions', after: '13.2.3, 13.2.4' },
+    ]);
     expect(historyLines(item({ kind: 'technology_version', label: '2.1' }, [
       { field: 'standard_support_end', before: '2027-06-30', after: '2028-06-30' },
     ]), context)).toEqual([{ label: 'Standard support end', before: '30 Jun 27', after: '30 Jun 28' }]);

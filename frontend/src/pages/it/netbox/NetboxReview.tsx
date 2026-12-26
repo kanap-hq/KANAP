@@ -209,7 +209,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
     };
   };
   const remote = (key: string, found: NetboxRecordRow[] | undefined, total: number, label: string, actions: ReviewAction[]): ReviewSection & { items: Item[] } => {
-    const items = (found ?? []).map((record): Item => ({ record, held: false, row: recordRow(record, `record:${record.id}`, { t, notice }, record.asset ? actions : actions.filter((action) => action !== 'retire')) }));
+    const items = (found ?? []).map((record): Item => ({ record, held: false, row: recordRow(record, `record:${record.id}`, { t, notice }, record.asset && !record.seen_by_glpi ? actions : actions.filter((action) => action !== 'retire')) }));
     return { key, items, rows: items.map(({ row }) => row), total, page: pages[key] ?? 1, limit: LIMIT, onPage: (next) => setPage(key, next), label };
   };
   const missingTotal = missingRecords ? missingQuery.data?.total ?? 0 : 0;
@@ -221,9 +221,9 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   ] : tab === 'ready' ? [
     local('created', lists.created, `${N}preview.sections.created`, { total: plan?.counts.create, hint: t(`${N}preview.hints.created`) }),
     local('updated', lists.updated, `${N}preview.sections.updated`, { total: plan?.counts.update, hint: t(`${N}preview.hints.updated`) }),
-    local('left', lists.left, `${N}preview.sections.decided`),
     local('gone', lists.gone, `${N}review.gone`),
   ] : tab === 'set_aside' && reason === 'ignored' ? [
+    local('left', lists.left, `${N}review.leftNext`),
     remote('ignored', ignoredQuery.data?.items, ignoredQuery.data?.total ?? 0, '', ['take_back']),
   ] : [];
   const items = new Map(sections.flatMap((section) => section.items.map((item) => [item.row.key, item] as const)));
@@ -309,14 +309,16 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
       skipped(others, ({ plan: row }) => ((row?.candidates.length ?? 0) > 1 ? 'several_candidates' : 'no_candidate'));
     } else if (action === 'set_aside') {
       void setAside(able);
-    } else if (tab === 'set_aside') {
-      void write(able, (record) => netboxApi.unignoreRecord(record.id), (last) => (able.length === 1 && notice(last?.message)) || said('takenBack', able));
     } else {
-      if (able.length > 0) {
-        going(able);
-        review.takeBack(able.map((item) => rowKey(objectOf(item))));
-        notify({ message: said('takenBack', able), undo: review.undo });
+      // What an earlier run left aside is taken back at once, what waits for Apply here.
+      const recorded = tab === 'set_aside' ? able.filter(({ held }) => !held) : [];
+      const held = able.filter((item) => !recorded.includes(item));
+      if (held.length > 0) {
+        going(held);
+        review.takeBack(held.map((item) => rowKey(objectOf(item))));
+        notify({ message: said('takenBack', held), undo: review.undo });
       }
+      if (recorded.length > 0) void write(recorded, (record) => netboxApi.unignoreRecord(record.id), (last) => (recorded.length === 1 && notice(last?.message)) || said('takenBack', recorded));
       skipped(others, () => 'not_decided');
     }
   };
@@ -386,12 +388,12 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   const unmatched = !!matches && (matches.roles === 0 || matches.sites === 0);
   // An older server would write every object, listed or not, and say nothing about it.
   const serverTooOld = !!plan && plan.batch === undefined;
-  const ready = lists.created.length + lists.updated.length + lists.left.length + lists.gone.length;
+  const ready = lists.created.length + lists.updated.length + lists.gone.length;
   const toDecide = lists.ambiguous.length + lists.errors.length + (status.records.missing ?? 0);
   const skippedByReason = plan ? plan.skipped_by_reason ?? plan.rows.reduce<Record<string, number>>((counts, row) => (
     row.action === 'skipped' && !row.decision ? { ...counts, [row.skip_reason ?? 'ignored']: (counts[row.skip_reason ?? 'ignored'] ?? 0) + 1 } : counts
   ), {}) : {};
-  const reasons = { ...skippedByReason, ignored: status.records.ignored ?? 0 };
+  const reasons = { ...skippedByReason, ignored: (status.records.ignored ?? 0) + lists.left.length };
   const setAsideCount = Object.values(reasons).reduce((sum, count) => sum + count, 0);
   const canApply = !!plan && !unmatched && !serverTooOld && !running;
   const applyButton = (
@@ -401,7 +403,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   );
   const chosen = Array.from(selected).flatMap((key) => items.get(key) ?? []);
   const rowsShown = items.size > 0;
-  const offersApply = tab === 'to_decide' && canApply && !review.busy && !rowsShown && !q && ready > 0;
+  const offersApply = tab === 'to_decide' && canApply && !review.busy && !rowsShown && !q && ready + lists.left.length > 0;
   const bulk = (action: ReviewAction, label: string) => (
     <Button variant="action" size="small" disabled={writing} onClick={() => act(action, chosen)}>{t(`${K}actions.${label}`)}</Button>
   );
@@ -444,7 +446,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
           open={reason}
           onOpen={(next) => { setReason(next); setTyped(''); setSelected(new Set()); setTurned({ q: '', pages: {} }); setCurrent(null); }}
         >
-          {reason !== 'ignored' ? reason && outOfScope(reason) : !ignoredQuery.data ? null : rowsShown ? table : <Empty>{t(`${K}empty.noMatch`)}</Empty>}
+          {reason !== 'ignored' ? reason && outOfScope(reason) : rowsShown ? table : !ignoredQuery.data ? null : <Empty>{t(`${K}empty.noMatch`)}</Empty>}
         </SetAsideGroups>
       );
     }

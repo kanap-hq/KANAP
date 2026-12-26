@@ -534,7 +534,9 @@
       "vulnerabilitiesStaleNvd_one": "The NVD has not been read for {{count}} day",
       "vulnerabilitiesStaleNvd_other": "The NVD has not been read for {{count}} days",
       "vulnerabilitiesStaleCveOrg_one": "CVE.org has not been read for {{count}} day",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org has not been read for {{count}} days"
+      "vulnerabilitiesStaleCveOrg_other": "CVE.org has not been read for {{count}} days",
+      "vulnerabilitiesStaleKadratis_one": "The Kadratis advisories have not been read for {{count}} day",
+      "vulnerabilitiesStaleKadratis_other": "The Kadratis advisories have not been read for {{count}} days"
     },
     "welcome": "Welcome",
     "budgetSettings": {

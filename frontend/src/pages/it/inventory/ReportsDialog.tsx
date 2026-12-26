@@ -39,16 +39,22 @@ export default function ReportsDialog({ onClose }: { onClose: () => void }) {
     return row.by ? t(`${K}reports.by`, { date, name: row.by }) : date;
   };
   const counted = (key: string, count: number) => `${new Intl.NumberFormat(locale).format(count)} ${t(`${K}${key}`, { count })}`;
-  const summary = (row: InventoryReportRow) => (
-    row.kind === 'read'
-      ? [counted('reports.servers', row.counts.servers), counted('reports.added', row.counts.added), row.counts.missing > 0 && counted('reports.missing', row.counts.missing)]
+  /** What a reading or an application changed; a count of zero is left out, and nothing at all is said. */
+  const summary = (row: InventoryReportRow) => {
+    const changes = (row.kind === 'read'
+      ? [row.counts.added > 0 && counted('reports.added', row.counts.added), row.counts.updated > 0 && counted('reports.updated', row.counts.updated), row.counts.missing > 0 && counted('reports.missing', row.counts.missing)]
       : [
         row.counts.servers_created > 0 && counted('apply.serversCreated', row.counts.servers_created),
         row.counts.technologies > 0 && counted('apply.technologies', row.counts.technologies),
-        counted('apply.linksCreated', row.counts.links_created),
+        row.counts.links_created > 0 && counted('apply.linksCreated', row.counts.links_created),
+        row.counts.links_updated > 0 && counted('apply.linksUpdated', row.counts.links_updated),
+        row.counts.operating_systems > 0 && counted('apply.operatingSystems', row.counts.operating_systems),
+        (row.counts.servers_completed ?? 0) > 0 && counted('apply.completed', row.counts.servers_completed ?? 0),
+        row.counts.applications > 0 && counted('apply.applications', row.counts.applications),
         row.counts.refused > 0 && counted('reports.refused', row.counts.refused),
-      ]
-  ).filter(Boolean).join(', ');
+      ]).filter(Boolean);
+    return [row.kind === 'read' && counted('reports.servers', row.counts.servers), ...(changes.length > 0 ? changes : [t(`${K}reports.noChange`)])].filter(Boolean).join(', ');
+  };
 
   const failed = open ? one.isError : list.isError;
   return (

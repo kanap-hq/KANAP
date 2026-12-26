@@ -188,9 +188,9 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runTransaction', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.service.ts', member: 'getAgentTargetingOptions', site: 'transaction_false', class: 'reserved', reason: `${AGENT_SCREENS}; background refresh through runWithContext, which refuses a limited person without a transaction` },
 
-  // Exchange rates and Netbox: no table of the budget block.
+  // Exchange rates, Netbox and the GLPI inventory: no table of the budget block.
   { file: 'currency/fx-ingestion.service.ts', member: 'withTenantManager', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'exchange rates (currency rate sets), from a login, a currency screen or the schedule' },
-  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
+  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state', count: 2 },
   { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'transaction_false', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'applyRow', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'ignoreByDecision', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: the Netbox state' },
@@ -199,10 +199,16 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'netbox/netbox-sync.service.ts', member: 'reconcileSubLocation', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: locations' },
   { file: 'netbox/netbox-sync.service.ts', member: 'touchIgnored', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'upsertLink', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: links between Netbox objects and assets' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'inTenant', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'GLPI inventory reading, by a person or the schedule: software and installations read, links between GLPI computers and assets, state of the reading; a person gets that state only' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'read', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'GLPI inventory reading: the GLPI connection in the settings' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'read', site: 'transaction_false', class: 'no_scoped_table', reason: 'GLPI inventory reading: the GLPI connection in the settings' },
 
   // Scheduled jobs: no person, one run per tenant.
   { file: 'netbox/netbox-scheduled-sync.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled Netbox sync, per tenant' },
   { file: 'netbox/netbox-scheduled-sync.service.ts', member: 'run', site: 'transaction_false', class: 'system', reason: 'scheduled Netbox sync, per tenant' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: whether it is wanted' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'run', site: 'transaction_false', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: whether it is wanted' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'applyDecided', site: 'with_tenant_execution', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: repeats on linked servers what a person already applied (assets, technologies, servers of applications)' },
   { file: 'ai/search-index/ai-search-index.service.ts', member: 'reindexAllTenants', site: 'with_tenant_execution', class: 'system', reason: 'scheduled search index rebuild, per tenant' },
   { file: 'ai/control-plane/agent/ai-agent-activity-retention.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled purge of agent activity, per tenant' },
   { file: 'ai/control-plane/agent/ai-agent-approval-lifecycle-sweeper.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled sweep of agent approvals, per tenant' },

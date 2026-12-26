@@ -475,10 +475,14 @@ export class NetboxConfigService {
     if (destinationChanged) {
       // Another server: its first import is read by a person before the hourly run
       // applies anything, as after a removal, and the last run shown was the previous
-      // server's. The matches and the hourly setting stay.
+      // server's. The matches by name and the hourly setting stay; a cluster is matched by
+      // its id, which is another cluster's there.
       delete metadata.first_manual_sync_at;
       delete metadata.review_pending;
       delete metadata.sync_state;
+      delete metadata.cluster_map;
+      delete metadata.cluster_names;
+      delete metadata.declined_clusters;
     }
     // A new address or a new token makes the stored connection test describe a
     // configuration that is gone. An empty token keeps the stored secret, so

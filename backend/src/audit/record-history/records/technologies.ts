@@ -251,6 +251,11 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   verdict_source: hidden('matching detail'),
   verdict_at: hidden('matching detail'),
   verdict_fixed_version: hidden('matching detail'),
+  // Written on the entry of a row put back to review: the numbers that did it.
+  newly_concerned_versions: shown(),
+  newly_concerned_at: hidden('matching detail'),
+  concerned_versions: hidden('matching detail'),
+  reopened_at: hidden('the entry date is the change date'),
   updated_at: hidden('timestamp'),
 };
 

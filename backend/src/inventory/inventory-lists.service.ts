@@ -15,9 +15,10 @@ import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
+import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
-import { LET_GO, pendingSql } from './inventory-plan';
+import { isVersionName, LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
@@ -132,13 +133,15 @@ export class InventoryListsService {
 
   // ==================== LISTS ====================
 
-  async summary(opts: InventoryOpts, rights: ApplicationRights) {
+  /** `source`: the counts of one inventory alone. */
+  async summary(opts: InventoryOpts, rights: ApplicationRights, sourceRaw?: unknown) {
     const { manager: mg, tenantId } = opts;
+    const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
     type Count = { state: string; reason: string; count: number };
     const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
-      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, null],
+      `WITH seen AS (${SEEN}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source],
     );
-    const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, null]);
+    const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
     const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null }>>(mg,
       `SELECT h.source, count(*)::int AS servers,
               (SELECT count(*)::int FROM inventory_installations i JOIN asset_external_links o ON o.tenant_id = i.tenant_id AND o.id = i.host_id
@@ -156,7 +159,7 @@ export class InventoryListsService {
     const asideFor = (rows: readonly Count[]): Record<string, number> => Object.fromEntries(rows.filter((row) => row.state === 'set_aside').map(({ reason, count }) => [reason, count]));
     return {
       sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']),
-      servers_to_update: (await this.applying.updates(opts)).size, waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
+      servers_to_update: (await this.applying.updates(opts, { source })).size, waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
       set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad,
       kad: await this.kad.state(opts, () => this.remainingForKad(opts, rights)),
     };
@@ -208,7 +211,7 @@ export class InventoryListsService {
   }
 
   async listServers(query: Record<string, unknown>, opts: InventoryOpts) {
-    const updates = oneOf(query.updates == null ? null : String(query.updates), ['true', 'false'], 'updates') === 'true' ? await this.applying.updates(opts) : null;
+    const updates = oneOf(query.updates == null ? null : String(query.updates), ['true', 'false'], 'updates') === 'true' ? await this.applying.updates(opts, { source: oneOf(query.source, INVENTORY_SOURCES, 'source') }) : null;
     const state = oneOf(query.state, [...INVENTORY_STATES, 'missing'] as const, 'state') ?? (updates ? 'applied' : 'to_decide');
     const sort = oneOf(query.sort, ['name', 'software'], 'sort') ?? 'name';
     const direction = oneOf(query.direction, ['asc', 'desc'], 'direction') ?? (sort === 'name' ? 'asc' : 'desc');
@@ -574,6 +577,7 @@ export class InventoryListsService {
       [tenantId, rows.map(({ id }) => id)],
     );
     const seen = new Map(versions.map((row) => [row.software_id, row]));
+    const unreadable = await this.unreadableVersions(rows, (id) => (seen.get(id)?.versions ?? []).flatMap(({ version }) => version ?? []), opts);
     return rows.map((row) => {
       const candidates = row.candidates.flatMap((target) => { const shown = show(target); return shown ? [{ target, shown }] : []; });
       const shown = candidates.flatMap(({ target, shown: one }): ShownCandidate[] => ('withheld' in one ? [] : [{
@@ -585,23 +589,58 @@ export class InventoryListsService {
       return {
         id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden ? null : row.decision_note, for_person: row.for_person, target,
-        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: seen.get(row.id)?.versions ?? [], versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
+        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
       };
     });
   }
 
+  /** Which texts say no version (`latest`): no digit, and no version of what the software is, or would be, has that name (`versionRead`). */
+  private async unreadableVersions(rows: readonly SoftwareRow[], versionsOf: (id: string) => string[], { manager: mg, tenantId }: InventoryOpts): Promise<(id: string, version: string) => boolean> {
+    const targets = rows.filter(({ id }) => versionsOf(id).some((version) => !/\d/.test(version))).flatMap((row) => { const target = leadOf(row); return target ? [{ id: row.id, target }] : []; });
+    const technologies = targets.flatMap(({ target }) => (target.kind === 'technology' ? [target.id] : []));
+    const keys = targets.flatMap(({ target }) => (target.kind === 'catalog' ? [target.key] : []));
+    const labels: Array<{ technology_id: string; label: string }> = technologies.length === 0 ? [] : await mg.query(
+      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies],
+    );
+    const products = keys.length > 0 ? await this.catalog.effectiveProducts(mg, Array.from(new Set(keys))) : new Map();
+    const named = new Map(targets.map(({ id, target }) => [id, target.kind === 'technology' ? labels.filter(({ technology_id }) => technology_id === target.id)
+      : target.kind === 'catalog' ? products.get(target.key)?.versions ?? [] : []]));
+    return (id, version) => !/\d/.test(version) && !isVersionName(named.get(id) ?? [], version);
+  }
+
   private async showServers(rows: readonly ServerRow[], opts: InventoryOpts, updates: ReadonlyMap<string, ServerUpdate> | null = null) {
     const candidates = await this.recordFacts(rows, opts);
     const installed = await this.installedOn(rows, opts);
+    const netbox = await this.knownToNetbox(rows, opts);
     return rows.map((row) => ({
       id: row.id, source: row.source, external_id: row.external_id, name: row.name, fqdn: row.observed.fqdn, serial: row.observed.serial, kind: row.observed.kind, os: row.observed.os,
       state: row.state, reason: row.reason, decided_by: row.proposal.by, decision_note: row.proposal.note ?? null, for_person: serverForPerson(row),
       asset: row.asset_id ? { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } : null,
       proposal: row.state === 'ready' ? { action: row.proposal.action, ...(row.proposal.asset ? { asset: row.proposal.asset } : {}) } : null,
       candidates: candidates.get(row.id)!, software: installed(row.id).software, pending: installed(row.id).pending, missing_since: row.proposal.missing_since ?? null,
+      netbox: netbox(row),
       ...(updates ? { updates: updates.get(row.id) ?? null } : {}),
     }));
+  }
+
+  /**
+   * Whether Netbox has each machine too, by the record it has or may be, else by its name: null when
+   * Netbox is not connected. A machine it does not know, or no longer, is worth a look before it is added.
+   */
+  private async knownToNetbox(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<(row: ServerRow) => 'seen' | 'missing' | 'unknown' | null> {
+    const [{ connected }] = rows.length === 0 ? [{ connected: false }] : await mg.query(`SELECT ${netboxReadSql('$1')} AS connected`, [tenantId]);
+    if (!connected) return () => null;
+    const recordsOf = (row: ServerRow) => (row.asset_id ? [row.asset_id] : row.candidate_asset_ids);
+    const known: Array<{ asset_id: string | null; name: string | null; missing: boolean }> = await mg.query(
+      `SELECT asset_id, lower(external_name) AS name, state = 'missing' AS missing FROM asset_external_links
+        WHERE tenant_id = $1 AND source = 'netbox' AND (asset_id = ANY($2::uuid[]) OR (asset_id IS NULL AND lower(external_name) = ANY($3::text[])))`,
+      [tenantId, rows.flatMap(recordsOf), rows.map(({ name }) => name.toLowerCase())],
+    );
+    return (row) => {
+      const own = known.filter(({ asset_id, name }) => (asset_id ? recordsOf(row).includes(asset_id) : !row.asset_id && name === row.name.toLowerCase()));
+      return own.length === 0 ? 'unknown' : own.every(({ missing }) => missing) ? 'missing' : 'seen';
+    };
   }
 
   /** The records each machine may be, with what tells them apart, and whether another machine of its source has one or would. */
@@ -755,7 +794,7 @@ export class InventoryListsService {
   private async recordRefusal(assetId: string, row: ServerRow, { manager: mg, tenantId }: InventoryOpts): Promise<string | null> {
     const [asset]: Array<{ is_cluster: boolean; taken: boolean }> = await mg.query(
       `SELECT a.is_cluster, EXISTS (SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.source = $3 AND h.observed IS NOT NULL AND h.id <> $4
-                AND ((h.state IN ('linked', 'missing') AND h.asset_id = a.id) OR (h.state = 'ambiguous' AND h.proposal->>'by' = 'person' AND h.proposal->>'asset_id' = a.id::text))) AS taken
+                AND ((h.state = 'linked' AND h.asset_id = a.id) OR (h.state = 'ambiguous' AND h.proposal->>'by' = 'person' AND h.proposal->>'asset_id' = a.id::text))) AS taken
          FROM assets a WHERE a.tenant_id = $1 AND a.id = $2`,
       [tenantId, assetId, row.source, row.id],
     );
@@ -837,7 +876,7 @@ export class InventoryListsService {
     const said = (value: Record<string, any> | null) => {
       if (!value) return null;
       if (table === 'inventory_servers') {
-        return { state: value.state, asset: value.asset_id ? assets.get(value.asset_id) ?? null : null, kind: value.kind, environment: value.environment, location_id: value.location_id, decided_by: value.decision_maker, note: value.decision_note };
+        return { state: value.state, number: value.external_number ?? null, asset: value.asset_id ? assets.get(value.asset_id) ?? null : null, kind: value.kind, environment: value.environment, location_id: value.location_id, decided_by: value.decision_maker, note: value.decision_note };
       }
       const [target] = targets(value);
       return { state: value.state, target: target ? show(target) : value.product ? { kind: 'product' as const, name: value.product as string } : null, decided_by: value.decision_maker, note: hidden ? null : value.decision_note };
@@ -873,8 +912,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
+const countsOf = ({ servers, completed, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });

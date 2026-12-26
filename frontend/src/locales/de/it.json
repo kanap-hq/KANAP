@@ -580,6 +580,7 @@
         "via": "über {{name}}",
         "stateOf": "Status von {{version}}",
         "noteOf": "Notiz zu {{version}}",
+        "reopened": "Seit {{date}} wieder zu prüfen, neu betroffen: {{versions}}",
         "notePlaceholder": "z. B. am 12. März gepatcht",
         "serversInAlerts_one": "{{count}} Server, davon {{alerting}} in den Warnungen",
         "serversInAlerts_other": "{{count}} Server, davon {{alerting}} in den Warnungen",
@@ -684,12 +685,15 @@
         "column": "Quelle",
         "badge": {
           "nvd": "NVD",
-          "cve_org": "Hersteller"
+          "cve_org": "Hersteller",
+          "kadratis": "Kadratis"
         },
         "filter": {
-          "both": "Beide"
+          "both": "Beide",
+          "nvdAndPublisher": "NVD und Hersteller"
         },
         "badgeHint": "NVD: die US-amerikanische Schwachstellendatenbank. Hersteller: der Eintrag, den der Hersteller auf CVE.org veröffentlicht hat.",
+        "badgeHintKadratis": "Kadratis: die Korrekturen, die Hersteller in ihren Versionshinweisen ankündigen.",
         "scoreFromPublisher": "Vom Hersteller veröffentlichte Bewertung: Die NVD hat sie noch nicht bewertet",
         "title": "Quellen",
         "nvdLabel": "NVD:",
@@ -718,7 +722,8 @@
           "line": "{{source}}: {{text}}",
           "sourceName": {
             "nvd": "NVD",
-            "cve_org": "CVE.org"
+            "cve_org": "CVE.org",
+            "kadratis": "Kadratis"
           },
           "cpe": "CPE-Kennung {{cpe}}",
           "exact": "Version {{version}}",
@@ -749,6 +754,12 @@
             "modules": "Module {{list}}",
             "unnamed": "Eintrag des Herstellers"
           },
+          "vendor": {
+            "fixed": "behoben in {{version}}",
+            "older": "behoben ab {{next}}. Ihre Version, {{version}}, ist älter.",
+            "between": "behoben in {{before}} und ab {{next}}. Ihre Version, {{version}}, liegt dazwischen.",
+            "link": "Ankündigung des Herstellers"
+          },
           "status": {
             "affected_one": "betroffen",
             "affected_other": "betroffen",
@@ -765,12 +776,14 @@
           "never": "{{source}} noch nicht gelesen",
           "nvd": "NVD",
           "cve_org": "Hersteller (CVE.org)",
+          "kadratis": "Kadratis",
           "cisa_kev": "CISA KEV",
           "eu_kev": "EU KEV",
           "epss": "EPSS",
           "euvd": "EUVD",
           "failingNvd": "Das letzte Lesen der NVD ist fehlgeschlagen",
           "failingCveOrg": "Das letzte Lesen von CVE.org ist fehlgeschlagen",
+          "failingKadratis": "Das letzte Lesen der Kadratis-Hinweise ist fehlgeschlagen",
           "failingCisaKev": "Das letzte Lesen von CISA KEV ist fehlgeschlagen",
           "failingEuKev": "Das letzte Lesen von EU KEV ist fehlgeschlagen",
           "failingEpss": "Das letzte Lesen von EPSS ist fehlgeschlagen",
@@ -779,6 +792,8 @@
           "staleNvd_other": "Die NVD wurde seit {{count}} Tagen nicht gelesen",
           "staleCveOrg_one": "CVE.org wurde seit {{count}} Tag nicht gelesen",
           "staleCveOrg_other": "CVE.org wurde seit {{count}} Tagen nicht gelesen",
+          "staleKadratis_one": "Die Kadratis-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleKadratis_other": "Die Kadratis-Hinweise wurden seit {{count}} Tagen nicht gelesen",
           "staleCisaKev_one": "CISA KEV wurde seit {{count}} Tag nicht gelesen",
           "staleCisaKev_other": "CISA KEV wurde seit {{count}} Tagen nicht gelesen",
           "staleEuKev_one": "EU KEV wurde seit {{count}} Tag nicht gelesen",
@@ -838,12 +853,16 @@
         },
         "sources": {
           "nvd": "der NVD",
-          "cve_org": "CVE.org"
+          "cve_org": "CVE.org",
+          "kadratis": "Kadratis"
         },
         "concerned": "Laut {{source}} betroffen, seit {{date}}",
         "concernedFixed": "Laut {{source}} betroffen, seit {{date}}: behoben in {{version}}",
         "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut {{other}} nicht",
+        "disagreeOther": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
         "notComparable": "Zu bestätigen seit {{date}}: Diese Version lässt sich nicht mit den Angaben von {{source}} vergleichen",
+        "vendorOlder": "Zu bestätigen seit {{date}}: behoben ab {{version}}, und diese Version ist älter",
+        "vendorSilent": "Zu bestätigen seit {{date}}: Die Ankündigungen des Herstellers sagen nicht, ob diese Version die Korrektur enthält",
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
         "ruledOut": "Von {{source}} widerlegt am {{date}}",
         "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
@@ -925,6 +944,7 @@
       },
       "sections": {
         "servers": "Server ({{count, count}})",
+        "updates": "Zu aktualisierende Server ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
       "waiting": {
@@ -1022,7 +1042,10 @@
         "new": "Neue Technologie",
         "application": "Vorhandene Anwendung",
         "newServer": "Neuer Server",
-        "existingServer": "Vorhandener Server"
+        "existingServer": "Vorhandener Server",
+        "systemChange": "{{from}} wird zu {{to}}",
+        "systemNew": "Betriebssystem: {{to}}",
+        "completes": "Zu ergänzen: {{fields}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1074,6 +1097,7 @@
       },
       "versions": {
         "unknown": "Version nicht angegeben",
+        "unreadable": "{{versions}}: keine Versionsnummer, ignoriert",
         "more_one": "{{count, count}} weitere Version",
         "more_other": "{{count, count}} weitere Versionen"
       },
@@ -1193,7 +1217,9 @@
         "refusedSystem": "{{name}}, Betriebssystem: {{message}} Das nächste Anwenden versucht es erneut.",
         "refusedAgain": "Die Server und die Software stehen wieder unter „Zu entscheiden“, mit dem Grund.",
         "waiting_one": "{{count, count}} Installation wartet auf einen Server oder eine Software, über die noch zu entscheiden ist.",
-        "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist."
+        "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist.",
+        "completed_one": "Datensatz ergänzt",
+        "completed_other": "Datensätze ergänzt"
       },
       "reports": {
         "title": "Berichte",
@@ -1223,12 +1249,20 @@
         "serversAdded_one": "neuer Server",
         "serversAdded_other": "neue Server",
         "serversMissing_one": "Server nicht mehr gelesen",
-        "serversMissing_other": "Server nicht mehr gelesen"
+        "serversMissing_other": "Server nicht mehr gelesen",
+        "noChange": "keine Änderung"
       },
       "file": {
         "title": "Inventardatei laden",
         "complete": "Die Datei enthält alle Server",
-        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt"
+        "completeHint": "Server, die darin fehlen, werden dann als fehlend angezeigt",
+        "tooLarge": "Diese Datei ist größer als {{max}} MB. Teilen Sie sie in mehrere Dateien auf und lassen Sie „Die Datei enthält alle Server“ ohne Häkchen.",
+        "checked_one": "Vorabprüfung OK: {{count, count}} Zeile. Sie können jetzt laden.",
+        "checked_other": "Vorabprüfung OK: {{count, count}} Zeilen. Sie können jetzt laden.",
+        "loaded_one": "{{count, count}} Zeile geladen.",
+        "loaded_other": "{{count, count}} Zeilen geladen.",
+        "known_one": "{{count, count}} Installation bereits bekannt.",
+        "known_other": "{{count, count}} Installationen bereits bekannt."
       },
       "differences": {
         "kindLabel": "Abweichung",
@@ -1242,14 +1276,21 @@
         "empty": "Keine Abweichung dieser Art.",
         "kinds": {
           "version_differs": "Andere Version",
+          "number_missing": "Genaue Version fehlt in Kadratis",
           "operating_system_differs": "Anderes Betriebssystem",
           "software_missing": "Nicht mehr gelesen",
           "link_removed": "Verknüpfung von einer Person gelöscht",
           "operating_system_removed": "Betriebssystem von einer Person gelöscht",
           "server_missing": "Server nicht mehr gelesen",
           "no_deployment": "Keine Bereitstellung für diesen Server",
-          "several_deployments": "Mehrere Bereitstellungen möglich"
-        }
+          "several_deployments": "Mehrere Bereitstellungen möglich",
+          "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem",
+          "name_differs": "Anderer Name",
+          "serial_number_differs": "Andere Seriennummer",
+          "address_differs": "Andere IP-Adresse",
+          "rack_differs": "Anderes Rack"
+        },
+        "stillInNetbox": "Noch in Netbox"
       },
       "detail": {
         "installations": "Server",
@@ -1269,6 +1310,7 @@
         "platforms": "Betriebssysteme",
         "publisher": "Hersteller",
         "change": "{{before}} → {{after}}",
+        "number": "Nummer {{number}} in der Quelle",
         "states": {
           "to_decide": "Zu entscheiden",
           "ready": "Bereit",
@@ -1276,6 +1318,43 @@
           "set_aside": "Aussortiert",
           "missing": "Fehlt"
         }
+      },
+      "glpi": {
+        "read": "Jetzt lesen",
+        "readFailed": "Das Lesen konnte nicht gestartet werden. Versuchen Sie es erneut.",
+        "running": "GLPI wird gelesen…",
+        "off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
+        "offForAdmin": "Das Inventar von GLPI wird nicht gelesen. Ein Administrator der KI-Einstellungen kann das Lesen in den Einstellungen der Integration einschalten.",
+        "first": "Lesen Sie GLPI: Kadratis erkennt die Server und die Software und fragt nur einmal nach dem Rest.",
+        "failed": "Das letzte Lesen am {{date}} ist fehlgeschlagen. {{cause}}",
+        "applied_one": "{{count, count}} Änderung automatisch geschrieben, bei bereits Entschiedenem.",
+        "applied_other": "{{count, count}} Änderungen automatisch geschrieben, bei bereits Entschiedenem.",
+        "notices": {
+          "partial_account": "Das GLPI-Konto sieht nicht alle Computer: Server, die es nicht nennt, gelten nicht als verschwunden.",
+          "hidden_software_one": "{{count, count}} Installation gehört zu einer Software, die das GLPI-Konto nicht lesen darf.",
+          "hidden_software_other": "{{count, count}} Installationen gehören zu Software, die das GLPI-Konto nicht lesen darf.",
+          "no_software": "GLPI nennt keine Software mehr: Nichts gilt als entfernt.",
+          "no_computer": "GLPI nennt für dieses Konto keinen Computer.",
+          "apply_first": "Die Adresse von GLPI hat sich geändert: Es wird nichts automatisch geschrieben, bis Sie die Server geprüft und einmal angewendet haben."
+        }
+      },
+      "netbox": {
+        "unknown": "Netbox kennt ihn nicht.",
+        "missing": "Nicht mehr in Netbox."
+      },
+      "fields": {
+        "name": "Name",
+        "hostname": "Hostname",
+        "serial_number": "Seriennummer",
+        "address": "IP-Adresse",
+        "rack": "Rack",
+        "rack_location": "Rack",
+        "rack_unit": "Höheneinheit",
+        "operating_system": "Betriebssystem"
+      },
+      "asset": {
+        "label": "Was die Inventare anders angeben",
+        "differs": "{{source}} nennt {{read}} statt {{recorded}} ({{field}})."
       }
     },
     "interfaces": {
@@ -1939,7 +2018,6 @@
           "ambiguous": "Zu entscheiden ({{n}})",
           "missing": "Fehlt in Netbox ({{n}})",
           "warnings": "Warnungen",
-          "decided": "Von Ihnen geklärt ({{n}})",
           "subLocations": "Unterstandorte ({{n}})"
         },
         "subLocations": {
@@ -2099,7 +2177,10 @@
         "locations_unavailable": "Netbox hat seine Locations nicht zurückgegeben. Die Unterstandorte wurden in diesem Lauf nicht verändert.",
         "cluster_not_mapped": "Der Netbox-Cluster „{{value}}“ ist keinem Cluster zugeordnet, daher wurden seine virtuellen Maschinen keinem Cluster zugewiesen.",
         "cluster_match_invalid": "Der Netbox-Cluster „{{value}}“ ist einem Asset zugeordnet, das gelöscht, ausgemustert oder kein Cluster mehr ist, daher wurden seine virtuellen Maschinen ihm nicht zugewiesen.",
-        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wurde beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist."
+        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wurde beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist.",
+        "os_held_by_glpi": "GLPI nennt {{glpi_os}} und Netbox nennt {{netbox_os}}. Das von GLPI gelesene Betriebssystem bleibt erhalten.",
+        "os_taken_from_glpi": "GLPI liest diesen Server nicht mehr: Das Betriebssystem kommt jetzt aus Netbox ({{netbox_os}} statt {{glpi_os}}).",
+        "missing_seen_by_glpi": "Dieses Objekt ist nicht mehr in Netbox, aber GLPI sieht den Server noch."
       },
       "previewNotices": {
         "os_not_in_catalog": "Das Betriebssystem „{{value}}“ steht nicht in Ihrem Katalog, der Wert wird unverändert bleiben.",
@@ -2148,6 +2229,7 @@
         "errors": "Konnten nicht gespeichert werden ({{n}})",
         "retriedNext": "Neuer Versuch beim nächsten Anwenden.",
         "gone": "Nicht mehr in Netbox ({{n}})",
+        "leftNext": "Beim nächsten Anwenden ausgelassen ({{n}})",
         "goneNext": "Anwenden hält es fest. Danach legen Sie das Asset still oder sortieren es aus.",
         "retried_one": "Davon {{count}} Objekt, das beim letzten Mal nicht gespeichert werden konnte.",
         "retried_other": "Davon {{count}} Objekte, die beim letzten Mal nicht gespeichert werden konnten.",

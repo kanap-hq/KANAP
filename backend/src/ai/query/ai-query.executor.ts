@@ -203,6 +203,7 @@ import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
+import { vendorFixesByRow } from '../../vulnerabilities/vendor-fixes';
 import { applicationVulnerabilityCounts, assetVulnerabilityCounts, vulnerabilityCountsEnabled, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
 import { FIXED_SLOTS, FixedSlot, fteFieldKey, resolveFteField, SlotMetric, SUMMARY_COLUMNS } from '../../spend/spend-summary.builder';
 import { classificationLabels } from '../../applications/services/application-classification';
@@ -4667,7 +4668,8 @@ export class AiQueryExecutor {
 
   /**
    * A vulnerability row, by its id or by a CVE id (then the CVE's first row in the list order:
-   * exploited, then most severe), with every field of the row, the CVE's signals and `rows`: each
+   * exploited, then most severe), with every field of the row, the fix its vendor announced
+   * (`vendor_fix`: the Kadratis feed, as the page's panel), the CVE's signals and `rows`: each
    * row of that CVE in the workspace (technology, version, state, alert, direct reach). References
    * and names only: no id of another record.
    */
@@ -4690,8 +4692,10 @@ export class AiQueryExecutor {
     const row: AiVulnerabilityDetailRow | undefined = isId ? items.find((item) => item.id === value) : items.find((item) => item.matching) ?? items[0];
     if (!row) throw entityNotFound('vulnerabilities', value);
     const { id: _id, created_at: _created, updated_at: _updated, ...fields } = row;
+    const vendorFixes = await vendorFixesByRow(context.manager, context.tenantId, cveId);
     return this.toDetailResult(this.mapVulnerability(row), {
       ...fields,
+      vendor_fix: vendorFixes.get(row.id) ?? null,
       rows: items.map((item) => ({
         technology: item.technology,
         technology_name: item.technology_name,
@@ -4703,6 +4707,7 @@ export class AiQueryExecutor {
         verdict_source: item.verdict_source,
         verdict_at: item.verdict_at,
         fixed_version: item.fixed_version,
+        vendor_fixed_version: vendorFixes.get(item.id)?.fixed_version ?? null,
         fixed_by_update_of: item.fixed_by_update_of,
         servers_reached: item.servers_reached,
         applications_reached: item.applications_reached,

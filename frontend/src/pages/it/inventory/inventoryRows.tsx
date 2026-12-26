@@ -55,6 +55,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
   const others = row.target ? 0 : Math.max(0, row.candidates.length - 1);
   const versions = row.versions.map(({ version }) => version).filter(Boolean).join(', ');
   const more = row.versions_total - row.versions.length;
+  const unreadable = row.versions.filter((item) => item.unreadable).map(({ version }) => version).join(', ');
   return {
     key,
     name: row.name,
@@ -65,6 +66,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
           {versions || t(`${K}versions.unknown`)}
           {more > 0 && ` · ${t(`${K}versions.more`, { count: more })}`}
         </div>
+        {unreadable && <div className="quiet">{t(`${K}versions.unreadable`, { versions: unreadable })}</div>}
         {publisherName(row.publisher) && <div className="quiet">{publisherName(row.publisher)}</div>}
       </>
     ),
@@ -133,9 +135,15 @@ export function serverRow(row: InventoryServer, key: string, words: RowWords, se
         )}
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
         {row.updates?.operating_system && <div>{t(`${K}proposal.${row.updates.operating_system.from ? 'systemChange' : 'systemNew'}`, row.updates.operating_system)}</div>}
+        {!!row.updates?.fields?.length && <div>{t(`${K}proposal.completes`, { fields: row.updates.fields.map(({ field, to }) => `${t(`${K}fields.${field}`)} ${to}`).join(', ') })}</div>}
       </>
     ),
-    reason: <Reason row={row} words={words} settled={settled} />,
+    reason: (
+      <>
+        <Reason row={row} words={words} settled={settled} />
+        {(row.netbox === 'unknown' || row.netbox === 'missing') && <div className="quiet">{t(`${K}netbox.${row.netbox}`)}</div>}
+      </>
+    ),
     actions: settled ? [] : actionsOf(row),
   };
 }

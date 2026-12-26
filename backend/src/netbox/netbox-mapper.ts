@@ -4,6 +4,7 @@ import { NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } f
 import { isRecord } from '../common/object-guards';
 import { isValidHostname } from '../assets/hostname.util';
 import { textOrNull } from '../common/text-or-null';
+import { sameSecretDestination } from '../common/secret-destination';
 import { TRAILING_SLASHES } from '../common/text-scan';
 
 // Pure normalisation and mapping: Netbox JSON in, a KANAP asset/hardware patch
@@ -30,6 +31,8 @@ export type NetboxCatalogs = {
   /** Hosting providers an asset may carry. Netbox knows nothing about them. */
   assetProviders: CatalogOption[];
   operatingSystems: CatalogOption[];
+  /** Whether two labels are one system: `Ubuntu 22.04` and `Ubuntu 22.04 LTS`. Without it, the same text. */
+  sameOperatingSystem?: (one: string, other: string) => boolean;
   lifecycleStates: CatalogOption[];
   ipAddressTypes: CatalogOption[];
   domains: DomainCatalogOption[];
@@ -283,6 +286,12 @@ function netboxObjectUrl(baseUrl: string, type: NetboxObjectType, id: string): s
   return type === 'device' ? `${base}/dcim/devices/${id}/` : `${base}/virtualization/virtual-machines/${id}/`;
 }
 
+/** Whether a record's deep link leads to another Netbox than the one at `baseUrl`: the ids it knows mean nothing there. */
+export function fromAnotherNetbox(url: string | null | undefined, baseUrl: string | null | undefined): boolean {
+  const server = String(url ?? '').replace(/\/(?:dcim|virtualization)\/(?:devices|virtual-machines|locations)\/[^/]*\/?$/, '');
+  return !!server && !!baseUrl && !sameSecretDestination(server, normalizeNetboxBaseUrl(baseUrl));
+}
+
 /** Deep link to a Location, used for the sub-location's external URL. */
 export function netboxLocationUrl(baseUrl: string, id: string): string {
   const base = normalizeNetboxBaseUrl(baseUrl);
@@ -492,9 +501,9 @@ function mapHostname(
   return { hostname, domain };
 }
 
-function mapPrimaryIp(
+export function mapPrimaryIp(
   primaryIp: string,
-  catalogs: NetboxCatalogs,
+  catalogs: Pick<NetboxCatalogs, 'ipAddressTypes' | 'subnets'>,
   warnings: NetboxNotice[],
 ): MappedIpAddress[] | null {
   const address = primaryIp.split('/')[0].trim();

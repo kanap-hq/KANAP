@@ -1,0 +1,50 @@
+import { inServiceSql } from '../technologies/technology-reach.service';
+import { KADRATIS_SOURCE } from './vendor-fixes';
+
+/**
+ * The links a software inventory writes (`source` `agent` and a `source_ref`) are no news by themselves:
+ * what they bring for the first time is on the screen, and in no e-mail. The matching asks it of a row
+ * that comes back (`newly_concerned_at`), the e-mails of a row just written
+ * (`vulnerability-notifications.service.ts`). One answer for both: a number brings news when a link
+ * another source wrote holds it, or when the CVE came after the inventory wrote it.
+ */
+
+/** When the last run that ended began (`nvd-feed.service.ts`): what a link created later concerns was never looked at. */
+export const LAST_RUN = `SELECT (cursor->>'completed_run_at')::timestamptz FROM vulnerability_feed_sources WHERE source = 'nvd'`;
+
+/** When an inventory wrote the first of the links `link` grouped together; always, when another source wrote one of them. */
+export const writtenAtSql = (link: string) =>
+  `min(CASE WHEN ${link}.source = 'agent' AND ${link}.source_ref IS NOT NULL THEN COALESCE(${link}.observed_at, ${link}.created_at) ELSE '-infinity' END)`;
+
+/** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at), each number of a version once per kind of link. */
+export const linksInUseSql = (tenant: string, technologies: string) => `
+         SELECT at.technology_id, at.technology_version_id, at.installed_version, max(at.created_at) AS linked_at, ${writtenAtSql('at')} AS written_at FROM asset_technologies at
+           JOIN assets a ON a.tenant_id = ${tenant} AND a.id = at.asset_id AND a.status IS DISTINCT FROM 'retired'
+          WHERE at.tenant_id = ${tenant} AND at.technology_id = ANY(${technologies})
+          GROUP BY 1, 2, 3
+         UNION ALL
+         SELECT d.technology_id, d.technology_version_id, d.installed_version, max(d.created_at), ${writtenAtSql('d')} FROM application_technologies d
+          WHERE d.tenant_id = ${tenant} AND d.technology_id = ANY(${technologies})
+            AND EXISTS (SELECT 1 FROM applications ap WHERE ap.tenant_id = ${tenant} AND ap.id = d.application_id AND ${inServiceSql('ap')})
+          GROUP BY 1, 2, 3`;
+
+/**
+ * When what is known of a CVE last came to this installation, for a technology of catalog entry `catalogKey`.
+ * A CVE only CVE.org has is copied to the cache by the matching: its record tells. An entry of the
+ * Kadratis feed came with the file that first held it, and not when it was written there.
+ */
+export const receivedAtSql = (cve: string, catalogKey: string) => `(
+           SELECT GREATEST(
+                    (SELECT rc.fetched_at FROM vulnerability_cves rc WHERE rc.cve_id = ${cve} AND rc.nvd_status IS NOT NULL),
+                    (SELECT rr.fetched_at FROM vulnerability_cve_records rr WHERE rr.cve_id = ${cve}),
+                    (SELECT CASE WHEN rf.added_at > (rs.cursor->>'previous_generated_at')::timestamptz THEN (rs.cursor->>'read_at')::timestamptz ELSE rf.added_at END
+                       FROM vulnerability_vendor_fixes rf
+                       JOIN vulnerability_feed_sources rs ON rs.source = '${KADRATIS_SOURCE}'
+                      WHERE rf.product = ${catalogKey} AND rf.cve_id = ${cve})))`;
+
+/**
+ * A number written at `written` brings news of a CVE received at `received`: the CVE came later, or
+ * the last run that ended (`lastRun`) had looked at the link and said nothing.
+ */
+export const bringsNewsSql = (written: string, received: string, lastRun = LAST_RUN) =>
+  `(${written} = '-infinity' OR COALESCE(${written} < ${received}, false) OR COALESCE(${written} < (${lastRun}), false))`;

@@ -1,5 +1,5 @@
 import type {
-  InventoryApplication, InventoryDifference, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventoryTarget,
+  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventoryTarget,
 } from '../api/endpoints/inventory';
 
 /**
@@ -40,6 +40,10 @@ export class FakeInventory {
   differences: InventoryDifference[] = [];
   reports: Array<Record<string, unknown> & { id: string }> = [];
   kad: InventoryKad | undefined;
+  glpi: InventoryGlpi = {
+    connected: false, enabled: false, auto_sync: false, read_once: false,
+    last: { status: 'never', trigger: null, started_at: null, finished_at: null, applied: null, notices: [], error_code: null },
+  };
   /** Every request, in order: `POST /inventory/software/decide`, its parameters or its body. */
   calls: Array<{ route: string; sent: Params }> = [];
   /** The next answer to a route, once, in place of the usual one. */
@@ -59,7 +63,9 @@ export class FakeInventory {
     const next = this.once.get(route);
     if (next) { this.once.delete(route); return next; }
     const ok = (data: unknown): Answer => ({ status: 200, data });
-    if (route === 'GET /inventory/summary') return ok(this.summary());
+    if (route === 'GET /inventory/glpi') return ok(this.glpi);
+    if (route === 'POST /inventory/glpi/read') { this.glpi = { ...this.glpi, last: { ...this.glpi.last, status: 'running', trigger: 'manual' } }; return ok(this.glpi); }
+    if (route === 'GET /inventory/summary') return ok(this.summary(params));
     if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)).filter((row) => !params.waiting || isWaiting(row)), params));
     if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => !params.updates || !!row.updates), params));
     if (route === 'GET /inventory/differences') return ok(this.page(this.differences.filter(({ kind }) => !params.kind || kind === params.kind), params));
@@ -83,7 +89,11 @@ export class FakeInventory {
     return { status: 404, data: { message: `No route ${route}` } };
   }
 
-  private summary() {
+  private summary(params: Params) {
+    const of = (source: string) => this.servers.filter((row) => row.source === source).length;
+    const servers = this.servers.filter(({ source }) => !params.source || source === params.source);
+    const software = this.software.filter(({ sources }) => !params.source || sources.includes(String(params.source)));
+    const held = ['file', 'glpi'].filter((source) => of(source) > 0);
     const count = (rows: Array<{ state: string }>, states: string[]) => Object.fromEntries(states.map((state) => [state, rows.filter((row) => row.state === state).length]));
     const reasons = (rows: Array<{ state: string; reason: string }>) => rows.filter(({ state }) => state === 'set_aside')
       .reduce<Record<string, number>>((all, { reason }) => ({ ...all, [reason]: (all[reason] ?? 0) + 1 }), {});
@@ -91,9 +101,9 @@ export class FakeInventory {
     return {
       servers_to_update: this.servers.filter((row) => row.updates).length,
       waiting_for_server: this.software.filter(isWaiting).length,
-      sources: this.read ? [{ source: 'file', last_read_at: '2026-12-26T10:43:00Z', servers: this.servers.length, installations: 973 }] : [],
-      software: count(this.software, states),
-      servers: count(this.servers, [...states, 'missing']),
+      sources: this.read ? (held.length > 0 ? held : ['file']).map((source) => ({ source, last_read_at: '2026-12-26T10:43:00Z', servers: of(source), installations: 973 })) : [],
+      software: count(software, states),
+      servers: count(servers, [...states, 'missing']),
       decided_by_kad: { software: this.software.filter(({ decided_by }) => decided_by === 'kad').length, servers: this.servers.filter(({ decided_by }) => decided_by === 'kad').length },
       set_aside_reasons: { software: { ...zero, ...reasons(this.software) }, servers: reasons(this.servers) },
       ...(this.kad ? { kad: this.kad } : {}),
@@ -108,9 +118,9 @@ export class FakeInventory {
           : sign * ((a.known_cves ?? -1) - (b.known_cves ?? -1)) || a.name.localeCompare(b.name));
   }
 
-  private filtered<T extends { state: string; reason: string; name: string; decided_by: string }>(rows: T[], params: Params, order: (a: T, b: T) => number): T[] {
+  private filtered<T extends { source?: string; sources?: string[]; state: string; reason: string; name: string; decided_by: string }>(rows: T[], params: Params, order: (a: T, b: T) => number): T[] {
     const q = String(params.q ?? '').toLowerCase();
-    return rows.filter((row) => row.state === (params.state ?? 'to_decide') && (!params.reason || row.reason === params.reason)
+    return rows.filter((row) => row.state === (params.state ?? 'to_decide') && (!params.source || (row.sources ?? [row.source]).includes(String(params.source))) && (!params.reason || row.reason === params.reason)
       && (!params.decided_by || row.decided_by === params.decided_by) && row.name.toLowerCase().includes(q)).sort(order);
   }
 

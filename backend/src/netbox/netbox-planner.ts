@@ -15,6 +15,7 @@ import {
   buildMatcherIndex,
   matchNetboxObject,
 } from './netbox-matcher';
+import { usableSerial } from '../inventory/server-recognition';
 import { NETBOX_LINK_SOURCE, NetboxLocationIndex, NetboxObject, NetboxObjectType } from './netbox.types';
 
 // Pure planner: mapped objects + the tenant's assets and existing links in,
@@ -79,6 +80,11 @@ export type ExistingLink = {
   external_id: string;
   asset_id: string | null;
   state: AssetExternalLinkState;
+  external_name?: string | null;
+  /** The fields Netbox gave the asset at the last run. */
+  managed_fields?: string[] | null;
+  /** Read at another address than today's: its id may be another machine's there (`fromAnotherNetbox`). */
+  elsewhere?: boolean;
 };
 
 /** A sub-location of the tenant, with whatever external identity it carries. */
@@ -122,6 +128,8 @@ export type NetboxPlan = {
   rows: NetboxPlanRow[];
   /** Links whose Netbox object was not seen this run; empty when the guard trips. */
   missing: ExistingLink[];
+  /** Links read at another address, whose id is another machine at this one: they hold their asset no more. */
+  released: ExistingLink[];
   counts: NetboxSyncCounts;
   /** Per-row map from the plan row to what the apply step has to write. */
   writes: Map<string, NetboxPlanWrite>;
@@ -364,6 +372,16 @@ export function claimedAssets(links: ExistingLink[], seenKeys: Set<string> | nul
   return owners;
 }
 
+/**
+ * Whether a link made at another address still says the right machine: the serial number Netbox gave the
+ * asset is the object's, or, when there is none on either side, the name is.
+ */
+function sameMachine(link: ExistingLink, object: NetboxObject, asset: ExistingAsset | undefined): boolean {
+  const before = !link.managed_fields || link.managed_fields.includes('serial_number') ? usableSerial(asset?.serial_number) : null;
+  const now = usableSerial(object.serial);
+  return before || now ? sameText(before, now) : sameText(link.external_name ?? null, object.name);
+}
+
 function emptyCounts(): NetboxSyncCounts {
   return { create: 0, update: 0, unchanged: 0, ambiguous: 0, skipped: 0, missing: 0, error: 0 };
 }
@@ -375,6 +393,10 @@ function optionLabel(code: string | null | undefined, options: CatalogOption[]):
 
 function assetRef(asset: ExistingAsset | undefined): NetboxAssetRef | null {
   return asset ? { id: asset.id, name: asset.name, asset_reference: asset.asset_reference } : null;
+}
+
+function sameSystem(recorded: string | null, said: string, { sameOperatingSystem }: NetboxCatalogs): boolean {
+  return sameText(recorded, said) || (!!recorded && !!sameOperatingSystem?.(recorded, said));
 }
 
 function sameText(left: string | null, right: string | null): boolean {
@@ -451,6 +473,15 @@ export type SubLocationDiffContext = {
  * currently holds. An empty Netbox value produces no difference: it must never
  * blank a KANAP value. A name that differs only in case is not a rename.
  */
+/** Both values, when GLPI holds the operating system Netbox says otherwise, or stopped holding it. */
+function glpiSystemNotice(mapping: NetboxMapping, asset: ExistingAsset, catalogs: NetboxCatalogs): NetboxNotice | null {
+  const said = mapping.asset?.operating_system;
+  if (!said || !asset.os_from_glpi || sameSystem(asset.operating_system, said, catalogs)) return null;
+  return netboxNotice(asset.os_held_by_glpi ? 'os_held_by_glpi' : 'os_taken_from_glpi', {
+    netbox_os: optionLabel(said, catalogs.operatingSystems) ?? said, glpi_os: optionLabel(asset.operating_system, catalogs.operatingSystems) ?? '',
+  });
+}
+
 export function diffNetboxMapping(
   mapping: NetboxMapping,
   asset: ExistingAsset,
@@ -511,8 +542,8 @@ export function diffNetboxMapping(
     add('domain', asset.domain !== mapped.domain,
       optionLabel(asset.domain, catalogs.domains), optionLabel(mapped.domain, catalogs.domains));
   }
-  if (mapped.operating_system) {
-    add('operating_system', !sameText(asset.operating_system, mapped.operating_system),
+  if (mapped.operating_system && !asset.os_held_by_glpi) {
+    add('operating_system', !sameSystem(asset.operating_system, mapped.operating_system, catalogs),
       optionLabel(asset.operating_system, catalogs.operatingSystems),
       optionLabel(mapped.operating_system, catalogs.operatingSystems));
   }
@@ -563,7 +594,7 @@ export function planNetboxSync(input: {
   /** Saved cluster matches and the current relations; absent, no machine is attached. */
   clusters?: NetboxClusterContext | null;
 }): NetboxPlan {
-  const { mappings, links, assets, catalogs } = input;
+  const { mappings, assets, catalogs } = input;
   const existingSubLocations = input.subLocations ?? [];
   const locationIndex = input.locationIndex ?? null;
   const siteMap = input.siteMap ?? {};
@@ -572,6 +603,15 @@ export function planNetboxSync(input: {
     (input.decisions ?? []).map((decision) => [externalKey(decision.external_type, decision.external_id), decision]),
   );
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+  const objects = new Map(mappings.map(({ object }) => [externalKey(object.type, object.id), object]));
+  const released = input.links.filter((link) => {
+    const object = link.elsewhere ? objects.get(externalKey(link.external_type, link.external_id)) : undefined;
+    return !!object && !sameMachine(link, object, link.asset_id ? assetsById.get(link.asset_id) : undefined);
+  });
+  const lost = new Set(released);
+  // The object under that id is one this run meets for the first time.
+  const links = input.links.filter((link) => !lost.has(link));
+  const newcomers = new Set(released.map((link) => externalKey(link.external_type, link.external_id)));
   const linksByKey = new Map(links.map((link) => [externalKey(link.external_type, link.external_id), link]));
   const seen = new Set(mappings.map((mapping) => externalKey(mapping.object.type, mapping.object.id)));
   const missingGuardApplies = input.fetchOk && input.totalObjects > 0;
@@ -669,7 +709,12 @@ export function planNetboxSync(input: {
       && (owner === undefined || owner === key)
       ? link.asset_id
       : null;
-    decisions.push({ key, mapping, base, skip: null, match: matchNetboxObject(mapping, boundAssetId, index) });
+    let match = matchNetboxObject(mapping, boundAssetId, index);
+    // Its name says one asset, and its serial number not: a person's word, not the cascade's.
+    if (newcomers.has(key) && match.assetId && match.matchedBy !== 'serial' && !sameText(usableSerial(mapping.object.serial), usableSerial(assetsById.get(match.assetId)?.serial_number))) {
+      match = { assetId: null, matchedBy: null, candidateAssetIds: [match.assetId] };
+    }
+    decisions.push({ key, mapping, base, skip: null, match });
   }
 
   // Two Netbox objects reaching the same asset: neither wins, both go to a
@@ -798,6 +843,8 @@ export function planNetboxSync(input: {
         : null,
       locationChanged: Boolean(asset && asset.location_id !== write.asset.location_id),
     };
+    const systems = asset ? glpiSystemNotice(mapping, asset, catalogs) : null;
+    if (systems) warnings.push(systems);
     const diffs = asset ? diffNetboxMapping(mapping, asset, catalogs, subLocationContext) : [];
     // A machine whose only change is its cluster is an update, which the hourly
     // run applies like any other: it only ever adds a relation.
@@ -827,6 +874,7 @@ export function planNetboxSync(input: {
   return {
     rows,
     missing,
+    released: released.filter((link) => link.state === 'linked'),
     counts,
     writes,
     subLocations: changes,
