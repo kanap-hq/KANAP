@@ -68,7 +68,9 @@ Click the name of a row to see its servers, its versions and the decisions alrea
 
 ### Waiting for a server
 
-Under **Ready**, **Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. **Apply** writes nothing for it, and does not count it. A link takes you to the servers to decide.
+Under **Ready**, **Servers to update** lists the servers that already have their record and whose operating system changed since, even by its exact number alone. Each row says what the record has and what **Apply** will write.
+
+**Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. **Apply** writes nothing for it, and does not count it. A link takes you to the servers to decide.
 
 ### Set aside
 
@@ -146,6 +148,7 @@ A record can refuse a change, for example because its location was deleted or it
 
 Load a new file whenever you want fresh versions. Only what is new asks for your attention.
 
+- **Updated operating system**: the server shows under **Servers to update** in **Ready**, and **Apply** writes the new version.
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
 - **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
 - **Links entered by a person**: an import never changes them. If the version differs, it shows under **Differences**.

@@ -654,11 +654,43 @@ async function testNothingByHalves(h: Harness) {
   assert.deepEqual(await marks(), before);
 }
 
+/** A machine that has its record, and whose operating system alone changed, is counted and listed: Apply has it to write. */
+async function testSystemAlone(world: World) {
+  const machine = (os: Record<string, string>, source: 'file' | 'glpi' = 'file') => read(world, [host('srv-os', [software('F5 Networks', 'nginx', '1.24.0')], {}, os)], true, source);
+  const toUpdate = async () => {
+    const { servers_to_update } = await world.h.controller.summary(world.ctx);
+    const page = await world.h.controller.servers({ updates: 'true' }, world.ctx);
+    assert.equal(page.total, servers_to_update, 'the count is the length of the list');
+    return page.items.map((item: any) => [item.name, item.state, item.updates.operating_system]);
+  };
+  for (const source of ['file', 'glpi'] as const) {
+    const assetId = await asset(world, 'srv-os');
+    await machine({ name: 'Microsoft Windows Server 2022 Standard', build: '20348.4405' }, source);
+    assert.deepEqual(await toUpdate(), [], 'a machine that takes its record is counted as such, once');
+    await apply(world);
+    await machine({ name: 'Microsoft Windows Server 2022 Standard', build: '20348.4405' }, source);
+    assert.deepEqual(await toUpdate(), []);
+
+    await machine({ name: 'Microsoft Windows Server 2022 Standard', build: '20348.5000' }, source);
+    assert.deepEqual(await toUpdate(), [['srv-os', 'applied', { from: 'Windows Server 2022 (10.0.20348.4405)', to: 'Windows Server 2022 (10.0.20348.5000)' }]]);
+    assert.equal((await world.h.controller.servers({ updates: 'true', q: 'another' }, world.ctx)).total, 0);
+    assert.equal((await apply(world)).operating_systems.written, 1);
+    assert.equal((await linksOf(world, assetId)).find(({ os }) => os)!.number, '10.0.20348.5000');
+
+    await machine({ name: 'Debian GNU/Linux 13 (trixie)' }, source);
+    assert.deepEqual((await toUpdate()).map(([, , system]) => (system as { from: string }).from), ['Windows Server 2022 (10.0.20348.5000)']);
+    await apply(world);
+    assert.deepEqual(await toUpdate(), []);
+    await world.mg.query('DELETE FROM asset_external_links WHERE tenant_id = $1', [world.tenantId]);
+    await world.mg.query('DELETE FROM assets WHERE tenant_id = $1', [world.tenantId]);
+  }
+}
+
 async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

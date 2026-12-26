@@ -61,7 +61,7 @@ export class FakeInventory {
     const ok = (data: unknown): Answer => ({ status: 200, data });
     if (route === 'GET /inventory/summary') return ok(this.summary());
     if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)).filter((row) => !params.waiting || isWaiting(row)), params));
-    if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)), params));
+    if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => !params.updates || !!row.updates), params));
     if (route === 'GET /inventory/differences') return ok(this.page(this.differences.filter(({ kind }) => !params.kind || kind === params.kind), params));
     if (route === 'POST /inventory/preview') return ok({ digest: `v${this.version}`, ...this.plan() });
     if (route === 'POST /inventory/apply') return this.apply(body);
@@ -89,6 +89,7 @@ export class FakeInventory {
       .reduce<Record<string, number>>((all, { reason }) => ({ ...all, [reason]: (all[reason] ?? 0) + 1 }), {});
     const states = ['to_decide', 'ready', 'applied', 'set_aside'];
     return {
+      servers_to_update: this.servers.filter((row) => row.updates).length,
       waiting_for_server: this.software.filter(isWaiting).length,
       sources: this.read ? [{ source: 'file', last_read_at: '2026-12-26T10:43:00Z', servers: this.servers.length, installations: 973 }] : [],
       software: count(this.software, states),
@@ -154,7 +155,7 @@ export class FakeInventory {
       technologies: { created: fresh.length, items: fresh.slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) },
       versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
       links: { created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0 },
-      operating_systems: { written: servers.length, unchanged: 0 },
+      operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0 },
       applications: { assigned: 0, withheld: 0, items: [] },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,
@@ -167,6 +168,7 @@ export class FakeInventory {
       return { status: 409, data: { statusCode: 409, code: 'inventory_changed', message: 'The inventory changed.', preview: { digest: `v${this.version}`, ...this.plan() } } };
     }
     const report = { id: `r${this.reports.length + 1}`, ...this.plan() };
+    this.servers.forEach((row) => { delete row.updates; });
     [...this.software, ...this.servers].forEach((row) => { if (row.state === 'ready') row.state = 'applied'; });
     this.version += 1;
     this.reports.unshift({
