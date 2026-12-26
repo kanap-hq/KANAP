@@ -6247,6 +6247,8 @@
         "technology_id": null,
         "application_id": null,
         "product": null,
+        "decision_maker": "rule",
+        "decision_note": null,
         "state": "to_decide"
       },
       "after": {
@@ -6255,6 +6257,8 @@
         "technology_id": "00000000-0000-4000-8000-000000000003",
         "application_id": null,
         "product": null,
+        "decision_maker": "kad",
+        "decision_note": "The publisher and the name are those of the product.",
         "state": "ready"
       }
     },
@@ -6267,6 +6271,8 @@
         "technology_id": null,
         "application_id": null,
         "product": null,
+        "decision_maker": "person",
+        "decision_note": null,
         "state": "set_aside"
       },
       "after": {
@@ -6275,6 +6281,8 @@
         "technology_id": null,
         "application_id": null,
         "product": "KeePassXC",
+        "decision_maker": "person",
+        "decision_note": null,
         "state": "ready"
       }
     },
@@ -6287,6 +6295,8 @@
         "technology_id": null,
         "application_id": null,
         "product": null,
+        "decision_maker": "rule",
+        "decision_note": null,
         "state": "to_decide"
       },
       "after": {
@@ -6295,6 +6305,8 @@
         "technology_id": null,
         "application_id": "00000000-0000-4000-8000-000000000004",
         "product": null,
+        "decision_maker": "person",
+        "decision_note": null,
         "state": "ready"
       }
     }
@@ -6309,6 +6321,8 @@
         "kind": null,
         "environment": null,
         "location_id": null,
+        "decision_maker": "rule",
+        "decision_note": null,
         "state": "to_decide"
       },
       "after": {
@@ -6317,6 +6331,8 @@
         "kind": "virtual_machine",
         "environment": "prod",
         "location_id": "00000000-0000-4000-8000-000000000001",
+        "decision_maker": "person",
+        "decision_note": null,
         "state": "ready"
       }
     },
@@ -6329,6 +6345,8 @@
         "kind": null,
         "environment": null,
         "location_id": null,
+        "decision_maker": "rule",
+        "decision_note": null,
         "state": "missing"
       },
       "after": {
@@ -6337,6 +6355,8 @@
         "kind": null,
         "environment": null,
         "location_id": null,
+        "decision_maker": "person",
+        "decision_note": null,
         "state": "set_aside"
       }
     }

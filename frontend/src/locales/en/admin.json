@@ -528,6 +528,8 @@
       "admin_group": "Administrator group",
       "api_key_replaced": "API key replaced",
       "contracts": "Contracts",
+      "decision_maker": "Decided by",
+      "decision_note": "Reason of the decision",
       "decision_window_days": "Decision window (days)",
       "operating_systems": "Operating systems",
       "mail_min_severity": "Emails from this severity",
@@ -2292,6 +2294,11 @@
         "colocation": "Colocation",
         "public_cloud": "Public cloud",
         "private_cloud": "Private cloud"
+      },
+      "inventoryDecider": {
+        "rule": "The recognition rules",
+        "kad": "{{agent}}",
+        "person": "A person"
       },
       "inventoryState": {
         "to_decide": "To decide",
