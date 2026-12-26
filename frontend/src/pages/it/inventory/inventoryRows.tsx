@@ -5,7 +5,7 @@ import type { InventoryServer, InventorySoftware } from '../../../api/endpoints/
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { formatCount } from '../../../i18n/formatters';
 import type { ReviewAction, ReviewRow } from './ReviewTable';
-import { isWithheld, K, osText, reasonText, targetKind, targetName, yoursText } from './inventoryText';
+import { isWithheld, K, osText, publisherName, reasonText, targetKind, targetName, yoursText } from './inventoryText';
 
 export type RowWords = {
   t: TFunction;
@@ -64,7 +64,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
           {versions || t(`${K}versions.unknown`)}
           {more > 0 && ` · ${t(`${K}versions.more`, { count: more })}`}
         </div>
-        {row.publisher && <div className="quiet">{row.publisher}</div>}
+        {publisherName(row.publisher) && <div className="quiet">{publisherName(row.publisher)}</div>}
       </>
     ),
     proposal: row.state === 'set_aside' ? null : (

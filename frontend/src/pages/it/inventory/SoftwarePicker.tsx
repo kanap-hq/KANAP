@@ -7,7 +7,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import { screenLanguage } from '../../../components/csv/readings';
 import { useFeatures } from '../../../config/FeaturesContext';
 import ChoiceDialog, { type Choice } from './ChoiceDialog';
-import { K, targetKind } from './inventoryText';
+import { K, publisherName, targetKind } from './inventoryText';
 
 const FOUND = 20;
 
@@ -62,16 +62,16 @@ export default function SoftwarePicker({ rows, onPick, onClose }: {
   const choice = (target: InventoryNamedTarget, key: string, more: Array<string | null | false> = []): Choice => ({
     key,
     label: target.name,
-    detail: [targetKind(t, target), 'editor' in target && target.editor ? t(`${K}picker.publisher`, { name: target.editor }) : null, ...more].filter(Boolean).join(' · '),
+    detail: [targetKind(t, target), 'editor' in target && publisherName(target.editor) ? t(`${K}picker.publisher`, { name: publisherName(target.editor) }) : null, ...more].filter(Boolean).join(' · '),
     onPick: () => onPick(target),
   });
   const newName = q || first.name;
   // A publisher common to every row, or none: a new technology does not take one at random.
-  const editor = rows.every(({ publisher }) => publisher === first.publisher) ? first.publisher : null;
+  const editor = rows.every(({ publisher }) => publisher === first.publisher) ? publisherName(first.publisher) || null : null;
   return (
     <ChoiceDialog
       title={t(`${K}picker.softwareTitle`, { count: rows.length, name: first.name })}
-      subtitle={one ? [first.versions.map(({ version }) => version).filter(Boolean).join(', '), first.publisher].filter(Boolean).join(' · ') : undefined}
+      subtitle={one ? [first.versions.map(({ version }) => version).filter(Boolean).join(', '), publisherName(first.publisher)].filter(Boolean).join(' · ') : undefined}
       searchLabel={t(`${K}picker.searchSoftware`)}
       onSearch={setQ}
       searching={found.isFetching}

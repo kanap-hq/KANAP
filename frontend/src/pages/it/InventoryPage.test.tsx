@@ -102,6 +102,21 @@ describe('Inventory import', () => {
     expect(sent('GET /inventory/software')[0]).toMatchObject({ state: 'to_decide', sort: 'vulnerabilities', page: 1, limit: 50 });
   });
 
+  it('shows the name of a publisher without its address, and the full text in the detail', async () => {
+    server.software[0].publisher = 'Example Nginx Maintainers <pkg-nginx@lists.example.org>';
+    show();
+    const row = within(await rowOf('Grafana'));
+    expect(row.getByText('Example Nginx Maintainers')).toBeInTheDocument();
+    fireEvent.click(row.getByRole('button', { name: 'Choose something else for Grafana' }));
+    const picker = within(await screen.findByRole('dialog'));
+    expect(picker.getAllByText(/Example Nginx Maintainers/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain('lists.example.org');
+    fireEvent.click(picker.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(row.getByRole('button', { name: 'Details of Grafana' }));
+    expect(await screen.findByText('Example Nginx Maintainers <pkg-nginx@lists.example.org>')).toBeInTheDocument();
+  });
+
   it('says what a row is: proposal, reason, servers, vulnerabilities', async () => {
     show();
     const grafana = within(await rowOf('Grafana'));

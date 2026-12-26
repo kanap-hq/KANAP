@@ -57,6 +57,12 @@ export function yoursText(t: TFunction, reason: string): string {
   return t(`${K}kad.yours.${why}`);
 }
 
+/** "Debian Nginx Maintainers", without the address a package gives after it: a list shows names only. */
+export function publisherName(publisher: string | null | undefined): string {
+  if (!publisher) return '';
+  return publisher.replace(/\s*<[^<>]*@[^<>]*>/g, '').trim();
+}
+
 /** "Windows Server 2022 21H2, 20348.4405". */
 export function osText(os: InventoryServer['os']): string {
   if (!os) return '';
