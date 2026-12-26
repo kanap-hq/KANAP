@@ -520,7 +520,9 @@ function VersionMatches({ version, label }: { version: VulnerabilityVersion; lab
       {open && (
         <Box component="ul" id={listId} sx={{ ...listSx, mt: 0.5, fontSize: 12, color: 'kanap.text.secondary' }}>
           {shown.map((match, index) => (
-            <li key={`${match.source}:${index}`}>{describeMatch(match, t)}</li>
+            <li key={`${match.source}:${index}`}>
+              {t('pages.vulnerabilities.feeds.why.line', { source: t(`pages.vulnerabilities.feeds.why.sourceName.${match.source}`), text: describeMatch(match, t) })}
+            </li>
           ))}
         </Box>
       )}

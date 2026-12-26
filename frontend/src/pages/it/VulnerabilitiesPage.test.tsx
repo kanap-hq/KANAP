@@ -1377,8 +1377,8 @@ describe('VulnerabilitiesPage', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       const list = document.getElementById(toggle.getAttribute('aria-controls')!) as HTMLElement;
       expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-        'Apache Software Foundation · Apache Tomcat: versions 9.0.0.M1 to 9.0.98 affected; all other versions: not affected',
-        'CPE identifier a:apache:tomcat: versions before 9.0.99',
+        'CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0.M1 to 9.0.98 affected; all other versions: not affected',
+        'NVD: CPE identifier a:apache:tomcat: versions before 9.0.99',
       ]);
       fireEvent.click(toggle);
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -1485,10 +1485,10 @@ describe('VulnerabilitiesPage', () => {
 
     it('opens both readings when the sources disagree', async () => {
       const text = await openPanel(verdict({ match_basis: 'sources_disagree', match_sources: ['nvd'], matches }));
-      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, the other source says it is not`);
+      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);
       expect(screen.getByRole('button', { name: 'Why this row: 9.0.80' })).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByText(/versions before 9\.0\.85/)).toBeInTheDocument();
-      expect(screen.getByText(/9\.0\.79/)).toBeInTheDocument();
+      expect(screen.getByText(/^NVD: .*versions before 9\.0\.85/)).toBeInTheDocument();
+      expect(screen.getByText(/^CVE\.org: .*9\.0\.79/)).toBeInTheDocument();
     });
 
     it('shows the match in the list, filters on it, and mutes a row that no longer matches', async () => {

@@ -648,6 +648,11 @@
           "toggleOf": "Pourquoi cette ligne : {{version}}",
           "separator": " ; ",
           "withVersions": "{{subject}} : {{versions}}",
+          "line": "{{source}} : {{text}}",
+          "sourceName": {
+            "nvd": "NVD",
+            "cve_org": "CVE.org"
+          },
           "cpe": "Identifiant CPE {{cpe}}",
           "exact": "version {{version}}",
           "every": "toutes les versions",
@@ -765,7 +770,7 @@
         },
         "concerned": "Concernée selon {{source}}, depuis le {{date}}",
         "concernedFixed": "Concernée selon {{source}}, depuis le {{date}} : corrigée dans {{version}}",
-        "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, l'autre source dit que non",
+        "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, {{other}} dit que non",
         "notComparable": "À confirmer depuis le {{date}} : cette version ne peut pas être comparée à ce que publie {{source}}",
         "versionUnknown": "Potentiellement concernée selon {{source}}, depuis le {{date}} : aucune version renseignée",
         "ruledOut": "Écartée par {{source}} le {{date}}",
