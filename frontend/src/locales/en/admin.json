@@ -827,6 +827,7 @@
       "technology_version_id": "Version",
       "is_operating_system": "Operating system",
       "cve_id": "CVE",
+      "exploited": "Known to be exploited",
       "note": "Note",
       "vulnerability_state": "State",
       "asset_id": "Asset",

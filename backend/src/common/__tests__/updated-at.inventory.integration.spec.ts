@@ -69,7 +69,7 @@ const CASES: Record<string, Case> = {
   technology_vulnerabilities: {
     edit: 'note',
     technical: {
-      state_changed_by: PERSON('technology_vulnerabilities'), verdict_source: `'nvd'`, verdict_at: `now() - interval '1 day'`, verdict_fixed_version: `'9.0.79'`,
+      state_changed_by: PERSON('technology_vulnerabilities'), match_basis: `'sources_disagree'`, verdict_source: `'nvd'`, verdict_at: `now() - interval '1 day'`, verdict_fixed_version: `'9.0.79'`,
     },
   },
   users: {
