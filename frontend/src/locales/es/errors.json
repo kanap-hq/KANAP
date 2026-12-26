@@ -279,6 +279,7 @@
   "APPLICATION_ETL_IN_USE": "Mantenga activa la opción «Integración de datos / ETL» mientras esta aplicación sirva como middleware para {{records}}.",
   "APPLICATION_HAS_INTERFACES_one": "{{usages}} utiliza esta aplicación. Desactive la aplicación o modifique la interfaz para que deje de utilizarla.",
   "APPLICATION_HAS_INTERFACES_other": "{{usages}} utilizan esta aplicación. Desactive la aplicación o modifique las interfaces para que dejen de utilizarla.",
+  "DEADLINE_PROJECT_CLOSED": "Un proyecto terminado o cancelado no se puede asignar a un fin de soporte.",
   "CREATION_CANCEL_EXPIRED": "Este registro ya no está en creación: elimínelo en su lugar.",
   "CREATION_CANCEL_EXPIRED_PROJECT": "Este proyecto ya no está en creación: cambie su estado a Cancelado en su lugar.",
   "COST_CENTER_IN_USE": "Este centro de coste se usa en {{usages}}. Desactívelo en lugar de eliminarlo.",

@@ -387,7 +387,7 @@
       "projectStates": {
         "none": "Sin proyecto",
         "late": "Termina demasiado tarde",
-        "linked": "Proyecto vinculado"
+        "linked": "Proyecto asignado"
       },
       "projectCount_one": "{{count}} proyecto",
       "projectCount_other": "{{count}} proyectos",
@@ -412,11 +412,12 @@
       "detail": {
         "servers": "Servidores",
         "applications": "Aplicaciones",
-        "projects": "Proyectos",
+        "projects": "Proyectos asignados",
         "projectServers_one": "{{linked}} de {{count}} servidor",
         "projectServers_other": "{{linked}} de {{count}} servidores",
         "plannedEnd": "Fin planificado {{date}}",
-        "noPlannedEnd": "Sin fin planificado"
+        "noPlannedEnd": "Sin fin planificado",
+        "otherProjects": "Otros proyectos vinculados"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -432,6 +433,18 @@
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
         "gaps": "No faltan datos.",
         "projects": "Ningún vencimiento coincide con este filtro."
+      },
+      "projectActions": {
+        "attach": "Asignar un proyecto",
+        "attachThis": "Asignar",
+        "attachNamed": "Asignar {{name}} a este vencimiento",
+        "detach": "Quitar {{name}}",
+        "create": "Crear el proyecto «{{name}}»",
+        "newName": "Fin de soporte: {{name}}",
+        "search": "Buscar proyectos",
+        "attachFailed": "No se ha podido asignar el proyecto.",
+        "detachFailed": "No se ha podido quitar el proyecto.",
+        "createdNotAttached": "El proyecto {{name}} se ha creado, pero no se ha podido asignar."
       }
     },
     "vulnerabilities": {

@@ -415,6 +415,14 @@ families filter, group, sort and page them in memory; `support_deadlines` keeps
 stays in the item's `id`). There is no record detail: read the subject's own
 family by `subject`.
 
+`projects` names the open projects a person attached to the deadline;
+`project_state` and `project_count` read them alone. `other_projects` names the
+other open projects linked to the subject or its servers, which do not count.
+The four are null for a caller who does not read every project.
+`update_end_of_support_projects` attaches or detaches one project under approval,
+through `DeadlineProjectLinksService` (the page's write), with the rights of the
+page: member on the subject's module and the read of every project.
+
 On applications (right `applications`), `version` (text), `go_live_date`,
 `end_of_support_date` and `retired_date` (dates, blank, ranges) filter and sort;
 `version` and `end_of_support_year` group; the three dates are `MIN`/`MAX`

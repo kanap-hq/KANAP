@@ -32,6 +32,8 @@ export const technologiesRecord = {
     asset_technologies: 'asset',
     technology_contracts: 'contract',
     technology_projects: 'project',
+    // A project attached to a deadline of the End of support report, or detached.
+    end_of_support_projects: 'end_of_support_project',
     technology_spend_items: 'budget_line',
     // The payload names the technology (the audit row names the child).
     technology_links: 'link',
@@ -46,6 +48,7 @@ export const technologiesRecord = {
     asset_technologies: 'record',
     technology_contracts: 'record',
     technology_projects: 'record',
+    end_of_support_projects: 'record',
     technology_spend_items: 'record',
     technology_links: { payloadKey: 'technology_id' },
     technology_attachments: { payloadKey: 'technology_id' },

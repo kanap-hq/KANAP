@@ -204,6 +204,9 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         }
       }
       if (kind === 'member' && isPlainObject(payload)) addList('asset', payload.members);
+      if (kind === 'end_of_support_project' && isPlainObject(payload)) {
+        for (const family of ['project', 'technology', 'application', 'asset'] as const) addFamilyId({ ids }, family, payload[`${family}_id`]);
+      }
       if (kind === 'owner' && Array.isArray(payload)) {
         for (const state of setStates(payload)) {
           const [role, userId] = state.split(':');

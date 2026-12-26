@@ -15,7 +15,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   reference exactly and any other value on the name.
 // - A caller who does not read applications gets `applications_visible: false` and a note: the
 //   empty application columns and counts are "not read", never "none".
-// - The open projects of a deadline (`project_state`, `projects`, `project_count`) filter and group; a
+// - The open projects attached to a deadline (`project_state`, `projects`, `project_count`) filter and
+//   group; one merely linked to the subject or to its servers is in `other_projects` and does not count; a
 //   caller who does not read every project gets null and a note, never "none".
 // - An application's version, go-live date, end of support date and retirement date filter, sort
 //   and group through the registry (query_entities), and the end of support groups by year.
@@ -156,16 +157,23 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   await install(srv10, versioned, null);
   await install(srv1, versioned, null);
 
-  // The projects of three deadlines: APP-1 in time, APP-2 too late, AST-1 closed (so none).
-  const project = async (n: number, name: string, status: string, plannedEnd: number, table: string, owner: string, ownerId: string) => {
+  // Projects attached to three deadlines: APP-1 in time, APP-2 too late, AST-10 closed (so none). Two are
+  // only linked: PRJ-14 to APP-1, PRJ-15 to the server of the PostgreSQL 16 deadline.
+  const project = async (n: number, name: string, status: string, plannedEnd: number, table: string, owner: string, ownerId: string, attached = true) => {
     const id = await insertId(runner,
       `INSERT INTO portfolio_projects (tenant_id, item_number, name, status, planned_end) VALUES ($1, $2, $3, $4, $5)`,
       [tenantId, n, name, status, shift(today, plannedEnd)]);
     await runner.query(`INSERT INTO ${table} (tenant_id, ${owner}, project_id) VALUES ($1, $2, $3)`, [tenantId, ownerId, id]);
+    if (attached) {
+      await runner.query(`INSERT INTO end_of_support_projects (tenant_id, project_id, ${owner}, asset_milestone) VALUES ($1, $2, $3, $4)`,
+        [tenantId, id, ownerId, owner === 'asset_id' ? 'end_of_life' : null]);
+    }
   };
   await project(1, 'Portal rewrite', 'on_hold', 40, 'application_projects', 'application_id', apps.owned);
   await project(12, 'Slow move', 'in_progress', 200, 'application_projects', 'application_id', apps.other);
   await project(13, 'Closed work', 'done', 10, 'asset_projects', 'asset_id', srv10);
+  await project(14, 'Linked only', 'in_progress', 300, 'application_projects', 'application_id', apps.owned, false);
+  await project(15, 'Server refresh', 'in_progress', 10, 'asset_projects', 'asset_id', srv1, false);
 
   return {
     tenantId,
@@ -426,6 +434,15 @@ async function testDeadlineProjects(harness: Harness, runner: QueryRunner, s: Se
   assert.deepEqual([of('APP-2').project_state, of('APP-2').projects], ['late', 'PRJ-12 Slow move']);
   assert.deepEqual([of('AST-10').project_state, of('AST-10').projects, of('AST-10').project_count], ['none', null, 0], 'a closed project is none');
 
+  // PRJ-14 ends after the date of APP-1 and is only linked: it neither counts nor makes it late.
+  assert.equal(of('APP-1').other_projects, 'PRJ-14 Linked only');
+  assert.equal(of('APP-2').other_projects, null);
+  const pg16 = all.items.find((item: any) => item.ref === 'TEC-1' && item.metadata.version === '16').metadata;
+  assert.deepEqual([pg16.project_state, pg16.projects, pg16.project_count, pg16.other_projects], ['none', null, 0, 'PRJ-15 Server refresh']);
+  const others = await list('full', { other_projects: 'PRJ-14' });
+  assert.deepEqual([others.filters_ignored, others.items.map((item: any) => item.ref)], [[], ['APP-1']]);
+  assert.equal((await list('full', { projects: 'PRJ-14' })).total, 0, 'a link is not an attachment');
+
   const none = await list('full', { project_state: ['none'] });
   assert.deepEqual(none.filters_ignored, []);
   assert.equal(none.total, all.items.filter((item: any) => item.metadata.project_state === 'none').length);
@@ -447,7 +464,7 @@ async function testDeadlineProjects(harness: Harness, runner: QueryRunner, s: Se
     assert.equal(hidden.projects_visible, false, user);
     assert.match(hidden.projects_visible_note, /not "none"/);
     assert.ok(hidden.items.length > 0 && hidden.items.every((item: any) => item.metadata.project_state === null
-      && item.metadata.projects === null && item.metadata.project_count === null), `${user}: null, never "none"`);
+      && item.metadata.projects === null && item.metadata.project_count === null && item.metadata.other_projects === null), `${user}: null, never "none"`);
     const filtered = await list(user, { project_state: ['none'] });
     assert.deepEqual([filtered.total, filtered.projects_visible], [0, false]);
     assert.match(filtered.projects_visible_note, /tells nothing/);

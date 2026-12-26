@@ -1,6 +1,6 @@
 # Supportende
 
-Der Bericht Supportende listet, was das Ende seines Supports erreicht hat oder bald erreicht, und was jedes Element betrifft: die Server, auf denen es läuft, und die Anwendungen, die davon abhängen. Er nennt auch die offenen Projekte, die mit jedem Element verknüpft sind. Eine zweite Ansicht listet die fehlenden Daten, die den Bericht an einer Antwort hindern.
+Der Bericht Supportende listet, was das Ende seines Supports erreicht hat oder bald erreicht, und was jedes Element betrifft: die Server, auf denen es läuft, und die Anwendungen, die davon abhängen. Er nennt auch die Projekte, die jede Frist behandeln, und Sie können dort eines zuordnen oder erstellen. Eine zweite Ansicht listet die fehlenden Daten, die den Bericht an einer Antwort hindern.
 
 Öffnen Sie ihn über **IT-Landschaft > Supportende**, in der Gruppe **Betrieb**. Sie benötigen `infrastructure:reader`. Die Spalten und Zeilen zu Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen. Die Projekte erfordern das Recht, alle Projekte zu lesen (siehe [Projekte](#projekte)).
 
@@ -44,26 +44,36 @@ Die Server einer Technologie oder eines Betriebssystems werden wie in der Spalte
 
 ### Projekte
 
-Die Spalte **Projekt** zeigt die offenen Projekte, die mit jedem Element verknüpft sind. Ein Projekt ist offen, solange sein Status nicht **Erledigt** oder **Abgebrochen** ist: Ein Projekt im Status **Pausiert** zählt weiterhin.
+Die Spalte **Projekt** zeigt die offenen Projekte, die jeder Frist zugeordnet sind: die Projekte, die sie behandeln. Sie ordnen sie selbst zu, denn ein mit einer Technologie verknüpftes Projekt sagt weder, warum es verknüpft ist, noch welche Version es betrifft. Ein Projekt ist offen, solange sein Status nicht **Erledigt** oder **Abgebrochen** ist: Ein Projekt im Status **Pausiert** zählt weiterhin.
 
-- Bei einer Anwendung oder einer Hardware sind es die Projekte, die mit dem Element selbst verknüpft sind.
-- Bei einer Technologie oder einem Betriebssystem sind es die Projekte, die mit der Technologie verknüpft sind, und jene, die mit den in der Zeile gezählten Servern verknüpft sind.
-- Die Projekte der Anwendungen, die ein Element betrifft, bleiben außen vor.
+**Ein Projekt zuordnen**: Klicken Sie in der Spalte **Projekt** auf **+**. Dann haben Sie zwei Möglichkeiten:
+
+- Wählen Sie ein offenes Projekt in der Liste, über seinen Namen oder seine Referenz.
+- Oder wählen Sie **Projekt „…“ erstellen**, die letzte Zeile der Liste. Kadratis schlägt einen Namen vor, zum Beispiel „Supportende: PostgreSQL 14“. Geben Sie einen anderen ein, wenn Sie möchten. Das Projekt übernimmt Ihre Klassifizierungsstandards und das Enddatum der Zeile als Frist, wenn dieses Datum noch in der Zukunft liegt. Während des erweiterten Supports ist die Frist das Ende des erweiterten Supports.
+
+Ordnen Sie so viele Projekte zu, wie Sie brauchen: zum Beispiel eines für die Produktionsserver und eines für die anderen. Die Zuordnung gilt nur für diese eine Frist: Eine andere Version derselben Technologie oder das andere Datum derselben Hardware behält jeweils die eigenen Projekte. Das Projekt erscheint auch im Reiter **Beziehungen** des Elements.
+
+**Die Zuordnung eines Projekts aufheben**: Klappen Sie die Zeile auf und klicken Sie auf das Kreuz am Ende der Projektzeile. Das Projekt bleibt mit dem Element verknüpft. Ebenso hebt das Entfernen der Verknüpfung im Tab **Beziehungen** die Zuordnung zur Frist nicht auf.
 
 Was die Spalte sagt:
 
 - **Ein einziges Projekt**: seine Referenz und sein Name. Klicken Sie darauf, um das Projekt zu öffnen.
 - **Mehrere Projekte**: ihre Anzahl, zum Beispiel „3 Projekte“.
-- **Kein Projekt**: Es ist kein offenes Projekt verknüpft.
-- **Endet zu spät**: Alle offenen Projekte haben ein geplantes Ende, und jedes davon liegt nach dem Supportende. Solange der erweiterte Support läuft, wird mit dem Ende des erweiterten Supports verglichen. Fahren Sie mit der Maus über den Hinweis, um die geplanten Enden zu lesen. Ein Element, das bereits ohne Support ist, trägt diesen Hinweis nie, ebenso wenig ein Element mit einem Projekt ohne geplantes Ende.
+- **Kein Projekt**: Es ist kein offenes Projekt zugeordnet. Eine Frist, deren Projekte alle erledigt oder abgebrochen sind, erscheint wieder hier, solange das Element noch im Einsatz ist.
+- **Endet zu spät**: Mindestens ein zugeordnetes Projekt hat ein geplantes Ende nach dem Supportende. Die Frist ist eingehalten, wenn alle Projekte abgeschlossen sind. Deshalb zählt das Projekt, das zuletzt endet. Solange der erweiterte Support läuft, wird mit dem Ende des erweiterten Supports verglichen. Fahren Sie mit der Maus über den Hinweis, um die geplanten Enden zu lesen. Ein Element, das bereits ohne Support ist, trägt diesen Hinweis nie.
 
-Klappen Sie die Zeile auf, um jedes Projekt mit seinem Status und seinem geplanten Ende zu sehen. Ist ein Projekt nur mit Servern der Zeile verknüpft, nennt die Liste ihre Anzahl, zum Beispiel „4 von 6 Servern“.
+Kadratis weiß nicht, welche Server jedes Projekt abdeckt. Bei einer Technologie oder einem Betriebssystem zeigt die Spalte **Server** den Fortschritt: Ihre Zahl sinkt, wenn Server die Version verlassen.
 
-Ein Projekt ist mit einer Technologie als Ganzes verknüpft, unabhängig von der Version. Der Bericht zeigt das Projekt bei jeder Version dieser Technologie, die ihr Supportende erreicht. Öffnen Sie das Projekt, um zu prüfen, welche Version es behandelt.
+Klappen Sie die Zeile auf, um Folgendes zu sehen:
+
+- **Zugeordnete Projekte**: jedes Projekt mit seinem Status und seinem geplanten Ende.
+- **Weitere verknüpfte Projekte**: die offenen Projekte, die mit dem Element verknüpft, aber dieser Frist nicht zugeordnet sind. Bei einer Technologie oder einem Betriebssystem enthält die Liste auch die Projekte, die mit den in der Zeile gezählten Servern verknüpft sind, und nennt deren Anzahl, zum Beispiel „4 von 6 Servern“. Sie zählen nicht in der Spalte **Projekt**. Wenn eines davon die Frist behandelt, klicken Sie in seiner Zeile auf **Zuordnen**.
 
 Das Budget lesen Sie am Projekt, in seinem Reiter [Kosten](portfolio-projects.md#costs).
 
-Die Spalte, der Filter und die Liste der Projekte erfordern `portfolio_projects:reader`. Ein Business Contributor, der nur die Projekte liest, an denen er beteiligt ist, sieht sie nicht.
+Die Spalte, der Filter und die Liste der Projekte erfordern `portfolio_projects:reader`. Ein Business Contributor, der nur die Projekte liest, an denen er beteiligt ist, sieht sie nicht. Um ein Projekt zuzuordnen oder die Zuordnung aufzuheben, benötigen Sie außerdem `infrastructure:member` oder, bei einer Anwendung, `applications:member`. Um eines aus der Zeile zu erstellen, benötigen Sie zusätzlich `portfolio_projects:member`.
+
+Jede Änderung erscheint im Verlauf des Elements und des Projekts.
 
 ## Fehlende Daten
 
@@ -84,20 +94,22 @@ Die Zeilen zu Anwendungen erfordern das Recht, Anwendungen zu lesen.
 
 ## Export und Druck
 
-**Tabelle exportieren** lädt die angezeigte Liste als CSV- oder Excel-Datei herunter: die Fristen mit dem aktuellen Zeitraum, Typ und Projektfilter oder die fehlenden Daten. Die Spaltenköpfe folgen der Sprache Ihres Bildschirms, und Datumsangaben sind in der Excel-Datei echte Datumswerte; sie fügt ein Blatt **Parameter** hinzu. Wenn Sie die Spalte **Projekt** sehen, enden die Fristen mit vier weiteren Spalten: **Projektreferenzen**, **Projektnamen**, **Frühestes geplantes Ende** und **Projektstatus** (**Kein Projekt**, **Endet zu spät** oder **Verknüpftes Projekt**). Siehe [Berichte](reports.md#export-options). **Drucken / Als PDF speichern** druckt den Bericht.
+**Tabelle exportieren** lädt die angezeigte Liste als CSV- oder Excel-Datei herunter: die Fristen mit dem aktuellen Zeitraum, Typ und Projektfilter oder die fehlenden Daten. Die Spaltenköpfe folgen der Sprache Ihres Bildschirms, und Datumsangaben sind in der Excel-Datei echte Datumswerte; sie fügt ein Blatt **Parameter** hinzu. Wenn Sie die Spalte **Projekt** sehen, enden die Fristen mit vier weiteren Spalten: **Projektreferenzen**, **Projektnamen**, **Spätestes geplantes Ende** und **Projektstatus** (**Kein Projekt**, **Endet zu spät** oder **Projekt zugeordnet**). Sie enthalten die zugeordneten Projekte. Siehe [Berichte](reports.md#export-options). **Drucken / Als PDF speichern** druckt den Bericht.
 
 ## Den Assistenten fragen
 
 [Kad](ai-assistant.md) liest beide Ansichten, **Fristen** und **Fehlende Daten**, mit denselben Rechten wie der Bericht. Es nennt jedes Element mit seiner Referenz (`APP-4`, `AST-12`, `TEC-3`) und liest einen Zeitraum auf einmal: 6, 12, 24 oder 36 Monate. Kad listet die Fristen 30 auf einmal und kann die folgenden Seiten lesen; seine Anzahlen und Summen decken jede Frist ab. Wenn Sie keine Anwendungen lesen dürfen, sagt Kad, dass es die Zeilen der Anwendungen ausgelassen hat.
 
-Kad liest auch die offenen Projekte jeder Frist: ihre Anzahl, ihre Referenzen und Namen, und ob es keines gibt oder ob sie zu spät enden. Es kann die Fristen danach filtern und zählen. Den Status und das geplante Ende liest es am Projekt selbst. Wenn Sie nicht alle Projekte lesen dürfen, sagt Kad, dass es die Projekte der Fristen nicht kennt.
+Kad liest auch die offenen Projekte, die jeder Frist zugeordnet sind: ihre Anzahl, ihre Referenzen und Namen, und ob es keines gibt oder ob eines davon zu spät endet. Die weiteren verknüpften Projekte nennt es getrennt. Es kann die Fristen danach filtern und zählen. Den Status und das geplante Ende liest es am Projekt selbst. Wenn Sie nicht alle Projekte lesen dürfen, sagt Kad, dass es die Projekte der Fristen nicht kennt.
+
+Mit Ihrer Genehmigung ordnet Kad ein Projekt einer Frist zu oder hebt die Zuordnung auf, mit denselben Rechten wie auf der Seite.
 
 Kad kann auch Versionen von Technologien hinzufügen und ihre Supportdaten korrigieren, mit Ihrer Genehmigung. Das Supportende einer Anwendung ist ein Feld der Anwendung: Kad ändert es, wie es die Anwendung ändert, mit den Rechten der Seite [Anwendungen](applications.md).
 
-Fragen Sie zum Beispiel: „Welche Anwendungen erreichen in den nächsten sechs Monaten ihr Supportende?“, „Fristen zum Supportende der nächsten zwölf Monate nach Typ“, „Welche Fristen zum Supportende der nächsten 24 Monate haben kein Projekt?“, „Welche Datensätze muss ich für den Bericht zum Supportende vervollständigen?“, „Die Version 16 von PostgreSQL endet im Support am 31.12.2028“ oder „Lösche das Ende des erweiterten Supports der Version 14 von TEC-3“.
+Fragen Sie zum Beispiel: „Welche Anwendungen erreichen in den nächsten sechs Monaten ihr Supportende?“, „Fristen zum Supportende der nächsten zwölf Monate nach Typ“, „Welche Fristen zum Supportende der nächsten 24 Monate haben kein Projekt?“, „Ordne PRJ-12 dem Supportende von PostgreSQL 14 zu“, „Welche Datensätze muss ich für den Bericht zum Supportende vervollständigen?“, „Die Version 16 von PostgreSQL endet im Support am 31.12.2028“ oder „Lösche das Ende des erweiterten Supports der Version 14 von TEC-3“.
 
 ## Tipps
 
 - **Zuerst die fehlenden Daten klären**: Ein Server ohne seine Technologien oder eine Version ohne Datum erscheint nie in den Fristen.
-- **24 Monate vorausschauen**: Stellen Sie **Zeitraum** auf 24 Monate und **Projekt** auf **Kein Projekt**. Die Liste zeigt die Elemente, die noch ein Projekt brauchen, rechtzeitig für die Planung seines Budgets.
+- **24 Monate vorausschauen**: Stellen Sie **Zeitraum** auf 24 Monate und **Projekt** auf **Kein Projekt**. Die Liste zeigt die Elemente, die noch ein Projekt brauchen, rechtzeitig für die Planung seines Budgets. Erstellen Sie es direkt aus der Zeile.
 - **Den Katalog nutzen**: Aus dem Katalog hinzugefügte Technologien bringen ihre Supportende-Daten mit. Sie stammen von endoflife.date oder, für die von Kadratis gepflegten Produkte, von den offiziellen Seiten des Herstellers (siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog)).

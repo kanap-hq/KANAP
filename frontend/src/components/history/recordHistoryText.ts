@@ -75,7 +75,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline' | 'interface_instance' | 'interface_job';
+    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_project';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
@@ -336,6 +336,12 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   }
   // A photo of a project's costs: its budget.
   if (subject.kind === 'cost_baseline') return t('auditLogs.history.costBaseline');
+  // A project attached to a deadline of the End of support report: the version, or the date of the hardware.
+  if (subject.kind === 'end_of_support_project') {
+    if (!subject.label) return t('auditLogs.history.endOfSupport');
+    const milestone = subject.label === 'end_of_life' || subject.label === 'support_contract';
+    return t('auditLogs.history.endOfSupportNamed', { name: milestone ? t(`it:pages.endOfSupport.milestones.${subject.label}`) : subject.label });
+  }
   if (subject.kind === 'support') return t('auditLogs.history.support');
   if (subject.kind === 'vulnerability') {
     return subject.label

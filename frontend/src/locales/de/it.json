@@ -387,7 +387,7 @@
       "projectStates": {
         "none": "Kein Projekt",
         "late": "Endet zu spät",
-        "linked": "Verknüpftes Projekt"
+        "linked": "Projekt zugeordnet"
       },
       "projectCount_one": "{{count}} Projekt",
       "projectCount_other": "{{count}} Projekte",
@@ -412,11 +412,12 @@
       "detail": {
         "servers": "Server",
         "applications": "Anwendungen",
-        "projects": "Projekte",
+        "projects": "Zugeordnete Projekte",
         "projectServers_one": "{{linked}} von {{count}} Server",
         "projectServers_other": "{{linked}} von {{count}} Servern",
         "plannedEnd": "Geplantes Ende {{date}}",
-        "noPlannedEnd": "Kein geplantes Ende"
+        "noPlannedEnd": "Kein geplantes Ende",
+        "otherProjects": "Weitere verknüpfte Projekte"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -432,6 +433,18 @@
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
         "gaps": "Keine fehlenden Daten.",
         "projects": "Keine Frist entspricht diesem Filter."
+      },
+      "projectActions": {
+        "attach": "Projekt zuordnen",
+        "attachThis": "Zuordnen",
+        "attachNamed": "{{name}} dieser Frist zuordnen",
+        "detach": "Zuordnung von {{name}} aufheben",
+        "create": "Projekt „{{name}}“ erstellen",
+        "newName": "Supportende: {{name}}",
+        "search": "Projekte suchen",
+        "attachFailed": "Das Projekt konnte nicht zugeordnet werden.",
+        "detachFailed": "Die Zuordnung konnte nicht aufgehoben werden.",
+        "createdNotAttached": "Das Projekt {{name}} wurde erstellt, konnte aber nicht zugeordnet werden."
       }
     },
     "vulnerabilities": {

@@ -53,7 +53,7 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
 } as const;
 
 type FileOnlyLabel = 'extendedEnd' | 'serverNames' | 'applicationNames' | 'recordType'
-  | 'projectReferences' | 'projectNames' | 'earliestPlannedEnd' | 'projectState';
+  | 'projectReferences' | 'projectNames' | 'latestPlannedEnd' | 'projectState';
 
 export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | FileOnlyLabel, string>;
 
@@ -89,7 +89,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_upcoming: 'Ends soon',
     project_none: 'No project',
     project_late: 'Ends too late',
-    project_linked: 'Linked project',
+    project_linked: 'Project attached',
     milestone_end_of_life: 'End of life',
     milestone_support_contract: 'Support contract',
     gap_application_without_server: 'Hosted application without a server',
@@ -107,7 +107,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     recordType: 'Record type',
     projectReferences: 'Project references',
     projectNames: 'Project names',
-    earliestPlannedEnd: 'Earliest planned end',
+    latestPlannedEnd: 'Latest planned end',
     projectState: 'Project state',
   },
   fr: {
@@ -141,7 +141,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_upcoming: 'Fin proche',
     project_none: 'Aucun projet',
     project_late: 'Finit trop tard',
-    project_linked: 'Projet lié',
+    project_linked: 'Projet rattaché',
     milestone_end_of_life: 'Fin de vie',
     milestone_support_contract: 'Contrat de support',
     gap_application_without_server: 'Application hébergée sans serveur',
@@ -159,7 +159,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     recordType: 'Type de fiche',
     projectReferences: 'Références des projets',
     projectNames: 'Noms des projets',
-    earliestPlannedEnd: 'Fin prévue la plus proche',
+    latestPlannedEnd: 'Dernière fin prévue',
     projectState: 'État du projet',
   },
   de: {
@@ -193,7 +193,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_upcoming: 'Endet bald',
     project_none: 'Kein Projekt',
     project_late: 'Endet zu spät',
-    project_linked: 'Verknüpftes Projekt',
+    project_linked: 'Projekt zugeordnet',
     milestone_end_of_life: 'Lebensende',
     milestone_support_contract: 'Supportvertrag',
     gap_application_without_server: 'Gehostete Anwendung ohne Server',
@@ -211,7 +211,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     recordType: 'Datensatztyp',
     projectReferences: 'Projektreferenzen',
     projectNames: 'Projektnamen',
-    earliestPlannedEnd: 'Frühestes geplantes Ende',
+    latestPlannedEnd: 'Spätestes geplantes Ende',
     projectState: 'Projektstatus',
   },
   es: {
@@ -245,7 +245,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     state_upcoming: 'Termina pronto',
     project_none: 'Sin proyecto',
     project_late: 'Termina demasiado tarde',
-    project_linked: 'Proyecto vinculado',
+    project_linked: 'Proyecto asignado',
     milestone_end_of_life: 'Fin de vida',
     milestone_support_contract: 'Contrato de soporte',
     gap_application_without_server: 'Aplicación alojada sin servidor',
@@ -263,7 +263,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     recordType: 'Tipo de ficha',
     projectReferences: 'Referencias de proyectos',
     projectNames: 'Nombres de proyectos',
-    earliestPlannedEnd: 'Fin planificado más próximo',
+    latestPlannedEnd: 'Último fin planificado',
     projectState: 'Estado del proyecto',
   },
 };

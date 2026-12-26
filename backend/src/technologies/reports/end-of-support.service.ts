@@ -10,7 +10,7 @@ import type { ApplicationsReach } from '../technology-links.service';
 import { assetInServiceSql, inServiceSql, TechnologyReachService } from '../technology-reach.service';
 import { onPremHostingTypes } from '../hosting-type';
 import { technologyReference } from '../technology-rows';
-import { deadlineProjectsOf, projectStateOf, projectStatesOf, type DeadlineProject, type ProjectState } from './deadline-projects';
+import { deadlineProjectsOf, projectStateOf, projectStatesOf, type DeadlineProject, type OtherProject, type ProjectState } from './deadline-projects';
 import { versionInUseSql, versionSupportSql } from './version-support';
 import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './end-of-support-export-labels';
 
@@ -31,8 +31,9 @@ import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './e
  * them, a Business Contributor's own only (`ApplicationsReach`): otherwise the application columns
  * are `null`, and the application rows and gaps are left out.
  *
- * The open projects of a deadline (`deadline-projects.ts`) show only to a caller who reads every
- * project: otherwise `projects` and `project_state` are `null`, which is not "no project".
+ * The open projects attached to a deadline, and the others linked to its item or its servers
+ * (`deadline-projects.ts`), show only to a caller who reads every project: otherwise `projects`,
+ * `other_projects` and `project_state` are `null`, which is not "no project".
  */
 
 export const HORIZONS = [6, 12, 24, 36] as const;
@@ -78,8 +79,10 @@ export type DeadlineRow = {
   servers: ServerRef[];
   application_count: number | null;
   applications: ApplicationRef[] | null;
-  /** The open projects linked to the item, or to the servers of a version; null when the caller does not read every project. */
+  /** The open projects attached to this deadline; null when the caller does not read every project. */
   projects: DeadlineProject[] | null;
+  /** The other open projects, linked to the item or to the servers of a version: they do not count in `project_state`. */
+  other_projects: OtherProject[] | null;
   project_state: ProjectState | null;
 };
 
@@ -107,7 +110,7 @@ export function shownEndDate(row: Pick<DeadlineRow, 'state' | 'date' | 'standard
 }
 
 /** One deadline before its servers and applications are named. */
-type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications' | 'projects' | 'project_state'> & {
+type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications' | 'projects' | 'other_projects' | 'project_state'> & {
   serverIds: string[];
   applicationIds: string[];
   /** An operating system: the assets it reaches (installed or carried), whose applications it touches. */
@@ -223,8 +226,8 @@ export class EndOfSupportService {
     const linked = projects ? await deadlineProjectsOf(mg, tenantId, touching) : null;
     const items: DeadlineRow[] = touching
       .map((row) => {
-        const own = linked ? linked.get(row.key) ?? [] : null;
-        return { ...row, projects: own, project_state: own ? projectStateOf(row, own) : null };
+        const own = linked?.get(row.key) ?? null;
+        return { ...row, projects: own?.projects ?? null, other_projects: own?.other_projects ?? null, project_state: own ? projectStateOf(row, own.projects) : null };
       })
       .filter((row) => projectStates.length === 0 || (row.project_state !== null && projectStates.includes(row.project_state)));
     items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
@@ -461,7 +464,7 @@ export class EndOfSupportService {
           ...(projects ? [
             { header: labels.projectReferences, kind: 'text' as const },
             { header: labels.projectNames, kind: 'text' as const },
-            { header: labels.earliestPlannedEnd, kind: 'date' as const },
+            { header: labels.latestPlannedEnd, kind: 'date' as const },
             { header: labels.projectState, kind: 'text' as const },
           ] : []),
         ],
@@ -483,14 +486,14 @@ export class EndOfSupportService {
     };
   }
 
-  /** The project cells of an exported deadline: the projects come sorted by planned end, those without one last. */
+  /** The project cells of an exported deadline: the projects attached to it, and the last of their planned ends. */
   private projectCells(row: DeadlineRow, labels: EndOfSupportExportLabels): ReportCell[] {
     const projects = row.projects ?? [];
-    const earliest = projects[0]?.planned_end ?? null;
+    const latest = projects.reduce<string | null>((max, { planned_end: end }) => (end && (!max || end > max) ? end : max), null);
     return [
       projects.map((project) => project.reference).join(', '),
       projects.map((project) => project.name).join(', '),
-      earliest ? { kind: 'date', iso: earliest } : null,
+      latest ? { kind: 'date', iso: latest } : null,
       row.project_state ? labels[`project_${row.project_state}`] : null,
     ];
   }

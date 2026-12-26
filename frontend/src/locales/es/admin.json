@@ -1819,6 +1819,8 @@
       "wholeLine": "Línea completa",
       "costItemCreated": "{{title}} añadido",
       "costItemDeleted": "{{title}} eliminado",
+      "endOfSupport": "Fin de soporte",
+      "endOfSupportNamed": "Fin de soporte: {{name}}",
       "costBaseline": "Presupuesto",
       "costBaselineTotal": "Total",
       "costBaselineKinds": {
@@ -2130,6 +2132,7 @@
       "technology_contracts": "Contratos de tecnología",
       "technology_links": "Enlaces web de tecnología",
       "technology_owners": "Responsables de tecnología",
+      "end_of_support_projects": "Proyectos asignados a un fin de soporte",
       "technology_projects": "Proyectos de tecnología",
       "technology_spend_items": "Líneas presupuestarias de tecnología",
       "technology_support_contacts": "Contactos de soporte de tecnología",

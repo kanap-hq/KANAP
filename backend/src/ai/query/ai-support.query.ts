@@ -49,7 +49,7 @@ export const APPLICATIONS_UNREAD_NOTE =
  * project: the project fields are null, which is not "no project".
  */
 export const PROJECTS_UNREAD_NOTE =
-  'Project fields (project_state, projects, project_count) are null because you do not read every project: this is not "none", and a filter or a group on them tells nothing about the deadlines without a project.';
+  'Project fields (project_state, projects, project_count, other_projects) are null because you do not read every project: this is not "none", and a filter or a group on them tells nothing about the deadlines without a project.';
 
 /** The sorts the in-memory list applies, and the fields it filters on (compared with the registries). */
 export const GAP_SORTS = new Set(['gap', 'subject_type', 'subject', 'subject_name', 'related', 'version']);
@@ -60,7 +60,7 @@ export const GAP_FILTER_FIELDS = [
 export const DEADLINE_FILTER_FIELDS = [
   'subject_type', 'subject', 'subject_name', 'version', 'date', 'state', 'end_of_support_year',
   'horizon_months', 'server_count', 'servers', 'application_count', 'applications', 'milestone',
-  'standard_support_end', 'extended_support_end', 'project_state', 'projects', 'project_count',
+  'standard_support_end', 'extended_support_end', 'project_state', 'projects', 'project_count', 'other_projects',
 ] as const;
 
 const isDeadline = (row: SupportRow): row is DeadlineRow => 'type' in row && 'date' in row;
@@ -180,10 +180,10 @@ function gapFiltered(rows: AiSupportGapRow[], filters: Record<string, any> | und
     && textMatch(row.version, filters?.version));
 }
 
-/** One of the row's projects by its exact reference, or by its name. */
-function projectsMatch(row: DeadlineRow, model: any): boolean {
+/** One of these projects by its exact reference, or by its name. */
+function projectsMatch(projects: ReadonlyArray<{ reference: string; name: string }> | null, model: any): boolean {
   if (!String(model?.filter ?? '').trim()) return true;
-  return (row.projects ?? []).some((project) => subjectMatch(project.reference, project.name, model));
+  return (projects ?? []).some((project) => subjectMatch(project.reference, project.name, model));
 }
 
 function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | undefined): DeadlineRow[] {
@@ -202,7 +202,8 @@ function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | un
     && dateMatch(row.standard_support_end, filters?.standard_support_end)
     && dateMatch(row.extended_support_end, filters?.extended_support_end)
     && setMatch(row.project_state, filters?.project_state)
-    && projectsMatch(row, filters?.projects)
+    && projectsMatch(row.projects, filters?.projects)
+    && projectsMatch(row.other_projects, filters?.other_projects)
     && numberMatch(row.projects ? row.projects.length : null, filters?.project_count));
 }
 

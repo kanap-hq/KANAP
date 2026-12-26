@@ -387,7 +387,7 @@
       "projectStates": {
         "none": "Aucun projet",
         "late": "Finit trop tard",
-        "linked": "Projet lié"
+        "linked": "Projet rattaché"
       },
       "projectCount_one": "{{count}} projet",
       "projectCount_other": "{{count}} projets",
@@ -412,11 +412,12 @@
       "detail": {
         "servers": "Serveurs",
         "applications": "Applications",
-        "projects": "Projets",
+        "projects": "Projets rattachés",
         "projectServers_one": "{{linked}} sur {{count}} serveur",
         "projectServers_other": "{{linked}} sur {{count}} serveurs",
         "plannedEnd": "Fin prévue le {{date}}",
-        "noPlannedEnd": "Aucune fin prévue"
+        "noPlannedEnd": "Aucune fin prévue",
+        "otherProjects": "Autres projets liés"
       },
       "gaps": {
         "application_without_server": "Application hébergée sans serveur",
@@ -432,6 +433,18 @@
         "deadlines": "Rien n'arrive en fin de support dans cet horizon.",
         "gaps": "Aucune donnée manquante.",
         "projects": "Aucune échéance ne correspond à ce filtre."
+      },
+      "projectActions": {
+        "attach": "Rattacher un projet",
+        "attachThis": "Rattacher",
+        "attachNamed": "Rattacher {{name}} à cette échéance",
+        "detach": "Détacher {{name}}",
+        "create": "Créer le projet « {{name}} »",
+        "newName": "Fin de support : {{name}}",
+        "search": "Rechercher un projet",
+        "attachFailed": "Le projet n'a pas pu être rattaché.",
+        "detachFailed": "Le projet n'a pas pu être détaché.",
+        "createdNotAttached": "Le projet {{name}} a été créé, mais n'a pas pu être rattaché."
       }
     },
     "vulnerabilities": {

@@ -119,7 +119,7 @@ function compactDomainVocabulary(mode: AiContextProfile['promptMode']): string {
     `- Applications/assets/projects/requests/contracts/suppliers/users/companies/departments/locations/incidents are standard ${PRODUCT_NAME} families. Company/department year-backed metrics use headcount_year, it_users_year, turnover_year, and metrics_frozen; pass \`year\` on query_entities or get_entity_detail when the user names a year.`,
     '- Technology versions: every version of a technology, with its support dates and state and whether it is in use, is a row of the family `technology_versions`. A question about versions no longer used filters `in_use` false; one about versions ending in a year filters or groups `end_of_support_year`.',
     `- Technologies: \`catalog_entry\` names the ${PRODUCT_NAME} catalog entry a technology was adopted from, even after a rename. A technology whose \`catalog_entry\` is the entry the person asks for is that technology: name it by its reference and current name, and prepare no creation and no second adoption.`,
-    '- End of support report: the records to complete and the deadlines are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`.',
+    '- End of support report: the records to complete and the deadlines are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`. The `projects` of a deadline are those a person attached to it; its `other_projects` are only linked to the record: never say they deal with the deadline.',
     '- "me/my/mine" means the current user scope. "my team" means the current user team scope.',
   ];
 

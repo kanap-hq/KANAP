@@ -387,7 +387,7 @@
       "projectStates": {
         "none": "No project",
         "late": "Ends too late",
-        "linked": "Linked project"
+        "linked": "Project attached"
       },
       "projectCount_one": "{{count}} project",
       "projectCount_other": "{{count}} projects",
@@ -412,11 +412,12 @@
       "detail": {
         "servers": "Servers",
         "applications": "Applications",
-        "projects": "Projects",
+        "projects": "Projects attached",
         "projectServers_one": "{{linked}} of {{count}} server",
         "projectServers_other": "{{linked}} of {{count}} servers",
         "plannedEnd": "Planned end {{date}}",
-        "noPlannedEnd": "No planned end"
+        "noPlannedEnd": "No planned end",
+        "otherProjects": "Other linked projects"
       },
       "gaps": {
         "application_without_server": "Hosted application without a server",
@@ -432,6 +433,18 @@
         "deadlines": "Nothing reaches its end of support within this horizon.",
         "gaps": "No missing data.",
         "projects": "No deadline matches this filter."
+      },
+      "projectActions": {
+        "attach": "Attach a project",
+        "attachThis": "Attach",
+        "attachNamed": "Attach {{name}} to this deadline",
+        "detach": "Detach {{name}}",
+        "create": "Create the project \"{{name}}\"",
+        "newName": "End of support: {{name}}",
+        "search": "Search projects",
+        "attachFailed": "The project could not be attached.",
+        "detachFailed": "The project could not be detached.",
+        "createdNotAttached": "The project {{name}} was created but could not be attached."
       }
     },
     "vulnerabilities": {

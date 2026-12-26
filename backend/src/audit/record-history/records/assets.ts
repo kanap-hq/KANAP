@@ -30,6 +30,8 @@ export const assetsRecord = {
     asset_cluster_members: 'member',
     asset_contracts: 'contract',
     asset_projects: 'project',
+    // A project attached to a deadline of the End of support report, or detached.
+    end_of_support_projects: 'end_of_support_project',
     // Written by the request's replacements, with the request in `record_id`; the asset's own row of
     // each link names it (`common/relations/linked-ends.ts`).
     portfolio_request_assets: 'request',
@@ -52,6 +54,7 @@ export const assetsRecord = {
     asset_cluster_members: 'record',
     asset_contracts: 'record',
     asset_projects: 'record',
+    end_of_support_projects: 'record',
     portfolio_request_assets: 'record',
     asset_spend_items: 'record',
     asset_capex_items: 'record',

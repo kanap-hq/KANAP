@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/permission.guard';
@@ -9,6 +9,7 @@ import { reportExportBody, reportExportRequest, writeReportExport } from '../../
 import { hasLevel } from '../technologies.controller';
 import type { ApplicationsReach } from '../technology-links.service';
 import { requireManager } from '../technology-rows';
+import { DeadlineProjectLinksService } from './deadline-project-links.service';
 import { EndOfSupportService, type ReportOpts } from './end-of-support.service';
 
 /**
@@ -19,7 +20,10 @@ import { EndOfSupportService, type ReportOpts } from './end-of-support.service';
 @UseGuards(JwtAuthGuard)
 @Controller('technologies/reports/end-of-support')
 export class EndOfSupportController {
-  constructor(private readonly svc: EndOfSupportService) {}
+  constructor(
+    private readonly svc: EndOfSupportService,
+    private readonly projectLinks: DeadlineProjectLinksService,
+  ) {}
 
   private opts(ctx: TenantRequest): ReportOpts {
     return { manager: requireManager(ctx.manager), tenantId: ctx.tenantId, userId: ctx.userId || null };
@@ -51,6 +55,37 @@ export class EndOfSupportController {
   @Get()
   async deadlines(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     return this.svc.deadlines(query, this.opts(ctx), await this.applicationsReach(ctx), await this.readsProjects(ctx));
+  }
+
+  /**
+   * Attach a project to a deadline (`{ id }`), `key` being the row's. The guard opens the report; the
+   * service asks for the right that edits the item (`infrastructure:member`, `applications:member` for
+   * an application) and the read of every project.
+   */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Post(':key/projects')
+  async attachProject(@Param('key') key: string, @Body() body: { id?: string }, @Tenant() ctx: TenantRequest) {
+    return this.projectLinks.set(key, String(body?.id ?? ''), true, await this.projectOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Delete(':key/projects/:projectId')
+  async detachProject(@Param('key') key: string, @Param('projectId') projectId: string, @Tenant() ctx: TenantRequest) {
+    return this.projectLinks.set(key, projectId, false, await this.projectOpts(ctx));
+  }
+
+  /** A Business Contributor, who edits only the applications they take part in, attaches none here. */
+  private async projectOpts(ctx: TenantRequest) {
+    const reach = await this.applicationsReach(ctx);
+    return {
+      manager: requireManager(ctx.manager),
+      tenantId: ctx.tenantId,
+      userId: ctx.userId || null,
+      readsProjects: await this.readsProjects(ctx),
+      writes: { infrastructure: hasLevel(ctx, 'infrastructure', 'member'), applications: hasLevel(ctx, 'applications', 'member') && !reach?.scope },
+    };
   }
 
   /** The missing data that keeps the report from answering. */

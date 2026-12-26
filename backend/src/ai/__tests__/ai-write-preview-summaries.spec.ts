@@ -24,6 +24,7 @@ import { BulkUpdateApplicationsAiMutationOperation } from '../mutation/operation
 import { ChangeVulnerabilityStateAiMutationOperation } from '../mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from '../mutation/operations/change-interface-instances.ai-mutation-operation';
 import { ChangeInterfaceRouteAiMutationOperation } from '../mutation/operations/change-interface-route.ai-mutation-operation';
+import { UpdateEndOfSupportProjectsAiMutationOperation } from '../mutation/operations/update-end-of-support-projects.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from '../mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
 import { UpdateTechnologyVersionsAiMutationOperation } from '../mutation/operations/update-technology-versions.ai-mutation-operation';
 import { UpdateTaskAssigneeAiMutationOperation } from '../mutation/operations/update-task-assignee.ai-mutation-operation';
@@ -508,6 +509,34 @@ function testTechnologyPeopleLinksAndAlertsCards() {
     + '\n\n**Modifiés**\n- https://example.com/old → https://example.com/new (description : Release notes)'
     + '\n\n**Retirés**\n- https://example.com/gone'
     + '\n\n**Non présents**\n- https://example.com/missing',
+  );
+
+  const deadline = make(UpdateEndOfSupportProjectsAiMutationOperation);
+  const deadlinePreview = preview({
+    tool_name: 'update_end_of_support_projects',
+    target_entity_type: 'assets',
+    target_entity_id: 'asset-1',
+    mutation_input: { action: 'attach', key: 'hardware:support_contract:asset-1', project_id: 'project-1' },
+    current_values: {
+      target_ref: 'AST-1', target_title: 'AST-1 - rack-one', project: 'PRJ-12 - Slow move',
+      planned_end: '2027-05-01', late: true, version: null, date: '2027-03-01', milestone: 'support_contract',
+    },
+  });
+  assert.equal(summary(deadline, deadlinePreview, 'en'), 'Attach PRJ-12 - Slow move to the end of support deadline of AST-1 - rack-one.');
+  assert.equal(summary(deadline, deadlinePreview, 'fr'), "Rattachement du projet « PRJ-12 - Slow move » à l'échéance de fin de support de « AST-1 - rack-one ».");
+  assert.equal(summary(deadline, deadlinePreview, 'de'), 'Projekt „PRJ-12 - Slow move“ der Supportende-Frist von „AST-1 - rack-one“ zuordnen.');
+  assert.equal(summary(deadline, deadlinePreview, 'es'), 'Asignación del proyecto «PRJ-12 - Slow move» al vencimiento de fin de soporte de «AST-1 - rack-one».');
+  assert.equal(
+    deadline.presentPreview(deadlinePreview, 'fr').changes.end_of_support_projects.to,
+    '- Échéance : Contrat de support, 2027-03-01\n- Projet rattaché : PRJ-12 - Slow move (fin prévue 2027-05-01, finit trop tard)'
+    + "\n\nLe projet est aussi lié à la fiche dans ses relations, s'il ne l'est pas déjà.",
+  );
+  const detachPreview = { ...deadlinePreview, status: 'executed', mutation_input: { ...deadlinePreview.mutation_input, action: 'detach' } } as AiMutationPreview;
+  assert.equal(summary(deadline, detachPreview, 'en'), 'PRJ-12 - Slow move detached from the end of support deadline of AST-1 - rack-one.');
+  assert.equal(
+    deadline.presentPreview(detachPreview, 'en').changes.end_of_support_projects.to,
+    '- Deadline: Support contract, 2027-03-01\n- Project detached: PRJ-12 - Slow move (planned end 2027-05-01)'
+    + '\n\nThe link between the project and the record stays in its relations.',
   );
 
   const alerts = make(SetTechnologyVulnerabilityAlertsAiMutationOperation);

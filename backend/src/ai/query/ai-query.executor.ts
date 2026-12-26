@@ -1990,9 +1990,14 @@ export class AiQueryExecutor {
     return rest > 0 ? `${shown.join(', ')}, and ${rest} other ${noun}${rest === 1 ? '' : 's'}` : shown.join(', ');
   }
 
+  /** `PRJ-12 Slow move`, as `namesText`. */
+  private projectsText(projects: ReadonlyArray<{ reference: string; name: string }> | null | undefined): string | null {
+    return this.namesText(projects?.map((project) => ({ name: `${project.reference} ${project.name}` })), 'project');
+  }
+
   /**
    * A deadline of the End of support report: its subject and type, the version, the date and the
-   * state, the recorded ends, and the servers, applications and open projects by name (the service
+   * state, the recorded ends, and the servers, applications, attached and other open projects by name (the service
    * keeps the caller's application scope, and gives projects only to who reads them all). No identifier: the subject is read through its own family.
    */
   private mapSupportDeadline(row: DeadlineRow): AiEntitySummaryDto {
@@ -2019,7 +2024,8 @@ export class AiQueryExecutor {
         applications: this.namesText(row.applications, 'application'),
         project_state: scalar(row.project_state),
         project_count: row.projects ? row.projects.length : null,
-        projects: this.namesText(row.projects?.map((project) => ({ name: `${project.reference} ${project.name}` })), 'project'),
+        projects: this.projectsText(row.projects),
+        other_projects: this.projectsText(row.other_projects),
       },
     });
   }
