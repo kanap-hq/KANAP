@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { z } from 'zod';
 import { linkProvenance } from '../../../common/link-provenance';
 import { textOrNull } from '../../../common/text-or-null';
-import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../../technologies/installed-version';
+import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion } from '../../../technologies/installed-version';
 import { TechnologyLinksService } from '../../../technologies/technology-links.service';
 import type { LinkWriteOptions } from '../../../technologies/technology-links.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
@@ -11,6 +11,7 @@ import {
   previewSummaryText,
   quoted,
   technologyLinkCardText,
+  otherVersionNumberText,
   technologyNumberCardText,
   technologyKeptVersionCardText,
   technologyVersionCardText,
@@ -152,7 +153,14 @@ function asVersion(value: unknown): AiTechnologyVersion | null {
     created: raw.created === true,
     standard_support_end: textOrNull(raw.standard_support_end),
     extended_support_end: textOrNull(raw.extended_support_end),
+    cpe_version: textOrNull(raw.cpe_version),
+    build_prefixes: Array.isArray(raw.build_prefixes) ? raw.build_prefixes.map(String) : [],
   };
+}
+
+/** Whether a link would hold a number of another version: the card says it, the person decides. */
+function isOther(version: AiTechnologyVersion | null, installed: string | null | undefined): boolean {
+  return !!version && !!installed && ofAnotherVersion(installed, { label: version.label, cpe_version: version.cpe_version ?? null, build_prefixes: version.build_prefixes ?? null });
 }
 
 function asApplication(value: unknown): AiApplicationTarget | null {
@@ -440,9 +448,9 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     }
 
     const versionText = (version: AiTechnologyVersion | null, installed?: string | null) =>
-      technologyNumberCardText(language, technologyVersionCardText(language, technologyName, version), installed);
+      technologyNumberCardText(language, technologyVersionCardText(language, technologyName, version), installed, isOther(version, installed));
     const numberText = (label: string, entry: Renumbered<unknown>) =>
-      `${label}: ${[technologyName, entry.version?.label].filter(Boolean).join(' ')}, ${entry.before ?? '-'} → ${entry.after ?? '-'}`;
+      `${label}: ${[technologyName, entry.version?.label].filter(Boolean).join(' ')}, ${entry.before ?? '-'} → ${entry.after ?? '-'}${isOther(entry.version, entry.after) ? otherVersionNumberText(language) : ''}`;
     const applications = {
       number: changes.applications.number.map((entry) => numberText(entry.application.label, entry)),
       add: changes.applications.add.map((entry) => `${entry.application.label}: ${versionText(entry.version, entry.installed_version)}`),

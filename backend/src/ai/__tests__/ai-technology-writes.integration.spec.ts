@@ -622,6 +622,16 @@ async function testExactNumber(harness: Harness) {
     );
     assert.deepEqual(audit, { before: '1.26.3', after: '1.26.4', source: 'ai_chat' });
 
+    // A number of another version: the card says it, on a new link as on one already there.
+    const other = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: '1.27.1' }] },
+    });
+    assert.equal(other.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.4 → 1.27.1 (does not look like one of this version)');
+    const fresh = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', applications: { add: [{ application: 'CheeseTrack', version: '1.26', installed_version: '1.27.1' }] },
+    });
+    assert.match(fresh.changes.technology_applications.to, /, exact version 1\.27\.1 \(does not look like one of this version\)$/);
+
     // The same number again writes nothing, and saying no number is not asking to clear it.
     for (const entry of [{ installed_version: '1.26.4' }, {}]) {
       await expectRejects(() => executeToolPreview(harness, ctx, 'update_technology_links', {

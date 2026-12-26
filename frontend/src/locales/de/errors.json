@@ -232,6 +232,7 @@
   "CSV_TECHNOLOGY_VERSION_CREATED": "Die Version „{{value}}“ wird angelegt.",
   "CSV_VERSION_TOO_LONG": "Die Version ist länger als {{max}} Zeichen.",
   "CSV_EXACT_VERSION_WITHOUT_SYSTEM": "Für die genaue Version braucht dieser Server ein Betriebssystem.",
+  "CSV_EXACT_VERSION_OF_ANOTHER": "„{{value}}“ scheint keine Nummer der Version {{version}} zu sein. Sie wird unverändert gespeichert.",
   "CSV_NOTES_TOO_LONG": "Die Notizen sind länger als {{max}} Zeichen.",
   "CSV_VALUE_TOO_LONG": "Dieser Wert ist länger als {{max}} Zeichen.",
   "CSV_VALUE_INVISIBLE_CHARACTERS": "Dieser Wert enthält Steuerzeichen oder unsichtbare Zeichen.",

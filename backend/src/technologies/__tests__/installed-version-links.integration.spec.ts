@@ -9,6 +9,7 @@ import { operatingSystemNumbersOf } from '../installed-version';
 import { OperatingSystemService } from '../operating-system.service';
 import { TechnologyLinksCsvService, type TechnologyLinksCsvContext } from '../technology-links-csv.service';
 import { TechnologyLinksService } from '../technology-links.service';
+import { TechnologiesService } from '../technologies.service';
 import { TechnologyReachService } from '../technology-reach.service';
 import { application, asset, assign, installed, member, technology, version, type AuditEntry } from './technologies.fixtures';
 
@@ -122,9 +123,78 @@ async function testApplicationLinks() {
     const [merged] = mergeTechnologies(items);
     assert.deepEqual([merged.versions, merged.installed_versions, merged.declarations.map((row) => row.installed_version)], [['13.2', '14'], ['13.2.9'], [null]]);
 
+    // Declared again on the same version, with another number: the declaration takes it. Without one, it keeps its own.
+    audit.length = 0;
+    const billing = await application(runner, tenantId, 'Billing');
+    const again = await links.addApplications(pg, [erp, billing], opts, {}, { technology_version_id: v14, installed_version: '14.2' });
+    assert.deepEqual([again.added, again.updated], [1, 1]);
+    assert.deepEqual(await linkRow(runner, 'application_technologies', 'l.tenant_id = $1 AND l.application_id = $2', [tenantId, erp]), ['14', '14.2', 'manual']);
+    const change = audit.find((entry) => (entry.after as any).application_id === erp)!;
+    assert.deepEqual([(change.before as any).installed_version, (change.after as any).installed_version, audit.length], ['14.1', '14.2', 2]);
+    assert.deepEqual(await links.addApplications(pg, [erp, billing], opts, {}, { technology_version_id: v14 }), { ok: true, added: 0, updated: 0 });
+    assert.deepEqual(await links.addApplications(pg, [erp], opts, {}, { technology_version_id: v14, installed_version: '14.2' }), { ok: true, added: 0, updated: 0 });
+    assert.equal(audit.length, 2);
+
     // A removed declaration comes back with its number, for an undo.
     const removed = await links.removeApplicationDeclaration(pg, erp, { all: true }, opts, {});
-    assert.deepEqual(removed.removed.map((row) => row.installed_version), ['14.1']);
+    assert.deepEqual(removed.removed.map((row) => row.installed_version), ['14.2']);
+  });
+}
+
+/** A number typed on "version unknown" stays when the branch is named, unless it is one of another. */
+async function testNumberBeforeVersion() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'number-first');
+    const windows = await technology(runner, tenantId, 1, 'Windows Server', 'operating_system');
+    const v2019 = await version(runner, tenantId, windows, '2019');
+    const v2022 = await version(runner, tenantId, windows, '2022');
+    await runner.query(`UPDATE technology_versions SET build_prefixes = ARRAY[CASE label WHEN '2019' THEN '10.0.17763' ELSE '10.0.20348' END] WHERE technology_id = $1`, [windows]);
+    const sharepoint = await technology(runner, tenantId, 2, 'SharePoint', 'collaboration');
+    const sp2016 = await version(runner, tenantId, sharepoint, '2016');
+    const srv = await asset(runner, tenantId, 'srv number-first');
+    const { links, os } = wiring();
+    const opts = optsOf(runner, tenantId);
+    const mg = runner.manager;
+    const stored = (tech: string) => linkRow(runner, 'asset_technologies', 'l.tenant_id = $1 AND l.technology_id = $2', [tenantId, tech]);
+    const system = (body: object) => os.setFromBody(mg, tenantId, srv, { technology_id: windows, ...body }, 'manual', null);
+
+    await system({ installed_version: '10.0.17763.5329' });
+    assert.equal(await os.keepsInstalledVersion(mg, tenantId, srv, 'Windows Server 2019'), true);
+    assert.equal(await os.keepsInstalledVersion(mg, tenantId, srv, 'Windows Server 2022'), false);
+    await system({ technology_version_id: v2019 });
+    assert.deepEqual(await stored(windows), ['2019', '10.0.17763.5329', 'manual']);
+    await system({ technology_version_id: null, installed_version: '10.0.17763.5329' });
+    await system({ technology_version_id: v2022 });
+    assert.deepEqual(await stored(windows), ['2022', null, 'manual']);
+
+    // A number whose branch nothing names (16.0 is SharePoint 2016): the person's word stays.
+    const { link_id } = await links.addAssetLink(sharepoint, srv, { installed_version: '16.0.5456.1000' }, opts);
+    await links.updateAssetLink(sharepoint, String(link_id), { technology_version_id: sp2016 }, opts);
+    assert.deepEqual(await stored(sharepoint), ['2016', '16.0.5456.1000', 'manual']);
+  });
+}
+
+/** A version deleted: its links become "version unknown", and the one merged into such a link leaves it its number. */
+async function testVersionDeleted() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, pg, v132, v14, srv, opts } = await seedPostgres(runner, 'number-delete');
+    const { links } = wiring();
+    const technologies = new TechnologiesService({ log: async () => undefined } as any, {} as any, {} as any, {} as any);
+    const numbered = await asset(runner, tenantId, 'srv numbered');
+    const alone = await asset(runner, tenantId, 'srv alone');
+    const crm = await application(runner, tenantId, 'CRM');
+    for (const [id, versionId, number] of [[srv, null, null], [srv, v132, '13.2.9'], [numbered, null, '13.1.4'], [numbered, v132, '13.2.9'], [alone, v132, '13.2.8']]) {
+      await links.addAssetLink(pg, id!, { technology_version_id: versionId, installed_version: number }, opts);
+    }
+    await links.declareApplicationTechnology(crm, pg, { technology_version_id: null }, opts);
+    await links.declareApplicationTechnology(crm, pg, { technology_version_id: v132, installed_version: '13.2.7' }, opts);
+    assert.equal((await technologies.deleteVersion(pg, v132, opts as any)).merged_links, 3);
+    const server = (id: string) => linkRow(runner, 'asset_technologies', 'l.tenant_id = $1 AND l.asset_id = $2', [tenantId, id]);
+    assert.deepEqual(await server(srv), [null, '13.2.9', 'manual']);
+    assert.deepEqual(await server(numbered), [null, '13.1.4', 'manual'], 'the number of the remaining link stays');
+    assert.deepEqual(await server(alone), [null, '13.2.8', 'manual']);
+    assert.deepEqual(await linkRow(runner, 'application_technologies', 'l.tenant_id = $1 AND l.application_id = $2', [tenantId, crm]), [null, '13.2.7', 'manual']);
+    assert.ok(v14);
   });
 }
 
@@ -237,6 +307,12 @@ async function testLinkFiles() {
     assert.equal((audit.at(-1)!.after as any).installed_version, '13.2.10');
     assert.equal((await run('')).unchanged, 1);
     assert.deepEqual(await stored(), ['13.2', '13.2.10', 'manual'], 'a blank cell keeps the number');
+    // A number of another version is said at the check and at the load, and written.
+    const said = (result: typeof check) => result.warnings.map((warning) => [warning.column, warning.code, warning.params]);
+    const other = [['installed_version', 'CSV_EXACT_VERSION_OF_ANOTHER', { value: '17.2', version: '13.2' }]];
+    assert.deepEqual([said(check), said(await run('17.2', true)), said(await run('17.2'))], [[], other, other]);
+    assert.deepEqual(await stored(), ['13.2', '17.2', 'manual']);
+    assert.deepEqual(said(await run('17.2')), [], 'the number it holds is not said again');
     const cleared = await run('-');
     assert.deepEqual([cleared.updated, cleared.cleared], [1, 1]);
     assert.deepEqual(await stored(), ['13.2', null, 'manual']);
@@ -274,6 +350,8 @@ async function testIsolation() {
 runSpecs('installed-version-links.integration', [
   ['a server link takes, keeps and clears its number', testServerLink],
   ['applications, their servers and the bulk declaration', testApplicationLinks],
+  ['a number typed before the version', testNumberBeforeVersion],
+  ['a deleted version leaves its numbers', testVersionDeleted],
   ['every server read gives the number', testServerReads],
   ['the operating system', testOperatingSystem],
   ['the two link files, there and back', testLinkFiles],

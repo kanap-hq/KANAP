@@ -2839,7 +2839,8 @@
         "unknown": "Version unbekannt",
         "create": "Version „{{label}}“ hinzufügen",
         "exact": "Genaue Version",
-        "exactPlaceholder": "z. B. 13.2.9"
+        "exactPlaceholder": "z. B. 13.2.9",
+        "exactOther": "Diese Nummer scheint nicht zur Version {{version}} zu gehören."
       },
       "messages": {
         "saveFailed": "Die Technologie konnte nicht gespeichert werden.",
