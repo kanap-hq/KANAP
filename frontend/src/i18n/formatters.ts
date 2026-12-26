@@ -161,6 +161,12 @@ export function decimalMark(locale: string): '.' | ',' {
   return numberSeparators(locale).decimal === ',' ? ',' : '.';
 }
 
+/** The mark that groups thousands in a language when it is a point or a comma; null when it is a space (French). */
+export function groupMark(locale: string): '.' | ',' | null {
+  const { thousand: group } = numberSeparators(locale);
+  return group === '.' || group === ',' ? group : null;
+}
+
 /**
  * The period that closes a sentence on a name. A name that already ends with one keeps it
  * ("Fromage & Co Inc."), and any other name takes the sentence's period ("Fromage & Co SA.").

@@ -1,8 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { PortfolioProject } from '../portfolio-project.entity';
 import { PortfolioProjectAttachment } from '../portfolio-project-attachment.entity';
 import { AuditService } from '../../audit/audit.service';
@@ -10,6 +8,7 @@ import { StorageService } from '../../common/storage/storage.service';
 import { PortfolioProjectsBaseService, ServiceOpts } from './portfolio-projects-base.service';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { fixMulterFilename } from '../../common/upload';
+import { newStoredFile } from '../../common/storage/storage-key';
 import { extractInlineImageUrls } from '../../common/content-image-urls';
 import { RemoteInlineImageImportService } from '../../common/remote-inline-image-import.service';
 import { resolveInlineTenantSlug } from '../../common/resolve-inline-tenant-slug';
@@ -58,14 +57,7 @@ export class PortfolioAttachmentsService extends PortfolioProjectsBaseService {
       size: file.size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      project.tenant_id,
-      'portfolio-projects',
-      projectId,
-      stored
-    );
+    const { storedName, key } = newStoredFile([project.tenant_id, 'portfolio-projects', project.id], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -80,7 +72,7 @@ export class PortfolioAttachmentsService extends PortfolioProjectsBaseService {
       tenant_id: project.tenant_id,
       project_id: projectId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,
@@ -180,15 +172,7 @@ export class PortfolioAttachmentsService extends PortfolioProjectsBaseService {
       size: file.size,
     }, { scope: 'inline-image' });
     const originalName = decodedName || `image${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      project.tenant_id,
-      'portfolio-projects',
-      projectId,
-      'inline',
-      stored
-    );
+    const { storedName, key } = newStoredFile([project.tenant_id, 'portfolio-projects', project.id, 'inline'], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -203,7 +187,7 @@ export class PortfolioAttachmentsService extends PortfolioProjectsBaseService {
       tenant_id: project.tenant_id,
       project_id: projectId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,

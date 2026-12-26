@@ -49,6 +49,19 @@ export default function ContractRenewalDecision({
 
   const { data } = useContractRenewal(contractId);
 
+  // Escape is the form's Cancel while a termination is prepared: the record stays open. A date field
+  // with typing to drop, a menu or a dialog over the page takes the key first.
+  React.useEffect(() => {
+    if (!confirmTerminate) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
+      event.preventDefault();
+      if (!busy) setConfirmTerminate(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [busy, confirmTerminate]);
+
   const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale);
 
   const act = async (action: RenewalAction) => {

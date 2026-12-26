@@ -1,3 +1,4 @@
+import { refuseWrongDateOrder, TASK_DATES } from '../common/date-order';
 import {
   ArrayStrategy,
   CsvEntityConfig,
@@ -1119,6 +1120,7 @@ export const taskCsvConfig: CsvEntityConfig = {
     await anchorPhases(rows, context);
     await followTaskObjects(rows, context);
     await importPeople(rows, context);
+    refuseWrongDateOrder(TASK_DATES, rows, context.params.operation);
     const matched = rows
       .filter((row) => row.errors.length === 0 && row.existingEntity)
       .map((row) => ({ row, projectId: importedProjectId(row) }))

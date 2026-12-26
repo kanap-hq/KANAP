@@ -39,6 +39,7 @@ const failedHref = localePath(locale, '/trial/failed');
   progressCreating: c.progressCreating,
   progressRedirecting: c.progressRedirecting,
   successPrefix: c.successPrefix,
+  inProgress: c.inProgress,
   expiredHref,
   failedHref,
 }}>
@@ -86,6 +87,15 @@ const failedHref = localePath(locale, '/trial/failed');
       if (res.status === 410 || res.status === 404) {
         window.location.assign(expiredHref);
         return;
+      }
+      if (res.status === 409) {
+        // Another click already creates the workspace. Any other 409 is a failure.
+        const refusal = await res.json();
+        if (refusal.code === 'ACTIVATION_IN_PROGRESS') {
+          if (spinnerEl) spinnerEl.hidden = true;
+          setStatus(inProgress);
+          return;
+        }
       }
       if (!res.ok) throw new Error('bad status ' + res.status);
       setStatus(progressCreating);

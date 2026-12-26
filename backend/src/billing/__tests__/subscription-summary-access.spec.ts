@@ -71,7 +71,7 @@ async function testSubscriptionRouteStaysOffOnPremise() {
   (Features as any).STRIPE_BILLING = false;
   try {
     let summaryRead = false;
-    const controller = new BillingController({ getSubscriptionSummary: async () => { summaryRead = true; return FULL_SUMMARY; } } as any);
+    const controller = new BillingController({ getSubscriptionSummary: async () => { summaryRead = true; return FULL_SUMMARY; } } as any, {} as any);
     await assert.rejects(() => controller.subscription({}));
     assert.equal(summaryRead, false);
   } finally {

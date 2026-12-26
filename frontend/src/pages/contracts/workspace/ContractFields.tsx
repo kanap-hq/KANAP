@@ -102,7 +102,8 @@ export function RenewalField({ value, onChange, disabled, ariaLabel }: { value: 
 /**
  * A number of months or an amount. Each valid value reaches `onValue` as it is typed (the page
  * recomputes the terms, the autosave waits for a pause); `onCommit` runs on blur. An invalid text
- * is flagged and never sent. Entering the field selects its content, so the first keystroke
+ * is flagged and never sent, and what its first characters gave (the 12 of "12k") is taken back: the
+ * value the field had returns, with the text refused named until the next input. Entering the field selects its content, so the first keystroke
  * replaces it: the amount is right-aligned, and a click otherwise lands before the digits.
  */
 export function NumberField({
@@ -122,13 +123,15 @@ export function NumberField({
   ariaLabel: string;
   placeholder?: string;
 }) {
-  const { t } = useTranslation(['ops']);
+  const { t } = useTranslation(['ops', 'common']);
   const locale = useLocale();
   const shown = value == null ? '' : kind === 'amount' ? formatAmount(value, locale) : String(value);
-  const parse = kind === 'amount' ? parseAmount : parseMonths;
+  const parse = (text: string) => (kind === 'amount' ? parseAmount(text, locale) : parseMonths(text));
   // Leaving the field shows the number as the page writes it ("12000" typed reads "12,000").
   const { draft, setDraft, onFocus, onBlur } = useFieldDraft(shown, (text) => String(parse(text) ?? text));
   const invalid = draft.trim() !== '' && parse(draft) === null;
+  const heldRef = React.useRef(value);
+  const [refused, setRefused] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const mouseDownRef = React.useRef(false);
   const selectOnMouseUpRef = React.useRef(false);
@@ -136,6 +139,7 @@ export function NumberField({
   const [focused, setFocused] = React.useState(false);
 
   const handleFocus = () => {
+    heldRef.current = value;
     onFocus();
     setFocused(true);
     justFocusedRef.current = true;
@@ -151,6 +155,7 @@ export function NumberField({
     mouseDownRef.current = false;
     onBlur();
     onCommit?.();
+    if (invalid) setRefused(draft.trim());
     if (invalid || draft.trim() === '') setDraft(shown);
   };
 
@@ -176,13 +181,17 @@ export function NumberField({
       onFocus={handleFocus}
       onChange={(event) => {
         setDraft(event.target.value);
-        const next = parse(event.target.value);
+        setRefused(null);
+        const text = event.target.value;
+        const next = parse(text) ?? (text.trim() === '' ? null : heldRef.current);
         if (next !== null && next !== value) onValue(next);
       }}
       onBlur={handleBlur}
       onKeyDown={(event) => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
-      error={invalid}
-      helperText={invalid ? t(kind === 'amount' ? 'contracts.messages.invalidAmount' : 'contracts.messages.invalidMonths') : undefined}
+      error={invalid || refused !== null}
+      helperText={refused !== null
+        ? t('common:messages.notANumber', { text: refused })
+        : invalid ? t(kind === 'amount' ? 'contracts.messages.invalidAmount' : 'contracts.messages.invalidMonths') : undefined}
       placeholder={placeholder}
       fullWidth
       disabled={disabled}

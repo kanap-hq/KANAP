@@ -253,17 +253,31 @@ export class AiApiKeysService {
     return this.getRepo(opts?.manager).findOne({ where: { id } });
   }
 
-  /** Revokes a key or a connection. One already revoked stays as it is: date and reason unchanged. */
+  /**
+   * Revokes a key or a connection. One already revoked stays as it is, date, person and reason
+   * unchanged, a revocation committed since the read below included. Only the columns of the
+   * revocation are written: the date of last use stays the stored one.
+   */
   async revokeKey(id: string, opts?: RevokeAiApiKeyOptions) {
     const repo = this.getRepo(opts?.manager);
     const record = await repo.findOne({ where: { id } });
     if (!record) return null;
     if (record.revoked_at) return this.toView(record);
     const before = this.toView(record);
-    record.revoked_at = new Date();
-    record.revoked_by_user_id = opts?.userId ?? record.revoked_by_user_id ?? null;
-    record.revocation_reason = opts?.revocationReason ?? record.revocation_reason ?? null;
-    const saved = await repo.save(record);
+    const [{ count }] = await (opts?.manager ?? this.repo.manager).query(
+      `WITH changed AS (
+         UPDATE ai_api_keys
+            SET revoked_at = $3,
+                revoked_by_user_id = COALESCE($4, revoked_by_user_id),
+                revocation_reason = COALESCE($5, revocation_reason)
+          WHERE tenant_id = $1 AND id = $2 AND revoked_at IS NULL
+         RETURNING 1
+       ) SELECT count(*)::int AS count FROM changed`,
+      [record.tenant_id, record.id, new Date(), opts?.userId ?? null, opts?.revocationReason ?? null],
+    );
+    const saved = await repo.findOne({ where: { id } });
+    if (!saved) return null;
+    if (Number(count) !== 1) return this.toView(saved);
     await this.logAudit(
       {
         table: 'ai_api_keys',
@@ -276,6 +290,25 @@ export class AiApiKeysService {
       { manager: opts?.manager, tenantId: saved.tenant_id },
     );
     return this.toView(saved);
+  }
+
+  /**
+   * Writes the date a key or a connection was last used, and that column alone: the row read before
+   * is never written back, so a revocation committed since stays. False when the credential is
+   * revoked: the caller refuses it.
+   */
+  async recordUse(record: AiApiKey, usedAt: Date, opts?: { manager?: EntityManager }): Promise<boolean> {
+    const [{ count }] = await (opts?.manager ?? this.repo.manager).query(
+      `WITH changed AS (
+         UPDATE ai_api_keys SET last_used_at = $3
+          WHERE tenant_id = $1 AND id = $2 AND revoked_at IS NULL
+         RETURNING 1
+       ) SELECT count(*)::int AS count FROM changed`,
+      [record.tenant_id, record.id, usedAt],
+    );
+    if (Number(count) !== 1) return false;
+    record.last_used_at = usedAt;
+    return true;
   }
 
   /**
@@ -310,7 +343,6 @@ export class AiApiKeysService {
       throw new UnauthorizedException('Invalid MCP API key.');
     }
 
-    const repo = this.getRepo(opts?.manager);
     const records = await this.findWithHash(keyPrefix, opts);
     const record = records.find(
       (candidate) => !!candidate.key_hash && this.hashService.matches(presentedKey, candidate.key_hash),
@@ -337,14 +369,13 @@ export class AiApiKeysService {
     }
     // Revoked, expired and owner-not-allowed refusals throw here. The guard writes the audit
     // row afterwards, in its own transaction: a write on this manager would roll back with it.
-    if (record.revoked_at) {
-      throw new McpKeyRefusedException('MCP API key has been revoked.', {
-        tenantId: record.tenant_id,
-        keyId: record.id,
-        userId: record.user_id,
-        reason: 'key_revoked',
-      });
-    }
+    const revoked = () => new McpKeyRefusedException('MCP API key has been revoked.', {
+      tenantId: record.tenant_id,
+      keyId: record.id,
+      userId: record.user_id,
+      reason: 'key_revoked',
+    });
+    if (record.revoked_at) throw revoked();
     if (record.expires_at && record.expires_at.getTime() <= Date.now()) {
       throw new McpKeyRefusedException('MCP API key has expired.', {
         tenantId: record.tenant_id,
@@ -365,8 +396,8 @@ export class AiApiKeysService {
     }
 
     const before = this.toView(record);
-    record.last_used_at = new Date();
-    await repo.save(record);
+    // Revoked since it was read: refused.
+    if (!(await this.recordUse(record, new Date(), { manager: opts?.manager }))) throw revoked();
     await this.logAudit(
       {
         table: 'ai_api_keys',

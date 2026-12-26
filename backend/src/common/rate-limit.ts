@@ -63,10 +63,20 @@ export const RATE_LIMITS = {
    */
   mcpOAuthAuthorize: { limit: 30, ttl: 60_000 },
   mcpOAuthToken: { limit: 60, ttl: 60_000 },
+  /**
+   * Sign-out (`POST /auth/logout`), per client address: several hundred people of one organisation
+   * may leave within the same minute behind one outbound address. This limit only contains the load.
+   */
+  authLogout: { limit: 600, ttl: 60_000 },
   authProvisioningExchange: { limit: 5, ttl: 10 * 60_000 },
   authPasswordResetRequest: { limit: 3, ttl: 15 * 60_000 },
   authPasswordResetComplete: { limit: 5, ttl: 10 * 60_000 },
   publicStartTrial: { limit: 5, ttl: 10 * 60_000 },
+  /**
+   * Trial activation (`POST /public/activate-trial`), per client address: one call per workspace,
+   * plus the few tries of a person whose activation failed.
+   */
+  publicActivateTrial: { limit: 10, ttl: 10 * 60_000 },
   publicContact: { limit: 5, ttl: 10 * 60_000 },
   publicRequestSupportInvoice: { limit: 3, ttl: 10 * 60_000 },
   /**
@@ -89,6 +99,12 @@ export const RATE_LIMITS = {
    * hundred people of one organisation opening the app behind one outbound address in the same minute.
    */
   publicBrandingLogo: { limit: 600, ttl: 60_000 },
+  /**
+   * The workspace's name and sign-in options (`GET /public/tenant-info`), per client address: read
+   * once per page load, before the sign-in. After a deployment every open tab of an organisation
+   * may load again within the same minute behind one outbound address.
+   */
+  publicTenantInfo: { limit: 3000, ttl: 60_000 },
   /**
    * Test of the installation's e-mail settings (`POST admin/installation/email/test`), per user:
    * each test is one message to the person who asks.

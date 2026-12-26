@@ -81,6 +81,7 @@ const content: TrialContent = {
     progressRedirecting: 'Redirecting you to set your password…',
     successPrefix: 'Workspace ready!',
     redirectNote: 'If the redirection doesn\'t start automatically, click the button below.',
+    inProgress: 'Your workspace is already being created. If this page is open in another tab, go back to it: you set your password there. Otherwise, wait a minute, open the address you chose in the form and use “Forgot password”. If the address doesn\'t work, open the activation link again.',
   },
 
   expired: {

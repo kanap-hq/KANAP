@@ -21,7 +21,11 @@ vi.mock('../../components/fields/DepartmentSelect', () => ({
   ),
 }));
 vi.mock('../../components/fields/MultiRoleSelect', () => ({ default: () => null }));
-vi.mock('../../components/fields/StatusSwitch', () => ({ default: () => null }));
+vi.mock('../../components/fields/StatusSwitch', () => ({
+  default: ({ value, offLabel, onChange }: { value: boolean; offLabel: string; onChange: (value: boolean) => void }) => (
+    <button type="button" data-testid="status" onClick={() => onChange(!value)}>{value ? 'on' : offLabel}</button>
+  ),
+}));
 
 const theme = createAppTheme('light');
 const COMPANY_A = '11111111-1111-4111-8111-111111111111';
@@ -62,5 +66,28 @@ describe('UserForm', () => {
     fireEvent.click(screen.getByTestId('company'));
     await act(async () => { await ref.current!.submit('save'); });
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ company_id: COMPANY_B, department_id: FINANCE_A });
+  });
+
+  it.each(['contact', 'invited'])('names the status of a person who is %s until the switch is used', (status) => {
+    render(
+      <ThemeProvider theme={theme}><UserForm
+        onSubmit={vi.fn()}
+        defaultValues={{ email: 'ada@example.com', status, role_ids: [] }}
+      /></ThemeProvider>,
+    );
+    const statusSwitch = screen.getByTestId('status');
+    expect(statusSwitch).toHaveTextContent(`users.status.${status}`);
+    fireEvent.click(statusSwitch);
+    expect(statusSwitch).toHaveTextContent('on');
+  });
+
+  it('shows a disabled person as disabled', () => {
+    render(
+      <ThemeProvider theme={theme}><UserForm
+        onSubmit={vi.fn()}
+        defaultValues={{ email: 'ada@example.com', status: 'disabled', role_ids: [] }}
+      /></ThemeProvider>,
+    );
+    expect(screen.getByTestId('status')).toHaveTextContent('common:statuses.disabled');
   });
 });

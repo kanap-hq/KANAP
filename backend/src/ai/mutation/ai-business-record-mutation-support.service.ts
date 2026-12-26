@@ -24,6 +24,7 @@ import { ClassificationCatalog, resolveClassificationOption } from '../../it-ops
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { PortfolioProjectsService } from '../../portfolio/services';
 import { PROJECT_SCHEDULING_MODES } from '../../portfolio/portfolio-project.entity';
+import { assertDateOrder, INCIDENT_DATES, PLANNED_DATES } from '../../common/date-order';
 import { assertProjectScheduleDates, PROJECT_DAY_FIELDS, projectDayOf, type ProjectDayField } from '../../portfolio/project-schedule-rules';
 import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
@@ -1243,6 +1244,8 @@ export class AiBusinessRecordMutationSupportService {
       const resulting = (field: string) => (field in fields ? fields[field] : existing?.[field] ?? null);
       assertProjectScheduleDates({ deadline: resulting('deadline'), not_before: resulting('not_before') });
     }
+    const dateOrder = entityType === 'projects' ? PLANNED_DATES : entityType === 'incidents' ? INCIDENT_DATES : null;
+    if (dateOrder) assertDateOrder(dateOrder, { ...existing, ...fields }, existing);
     if (mode === 'create') {
       for (const [name, field] of Object.entries(config.fields)) {
         if (!field.requiredOnCreate) continue;

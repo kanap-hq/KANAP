@@ -67,9 +67,9 @@ function LoginProbe() {
   return <span data-testid="login">{`${location.pathname}${location.search}`}</span>;
 }
 
-function renderPage() {
+function renderPage(search = query) {
   return render(
-    <MemoryRouter initialEntries={[`/oauth/authorize${query}`]}>
+    <MemoryRouter initialEntries={[`/oauth/authorize${search}`]}>
       <Routes>
         <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
         <Route path="/login" element={<LoginProbe />} />
@@ -131,6 +131,20 @@ describe('OAuthAuthorizePage', () => {
       resource: 'http://fromage.lvh.me/api/ai/mcp',
       approve: true,
       remember: true,
+    });
+  });
+
+  it('posts every value of a parameter given twice, as in the request it read', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: describedRequest() } as any);
+    vi.mocked(api.post).mockResolvedValue({ data: { redirect_to: 'https://claude.ai/cb?code=c1' } } as any);
+    const search = `${query}&client_id=https%3A%2F%2Fclient.example.com%2Fmeta`;
+    renderPage(search);
+    fireEvent.click(await screen.findByRole('button', { name: 'auth:oauthConsent.allow' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    expect(api.get).toHaveBeenCalledWith(`/oauth/authorize/request${search}`);
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
+      client_id: ['https://claude.ai/oauth/meta', 'https://client.example.com/meta'],
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
     });
   });
 

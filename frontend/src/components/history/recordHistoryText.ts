@@ -234,6 +234,10 @@ export function historyValueText(value: unknown, field: string, context: History
   if (isHiddenReference(value)) return value.deleted ? deletedRecord(value.kind, context.t) : unnamedRecord(value.kind, context.t);
   if (isReference(value)) return referenceText(value, context.t, context.table);
   if (typeof value === 'string' && UUID_PATTERN.test(value.trim())) return unnamedRecord('record', context.t);
+  // A time entry counts hours: the number alone would not say so.
+  if (field === 'hours' && value !== null && value !== '' && Number.isFinite(Number(value))) {
+    return context.t('auditLogs.history.hours', { hours: decimalText(value, context.locale) });
+  }
   // A list of records reads by their names; a flow by the application it leaves from, as its line has arrows of its own.
   if (Array.isArray(value) && value.length && value.every((item) => isReference(item) || isHiddenReference(item))) {
     const names = value.map((item) => historyValueText(isReference(item) && item.ends?.length ? item.ends[0] : item, field, context));

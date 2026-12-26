@@ -256,6 +256,24 @@ async function testAccountWithoutPasswordGetsTheStartupOneWhenRestored() {
   }
 }
 
+async function testAddressInAnotherCaseIsTheSameAccount() {
+  const { tenantId, slug } = await newTenant();
+  const tag = randomUUID().slice(0, 8);
+  const stored = `Admin.Case-${tag}@bootstrap-spec.test`;
+  try {
+    const svc = buildServices();
+    await inTenant(tenantId, (manager) => svc.users.createUser({
+      email: stored, role_name: 'Contact', status: 'contact', tenant_id: tenantId,
+    } as any, { manager }));
+    const { result } = await quietly(() => ensureBootstrapAdministrator(dataSource, paramsFor(slug, stored.toLowerCase(), STRONG_PASSWORD)));
+    assert.equal(result.outcome, 'restored', 'the account is restored, no second one is created');
+    assert.equal((await accountState(tenantId, stored))!.role_id, await roleId(tenantId, 'Administrator'));
+    assert.equal(await accountState(tenantId, stored.toLowerCase()), null);
+  } finally {
+    await cleanupTenants([tenantId]);
+  }
+}
+
 async function testIdentityProviderAccountGetsNoLocalPassword() {
   const { tenantId, slug } = await newTenant();
   const email = `sso-${randomUUID().slice(0, 8)}@bootstrap-spec.test`;
@@ -478,6 +496,7 @@ runSpecs('bootstrap-admin.integration.spec', [
   testDemotedWithAnotherAdministratorStaysDemoted,
   testNoActiveAdministratorRestoresTheAccount,
   testAccountWithoutPasswordGetsTheStartupOneWhenRestored,
+  testAddressInAnotherCaseIsTheSameAccount,
   testIdentityProviderAccountGetsNoLocalPassword,
   testWhoCountsAsActiveAdministrator,
   testDeletedWithAnotherAdministratorIsNotRecreated,

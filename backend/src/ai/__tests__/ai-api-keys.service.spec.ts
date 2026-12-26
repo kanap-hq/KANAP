@@ -6,6 +6,8 @@ import { McpApiKeyHashService } from '../auth/mcp-api-key-hash.service';
 function createService(options?: {
   records?: any[];
   user?: any;
+  /** Rows the write of the last use changes: 0 once the key is revoked. */
+  usesWritten?: number;
 }) {
   const records = options?.records ?? [];
   const repoImpl = {
@@ -33,9 +35,6 @@ function createService(options?: {
         },
       };
     },
-    async save(record: any) {
-      return record;
-    },
     async find() {
       return records;
     },
@@ -51,6 +50,7 @@ function createService(options?: {
     {
       manager: {
         getRepository: () => repoImpl,
+        query: async () => [{ count: options?.usesWritten ?? 1 }],
       },
     } as any,
     {
@@ -161,11 +161,35 @@ async function testRejectsDisabledOwners() {
   );
 }
 
+async function testDatesTheUseUnlessRevokedMeanwhile() {
+  const generated = new McpApiKeyHashService().generate();
+  const record = () => ({
+    id: 'key-1',
+    tenant_id: 'tenant-1',
+    user_id: 'user-1',
+    key_prefix: generated.keyPrefix,
+    key_hash: generated.keyHash,
+    label: 'Desktop',
+    created_at: new Date(),
+    expires_at: null,
+    last_used_at: null,
+    revoked_at: null,
+    created_by_user_id: 'user-1',
+  });
+  const accepted = await createService({ records: [record()] }).authenticatePresentedKey(generated.rawKey);
+  assert.ok(accepted.apiKey.last_used_at);
+  await assert.rejects(
+    () => createService({ records: [record()], usesWritten: 0 }).authenticatePresentedKey(generated.rawKey),
+    /revoked/,
+  );
+}
+
 async function run() {
   await testRejectsInvalidPrefix();
   await testRejectsRevokedKeys();
   await testRejectsExpiredKeys();
   await testRejectsDisabledOwners();
+  await testDatesTheUseUnlessRevokedMeanwhile();
 }
 
 void run();

@@ -410,7 +410,7 @@ describe('Task creation at the title', () => {
     fireEvent.change(input, { target: { value: 'Order cheese' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('link', { name: /^←/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'portfolio:workspace.task.navigation.tasks' }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(location()).toBe('/portfolio/tasks/new/overview');
     release({ data: created });

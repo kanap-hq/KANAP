@@ -1,8 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { Asset } from '../asset.entity';
 import { AssetLink } from '../asset-link.entity';
 import { AssetAttachment } from '../asset-attachment.entity';
@@ -14,6 +12,7 @@ import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { fixMulterFilename } from '../../common/upload';
+import { newStoredFile } from '../../common/storage/storage-key';
 import { replacedLinks } from '../../common/relations/linked-reads';
 import { dateRecordMarkedMeanwhile, markLinkedEnds } from '../../common/relations/linked-ends';
 import { withLockedAt } from '../../common/relations/locked-at';
@@ -156,11 +155,10 @@ export class AssetsAttachmentsService extends AssetsBaseService {
       size: (file as any).size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const storedSafe = `${randomUUID()}_${originalName}`;
-    const keySafe = path.posix.join('files', asset.tenant_id, 'assets', assetId, storedSafe);
+    const { storedName, key } = newStoredFile([asset.tenant_id, 'assets', asset.id], validated.extension);
 
     await this.storage.putObject({
-      key: keySafe,
+      key,
       body: buf as Buffer,
       contentType: validated.mimeType,
       contentLength: validated.size,
@@ -172,10 +170,10 @@ export class AssetsAttachmentsService extends AssetsBaseService {
       tenant_id: asset.tenant_id,
       asset_id: assetId,
       original_filename: originalName,
-      stored_filename: storedSafe,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
-      storage_path: keySafe,
+      storage_path: key,
     }));
 
     await this.audit.log(

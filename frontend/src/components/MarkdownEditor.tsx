@@ -69,6 +69,7 @@ import { listTabPlugin } from './markdownEditorListTab';
 import { outlinePlugin } from './markdownEditorOutline';
 import { arrowIntoBlockPlugin, leaveTextPlugin, MarkdownEditorPageFrame, nestedTypingPlugin, PageTools, typedTextPlugin } from './markdownEditorPage';
 import { pageEditorSx } from './markdownEditorPageStyle';
+import { selectedBlockPlugin } from './markdownEditorSelectedBlock';
 import { slashMenuPlugin } from './markdownEditorSlashMenu';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
@@ -738,6 +739,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       headingsPlugin({ allowedHeadingLevels: toolbarConfig.allowedHeadingLevels }),
       listsPlugin(),
       listTabPlugin({ listsOnly: page }),
+      selectedBlockPlugin(),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),

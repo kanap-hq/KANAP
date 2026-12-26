@@ -145,7 +145,8 @@
     "reviewStates": "États de revue",
     "previousTask": "Tâche précédente",
     "nextTask": "Tâche suivante",
-    "closeDialog": "Fermer la boîte de dialogue"
+    "closeDialog": "Fermer la boîte de dialogue",
+    "showColon": "Afficher :"
   },
   "yearTabs": {
     "single": "Année : {{year}}",
@@ -284,6 +285,7 @@
     }
   },
   "messages": {
+    "notANumber": "« {{text}} » ne se lit pas comme un nombre.",
     "loadFailed": "Échec du chargement des données",
     "saveFailed": "Échec de l'enregistrement des préférences",
     "loadFailedRefresh": "Échec du chargement des données. Veuillez rafraîchir la page.",
@@ -1756,6 +1758,7 @@
     },
     "firstSteps": {
       "title": "Vos cinq premiers pas",
+      "titleFewer": "Vos premiers pas",
       "progress": "{{done}}/{{total}}",
       "hide": "Masquer les premiers pas",
       "markDone": "Marquer comme fait",
@@ -1825,7 +1828,8 @@
         },
         "map_application": {
           "title": "Une fiche d'application",
-          "hint": "Voici la fiche d'une application. Explorez le panneau Propriétés et les différents onglets pour découvrir toutes les facettes de cet objet clé."
+          "hint": "Voici la fiche d'une application. Explorez le panneau Propriétés et les différents onglets pour découvrir toutes les facettes de cet objet clé.",
+          "hintEmpty": "Aucune application à vous montrer pour l'instant. La fiche d'une application réunit ses propriétés, ses environnements et ses relations."
         },
         "map_technologies": {
           "title": "Les technologies, fins de support et failles",
@@ -1853,7 +1857,8 @@
         },
         "portfolio_request": {
           "title": "Une demande et son score",
-          "hint": "Voici une demande, sur son onglet Évaluation : les critères et le score calculé. Approuvée, elle se convertit en projet d'un clic."
+          "hint": "Voici une demande, sur son onglet Évaluation : les critères et le score calculé. Approuvée, elle se convertit en projet d'un clic.",
+          "hintEmpty": "Aucune demande à vous montrer pour l'instant. Une demande porte les critères de son évaluation et un score calculé ; approuvée, elle se convertit en projet d'un clic."
         },
         "portfolio_import": {
           "title": "Vos données",
@@ -1861,7 +1866,8 @@
         },
         "own_projects": {
           "title": "Votre projet",
-          "hint": "Le projet issu de la demande est créé. Découvrez ses détails : responsables, équipe projet, phases, charge…"
+          "hint": "Le projet issu de la demande est créé. Découvrez ses détails : responsables, équipe projet, phases, charge…",
+          "hintEmpty": "Aucun projet à vous montrer pour l'instant. Un projet réunit son objectif, son équipe, ses phases et ses relations : la demande d'origine, ses applications et ses lignes budgétaires."
         },
         "own_request": {
           "title": "Votre première demande",
@@ -1881,7 +1887,8 @@
         },
         "portfolio_project": {
           "title": "Le projet issu de la demande",
-          "hint": "Voici un projet issu d'une demande : objectif, équipe, phases, et dans Relations la demande d'origine, ses applications et ses lignes budgétaires."
+          "hint": "Voici un projet issu d'une demande : objectif, équipe, phases, et dans Relations la demande d'origine, ses applications et ses lignes budgétaires.",
+          "hintEmpty": "Aucun projet à vous montrer pour l'instant. Un projet réunit son objectif, son équipe, ses phases et ses relations : la demande d'origine, ses applications et ses lignes budgétaires."
         },
         "portfolio_tasks": {
           "title": "Les tâches",

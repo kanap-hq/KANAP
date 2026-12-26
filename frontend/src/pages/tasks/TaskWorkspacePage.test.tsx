@@ -659,6 +659,17 @@ describe('TaskWorkspacePage unsaved close', () => {
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/tasks'));
   });
 
+  it('closes without asking once the description has saved itself', async () => {
+    await dirtyDescription();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
+      '/portfolio/projects/project-a/tasks/task-1',
+      { description: 'Updated description' },
+    ), { timeout: 4000 });
+    fireEvent.click(screen.getByRole('button', { name: 'close-task' }));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/tasks'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('asks before closing a dirty task, and Stay keeps the description and its autosave', async () => {
     const field = await dirtyDescription();
     fireEvent.click(screen.getByRole('button', { name: 'close-task' }));

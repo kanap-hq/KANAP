@@ -158,6 +158,9 @@ describe('list filter contract', () => {
 
   it('derives the filterable columns of every list screen', async () => {
     const derived: Record<string, { params: Record<string, string>; filters: Record<string, string>; fields: string[] }> = {};
+    // A column of the chooser that starts hidden says `defaultHidden`: AG Grid applies `hide` again
+    // each time the page hands it its columns, and the column the person chose goes.
+    const hiddenAgain: string[] = [];
     for (const page of PAGES) {
       const { default: Component } = await page.load();
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -185,6 +188,7 @@ describe('list filter contract', () => {
         const key = column.colId || column.field;
         const kind = filterKind(column);
         if (key && kind) filters[key] = kind;
+        if (column.hide && !column.suppressColumnsToolPanel) hiddenAgain.push(`${page.name}: ${key}`);
         // A column that reads a field of the row (not a value computed by the page).
         if (column.field && !column.valueGetter) shown.push(column.field);
       }
@@ -193,6 +197,7 @@ describe('list filter contract', () => {
       cleanup();
       grid.calls.length = 0;
     }
+    expect(hiddenAgain).toEqual([]);
     await expect(`${JSON.stringify(derived, null, 2)}\n`).toMatchFileSnapshot('./listFilterContract.json');
   }, 60_000);
 });

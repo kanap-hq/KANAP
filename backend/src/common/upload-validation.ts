@@ -366,6 +366,12 @@ export function isUploadTypeAllowedForScope(
   return false;
 }
 
+/** The extension of an attachment already stored, by its name: empty when the uploads do not accept it. */
+export function attachmentExtension(name: string): string {
+  const extension = normalizeExtension(name);
+  return getScopeAllowedSets('attachment').allowedExtensions.has(extension) ? extension : '';
+}
+
 export function validateUploadedFile(
   input: UploadValidationInput,
   options?: ValidateUploadOptions,

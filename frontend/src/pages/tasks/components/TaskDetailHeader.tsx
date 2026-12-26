@@ -7,7 +7,10 @@ import {
   Button,
   IconButton,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
@@ -22,6 +25,9 @@ import DeleteIconButton from '../../../components/workspace/DeleteIconButton';
 import WorkspaceTabs, { withTabClick, type WorkspaceTab } from '../../portfolio/workspace/WorkspaceTabs';
 import EditableTitle from '../../../components/workspace/EditableTitle';
 import { CreationPreview } from '../../../components/workspace/creation';
+
+/** Under it, the actions go below the title. */
+const TITLE_MIN_WIDTH = 320;
 
 function isModifiedClick(event: React.MouseEvent) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
@@ -141,6 +147,8 @@ export default function TaskDetailHeader({
   onTitleCancel,
 }: TaskDetailHeaderProps) {
   const { t } = useTranslation(['portfolio', 'common']);
+  // A phone: the title takes the whole width, with the actions under it, as on every record page.
+  const isCompact = useMediaQuery(useTheme().breakpoints.down('sm'));
   const originCrumb = crumbs.find((crumb) => crumb.key === 'origin');
   const parentCrumb = crumbs.find((crumb) => crumb.key === 'parent');
   const metadataBar = (
@@ -171,7 +179,7 @@ export default function TaskDetailHeader({
           alignItems: 'center',
           columnGap: '12px',
           py: taskDetailTokens.topbar.py,
-          px: taskDetailTokens.topbar.px,
+          px: isCompact ? 2 : taskDetailTokens.topbar.px,
           borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
         })}
       >
@@ -202,7 +210,7 @@ export default function TaskDetailHeader({
                 '&:hover': { color: theme.palette.kanap.text.primary },
               })}
             >
-              ← {originCrumb.label}
+              <ArrowBackIcon sx={{ fontSize: 14, mr: '5px', verticalAlign: '-2px' }} />{originCrumb.label}
             </Typography>
           )}
           {parentCrumb && (
@@ -250,11 +258,11 @@ export default function TaskDetailHeader({
       </Box>
 
       {/* ---- TitleBlock ---- */}
-      <Box sx={{ pt: taskDetailTokens.titleBlock.pt, px: taskDetailTokens.titleBlock.px, pb: taskDetailTokens.titleBlock.pb }}>
+      <Box sx={{ pt: taskDetailTokens.titleBlock.pt, px: isCompact ? 2 : taskDetailTokens.titleBlock.px, pb: taskDetailTokens.titleBlock.pb }}>
         {/* Title row */}
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: taskDetailTokens.titleRow.gap, mb: taskDetailTokens.titleStack.metadataToTabsGap }}>
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: taskDetailTokens.titleStack.gap }}>
-            <Box component="h1" sx={{ ...taskDetailTypography.title, m: 0, minWidth: 0, display: 'flex', alignItems: 'baseline' }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: taskDetailTokens.titleRow.gap, rowGap: taskDetailTokens.titleStack.gap, mb: taskDetailTokens.titleStack.metadataToTabsGap }}>
+          <Box sx={{ flex: `1 1 ${TITLE_MIN_WIDTH}px`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: taskDetailTokens.titleStack.gap }}>
+            <Box component="h1" sx={{ ...taskDetailTypography.title, m: 0, minWidth: 0, display: 'flex', alignItems: 'baseline', flexWrap: isCompact ? 'wrap' : 'nowrap', rowGap: '4px' }}>
               {itemNumber && (
                 <TextTooltip asChild title={t('portfolio:workspace.task.actions.copyReference')}>
                   <Box
@@ -274,7 +282,7 @@ export default function TaskDetailHeader({
                   </Box>
                 </TextTooltip>
               )}
-              <Box data-creation-title="" sx={{ flex: 1, minWidth: 0 }}>
+              <Box data-creation-title="" sx={{ flex: 1, minWidth: isCompact ? '100%' : 0, overflowWrap: 'anywhere' }}>
                 <EditableTitle
                   value={titleToGive ? '' : title}
                   fallback={titleToGive ? t('portfolio:workspace.task.title.placeholder') : t('portfolio:workspace.task.title.untitled')}
@@ -298,10 +306,11 @@ export default function TaskDetailHeader({
           </Box>
 
           {/* Actions bar */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.actionPills.gap, flexShrink: 0, mt: '7px' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.actionPills.gap, flexShrink: 0, maxWidth: '100%', flexWrap: 'wrap', mt: isCompact ? 0 : '7px' }}>
             {creationActions ?? (
               <>
-                {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
+                {/* Its reserved width would push the first pill to the right of a phone's row: it goes last there. */}
+                {saveStatus !== undefined && !isCompact && <SaveStatus status={saveStatus} />}
                 <SendLinkButton
                   itemType="task"
                   itemId={taskId}
@@ -323,11 +332,12 @@ export default function TaskDetailHeader({
                   <DeleteIconButton onClick={onDelete} />
                 )}
 
+                {saveStatus !== undefined && isCompact && <SaveStatus status={saveStatus} />}
                 <IconButton
                   onClick={onClose}
                   size="small"
                   aria-label={t('common:buttons.close')}
-                  sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, ml: '4px' })}
+                  sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, ml: isCompact ? 'auto' : '4px' })}
                 >
                   <CloseIcon sx={{ fontSize: 18 }} />
                 </IconButton>

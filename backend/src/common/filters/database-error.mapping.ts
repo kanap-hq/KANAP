@@ -175,9 +175,15 @@ export function dataAccessRefusalMessage(error: unknown): string | null {
   return sqlStateOf(error) === '42501' ? DATA_ACCESS_LIMITED_MESSAGE : null;
 }
 
+/** pg-pool's error when no connection came free in time, for a query made outside the request's transaction. */
+const POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
+
 /** The HTTP answer for a database error a race can cause, or null for any other error. */
 export function mapDatabaseError(error: unknown): MappedDatabaseError | null {
   if (error instanceof HttpException) return null;
+  if (error instanceof Error && error.message === POOL_TIMEOUT_MESSAGE) {
+    return mapDatabaseError(new DatabaseConnectionError('no connection', { cause: error }));
+  }
   if (error instanceof DatabaseConnectionError) {
     const underlying = (error as { cause?: unknown }).cause;
     return {

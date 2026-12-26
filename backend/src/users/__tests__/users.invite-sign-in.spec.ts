@@ -199,7 +199,7 @@ async function testMicrosoftInvitationCancelsPendingPasswordLinks() {
   const inviteToken = decodeURIComponent(passwordMails[0].inviteUrl.split('#token=')[1]);
 
   const accountUsers = {
-    findById: async (id: string) => ({ id, email: `${id}@example.invalid`, tenant_id: 't-1', status: 'invited', role: { role_name: 'Reader' } }),
+    findById: async (id: string) => ({ id, email: id === 'u-1' ? 'julie.martin@example.invalid' : `${id}@example.invalid`, tenant_id: 't-1', status: 'invited', role: { role_name: 'Reader' } }),
     updateUser: async (id: string) => ({ id }),
     enableUser: async (id: string) => ({ id }),
   };

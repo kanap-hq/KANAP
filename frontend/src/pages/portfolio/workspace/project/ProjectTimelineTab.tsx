@@ -636,6 +636,23 @@ function SortablePhaseRow({
 
   const taskCount = tasks.length;
 
+  // A refused date (an end before its start) goes back to the stored one, under the message.
+  const saveDate = async (field: 'planned_start' | 'planned_end', value: string) => {
+    const stored = phase[field] ?? null;
+    const show = (date: string | null) => onSetForm((prev: any) => ({
+      ...prev,
+      phases: (prev?.phases || []).map((current: any) => (current.id === phase.id ? { ...current, [field]: date } : current)),
+    }));
+    show(value);
+    try {
+      await api.patch(`/portfolio/projects/${projectId}/phases/${phase.id}`, { [field]: value || null });
+      await onRefetch();
+    } catch (error: any) {
+      show(stored);
+      onError(getApiErrorMessage(error, t, t('workspace.project.timeline.messages.updatePhaseFailed')));
+    }
+  };
+
   return (
     <>
       <TableRow ref={setNodeRef} style={style} className="kanap-phase-row">
@@ -754,22 +771,7 @@ function SortablePhaseRow({
           valueYmd={phase.planned_start || ''}
           locale={locale}
           disabled={!canManage}
-          onChangeYmd={async (value) => {
-            onSetForm((prev: any) => ({
-              ...prev,
-              phases: (prev?.phases || []).map((current: any) =>
-                current.id === phase.id ? { ...current, planned_start: value } : current
-              ),
-            }));
-            try {
-              await api.patch(`/portfolio/projects/${projectId}/phases/${phase.id}`, { planned_start: value || null });
-              await onRefetch();
-            } catch (error: any) {
-              onError(
-                getApiErrorMessage(error, t, t('workspace.project.timeline.messages.updatePhaseFailed')),
-              );
-            }
-          }}
+          onChangeYmd={(value) => { void saveDate('planned_start', value); }}
         />
       </TableCell>
       <TableCell>
@@ -777,22 +779,7 @@ function SortablePhaseRow({
           valueYmd={phase.planned_end || ''}
           locale={locale}
           disabled={!canManage}
-          onChangeYmd={async (value) => {
-            onSetForm((prev: any) => ({
-              ...prev,
-              phases: (prev?.phases || []).map((current: any) =>
-                current.id === phase.id ? { ...current, planned_end: value } : current
-              ),
-            }));
-            try {
-              await api.patch(`/portfolio/projects/${projectId}/phases/${phase.id}`, { planned_end: value || null });
-              await onRefetch();
-            } catch (error: any) {
-              onError(
-                getApiErrorMessage(error, t, t('workspace.project.timeline.messages.updatePhaseFailed')),
-              );
-            }
-          }}
+          onChangeYmd={(value) => { void saveDate('planned_end', value); }}
         />
       </TableCell>
       <TableCell>

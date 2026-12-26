@@ -668,7 +668,7 @@ export type RegisterContract = { id: string; name: string; supplier_name: string
 const REGISTER_SHEET: Record<CsvLanguage, string> = {
   en: 'Compliance register',
   fr: 'Registre de conformité',
-  de: 'Konformitätsregister',
+  de: 'Compliance-Register',
   es: 'Registro de conformidad',
 };
 

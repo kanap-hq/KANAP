@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import CreationActions from './CreationActions';
+import CreationActions, { DONE_SETTLE_MS } from './CreationActions';
 
 function ctrlS(target: Element) {
   const press = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
@@ -79,7 +79,9 @@ describe('CreationActions', () => {
 
   it('takes a click, a key and Ctrl+S on Done', async () => {
     const onCreate = vi.fn();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     render(<div data-workspace-shell=""><CreationActions onCreate={onCreate} onCancel={vi.fn()} done /></div>);
+    clock.mockReturnValue(DONE_SETTLE_MS);
     const done = screen.getByRole('button', { name: 'common:buttons.done' });
     fireEvent.pointerDown(done);
     fireEvent.click(done, { detail: 1 });
@@ -87,6 +89,24 @@ describe('CreationActions', () => {
     fireEvent.click(done, { detail: 0 });
     ctrlS(document.body);
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(3));
+    clock.mockRestore();
+  });
+
+  it('never reaches Done from a press meant for Create, on a record that has just written itself', () => {
+    const onCreate = vi.fn();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(5000);
+    const view = render(<CreationActions onCreate={onCreate} onCancel={vi.fn()} />);
+    view.rerender(<CreationActions onCreate={onCreate} onCancel={vi.fn()} done />);
+    const done = screen.getByRole('button', { name: 'common:buttons.done' });
+    clock.mockReturnValue(5000 + DONE_SETTLE_MS - 1);
+    fireEvent.pointerDown(done);
+    fireEvent.click(done, { detail: 1 });
+    expect(onCreate).not.toHaveBeenCalled();
+    clock.mockReturnValue(5000 + DONE_SETTLE_MS);
+    fireEvent.pointerDown(done);
+    fireEvent.click(done, { detail: 1 });
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
   });
 
   it('never reaches Done from a press that began on Create: the record created under the press', () => {

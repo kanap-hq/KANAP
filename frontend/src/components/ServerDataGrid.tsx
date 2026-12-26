@@ -1759,7 +1759,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           )}
           {statusScopeConfig && (
             <Stack direction="row" spacing={0.5} alignItems="center">
-              <Typography variant="body2">{t('common:labels.show')}:</Typography>
+              <Typography variant="body2">{t('common:labels.showColon')}</Typography>
               <RadioGroup
                 row
                 value={statusScope}

@@ -8,6 +8,7 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
+  CONTROLLED_TEXT_INSERTION_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
   type LexicalEditor,
   type LexicalNode,
@@ -398,4 +399,40 @@ describe('MarkdownEditor on a page: Left and Right beside a block', () => {
     await type(editable, 'x');
     expect(editable.querySelector('p')?.textContent).toBe('Avantxsuite');
   });
+});
+
+describe('a block selected with Shift and an arrow', () => {
+  const BLOCKS: Array<[string, string]> = [
+    ['a table', '| a | b |\n| - | - |\n| 1 | 2 |'],
+    ['a note', ':::note\nmot\n:::'],
+    ['a code block', '```bash\nls\n```'],
+    ['a rule', '***'],
+  ];
+
+  /** Selects from the text at `from` to the place `offset` of the document, as Shift and an arrow do, then types. */
+  async function typeOver(block: string, page: boolean, from: number, offset: number) {
+    const editor = await mountEditor(`Avant\n\n${block}\n\nSuite\n\nFin`, { page });
+    const content = await caretAfter(editor.content());
+    await act(async () => {
+      lexicalOf(content).update(() => {
+        const text = $getRoot().getChildAtIndex(from);
+        if (!$isElementNode(text)) return;
+        const selection = from ? text.selectStart() : text.selectEnd();
+        selection.focus.set('root', offset, 'element');
+      }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+    });
+    for (const character of 'xy') {
+      await act(async () => { lexicalOf(content).dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, character); });
+    }
+    return lexicalOf(content).getEditorState().read(() => $getRoot().getChildren().map((node) => node.getTextContent()));
+  }
+
+  it.each(BLOCKS.flatMap(([name, block]) => [[name, 'a page', block, true], [name, 'a field', block, false]] as const))(
+    'is replaced by what is typed, and the text after it stays: %s in %s',
+    async (_name, _where, block, page) => {
+      expect(await typeOver(block, page, 0, 2)).toEqual(['Avantxy', 'Suite', 'Fin']);
+      cleanup();
+      expect((await typeOver(block, page, 2, 1)).filter(Boolean)).toEqual(['Avant', 'xySuite', 'Fin']);
+    },
+  );
 });

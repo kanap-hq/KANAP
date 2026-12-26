@@ -1,14 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { Incident } from '../incident.entity';
 import { IncidentAttachment } from '../incident-attachment.entity';
 import { AuditService } from '../../audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { fixMulterFilename } from '../../common/upload';
+import { newStoredFile } from '../../common/storage/storage-key';
 import { IncidentsBaseService, ServiceOpts } from './incidents-base.service';
 
 /**
@@ -52,11 +51,10 @@ export class IncidentsAttachmentsService extends IncidentsBaseService {
       size: (file as any).size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const storedSafe = `${randomUUID()}_${originalName}`;
-    const keySafe = path.posix.join('files', incident.tenant_id, 'incidents', incidentId, storedSafe);
+    const { storedName, key } = newStoredFile([incident.tenant_id, 'incidents', incident.id], validated.extension);
 
     await this.storage.putObject({
-      key: keySafe,
+      key,
       body: buf as Buffer,
       contentType: validated.mimeType,
       contentLength: validated.size,
@@ -68,10 +66,10 @@ export class IncidentsAttachmentsService extends IncidentsBaseService {
       tenant_id: incident.tenant_id,
       incident_id: incidentId,
       original_filename: originalName,
-      stored_filename: storedSafe,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
-      storage_path: keySafe,
+      storage_path: key,
       uploaded_by: userId,
     }));
 

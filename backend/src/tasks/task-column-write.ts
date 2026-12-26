@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
+import { assertDateOrder, TASK_DATES } from '../common/date-order';
 import { Task } from './task.entity';
 import { assertTaskWritten } from './task-data-access';
 
@@ -15,7 +16,8 @@ const FIXED_COLUMNS: ReadonlySet<string> = new Set(['id', 'tenant_id', 'item_num
  * entity read before: TypeORM's `save()` reads the row again and writes back every column that
  * differs from the entity, so a column another request changed since the first read would go back
  * to the value read first: the task's relation above all, which a move to another object writes. A
- * key that is not a column of the task, or is undefined, is left out.
+ * key that is not a column of the task, or is undefined, is left out. A due date put before the start
+ * date is refused (`common/date-order.ts`): `task` is the task as read, with both dates.
  */
 export async function writeTaskColumns(
   repo: Repository<Task>,
@@ -29,6 +31,7 @@ export async function writeTaskColumns(
     set[key] = value;
   }
   if (Object.keys(set).length > 0) {
+    assertDateOrder(TASK_DATES, { ...task, ...set }, task);
     const result = await repo.update({ id: task.id, tenant_id: task.tenant_id } as any, set as any);
     // A limited person's write the policies hid (task read through its object or as an observer).
     await assertTaskWritten(repo.manager, result?.affected);
