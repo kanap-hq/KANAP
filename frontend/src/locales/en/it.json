@@ -781,6 +781,7 @@
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
         "ruledOut": "Ruled out by {{source}} on {{date}}",
         "ruledOutFixed": "Ruled out by {{source}} on {{date}}: fixed in {{version}}",
+        "ruledOutByUpdate": "Ruled out on {{date}}. Microsoft fixed it in its update of {{month}}; the installed build is more recent.",
         "noLongerMatches": "No longer matches since {{date}}"
       }
     },

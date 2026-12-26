@@ -35,6 +35,7 @@ The NVD and CVE.org sometimes disagree on a version. Kadratis then compares what
 - **One source shows that your version has the fix**: that source decides, and the version is ruled out. For example, the NVD lists every version of a product, and CVE.org says that the 13.2 branch is fixed from 13.2.9. Your 13.2.9 is ruled out. A list of separate versions, or a fix published for another branch, is not enough to rule a version out.
 - **The other source gives limits for that branch too, and still includes your version**: the row stays, and its **Match** column says **Sources disagree**. It counts like any other row. Compare the two readings in the [side panel](#reviewing-a-vulnerability), then set the state.
 - **No source shows a fix for your version**: one source that matches it is enough to keep the row.
+- **Older Windows Server vulnerabilities**: until early 2021, Microsoft did not publish the build that fixes each vulnerability. Its updates are cumulative, so Kadratis rules the vulnerability out when the installed build reaches that of an update published at least 12 months later, except for the few that need another step.
 
 The **Source** column of the list says which sources matched it. When the NVD has not scored a vulnerability yet, Kadratis shows the score and the severity of the publisher's record. A vulnerability that CVE.org or the NVD rejects no longer matches.
 

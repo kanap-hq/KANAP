@@ -35,6 +35,7 @@ La NVD et CVE.org se contredisent parfois sur une version. Kadratis compare alor
 - **Une source montre que votre version a le correctif** : cette source décide, et la version est écartée. Par exemple, la NVD liste toutes les versions d'un produit, et CVE.org dit que la branche 13.2 est corrigée à partir de 13.2.9. Votre 13.2.9 est écartée. Une liste de versions isolées, ou un correctif publié pour une autre branche, ne suffit pas à écarter une version.
 - **L'autre source donne aussi des limites pour cette branche, et y inclut toujours votre version** : la ligne reste, et sa colonne **Correspondance** indique **Sources en désaccord**. Elle compte comme les autres lignes. Comparez les deux lectures dans le [panneau latéral](#traiter-une-vulnerabilite), puis choisissez l'état.
 - **Aucune source ne montre de correctif pour votre version** : une seule source qui la rapproche suffit à garder la ligne.
+- **Anciennes vulnérabilités de Windows Server** : jusqu'au début de 2021, Microsoft ne publiait pas le build qui corrige chaque vulnérabilité. Ses mises à jour sont cumulatives : Kadratis écarte la vulnérabilité quand le build installé atteint celui d'une mise à jour publiée au moins 12 mois plus tard, sauf pour les quelques-unes qui demandent une autre étape.
 
 La colonne **Source** de la liste indique les sources qui l'ont rapprochée. Quand la NVD n'a pas encore noté une vulnérabilité, Kadratis affiche le score et la sévérité de la fiche de l'éditeur. Une vulnérabilité rejetée par CVE.org ou par la NVD ne rapproche plus.
 

@@ -35,6 +35,7 @@ Die NVD und CVE.org widersprechen sich manchmal bei einer Version. Kadratis verg
 - **Eine Quelle zeigt, dass Ihre Version die Korrektur enthält**: Diese Quelle entscheidet, und die Zeile ist widerlegt. Ein Beispiel: Die NVD führt alle Versionen eines Produkts auf, und laut CVE.org ist der Zweig 13.2 ab 13.2.9 korrigiert. Die Zeile Ihrer 13.2.9 ist widerlegt. Eine Liste einzelner Versionen oder eine Korrektur für einen anderen Zweig reicht dafür nicht aus.
 - **Die andere Quelle nennt ebenfalls Grenzen für diesen Zweig und schließt Ihre Version weiterhin ein**: Die Zeile bleibt, und ihre Spalte **Abgleich** zeigt **Quellen uneinig**. Sie zählt wie jede andere Zeile. Vergleichen Sie die beiden Angaben im [Seitenbereich](#eine-schwachstelle-prufen) und setzen Sie dann den Status.
 - **Keine Quelle zeigt eine Korrektur für Ihre Version**: Eine Quelle, die sie abgleicht, genügt, damit die Zeile bleibt.
+- **Ältere Schwachstellen von Windows Server**: Bis Anfang 2021 hat Microsoft nicht veröffentlicht, welcher Build eine Schwachstelle behebt. Die Updates sind kumulativ: Kadratis widerlegt die Schwachstelle, wenn der installierte Build den eines mindestens 12 Monate später veröffentlichten Updates erreicht, außer bei den wenigen, die einen weiteren Schritt verlangen.
 
 Die Spalte **Quelle** der Liste zeigt, welche Quellen sie abgeglichen haben. Hat die NVD eine Schwachstelle noch nicht bewertet, zeigt Kadratis den Score und den Schweregrad aus dem Eintrag des Herstellers. Eine Schwachstelle, die CVE.org oder die NVD zurückweist, wird nicht mehr abgeglichen.
 

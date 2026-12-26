@@ -35,6 +35,7 @@ La NVD y CVE.org a veces se contradicen sobre una versión. Kadratis compara ent
 - **Una fuente muestra que su versión tiene la corrección**: esa fuente decide, y la versión queda descartada. Por ejemplo, la NVD incluye todas las versiones de un producto, y CVE.org dice que la rama 13.2 está corregida desde 13.2.9. Su 13.2.9 queda descartada. Una lista de versiones sueltas, o una corrección publicada para otra rama, no basta para descartar una versión.
 - **La otra fuente también da límites para esa rama, y sigue incluyendo su versión**: la fila se queda, y su columna **Coincidencia** indica **Fuentes discrepan**. Cuenta como cualquier otra fila. Compare las dos lecturas en el [panel lateral](#revisar-una-vulnerabilidad) y elija después el estado.
 - **Ninguna fuente muestra una corrección para su versión**: basta con que una fuente la coteje para conservar la fila.
+- **Vulnerabilidades antiguas de Windows Server**: hasta principios de 2021, Microsoft no publicaba la compilación que corrige cada vulnerabilidad. Sus actualizaciones son acumulativas: Kadratis descarta la vulnerabilidad cuando la compilación instalada alcanza la de una actualización publicada al menos 12 meses después, salvo en las pocas que exigen otro paso.
 
 La columna **Fuente** de la lista indica qué fuentes la cotejaron. Cuando la NVD aún no ha puntuado una vulnerabilidad, Kadratis muestra la puntuación y la gravedad de la ficha del editor. Una vulnerabilidad que CVE.org o la NVD rechaza deja de cotejarse.
 

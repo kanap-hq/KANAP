@@ -781,6 +781,7 @@
         "versionUnknown": "Potencialmente afectada según {{source}}, desde el {{date}}: ninguna versión registrada",
         "ruledOut": "Descartada por {{source}} el {{date}}",
         "ruledOutFixed": "Descartada por {{source}} el {{date}}: corregida en {{version}}",
+        "ruledOutByUpdate": "Descartada el {{date}}. Microsoft la corrigió en su actualización de {{month}}; la compilación instalada es más reciente.",
         "noLongerMatches": "Ya no coincide desde el {{date}}"
       }
     },
