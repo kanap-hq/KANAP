@@ -1,10 +1,11 @@
+import { packageBuilder } from '../../inventory/software-name';
 import type { PackageAdvisories } from './advisory-collector';
-import { debKernelKey, hasDebForm, isModular, minorStreamOf, rpmMajorOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, hasDebForm, isModular, minorStreamOf, replacesKernel, rpmMajorOf, type LinuxRelease } from './linux-releases';
 import { withoutRebuild, type IndexedSource } from './package-index';
 import { comparePackageVersions, parseRpmVersion } from './package-version-order';
 
 /**
- * A package a server lists. `publisher` is that of the first server of the workspace that had a package of
+ * A package a server lists. `publisher` is one for all the servers of the workspace that have a package of
  * this name (`inventory_software`): a Red Hat server may show Debian's there.
  */
 export type InstalledPackage = { name: string; version: string; publisher: string | null };
@@ -26,7 +27,9 @@ export type DoubtReason =
   /** The package's version is not its source's, which only the current list of the distribution gives. */
   | 'source_version'
   /** The inventory does not say which kernel runs: the newest one installed is judged. */
-  | 'kernel_unknown';
+  | 'kernel_unknown'
+  /** No doubt here: the kernel that holds the fixes is installed, and the server did not restart on it. */
+  | 'restart';
 
 export type PackageVerdict = {
   /** What fixes every flaw of `cves` (or of `doubtful` when there is none): the version to install. */
@@ -55,9 +58,6 @@ const KERNEL_PART: Record<LinuxRelease['family'], RegExp> = {
 };
 /** The sources of Ubuntu and Debian that build a kernel or what goes with it. */
 const KERNEL_SOURCE = /^linux(?:$|-(?!firmware|base|atm|container|wlan|ftpd|igd|show-player|minidisc|user-chroot|apfs))/;
-const RPM_PUBLISHER = /red ?hat|almalinux/i;
-/** Another family's distribution: what another server lists under the same name, which says nothing of this one. */
-const OTHER_FAMILY = /ubuntu|canonical|debian/i;
 /** Not software: the keys of the repositories, which rpm lists as packages. */
 const RPM_KEY = 'gpg-pubkey';
 
@@ -71,6 +71,7 @@ export class ReleaseJudge {
   private readonly bySource = new Map<string, PackageAdvisories>();
   private readonly byPackage = new Map<string, PackageAdvisories>();
   private readonly verdicts = new Map<string, PackageVerdict>();
+  private readonly kernels = new Map<string, { verdict: PackageVerdict; from: PackageAdvisories }>();
 
   constructor(readonly release: LinuxRelease, advisories: Iterable<PackageAdvisories>) {
     for (const entry of advisories) {
@@ -155,11 +156,11 @@ export class ReleaseJudge {
     return { kind: 'judged', source, version: built, verdict: { ...nothing(), target: verdict.target, doubtful: cves, reasons: ['version_unknown'] } };
   }
 
-  private judgeRpm({ name, version, ...installed }: InstalledPackage): JudgedPackage {
+  private judgeRpm({ name, version, publisher }: InstalledPackage): JudgedPackage {
     if (name === RPM_KEY || KERNEL_PART.rpm.test(name)) return { kind: 'kernel_part' };
     const advisories = this.byPackage.get(name);
-    const publisher = installed.publisher && OTHER_FAMILY.test(installed.publisher) ? null : installed.publisher;
-    if (rpmMajorOf(version) !== this.release.label.split(' ').pop() || (publisher ? !RPM_PUBLISHER.test(publisher) : !advisories)) return { kind: 'unrecognised' };
+    const builder = packageBuilder(publisher);
+    if (rpmMajorOf(version) !== this.release.label.split(' ').pop() || builder === 'vendor' || (builder === 'unknown' && !advisories)) return { kind: 'unrecognised' };
     return { kind: 'judged', source: advisories?.source ?? name, version, verdict: this.verdictOf(advisories, version) };
   }
 
@@ -173,30 +174,85 @@ export class ReleaseJudge {
     const deb = this.release.family === 'deb';
     const images = installed.filter(({ name }) => (deb ? /^linux-image-(?:unsigned-)?\d/.test(name) : /^kernel(?:-rt|-64k)?-core$/.test(name)));
     const system = String(running ?? '').trim();
-    const runs = ({ name, version }: InstalledPackage) => (deb
-      ? name.replace(/^linux-image-(?:unsigned-)?/, '') === system
-      : system.replace(/[.+](?:x86_64|aarch64|ppc64le|s390x)(?:[+_].*)?$/, '') === version.replace(/^\d+:/, ''));
-    const image = system
-      ? images.find(runs)
-      : images.reduce<InstalledPackage | undefined>((newest, one) => (!newest || (this.compare(one.version, newest.version) ?? -1) > 0 ? one : newest), undefined);
+    const image = this.kernelImage(system, images);
     if (!image) return null;
     const advisories = this.kernelAdvisories(image);
     const version = deb ? withoutRebuild(image.version) : image.version;
     // The kernels Debian carries back from its next release have their own flaws, which its advisories do not list.
     if (!advisories || (deb ? !hasDebKernelForm(version, this.release) : rpmMajorOf(version) !== this.release.label.split(' ').pop())) return null;
-    const verdict = this.verdictOf(advisories, version);
+    const { verdict, from } = this.kernelVerdict(advisories, this.keyOf(image), version);
     // Rpm's advisories group packages under one of them: a kernel has the name people know.
     const source = deb ? advisories.source : image.name.replace(/-core$/, '');
-    if (system) return { name: image.name, source, version, verdict };
+    if (system) {
+      // The version to install is there, or a later one of its series: the server has to restart, and nothing else.
+      const flavour = (one: InstalledPackage) => (deb ? one.name.replace(/^linux-image-(?:unsigned-)?[\d.]+-\d+(?:\.\d+)*-/, '') : one.name);
+      const ready = verdict.cves.length > 0 && images.some((one) => (
+        flavour(one) === flavour(image) && this.kernelAdvisories(one) === from && (this.compare(one.version, verdict.target!) ?? -1) >= 0));
+      return { name: image.name, source, version, verdict: ready ? { ...verdict, reasons: [...verdict.reasons, 'restart'] } : verdict };
+    }
     return { name: image.name, source, version, verdict: { ...verdict, cves: [], doubtful: [...verdict.cves, ...verdict.doubtful], reasons: [...new Set<DoubtReason>([...verdict.reasons, 'kernel_unknown'])] } };
+  }
+
+  /** The image that runs, or the newest one when `running` does not say; none when the list lacks it. */
+  kernelImage(running: string | null, images: readonly InstalledPackage[]): InstalledPackage | undefined {
+    if (!running || this.release.family === 'apk') return images.reduce<InstalledPackage | undefined>((newest, one) => (!newest || (this.compare(one.version, newest.version) ?? -1) > 0 ? one : newest), undefined);
+    return images.find(({ name, version }) => (this.release.family === 'deb'
+      ? name.replace(/^linux-image-(?:unsigned-)?/, '') === running
+      : running.replace(/[.+](?:x86_64|aarch64|ppc64le|s390x)(?:[+_].*)?$/, '') === version.replace(/^\d+:/, '')));
   }
 
   private kernelAdvisories(image: InstalledPackage): PackageAdvisories | undefined {
     if (this.release.family === 'rpm') return this.byPackage.get(image.name);
     if (this.release.source === 'debian') return this.bySource.get('linux');
-    const key = debKernelKey(image.name.replace(/^linux-image-(?:unsigned-)?/, ''));
+    const key = this.keyOf(image);
     const sources = key ? [...this.bySource.values()].filter((entry) => entry.kernel && entry.binaries.includes(key)) : [];
     return sources.length === 1 ? sources[0] : undefined;
+  }
+
+  /** The kernel of an image of Ubuntu, by series and flavour (`6.14.0-generic`). */
+  private keyOf(image: InstalledPackage): string | null {
+    return this.release.kernel ? debKernelKey(image.name.replace(/^linux-image-(?:unsigned-)?/, '')) : null;
+  }
+
+  /**
+   * The verdict of a kernel, and the series its target is `from`. A flaw left open in a series Canonical replaced and
+   * corrected in the last one of the same flavour has a fix: that series. What the last one leaves open has none.
+   */
+  private kernelVerdict(advisories: PackageAdvisories, key: string | null, version: string): { verdict: PackageVerdict; from: PackageAdvisories } {
+    const own = this.verdictOf(advisories, version);
+    const cached = `${advisories.source}|${version}|${key}`;
+    const known = this.kernels.get(cached);
+    if (known) return known;
+    let last: { key: string; entry: PackageAdvisories } | null = null;
+    if (key) for (const entry of this.bySource.values()) for (const later of entry.kernel ? entry.binaries : []) {
+      if (replacesKernel(this.release, later, last?.key ?? key)) last = { key: later, entry };
+    }
+    const fixes = new Map((last?.entry.fixes ?? []).flatMap((fix) => fix.cves.map((cve) => [cve, fix] as const)));
+    const moved: string[] = [];
+    const reserved: string[] = [];
+    const unfixed: string[] = [];
+    for (const cve of own.unfixed) {
+      const fix = fixes.get(cve);
+      (fix?.fixed.length ? moved : fix?.reserved.length ? reserved : unfixed).push(cve);
+    }
+    let found = { verdict: own, from: advisories };
+    if (last && moved.length > 0) {
+      const highest = (cves: string[], kind: 'fixed' | 'reserved') => this.highest([...new Set(cves.map((cve) => fixes.get(cve)!))].map((fix) => this.highest(fix[kind])));
+      const open = (cve: string) => fixes.get(cve)?.fixed.length === 0;
+      found = {
+        from: last.entry,
+        verdict: {
+          ...own,
+          cves: [...own.cves.filter((cve) => !open(cve)), ...moved],
+          unfixed: [...unfixed, ...own.cves.filter(open)],
+          target: highest(moved, 'fixed'),
+          reserved: [...own.reserved, ...reserved],
+          reservedTarget: reserved.length > 0 ? highest(reserved, 'reserved') : own.reservedTarget,
+        },
+      };
+    }
+    this.kernels.set(cached, found);
+    return found;
   }
 
   private verdictOf(advisories: PackageAdvisories | undefined, version: string): PackageVerdict {
@@ -270,7 +326,9 @@ export class ReleaseJudge {
     // The epoch of a version an advisory names is known; else, when the package changed of epoch, the order is not.
     const named = all.find((fix) => fix.replace(/^\d+:/, '') === version.replace(/^\d+:/, ''));
     const held = named && !/^\d+:/.test(version) ? `${parseRpmVersion(named)?.epoch ?? 0}:${version}` : version;
-    const numbered = (fix: string) => (/^\d+:/.test(fix) ? fix : `0:${fix}`);
+    // A build of a module ends with a mark of what it was built for, which is no order: the same build has several.
+    const build = (one: string) => (modular ? one.replace(/\+[0-9a-f]{8}$/, '') : one);
+    const numbered = (fix: string) => build(/^\d+:/.test(fix) ? fix : `0:${fix}`);
     const unsure = epochs.size > 1 && held === version && !/^\d+:/.test(version);
     for (const fix of advisories.fixes) {
       const same = (one: string) => isModular(one) === modular;
@@ -278,7 +336,7 @@ export class ReleaseJudge {
       const extended = fix.reserved.filter(same).map(numbered);
       // Fixed in another form of the package only: this one is not the package the advisory speaks of.
       if (fixed.length === 0 && extended.length === 0) continue;
-      const main = fixed.length > 0 ? this.place(held, fixed) : null;
+      const main = fixed.length > 0 ? this.place(build(held), fixed) : null;
       if (main === 'fixed' && !unsure) continue;
       if (modular) doubt(fix.cves, 'module', fixed);
       else if (unsure) doubt(fix.cves, 'epoch', fixed);

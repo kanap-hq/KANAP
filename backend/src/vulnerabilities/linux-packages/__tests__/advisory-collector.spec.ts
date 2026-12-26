@@ -94,6 +94,16 @@ async function main() {
   }
   assert.deepEqual([isModular('1-1.module_el8.5.0+1+a'), isModular('1-1.el8')], [true, false]);
   assert.deepEqual([minorStreamOf('3.0.7-28.el9_4'), minorStreamOf('3.0.7-28.el9')], ['9_4', null]);
+  // The kernels of a series Canonical replaced: those of the same flavour that came after it are kept, for that release alone.
+  const series = [ubuntuRecord('CVE-2026-0050', [
+    { name: 'linux', ecosystem: 'Ubuntu:24.04:LTS', binaries: ['linux-image-6.8.0-90-generic'] },
+    ...['6.11', '6.14', '6.17', '7.0'].map((one) => ({ name: `linux-hwe-${one}`, ecosystem: 'Ubuntu:24.04:LTS', binaries: [`linux-image-${one}.0-37-generic`] })),
+    { name: 'linux-aws-7.0', ecosystem: 'Ubuntu:24.04:LTS', binaries: ['linux-image-7.0.0-1034-aws'] }, { name: 'linux', ecosystem: 'Ubuntu:26.04:LTS', binaries: ['linux-image-7.0.0-34-generic'] },
+  ])];
+  const heldFor = async (...kernels: string[]) => (await ubuntu(['Ubuntu 24.04', 'Ubuntu 26.04'], kernels, series)).map((row) => `${row.release} ${row.source} ${row.binaries}`);
+  assert.deepEqual(await heldFor('6.14.0-generic'), ['Ubuntu 24.04 linux-hwe-6.14 6.14.0-generic', 'Ubuntu 24.04 linux-hwe-6.17 6.17.0-generic', 'Ubuntu 24.04 linux-hwe-7.0 7.0.0-generic']);
+  assert.deepEqual(await heldFor('6.8.0-generic'), ['Ubuntu 24.04 linux 6.8.0-generic'], 'the kernel a release came with is not replaced');
+
   assert.deepEqual([debKernelKey('6.8.0-90-generic'), debKernelKey('5.14.0-427.el9.x86_64')], ['6.8.0-generic', null]);
   console.log('advisory-collector.spec: OK');
 }

@@ -1,4 +1,4 @@
-import type { PackageFamily } from './package-version-order';
+import { compareDebVersions, type PackageFamily } from './package-version-order';
 
 /** Who publishes the advisories of a release: one file each, read once for all its releases. */
 export type AdvisorySource = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'alpine';
@@ -16,18 +16,22 @@ export type LinuxRelease = {
   indexes: string[];
   /** Only the flaws that have a fix are published: the number without one is not known. */
   fixedOnly: boolean;
+  /** Ubuntu: the series of the kernel the release came with, corrected to its end. Those that came later are replaced one by the next. */
+  kernel?: string;
 };
 
-const UBUNTU: Record<string, string> = { '18.04': 'bionic', '20.04': 'focal', '22.04': 'jammy', '24.04': 'noble', '26.04': 'resolute' };
+const UBUNTU: Record<string, [name: string, kernel: string]> = {
+  '18.04': ['bionic', '4.15.0'], '20.04': ['focal', '5.4.0'], '22.04': ['jammy', '5.15.0'], '24.04': ['noble', '6.8.0'], '26.04': ['resolute', '7.0.0'],
+};
 const DEBIAN: Record<string, string> = { 11: 'bullseye', 12: 'bookworm', 13: 'trixie' };
 const ALPINE = ['3.18', '3.19', '3.20', '3.21', '3.22', '3.23', '3.24', '3.25'];
 
 const RELEASES = new Map<string, LinuxRelease>();
 const add = (release: LinuxRelease) => RELEASES.set(release.label, release);
 
-for (const [number, name] of Object.entries(UBUNTU)) {
+for (const [number, [name, kernel]] of Object.entries(UBUNTU)) {
   add({
-    label: `Ubuntu ${number}`, family: 'deb', source: 'ubuntu', ecosystem: `Ubuntu:${number}:LTS`, reserved: `Ubuntu:Pro:${number}:LTS`, fixedOnly: false,
+    label: `Ubuntu ${number}`, kernel, family: 'deb', source: 'ubuntu', ecosystem: `Ubuntu:${number}:LTS`, reserved: `Ubuntu:Pro:${number}:LTS`, fixedOnly: false,
     indexes: ['', '-updates'].flatMap((pocket) => ['main', 'universe', 'restricted', 'multiverse'].map((part) => `ubuntu/dists/${name}${pocket}/${part}/binary-amd64/Packages.xz`)),
   });
 }
@@ -80,4 +84,16 @@ export const hasDebForm = (version: string, release: LinuxRelease): boolean => (
 export function debKernelKey(build: string | null | undefined): string | null {
   const match = /^(\d+\.\d+\.\d+)-\d+(?:\.\d+)*-([a-z0-9][a-z0-9-]*)$/.exec(String(build ?? '').trim());
   return match ? `${match[1]}-${match[2]}` : null;
+}
+
+/** `6.14.0-generic` in two: the series, and the flavour a server keeps from one series to the next. */
+const kernelParts = (key: string): [series: string, flavour: string] => [key.slice(0, key.indexOf('-')), key.slice(key.indexOf('-') + 1)];
+
+/**
+ * Whether the kernel `later` replaced `key` on a release of Ubuntu: of the same flavour, both of series that came
+ * after the release's own. Canonical stops correcting such a series when the next one is out.
+ */
+export function replacesKernel(release: LinuxRelease, later: string, key: string): boolean {
+  const [[series, flavour], [old, same]] = [kernelParts(later), kernelParts(key)];
+  return flavour === same && !!release.kernel && compareDebVersions(old, release.kernel)! > 0 && compareDebVersions(series, old)! > 0;
 }

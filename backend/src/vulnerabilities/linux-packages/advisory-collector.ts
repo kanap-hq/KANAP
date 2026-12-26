@@ -1,5 +1,5 @@
 import { EventLoopShare } from '../../common/event-loop-share';
-import type { LinuxRelease } from './linux-releases';
+import { replacesKernel, type LinuxRelease } from './linux-releases';
 
 /**
  * What the advisories of the distributions say of each package, kept small: read record by record from the
@@ -74,6 +74,9 @@ const KERNEL_SOURCE = /^linux(?:-|$)/;
 const BOARD_KERNEL = /^linux-(?:riscv|starfive|allwinner)/;
 const IMAGE = /^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+)-\d+(?:\.\d+)*-([a-z0-9][a-z0-9-]*)$/;
 
+/** Ubuntu's kernels no server runs were not kept; Debian has one kernel, its packages name it. */
+const skipped = (source: string, entry: SourceEntry) => KERNEL_SOURCE.test(source) && entry.kernel && entry.images.size === 0;
+
 const bytes = (text: string) => Buffer.from(text, 'latin1');
 const ECOSYSTEM = bytes('"ecosystem"');
 const NAME = bytes('"name"');
@@ -109,10 +112,11 @@ function endOfObject(text: string, from: number): number {
   throw new Error('An advisory is cut');
 }
 
-/** Reads the advisories of the releases asked for, all of one source. `kernels`: the images in use (`6.8.0-generic`), the only kernels of Ubuntu kept. */
+/** Reads the advisories of the releases asked for, all of one source. `kernels`: the images in use (`6.8.0-generic`), the only kernels of Ubuntu kept with those that replaced them. */
 export class DebAdvisoryCollector {
   private readonly releases = new Map<string, { release: LinuxRelease; reserved: boolean; sources: Map<string, SourceEntry> }>();
-  private readonly upstreams: Set<string>;
+  /** By release, whether a kernel is kept: the answer is the same for every record. */
+  private readonly keptKernels = new Map<string, boolean>();
   private readonly held = new Map<string, Map<string, SourceEntry>>();
   /** Flaws, once per release and package: what the reading brings, for the log and the tests. */
   records = 0;
@@ -124,7 +128,22 @@ export class DebAdvisoryCollector {
       this.releases.set(release.ecosystem, { release, reserved: false, sources });
       if (release.reserved) this.releases.set(release.reserved, { release, reserved: true, sources });
     }
-    this.upstreams = new Set(Array.from(kernels, (key) => key.slice(0, key.indexOf('-'))));
+  }
+
+  /** Whether a server runs this kernel, or one it replaced. `flavours`: the first word of its flavour is enough. */
+  private keepsKernel(release: LinuxRelease, key: string, flavours = false): boolean {
+    const asked = `${release.label}|${key}|${flavours}`;
+    let kept = this.keptKernels.get(asked);
+    if (kept === undefined) {
+      const [series, word] = [key.slice(0, key.indexOf('-')), key.slice(key.indexOf('-') + 1)];
+      kept = Array.from(this.kernels).some((used) => {
+        const flavour = used.slice(used.indexOf('-') + 1);
+        const same = flavours && flavour.startsWith(word) ? `${series}-${flavour}` : key;
+        return same === used || replacesKernel(release, same, used);
+      });
+      this.keptKernels.set(asked, kept);
+    }
+    return kept;
   }
 
   /**
@@ -140,7 +159,7 @@ export class DebAdvisoryCollector {
       if (wanted) {
         const start = content.lastIndexOf(123, content.lastIndexOf(PACKAGE, at));
         const end = next < 0 ? content.length : content.lastIndexOf(123, content.lastIndexOf(PACKAGE, next));
-        const text = this.entryText(content, start, end, at);
+        const text = this.entryText(wanted.release, content, start, end, at);
         if (text) {
           head ??= this.head(content);
           if (head.withdrawn) return;
@@ -166,7 +185,7 @@ export class DebAdvisoryCollector {
   }
 
   /** The text of one entry, without the lists it does not need; null for a kernel no server runs. */
-  private entryText(content: Buffer, start: number, end: number, ecosystem: number): string | null {
+  private entryText(release: LinuxRelease, content: Buffer, start: number, end: number, ecosystem: number): string | null {
     const entry = content.subarray(start, end);
     const after = entry.indexOf(NAME, ecosystem - start);
     const name = valueAfter(entry, after >= 0 && after < ecosystem - start + 200 ? after : entry.indexOf(NAME), NAME.length);
@@ -177,9 +196,7 @@ export class DebAdvisoryCollector {
       if (image >= 0) {
         kernel = true;
         const key = IMAGE.exec(entry.toString('latin1', image + 1, entry.indexOf(34, image + 1)));
-        if (!key || !this.upstreams.has(key[1])) return null;
-        const word = key[2].split('-')[0];
-        if (![...this.kernels].some((wanted) => wanted.startsWith(`${key[1]}-${word}`))) return null;
+        if (!key || !this.keepsKernel(release, `${key[1]}-${key[2].split('-')[0]}`, true)) return null;
       }
     }
     const cuts: Array<[number, number]> = [];
@@ -220,12 +237,18 @@ export class DebAdvisoryCollector {
       const image = IMAGE.exec(binary_name ?? '');
       if (!image) continue;
       source.kernel = true;
-      if (this.kernels.has(`${image[1]}-${image[2]}`)) source.images.add(`${image[1]}-${image[2]}`);
+      const key = `${image[1]}-${image[2]}`;
+      if (this.keepsKernel(wanted.release, key)) source.images.add(key);
     }
     for (const version of affected.versions ?? []) source.versions.add(version);
     const fixes = fixesOf(affected);
     for (const version of fixes) source.versions.add(version);
     source.fixes.add(cve, wanted.reserved ? [] : fixes, wanted.reserved ? fixes : []);
+  }
+
+  /** How many sources each release has in the file. */
+  sizes(): Map<string, number> {
+    return new Map(Array.from(this.held, ([release, sources]) => [release, Array.from(sources).filter(([source, entry]) => !skipped(source, entry)).length]));
   }
 
   async *results(): AsyncGenerator<PackageAdvisories> {
@@ -234,8 +257,7 @@ export class DebAdvisoryCollector {
       for (const [source, entry] of sources) {
         await share.rest();
         const kernel = entry.kernel || source === 'linux';
-        // Ubuntu's kernels no server runs were skipped; Debian has one kernel, its packages name it.
-        if (KERNEL_SOURCE.test(source) && entry.kernel && entry.images.size === 0) continue;
+        if (skipped(source, entry)) continue;
         yield { release, source, kernel, binaries: [...entry.images].sort(), versions: [...entry.versions].sort(), fixes: entry.fixes.list() };
       }
       sources.clear();
@@ -273,6 +295,10 @@ export class ApkAdvisoryCollector {
       const from = starts.length === 1 && starts[0] !== '0' ? starts[0] : undefined;
       for (const cve of cves) fixes.add(cve, fixesOf(affected), [], from);
     }
+  }
+
+  sizes(): Map<string, number> {
+    return new Map(Array.from(this.held, ([release, packages]) => [release, packages.size]));
   }
 
   async *results(): AsyncGenerator<PackageAdvisories> {
@@ -328,6 +354,10 @@ export class RpmAdvisoryCollector {
         else if (flaws[flaws.length - 1] !== cves) flaws.push(cves);
       }
     }
+  }
+
+  sizes(): Map<string, number> {
+    return new Map(Array.from(this.held, ([release, packages]) => [release, packages.size]));
   }
 
   async *results(): AsyncGenerator<PackageAdvisories> {

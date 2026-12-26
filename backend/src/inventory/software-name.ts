@@ -26,6 +26,21 @@ const DISTRIBUTIONS: Record<string, string> = {
 /** `Red Hat, Inc.`, `SUSE LLC <https://www.suse.com/>`: the distribution its first words name. */
 const distributionFormat = (brand: string): string | null =>
   Object.entries(DISTRIBUTIONS).find(([name]) => brand === name || brand.startsWith(`${name} `))?.[1] ?? null;
+
+/**
+ * Who a package says it comes from, for a server of Red Hat or AlmaLinux: from them, from a vendor, or from another
+ * distribution, which is unknown (another server has a package of that name, and it says nothing of this one).
+ */
+const BUILDERS = ['red_hat', 'vendor', 'unknown'] as const;
+export function packageBuilder(publisher: string | null): (typeof BUILDERS)[number] {
+  if (!publisher) return 'unknown';
+  if (/red ?hat|almalinux/i.test(publisher)) return 'red_hat';
+  return distributionFormat(readProductName({ vendor: publisher, product: 'x' }).brand.join(' ')) ? 'unknown' : 'vendor';
+}
+/** Of the publishers two servers give a package, the one that says most of it: whichever server was read first. */
+export const surerPublisher = (kept: string | null, seen: string | null): string | null => (
+  BUILDERS.indexOf(packageBuilder(seen)) < BUILDERS.indexOf(packageBuilder(kept)) ? seen : kept);
+
 const PACKAGE_NAME = /^[a-z0-9][a-z0-9+._-]*$/i;
 
 /**

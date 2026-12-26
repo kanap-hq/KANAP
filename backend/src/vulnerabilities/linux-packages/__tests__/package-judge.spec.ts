@@ -69,6 +69,31 @@ async function main() {
   assert.equal(noble.judgeKernel(null, [old, hwe])!.name, hwe.name);
   assert.equal(noble.judgeKernel('6.8.0-31-custom', [pkg('linux-image-6.8.0-31-custom', '6.8.0-31.31custom1')]), null, 'a kernel built elsewhere');
 
+  // A series Canonical replaced: what stays open in it is closed by the next one of the same flavour.
+  const rolling = new ReleaseJudge(release('Ubuntu 24.04'), await ubuntu(['Ubuntu 24.04'], ['6.8.0-generic', '6.14.0-generic', '7.0.0-generic'], [
+    ubuntuRecord('CVE-2026-0061', [
+      { name: 'linux', ecosystem: U, binaries: ['linux-image-6.8.0-90-generic'] }, { name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] },
+      { name: 'linux-hwe-6.17', ecosystem: U, fixed: '6.17.0-20.20~24.04.1', binaries: ['linux-image-6.17.0-20-generic'] },
+      { name: 'linux-hwe-7.0', ecosystem: U, fixed: '7.0.0-34.34~24.04.1', binaries: ['linux-image-7.0.0-34-generic'] }, { name: 'linux-aws-7.0', ecosystem: U, fixed: '7.0.0-1999.1~24.04.1', binaries: ['linux-image-7.0.0-1999-aws'] },
+    ]),
+    ubuntuRecord('CVE-2026-0062', [{ name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, binaries: ['linux-image-7.0.0-34-generic'] }]),
+    ubuntuRecord('CVE-2026-0063', [{ name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }]),
+    ubuntuRecord('CVE-2026-0064', [{ name: 'linux-hwe-6.14', ecosystem: U, fixed: '6.14.0-37.37~24.04.1', binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, binaries: ['linux-image-7.0.0-34-generic'] }]),
+    ubuntuRecord('CVE-2026-0065', [{ name: 'linux-hwe-6.14', ecosystem: U, fixed: '6.14.0-37.37~24.04.1', binaries: ['linux-image-6.14.0-37-generic'] }]),
+  ]));
+  const [ga, abandoned, latest] = [pkg('linux-image-6.8.0-31-generic', '6.8.0-31.31'), pkg('linux-image-6.14.0-24-generic', '6.14.0-24.24~24.04.3'), pkg('linux-image-7.0.0-34-generic', '7.0.0-34.34~24.04.1')];
+  const replaced = rolling.judgeKernel('6.14.0-24-generic', [ga, abandoned])!;
+  assert.deepEqual([replaced.source, replaced.verdict.cves, replaced.verdict.target], ['linux-hwe-6.14', ['CVE-2026-0065', 'CVE-2026-0061'], '7.0.0-34.34~24.04.1'], 'the newest series of the same flavour');
+  assert.deepEqual(replaced.verdict.unfixed, ['CVE-2026-0062', 'CVE-2026-0063', 'CVE-2026-0064'], 'what the next series does not correct, or does not name, is not said to be closed by it');
+  assert.deepEqual([rolling.judgeKernel('6.8.0-31-generic', [ga])!.verdict.cves, rolling.judgeKernel('6.8.0-31-generic', [ga])!.verdict.unfixed], [[], ['CVE-2026-0061']], 'the kernel the release came with is corrected to its end: no other is proposed');
+  assert.deepEqual([rolling.judgeKernel('7.0.0-34-generic', [abandoned, latest])!.verdict.cves, rolling.judgeKernel(null, [abandoned])!.verdict.doubtful], [[], ['CVE-2026-0065', 'CVE-2026-0061']]);
+
+  // The corrected kernel is installed and does not run yet: there is nothing to install.
+  assert.deepEqual([rolling.judgeKernel('6.14.0-24-generic', [abandoned, latest])!.verdict.reasons, rolling.judgeKernel('6.14.0-24-generic', [abandoned, latest])!.verdict.cves.length, replaced.verdict.reasons], [['restart'], 2, []]);
+  const waits = (images: InstalledPackage[]) => noble.judgeKernel('6.8.0-31-generic', images)!.verdict;
+  assert.deepEqual([waits([old, pkg('linux-image-6.8.0-90-generic', '6.8.0-90.91')]).reasons, waits([old, pkg('linux-image-6.8.0-90-generic', '6.8.0-90.91')]).target], [['restart'], '6.8.0-90.91']);
+  assert.deepEqual([waits([old, pkg('linux-image-6.8.0-60-generic', '6.8.0-60.63')]).reasons, waits([old, hwe]).reasons], [[], []], 'a later one without the fix, or of another series, changes nothing');
+
   // ---- Debian
   const bookworm = new ReleaseJudge(release('Debian 12'), await debian(['Debian 12'], [
     record('DEBIAN-CVE-2026-0010', ['CVE-2026-0010'], [{ name: 'curl', ecosystem: 'Debian:12', fixed: '7.88.1-10+deb12u9' }]),
@@ -94,17 +119,23 @@ async function main() {
   assert.deepEqual([redhat('openssl', '3.0.7-18.el9_2').doubtful, redhat('openssl', '3.0.7-18.el9_2').reasons], [['CVE-2026-0020'], ['extended_support']], 'fixed in its extended stream, which the inventory does not name');
   assert.deepEqual(redhat('sudo', '1.9.5p2-9.el9').reasons, ['extended_support'], 'fixed there alone');
   assert.deepEqual([redhat('nodejs', '18.20.2-1.module+el9.4.0+21742+692df1ea').doubtful, redhat('nodejs', '18.20.2-1.module+el9.4.0+21742+692df1ea').reasons], [['CVE-2026-0021'], ['module']]);
+  assert.deepEqual(['a1b2c3d4', '409a293e'].map((mark) => redhat('nodejs', `18.20.4-1.module+el9.4.0+22195+${mark}`).doubtful), [[], []], 'the same build of the module, for another context');
   assert.deepEqual(redhat('nodejs', '16.20.2-8.el9_4').cves, [], 'the package outside the module is not the one the advisory speaks of');
   assert.deepEqual(redhat('bind', '9.16.23-14.el9_3').reasons, ['epoch'], 'the numbering changed, and the inventory does not give it');
   // Who built it
   for (const [name, version, publisher] of [['openssl', '3.0.7-27.el9', 'Example Corp'], ['nginx', '1.24.0-1.el9.ngx', null], ['htop', '3.3.0-1.el9', null], ['openssl', '1.1.1k-14.el8_10', 'Red Hat, Inc.']] as const) {
     assert.deepEqual(el9.judge(pkg(name, version, publisher)), { kind: 'unrecognised' }, `${name} ${version} ${publisher}`);
   }
-  assert.deepEqual(said(el9.judge(pkg('openssl', '3.0.7-27.el9', 'Ubuntu Developers'))).cves, ['CVE-2026-0020'], 'the publisher another server of the workspace gave the same name');
+  for (const other of ['Ubuntu Developers', 'Debian OpenSSL Team', 'Rocky Enterprise Software Foundation', 'CentOS', 'Oracle America', 'SUSE LLC <https://www.suse.com/>', 'Fedora Project', 'Amazon Linux']) {
+    assert.deepEqual(said(el9.judge(pkg('openssl', '3.0.7-27.el9', other))).cves, ['CVE-2026-0020'], `${other}: the publisher another server of the workspace gave the same name`);
+  }
   assert.deepEqual(said(el9.judge(pkg('htop', '3.3.0-1.el9', 'Red Hat, Inc.'))).cves, [], 'Red Hat\'s, and in no advisory');
   assert.equal(el9.judge(pkg('gpg-pubkey', 'fd431d51-4ae0493b')).kind, 'kernel_part', 'the key of a repository is no package');
   const kernel = el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-503.11.1.el9_5'), pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!;
   assert.deepEqual([kernel.source, kernel.version, kernel.verdict.cves], ['kernel', '5.14.0-427.13.1.el9_4', ['CVE-2026-0023']]);
+
+  const installed = pkg('kernel-core', '5.14.0-503.11.1.el9_5');
+  assert.deepEqual([el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [installed, pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons, el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons], [['restart'], []]);
 
   // ---- Alpine
   const v320 = new ReleaseJudge(release('Alpine Linux 3.20'), await apk(['Alpine Linux 3.20'], [

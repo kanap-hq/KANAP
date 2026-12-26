@@ -9,7 +9,7 @@ import {
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
-import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
+import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
 
 /** What a reading found and changed, as its report says it. */
@@ -113,7 +113,10 @@ export class InventoryReadingService {
         const known = identities.get(identity.key);
         // A part of the system for one machine and a program for another: it is a program.
         if (!known) identities.set(identity.key, identity);
-        else if (known.component && !identity.component) known.component = null;
+        else {
+          if (known.component && !identity.component) known.component = null;
+          if (isPackage(known)) known.publisher = surerPublisher(known.publisher, identity.publisher);
+        }
         const entry = seen.get(identity.key) ?? { identity, versions: new Set<string>() };
         entry.versions.add(softwareVersion(item) ?? '');
         seen.set(identity.key, entry);
@@ -248,8 +251,8 @@ export class InventoryReadingService {
   private async storeSoftware(mg: EntityManager, tenantId: string, identities: readonly SoftwareIdentity[]): Promise<Map<string, string>> {
     const keys = identities.map((item) => item.key);
     const read = async () => (await mg.query(
-      `SELECT id, software_key, component FROM inventory_software WHERE tenant_id = $1 AND software_key = ANY($2::text[])`, [tenantId, keys],
-    )) as Array<{ id: string; software_key: string; component: string | null }>;
+      `SELECT id, software_key, component, publisher FROM inventory_software WHERE tenant_id = $1 AND software_key = ANY($2::text[])`, [tenantId, keys],
+    )) as Array<{ id: string; software_key: string; component: string | null; publisher: string | null }>;
     let rows = await read();
     const known = new Set(rows.map((row) => row.software_key));
     const added = identities.filter((item) => !known.has(item.key));
@@ -269,6 +272,14 @@ export class InventoryReadingService {
     const programs = new Set(identities.filter((item) => !item.component).map((item) => item.key));
     const unmarked = rows.filter((row) => row.component && programs.has(row.software_key)).map((row) => row.id);
     if (unmarked.length > 0) await mg.query(`UPDATE inventory_software SET component = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, unmarked]);
+    // A package keeps the publisher that says most of it: a Rocky server read first says nothing of Red Hat's.
+    const seen = new Map(identities.filter(isPackage).map((item) => [item.key, item.publisher]));
+    const published = rows.flatMap((row) => {
+      const publisher = seen.has(row.software_key) ? surerPublisher(row.publisher, seen.get(row.software_key)!) : row.publisher;
+      return publisher === row.publisher ? [] : [{ id: row.id, publisher }];
+    });
+    if (published.length > 0) await mg.query(
+      `UPDATE inventory_software s SET publisher = i.publisher FROM jsonb_to_recordset($2::jsonb) AS i(id uuid, publisher text) WHERE s.tenant_id = $1 AND s.id = i.id`, [tenantId, JSON.stringify(published)]);
     return new Map(rows.map((row) => [row.software_key, row.id]));
   }
 
