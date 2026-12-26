@@ -26,7 +26,7 @@ export default function PackageCheckLines({ check, of = 'server' }: { check: Pac
         {!!check.unfixed && <span>{`· ${t(`${K}.unfixed${check.unfixed_kernel ? 'Kernel' : ''}`, { count: check.unfixed, kernel: check.unfixed_kernel })}`}</span>}
         {check.unfixed === null && <span>{`· ${t(`${K}.fixedOnly`)}`}</span>}
       </Typography>
-      {check.kernel?.version === null && <Typography component="div" sx={lineSx}>{t(`${K}.kernelNotExamined`)}</Typography>}
+      {check.kernel?.version === null && <Typography component="div" sx={lineSx}>{t(`${K}.kernelMissing.${check.kernel.missing ?? 'foreign'}`, { name: check.kernel.name })}</Typography>}
       {check.kernel?.version && !check.kernel.known && <Typography component="div" sx={lineSx}>{t(`${K}.kernelUnknown`, { version: check.kernel.version })}</Typography>}
     </Box>
   );

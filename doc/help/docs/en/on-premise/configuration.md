@@ -479,6 +479,8 @@ Notes:
 
 - The API needs outbound HTTPS, port 443, to `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` and `euvdservices.enisa.europa.eu`, or to your mirrors (see [Firewall rules](#firewall-rules)).
 - For Linux servers whose inventory lists their packages, and for the containers of the applications, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) and `dl-cdn.alpinelinux.org` (Alpine). Without them or a [mirror](#linux-packages-mirror), the packages are not examined and the record of each server or application says so.
+- Reading the advisories of Ubuntu takes memory for less than a minute a day: about 150 MB more in the API, and 65 MB for the `unxz` program it runs in the same container.
+- An address that redirects the advisories or the package lists to another host is refused: `LINUX_PACKAGES_FEED_URL` names the final address of a mirror.
 - Without a mirror, the CVE.org list comes from the GitHub releases: the full export at the first reading (about 640 MB, read in about a minute), then the daily changes, from 0.5 to 13 MB a day. The API needs outbound HTTPS, port 443, to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`.
 - The CVE.org list takes about 700 MB more in the database. During the first reading, the `api` container needs about 1.4 GB of temporary disk space.
 - A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped.

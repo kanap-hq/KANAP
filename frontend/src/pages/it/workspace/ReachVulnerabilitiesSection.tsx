@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
-import { containerName, doubtTexts, reservedText, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
+import { containerName, doubtTexts, needsRestart, reservedText, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
@@ -173,9 +173,10 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
       width: 132,
       wrap: true,
       render: (row) => {
-        const reserved = reservedText(row.package, t);
-        const text = row.target_version ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.updates.reasons.reserved')}</Box>;
-        return reserved ? <TextTooltip title={reserved}>{text}</TextTooltip> : text;
+        const restart = needsRestart(row.package);
+        const hints = [restart && t(`${K}.restartHint`, { version: row.target_version }), reservedText(row.package, t)].filter(Boolean);
+        const text = restart ? t(`${K}.restart`) : row.target_version ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.updates.reasons.reserved')}</Box>;
+        return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
       },
     },
     ...(rows.some((row) => row.servers) ? [{

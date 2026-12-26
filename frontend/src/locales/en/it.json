@@ -962,9 +962,12 @@
         "installed": "{{release}}, installed as {{packages}}",
         "outcome": {
           "closed": "update to {{version}}",
+          "restart": "restart, {{version}} or a later one is installed",
           "to_confirm": "to confirm, update to {{version}}",
           "reserved": "fixed by Ubuntu Pro only, in {{version}}"
         },
+        "restart": "Restart",
+        "restartHint": "Kernel {{version}}, or a later one, is installed: restart to run it.",
         "reserved_one": "{{count, count}} vulnerability fixed for Ubuntu Pro subscribers only",
         "reserved_other": "{{count, count}} vulnerabilities fixed for Ubuntu Pro subscribers only",
         "reservedIn_one": "{{count, count}} vulnerability fixed for Ubuntu Pro subscribers only, in {{version}}",
@@ -1023,17 +1026,22 @@
           "unrecognisedHint": "Not the distribution's own packages, so not examined: {{names}}",
           "moreNames_one": "and {{count, count}} more",
           "moreNames_other": "and {{count, count}} more",
-          "unfixed_one": "{{count, count}} known vulnerability without a fix",
-          "unfixed_other": "{{count, count}} known vulnerabilities without a fix",
-          "unfixedKernel_one": "{{count, count}} known vulnerability without a fix, in the kernel",
-          "unfixedKernel_other": "{{count, count}} known vulnerabilities without a fix, of which {{kernel, count}} in the kernel",
+          "unfixed_one": "{{count, count}} known vulnerability with no published fix, or not assessed yet",
+          "unfixed_other": "{{count, count}} known vulnerabilities with no published fix, or not assessed yet",
+          "unfixedKernel_one": "{{count, count}} known vulnerability with no published fix, or not assessed yet, in the kernel",
+          "unfixedKernel_other": "{{count, count}} known vulnerabilities with no published fix, or not assessed yet, of which {{kernel, count}} in the kernel",
           "fixedOnly": "only fixed vulnerabilities are published by this distribution",
           "partial": "Packages not examined: the inventory lists only part of the packages of this server.",
           "partial_container": "Packages not examined: the file lists only part of the packages of this image.",
           "no_system": "Packages not examined: the file does not name a Linux distribution.",
           "not_examined": "Packages not examined: the advisories of {{release}} are not read in this version.",
           "not_read": "Packages not examined yet: the advisories of {{release}} are to be read.",
-          "kernelNotExamined": "Kernel not examined: it is not one of the distribution's.",
+          "kernelMissing": {
+            "foreign": "Kernel not examined: it is not one of the distribution's.",
+            "not_listed": "Kernel {{name}} not examined: the inventory does not list its package.",
+            "not_read": "Kernel {{name}} not examined yet: its advisories are to be read.",
+            "not_published": "Kernel not examined: this distribution publishes almost nothing about its kernel."
+          },
           "kernelUnknown": "The inventory does not say which kernel runs: the newest one installed is examined ({{version}})."
         }
       }

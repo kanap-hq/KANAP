@@ -31,7 +31,8 @@ export type PackageCheck = {
   /** Null: the distribution does not publish them. */
   unfixed: number | null;
   unfixed_kernel: number | null;
-  kernel: { known: boolean; name: string | null; version: string | null } | null;
+  /** Without a version it was not examined, and `missing` says why. */
+  kernel: { known: boolean; name: string | null; version: string | null; missing?: 'not_listed' | 'not_read' | 'not_published' | 'foreign' } | null;
 };
 
 /** A container of an application, from the list of its components (`ApplicationContainer`). */
@@ -73,6 +74,9 @@ const REASONS = new Set(['module', 'extended_support', 'epoch', 'several_fixes',
 
 /** Why vulnerabilities of a package are to be confirmed, one sentence each. */
 export const doubtTexts = (reasons: string[], t: Translate): string[] => reasons.filter((reason) => REASONS.has(reason)).map((reason) => t(`${K}.doubt.${reason}`));
+
+/** The kernel that corrects it is installed, and the servers did not restart on it: there is nothing to install. */
+export const needsRestart = (pkg: Pick<LinuxPackage, 'reasons'> | null | undefined): boolean => !!pkg?.reasons.includes('restart');
 
 /** What a subscription to Ubuntu Pro would fix beyond the target. */
 export const reservedText = ({ reserved }: LinuxPackage, t: Translate): string | null => (

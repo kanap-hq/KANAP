@@ -200,6 +200,15 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.getByText(/names this vulnerability for later versions only/)).toBeInTheDocument();
   });
 
+  it('asks for a restart when the kernel that corrects it is installed already', async () => {
+    renderPage();
+    const kernel = { ...PACKAGE, package: { ...PACKAGE.package, name: 'linux-hwe-6.14', kernel: true, reasons: ['restart'], reserved: null }, target: { ...PACKAGE.target, version: '7.0.0-34.34', number: '7.0.0-34.34' } };
+    getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, ...kernel } });
+    act(() => grid.props!.onCellClicked({ data: kernel }));
+    expect(await screen.findByText('Kernel 7.0.0-34.34, or a later one, is installed: restart to run it.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Update to/)).toBeNull();
+  });
+
   it('says what each view leaves to another place: the packages to the updates, a server not examined to its record', async () => {
     renderPage('/it/vulnerabilities');
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();

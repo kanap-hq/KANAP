@@ -1,6 +1,6 @@
 import '../../../i18n';
 import i18n from '../../../i18n';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
@@ -375,9 +375,23 @@ describe('ReachVulnerabilitiesSection', () => {
     // The count leads where the packages are.
     expect(screen.getByTestId('reach-vulnerabilities-count')).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12');
     const check = screen.getByTestId('reach-package-check');
-    for (const text of ['Ubuntu 24.04 · 700 packages examined', '12 not recognised', '57 known vulnerabilities without a fix, of which 41 in the kernel', 'the newest one installed is examined (6.8.0-31.31)']) expect(check).toHaveTextContent(text);
+    for (const text of ['Ubuntu 24.04 · 700 packages examined', '12 not recognised', '57 known vulnerabilities with no published fix, or not assessed yet, of which 41 in the kernel', 'the newest one installed is examined (6.8.0-31.31)']) expect(check).toHaveTextContent(text);
     expect(within(check).getByRole('img', { name: /docker-ce, grafana and 10 more/ })).toBeInTheDocument();
     expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
+  });
+
+  it('asks for a restart when the kernel that corrects it is installed, and says why a kernel is not examined', () => {
+    const kernel = pack('linux-hwe-6.14', { target_version: '7.0.0-34.34~24.04.1', package: { ...pack('linux-hwe-6.14').package, kernel: true, reasons: ['restart'] } });
+    renderSection({ data: { rows: [], packages: [kernel], package_check: CHECK, totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const cells = within(within(screen.getByRole('table', { name: 'Linux packages to update' })).getAllByRole('row')[1]).getAllByRole('cell');
+    expect(cells[2]).toHaveTextContent(/^Restart$/);
+    expect(cells[2].querySelector('[aria-description]')).toHaveAttribute('aria-description', 'Kernel 7.0.0-34.34~24.04.1, or a later one, is installed: restart to run it.');
+    cleanup();
+    for (const [missing, text] of [['not_listed', /6\.8\.0-31-generic not examined: the inventory does not list its package/], ['not_read', /its advisories are to be read/], ['not_published', /publishes almost nothing about its kernel/], ['foreign', /not one of the distribution's/]] as const) {
+      const { unmount } = renderSection({ data: { rows: [], packages: [], totals: null, package_check: { ...CHECK, kernel: { known: true, name: '6.8.0-31-generic', version: null, missing } } } });
+      expect(screen.getByTestId('reach-package-check')).toHaveTextContent(text);
+      unmount();
+    }
   });
 
   it('never says that nothing is to review on a server whose packages are not examined', () => {
