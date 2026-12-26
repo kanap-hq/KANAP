@@ -55,14 +55,22 @@ function testMalformedEntryRefusesTheFile() {
     { cve: 'cve-2026-0002' }, { product: 'Grafana' }, { fixed: [] }, { fixed: ['v13.2.9'] }, { fixed: ['13.2.9', '13.1.4'] }, { fixed: ['13.2', '13.2.0'] },
     { fixed: ['1.2.3.4.5.6.7'] }, { fixed: Array.from({ length: 51 }, (_, i) => `${i + 1}.0`) }, { uncertain_from: null }, { uncertain_from: '' },
     { uncertain_from: '13.2' }, { status: 'Confirmed' }, { method: 3 }, { added_at: '2026-12-26' }, { added_at: '2026-02-31T10:00:00Z' },
-    { source_url: 'http://example.com/x' }, { source_url: 'javascript:alert(1)' }, { quote: 'two\nlines' }, { quote: 'x'.repeat(501) },
+    { source_url: 'http://example.com/x' }, { source_url: 'javascript:alert(1)' }, { source_url: 'https://user:secret@example.com/x' }, { source_url: `https://example.com/${'x'.repeat(2000)}` }, { method: 'x'.repeat(101) }, { quote: 'two\nlines' }, { quote: 'x'.repeat(501) },
     { cve: document.fixes[0].cve, product: document.fixes[0].product },
   ]) assert.throws(() => parseFeed(broken(patch)), FeedRefused, JSON.stringify(patch).slice(0, 80));
+  // PostgreSQL keeps no null character: said in words, before any write.
+  for (const field of ['method', 'source_url', 'quote']) {
+    assert.throws(() => parseFeed(broken({ [field]: field === 'source_url' ? 'https://example.com/\0' : 'a\0b' })), /null character/, field);
+  }
   // Five hundred characters, as a reader counts them.
   assert.equal(parseFeed(broken({ quote: '\u{1F512}'.repeat(500) })).fixes.length, 2);
   for (const patch of [{ format: 2 }, { format: '1' }, { generated_at: null }, { generated_at: '2026-12-26T10:00:00+01:00' }, { fixes: null }]) {
     assert.throws(() => parseFeed(JSON.stringify({ ...document, ...patch })), FeedRefused, JSON.stringify(patch));
   }
+  // A date ahead of the clock would refuse every file after it; a day of drift is let through.
+  const ahead = (hours: number) => JSON.stringify({ ...document, generated_at: `${new Date(Date.now() + hours * 3_600_000).toISOString().slice(0, 19)}Z` });
+  assert.throws(() => parseFeed(ahead(25)), /in the future/);
+  assert.equal(parseFeed(ahead(23)).fixes.length, document.fixes.length);
   assert.throws(() => parseFeed('{"format":1'), FeedRefused);
   assert.throws(() => parseFeed('null'), FeedRefused);
 }

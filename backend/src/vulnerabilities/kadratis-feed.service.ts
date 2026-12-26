@@ -76,13 +76,15 @@ export class KadratisFeedService {
   /** The pass. It never throws: a failure is in the summary and on `vulnerability_feed_sources`. */
   async collect(runtime: KadratisRuntime = defaultKadratisRuntime()): Promise<KadratisSummary> {
     if (runtime.keys.length === 0) return { status: 'disabled', fixes: 0 };
+    let started: string | null = null;
     try {
+      [{ started }] = await this.dataSource.query(`SELECT clock_timestamp()::text AS started`);
       const feed = await this.download(runtime);
       return await this.store(feed);
     } catch (error: any) {
       const message = String(error?.message ?? error).slice(0, ERROR_LIMIT);
       this.logger.warn(`[kadratis-feed] ${message}`);
-      await this.markFailure(message, error instanceof FeedSignatureRefused)
+      await this.markFailure(message, error instanceof FeedSignatureRefused, started)
         .catch((failure) => this.logger.warn(`[kadratis-feed] progress: ${String(failure?.message ?? failure).slice(0, ERROR_LIMIT)}`));
       return { status: error instanceof FeedRefused ? 'refused' : 'failed', fixes: 0, error: message };
     }
@@ -161,7 +163,7 @@ export class KadratisFeedService {
       }
       await mg.query(
         `UPDATE vulnerability_feed_sources
-            SET last_success_at = now(), last_attempt_at = now(), last_error = NULL,
+            SET last_success_at = clock_timestamp(), last_attempt_at = now(), last_error = NULL,
                 cursor = jsonb_build_object('generated_at', $2::text, 'first_generated_at', $3::text)
           WHERE source = $1`,
         [KADRATIS_SOURCE, feed.generatedAt, held?.cursor?.first_generated_at ?? feed.generatedAt],
@@ -170,16 +172,20 @@ export class KadratisFeedService {
     });
   }
 
-  /** Keeps the previous success. A first signature mismatch in a row counts, and shows no error by itself. */
-  private async markFailure(message: string, signature: boolean): Promise<void> {
+  /**
+   * Keeps the previous success. A first signature mismatch in a row counts, and shows no error by itself.
+   * Nothing is said when another reader has succeeded since this one started: the data held is right.
+   */
+  private async markFailure(message: string, signature: boolean, started: string | null): Promise<void> {
     await this.dataSource.query(
       `INSERT INTO vulnerability_feed_sources AS s (source, last_attempt_at, last_error, cursor)
        VALUES ($1, now(), CASE WHEN $3 THEN NULL ELSE $2 END, CASE WHEN $3 THEN '{"signature_misses": 1}'::jsonb ELSE '{}'::jsonb END)
        ON CONFLICT (source) DO UPDATE
          SET last_attempt_at = now(),
              last_error = CASE WHEN $3 AND s.last_error IS NULL AND NOT s.cursor ? 'signature_misses' THEN NULL ELSE $2 END,
-             cursor = CASE WHEN $3 THEN jsonb_set(s.cursor, '{signature_misses}', to_jsonb(COALESCE((s.cursor->>'signature_misses')::int, 0) + 1)) ELSE s.cursor END`,
-      [KADRATIS_SOURCE, message, signature],
+             cursor = CASE WHEN $3 THEN jsonb_set(s.cursor, '{signature_misses}', to_jsonb(COALESCE((s.cursor->>'signature_misses')::int, 0) + 1)) ELSE s.cursor END
+         WHERE s.last_success_at IS NULL OR $4::timestamptz IS NULL OR s.last_success_at < $4::timestamptz`,
+      [KADRATIS_SOURCE, message, signature, started],
     );
   }
 }

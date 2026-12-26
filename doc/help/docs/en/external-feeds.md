@@ -33,7 +33,7 @@ On the hosted service, turning the vulnerabilities off asks for a confirmation f
 - **What it covers**: some products only, whose vendors publish their release notes on GitHub. A missing product or vulnerability says nothing: your version may be concerned or not.
 - **What is sent**: nothing about your technologies. Kadratis downloads the whole file, then compares it with your versions on its own server.
 - **Where it comes from**: `raw.githubusercontent.com`. On-premise, `KADRATIS_FEED_URL` names a mirror (see [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities)).
-- **What is refused**: a file that is damaged, wrongly signed or older than the last one read. The fixes already read are kept, and a line gives the reason.
+- **What is refused**: a file that is damaged, wrongly signed, older than the last one read, or dated more than a day ahead. The fixes already read are kept, and a line gives the reason.
 
 See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the effect on your vulnerabilities.
 

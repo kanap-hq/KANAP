@@ -42,6 +42,10 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SIGNATURE = /^[A-Za-z0-9+/]{86}==$/;
 const MAX_FIXED = 50;
 const MAX_QUOTE = 500;
+const MAX_METHOD = 100;
+const MAX_URL = 2000;
+/** A file dated later than this ahead of the clock would refuse every true one after it. */
+const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
 
 /** Refuses the bytes no key of `keys` (PEM) signed. To call before anything is inflated or parsed. */
 export function assertSigned(bytes: Buffer, signatureText: string, keys: readonly string[]): void {
@@ -62,6 +66,7 @@ export function parseFeed(text: string): KadratisFeed {
   }
   if (document?.format !== 1) throw new FeedRefused(`Format ${JSON.stringify(document?.format)?.slice(0, 40)} is not read by this version: refused`);
   if (!isInstant(document.generated_at)) throw new FeedRefused('The file has no date (generated_at): refused');
+  if (Date.parse(document.generated_at) > Date.now() + MAX_AHEAD_MS) throw new FeedRefused(`The file is dated in the future (${document.generated_at}): refused`);
   if (!Array.isArray(document.fixes)) throw new FeedRefused('The file has no list of fixes: refused');
   const seen = new Set<string>();
   const fixes = document.fixes.map((raw: any, index: number) => {
@@ -101,16 +106,19 @@ function faultOf(raw: any): string | null {
   if (raw.uncertain_from !== undefined
     && (!matches(raw.uncertain_from, VERSION) || !isNewer(numbersOf(raw.uncertain_from), numbersOf(fixed[fixed.length - 1])))) return 'uncertain_from';
   if (!matches(raw.status, STATUS)) return 'status';
-  if (typeof raw.method !== 'string') return 'method';
+  if ([raw.method, raw.source_url, raw.quote].some((text) => typeof text === 'string' && text.includes('\0'))) return 'a null character';
+  if (typeof raw.method !== 'string' || raw.method.length > MAX_METHOD) return 'method';
   if (!isInstant(raw.added_at)) return 'added_at';
   if (!isHttps(raw.source_url)) return 'source_url';
-  if (typeof raw.quote !== 'string' || Array.from(raw.quote).length > MAX_QUOTE || /[\n\r\0]/.test(raw.quote)) return 'quote';
+  if (typeof raw.quote !== 'string' || Array.from(raw.quote).length > MAX_QUOTE || /[\n\r]/.test(raw.quote)) return 'quote';
   return null;
 }
 
 function isHttps(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^https:\/\/\S+$/.test(value)) return false;
-  return URL.canParse(value);
+  if (typeof value !== 'string' || value.length > MAX_URL || !/^https:\/\/\S+$/.test(value) || !URL.canParse(value)) return false;
+  // An address with a user or a password in it is no page to send anyone to.
+  const { username, password } = new URL(value);
+  return !username && !password;
 }
 
 const isInstant = (value: unknown): value is string => matches(value, INSTANT) && dayOf(value) !== null;
