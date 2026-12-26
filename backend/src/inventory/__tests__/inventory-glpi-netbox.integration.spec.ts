@@ -119,6 +119,26 @@ async function anUpgradeStaysGlpis(world: GlpiWorld) {
   assert.equal((await messageOf(world)).code, null);
 }
 
+/** Netbox's `Ubuntu 22.04` and the record's `Ubuntu 22.04 LTS` are one branch of the catalog, both versions being there. */
+async function oneSystemTwoLabels(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }]);
+  const { mg, tenantId } = world;
+  const [{ id: lts }] = await mg.query(`INSERT INTO technology_versions (tenant_id, technology_id, label) SELECT $1, id, '22.04 LTS' FROM technologies WHERE tenant_id = $1 AND name = 'Ubuntu' RETURNING id`, [tenantId]);
+  await both.netbox();
+  const app = await assetNamed(world, 'app-01');
+  await mg.query(`UPDATE asset_technologies SET technology_version_id = $3 WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [tenantId, app, lts]);
+  const id = inGlpi(world);
+  world.glpi.system(id, ['Ubuntu 22.04.5 LTS', '22.04.5 LTS (Jammy Jellyfish)']);
+  assert.equal((await both.netbox()).update, 0, 'Netbox has nothing to change');
+  await readGlpi(world);
+  await apply(world);
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 22.04 LTS', '22.04.5', 'agent:glpi'], 'GLPI brings its number, on the version the record has');
+  assert.equal((await both.netbox()).update, 0);
+  assert.equal((await messageOf(world)).code, null);
+  assert.ok(!(await differences(world)).some(([kind]) => /^operating_system/.test(String(kind))));
+  assert.ok(!Object.values(await pageOf(world, app)).flat().some((row: any) => row?.field === 'operating_system'));
+}
+
 async function glpiUnplugged(world: GlpiWorld) {
   const both = await withNetbox(world, [{ ...VM }]);
   const { h: { controller }, ctx } = world;
@@ -361,5 +381,5 @@ async function aFileNeverTakesNetboxs(world: GlpiWorld) {
 }
 
 void runGlpiSpec('inventory-glpi-netbox', [
-  eachSaysItsPart, anUpgradeStaysGlpis, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, aFileNeverTakesNetboxs,
+  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, aFileNeverTakesNetboxs,
 ]);

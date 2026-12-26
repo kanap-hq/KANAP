@@ -847,6 +847,7 @@ export class NetboxSyncService {
         assetKinds: settings.serverKinds,
         assetProviders: settings.serverProviders,
         operatingSystems: await this.operatingSystemChoices(manager, tenantId),
+        sameOperatingSystem: (one, other) => this.operatingSystems?.sameBranch(one, other) ?? false,
         lifecycleStates: settings.lifecycleStates,
         ipAddressTypes: settings.ipAddressTypes,
         domains: settings.domains,

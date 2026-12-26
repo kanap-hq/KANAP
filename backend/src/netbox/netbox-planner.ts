@@ -395,6 +395,10 @@ function assetRef(asset: ExistingAsset | undefined): NetboxAssetRef | null {
   return asset ? { id: asset.id, name: asset.name, asset_reference: asset.asset_reference } : null;
 }
 
+function sameSystem(recorded: string | null, said: string, { sameOperatingSystem }: NetboxCatalogs): boolean {
+  return sameText(recorded, said) || (!!recorded && !!sameOperatingSystem?.(recorded, said));
+}
+
 function sameText(left: string | null, right: string | null): boolean {
   return String(left ?? '').trim().toLowerCase() === String(right ?? '').trim().toLowerCase();
 }
@@ -472,7 +476,7 @@ export type SubLocationDiffContext = {
 /** Both values, when GLPI holds the operating system Netbox says otherwise, or stopped holding it. */
 function glpiSystemNotice(mapping: NetboxMapping, asset: ExistingAsset, catalogs: NetboxCatalogs): NetboxNotice | null {
   const said = mapping.asset?.operating_system;
-  if (!said || !asset.os_from_glpi || sameText(asset.operating_system, said)) return null;
+  if (!said || !asset.os_from_glpi || sameSystem(asset.operating_system, said, catalogs)) return null;
   return netboxNotice(asset.os_held_by_glpi ? 'os_held_by_glpi' : 'os_taken_from_glpi', {
     netbox_os: optionLabel(said, catalogs.operatingSystems) ?? said, glpi_os: optionLabel(asset.operating_system, catalogs.operatingSystems) ?? '',
   });
@@ -539,7 +543,7 @@ export function diffNetboxMapping(
       optionLabel(asset.domain, catalogs.domains), optionLabel(mapped.domain, catalogs.domains));
   }
   if (mapped.operating_system && !asset.os_held_by_glpi) {
-    add('operating_system', !sameText(asset.operating_system, mapped.operating_system),
+    add('operating_system', !sameSystem(asset.operating_system, mapped.operating_system, catalogs),
       optionLabel(asset.operating_system, catalogs.operatingSystems),
       optionLabel(mapped.operating_system, catalogs.operatingSystems));
   }

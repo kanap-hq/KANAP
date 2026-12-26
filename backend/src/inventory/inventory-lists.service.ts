@@ -17,7 +17,7 @@ import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
-import { LET_GO, pendingSql } from './inventory-plan';
+import { isVersionName, LET_GO, pendingSql } from './inventory-plan';
 import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
@@ -534,6 +534,7 @@ export class InventoryListsService {
       [tenantId, rows.map(({ id }) => id)],
     );
     const seen = new Map(versions.map((row) => [row.software_id, row]));
+    const unreadable = await this.unreadableVersions(rows, (id) => (seen.get(id)?.versions ?? []).flatMap(({ version }) => version ?? []), opts);
     return rows.map((row) => {
       const candidates = row.candidates.flatMap((target) => { const shown = show(target); return shown ? [{ target, shown }] : []; });
       const shown = candidates.flatMap(({ target, shown: one }): ShownCandidate[] => ('withheld' in one ? [] : [{
@@ -545,10 +546,24 @@ export class InventoryListsService {
       return {
         id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden ? null : row.decision_note, for_person: row.for_person, target,
-        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: seen.get(row.id)?.versions ?? [], versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
+        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
       };
     });
+  }
+
+  /** Which texts say no version (`latest`): no digit, and no version of what the software is, or would be, has that name (`versionRead`). */
+  private async unreadableVersions(rows: readonly SoftwareRow[], versionsOf: (id: string) => string[], { manager: mg, tenantId }: InventoryOpts): Promise<(id: string, version: string) => boolean> {
+    const targets = rows.filter(({ id }) => versionsOf(id).some((version) => !/\d/.test(version))).flatMap((row) => { const target = leadOf(row); return target ? [{ id: row.id, target }] : []; });
+    const technologies = targets.flatMap(({ target }) => (target.kind === 'technology' ? [target.id] : []));
+    const keys = targets.flatMap(({ target }) => (target.kind === 'catalog' ? [target.key] : []));
+    const labels: Array<{ technology_id: string; label: string }> = technologies.length === 0 ? [] : await mg.query(
+      `SELECT technology_id, label FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[]) AND label !~ '[0-9]'`, [tenantId, technologies],
+    );
+    const products = keys.length > 0 ? await this.catalog.effectiveProducts(mg, Array.from(new Set(keys))) : new Map();
+    const named = new Map(targets.map(({ id, target }) => [id, target.kind === 'technology' ? labels.filter(({ technology_id }) => technology_id === target.id)
+      : target.kind === 'catalog' ? products.get(target.key)?.versions ?? [] : []]));
+    return (id, version) => !/\d/.test(version) && !isVersionName(named.get(id) ?? [], version);
   }
 
   private async showServers(rows: readonly ServerRow[], opts: InventoryOpts, updates: ReadonlyMap<string, ServerUpdate> | null = null) {

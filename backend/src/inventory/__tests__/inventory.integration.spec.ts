@@ -234,6 +234,94 @@ async function testOthersLinks(world: World) {
   assert.equal((await apply(world)).id, null);
 }
 
+/** A text that is no version (`latest`) creates none and replaces none; the row says it before Apply. */
+async function testUnreadableVersions(world: World) {
+  const [old, fresh] = [await asset(world, 'crozon-1'), await asset(world, 'crozon-2')];
+  await published(world.mg, 'Grafana Labs', 'Grafana');
+  const ubuntu = await technology(world, 'Ubuntu', 'Canonical', ['22.04']);
+  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [ubuntu.id]);
+  const list = (one: string, two: string | null = null) => [
+    host('crozon-1', [software('Grafana Labs', 'Grafana', one)], {}, { name: 'Ubuntu', version: one === '10.4.2' ? '22.04.5' : one }),
+    ...(two ? [host('crozon-2', [software('Grafana Labs', 'Grafana', two)], {}, { name: 'Ubuntu', version: two })] : []),
+  ];
+  await read(world, list('10.4.2'));
+  await apply(world);
+  const linksOf = (assetId: string) => world.mg.query(
+    `SELECT t.name, v.label, at.installed_version AS number FROM asset_technologies at JOIN technologies t ON t.id = at.technology_id LEFT JOIN technology_versions v ON v.id = at.technology_version_id
+      WHERE at.tenant_id = $1 AND at.asset_id = $2 ORDER BY t.name`, [world.tenantId, assetId]);
+  const versions = () => world.mg.query(`SELECT id, label FROM technology_versions WHERE tenant_id = $1 ORDER BY id`, [world.tenantId]);
+  const [before, known] = [await linksOf(old), await versions()];
+  assert.deepEqual(before, [{ name: 'Grafana', label: '10.4', number: '10.4.2' }, { name: 'Ubuntu', label: '22.04', number: '22.04.5' }]);
+  for (const text of ['latest', 'installed', 'n/a', 'unknown']) {
+    await read(world, list(text, text));
+    const row = await softwareNamed(world, 'Grafana');
+    assert.deepEqual(row.versions, [/^(latest|installed)$/.test(text) ? { version: text, servers: 2, unreadable: true } : { version: null, servers: 2 }]);
+    const preview = await world.h.controller.preview({}, world.ctx);
+    assert.deepEqual([preview.versions.created, preview.links.updated], [0, 0], text);
+    await apply(world);
+    assert.deepEqual([await linksOf(old), await versions()], [before, known], text);
+    assert.deepEqual(await linksOf(fresh), [{ name: 'Grafana', label: null, number: null }, { name: 'Ubuntu', label: null, number: null }], text);
+    assert.equal((await apply(world)).id, null, 'once is enough');
+    assert.deepEqual(await difference(world), []);
+  }
+  // A version of the technology that has no digit is one.
+  const [{ id: grafana }] = await world.mg.query(`SELECT id FROM technologies WHERE tenant_id = $1 AND name = 'Grafana'`, [world.tenantId]);
+  for (const technologyId of [grafana, ubuntu.id]) await world.mg.query(`INSERT INTO technology_versions (tenant_id, technology_id, label) VALUES ($1, $2, 'Rolling')`, [world.tenantId, technologyId]);
+  await read(world, list('10.4.2', 'rolling'));
+  assert.ok((await softwareNamed(world, 'Grafana')).versions.every((item: object) => !('unreadable' in item)));
+  await apply(world);
+  assert.deepEqual([await linksOf(old), await linksOf(fresh)], [before, [{ name: 'Grafana', label: 'Rolling', number: null }, { name: 'Ubuntu', label: 'Rolling', number: null }]]);
+}
+
+/** A link of a person on the version read, without its number: the number is said, and not written. */
+async function testMissingNumber(world: World) {
+  const srv = await asset(world, 'guerande-1');
+  const mariadb = await technology(world, 'MariaDB', 'MariaDB Foundation', ['10.11']);
+  const debian = await technology(world, 'Debian', 'Debian', ['12']);
+  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [debian.id]);
+  for (const { id: technologyId, versions, system } of [{ ...mariadb, system: false }, { ...debian, system: true }]) {
+    await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, is_operating_system, source) VALUES ($1, $2, $3, $4, $5, 'manual')`, [world.tenantId, srv, technologyId, versions[0], system]);
+  }
+  const mark = async () => JSON.stringify(await world.mg.query(`SELECT ctid, * FROM asset_technologies WHERE tenant_id = $1 ORDER BY id`, [world.tenantId]));
+  const before = await mark();
+  await read(world, [host('guerande-1', [software('MariaDB Foundation', 'MariaDB', '10.11.13')], {}, { name: 'Debian GNU/Linux 12 (bookworm)', version: '12.5' })]);
+  const said = async () => (await world.h.controller.differences({ kind: 'number_missing' }, world.ctx)).items.map(({ technology: of, recorded, read: found }) => [of?.name ?? null, recorded, found]);
+  const wanted = [['MariaDB', { version: '10.11', installed_version: null, source: 'manual' }, { version: '10.11.13' }], [null, { version: 'Debian 12', installed_version: null, source: 'manual' }, { version: '12.5' }]];
+  assert.deepEqual(await said(), wanted);
+  assert.equal((await world.h.controller.preview({}, world.ctx)).differences, 2);
+  await apply(world);
+  assert.deepEqual([await mark(), await said()], [before, wanted], 'nothing is written, and it is still said');
+  await world.mg.query(`UPDATE asset_technologies SET installed_version = CASE WHEN is_operating_system THEN '12.5' ELSE '10.11.13' END WHERE tenant_id = $1`, [world.tenantId]);
+  assert.deepEqual(await difference(world), []);
+}
+
+/** `Ubuntu 22.04`, typed by hand, beside the `22.04 LTS` of the catalog: one system, whoever says which. */
+async function testOneSystemTwoLabels(world: World) {
+  const ubuntu = await technology(world, 'Ubuntu', 'Canonical', ['22.04', '22.04 LTS', '24.04 LTS']);
+  await world.mg.query(`UPDATE technologies SET family = 'operating_system' WHERE id = $1`, [ubuntu.id]);
+  const [typed, ours, other] = [await asset(world, 'paimpol-1'), await asset(world, 'paimpol-2'), await asset(world, 'paimpol-3')];
+  for (const [assetId, version, source, ref, number] of [[typed, 1, 'manual', null, '22.04.5'], [ours, 1, 'agent', 'file', '22.04.4'], [other, 2, 'manual', null, null]] as const) {
+    await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system, source, source_ref) VALUES ($1, $2, $3, $4, $5, true, $6, $7)`,
+      [world.tenantId, assetId, ubuntu.id, ubuntu.versions[version], number, source, ref]);
+  }
+  const mark = async (assetId: string) => JSON.stringify(await world.mg.query(`SELECT ctid, * FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, assetId]));
+  const before = await mark(typed);
+  const machines = (number: string) => ['paimpol-1', 'paimpol-2', 'paimpol-3'].map((name) => host(name, [], {}, { name: 'Ubuntu 22.04.5 LTS', version: number }));
+  await read(world, machines('22.04.5'));
+  const servers = await Promise.all(['paimpol-1', 'paimpol-2'].map((name) => serverNamed(world, name)));
+  assert.equal((await world.h.controller.preview({}, world.ctx)).operating_systems.written, 1, 'the number of the link the file wrote');
+  assert.equal(servers.length, 2);
+  await apply(world);
+  assert.equal(await mark(typed), before);
+  assert.deepEqual(await world.mg.query(`SELECT technology_version_id AS version, installed_version AS number FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, ours]), [{ version: ubuntu.versions[1], number: '22.04.5' }], 'its version stays');
+  assert.deepEqual(await difference(world), [['operating_system_differs', 'paimpol-3', null]], 'another branch is a difference');
+  const settled = await mark(ours);
+  await read(world, machines('22.04'));
+  assert.equal((await world.h.controller.preview({}, world.ctx)).operating_systems.written, 0);
+  await apply(world);
+  assert.equal(await mark(ours), settled);
+}
+
 /** Never the wrong product unasked: same name with another publisher, or an application of the name. */
 async function testAskedInDoubt(world: World) {
   await asset(world, 'quimper-app');
@@ -690,7 +778,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testMissingNumber, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

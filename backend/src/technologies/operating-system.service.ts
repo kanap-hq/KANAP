@@ -235,6 +235,19 @@ export class OperatingSystemService {
     return (await this.find(mg, tenantId, label, opts))?.preview ?? null;
   }
 
+  /**
+   * Whether two labels name one system: the same text, or the same branch of the shipped catalog, whatever
+   * versions the technology has (`Ubuntu 22.04` typed by hand beside the catalog's `Ubuntu 22.04 LTS`).
+   */
+  sameBranch(one: string, other: string): boolean {
+    const [a, b] = [one, other].map((label) => label.trim().replace(/\s+/g, ' '));
+    if (a.toLowerCase() === b.toLowerCase()) return true;
+    const [first, second] = [this.prefixProduct(a), this.prefixProduct(b)];
+    if (!first?.remainder || !second?.remainder || first.product.key !== second.product.key) return false;
+    const [found, also] = [first, second].map(({ remainder }) => matchVersionLabel(first.product.versions, remainder!));
+    return found.kind !== 'none' && also.kind !== 'none' && found.row === also.row;
+  }
+
   /** The version the label finds, as an exact number is compared with it (`ofAnotherVersion`); null when it names none. */
   async versionFound(mg: EntityManager, tenantId: string, label: string, opts: { exactVersion?: boolean } = {}): Promise<VersionPrefixes | null> {
     return (await this.find(mg, tenantId, label, opts))?.version ?? null;
