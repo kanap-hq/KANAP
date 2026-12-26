@@ -2210,6 +2210,8 @@ function buildToolIsolationCases(
     case 'read_help_section':
     case 'find_setting':
     case 'search_cve_names':
+    // Read by inventory.integration.spec.ts, with its rights and its isolation.
+    case 'get_software_inventory':
       return [];
 
     case 'import_glpi_ticket':

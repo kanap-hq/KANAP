@@ -18,6 +18,7 @@ import {
   MULTIPART_LIMITS,
 } from '../upload';
 import { withImportXlsx } from './import-xlsx-flag';
+import { inventoryFileMulterOptions } from '../../inventory/inventory-file.service';
 import { BUDGET_FILE_MAX_BYTES, BUDGET_FILE_SNAPSHOT_MAX_BYTES, budgetFileMulterOptions } from '../../spend/budget-file/upload';
 
 // Every multipart upload is bounded: one file, a few text fields with short,
@@ -32,6 +33,7 @@ function testOptionObjects() {
     ['Plaid attachment', aiAttachmentMulterOptions, ATTACHMENT_MAX_BYTES],
     ['document import', documentImportMulterOptions, ATTACHMENT_MAX_BYTES],
     ['CSV import', csvImportMulterOptions, CSV_IMPORT_MAX_BYTES],
+    ['software inventory', inventoryFileMulterOptions, ATTACHMENT_MAX_BYTES],
   ];
   for (const [label, options, fileSize] of expected) {
     assert.deepEqual(options.limits, { ...MULTIPART_LIMITS, fileSize }, `${label}: complete limits`);

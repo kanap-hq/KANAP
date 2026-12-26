@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { packagedNumber } from './package-version';
 import { optionalText, UUID_RE } from './technology-rows';
 
 /**
@@ -32,10 +33,10 @@ function continues(number: string, prefix: string): boolean {
 /**
  * Whether the number is one of this version's: it starts with a build prefix of the version when it
  * has some (`15.0` for SQL Server 2019, `15.5` for SP5 of 15), else with its CPE version or the first
- * word of its label.
+ * word of its label. The version of a package counts by its publisher's number (`package-version.ts`).
  */
 export function installedVersionFits(installed: string, version: VersionPrefixes): boolean {
-  const number = installed.trim().toLowerCase();
+  const number = (packagedNumber(installed) ?? installed).trim().toLowerCase();
   const prefixes = version.build_prefixes?.length
     ? version.build_prefixes
     : [version.cpe_version ?? '', version.label.trim().split(/\s+/)[0]];

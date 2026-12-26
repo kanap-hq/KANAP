@@ -71,6 +71,13 @@ export class AssetExternalLink {
   @Column('text', { array: true, nullable: true })
   managed_fields!: string[] | null;
 
+  /** What the software inventory reads of this machine, and what becomes of it (`inventory/`). NULL on every other link. */
+  @Column('jsonb', { nullable: true })
+  observed!: Record<string, unknown> | null;
+
+  @Column('jsonb', { nullable: true })
+  proposal!: Record<string, unknown> | null;
+
   @Column('timestamptz', { nullable: true })
   last_seen_at!: Date | null;
 

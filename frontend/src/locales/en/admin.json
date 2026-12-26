@@ -302,6 +302,8 @@
   },
   "auditLogs": {
     "actions": {
+      "apply": "Application of an inventory",
+      "read": "Reading of an inventory",
       "create": "Create",
       "delete": "Delete",
       "disable": "Disable",
@@ -400,6 +402,7 @@
       "incidentReport": "Incident report",
       "incidents": "Incidents",
       "interfaceFiles": "Interface file",
+      "softwareInventory": "Software inventory",
       "knowledgeDocument": "Knowledge document",
       "masterDataCopyPreview": "Copy yearly metrics preview",
       "opexBudgetFile": "OPEX budget file",
@@ -525,6 +528,8 @@
       "admin_group": "Administrator group",
       "api_key_replaced": "API key replaced",
       "contracts": "Contracts",
+      "decision_maker": "Decided by",
+      "decision_note": "Reason of the decision",
       "decision_window_days": "Decision window (days)",
       "operating_systems": "Operating systems",
       "mail_min_severity": "Emails from this severity",
@@ -1311,6 +1316,7 @@
       "classification_reviewer_name": "Classification reviewer",
       "data_access_updated_at": "Data access changed on",
       "data_access_updated_by": "Data access changed by",
+      "publisher": "Publisher",
       "product": "Product",
       "copied_links": "Copied to the new line",
       "from_lines": "Copied with its costed lines",
@@ -2054,6 +2060,9 @@
       "interface_shared_configs": "Shared interface configurations",
       "interface_shared_legs": "Half-interfaces",
       "interfaces": "Interfaces",
+      "inventory_installations": "Installations of the inventories",
+      "inventory_servers": "Servers of the inventories",
+      "inventory_software": "Software of the inventories",
       "item_sequences": "Reference counters",
       "list_contexts": "Saved list views",
       "location_contacts": "Location contacts",
@@ -2116,6 +2125,7 @@
       "scheduled_tasks": "Scheduled tasks",
       "search_index": "Search index",
       "share": "Link send",
+      "software_inventory": "Software inventory",
       "spend_allocations": "OPEX line allocations",
       "spend_amounts": "OPEX line amounts",
       "spend_attachments": "OPEX line attachments",
@@ -2284,6 +2294,17 @@
         "colocation": "Colocation",
         "public_cloud": "Public cloud",
         "private_cloud": "Private cloud"
+      },
+      "inventoryDecider": {
+        "rule": "The recognition rules",
+        "kad": "{{agent}}",
+        "person": "A person"
+      },
+      "inventoryState": {
+        "to_decide": "To decide",
+        "ready": "Ready",
+        "set_aside": "Set aside",
+        "missing": "No longer seen"
       },
       "vulnerabilityState": {
         "to_review": "To review",

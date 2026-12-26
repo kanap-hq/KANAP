@@ -30,6 +30,7 @@ import { SuppliersModule } from '../suppliers/suppliers.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { TenantsModule } from '../tenants/tenants.module';
 import { TasksModule } from '../tasks/tasks.module';
+import { InventoryModule } from '../inventory/inventory.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
 import { VulnerabilitiesModule } from '../vulnerabilities/vulnerabilities.module';
 import { CostCentersModule } from '../cost-centers/cost-centers.module';
@@ -277,6 +278,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     LocationsModule,
     AiProviderSupportModule,
     PlatformAiModule,
+    InventoryModule,
     PermissionsModule,
     PortfolioModule,
     // The History tab's service, read by get_record_history (Plaid L7, lot C).

@@ -11,6 +11,7 @@ import { languageOf } from '../common/csv-sheet';
 import type { CsvLanguage } from '../common/csv-sheet/types';
 import { typedTextRows, writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { packagedNumber } from '../technologies/package-version';
 import { readTechnology, technologyReference, UUID_RE } from '../technologies/technology-rows';
 import { gridTextClause, gridTextModel } from '../technologies/technologies.service';
 import { TechnologyReachService } from '../technologies/technology-reach.service';
@@ -1316,6 +1317,8 @@ export class VulnerabilitiesService {
         technology_id: a.technology_id,
         technology_name: row.technology_name,
         version_label: row.version_label,
+        /** The row's, except on a server whose version is a distribution's package: to confirm there, whatever the others say. */
+        match_basis: packagedNumber(a.installed_version) ? 'version_not_comparable' : row.match_basis,
         via_asset_name: a.via_asset_id ? assetsById.get(a.via_asset_id)?.name ?? null : null,
         /** Installed on this server (counted), or reached through another asset (listed only). */
         direct: a.via_asset_id == null && installedOn.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,

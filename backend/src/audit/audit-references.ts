@@ -360,6 +360,9 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
   // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
   ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
+  // What a software and a server of an inventory become.
+  inventory_software: { technology_id: 'technology', application_id: 'application' },
+  inventory_servers: { asset_id: 'asset', location_id: 'location' },
   portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
   // The former tasks of a budget line and a contract (old entries): the record is the table's own.
   spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },
