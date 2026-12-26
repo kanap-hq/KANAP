@@ -198,7 +198,7 @@ async function testDecisionsFollow() {
       [two, 'not_affected', null],
       [three, 'not_affected', 'on the typed one'],
       [four, 'to_review', null],
-      [five, 'to_review', 'vendor asked\nask the vendor'],
+      [five, 'to_review', 'vendor asked · ask the vendor'],
     ], 'decisions and notes follow, both notes kept; a decision already on the catalog version stays');
     assert.equal(moved[1].detected_at, before[1].detected_at, 'not a new finding: nothing to announce again');
     assert.deepEqual(audit.filter((entry) => entry.table === 'technology_vulnerabilities').map((entry) => (entry.after as any).cve_id).sort(),
