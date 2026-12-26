@@ -780,6 +780,7 @@
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
         "ruledOut": "Von {{source}} widerlegt am {{date}}",
         "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
+        "ruledOutByUpdate": "Widerlegt am {{date}}. Microsoft hat sie mit dem Update von {{month}} behoben; der installierte Build ist neuer.",
         "noLongerMatches": "Trifft seit {{date}} nicht mehr zu"
       }
     },
