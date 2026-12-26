@@ -458,7 +458,7 @@ Each user opens it, confirms, then signs in to Kadratis as described in [Connect
 
 ## Optional: vulnerabilities { #optional-vulnerabilities }
 
-The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the vulnerability counts of the technologies, assets and applications, the **Vulnerabilities in your estate** dashboard tile and Kad's answers about vulnerabilities are off by default on-premise. When on, Kadratis reads three sources every 6 hours: the vulnerabilities published by the NVD (the US National Vulnerability Database), for the CPE products your technologies name, the CVE.org list, where publishers write the records of their own products, and the fixes announced by vendors, a public file signed by Kadratis that covers some products only. The same switch reads the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database (the European catalog and the EUVD identifiers) and the daily EPSS scores.
+The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the vulnerability counts of the technologies, assets and applications, the **Vulnerabilities in your estate** dashboard tile and Kad's answers about vulnerabilities are off by default on-premise. When on, Kadratis reads two sources every 6 hours: the vulnerabilities published by the NVD (the US National Vulnerability Database), for the CPE products your technologies name, and the CVE.org list, where publishers write the records of their own products. The same switch reads the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database (the European catalog and the EUVD identifiers) and the daily EPSS scores.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
@@ -468,7 +468,6 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 | `KEV_FEED_URL` | Address of a mirror of the CISA catalog of known exploited vulnerabilities. The default is CISA's GitHub mirror, because `www.cisa.gov` refuses data-centre addresses. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Address of a mirror of the daily EPSS scores. EPSS is described at [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Address of a mirror of ENISA's European vulnerability database (the European catalog and the EUVD mapping). | `https://euvdservices.enisa.europa.eu` |
-| `KADRATIS_FEED_URL` | Address of a mirror of the Kadratis advisories: the folder that serves `feed.json.gz` and `feed.json.gz.sig` as they are, without a `Content-Encoding` header. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Turns the CVE.org list off on its own (`false`), while the other sources keep running. | The value of `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | A mirror of the CVE.org list: an http(s) address or the absolute path of a file mounted in the `api` container. It names the zip of the full export of cvelistV5: the `*_all_CVEs_at_midnight.zip.zip` file of the GitHub releases, or the zip it contains. Kadratis reads the whole file again each time it changes, without daily changes in between. | *unset* |
 | `CVE_LIST_RELEASES_URL` | Address of the GitHub releases API of the CVE.org list. Change it only behind a proxy that rewrites it. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -847,7 +846,7 @@ Only required if the corresponding feature is enabled.
 | `claude.ai` | 443 | Reads the description of Claude, Claude Desktop or Claude Code when a user connects it over MCP without a key | If `AI_MCP_ENABLED=true` and users connect over OAuth (not needed for API keys) |
 | `chatgpt.com`, `grok.com` | 443 | Reads the description of ChatGPT or Grok when a user connects it over MCP without a key | Same as `claude.ai` |
 | `services.nvd.nist.gov`, or your mirror | 443 | Published vulnerabilities (NVD) | If `VULNERABILITY_FEED_ENABLED=true` |
-| `raw.githubusercontent.com`, or your mirror | 443 | CISA catalog of known exploited vulnerabilities (CISA GitHub mirror) and the Kadratis advisories | If `VULNERABILITY_FEED_ENABLED=true` |
+| `raw.githubusercontent.com`, or your mirror | 443 | CISA catalog of known exploited vulnerabilities (CISA GitHub mirror) | If `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com`, or your mirror | 443 | Daily EPSS scores | If `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, or your mirror | 443 | European vulnerability database (ENISA): European catalog and EUVD identifiers | If `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | The CVE.org list (records written by the publishers) | If `VULNERABILITY_FEED_ENABLED=true`, unless `CVE_LIST_FEED_ENABLED=false` or `CVE_LIST_EXPORT_URL` names a mirror |
