@@ -58,7 +58,11 @@ export type InventorySoftware = {
   versions: Array<{ version: string | null; servers: number }>;
   versions_total: number;
   platforms: string[];
+  /** Its installations not written yet, and those that are. */
   pending: number;
+  written: number;
+  /** Its servers still to decide: they hold installations back. */
+  servers_to_decide: number;
   /** The CVE published on the target or the first candidate; null when there is nothing to count for. */
   known_cves: number | null;
   known_exploited: number | null;
@@ -110,6 +114,8 @@ export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
+  /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
+  waiting_for_server: number;
   decided_by_kad: { software: number; servers: number };
   set_aside_reasons: { software: Record<string, number>; servers: Record<string, number> };
   kad?: InventoryKad;
@@ -119,6 +125,8 @@ export type InventoryPage<T> = { items: T[]; total: number; page: number; limit:
 
 export type InventoryListParams = {
   state?: InventoryServerState;
+  /** Those `waiting_for_server` counts. */
+  waiting?: boolean;
   source?: string;
   decided_by?: InventoryDecidedBy;
   reason?: string;
@@ -146,16 +154,28 @@ export type InventoryServerDecision =
   | { action: 'accept' }
   | { action: 'set_aside' };
 
+/** A row whose record said no: it is to decide again, or tried again by the next Apply for an operating system. */
+export type InventoryRefused = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
+
 /** What Apply does, or did. Each `items` holds the first hundred. */
 export type InventoryApplication = {
-  servers: { created: number; linked: number; items: Array<{ id: string; name: string; action: 'create' | 'link'; asset: InventoryAssetRef | null }> };
+  servers: {
+    created: number;
+    linked: number;
+    /** They may have a record already: to decide again. */
+    asked: number;
+    /** `same_as`: the server of another source whose new record it shares. */
+    items: Array<{ id: string; name: string; action: 'create' | 'link'; asset: InventoryAssetRef | null; same_as: { id: string; name: string } | null }>;
+  };
   technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
   versions: { created: number; items: Array<{ technology: string; label: string }> };
   links: { created: number; updated: number; unchanged: number };
   operating_systems: { written: number; unchanged: number };
-  applications: { assigned: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
+  /** `withheld`: left out, the person cannot read the application or write its servers. */
+  applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
   waiting: { software: number; servers: number; installations: number };
   differences: number;
+  refused: { total: number; items: InventoryRefused[] };
 };
 export type InventoryPreview = InventoryApplication & { digest: string };
 export type InventoryApplied = InventoryApplication & { id: string | null };
@@ -165,7 +185,7 @@ export type InventoryReadCounts = {
 };
 export type InventoryApplyCounts = {
   servers_created: number; servers_linked: number; technologies: number; versions: number; links_created: number; links_updated: number;
-  operating_systems: number; applications: number; waiting: number; differences: number;
+  operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };
 export type InventoryReportRow = ReportHead & { source: string | null; filename: string | null } & (
@@ -178,7 +198,7 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
 ] as const;
 export type InventoryDifference = {
   kind: string;

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Box, Link, Typography } from '@mui/material';
+import { Alert, Box, Link, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import type { InventoryApplication, InventoryReadCounts } from '../../../api/endpoints/inventory';
+import type { InventoryApplication, InventoryReadCounts, InventoryRefused } from '../../../api/endpoints/inventory';
 import { formatCount } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { K, targetName } from './inventoryText';
@@ -44,16 +44,44 @@ function Lines({ lines }: { lines: Line[] }) {
   return <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>{lines.map((line) => <SummaryLine key={line.key} line={line} />)}</Box>;
 }
 
-/** How many things Apply writes: nothing to write, nothing to apply. */
-export function writesOf(plan: InventoryApplication): number {
-  return plan.servers.created + plan.servers.linked + plan.technologies.created + plan.versions.created
+/** How many things Apply writes on the records, or asks again. */
+function writesOf(plan: InventoryApplication): number {
+  return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + plan.versions.created
     + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned;
 }
 
+/** The rows whose record said no, each with why: the rest was written. */
+function Refused({ refused }: { refused: InventoryApplication['refused'] }) {
+  const { t } = useTranslation(['it', 'errors']);
+  // The refusal in the person's language, when its sentence needs no value the report does not keep.
+  const why = ({ code, message }: InventoryRefused) => {
+    const sentence = code ? t(`errors:${code}`, { defaultValue: '', skipInterpolation: true }) : '';
+    return sentence && !sentence.includes('{{') ? sentence : message;
+  };
+  const beyond = refused.total - refused.items.length;
+  const again = refused.items.some(({ kind }) => kind !== 'operating_system');
+  return (
+    <Alert severity="warning" sx={{ mt: 1.5 }}>
+      <Box sx={{ fontWeight: 500 }}>{t(`${K}apply.refused`, { count: refused.total })}</Box>
+      <Box component="ul" sx={{ m: 0, pl: 2, maxHeight: 220, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+        {refused.items.map((item) => (
+          <li key={`${item.kind}:${item.id}`}>
+            {item.kind === 'operating_system' ? t(`${K}apply.refusedSystem`, { name: item.name, message: why(item) }) : `${item.name}: ${why(item)}`}
+          </li>
+        ))}
+        {beyond > 0 && <li>{t(`${K}apply.andMore`, { count: beyond })}</li>}
+      </Box>
+      {again && t(`${K}apply.refusedAgain`)}
+    </Alert>
+  );
+}
+
 /** What Apply will change, or changed. */
-export default function ApplicationSummary({ plan }: { plan: InventoryApplication }) {
+export default function ApplicationSummary({ plan, ahead = false }: { plan: InventoryApplication; /** Read before Apply. */ ahead?: boolean }) {
   const { t } = useTranslation('it');
-  const servers = (action: 'create' | 'link') => plan.servers.items.filter((item) => item.action === action).map((item) => item.asset?.name ?? item.name);
+  const servers = (action: 'create' | 'link') => plan.servers.items.filter((item) => item.action === action).map((item) => (
+    item.same_as ? t(`${K}apply.sameAs`, { name: item.name, other: item.same_as.name }) : item.asset?.name ?? item.name
+  ));
   const lines: Line[] = [
     { key: 'apply.serversCreated', count: plan.servers.created, names: servers('create') },
     { key: 'apply.serversLinked', count: plan.servers.linked, names: servers('link') },
@@ -63,10 +91,14 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
     { key: 'apply.linksUpdated', count: plan.links.updated },
     { key: 'apply.operatingSystems', count: plan.operating_systems.written },
     { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server }) => `${targetName(t, application)} (${server.name})`) },
+    { key: 'apply.asked', count: plan.servers.asked },
+    { key: 'apply.withheld', count: plan.applications.withheld },
   ].filter((line) => line.count > 0);
   return (
     <>
-      {lines.length > 0 ? <Lines lines={lines} /> : <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}apply.nothing`)}</Typography>}
+      {writesOf(plan) === 0 && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}apply.${ahead ? 'alreadyThere' : 'nothing'}`)}</Typography>}
+      {lines.length > 0 && <Lines lines={lines} />}
+      {plan.refused.total > 0 && <Refused refused={plan.refused} />}
       {plan.waiting.installations > 0 && (
         <Typography sx={{ mt: 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}apply.waiting`, { count: plan.waiting.installations })}</Typography>
       )}

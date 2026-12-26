@@ -4,11 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { inventoryApi, type InventoryApplied, type InventoryPreview } from '../../../api/endpoints/inventory';
 import { KanapDialog } from '../../../components/design';
 import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import ApplicationSummary, { writesOf } from './ApplicationSummary';
+import ApplicationSummary from './ApplicationSummary';
 import { K } from './inventoryText';
 
-/** `server`: the one whose record was refused, for a refusal of a record. */
-type Refused = { response?: { data?: { preview?: InventoryPreview; server?: string } } };
+type Changed = { response?: { data?: { preview?: InventoryPreview } } };
 
 /** What Apply will change, then what it changed. Nothing is written on a plan the person has not read. */
 export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => void; onClose: () => void }) {
@@ -37,14 +36,11 @@ export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => v
       setReport(await inventoryApi.apply(plan.digest));
       onApplied();
     } catch (failure) {
-      const { preview: next, server } = (failure as Refused).response?.data ?? {};
+      const next = (failure as Changed).response?.data?.preview;
       if (getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]) === 'inventory_changed' && next) {
         setPlan(next);
         setError(t(`${K}apply.changed`));
-      } else {
-        const message = getApiErrorMessage(failure, t, t(`${K}apply.failed`));
-        setError(server ? t(`${K}apply.refused`, { server, message }) : message);
-      }
+      } else setError(getApiErrorMessage(failure, t, t(`${K}apply.failed`)));
     } finally {
       setApplying(false);
     }
@@ -59,13 +55,13 @@ export default function ApplyDialog({ onApplied, onClose }: { onApplied: () => v
       disableEscapeKeyDown={applying}
       onSave={report ? onClose : apply}
       saveLabel={report ? t('common:buttons.close') : t(`${K}actions.applyNow`)}
-      saveDisabled={!report && (!plan || writesOf(plan) === 0)}
+      saveDisabled={!report && !plan}
       saveLoading={applying}
       showCancel={!report}
       notice={error ? <Alert severity={plan ? 'warning' : 'error'}>{error}</Alert> : undefined}
       sx={{ maxWidth: 620 }}
     >
-      {report || plan ? <ApplicationSummary plan={(report ?? plan)!} /> : !error && (
+      {report || plan ? <ApplicationSummary plan={(report ?? plan)!} ahead={!report} /> : !error && (
         <Typography role="status" sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t(`${K}apply.calculating`)}</Typography>
       )}
     </KanapDialog>

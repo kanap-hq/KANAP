@@ -19,7 +19,7 @@ export function aSoftware(id: string, name: string, more: Partial<InventorySoftw
     id, name, publisher: 'Example Corp', sources: ['file'], state: 'to_decide', reason: 'name_close', decided_by: 'rule', decided_at: null, decided_by_name: null,
     decision_note: null, for_person: false, target: null,
     candidates: [{ kind: 'cve_name', vendor: 'example', product: name.toLowerCase(), name, editor: 'Example Corp', choice: `cve:${id}`, same_publisher: true, exact_name: true, known_cves: 3, known_exploited: 0 }],
-    candidates_withheld: 0, servers: 1, versions: [{ version: '1.0', servers: 1 }], versions_total: 1, platforms: ['Debian 13'], pending: 1, known_cves: 3, known_exploited: 0, to_confirm: false, ...more,
+    candidates_withheld: 0, servers: 1, versions: [{ version: '1.0', servers: 1 }], versions_total: 1, platforms: ['Debian 13'], pending: 1, written: 0, servers_to_decide: 0, known_cves: 3, known_exploited: 0, to_confirm: false, ...more,
   };
 }
 
@@ -30,6 +30,8 @@ export function aServer(id: string, name: string, more: Partial<InventoryServer>
   };
 }
 
+/** Recognised, nothing written, and a server to decide holds it. */
+const isWaiting = (row: InventorySoftware) => row.state === 'applied' && row.written === 0 && row.servers_to_decide > 0;
 const named = (target: InventoryTarget | null) => (target && 'name' in target ? target.name : '');
 
 export class FakeInventory {
@@ -58,7 +60,7 @@ export class FakeInventory {
     if (next) { this.once.delete(route); return next; }
     const ok = (data: unknown): Answer => ({ status: 200, data });
     if (route === 'GET /inventory/summary') return ok(this.summary());
-    if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)), params));
+    if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)).filter((row) => !params.waiting || isWaiting(row)), params));
     if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)), params));
     if (route === 'GET /inventory/differences') return ok(this.page(this.differences.filter(({ kind }) => !params.kind || kind === params.kind), params));
     if (route === 'POST /inventory/preview') return ok({ digest: `v${this.version}`, ...this.plan() });
@@ -87,6 +89,7 @@ export class FakeInventory {
       .reduce<Record<string, number>>((all, { reason }) => ({ ...all, [reason]: (all[reason] ?? 0) + 1 }), {});
     const states = ['to_decide', 'ready', 'applied', 'set_aside'];
     return {
+      waiting_for_server: this.software.filter(isWaiting).length,
       sources: this.read ? [{ source: 'file', last_read_at: '2026-12-26T10:43:00Z', servers: this.servers.length, installations: 973 }] : [],
       software: count(this.software, states),
       servers: count(this.servers, [...states, 'missing']),
@@ -147,14 +150,15 @@ export class FakeInventory {
     const creates = servers.filter(({ proposal }) => proposal?.action === 'create');
     const fresh = software.filter(({ target }) => target?.kind !== 'technology' && target?.kind !== 'application');
     return {
-      servers: { created: creates.length, linked: servers.length - creates.length, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset })) },
+      servers: { created: creates.length, linked: servers.length - creates.length, asked: 0, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset, same_as: null })) },
       technologies: { created: fresh.length, items: fresh.slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) },
       versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
       links: { created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0 },
       operating_systems: { written: servers.length, unchanged: 0 },
-      applications: { assigned: 0, items: [] },
+      applications: { assigned: 0, withheld: 0, items: [] },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,
+      refused: { total: 0, items: [] },
     };
   }
 
@@ -167,7 +171,7 @@ export class FakeInventory {
     this.version += 1;
     this.reports.unshift({
       id: report.id, kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', source: null, filename: null,
-      counts: { servers_created: report.servers.created, servers_linked: report.servers.linked, technologies: report.technologies.created, versions: 0, links_created: report.links.created, links_updated: 0, operating_systems: 0, applications: 0, waiting: 0, differences: 0 },
+      counts: { servers_created: report.servers.created, servers_linked: report.servers.linked, technologies: report.technologies.created, versions: 0, links_created: report.links.created, links_updated: 0, operating_systems: 0, applications: 0, waiting: 0, differences: 0, refused: 0 },
       detail: { kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', ...report },
     });
     return { status: 200, data: report };

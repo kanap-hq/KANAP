@@ -865,6 +865,15 @@
         "servers": "Servers ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
+      "waiting": {
+        "title_one": "Waiting for a server ({{count, count}})",
+        "title_other": "Waiting for a server ({{count, count}})",
+        "hint": "Recognised. Nothing is written before a decision on their servers.",
+        "toDecide_one": "{{count, count}} server to decide",
+        "toDecide_other": "{{count, count}} servers to decide",
+        "servers_one": "Waits for {{count, count}} server to decide.",
+        "servers_other": "Waits for {{count, count}} servers to decide."
+      },
       "columns": {
         "select": "Select every row shown",
         "source": "Seen by the source",
@@ -933,6 +942,7 @@
         "yours": {
           "merge": "Yours to decide: linking it could merge two servers.",
           "retired": "Yours to decide: the record is retired.",
+          "refused": "Yours to decide: its record refused it.",
           "deleted": "Yours to decide: what it was linked to has been deleted.",
           "person": "Yours to decide: someone has already decided on it."
         }
@@ -962,6 +972,7 @@
         "client": "One name for the client and for the server.",
         "unknown": "No known product has this name.",
         "target_deleted": "What it was linked to has been deleted.",
+        "refused": "Its record refused it.",
         "rule": "Known to Kadratis.",
         "technology_name": "Same name and publisher as your technology.",
         "catalog_name": "Same name and publisher in the catalog.",
@@ -979,6 +990,7 @@
         "short_name": "Same short name, another domain.",
         "record_taken": "Another machine of the source has this record.",
         "record_differs": "The record found has another serial number or another full name.",
+        "record_differs_two": "The serial number is one record's, the name another's.",
         "record_retired": "The record found is retired.",
         "asset_deleted": "Its record has been deleted.",
         "serial": "Same serial number.",
@@ -1040,6 +1052,8 @@
           "not_decided": "nothing to take back",
           "unchanged": "nothing to take back",
           "record_taken": "another machine of the source has the record",
+          "already_linked": "it already has its record",
+          "asset_name_taken": "an asset, or another server to create, has this name",
           "asset_is_cluster": "the record is a cluster, choose one of its servers",
           "asset_not_found": "the record no longer exists",
           "set_aside_by_rule": "set aside by a rule, choose what each one is",
@@ -1082,10 +1096,10 @@
         "title": "What will change",
         "reportTitle": "Import report",
         "nothing": "There is nothing to write.",
+        "alreadyThere": "The records already say all of this. Apply takes note of it.",
         "changed": "The inventory has changed. Here is what will change now.",
         "previewFailed": "The preview could not be calculated. Try again.",
         "failed": "Nothing was written. Try again.",
-        "refused": "Nothing was written. {{server}}: {{message}}",
         "calculating": "Calculating…",
         "showMore_one": "Show {{count, count}} more",
         "showMore_other": "Show {{count, count}} more",
@@ -1107,6 +1121,15 @@
         "operatingSystems_other": "operating systems updated",
         "applications_one": "server added to an application",
         "applications_other": "servers added to applications",
+        "asked_one": "server back to be decided: it may already have a record",
+        "asked_other": "servers back to be decided: they may already have a record",
+        "withheld_one": "server left out: you cannot see its application, or change its servers",
+        "withheld_other": "servers left out: you cannot see their application, or change its servers",
+        "sameAs": "{{name}} (same server as {{other}}, seen by another source)",
+        "refused_one": "{{count, count}} not written:",
+        "refused_other": "{{count, count}} not written:",
+        "refusedSystem": "{{name}}, operating system: {{message}} The next Apply tries it again.",
+        "refusedAgain": "The servers and the software are back in \"To decide\", with the reason.",
         "waiting_one": "{{count, count}} installation waits for a server or a software still to decide.",
         "waiting_other": "{{count, count}} installations wait for a server or a software still to decide."
       },
@@ -1133,6 +1156,8 @@
         "updated_other": "changed versions",
         "missing_one": "installation no longer read",
         "missing_other": "installations no longer read",
+        "refused_one": "not written",
+        "refused_other": "not written",
         "serversAdded_one": "new server",
         "serversAdded_other": "new servers",
         "serversMissing_one": "server no longer read",
@@ -1158,6 +1183,7 @@
           "operating_system_differs": "Another operating system",
           "software_missing": "No longer read",
           "link_removed": "Link deleted by a person",
+          "operating_system_removed": "Operating system deleted by a person",
           "server_missing": "Server no longer read",
           "no_deployment": "No deployment for this server",
           "several_deployments": "Several deployments possible"

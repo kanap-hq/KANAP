@@ -172,6 +172,10 @@ describe('Inventory import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept SRV-LYO-01' }));
     expect(await screen.findByText('1 left unchanged: another machine of the source has the record.')).toBeInTheDocument();
     await rowOf('SRV-LYO-01');
+    server.once.set('POST /inventory/servers/decide', { status: 409, data: { statusCode: 409, code: 'asset_name_taken', message: 'Taken' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept SRV-LYO-01' }));
+    expect(await screen.findByText('1 left unchanged: an asset, or another server to create, has this name.')).toBeInTheDocument();
+    await rowOf('SRV-LYO-01');
     // A new file makes it out of date.
     fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
@@ -450,15 +454,55 @@ describe('Inventory import', () => {
       expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1' }, { digest: 'v2' }]);
     });
 
-    it('names the server whose record was refused', async () => {
+    const apply = async (applied: Record<string, unknown>) => {
       server = READY();
       show();
       await screen.findByText('Everything is decided.');
       fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
       await screen.findByText('technology created');
-      server.once.set('POST /inventory/apply', { status: 409, data: { code: 'asset_name_taken', message: 'SRV-01: An asset already has this name: AST-6', params: { name: 'SRV-01', ref: 'AST-6' }, server: 'SRV-01' } });
+      server.once.set('POST /inventory/apply', { status: 200, data: { id: 'r1', ...server.handle('POST', '/inventory/preview').data as object, ...applied } });
       fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-      expect(await screen.findByText('Nothing was written. SRV-01: An asset already has this name: AST-6.')).toBeInTheDocument();
+      return within(await screen.findByRole('dialog', { name: 'Import report' }));
+    };
+
+    it('names what a record refused, with why, and where it goes', async () => {
+      const report = await apply({ refused: { total: 4, items: [
+        { kind: 'server', id: 'h1', name: 'SRV-01', code: 'asset_name_taken', message: 'An asset already has this name: AST-6' },
+        { kind: 'software', id: 'r1', name: 'Apache', code: 'asset_location_required', message: 'RAW' },
+        { kind: 'operating_system', id: 'h1', name: 'SRV-02', code: null, message: 'This version is retired.' },
+      ] } });
+      const refused = within(report.getByRole('alert'));
+      expect(refused.getByText('4 not written:')).toBeInTheDocument();
+      // A sentence that needs a value the report does not keep: the one of the server.
+      expect(refused.getByText('SRV-01: An asset already has this name: AST-6')).toBeInTheDocument();
+      expect(refused.getByText('Apache: Choose a location.')).toBeInTheDocument();
+      expect(refused.getByText('SRV-02, operating system: This version is retired. The next Apply tries it again.')).toBeInTheDocument();
+      expect(refused.getByText('and 1 more')).toBeInTheDocument();
+      expect(refused.getByText(/back in "To decide", with the reason/)).toBeInTheDocument();
+    });
+
+    it('says the servers asked again, the applications left out and the server two sources share', async () => {
+      const report = await apply({
+        servers: { created: 0, linked: 1, asked: 2, items: [{ id: 'h1', name: 'SRV-01', action: 'link', asset: null, same_as: { id: 'h2', name: 'srv-01.lan' } }] },
+        applications: { assigned: 0, withheld: 1, items: [] },
+      });
+      expect(report.getByText('SRV-01 (same server as srv-01.lan, seen by another source)')).toBeInTheDocument();
+      expect(report.getByText('servers back to be decided: they may already have a record').closest('li')).toHaveTextContent(/^2/);
+      expect(report.getByText('server left out: you cannot see its application, or change its servers').closest('li')).toHaveTextContent(/^1/);
+      expect(report.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('still applies when the records already say everything, so that the row leaves the list', async () => {
+      server = READY();
+      show();
+      await screen.findByText('Everything is decided.');
+      const plan = server.handle('POST', '/inventory/preview').data as object;
+      server.once.set('POST /inventory/preview', { status: 200, data: {
+        ...plan, servers: { created: 0, linked: 0, asked: 0, items: [] }, technologies: { created: 0, items: [] }, links: { created: 0, updated: 0, unchanged: 1 }, operating_systems: { written: 0, unchanged: 0 },
+      } });
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
+      expect(await screen.findByText('The records already say all of this. Apply takes note of it.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
     });
 
     it('says a failed preview, and offers nothing to apply', async () => {
@@ -472,6 +516,42 @@ describe('Inventory import', () => {
     });
   });
 
+  it('lists apart what waits for a decision on its servers, out of the count of Apply', async () => {
+    server = new FakeInventory([
+      aSoftware('r1', 'Apache', { state: 'ready', target: { kind: 'catalog', key: 'apache', name: 'Apache HTTP Server', editor: null } }),
+      aSoftware('w1', 'nginx', { state: 'applied', reason: 'rule', pending: 3, servers: 3, servers_to_decide: 3, target: { kind: 'catalog', key: 'nginx', name: 'NGINX', editor: null } }),
+      aSoftware('p1', 'Redis', { state: 'applied', reason: 'rule', pending: 1, written: 4, servers_to_decide: 1, target: { kind: 'catalog', key: 'redis', name: 'Redis', editor: null } }),
+    ], [aServer('h1', 'SRV-01')]);
+    show();
+    await rowOf('SRV-01');
+    expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeInTheDocument();
+    fireEvent.click(await tab(/Ready \(1\)/));
+    expect(await screen.findByText('Waiting for a server (1)')).toBeInTheDocument();
+    await waitFor(() => expect(names()).toEqual(['Apache', 'nginx']));
+    expect(within(await rowOf('nginx')).getByText('Waits for 3 servers to decide.')).toBeInTheDocument();
+    expect(within(await rowOf('nginx')).queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
+    // It may be set aside, or be something else, as the rest of the list.
+    fireEvent.click(screen.getByRole('button', { name: 'Set aside nginx' }));
+    await waitFor(() => expect(names()).toEqual(['Apache']));
+    expect(screen.queryByText(/Waiting for a server/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 server to decide' }));
+    await rowOf('SRV-01');
+  });
+
+  it('says why a record refused, and that two records are possible for one server', async () => {
+    const candidate = (id: string) => ({ choice: id, id, reference: null, name: id, operating_system: null, retired: false, same_serial: null, same_fqdn: null, same_name: true, taken: false });
+    server = new FakeInventory([aSoftware('s1', 'Grafana', { reason: 'refused', for_person: true, decision_note: 'This version is retired.' })], [
+      aServer('h1', 'SRV-01', { reason: 'record_differs', candidates: [candidate('A')] }),
+      aServer('h2', 'SRV-02', { reason: 'record_differs', candidates: [candidate('A'), candidate('B')] }),
+    ]);
+    show();
+    expect(within(await rowOf('Grafana')).getByText('Its record refused it.')).toBeInTheDocument();
+    expect(within(await rowOf('Grafana')).getByText('This version is retired.')).toBeInTheDocument();
+    expect(within(await rowOf('SRV-01')).getByText('The record found has another serial number or another full name.')).toBeInTheDocument();
+    expect(within(await rowOf('SRV-02')).getByText("The serial number is one record's, the name another's.")).toBeInTheDocument();
+  });
+
   it('shows the differences when there are some, nothing otherwise', async () => {
     const first = show();
     await rowOf('Grafana');
@@ -481,15 +561,18 @@ describe('Inventory import', () => {
       kind: 'version_differs', server: { id: 'h1', name: 'SRV-01', asset: { id: 'a1', reference: 'AST-1', name: 'SRV-01' } }, technology: { id: 't1', reference: 'TEC-1', name: 'PHP' },
       application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null,
     }, {
+      kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
+    }, {
       kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
     }];
     show();
-    fireEvent.click(await tab(/Differences \(2\)/));
+    fireEvent.click(await tab(/Differences \(3\)/));
     const row = within((await screen.findByRole('link', { name: 'PHP' })).closest('tr')!);
     expect(row.getByText('Another version')).toBeInTheDocument();
     expect(row.getByText('8.3.1')).toBeInTheDocument();
     expect(row.getByText('8.3.6')).toBeInTheDocument();
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
+    expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
 
   it('starts with a file when nothing was ever read', async () => {

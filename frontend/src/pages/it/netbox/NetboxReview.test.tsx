@@ -171,10 +171,10 @@ describe('Netbox in the inventory import', () => {
       show('/it/inventory');
       expect(await screen.findByText(/^File, read on/)).toBeInTheDocument();
       expect(previews()).toHaveLength(0);
-      fireEvent.click(await screen.findByRole('button', { name: 'Netbox' }));
+      fireEvent.click(await screen.findByRole('tab', { name: 'Netbox' }));
       await rowOf('par-esx-03');
       expect(screen.getByTestId('where')).toHaveTextContent('/it/inventory?source=netbox');
-      fireEvent.click(button('Servers and software'));
+      fireEvent.click(screen.getByRole('tab', { name: 'Servers and software' }));
       expect(await screen.findByText(/^File, read on/)).toBeInTheDocument();
     });
 
@@ -188,7 +188,7 @@ describe('Netbox in the inventory import', () => {
       status = { ...STATUS, configured: false };
       show('/it/inventory');
       expect(await screen.findByText(/^File, read on/)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Netbox' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Netbox' })).not.toBeInTheDocument();
       cleanup();
       show();
       expect(await screen.findByText('Netbox is not connected yet.')).toBeInTheDocument();
