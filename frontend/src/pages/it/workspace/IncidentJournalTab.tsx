@@ -1,3 +1,4 @@
+import { labelled } from '../../../i18n/formatters';
 import React from 'react';
 import { Alert, Avatar, Box, Button, Link as MLink, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -212,7 +213,7 @@ export default function IncidentJournalTab({ incidentId, canAdd, onEntryAdded }:
       }
       return String(value);
     };
-    return `${label}: ${format(change.from)} → ${format(change.to)}`;
+    return labelled(label, `${format(change.from)} → ${format(change.to)}`, locale);
   };
 
   const authorName = (entry: IncidentEntry) => (

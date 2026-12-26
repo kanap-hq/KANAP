@@ -208,7 +208,7 @@ export default function BulkEditList({
               {row.before}
             </Box>
             <Box component="span" sx={{ color: 'kanap.text.tertiary', mx: 0.5 }}>→</Box>
-            <Box component="span" sx={{ color: isKept ? 'warning.main' : 'inherit', fontWeight: isKept ? 500 : 400 }}>
+            <Box component="span" sx={{ color: isKept ? 'kanap.orangeText' : 'inherit', fontWeight: isKept ? 500 : 400 }}>
               {bulk.after}
             </Box>
           </Box>

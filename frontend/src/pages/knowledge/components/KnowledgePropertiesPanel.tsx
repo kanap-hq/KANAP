@@ -265,6 +265,11 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
                         onChange={(e) => updateRow(index, { category_id: e.target.value, stream_id: null })}
                         fullWidth
                         sx={drawerSelectSx}
+                        SelectProps={{
+                          displayEmpty: true,
+                          // The empty choice reads as a placeholder; a chosen category keeps the menu's own text.
+                          ...(row.category_id ? {} : { renderValue: () => <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('sidebar.classification.values.select')}</Box> }),
+                        }}
                       >
                         <MenuItem value="" sx={drawerMenuItemSx}>{t('sidebar.classification.values.select')}</MenuItem>
                         {/* The categories arrive after the record, and a category deactivated after it was

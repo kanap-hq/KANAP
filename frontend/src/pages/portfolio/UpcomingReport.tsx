@@ -180,7 +180,7 @@ function Figure({
     <Typography
       component={RouterLink}
       to={to}
-      sx={{ ...linkSx, fontSize: 13, color: tone === 'attention' ? 'warning.main' : 'kanap.text.primary' }}
+      sx={{ ...linkSx, fontSize: 13, color: tone === 'attention' ? 'kanap.orangeText' : 'kanap.text.primary' }}
     >
       {label}
     </Typography>

@@ -44,7 +44,7 @@ describe('supportStateColor', () => {
   const palette = (mode: 'light' | 'dark') => createTheme({
     palette: {
       mode,
-      kanap: { danger: `danger-${mode}`, orange: `orange-${mode}`, text: { secondary: `grey-${mode}` } },
+      kanap: { danger: `danger-${mode}`, orangeText: `orange-${mode}`, text: { secondary: `grey-${mode}` } },
     } as never,
   });
 

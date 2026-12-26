@@ -13,7 +13,7 @@ import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { useAuth } from '../auth/AuthContext';
 import { useDataAccessLimited } from '../auth/dataAccess';
-import { LinkCellRenderer } from '../components/grid/renderers';
+import { LinkCellRenderer, levelCellSx } from '../components/grid/renderers';
 import { statusColumnProps } from '../components/grid/statusColumn';
 import { StatusDot } from '../components/design';
 import { getWithListContext } from '../lib/listContext';
@@ -216,7 +216,7 @@ function TermStateCell({ data }: { data?: ContractRow }) {
   if (!data?.term_state) return null;
   const color = getDotColor(CONTRACT_TERM_STATE_COLORS[data.term_state], theme.palette.mode);
   return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', fontWeight: 500, color, lineHeight: 1 }}>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', fontWeight: 500, color, lineHeight: 1, ...levelCellSx }}>
       <StatusDot color={color} />
       {termStateLabel(t, data, locale)}
     </Box>
@@ -236,7 +236,7 @@ function AmountCell({ data }: { data?: ContractRow }) {
 }
 
 const amountSx = { width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } as const;
-const warningSx = { color: 'kanap.orange' } as const;
+const warningSx = { color: 'kanap.orangeText' } as const;
 
 /** A budget amount of the list; a contract whose currency has no rate that year shows it in tertiary. */
 function BudgetCommittedCell({ data }: { data?: ContractRow }) {

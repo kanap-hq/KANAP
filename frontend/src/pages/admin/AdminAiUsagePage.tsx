@@ -1,3 +1,4 @@
+import { labelled } from '../../i18n/formatters';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -71,7 +72,7 @@ export default function AdminAiUsagePage() {
   });
 
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
       <PageHeader title={t('aiUsage.title')} />
       {overviewQuery.isLoading ? (
         <Box display="flex" justifyContent="center" py={4}>
@@ -95,12 +96,12 @@ export default function AdminAiUsagePage() {
               <MetricCard
                 label={t('aiUsage.costs.totalMonth')}
                 value={formatCostEur(overviewQuery.data.costs.current_month.total_eur, locale)}
-                caption={`${t('aiAdmin.overview.windows.last30Days')}: ${formatCostEur(overviewQuery.data.costs.last_30_days.total_eur, locale)}`}
+                caption={labelled(t('aiAdmin.overview.windows.last30Days'), formatCostEur(overviewQuery.data.costs.last_30_days.total_eur, locale), locale)}
               />
               <MetricCard
                 label={t('aiUsage.costs.agentsMonth')}
                 value={formatCostEur(overviewQuery.data.costs.current_month.agents_eur, locale)}
-                caption={`${t('aiAdmin.overview.windows.last30Days')}: ${formatCostEur(overviewQuery.data.costs.last_30_days.agents_eur, locale)}`}
+                caption={labelled(t('aiAdmin.overview.windows.last30Days'), formatCostEur(overviewQuery.data.costs.last_30_days.agents_eur, locale), locale)}
               />
               <MetricCard
                 label={t('aiUsage.costs.chatMonth')}
@@ -223,14 +224,14 @@ export default function AdminAiUsagePage() {
                 <MetricCard
                   label={t('aiAdmin.overview.agentsTotal')}
                   value={formatNumber(overviewQuery.data.agents.reduce((sum, agent) => sum + agent.messages_current_month, 0), locale)}
-                  caption={`${t('aiAdmin.overview.windows.last30Days')}: ${formatNumber(overviewQuery.data.agents.reduce((sum, agent) => sum + agent.messages_last_30_days, 0), locale)}`}
+                  caption={labelled(t('aiAdmin.overview.windows.last30Days'), formatNumber(overviewQuery.data.agents.reduce((sum, agent) => sum + agent.messages_last_30_days, 0), locale), locale)}
                 />
                 {overviewQuery.data.agents.map((agent) => (
                   <MetricCard
                     key={agent.agent_definition_id}
                     label={agent.name}
                     value={formatNumber(agent.messages_current_month, locale)}
-                    caption={`${t('aiAdmin.overview.windows.last30Days')}: ${formatNumber(agent.messages_last_30_days, locale)}`}
+                    caption={labelled(t('aiAdmin.overview.windows.last30Days'), formatNumber(agent.messages_last_30_days, locale), locale)}
                   />
                 ))}
               </Box>

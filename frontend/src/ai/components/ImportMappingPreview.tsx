@@ -181,7 +181,7 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
                     sx={{
                       ...cellSx,
                       whiteSpace: 'nowrap',
-                      color: column.confidence === 'low' ? 'warning.main' : 'kanap.text.secondary',
+                      color: column.confidence === 'low' ? 'kanap.orangeText' : 'kanap.text.secondary',
                     }}
                   >
                     {t(`ai:previewCard.importMapping.confidenceLevels.${column.confidence}`)}
@@ -198,10 +198,10 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
                           </Box>
                         )}
                         {readError && (
-                          <Box sx={{ color: 'warning.main' }}>{t(`ai:previewCard.importMapping.readErrors.${readError}`)}</Box>
+                          <Box sx={{ color: 'kanap.orangeText' }}>{t(`ai:previewCard.importMapping.readErrors.${readError}`)}</Box>
                         )}
                         {!readError && column.unread > 0 && (
-                          <Box sx={{ color: 'warning.main' }}>
+                          <Box sx={{ color: 'kanap.orangeText' }}>
                             {t('ai:previewCard.importMapping.unread', { count: column.unread })}
                             {unreadValues.length > 0 && (
                               <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>
@@ -225,14 +225,14 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
       </Box>
 
       {mapping.missing_required.length > 0 && (
-        <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
+        <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
           {t('ai:previewCard.importMapping.missingRequired', {
             columns: mapping.missing_required.map((column) => column.title).join(', '),
           })}
         </Typography>
       )}
       {mapping.rows_missing_required > 0 && (
-        <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
+        <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
           {t('ai:previewCard.importMapping.rowsMissingRequired', { count: mapping.rows_missing_required })}
         </Typography>
       )}
@@ -284,7 +284,7 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
                           key={column}
                           sx={{
                             ...cellSx,
-                            color: unread ? 'warning.main' : 'kanap.text.primary',
+                            color: unread ? 'kanap.orangeText' : 'kanap.text.primary',
                             whiteSpace: 'nowrap',
                             maxWidth: 220,
                             overflow: 'hidden',

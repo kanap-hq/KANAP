@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -552,7 +553,7 @@ export default function AccountWorkspacePage() {
             writing={creation.writing}
             done={!isCreate}
           />
-        ) : undefined}
+        ) : <CloseRecordButton onClose={handleClose} />}
         nav={!isCreate && shownNav ? {
           currentIndex: shownNav.index + 1,
           totalCount: shownNav.total,

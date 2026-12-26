@@ -229,7 +229,8 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
   });
   const columns = applicationsVisible ? 8 : 7;
   return (
-    <Box component="table" sx={sx} aria-label={t('pages.endOfSupport.tabs.deadlines')}>
+    <Box sx={{ overflowX: 'auto', '@media print': { overflow: 'visible' } }}>
+    <Box component="table" sx={{ ...sx, minWidth: 1080, '@media print': { minWidth: 0 } }} aria-label={t('pages.endOfSupport.tabs.deadlines')}>
       <colgroup>
         <col style={{ width: 24 }} />
         <col style={{ width: 140 }} />
@@ -296,6 +297,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
         })}
       </tbody>
     </Box>
+    </Box>
   );
 }
 
@@ -304,7 +306,8 @@ function GapsTable({ rows }: { rows: GapRow[] }) {
   const navigate = useNavigate();
   const sx = useTableSx();
   return (
-    <Box component="table" sx={sx} aria-label={t('pages.endOfSupport.tabs.gaps')}>
+    <Box sx={{ overflowX: 'auto', '@media print': { overflow: 'visible' } }}>
+    <Box component="table" sx={{ ...sx, minWidth: 640, '@media print': { minWidth: 0 } }} aria-label={t('pages.endOfSupport.tabs.gaps')}>
       <colgroup>
         <col style={{ width: '38%' }} />
         <col />
@@ -342,6 +345,7 @@ function GapsTable({ rows }: { rows: GapRow[] }) {
           );
         })}
       </tbody>
+    </Box>
     </Box>
   );
 }

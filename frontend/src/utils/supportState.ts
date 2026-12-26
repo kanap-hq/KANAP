@@ -68,10 +68,10 @@ export function supportStateOf(
 }
 
 /** Theme token of each state (`theme.palette.kanap.<token>`). */
-export const SUPPORT_STATE_TOKENS: Record<SupportState, 'danger' | 'orange' | 'text.secondary'> = {
+export const SUPPORT_STATE_TOKENS: Record<SupportState, 'danger' | 'orangeText' | 'text.secondary'> = {
   ended: 'danger',
-  extended: 'orange',
-  ending_soon: 'orange',
+  extended: 'orangeText',
+  ending_soon: 'orangeText',
   supported: 'text.secondary',
   unknown: 'text.secondary',
 };
@@ -81,7 +81,7 @@ export function supportStateColor(state: SupportState, theme: Theme): string {
   const kanap = theme.palette.kanap;
   switch (SUPPORT_STATE_TOKENS[state]) {
     case 'danger': return kanap.danger;
-    case 'orange': return kanap.orange;
+    case 'orangeText': return kanap.orangeText;
     default: return kanap.text.secondary;
   }
 }

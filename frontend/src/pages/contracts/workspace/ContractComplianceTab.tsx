@@ -78,7 +78,7 @@ export default function ContractComplianceTab({ contractId, readOnly }: Props) {
         <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
           {missing > 0 && (
             <>
-              <Box component="span" sx={{ color: 'kanap.orange' }}>{t('contracts.compliance.summary.missing', { count: missing })}</Box>
+              <Box component="span" sx={{ color: 'kanap.orangeText' }}>{t('contracts.compliance.summary.missing', { count: missing })}</Box>
               {' · '}
             </>
           )}

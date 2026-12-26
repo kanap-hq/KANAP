@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
@@ -602,9 +603,14 @@ export default function CompanyWorkspacePage() {
             writing={creation.writing}
             done={!isCreate}
           />
-        ) : data && canDelete ? (
-          <RecordDeleteButton base="/companies" id={data.id} reference={reference} name={data.name} deleteFailed="companies.messages.deleteFailed" onDeleted={() => { setDeletedId(id); handleClose(); }} />
-        ) : undefined}
+        ) : (
+          <>
+            {data && canDelete && (
+              <RecordDeleteButton base="/companies" id={data.id} reference={reference} name={data.name} deleteFailed="companies.messages.deleteFailed" onDeleted={() => { setDeletedId(id); handleClose(); }} />
+            )}
+            <CloseRecordButton onClose={handleClose} />
+          </>
+        )}
         properties={properties}
       >
         {data && tab === 'overview' && (

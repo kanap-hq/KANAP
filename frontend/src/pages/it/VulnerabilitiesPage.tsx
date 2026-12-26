@@ -1,3 +1,4 @@
+import { levelCellSx } from '../../components/grid/renderers';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -1319,7 +1320,7 @@ export default function VulnerabilitiesPage() {
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: severityValues, searchable: false },
       cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? (
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, maxWidth: '100%' }}>
+        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, maxWidth: '100%', ...levelCellSx }}>
           <SeverityCell severity={p.data.severity} score={p.data.cvss_score} />
           <ScoreSourceMark source={p.data.score_source} />
           {p.data.exploited ? <ExploitedBadge row={p.data} /> : null}

@@ -455,6 +455,7 @@
   "planned_end_before_start": "El fin planificado no puede ser anterior al inicio planificado. Para retrasar ambas fechas, cambie primero el fin.",
   "task_due_before_start": "La fecha de vencimiento no puede ser anterior a la fecha de inicio. Para retrasar ambas fechas, cambie primero el vencimiento.",
   "incident_resolved_before_detected": "La resolución no puede ser anterior a la detección.",
+  "incident_resolved_in_future": "La resolución no puede estar en el futuro.",
   "suite_has_children_one": "Desvincule primero la aplicación asociada.",
   "suite_has_children_other": "Desvincule primero las {{count}} aplicaciones asociadas.",
   "suite_cycle": "Esta aplicación ya contiene {{name}}: no puede formar parte de ella.",

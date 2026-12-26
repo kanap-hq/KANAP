@@ -62,7 +62,7 @@ function Messages({ title, items, total, shown, more, titles, tone }: {
   if (total === 0) return null;
   return (
     <Stack spacing={0.25}>
-      <Typography component="div" sx={{ ...sectionLabelSx, color: tone === 'error' ? 'error.main' : 'warning.main' }}>{title}</Typography>
+      <Typography component="div" sx={{ ...sectionLabelSx, color: tone === 'error' ? 'error.main' : 'kanap.orangeText' }}>{title}</Typography>
       <Box component="ul" sx={{ m: 0, pl: 2.25, fontSize: 12, lineHeight: 1.5 }}>
         {items.slice(0, shown).map((item, index) => <MessageLine key={index} item={item} titles={titles} tone={tone} />)}
       </Box>
