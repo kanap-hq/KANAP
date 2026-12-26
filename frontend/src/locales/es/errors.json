@@ -288,6 +288,7 @@
   "CALENDAR_IN_USE": "Este calendario se usa en {{usages}}. Desactívelo en lugar de eliminarlo.",
   "USER_OWN_ACCOUNT": "No puede eliminar su propia cuenta. Desactívela si es necesario.",
   "PERSON_ABOVE_OWN_RIGHTS": "Esta persona tiene más permisos que usted.",
+  "OWN_LAST_ROLE": "No puede quitarse su propio último rol.",
   "LAST_ADMINISTRATOR": "El espacio de trabajo necesita al menos un administrador activo.",
   "USER_EMAIL_TAKEN": "Ya hay una persona con esta dirección de correo electrónico.",
   "USER_EMAIL_REQUIRED": "Se requiere una dirección de correo electrónico.",

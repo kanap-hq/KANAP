@@ -7,6 +7,7 @@ import { INestApplication, LoggerService, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
+import * as argon2 from 'argon2';
 import dataSource from '../../data-source';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
@@ -46,6 +47,9 @@ import { RefreshToken } from '../refresh-token.entity';
 //   the same reason;
 // - an account on a reserved `.example` domain (no e-mail is ever sent there) gets the same answer
 //   and the same reason;
+// - the case of an address and the spaces around it do not count, here and at the sign-in: the link
+//   goes to the address stored on the account. Between two accounts that differ by case alone, the
+//   exact address wins, and without one neither is chosen, with the answer of an unknown address;
 // - no unhandled rejection.
 
 const USER_AGENT = 'Probe-agent/1.0';
@@ -161,9 +165,13 @@ async function createApp(): Promise<INestApplication> {
 
 /** A request that gets no answer within `timeoutMs` fails the spec. */
 async function requestReset(app: INestApplication, seed: Seed, email: string, timeoutMs = 5000) {
+  return postAuth(app, seed, 'password-reset/request', { email }, timeoutMs);
+}
+
+async function postAuth(app: INestApplication, seed: Seed, route: string, body: Record<string, unknown>, timeoutMs = 5000) {
   const { port } = app.getHttpServer().address() as AddressInfo;
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/auth/password-reset/request`, {
+    const res = await fetch(`http://127.0.0.1:${port}/auth/${route}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -172,13 +180,13 @@ async function requestReset(app: INestApplication, seed: Seed, email: string, ti
         'x-probe-tenant': seed.tenantId,
         'x-probe-slug': seed.slug,
       },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null };
   } catch (error) {
-    if ((error as Error)?.name === 'TimeoutError') throw new Error(`password reset request: no answer within ${timeoutMs} ms`);
+    if ((error as Error)?.name === 'TimeoutError') throw new Error(`${route}: no answer within ${timeoutMs} ms`);
     throw error;
   }
 }
@@ -241,7 +249,7 @@ async function cleanup(seeds: Seed[]) {
   for (const seed of seeds) {
     await dataSource.transaction(async (manager) => {
       await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [seed.tenantId]);
-      for (const table of ['audit_log', 'password_reset_tokens', 'users', 'roles']) {
+      for (const table of ['audit_log', 'password_reset_tokens', 'refresh_tokens', 'users', 'roles']) {
         await manager.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [seed.tenantId]);
       }
     }).catch(() => undefined);
@@ -368,6 +376,49 @@ async function runMode(app: INestApplication, seed: Seed, mode: string) {
   assert.ok(!stored.includes(unknownEmail), `${mode}: the unknown address is kept nowhere`);
 }
 
+const PASSWORD = 'a password of the address case probe';
+
+async function testAddressCase(app: INestApplication, seed: Seed) {
+  const tag = seed.tenantId.slice(0, 8);
+  const hash = await argon2.hash(PASSWORD, { type: argon2.argon2id });
+  const add = (email: string) => dataSource.transaction(async (manager) => {
+    await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [seed.tenantId]);
+    const [{ id }] = await manager.query(
+      `INSERT INTO users (tenant_id, email, password_hash, role_id, status) SELECT $1, $2, $3, id, 'enabled' FROM roles WHERE tenant_id = $1 RETURNING id`,
+      [seed.tenantId, email, hash],
+    );
+    return { id: id as string, email };
+  });
+  const signIn = async (email: string) => {
+    const answer = await postAuth(app, seed, 'login', { email, password: PASSWORD });
+    const token = answer.body?.access_token;
+    return { status: answer.status, code: answer.body?.code ?? null, userId: token ? JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub : null };
+  };
+  const resetTo = async (email: string) => {
+    delivered.length = 0;
+    assert.deepEqual(await requestReset(app, seed, email), OK, 'the answer never says whether the account exists');
+    await settled();
+    return delivered.flatMap((sent) => [sent.to].flat());
+  };
+  transportMode = 'send';
+
+  const mixed = await add(`Mixed.Case-${tag}@Example.com`);
+  for (const typed of [mixed.email, mixed.email.toLowerCase(), mixed.email.toUpperCase(), `  ${mixed.email.toLowerCase()} `]) {
+    assert.deepEqual(await signIn(typed), { status: 201, code: null, userId: mixed.id }, `sign-in as "${typed}"`);
+    assert.deepEqual(await resetTo(typed), [mixed.email], `reset asked as "${typed}": sent to the stored address`);
+  }
+
+  const upper = await add(`Twin-${tag}@example.com`);
+  const lower = await add(`twin-${tag}@example.com`);
+  for (const twin of [upper, lower]) {
+    assert.deepEqual(await signIn(twin.email), { status: 201, code: null, userId: twin.id }, 'the exact address wins');
+    assert.deepEqual(await resetTo(twin.email), [twin.email]);
+  }
+  const neither = `TWIN-${tag}@example.com`;
+  assert.deepEqual(await signIn(neither), await signIn(`nobody-${tag}@example.com`), 'neither twin: the answer of an unknown address');
+  assert.deepEqual(await resetTo(neither), [], 'neither twin gets a link');
+}
+
 async function main() {
   const unhandled: unknown[] = [];
   process.on('unhandledRejection', (reason) => unhandled.push(reason));
@@ -386,6 +437,7 @@ async function main() {
       const seed = await seedTenant(singleTenant ? 'st' : 'mt');
       seeds.push(seed);
       await runMode(app, seed, mode);
+      await testAddressCase(app, seed);
     }
     assert.deepEqual(unhandled, [], 'no unhandled rejection');
   } finally {

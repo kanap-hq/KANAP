@@ -3449,7 +3449,7 @@
       "lastName": "Nachname",
       "mobilePhone": "Mobiltelefon",
       "roles": "Rollen",
-      "rolesEmptyHint": "Keine Rollen: Der Benutzer kann sich anmelden, hat aber keinen Zugriff, bis eine Rolle zugewiesen wird."
+      "rolesEmptyHint": "Keine Rollen: Der Benutzer hat keinen Zugriff, bis eine Rolle zugewiesen wird."
     },
     "entraSyncedAt": "Zuletzt aus Microsoft Entra synchronisiert: {{date}}"
   },
@@ -3511,6 +3511,7 @@
       "inviteConfirm_one": "Eine Einladung an {{email}} senden?",
       "inviteConfirm_other": "Einladungen an {{count}} Benutzer senden?",
       "disableConfirm": "{{name}} verliert den Zugriff und wird sofort abgemeldet. Dieses Konto deaktivieren?",
+      "disableWithoutAccountConfirm": "{{name}} deaktivieren?",
       "unlinkMicrosoftConfirm": "{{name}} meldet sich künftig mit einem Passwort an. Dieses Konto von Microsoft trennen?",
       "deleteConfirm": "{{name}} löschen? Dies kann nicht rückgängig gemacht werden.",
       "inviteSentOne": "Einladung an {{email}} gesendet",

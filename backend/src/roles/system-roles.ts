@@ -24,6 +24,11 @@ export function isAdministratorRole(role: { role_name?: string | null } | null |
   return roleNameKey(role?.role_name) === 'administrator';
 }
 
+/** The Contact role, recognised the same way: it gives no right and no sign-in, a person without a role has it. */
+export function isContactRole(role: { role_name?: string | null } | null | undefined): boolean {
+  return roleNameKey(role?.role_name) === 'contact';
+}
+
 /**
  * The names the screen shows for the system and built-in roles, in each language: a copy of
  * `roles.builtIn.<slug>.name` in `frontend/src/locales/<lang>/admin.json` (`roleLabel` shows a

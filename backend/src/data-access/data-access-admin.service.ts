@@ -12,6 +12,7 @@ import { lineEditableSql } from './line-write-checks';
 import { ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { lockPeople, PERSON_ABOVE_OWN_RIGHTS_MESSAGE, personAboveActorRights, type RoleGrantActor } from '../roles/role-grant-ceiling';
+import { accountOfAddress, addressKey } from '../users/account-address';
 
 /**
  * Data-scoped access, lot 6 (planning/data-scoped-access/spec.md §7.1-§7.6, §8): the
@@ -681,7 +682,7 @@ export class DataAccessAdminService {
     // The rows of the people the file names are locked before their rights are read (see lockPeople).
     if (emails.length > 0) {
       const named: Array<{ id: string }> = await manager.query(
-        `SELECT id FROM users WHERE tenant_id = $1 AND lower(email) = ANY($2::text[])`,
+        `SELECT id FROM users WHERE tenant_id = $1 AND lower(btrim(email)) = ANY($2::text[])`,
         [tenantId, emails],
       );
       await lockPeople(manager, named.map((row) => row.id));
@@ -700,11 +701,12 @@ export class DataAccessAdminService {
                   WHERE lower(trim(r.role_name)) = 'administrator'
                 ) AS is_administrator
            FROM users u
-          WHERE u.tenant_id = $1 AND lower(u.email) = ANY($2::text[])`,
+          WHERE u.tenant_id = $1 AND lower(btrim(u.email)) = ANY($2::text[])`,
         [tenantId, emails],
       )
       : [];
-    const usersByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
+    const usersByEmail = new Map<string, typeof users>();
+    for (const user of users) usersByEmail.set(addressKey(user.email), [...(usersByEmail.get(addressKey(user.email)) ?? []), user]);
     const aboveCaller = new Set<string>();
     for (const user of input.callerRights ? users : []) {
       if (await personAboveActorRights(manager, input.callerRights!, user.id)) aboveCaller.add(user.id);
@@ -719,8 +721,10 @@ export class DataAccessAdminService {
       const nodeCell = cellOf(raw, 'node');
       const access = cellOf(raw, 'access');
       const personErrors: ImportReportError[] = [];
-      const user = email ? usersByEmail.get(email.toLowerCase()) : undefined;
+      const named = usersByEmail.get(addressKey(email)) ?? [];
+      const user = accountOfAddress(named, email);
       if (!email) personErrors.push(rowError(line, 'email', 'CSV_VALUE_REQUIRED', 'The email is required.'));
+      else if (!user && named.length > 1) personErrors.push(rowError(line, 'email', 'CSV_NAME_AMBIGUOUS', 'Several people use this email address.', { value: email }));
       else if (!user) personErrors.push(rowError(line, 'email', 'CSV_REFERENCE_NOT_FOUND', `Unknown person '${email}'.`, { value: email }));
       else if (input.callerId === user.id) {
         personErrors.push(rowError(line, 'email', 'DATA_ACCESS_SELF', 'You cannot change your own data access.'));

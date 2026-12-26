@@ -1,6 +1,7 @@
 import * as argon2 from 'argon2';
 import { DataSource, EntityManager } from 'typeorm';
 import { Role } from '../roles/role.entity';
+import { accountOfAddress, addressKey } from '../users/account-address';
 import { User } from '../users/user.entity';
 import { UserRole } from '../users/user-role.entity';
 import { RolePermission } from '../permissions/role-permission.entity';
@@ -96,10 +97,12 @@ export async function ensureBootstrapAdministrator(
     const manager = runner.manager;
     const adminRole = await ensureSystemRoles(manager, tenantId);
 
-    const [account]: Array<{ id: string; password_hash: string | null; external_auth_provider: string | null }> = await manager.query(
-      `SELECT id, password_hash, external_auth_provider FROM users WHERE tenant_id = $1 AND email = $2 LIMIT 1`,
-      [tenantId, params.email],
+    const accounts: Array<{ id: string; email: string; password_hash: string | null; external_auth_provider: string | null }> = await manager.query(
+      `SELECT id, email, password_hash, external_auth_provider FROM users
+        WHERE tenant_id = $1 AND (email = $2 OR lower(btrim(email)) = $3)`,
+      [tenantId, params.email, addressKey(params.email)],
     );
+    const account = accountOfAddress(accounts, params.email);
     const [{ found: hasActiveAdministrator }] = await manager.query(ACTIVE_ADMINISTRATOR_EXISTS, [tenantId]);
 
     let outcome: BootstrapAdministratorOutcome;

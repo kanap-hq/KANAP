@@ -19,6 +19,8 @@ type Role = {
   grantable?: boolean;
 };
 
+const isContactRole = (role: Role) => !!role.is_system && role.role_name.trim().toLowerCase() === 'contact';
+
 export default function MultiRoleSelect({
   label: labelProp,
   value,
@@ -61,9 +63,10 @@ export default function MultiRoleSelect({
 
   const language = i18n.resolvedLanguage || i18n.language;
   const options: Role[] = React.useMemo(() => {
-    const list = data ? [...data] : [];
+    // Contact is the absence of a role: the server takes it out of the list, so it is not offered.
+    const list = (data ?? []).filter((role) => !isContactRole(role) || (heldRoleIds ?? []).includes(role.id));
     return list.sort((a, b) => roleLabel(a, t).localeCompare(roleLabel(b, t), language, { sensitivity: 'base' }));
-  }, [data, t, language]);
+  }, [data, heldRoleIds, t, language]);
 
   const selectedRoles = React.useMemo(
     () => options.filter((o) => value.includes(o.id)),
