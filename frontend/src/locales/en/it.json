@@ -1025,7 +1025,8 @@
         "newServer": "New server",
         "existingServer": "Existing server",
         "systemChange": "{{from}} becomes {{to}}",
-        "systemNew": "Operating system: {{to}}"
+        "systemNew": "Operating system: {{to}}",
+        "completes": "To complete: {{fields}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1280,6 +1281,7 @@
         "platforms": "Operating systems",
         "publisher": "Publisher",
         "change": "{{before}} → {{after}}",
+        "number": "number {{number}} in the source",
         "states": {
           "to_decide": "To decide",
           "ready": "Ready",
@@ -1293,6 +1295,7 @@
         "readFailed": "The reading could not be started. Try again.",
         "running": "Reading GLPI…",
         "off": "The inventory of GLPI is not read. Turn it on in the integration settings.",
+        "offForAdmin": "The inventory of GLPI is not read. An administrator of the AI settings can turn it on, in the integration settings.",
         "first": "Read GLPI: Kadratis recognises the servers and the software, and asks the rest once.",
         "failed": "The last reading, on {{date}}, failed. {{cause}}",
         "applied_one": "{{count, count}} change written automatically, on what was already decided.",
@@ -1302,7 +1305,8 @@
           "hidden_software_one": "{{count, count}} installation is of a software the GLPI account cannot read.",
           "hidden_software_other": "{{count, count}} installations are of software the GLPI account cannot read.",
           "no_software": "GLPI no longer lists any software: nothing is taken for removed.",
-          "no_computer": "GLPI lists no computer for this account."
+          "no_computer": "GLPI lists no computer for this account.",
+          "apply_first": "The address of GLPI has changed: nothing is written automatically until you check the servers and apply once."
         }
       },
       "netbox": {

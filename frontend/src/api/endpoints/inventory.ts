@@ -108,7 +108,7 @@ export type InventoryServer = {
   /** Whether Netbox has it too; null when Netbox is not there to know. */
   netbox?: 'seen' | 'missing' | 'unknown' | null;
   /** What Apply changes on its record, beside its software. Asked for with `updates`. */
-  updates?: { operating_system?: { from: string | null; to: string } } | null;
+  updates?: { operating_system?: { from: string | null; to: string }; fields?: Array<{ field: string; to: string }> } | null;
 };
 
 /** What Kad does with the questions. Absent: no assistant on this workspace. */
@@ -223,7 +223,7 @@ export type InventoryDifference = {
   in_netbox?: boolean;
 };
 
-export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer'; count?: number };
+export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
 /** The reading of the inventory of GLPI: its connection is the one of the tickets. */
 export type InventoryGlpi = {
   connected: boolean;
@@ -256,7 +256,7 @@ export type InventorySoftwareDetail = InventorySoftware & {
   history: Array<InventoryHistoryEntry<{ target: InventoryTarget | { kind: 'product'; name: string } | null }>>;
 };
 export type InventoryServerDetail = InventoryServer & {
-  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
+  history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
 export const inventoryApi = {

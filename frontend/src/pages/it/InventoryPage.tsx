@@ -31,7 +31,7 @@ import WorkspaceTabs from '../portfolio/workspace/WorkspaceTabs';
 import ApplyDialog from './inventory/ApplyDialog';
 import DetailDialog, { type DetailOf } from './inventory/DetailDialog';
 import DifferencesList from './inventory/DifferencesList';
-import { GlpiReadButton, GlpiSourceLine, useGlpiInventory } from './inventory/GlpiSource';
+import { GlpiOff, GlpiReadButton, GlpiSourceLine, useGlpiInventory } from './inventory/GlpiSource';
 import { createsOnAccept, serverRow, softwareRow, type RowWords } from './inventory/inventoryRows';
 import { K, osText, sourceName, targetName, targetRef } from './inventory/inventoryText';
 import NewServersDialog, { ENVIRONMENTS } from './inventory/NewServersDialog';
@@ -509,7 +509,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
 
   const body = () => {
     if (!summary) return null;
-    if (!started) return <Empty action={sourceButton}>{t(!glpi ? `${K}empty.first` : glpi.enabled ? `${K}glpi.first` : `${K}glpi.off`)}</Empty>;
+    if (!started) return <Empty action={sourceButton}>{glpi && !glpi.enabled ? <GlpiOff /> : t(glpi ? `${K}glpi.first` : `${K}empty.first`)}</Empty>;
     if (tab === 'differences') return <DifferencesList source={only} />;
     if (listFailed) {
       return <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>;

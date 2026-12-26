@@ -133,6 +133,7 @@ export function serverRow(row: InventoryServer, key: string, words: RowWords, se
         )}
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
         {row.updates?.operating_system && <div>{t(`${K}proposal.${row.updates.operating_system.from ? 'systemChange' : 'systemNew'}`, row.updates.operating_system)}</div>}
+        {!!row.updates?.fields?.length && <div>{t(`${K}proposal.completes`, { fields: row.updates.fields.map(({ field, to }) => `${t(`${K}fields.${field}`)} ${to}`).join(', ') })}</div>}
       </>
     ),
     reason: (
