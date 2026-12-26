@@ -25,7 +25,7 @@ async function testReplayAndRollback() {
     assert.deepEqual(await kept(), [['redhat'], ['Red Hat Enterprise Linux 9']]);
     await assert.rejects(underSavepoint(runner, () => runner.query(`INSERT INTO vulnerability_feed_sources (source) VALUES ('suse')`)), /source_check/);
     await migration.up(runner);
-    await read('suse', 'SUSE Linux Enterprise Server 16');
+    await read('suse', 'SUSE Linux Enterprise Server 15 SP6');
     await assert.rejects(underSavepoint(runner, () => runner.query(`INSERT INTO vulnerability_feed_sources (source) VALUES ('other')`)), /source_check/);
   });
 }

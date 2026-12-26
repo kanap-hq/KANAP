@@ -49,12 +49,12 @@ for (const major of ['8', '9', '10']) {
   add({ label: `Red Hat Enterprise Linux ${major}`, family: 'rpm', source: 'redhat', ecosystem: major, reserved: null, indexes: [], fixedOnly: true });
   add({ label: `AlmaLinux ${major}`, family: 'rpm', source: 'almalinux', ecosystem: `AlmaLinux:${major}`, reserved: null, indexes: [], fixedOnly: true });
 }
-for (const [number, version] of [['15 SP6', '15 SP6'], ['15 SP7', '15 SP7'], ['16', '16.0'], ['16 SP1', '16.1']]) {
+for (const version of ['15 SP6', '15 SP7']) {
   // The general support of 15 SP6 ended in December 2025. Its fixes since are for LTSS subscribers, and SLES for SAP has them.
   const ended = version === '15 SP6';
   const suse = { family: 'rpm', source: 'suse', ecosystem: version, indexes: [], fixedOnly: true } as const;
-  add({ ...suse, label: `${SLES} ${number}`, reserved: ended ? `${version}-LTSS` : null, indexes: [] });
-  if (ended) add({ ...suse, label: `${SLES} for SAP Applications ${number}`, reserved: null, indexes: [] });
+  add({ ...suse, label: `${SLES} ${version}`, reserved: ended ? `${version}-LTSS` : null, indexes: [] });
+  if (ended) add({ ...suse, label: `${SLES} for SAP Applications ${version}`, reserved: null, indexes: [] });
 }
 for (const number of ALPINE) {
   add({
@@ -75,6 +75,10 @@ export function linuxReleaseOf(label: string | null | undefined, system?: string
 }
 
 export const LINUX_RELEASES: readonly LinuxRelease[] = [...RELEASES.values()];
+
+/** SUSE publishes updates of version 16 that the file Kadratis reads (OSV) does not have: a server would be said up to date while it is not. */
+const INCOMPLETE = new RegExp(`^${SLES} 16(?: SP\\d+)?$`);
+export const lacksAdvisories = (label: string | null): boolean => INCOMPLETE.test(label ?? '');
 
 /** The major release of a package's version on Red Hat and the distributions built like it (`3.0.7-28.el9_4` is 9); null without the distribution's mark at the end. */
 const RPM_MARK = /(?:^|[.+_])el(\d+)(?:_\d+)?(?:fdp)?(?:\.\d+)*(?:\.z)?(?:\+[\w.+]+)?(?:\.alma(?:\.\d+)*)?$/;
