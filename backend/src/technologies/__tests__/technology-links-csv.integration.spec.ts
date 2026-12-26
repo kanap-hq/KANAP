@@ -19,7 +19,9 @@ import { application, asset, installed, member, one, technology, version, type A
 // applications and technologies (application_technologies, declared links).
 // A clean file writes in the caller's transaction. A file with a row error writes nothing.
 
+// The files of these tests leave the exact version out, as a file written before it (26.12.5).
 const HEADER = 'asset_reference,asset_name,technology_reference,technology_name,version,operating_system,notes,source';
+const withNumber = (header: string) => header.replace('version,', 'version,installed_version,');
 
 function csvService(entries?: AuditEntry[]) {
   const audit = { log: async (entry: AuditEntry) => { entries?.push(entry); } };
@@ -117,11 +119,11 @@ async function testRoundTrip() {
     const alphaRef = await assetReference(runner, srv);
     const betaRef = await assetReference(runner, old);
     assert.match(alphaRef, /^AST-\d+$/);
-    assert.deepEqual(body.split('\n').slice(1).map((line) => line.split(',').slice(0, 6)), [
-      [alphaRef, 'alpha', 'TEC-2', 'SQL Server', '', 'no'],
-      [alphaRef, 'alpha', 'TEC-2', 'SQL Server', '2019', 'no'],
-      [alphaRef, 'alpha', 'TEC-3', 'Windows Server', '', 'yes'],
-      [betaRef, 'beta', 'TEC-2', 'SQL Server', '', 'no'],
+    assert.deepEqual(body.split('\n').slice(1).map((line) => line.split(',').slice(0, 7)), [
+      [alphaRef, 'alpha', 'TEC-2', 'SQL Server', '', '', 'no'],
+      [alphaRef, 'alpha', 'TEC-2', 'SQL Server', '2019', '', 'no'],
+      [alphaRef, 'alpha', 'TEC-3', 'Windows Server', '', '', 'yes'],
+      [betaRef, 'beta', 'TEC-2', 'SQL Server', '', '', 'no'],
     ]);
     assert.deepEqual(body.split('\n').slice(1).map((line) => line.split(',').at(-1)), ['Manual entry', 'Manual entry', 'Manual entry', 'Netbox']);
     const before = await storedLinks(runner, tenantId);
@@ -134,9 +136,9 @@ async function testRoundTrip() {
 
     const french = await csv.exportAssetLinks('data', ctx, 'fr');
     const header = textBody(french.content).split('\n')[0];
-    assert.equal(header, HEADER.replace(/,/g, ';'));
+    assert.equal(header, withNumber(HEADER).replace(/,/g, ';'));
     const frenchRows = textBody(french.content).split('\n').slice(1).map((line) => line.split(';'));
-    assert.deepEqual(frenchRows.map((cells) => [cells[5], cells[7]]), [
+    assert.deepEqual(frenchRows.map((cells) => [cells[6], cells[8]]), [
       ['non', 'Saisie manuelle'], ['non', 'Saisie manuelle'], ['oui', 'Saisie manuelle'], ['non', 'Netbox'],
     ], 'yes, no and the source are written in the file language');
     const again = await csv.importAssetLinks({ file: csvFile(french.content), dryRun: false, language: 'fr' }, ctx);
@@ -145,7 +147,7 @@ async function testRoundTrip() {
 
     const template = await csv.exportAssetLinks('template', ctx, 'en');
     assert.equal(template.filename, 'servers-technologies-template.csv');
-    assert.equal(textBody(template.content), HEADER);
+    assert.equal(textBody(template.content), withNumber(HEADER));
   });
 }
 
@@ -345,7 +347,7 @@ async function testHomonymServers() {
     const lines = textBody(exported.content).split('\n').slice(1);
     assert.deepEqual(lines.map((line) => line.split(',').slice(0, 2)).sort(), [[prodRef, 'web01'], [testRef, 'WEB01']].sort());
     const before = await storedLinks(runner, tenantId);
-    const edited = exported.content.replace(`${testRef},WEB01,TEC-2,SQL Server,,no,,`, `${testRef},WEB01,TEC-2,SQL Server,,no,recette,`);
+    const edited = exported.content.replace(`${testRef},WEB01,TEC-2,SQL Server,,,no,,`, `${testRef},WEB01,TEC-2,SQL Server,,,no,recette,`);
     assert.notEqual(edited, exported.content, 'the note of the second web01 is edited');
     const round = await csv.importAssetLinks({ file: csvFile(edited, 'round.csv'), dryRun: false, language: 'en' }, ctx);
     assert.deepEqual(
@@ -719,7 +721,7 @@ async function testRoutes() {
       send(body: string) { sent = body; },
     } as any, ctx);
     assert.ok(headers['Content-Disposition'].includes('servers-technologies-template.csv'));
-    assert.equal(textBody(sent), HEADER);
+    assert.equal(textBody(sent), withNumber(HEADER));
   });
 }
 
@@ -769,9 +771,9 @@ async function testApplicationRoundTripAndProvenance() {
     const exported = await csv.exportApplicationLinks('data', ctx, {}, 'en');
     assert.equal(exported.filename, 'applications-technologies.csv');
     assert.deepEqual(textBody(exported.content).split('\n'), [
-      APP_HEADER,
-      `${crmRef},CRM,TEC-2,SQL Server,,hand,Manual entry`,
-      `${crmRef},CRM,TEC-2,SQL Server,2019,,Agent`,
+      withNumber(APP_HEADER),
+      `${crmRef},CRM,TEC-2,SQL Server,,,hand,Manual entry`,
+      `${crmRef},CRM,TEC-2,SQL Server,2019,,,Agent`,
     ]);
     const before = await appLinks(runner, tenantId);
     const round = await csv.importApplicationLinks({ file: csvFile(exported.content, 'round.csv'), dryRun: false, language: 'en' }, ctx, {});
@@ -780,7 +782,7 @@ async function testApplicationRoundTripAndProvenance() {
     assert.equal(entries.length, 0, 'an unchanged file writes no audit entry');
     const template = await csv.exportApplicationLinks('template', ctx, {}, 'en');
     assert.equal(template.filename, 'applications-technologies-template.csv');
-    assert.equal(textBody(template.content), APP_HEADER);
+    assert.equal(textBody(template.content), withNumber(APP_HEADER));
 
     const file = appFileOf([
       `${crmRef.toLowerCase()},ignored,tec-2,,,new notes,`,

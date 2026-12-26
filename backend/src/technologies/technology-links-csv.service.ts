@@ -46,21 +46,22 @@ import {
   type ImportProposals,
   type ImportRefusedProposal,
 } from '../common/name-matching';
+import { INSTALLED_VERSION_MAX, installedVersionOf } from './installed-version';
 import { matchVersionLabel, type VersionLabelMatch } from './version-label-match';
 
 export const ASSET_LINK_CSV_HEADERS = [
-  'asset_reference', 'asset_name', 'technology_reference', 'technology_name', 'version', 'operating_system', 'notes', 'source',
+  'asset_reference', 'asset_name', 'technology_reference', 'technology_name', 'version', 'installed_version', 'operating_system', 'notes', 'source',
 ] as const;
 
 export const APPLICATION_LINK_CSV_HEADERS = [
-  'application_reference', 'application_name', 'technology_reference', 'technology_name', 'version', 'notes', 'source',
+  'application_reference', 'application_name', 'technology_reference', 'technology_name', 'version', 'installed_version', 'notes', 'source',
 ] as const;
 
 /**
  * A file needs only the columns that find its links (lot I4 of 26.11.9): the server or the
  * application, and the technology, each by reference or by name. A column it leaves out is never
- * written: no version is the link without version, no note keeps the note. `source` is written by
- * the export, in the file's language, and ignored on import.
+ * written: no version is the link without version, no note keeps the note, no exact number
+ * (`installed_version`) keeps the number. `source` is written by the export, in the file's language, and ignored on import.
  */
 function keyColumns(headers: readonly string[]): string[][] {
   const [subjectReference, subjectName] = headers;
@@ -97,7 +98,7 @@ export interface TechnologyLinksImportResult {
   inserted: number;
   updated: number;
   unchanged: number;
-  /** The links' notes the rows clear with `-` (D21 of 26.11.9). */
+  /** The links' notes and exact numbers the rows clear with `-` (D21 of 26.11.9). */
   cleared?: number;
   errors: ImportReportError[];
   /** The rows that update a stored record, the first ones, and their total (Q1 of 26.11.9); absent when none. */
@@ -153,7 +154,7 @@ type SubjectRow = Subject & { name: string; name_key: string; reference_key: str
 type Subjects = { all: SubjectRow[]; byReference: Map<string, SubjectRow> };
 type TechRow = { id: string; name: string; item_number: number; family: string };
 type Technologies = { byItem: Map<number, TechRow>; all: TechRow[] };
-type StoredLink = { id: string; subject_id: string; notes: string | null; is_operating_system: boolean };
+type StoredLink = { id: string; subject_id: string; notes: string | null; installed_version: string | null; is_operating_system: boolean };
 
 type PlannedLink = {
   subjectId: string;
@@ -163,7 +164,11 @@ type PlannedLink = {
   notes: string;
   /** `-` clears the stored note of the link (`enrich`). */
   clearNotes: boolean;
-  /** Insert the link, or replace its notes. An operating-system mark alone does not. */
+  /** The exact number the row gives, null when it gives none. */
+  installedVersion: string | null;
+  /** `-` clears the stored exact number of the link (`enrich`). */
+  clearInstalledVersion: boolean;
+  /** Insert the link, or replace its notes or its exact number. An operating-system mark alone does not. */
   writeLink: boolean;
   /**
    * `yes` on a server link that is not the operating system yet, or an empty cell on a link the
@@ -190,8 +195,9 @@ type SideSpec = {
 /**
  * The two files of links of the technology layer, from the technologies list: servers and
  * technologies (`asset_technologies`), applications and technologies (`application_technologies`,
- * declared links only). One row is one link. Import adds and updates: it never deletes a link and
- * never replaces the provenance of a link that exists already. A link it creates is
+ * declared links only). One row is one link. Import adds and updates: it never deletes a link, and
+ * keeps the provenance of a link that exists already, except where it gives a link no person wrote
+ * its exact number (`keepExistingProvenance`). A link it creates is
  * `source = 'import'`, `source_ref` the file name. A file with any row error writes nothing; a clean
  * file writes in the request transaction, through the services the screens use (audit, search,
  * vulnerability matching).
@@ -216,10 +222,10 @@ export class TechnologyLinksCsvService {
     if (scope === 'data') {
       const stored: Array<{
         asset_reference: string | null; asset_name: string; item_number: number; technology_name: string; version: string | null;
-        is_operating_system: boolean; notes: string | null; source: string;
+        installed_version: string | null; is_operating_system: boolean; notes: string | null; source: string;
       }> = await ctx.manager.query(
         `SELECT a.asset_reference, a.name AS asset_name, t.item_number, t.name AS technology_name, v.label AS version,
-                at.is_operating_system, at.notes, at.source
+                at.installed_version, at.is_operating_system, at.notes, at.source
            FROM asset_technologies at
            JOIN assets a ON a.tenant_id = at.tenant_id AND a.id = at.asset_id
            JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
@@ -231,7 +237,7 @@ export class TechnologyLinksCsvService {
       for (const row of stored) {
         rows.push([
           row.asset_reference ?? '', row.asset_name, `TEC-${row.item_number}`, row.technology_name, row.version ?? '',
-          formatCsvBoolean(row.is_operating_system, language), row.notes ?? '', sourceLabel(row.source, language),
+          row.installed_version ?? '', formatCsvBoolean(row.is_operating_system, language), row.notes ?? '', sourceLabel(row.source, language),
         ]);
       }
     }
@@ -309,10 +315,10 @@ export class TechnologyLinksCsvService {
         : '';
       const stored: Array<{
         reference: string | null; application_name: string; item_number: number; technology_name: string;
-        version: string | null; notes: string | null; source: string;
+        version: string | null; installed_version: string | null; notes: string | null; source: string;
       }> = await ctx.manager.query(
         `SELECT a.sequential_id AS reference, a.name AS application_name, t.item_number, t.name AS technology_name,
-                v.label AS version, l.notes, l.source
+                v.label AS version, l.installed_version, l.notes, l.source
            FROM application_technologies l
            JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
            JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
@@ -324,7 +330,7 @@ export class TechnologyLinksCsvService {
       for (const row of stored) {
         rows.push([
           row.reference ?? '', row.application_name, `TEC-${row.item_number}`, row.technology_name,
-          row.version ?? '', row.notes ?? '', sourceLabel(row.source, language),
+          row.version ?? '', row.installed_version ?? '', row.notes ?? '', sourceLabel(row.source, language),
         ]);
       }
     }
@@ -397,7 +403,7 @@ export class TechnologyLinksCsvService {
     const counts = { inserted: 0, updated: 0, unchanged: 0, cleared: 0 };
     for (const row of planned.rows) {
       counts[row.outcome] += 1;
-      if (row.clearNotes) counts.cleared += 1;
+      counts.cleared += Number(row.clearNotes) + Number(row.clearInstalledVersion);
     }
     if (!dryRun) await this.write(spec.side, planned.rows, importProvenance(fixMulterFilename(file.originalname)), ctx);
     // The links a row updates, named by their technology (Q1 of 26.11.9).
@@ -415,9 +421,9 @@ export class TechnologyLinksCsvService {
     const errors: ImportReportError[] = [];
     const warnings: ImportReportError[] = [];
     const mode = lookup.request.mode ?? 'replace';
-    // `-` clears a link's note only (T-I4g of 26.11.9): the names, the version and the operating
-    // system find or mark the link.
-    const refusals = (row: CsvDataRow) => clearRefusals(row, spec.headers.filter((column) => column !== 'notes' && column !== 'source'), mode);
+    // `-` clears a link's note and its exact number only (T-I4g of 26.11.9): the names, the version
+    // and the operating system find or mark the link.
+    const refusals = (row: CsvDataRow) => clearRefusals(row, spec.headers.filter((column) => !['installed_version', 'notes', 'source'].includes(column)), mode);
     const usable = rows.filter((row) => rowProblemErrors(row).length === 0 && refusals(row).length === 0);
     const subjectOf = await spec.resolve(usable, lookup);
     const techs = await this.technologies(
@@ -464,6 +470,12 @@ export class TechnologyLinksCsvService {
         errors.push(rowError(line, 'version', 'CSV_VERSION_TOO_LONG', `Version is longer than ${VERSION_MAX} characters.`, { max: VERSION_MAX }));
         continue;
       }
+      const number = cellText(row, 'installed_version', mode);
+      if (number.length > INSTALLED_VERSION_MAX) {
+        errors.push(rowError(line, 'installed_version', 'CSV_VERSION_TOO_LONG', `Version is longer than ${INSTALLED_VERSION_MAX} characters.`, { max: INSTALLED_VERSION_MAX }));
+        continue;
+      }
+      const installedVersion = installedVersionOf(number);
       const notes = cellText(row, 'notes', mode);
       if (notes.length > NOTES_MAX) {
         errors.push(rowError(line, 'notes', 'CSV_NOTES_TOO_LONG', `Notes are longer than ${NOTES_MAX} characters.`, { max: NOTES_MAX }));
@@ -519,22 +531,30 @@ export class TechnologyLinksCsvService {
       if (versionLabel && !versionId) {
         warnings.push(rowError(line, 'version', 'CSV_TECHNOLOGY_VERSION_CREATED', `Version "${versionLabel}" is created.`, { value: versionLabel }));
       }
-      // `-` on a link without a note, or on a new link, changes nothing.
+      // `-` on a link without a note or a number, or on a new link, changes nothing.
       const clearNotes = link != null && clearsCell(row, 'notes', mode) && (link.notes ?? '') !== '';
       const notesChange = link != null && ((notes !== '' && notes !== (link.notes ?? '')) || clearNotes);
+      const clearInstalledVersion = link != null && clearsCell(row, 'installed_version', mode) && link.installed_version !== null;
+      const numberChange = link != null && ((installedVersion !== null && installedVersion !== link.installed_version) || clearInstalledVersion);
+      const valuesChange = notesChange || numberChange;
       planned.push({
         subjectId: subject.id,
         technologyId: tech.id,
         versionLabel,
         notes,
         clearNotes,
-        writeLink: !link || notesChange,
+        installedVersion,
+        clearInstalledVersion,
+        writeLink: !link || valuesChange,
         markOperatingSystem,
-        outcome: !link ? 'inserted' : notesChange || markOperatingSystem ? 'updated' : 'unchanged',
+        outcome: !link ? 'inserted' : valuesChange || markOperatingSystem ? 'updated' : 'unchanged',
         line,
         technology: { ref: `TEC-${tech.item_number}`, name: tech.name },
         changes: link ? [
-          ...rowChanges(row, { notes: link.notes }, notesChange ? { notes: clearNotes ? null : notes } : {}, 'en'),
+          ...rowChanges(row, { notes: link.notes, installed_version: link.installed_version }, {
+            ...(numberChange ? { installed_version: installedVersion } : {}),
+            ...(notesChange ? { notes: clearNotes ? null : notes } : {}),
+          }, 'en'),
           ...(markOperatingSystem ? [{ column: 'operating_system', after: cellOf(row, 'operating_system') }] : []),
         ] : [],
         versionId,
@@ -593,9 +613,10 @@ export class TechnologyLinksCsvService {
         ...(row.versionId
           ? { technology_version_id: row.versionId }
           : row.versionLabel ? { version_label: row.versionLabel, version_label_as_written: true } : {}),
+        ...(row.installedVersion ? { installed_version: row.installedVersion } : {}),
         ...(row.notes !== '' ? { notes: row.notes } : {}),
       };
-      const write = { keepExistingProvenance: true, clearNotes: row.clearNotes };
+      const write = { keepExistingProvenance: true, clearNotes: row.clearNotes, clearInstalledVersion: row.clearInstalledVersion };
       if (side === 'application') {
         if (row.writeLink) {
           await this.links.setApplicationTechnology(row.subjectId, row.technologyId, true, body, opts, provenance, write);
@@ -691,7 +712,7 @@ export class TechnologyLinksCsvService {
     const rows: Array<StoredLink & { technology_id: string; technology_version_id: string | null }> = wanted.length
       ? await ctx.manager.query(
         `SELECT id::text AS id, ${side}_id::text AS subject_id, technology_id::text AS technology_id,
-                technology_version_id::text AS technology_version_id, notes,
+                technology_version_id::text AS technology_version_id, notes, installed_version,
                 ${side === 'asset' ? 'is_operating_system' : 'false AS is_operating_system'}
            FROM ${side}_technologies
           WHERE tenant_id = $1 AND ${side}_id = ANY($2::uuid[])`,

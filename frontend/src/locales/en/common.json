@@ -1089,6 +1089,7 @@
         "technology_reference": "Technology reference",
         "technology_name": "Technology",
         "version": "Version",
+        "installed_version": "Exact version",
         "operating_system": "Operating system",
         "notes": "Notes"
       },
@@ -1098,6 +1099,7 @@
         "technology_reference": "Technology reference",
         "technology_name": "Technology",
         "version": "Version",
+        "installed_version": "Exact version",
         "notes": "Notes"
       }
     }
