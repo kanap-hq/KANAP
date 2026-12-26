@@ -7,8 +7,8 @@ import type { InventoryOpts } from './inventory.types';
 /** `ai_runs.invocation_channel` of Kad's passes on an inventory. */
 export const KAD_INVENTORY_CHANNEL = 'inventory';
 
-/** Why the last pass ended before the end of the list: the model did not answer, the included messages of the month or the limit of the day are used up, or it was cut. */
-export const KAD_PROBLEMS = ['model', 'quota', 'budget', 'stopped'] as const;
+/** Why the last pass ended before the end of the list: the model did not answer, the included messages of the month or the limit of the day are used up, it was cut, the assistant or a right was gone (`access`), or the model is not set up any more (`setup`, said as long as it holds). */
+export const KAD_PROBLEMS = ['model', 'quota', 'budget', 'stopped', 'access', 'setup'] as const;
 export type KadProblem = (typeof KAD_PROBLEMS)[number];
 
 export type InventoryKadState = {
@@ -20,9 +20,14 @@ export type InventoryKadState = {
 };
 
 /** Who does the work: the assistant (`ai/inventory/`), which imports this module. */
+/** The assistant's code when its model is not set up. */
+const NOT_SET_UP = 'AI_NOT_CONFIGURED';
+
 export interface InventoryKadWorker {
   /** Refuses with the assistant's own reason: off, not set up, subscription frozen, a right missing. */
   assertAvailable(opts: InventoryOpts): Promise<void>;
+  /** Whether a question waits for him, with the rights of this person. */
+  asks(opts: InventoryOpts): Promise<boolean>;
   /** A pass was asked for in this transaction: it starts once the transaction has committed. */
   wake(tenantId: string, txid: string): void;
 }
@@ -42,12 +47,13 @@ export class InventoryKadService {
   }
 
   async state(opts: InventoryOpts, remaining: () => Promise<number>): Promise<InventoryKadState> {
-    if (!await this.available(opts)) return { state: 'unavailable', remaining: 0, problem: null };
     const { manager: mg, tenantId } = opts;
-    const [last]: Array<{ status: string; problem: string | null }> = await mg.query(
-      `SELECT status, output_summary->>'problem' AS problem FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = $2
+    const refusal = await this.refusal(opts);
+    const [last]: Array<{ status: string; problem: string | null; refused: string | null }> = await mg.query(
+      `SELECT status, output_summary->>'problem' AS problem, output_summary->>'refused' AS refused FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = $2
         ORDER BY status IN ('queued', 'running') DESC, created_at DESC LIMIT 1`, [tenantId, KAD_INVENTORY_CHANNEL],
     );
+    if (refusal) return { state: 'unavailable', remaining: 0, problem: refusal === NOT_SET_UP && last?.refused === NOT_SET_UP ? 'setup' : null };
     const running = last?.status === 'queued' || last?.status === 'running';
     const left = await remaining();
     return {
@@ -60,14 +66,9 @@ export class InventoryKadService {
   /** At the end of a reading, whatever the source, when the workspace leaves the setting on. */
   async afterReading(opts: InventoryOpts): Promise<void> {
     const { manager: mg, tenantId } = opts;
-    if (!await this.checksReadings(mg, tenantId) || !await this.available(opts)) return;
-    // A reading that asks nothing new leaves no pass behind it.
-    const [{ asks }]: Array<{ asks: boolean }> = await mg.query(
-      `SELECT EXISTS (SELECT 1 FROM inventory_software WHERE tenant_id = $1 AND state = 'to_decide' AND decided_at IS NULL AND decision_note IS NULL AND NOT for_person)
-           OR EXISTS (SELECT 1 FROM asset_external_links WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND cardinality(candidate_asset_ids) > 0
-                         AND proposal->>'by' = 'rule' AND NOT proposal ?| ARRAY['action', 'note', 'for_person']) AS asks`, [tenantId],
-    );
-    if (asks) await this.queue(opts);
+    if (!await this.checksReadings(mg, tenantId) || await this.refusal(opts)) return;
+    // A reading that asks him nothing leaves no pass behind it.
+    if (await this.worker!.asks(opts)) await this.queue(opts);
   }
 
   /** On demand. False when nothing waits for him; refused when the person has no assistant. */
@@ -75,11 +76,12 @@ export class InventoryKadService {
     if (!this.worker) return false;
     await this.worker.assertAvailable(opts);
     if (await remaining() === 0) return false;
-    await this.queue(opts);
+    await this.queue(opts, true);
     return true;
   }
 
-  private async queue({ manager: mg, tenantId, userId = null }: InventoryOpts): Promise<void> {
+  /** `onDemand`: a person asked for it, so the setting does not stop it. */
+  private async queue({ manager: mg, tenantId, userId = null }: InventoryOpts, onDemand = false): Promise<void> {
     // One that waits for the same person reads the list when it starts: it covers this one too.
     await mg.query(
       `INSERT INTO ai_runs (tenant_id, user_id, invocation_channel, trigger_kind, status, created_at)
@@ -87,24 +89,32 @@ export class InventoryKadService {
         WHERE NOT EXISTS (SELECT 1 FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = $3 AND status = 'queued' AND user_id IS NOT DISTINCT FROM $2::uuid)`,
       [tenantId, userId, KAD_INVENTORY_CHANNEL, userId ? 'human_user' : 'scheduled_trigger'],
     );
+    if (onDemand) {
+      await mg.query(
+        `UPDATE ai_runs SET metadata_json = COALESCE(metadata_json, '{}'::jsonb) || '{"on_demand": true}' WHERE tenant_id = $1 AND invocation_channel = $2 AND status = 'queued' AND user_id IS NOT DISTINCT FROM $3::uuid`,
+        [tenantId, KAD_INVENTORY_CHANNEL, userId],
+      );
+    }
     const [{ txid }]: Array<{ txid: string }> = await mg.query(`SELECT txid_current()::text AS txid`);
     this.worker!.wake(tenantId, txid);
   }
 
-  private async available(opts: InventoryOpts): Promise<boolean> {
-    if (!this.worker) return false;
+  /** Why he does not work for this person; null when he does. */
+  private async refusal(opts: InventoryOpts): Promise<string | null> {
+    if (!this.worker) return 'none';
     try {
       await this.worker.assertAvailable(opts);
-      return true;
+      return null;
     } catch (error) {
       // A refusal has a status; a failure of the database is no answer.
-      if (typeof (error as { getStatus?: unknown })?.getStatus === 'function') return false;
-      throw error;
+      const refused = error as { getStatus?: unknown; getResponse?: () => unknown };
+      if (typeof refused?.getStatus !== 'function') throw error;
+      return (refused.getResponse?.() as { code?: string } | undefined)?.code ?? 'refused';
     }
   }
 
   /** The setting is in the Vulnerabilities tab of the IT settings: closed with the feed, nobody could turn it off, and he works when asked. */
-  private async checksReadings(mg: EntityManager, tenantId: string): Promise<boolean> {
+  async checksReadings(mg: EntityManager, tenantId: string): Promise<boolean> {
     return Features.VULNERABILITY_FEED_ENABLED && (await readVulnerabilitySettings(mg, tenantId)).kad_checks_imports;
   }
 }

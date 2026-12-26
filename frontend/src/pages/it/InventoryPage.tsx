@@ -508,7 +508,8 @@ function InventoryReview({ sources }: { sources: React.ReactNode }) {
   // He goes by himself after a reading: a pass that stopped before the end can be started again.
   const kadStopped = kad?.state === 'idle' && kad.remaining > 0;
   const offersKad = tab === 'to_decide' && ((kad?.state === 'off' && count('to_decide') > 0) || kadStopped);
-  const kadProblem = offersKad && kad && kad.remaining > 0 ? kad.problem : null;
+  // Without a model there is nothing to start, and the reason stays.
+  const kadProblem = (offersKad && kad && kad.remaining > 0) || (tab === 'to_decide' && kad?.problem === 'setup' && count('to_decide') > 0) ? kad?.problem : null;
   // An open group moves nothing: its search has its place from the start.
   const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || chosen.length > 0);
   const decidedByKad = (summary?.decided_by_kad.software ?? 0) + (summary?.decided_by_kad.servers ?? 0);

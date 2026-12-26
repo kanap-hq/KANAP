@@ -109,17 +109,20 @@ Your decisions are saved as you take them. You can leave the page and come back 
 
 When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What he settles goes to **Ready** or **Set aside**, marked "Kad" with his reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of his decisions.
 
-Kad chooses among the proposals of a row, or sets aside a component such as a driver or a library. When he cannot settle a row, he leaves it to you and says what is missing. Some decisions are always yours:
+Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. He checks each choice twice. When he cannot settle a row, he leaves it to you and says what is missing. Some decisions are always yours:
 
 - creating a server;
 - a link that could merge two servers;
+- a runtime such as Java, which has vulnerabilities of its own;
 - what a person has already decided or taken back.
+
+A component Kad set aside is looked at again when an import finds a product it could be.
 
 Under **Ready**, tick **Kad's decisions only** to review his choices.
 
-If Kad stops before the end, the page says why, and **Let Kad check** starts him again. To have him check only when you ask, turn off **Kad checks each import** in the [IT landscape settings](it-ops-settings.md#vulnerabilities).
+If Kad stops before the end, the page says why, and **Let Kad check** starts him again. When he has reached his limit for the day, he goes on by himself the next day; when the included messages of the month are used up, he goes on when there are messages again. With the included AI model, his checks use the [included messages](ai-models.md) of the workspace, shared with the assistant. To have him check only when you ask, turn off **Kad checks each import** in the [IT landscape settings](it-ops-settings.md#vulnerabilities). A check under way that nobody asked for then stops.
 
-The AI model receives the publisher, name, versions and systems of a software, and its proposals. For a server, it receives the name and the system of the machine and of the records it may be. It never receives an address or a serial number.
+The AI model receives the publisher, name, versions and systems of a software, and its proposals. For a server, it receives the full name of the machine, domain included, its system, and the name and system of the records it may be. It never receives an address or a serial number.
 
 ### Servers
 

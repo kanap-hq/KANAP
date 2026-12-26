@@ -115,7 +115,7 @@ export type InventoryKad = {
   /** The questions he has not looked at. */
   remaining: number;
   /** Why his last pass stopped before the end. */
-  problem?: 'model' | 'quota' | 'budget' | 'stopped' | null;
+  problem?: 'model' | 'quota' | 'budget' | 'stopped' | 'access' | 'setup' | null;
 };
 
 export type InventorySummary = {

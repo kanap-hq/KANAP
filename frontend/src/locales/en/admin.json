@@ -3218,7 +3218,7 @@
       "check-expirations": "Sends the expiry warnings of contracts and budget lines nearing their end date.",
       "contract-renewal-tasks": "Creates a renewal decision task for the owner of each contract whose cancellation deadline enters the decision window.",
       "entra-directory-sync": "Updates the details of Microsoft Entra users and deactivates the accounts removed or disabled in the directory (workspaces signed in with Microsoft, with administrator consent).",
-      "kad-inventory-review": "Goes on with the inventory checks of {{agent}} that a stop interrupted.",
+      "kad-inventory-review": "Goes on with the inventory checks of {{agent}} that a stop or a limit interrupted.",
       "lifecycle-status-sync": "Keeps the status of master data, contracts and budget lines in line with their end of validity.",
       "list-context-purge": "Deletes the saved list filters nobody has used for 90 days.",
       "netbox-inventory-sync": "Keeps assets in step with the connected Netbox inventory.",

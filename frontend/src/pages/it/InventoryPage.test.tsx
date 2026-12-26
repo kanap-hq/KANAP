@@ -394,6 +394,13 @@ describe('Inventory import', () => {
       expect(screen.queryByText(/Kad stopped/)).not.toBeInTheDocument();
     });
 
+    it('says that the AI model is no longer set up, with nothing to start', async () => {
+      server.kad = { state: 'unavailable', remaining: 0, problem: 'setup' };
+      show();
+      expect(await screen.findByText('Kad stopped: the AI model is no longer set up. The rows stay for you to decide.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
+    });
+
     it('says why a question comes back to the person', async () => {
       server = new FakeInventory([], [aServer('h1', 'SRV-01', { reason: 'record_differs', for_person: true })]);
       server.kad = { state: 'idle', remaining: 0 };
