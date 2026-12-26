@@ -15,6 +15,7 @@ import {
   vulnerabilityFeedSources,
   vulnerabilitySubjectIds,
 } from '../../vulnerabilities/vulnerabilities.service';
+import { kadratisFeedShipped } from '../../vulnerabilities/vendor-fixes';
 import { rowAlertsSql } from '../../vulnerabilities/vulnerability-alerts';
 import {
   applicationLinksSql,
@@ -25,6 +26,8 @@ import {
   exploitedSql,
   linkCountedSql,
   linkNamesRowSql,
+  numberNamesSql,
+  reopenedRowSql,
   rowJoinsSql,
   rowOnApplicationsSql,
   rowOnAssetsSql,
@@ -135,7 +138,8 @@ const SEVERITY_RANK = (severity: string) =>
 
 export const VULNERABILITY_SEVERITIES = ['critical', 'high', 'medium', 'low', 'none'] as const;
 export const VULNERABILITY_ROW_STATES = ['to_review', 'handled', 'not_affected'] as const;
-export const VULNERABILITY_SOURCES = ['nvd', 'cve_org'] as const;
+/** The Kadratis feed is a source only in a version that ships a key to read it (`kadratisFeedShipped`). */
+export const vulnerabilitySources = () => (['nvd', 'cve_org', 'kadratis'] as const).filter((source) => source !== 'kadratis' || kadratisFeedShipped());
 
 /** The values of `match_basis` on a row that no longer matches, as the page's Match filter. */
 export const VULNERABILITY_UNMATCHED_BASES = ['ruled_out', 'no_longer_matches'] as const;
@@ -287,7 +291,7 @@ function filterClause(
   if (column === 'sources') {
     // A row both feeds matched is in both.
     const { values } = setModel(column, model);
-    const known = values.map((v) => v.toLowerCase()).filter((v) => (VULNERABILITY_SOURCES as readonly string[]).includes(v));
+    const known = values.map((v) => v.toLowerCase()).filter((v) => (vulnerabilitySources() as readonly string[]).includes(v));
     return known.length ? `x.match_sources && ${bind(known)}::text[]` : 'false';
   }
   if (column === 'asset') {
@@ -389,6 +393,8 @@ export type AiVulnerabilityDetailRow = AiVulnerabilityRow & {
   potential: boolean;
   state_changed_at: Date | string | null;
   state_changed_by: string | null;
+  /** The versions newly concerned that put a handled row back to to_review by itself; null otherwise. */
+  reopened_for: Array<string | null> | null;
 };
 
 const numberOrNull = (value: unknown): number | null => (value == null || value === '' ? null : Number(value));
@@ -462,7 +468,7 @@ export async function listAiVulnerabilities(
        COALESCE(c.cisa_kev, false) AS cisa_kev, COALESCE(c.eu_kev, false) AS eu_kev, c.kev_added_at::text AS kev_added_at,
        c.kev_ransomware, c.epss_percentile::text AS epss_percentile, c.epss_date::text AS epss_date, c.euvd_id,
        to_char(c.last_modified_at, 'YYYY-MM-DD') AS last_modified_at, (tv.match_basis = 'version_unknown') AS potential,
-       tv.state_changed_at,
+       tv.state_changed_at, CASE WHEN ${reopenedRowSql('tv')} THEN ${numberNamesSql('tv.newly_concerned_versions')} END AS reopened_for,
        (SELECT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u
          WHERE u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by) AS state_changed_by`
     : '';
@@ -499,7 +505,7 @@ export async function listAiVulnerabilities(
     params,
   );
   const items = opts.idsOnly ? [] : rows.map((row): AiVulnerabilityDetailRow => {
-    const sources = (Array.isArray(row.match_sources) ? row.match_sources as string[] : []).filter((s) => (VULNERABILITY_SOURCES as readonly string[]).includes(s)).sort();
+    const sources = (Array.isArray(row.match_sources) ? row.match_sources as string[] : []).filter((s) => (vulnerabilitySources() as readonly string[]).includes(s)).sort();
     return {
       id: row.id,
       cve_id: row.cve_id,
@@ -543,6 +549,7 @@ export async function listAiVulnerabilities(
       potential: row.potential === true,
       state_changed_at: row.state_changed_at ?? null,
       state_changed_by: row.state_changed_by ?? null,
+      reopened_for: row.reopened_for ?? null,
     };
   });
   return {
@@ -583,7 +590,7 @@ export async function readAiTechnologySearches(
   return rows.map((row) => ({ technology: technologyReference(row.item_number)!, technology_name: row.name, vulnerability_search: states.get(row.id)! }));
 }
 
-const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org' };
+const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };
 
 /**
  * How fresh the feeds are, as the page's feed line (`vulnerabilityFeedSources`, `feedText.ts`):
@@ -600,5 +607,6 @@ export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>)
       // As text: the dispatcher's redaction (MCP and chat) walks objects and would empty a Date.
       last_success_at: feed.last_success_at ? new Date(feed.last_success_at).toISOString() : null,
       failing: feed.failing,
+      ...(feed.source === 'kadratis' ? { file_generated_at: feed.generated_at ?? null } : {}),
     }));
 }

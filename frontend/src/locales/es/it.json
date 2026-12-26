@@ -580,6 +580,7 @@
         "via": "a través de {{name}}",
         "stateOf": "Estado de {{version}}",
         "noteOf": "Nota sobre {{version}}",
+        "reopened": "De nuevo por revisar desde el {{date}}, versiones recién afectadas: {{versions}}",
         "notePlaceholder": "p. ej., parcheado el 12 de marzo",
         "serversInAlerts_one": "{{count}} servidor, de ellos {{alerting}} en las alertas",
         "serversInAlerts_other": "{{count}} servidores, de ellos {{alerting}} en las alertas",
@@ -684,12 +685,15 @@
         "column": "Fuente",
         "badge": {
           "nvd": "NVD",
-          "cve_org": "Editor"
+          "cve_org": "Editor",
+          "kadratis": "Kadratis"
         },
         "filter": {
-          "both": "Ambas"
+          "both": "Ambas",
+          "nvdAndPublisher": "NVD y editor"
         },
         "badgeHint": "NVD: la base de datos estadounidense de vulnerabilidades. Editor: la ficha que el editor publicó en CVE.org.",
+        "badgeHintKadratis": "Kadratis: las correcciones que los editores anuncian en sus notas de versión.",
         "scoreFromPublisher": "Puntuación publicada por el editor: la NVD aún no la ha evaluado",
         "title": "Fuentes",
         "nvdLabel": "NVD:",
@@ -718,7 +722,8 @@
           "line": "{{source}}: {{text}}",
           "sourceName": {
             "nvd": "NVD",
-            "cve_org": "CVE.org"
+            "cve_org": "CVE.org",
+            "kadratis": "Kadratis"
           },
           "cpe": "Identificador CPE {{cpe}}",
           "exact": "versión {{version}}",
@@ -749,6 +754,12 @@
             "modules": "módulos {{list}}",
             "unnamed": "Ficha del editor"
           },
+          "vendor": {
+            "fixed": "corregida en {{version}}",
+            "older": "corregida a partir de {{next}}. Su versión, {{version}}, es anterior.",
+            "between": "corregida en {{before}} y a partir de {{next}}. Su versión, {{version}}, está entre las dos.",
+            "link": "Anuncio del editor"
+          },
           "status": {
             "affected_one": "afectada",
             "affected_other": "afectadas",
@@ -765,12 +776,14 @@
           "never": "{{source}} aún no leída",
           "nvd": "NVD",
           "cve_org": "Editores (CVE.org)",
+          "kadratis": "Kadratis",
           "cisa_kev": "CISA KEV",
           "eu_kev": "EU KEV",
           "epss": "EPSS",
           "euvd": "EUVD",
           "failingNvd": "La última lectura de la NVD falló",
           "failingCveOrg": "La última lectura de CVE.org falló",
+          "failingKadratis": "La última lectura de los avisos de Kadratis falló",
           "failingCisaKev": "La última lectura de CISA KEV falló",
           "failingEuKev": "La última lectura de EU KEV falló",
           "failingEpss": "La última lectura de EPSS falló",
@@ -779,6 +792,8 @@
           "staleNvd_other": "La NVD no se ha leído desde hace {{count}} días",
           "staleCveOrg_one": "CVE.org no se ha leído desde hace {{count}} día",
           "staleCveOrg_other": "CVE.org no se ha leído desde hace {{count}} días",
+          "staleKadratis_one": "Los avisos de Kadratis no se han leído desde hace {{count}} día",
+          "staleKadratis_other": "Los avisos de Kadratis no se han leído desde hace {{count}} días",
           "staleCisaKev_one": "CISA KEV no se ha leído desde hace {{count}} día",
           "staleCisaKev_other": "CISA KEV no se ha leído desde hace {{count}} días",
           "staleEuKev_one": "EU KEV no se ha leído desde hace {{count}} día",
@@ -838,12 +853,16 @@
         },
         "sources": {
           "nvd": "la NVD",
-          "cve_org": "CVE.org"
+          "cve_org": "CVE.org",
+          "kadratis": "Kadratis"
         },
         "concerned": "Afectada según {{source}}, desde el {{date}}",
         "concernedFixed": "Afectada según {{source}}, desde el {{date}}: corregida en {{version}}",
         "disagree": "Por confirmar desde el {{date}}: afectada según {{source}}, {{other}} dice que no",
+        "disagreeOther": "Por confirmar desde el {{date}}: afectada según {{source}}, otra fuente dice que no",
         "notComparable": "Por confirmar desde el {{date}}: esta versión no se puede comparar con lo que publica {{source}}",
+        "vendorOlder": "Por confirmar desde el {{date}}: corregida a partir de {{version}}, y esta versión es anterior",
+        "vendorSilent": "Por confirmar desde el {{date}}: los anuncios del editor no dicen si esta versión tiene la corrección",
         "versionUnknown": "Potencialmente afectada según {{source}}, desde el {{date}}: ninguna versión registrada",
         "ruledOut": "Descartada por {{source}} el {{date}}",
         "ruledOutFixed": "Descartada por {{source}} el {{date}}: corregida en {{version}}",

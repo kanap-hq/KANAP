@@ -41,7 +41,13 @@ export type FeedReadState = {
   task_enabled: boolean;
 };
 
-export type FeedReadStates = Record<'vulnerabilities' | 'cve_list' | 'technology_catalog', FeedReadState>;
+/** The Kadratis feed: when the file last read was written; `stale` past a day. */
+export type KadratisReadState = FeedReadState & { generated_at: string | null; stale: boolean };
+
+export type FeedReadStates = Record<'vulnerabilities' | 'cve_list' | 'technology_catalog', FeedReadState> & {
+  /** Absent where the feed does not exist. */
+  kadratis?: KadratisReadState;
+};
 
 export type NvdKeyTestResult = { ok: boolean; outcome: 'accepted' | 'refused' | 'unreachable'; tested_at: string };
 

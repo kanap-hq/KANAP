@@ -534,7 +534,9 @@
       "vulnerabilitiesStaleNvd_one": "La NVD no se ha leído desde hace {{count}} día",
       "vulnerabilitiesStaleNvd_other": "La NVD no se ha leído desde hace {{count}} días",
       "vulnerabilitiesStaleCveOrg_one": "CVE.org no se ha leído desde hace {{count}} día",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org no se ha leído desde hace {{count}} días"
+      "vulnerabilitiesStaleCveOrg_other": "CVE.org no se ha leído desde hace {{count}} días",
+      "vulnerabilitiesStaleKadratis_one": "Los avisos de Kadratis no se han leído desde hace {{count}} día",
+      "vulnerabilitiesStaleKadratis_other": "Los avisos de Kadratis no se han leído desde hace {{count}} días"
     },
     "welcome": "Bienvenido",
     "budgetSettings": {

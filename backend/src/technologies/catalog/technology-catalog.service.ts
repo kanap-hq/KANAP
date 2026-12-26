@@ -103,6 +103,8 @@ type Descriptions = Record<string, Partial<Record<CatalogLanguage, string>>>;
  */
 const SHIPPED_PRODUCTS = (shipped as unknown as { products: CatalogProduct[] }).products;
 const SHIPPED_BY_KEY = new Map(SHIPPED_PRODUCTS.map((product) => [product.key, product]));
+/** The end of the day the shipped file was read from endoflife.date (`source.retrieved_on`). */
+const SHIPPED_AT = Date.parse(`${(shipped as unknown as { source?: { retrieved_on?: string } }).source?.retrieved_on ?? '1970-01-01'}T23:59:59.999Z`);
 
 /**
  * The name of the catalog entry `key`, as the catalog screen shows it (the same in every
@@ -135,6 +137,35 @@ export function shippedKeysWithoutPlannedEnd(): readonly string[] {
   return keys;
 }
 
+/**
+ * The entries of the living catalog by key: the shipped ones, with the versions and dates of the
+ * platform cache (`mergeProduct`) when it holds them. `keys` limits the read to those entries; a key
+ * the shipped file does not hold gives none. The cache names no tenant: any manager reads it.
+ *
+ * The shipped file stays the base: a cached product counts only while the gate
+ * `TECHNOLOGY_CATALOG_SYNC_ENABLED` is on, when it was read after the day the shipped file was
+ * built (a newer KANAP version brings newer data), and when it was read less than
+ * `CACHE_MAX_AGE_MS` before `now` (a product that keeps failing falls back to the shipped file).
+ */
+export async function effectiveCatalogProducts(
+  manager: Pick<EntityManager, 'query'>,
+  keys?: readonly string[],
+  opts: { now?: number } = {},
+): Promise<Map<string, CatalogProduct>> {
+  const wanted = keys ? keys.filter((key) => SHIPPED_BY_KEY.has(key)) : SHIPPED_PRODUCTS.map((p) => p.key);
+  const since = Math.max(SHIPPED_AT, (opts.now ?? Date.now()) - CACHE_MAX_AGE_MS);
+  const rows: Array<{ catalog_key: string; versions: CatalogVersion[] }> = wanted.length && Features.TECHNOLOGY_CATALOG_SYNC_ENABLED
+    ? await manager.query(
+      `SELECT catalog_key, versions FROM technology_catalog_products
+        WHERE catalog_key = ANY($1::text[]) AND last_success_at > $2`,
+      [wanted, new Date(since)],
+    )
+    : [];
+  // Only versions that can be written as they stand: an adoption or a sync never fails on the cache.
+  const live = new Map(rows.map((row) => [row.catalog_key, Array.isArray(row.versions) ? row.versions.filter(validCatalogVersion) : null]));
+  return new Map(wanted.map((key) => [key, mergeProduct(SHIPPED_BY_KEY.get(key)!, live.get(key) ?? null)]));
+}
+
 /** The catalog search: the name, the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
 function matchesSearch(product: CatalogProduct, needle: string): boolean {
   return product.name.toLowerCase().includes(needle)
@@ -147,8 +178,6 @@ export class TechnologyCatalogService {
   private readonly products: CatalogProduct[] = SHIPPED_PRODUCTS;
   private readonly byKey = SHIPPED_BY_KEY;
   private readonly descriptions = (shippedDescriptions as unknown as { descriptions: Descriptions }).descriptions;
-  /** The end of the day the shipped file was read from endoflife.date (`source.retrieved_on`). */
-  private readonly shippedAt = Date.parse(`${(shipped as unknown as { source?: { retrieved_on?: string } }).source?.retrieved_on ?? '1970-01-01'}T23:59:59.999Z`);
 
   constructor(
     private readonly audit: AuditService,
@@ -171,29 +200,9 @@ export class TechnologyCatalogService {
     return this.byKey.get(key);
   }
 
-  /**
-   * The entries of the living catalog by key: the shipped ones, with the versions and dates of the
-   * platform cache (`mergeProduct`) when it holds them. `keys` limits the read to those entries.
-   * The cache names no tenant: any manager reads it.
-   *
-   * The shipped file stays the base: a cached product counts only while the gate
-   * `TECHNOLOGY_CATALOG_SYNC_ENABLED` is on, when it was read after the day the shipped file was
-   * built (a newer KANAP version brings newer data), and when it was read less than
-   * `CACHE_MAX_AGE_MS` before `now` (a product that keeps failing falls back to the shipped file).
-   */
-  async effectiveProducts(manager: EntityManager, keys?: readonly string[], opts: { now?: number } = {}): Promise<Map<string, CatalogProduct>> {
-    const wanted = keys ? keys.filter((key) => this.byKey.has(key)) : this.products.map((p) => p.key);
-    const since = Math.max(this.shippedAt, (opts.now ?? Date.now()) - CACHE_MAX_AGE_MS);
-    const rows: Array<{ catalog_key: string; versions: CatalogVersion[] }> = wanted.length && Features.TECHNOLOGY_CATALOG_SYNC_ENABLED
-      ? await manager.query(
-        `SELECT catalog_key, versions FROM technology_catalog_products
-          WHERE catalog_key = ANY($1::text[]) AND last_success_at > $2`,
-        [wanted, new Date(since)],
-      )
-      : [];
-    // Only versions that can be written as they stand: an adoption or a sync never fails on the cache.
-    const live = new Map(rows.map((row) => [row.catalog_key, Array.isArray(row.versions) ? row.versions.filter(validCatalogVersion) : null]));
-    return new Map(wanted.map((key) => [key, mergeProduct(this.byKey.get(key)!, live.get(key) ?? null)]));
+  /** `effectiveCatalogProducts`, for the callers that hold the service. */
+  effectiveProducts(manager: EntityManager, keys?: readonly string[], opts: { now?: number } = {}): Promise<Map<string, CatalogProduct>> {
+    return effectiveCatalogProducts(manager, keys, opts);
   }
 
   /** The short description of an entry in `language`, in English when that one is missing. */

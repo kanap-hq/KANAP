@@ -10,7 +10,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import { formatShortDate } from '../../lib/dateFormat';
 import VulnerabilitiesPage, { estateFromSearch, FeedAgeLine, filterModelFromSearch, publishedFromSearch, publishedRange, type VulnerabilityRow } from './VulnerabilitiesPage';
-import { formatEpssCell, formatEpssPercent, formatEpssPercentInput, parseEpssPercent, type VulnerabilityDetail } from './vulnerabilities/vulnerabilityTypes';
+import { MatchCell, formatEpssCell, formatEpssPercent, formatEpssPercentInput, parseEpssPercent, type VulnerabilityDetail } from './vulnerabilities/vulnerabilityTypes';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
 const auth = vi.hoisted(() => ({ level: 'member' as 'reader' | 'member' | 'none', denied: [] as string[] }));
@@ -1400,6 +1400,48 @@ describe('VulnerabilitiesPage', () => {
       expect(within(detail).queryByRole('button', { name: /Version not recorded/ })).toBeNull();
     });
 
+    it('shows the fix a vendor announces, its page and its words, as plain text', async () => {
+      const vendor = (patch: Record<string, unknown> = {}) => ({
+        source: 'kadratis', fixed_version: '9.0.99', fixed_versions: ['9.0.99', '10.1.35'], source_url: 'https://vendor.example/9.0.99',
+        quote: '<img src=x onerror=alert(1)> $t(common) {{version}} Fix', ...patch,
+      });
+      const open = async (matches: any[]) => {
+        await openDetail({
+          ...DETAIL,
+          technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, match_sources: ['kadratis'], matches }] }],
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Why this row: 9.0.80' }));
+        return screen.getByTestId('vulnerability-detail');
+      };
+      let detail = await open([vendor()]);
+      expect(detail.querySelector('[data-sources]')?.textContent).toBe('Kadratis');
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99');
+      expect(within(detail).getByRole('link', { name: "Vendor's announcement" }).getAttribute('href')).toBe('https://vendor.example/9.0.99');
+      expect(within(detail).getByTestId('vendor-quote').textContent).toBe('<img src=x onerror=alert(1)> $t(common) {{version}} Fix');
+      expect(detail.querySelector('img')).toBeNull();
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, source_url: 'javascript:alert(1)' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99, 10.1.35');
+      expect(within(detail).queryByRole('link', { name: "Vendor's announcement" })).toBeNull();
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, next_fixed_version: '9.0.99' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed from 9.0.99. Your version, 9.0.80, is older.');
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, next_fixed_version: '10.1.35' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99 and from 10.1.35. Your version, 9.0.80, is between the two.');
+    });
+
+    it('offers the Kadratis source in the filter where the feed exists', async () => {
+      const usual = getMock.getMockImplementation()!;
+      getMock.mockImplementation(async (url: string, ...rest: any[]) => (url === '/vulnerabilities/sources'
+        ? { data: { items: [{ source: 'kadratis', last_success_at: null, last_attempt_at: null, failing: false, enabled: true }] } } as any
+        : (usual as any)(url, ...rest)));
+      renderPage();
+      await waitFor(async () => expect(await column('match_sources').filterParams.getValues({})).toEqual([
+        { value: 'nvd', label: 'NVD' }, { value: 'cve_org', label: 'Publisher' }, { value: 'kadratis', label: 'Kadratis' }, { value: 'both', label: 'NVD and publisher' },
+      ]));
+    });
+
     it('says when each feed was read, and warns on a failed or old read', async () => {
       const now = new Date('2026-10-21T08:00:00.000Z');
       const at = (iso: string) => {
@@ -1474,6 +1516,29 @@ describe('VulnerabilitiesPage', () => {
     });
   });
 
+  describe('a handled vulnerability back to review', () => {
+    const open = async (version: Record<string, unknown>) => {
+      getMock.mockImplementation(async (url: string) => (url === `/vulnerabilities/${CVE}`
+        ? { data: { ...DETAIL, technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, ...version }] }] } }
+        : { data: { items: [] } }) as any);
+      renderPage();
+      act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
+      await screen.findByLabelText('Note on 9.0.80');
+    };
+
+    it('says when and for which versions', async () => {
+      const at = '2026-12-27T02:00:00.000Z';
+      await open({ state_changed_at: at, reopened_for: ['13.2.1', null] });
+      expect(screen.getByTestId('vulnerability-reopened').textContent)
+        .toBe(`Back to review on ${formatShortDate(at, 'en')}, newly concerned: 13.2.1, 9.0.80`);
+    });
+
+    it('says nothing when a person chose the state', async () => {
+      await open({ state_changed_at: '2026-12-27T02:00:00.000Z', reopened_for: null });
+      expect(screen.queryByTestId('vulnerability-reopened')).toBeNull();
+    });
+  });
+
   describe('the verdict of the matching', () => {
     const verdict = (extra: Record<string, unknown>) => ({ ...VERSION_980, matching: true, verdict_source: 'nvd' as const, verdict_at: '2026-12-27T02:00:00.000Z', verdict_fixed_version: null, ...extra });
     const day = () => formatShortDate('2026-12-27T02:00:00.000Z', 'en');
@@ -1497,6 +1562,14 @@ describe('VulnerabilitiesPage', () => {
       expect(document.querySelector('[data-sources]')).toBeNull();
     });
 
+    it('says that a version is older than the first fix the vendor names', async () => {
+      const text = await openPanel(verdict({ match_basis: 'version_not_comparable', match_sources: ['kadratis'], verdict_source: 'kadratis', verdict_fixed_version: '10.1.35' }));
+      expect(text).toBe(`To confirm since ${day()}: fixed from 10.1.35, and this version is older`);
+      cleanup();
+      expect(await openPanel(verdict({ match_basis: 'version_not_comparable', match_sources: ['kadratis'], verdict_source: 'kadratis', verdict_fixed_version: null })))
+        .toBe(`To confirm since ${day()}: the vendor's announcements do not say whether this version has the fix`);
+    });
+
     it('says the month of the Windows update that fixed a vulnerability no source bounds', async () => {
       const text = await openPanel(verdict({ matching: false, verdict_source: 'cve_org', verdict_fixed_version: '10.0.17763.1577', verdict_update_month: '2019-05', match_sources: ['nvd'], matches: [] }));
       expect(text).toBe(`Ruled out on ${day()}. Microsoft fixed it in its update of May 2019; the installed build is more recent.`);
@@ -1508,6 +1581,21 @@ describe('VulnerabilitiesPage', () => {
       expect(screen.getByRole('button', { name: 'Why this row: 9.0.80' })).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByText(/^NVD: .*versions before 9\.0\.85/)).toBeInTheDocument();
       expect(screen.getByText(/^CVE\.org: .*9\.0\.79/)).toBeInTheDocument();
+    });
+
+    it('names the source that rules a disputed row out, and none when the list cannot tell', async () => {
+      const vendor = { source: 'kadratis', fixed_versions: ['9.0.79'], fixed_version: '9.0.79', next_fixed_version: null, quote: 'Fixed in 9.0.79', source_url: null };
+      expect(await openPanel(verdict({ match_basis: 'sources_disagree', match_sources: ['nvd'], matches: [matches[1], vendor] })))
+        .toBe(`To confirm since ${day()}: concerned according to the NVD, Kadratis says it is not`);
+      const reason = (sources: string[], kadratisShown: boolean) => {
+        const { container, unmount } = render(<ThemeProvider theme={createAppTheme('light')}><MatchCell row={{ ...ROW, ...verdict({ match_basis: 'sources_disagree', match_sources: sources }) } as any} kadratisShown={kadratisShown} /></ThemeProvider>);
+        const text = container.querySelector('[data-match]')!.getAttribute('aria-description');
+        unmount();
+        return text;
+      };
+      expect(reason(['nvd'], false)).toContain('CVE.org says it is not');
+      expect(reason(['nvd', 'cve_org'], true)).toContain('Kadratis says it is not');
+      expect(reason(['nvd'], true)).toBe(`To confirm since ${day()}: concerned according to the NVD, another source says it is not`);
     });
 
     it('shows the match in the list, filters on it, and mutes a row that no longer matches', async () => {

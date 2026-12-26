@@ -8,6 +8,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { UsersModule } from '../users/users.module';
 import { CveListFeedService } from './cve-list-feed.service';
+import { KadratisFeedService } from './kadratis-feed.service';
 import { NvdFeedService } from './nvd-feed.service';
 import { VulnerabilitySignalsService } from './vulnerability-signals.service';
 import {
@@ -26,14 +27,15 @@ import { VulnerabilitySettingsController } from './vulnerability-settings.contro
 import { VulnerabilitySettingsService } from './vulnerability-settings.service';
 
 /**
- * Vulnerabilities (lot T6a): the NVD feed into the platform cache, the CVE.org list, the matching
+ * Vulnerabilities (lot T6a): the NVD feed into the platform cache, the CVE.org list, the Kadratis
+ * advisories feed, the matching
  * with each tenant's technologies, the exploitation signals (lot K2a) and the routes. Gated by
  * `VULNERABILITY_FEED_ENABLED`.
  */
 @Module({
   imports: [TypeOrmModule.forFeature([Tenant]), AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
   controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, VulnerabilitySettingsController],
-  providers: [VulnerabilitySignalsService, CveListFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
+  providers: [VulnerabilitySignalsService, CveListFeedService, KadratisFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
   exports: [VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityUpdatesService],
 })
 export class VulnerabilitiesModule {}

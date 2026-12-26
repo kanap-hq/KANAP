@@ -347,6 +347,7 @@ export const VULNERABILITY_SEVERITY_LABELS = codeLabels({
 export const VULNERABILITY_FEED_LABELS = codeLabels({
   nvd: ['NVD', 'NVD', 'NVD', 'NVD'],
   cve_org: ['Publisher', 'Éditeur', 'Hersteller', 'Editor'],
+  kadratis: ['Kadratis', 'Kadratis', 'Kadratis', 'Kadratis'],
 });
 
 /** Why a vulnerability row matches or no longer does, as the Match column of the page names it. */

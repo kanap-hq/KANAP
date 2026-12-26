@@ -88,7 +88,7 @@ describe('describeNvdMatch', () => {
       ] },
       { source: 'nvd', cpe: 'a:apache:tomcat', versions: [{ exact: '9.0.0' }, { exact: '9.0.0' }] },
     ]);
-    expect(grouped.map((match) => match.source === 'nvd' ? match.cpe : match.product)).toEqual(['PHP', 'a:php:php', 'a:apache:tomcat']);
+    expect(grouped.map((match) => match.source === 'nvd' ? match.cpe : match.source === 'cve_org' ? match.product : match.source)).toEqual(['PHP', 'a:php:php', 'a:apache:tomcat']);
     const php = grouped[1];
     const tomcat = grouped[2];
     if (php.source !== 'nvd' || tomcat.source !== 'nvd') throw new Error('expected the NVD rows');

@@ -1025,7 +1025,7 @@ every row. The item's `ref` and label are the CVE id. Fields: `cve_id`, `summary
 `cvss_score` and `score_source` (the page's effective values, NVD first, then
 CVE.org), `exploited` (CISA KEV or EU KEV), `epss`, `state`, `note`,
 `technology` (`TEC-n`, also filtered by name) and `technology_name`, `version`
-(`null`: no version recorded), `sources` (`nvd`, `cve_org`), `alerts`,
+(`null`: no version recorded), `sources` (`nvd`, `cve_org`, `kadratis`), `alerts`,
 `estate`, `matching`, `published_at`, `detected_at`, and the reach by direct links only
 (`backend/src/vulnerabilities/vulnerability-reach-counts.ts`), as the page's
 columns:

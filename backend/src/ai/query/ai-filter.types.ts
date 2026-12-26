@@ -345,11 +345,13 @@ export type AiQueryResult = {
  * feeds that are on, their last success and whether the last attempt failed. Never the error text.
  */
 export type AiVulnerabilityFeed = {
-  source: 'nvd' | 'cve_org';
+  source: 'nvd' | 'cve_org' | 'kadratis';
   name: string;
   /** ISO 8601; null: never read. */
   last_success_at: string | null;
   failing: boolean;
+  /** `kadratis` only: when the file last read was written (ISO 8601). Over a day old, the feed no longer follows the vendors. */
+  file_generated_at?: string | null;
 };
 
 export type AiAggregateResult = {
