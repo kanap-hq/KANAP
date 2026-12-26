@@ -324,6 +324,112 @@ async function testTwoInventories(world: World) {
   assert.deepEqual((await difference(world)).map(([kind]) => kind).sort(), ['operating_system_differs', 'version_differs']);
 }
 
+/** A server two sources know, that nobody had recorded: one record, whatever the order, together or one after the other. */
+async function testOneRecordForTwoSources(world: World) {
+  const { controller, reading } = world.h;
+  const opts = { manager: world.mg, tenantId: world.tenantId, userId: world.userId };
+  const glpi = (hosts: Parameters<typeof reading.read>[1]) => reading.read('glpi', hosts, opts, { complete: false });
+  const idOf = async (source: string, externalId: string) => (await world.mg.query(`SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_id = $3`, [world.tenantId, source, externalId.toLowerCase()]))[0].id as string;
+  const records = async () => (await world.mg.query(`SELECT count(*)::int AS n FROM assets WHERE tenant_id = $1`, [world.tenantId]))[0].n as number;
+  /** The record both machines have. */
+  const shared = async (ids: string[]) => {
+    const found: string[] = (await world.mg.query(`SELECT DISTINCT asset_id FROM asset_external_links WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND state = 'linked'`, [world.tenantId, ids])).map((row: any) => row.asset_id);
+    assert.equal(found.length, 1, 'one record for the two');
+    return found[0];
+  };
+  const create = async (...ids: string[]) => assert.equal((await controller.decideServers({ ids, decision: createHere(world) }, world.ctx)).updated, ids.length);
+  const both = async (name: string, more: Record<string, string>, other: string = name, otherMore = more) => {
+    await read(world, [host(name, [software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')], more, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' })], false);
+    await glpi([host(other, [software('Ubuntu', 'apache2', '2.2.1-1ubuntu1'), software('Ubuntu', 'openssl', '3.0.13-0ubuntu3.18')], otherMore, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' })]);
+    return [await idOf('file', name), await idOf('glpi', other)];
+  };
+
+  // Together, by serial number, full name or name: what is announced is what is done.
+  await application(world, 'Billing');
+  const cases: Array<[string, Record<string, string>, string, Record<string, string>]> = [
+    ['vannes-db', { serial: 'SN-77A1' }, 'other-name', { serial: 'sn-77a1' }],
+    ['arradon', { fqdn: 'arradon.example.test' }, 'Arradon.example.test', { fqdn: 'arradon.example.test' }],
+    ['elven', {}, 'ELVEN', {}],
+  ];
+  for (const [name, more, other, otherMore] of cases) {
+    const ids = await both(name, more, other, otherMore);
+    await create(...ids);
+    const preview = await controller.preview({ server_ids: ids }, world.ctx);
+    const before = await records();
+    assert.deepEqual([preview.servers.created, preview.servers.linked, preview.servers.asked], [1, 1, 0], name);
+    const joined = preview.servers.items.find(({ action }: any) => action === 'link')!;
+    assert.deepEqual([joined.asset, ids.includes(joined.same_as!.id)], [null, true]);
+    const report = await controller.apply({ server_ids: ids, digest: preview.digest }, world.ctx);
+    assert.ok(report.id);
+    assert.equal(await records(), before + 1, name);
+    const links = await linksOf(world, await shared(ids));
+    assert.equal(links.length, preview.links.created + preview.operating_systems.written, 'the links announced');
+    assert.equal(links.filter(({ technology: of }) => /Apache/.test(of)).length, 1, 'one source speaks for a software');
+    assert.equal(links.filter(({ os }) => os).length, 1);
+    assert.equal((await controller.apply({}, world.ctx)).id, null, 'nothing is left to write');
+  }
+
+  // One after the other, in both orders; and beside a record that came since the decision, by hand or from another tool.
+  for (const [name, first] of [['theix', 0], ['sarzeau', 1]] as const) {
+    const ids = await both(name, { serial: `SN-${name}` }, `${name}-2`);
+    await create(...ids);
+    await controller.apply({ server_ids: [ids[first]] }, world.ctx);
+    const preview = await controller.preview({ server_ids: [ids[1 - first]] }, world.ctx);
+    assert.deepEqual([preview.servers.created, preview.servers.linked, preview.servers.items[0].asset?.name], [0, 1, first === 0 ? name : `${name}-2`]);
+    const before = await records();
+    await controller.apply({ server_ids: [ids[1 - first]], digest: preview.digest }, world.ctx);
+    assert.equal(await records(), before);
+    await shared(ids);
+  }
+  const [late] = await both('baden', { serial: 'SN-BADEN' });
+  await create(late);
+  const byHand = await asset(world, 'baden-1', { serial: 'SN-BADEN' });
+  await controller.apply({ server_ids: [late] }, world.ctx);
+  assert.equal(await shared([late]), byHand);
+  const seen = await controller.serverDetail(late, world.ctx);
+  assert.deepEqual([seen.state, seen.reason, seen.decided_by], ['applied', 'serial', 'rule'], 'the rules gave it the record, not the person');
+
+  // An application both sources see there is assigned once.
+  const app = await application(world, 'Payroll');
+  const twice = [host('muzillac', [software('Contoso', 'Payroll', '4.1')], {})];
+  await read(world, twice, false);
+  await glpi(twice);
+  await controller.decideSoftware({ ids: [(await softwareNamed(world, 'Payroll')).id], decision: { action: 'link', target: { kind: 'application', id: app } } }, world.ctx);
+  const muzillac = [await idOf('file', 'muzillac'), await idOf('glpi', 'muzillac')];
+  await create(...muzillac);
+  const assigned = await controller.preview({ server_ids: muzillac }, world.ctx);
+  assert.equal(assigned.applications.assigned, 1);
+  await controller.apply({ server_ids: muzillac, digest: assigned.digest }, world.ctx);
+  assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM app_asset_assignments WHERE tenant_id = $1`, [world.tenantId]))[0].n, 1);
+
+  // In doubt nothing is created: the machine is a question again, for a person, with the record it may be.
+  const asked = async (which: string) => { const row = await controller.serverDetail(which, world.ctx); return [row.state, row.reason, row.for_person, row.candidates.length]; };
+  const [long, short] = await both('surzur.example.test', { fqdn: 'surzur.example.test' }, 'surzur', {});
+  await create(long, short);
+  const doubt = await controller.preview({ server_ids: [long, short] }, world.ctx);
+  assert.deepEqual([doubt.servers.created, doubt.servers.linked, doubt.servers.asked], [1, 0, 1]);
+  const waiting = doubt.waiting;
+  let before = await records();
+  await controller.apply({ server_ids: [long, short], digest: doubt.digest }, world.ctx);
+  assert.equal(await records(), before += 1);
+  const back = (await controller.serverDetail(long, world.ctx)).state === 'applied' ? short : long;
+  assert.deepEqual(await asked(back), ['to_decide', 'short_name', true, 1]);
+  assert.deepEqual((await controller.preview({}, world.ctx)).waiting, waiting, 'said before as after');
+  // A person who has seen that record and still wants another one gets it.
+  await create(back);
+  await controller.apply({ server_ids: [back] }, world.ctx);
+  assert.equal(await records(), before += 1);
+
+  // Two machines of one source for a record that came since: neither is sure.
+  await read(world, [host('damgan-a', [], { serial: 'SN-DAMGAN' }), host('damgan-b', [], { serial: 'SN-DAMGAN' })], false);
+  const twins = [await idOf('file', 'damgan-a'), await idOf('file', 'damgan-b')];
+  await create(...twins);
+  await asset(world, 'damgan', { serial: 'SN-DAMGAN' });
+  await controller.apply({ server_ids: twins }, world.ctx);
+  for (const twin of twins) assert.deepEqual(await asked(twin), ['to_decide', 'record_taken', true, 1]);
+  assert.equal(await records(), before + 1, 'the one written by hand');
+}
+
 /** An application: assigned to its only deployment, never named to a person who does not read it, never written by one who may not. */
 async function testApplications(world: World) {
   const { controller } = world.h;
@@ -492,7 +598,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testApplications, testAssistant, testScopeAndDigest, testIsolation]
+    ...([testWholePath, testNextPasses, testOthersLinks, testAskedInDoubt, testWithoutCveList, testDecisions, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

@@ -42,6 +42,8 @@ export type LinkWrite = {
   version_id: string | null;
   installed_version: string | null;
   installations: string[];
+  /** How the rest of the plan names a link that does not exist yet. */
+  planned_id?: string;
 };
 export type GroupPlan = {
   writes: LinkWrite[];

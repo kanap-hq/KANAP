@@ -3,8 +3,7 @@ import { BadRequestException, ConflictException, HttpException, Injectable } fro
 import type { EntityManager } from 'typeorm';
 import { AppAssetAssignmentsService } from '../app-asset-assignments/app-asset-assignments.service';
 import { AssetsService } from '../assets/services';
-import { isValidHostname } from '../assets/hostname.util';
-import { AuditService, writeAuditLog, type AuditEntry } from '../audit/audit.service';
+import { AuditService, writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { operatingSystemLabel } from '../technologies/operating-system-codes';
@@ -15,9 +14,9 @@ import { technologyReference } from '../technologies/technology-rows';
 import type { ApplicationRights } from './inventory-applications';
 import { InventoryNamesService } from './inventory-names.service';
 import { operatingSystemOf, planGroup, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
-import { lockInventory, type Proposal } from './inventory-reading.service';
+import { auditedServer, lockInventory, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type SoftwareTarget } from './inventory.types';
-import { usableSerial, type ObservedHost } from './server-recognition';
+import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
 import { targetKey } from './software-recognition';
 
 /** Which rows an application is limited to; both absent: everything that is ready. */
@@ -25,13 +24,17 @@ export type ApplyScope = { software_ids?: string[]; server_ids?: string[] };
 
 type HostRow = {
   id: string; source: string; name: string; state: string; observed: ObservedHost; proposal: Proposal;
-  asset_id: string | null; asset_name: string | null; asset_reference: string | null; environment: string | null; is_cluster: boolean | null;
+  asset_id: string | null; asset_name: string | null; asset_reference: string | null; environment: string | null; is_cluster: boolean | null; candidate_asset_ids: string[];
+  /** The machine of another source whose new record this one shares. */
+  same_as?: HostRow;
 };
+/** A machine a person asked a new record for, that may be one that came since. */
+type Doubt = { host: HostRow; reason: string; candidates: string[]; installations: number };
 type InstallationRow = PlanInstallation & { assignment_id: string | null; software_id: string; target: SoftwareTarget; /** What the software is still stored as. */ stored: SoftwareTarget };
 type Group = { host: HostRow; target: SoftwareTarget; installations: InstallationRow[]; links: PlanLink[]; plan: GroupPlan };
 type System = { host: HostRow; label: string; shown: string; installed_version: string | null; current: { label: string; installed_version: string | null; source: string } | null; state: 'write' | 'unchanged' | 'differs' };
-type Assignment = { host: HostRow; application_id: string; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string };
-type State = { hosts: HostRow[]; groups: Group[]; systems: System[]; assignments: Assignment[]; names: Map<string, { reference: string | null; name: string; versions: PlanVersion[] }>; completed: Map<string, string> };
+type Assignment = { host: HostRow; application_id: string; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string; /** The one another source writes for the same record. */ same_as?: Assignment };
+type State = { hosts: HostRow[]; doubts: Doubt[]; groups: Group[]; systems: System[]; assignments: Assignment[]; names: Map<string, { reference: string | null; name: string; versions: PlanVersion[] }>; completed: Map<string, string> };
 
 export type DifferenceKind = 'version_differs' | 'operating_system_differs' | 'software_missing' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
 export type Difference = {
@@ -46,7 +49,7 @@ export type Difference = {
 };
 
 const ITEMS = 100;
-const hostKey = (host: HostRow) => host.asset_id ?? `host:${host.id}`;
+const hostKey = (host: HostRow) => host.asset_id ?? `host:${(host.same_as ?? host).id}`;
 const fresh = (host: HostRow) => host.state !== 'linked';
 
 /**
@@ -88,6 +91,7 @@ export class InventoryApplyService {
     if (!pending(state)) return { id: null, ...announced };
     await this.materialize(state, opts);
     await this.linkServers(state, opts);
+    await this.askAgain(state, opts);
     // The records exist now, and nobody else writes a link of these technologies until the end: the
     // same plan is worked out on what the tables really hold.
     const technologyIds = Array.from(new Set(state.groups.map(({ target }) => (target.kind === 'technology' ? target.id : '')).filter(Boolean))).sort();
@@ -117,7 +121,7 @@ export class InventoryApplyService {
     const { manager: mg, tenantId } = opts;
     const hosts: HostRow[] = await mg.query(
       `SELECT h.id, h.source, COALESCE(h.external_name, h.external_id) AS name, h.state, h.observed, h.proposal, a.id AS asset_id, a.name AS asset_name,
-              a.asset_reference, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, a.is_cluster
+              a.asset_reference, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, a.is_cluster, h.candidate_asset_ids
          FROM asset_external_links h
          LEFT JOIN assets a ON a.tenant_id = h.tenant_id
               AND a.id = CASE WHEN h.state = 'linked' THEN h.asset_id WHEN h.proposal->>'action' = 'link' THEN (h.proposal->>'asset_id')::uuid END
@@ -159,19 +163,64 @@ export class InventoryApplyService {
       group.installations.push(row);
       grouped.set(key, group);
     }
-    const kept = Array.from(grouped.values()).filter(({ installations }) => !wanted || installations.some((row) => wanted.has(row.software_id)));
+    const asked = Array.from(grouped.values()).filter(({ installations }) => !wanted || installations.some((row) => wanted.has(row.software_id)));
+    // Limited to some software, an application links the machines that run it, and no other.
+    const running = new Set(asked.map(({ host }) => host));
+    const placed = wanted ? hosts.filter((host) => running.has(host)) : hosts;
+    const doubts = (await this.placeNew(mg, tenantId, placed)).map((doubt): Doubt => ({ ...doubt, installations: rows.filter((row) => row.host_id === doubt.host.id).length }));
+    const doubtful = new Set(doubts.map(({ host }) => host));
+    const acting = placed.filter((host) => !doubtful.has(host));
+    const kept = asked.filter(({ host }) => !doubtful.has(host));
     const software = kept.filter(({ target }) => target.kind !== 'application');
     const names = await this.targets(mg, tenantId, software.map(({ target }) => target), completed);
     const links = await this.links(mg, tenantId, software);
     const groups = software.map((group): Group => {
-      const own = links.get(`${group.host.asset_id}|${group.target.kind === 'technology' ? group.target.id : ''}`) ?? [];
-      return { ...group, links: own, plan: planGroup({ source: group.host.source, versions: names.get(targetKey(group.target))?.versions ?? [], installations: group.installations, links: own }) };
+      const key = `${hostKey(group.host)}|${targetKey(group.target)}`;
+      const own = links.get(key) ?? [];
+      const versions = names.get(targetKey(group.target))?.versions ?? [];
+      const plan = planGroup({ source: group.host.source, versions, installations: group.installations, links: own });
+      // What it writes speaks for the record: another source that knows the server finds it there.
+      for (const write of plan.writes) if (!write.link_id) write.planned_id = `new:${group.host.id}:${targetKey(group.target)}:${write.label ?? ''}`;
+      const changed = new Set(plan.writes.map((write) => write.link_id));
+      links.set(key, [...own.filter(({ id }) => !changed.has(id)), ...plan.writes.map((write): PlanLink => {
+        const version = versions.find(({ label }) => label === write.label);
+        return {
+          id: write.link_id ?? write.planned_id!, technology_version_id: write.version_id, label: write.label, cpe_version: version?.cpe_version ?? null, build_prefixes: version?.build_prefixes ?? null,
+          installed_version: write.installed_version, source: INVENTORY_LINK_SOURCE, source_ref: group.host.source,
+        };
+      })]);
+      return { ...group, links: own, plan };
     });
-    // Limited to some software, an application links the machines that run it, and no other.
-    const acting = wanted ? hosts.filter((host) => kept.some((group) => group.host === host)) : hosts;
-    const systems = await this.systems(mg, tenantId, wanted ? [] : hosts);
+    const systems = await this.systems(mg, tenantId, wanted ? [] : acting);
     const assignments = await this.planAssignments(mg, tenantId, kept.filter(({ target }) => target.kind === 'application'), rights);
-    return { hosts: acting, groups, systems, assignments, names, completed };
+    return { hosts: acting, doubts, groups, systems, assignments, names, completed };
+  }
+
+  /** The new records a person asked for that exist by now, or that another source of this application creates too (`placeNewServers`). */
+  private async placeNew(mg: EntityManager, tenantId: string, hosts: readonly HostRow[]): Promise<Array<Omit<Doubt, 'installations'>>> {
+    const created = new Map(hosts.filter((host) => fresh(host) && host.proposal.action === 'create').map((host) => [host.id, host]));
+    if (created.size === 0) return [];
+    const { index, assets } = await this.names.servers(mg, tenantId);
+    const held: Array<{ key: string }> = await mg.query(
+      `SELECT source || '|' || COALESCE(asset_id::text, proposal->>'asset_id') AS key FROM asset_external_links
+        WHERE tenant_id = $1 AND observed IS NOT NULL AND (asset_id IS NOT NULL OR proposal->>'action' = 'link')`,
+      [tenantId],
+    );
+    const placed = placeNewServers(Array.from(created.values(), (host) => ({ id: host.id, source: host.source, observed: host.observed, seen: host.candidate_asset_ids })), index, assets, new Set(held.map(({ key }) => key)));
+    const joined = Array.from(placed.values()).flatMap((to) => (to.action === 'link' && !created.has(to.assetId) ? [to.assetId] : []));
+    const records: Array<Pick<HostRow, 'asset_id' | 'asset_name' | 'asset_reference' | 'environment' | 'is_cluster'>> = joined.length === 0 ? [] : await mg.query(
+      `SELECT id AS asset_id, name AS asset_name, asset_reference, environment, is_cluster FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, joined],
+    );
+    const doubts: Array<Omit<Doubt, 'installations'>> = [];
+    for (const [id, to] of placed) {
+      const host = created.get(id)!;
+      if (to.action === 'ask') doubts.push({ host, reason: to.reason, candidates: to.candidates });
+      if (to.action !== 'link') continue;
+      const first = created.get(to.assetId);
+      Object.assign(host, first ? { same_as: first, environment: first.environment } : records.find((record) => record.asset_id === to.assetId));
+      host.proposal = { by: 'rule', reason: to.reason, action: 'link', asset_id: to.assetId };
+    }
+    return doubts;
   }
 
   /** The name and the versions of what the software becomes. */
@@ -216,7 +265,7 @@ export class InventoryApplyService {
     );
     const found = new Map<string, PlanLink[]>();
     for (const row of rows) {
-      const key = `${row.asset_id}|${row.technology_id}`;
+      const key = `${row.asset_id}|technology:${row.technology_id}`;
       const list = found.get(key);
       if (list) list.push(row);
       else found.set(key, [row]);
@@ -271,6 +320,7 @@ export class InventoryApplyService {
         WHERE tenant_id = $1 AND application_id = ANY($2::uuid[]) AND status = 'enabled' AND lifecycle <> 'retired' ORDER BY id`,
       [tenantId, ids],
     );
+    const written = new Map<string, Assignment>();
     return groups.flatMap(({ host, target, installations }): Assignment[] => {
       const application_id = (target as { id: string }).id;
       const waiting = installations.filter((row) => !row.assignment_id && row.applied_version == null).map(({ id }) => id);
@@ -280,7 +330,12 @@ export class InventoryApplyService {
       const existing = held.find((row) => row.asset_id === host.asset_id && row.application_id === application_id);
       if (existing) return [{ ...base, state: 'assigned', assignment_id: existing.id }];
       const own = instances.filter((row) => row.application_id === application_id && row.environment === host.environment);
-      if (own.length === 1) return [{ ...base, state: 'write', instance_id: own[0].id }];
+      if (own.length === 1) {
+        const key = `${hostKey(host)}|${application_id}`;
+        const item: Assignment = { ...base, state: written.has(key) ? 'assigned' : 'write', instance_id: own[0].id, same_as: written.get(key) };
+        if (!item.same_as) written.set(key, item);
+        return [item];
+      }
       return [{ ...base, state: own.length === 0 ? 'no_deployment' : 'several_deployments' }];
     });
   }
@@ -310,6 +365,7 @@ export class InventoryApplyService {
     const assigned = state.assignments.filter((item) => item.state === 'write');
     const digest = createHash('sha256').update(JSON.stringify([
       linked.map((host) => [host.id, host.proposal.action, host.proposal.asset_id ?? host.proposal.asset]),
+      state.doubts.map(({ host, reason, candidates }) => [host.id, reason, candidates]),
       state.groups.map(({ host, target, plan }) => [host.id, targetKey(target), plan.writes.map((write) => [write.link_id, write.label, write.installed_version])]),
       state.systems.filter((system) => system.state === 'write').map((system) => [system.host.id, system.label, system.installed_version]),
       assigned.map((item) => [item.host.id, item.instance_id]),
@@ -334,7 +390,8 @@ export class InventoryApplyService {
       servers: {
         created: linked.filter((host) => host.proposal.action === 'create').length,
         linked: linked.filter((host) => host.proposal.action === 'link').length,
-        items: linked.slice(0, ITEMS).map((host) => ({ id: host.id, name: host.name, action: host.proposal.action, asset: assetOf(host) })),
+        asked: state.doubts.length,
+        items: linked.slice(0, ITEMS).map((host) => ({ id: host.id, name: host.name, action: host.proposal.action, asset: assetOf(host), same_as: host.same_as ? { id: host.same_as.id, name: host.same_as.name } : null })),
       },
       technologies: { created: created.size, items: Array.from(created.values()).slice(0, ITEMS).map(({ target, servers }) => ({ target, servers: servers.size })) },
       versions: { created: versions.size, items: Array.from(versions.values()).slice(0, ITEMS) },
@@ -344,7 +401,7 @@ export class InventoryApplyService {
         assigned: assigned.length,
         items: assigned.slice(0, ITEMS).map((item) => ({ application: { kind: 'application' as const, id: item.application_id }, server: { id: item.host.id, name: item.host.name } })),
       },
-      waiting,
+      waiting: { ...waiting, servers: waiting.servers + state.doubts.length, installations: waiting.installations + state.doubts.reduce((sum, { installations }) => sum + installations, 0) },
       differences: this.differencesOf(state).length + (whole ? (await this.leftBehind(mg, tenantId)).length : 0),
     };
   }
@@ -392,27 +449,46 @@ export class InventoryApplyService {
     const hosts = state.hosts.filter(fresh);
     if (hosts.length === 0) return;
     for (const host of hosts) {
-      if (host.asset_id) continue;
-      const { name, fqdn, serial } = host.observed;
-      const hostname = [fqdn, name].find((value) => value && isValidHostname(value)) ?? null;
+      if (host.asset_id || host.same_as) continue;
+      const { name, serial } = host.observed;
       try {
-        const asset = await this.assets.create({ ...host.proposal.asset, name, hostname } as Parameters<AssetsService['create']>[0], tenantId, userId, { manager: mg, tenantId, audit } as Parameters<AssetsService['create']>[3]);
+        const asset = await this.assets.create({ ...host.proposal.asset, name, hostname: hostnameOf(host.observed) } as Parameters<AssetsService['create']>[0], tenantId, userId, { manager: mg, tenantId, audit } as Parameters<AssetsService['create']>[3]);
         host.asset_id = asset.id;
         if (usableSerial(serial)) await this.assets.upsertHardwareInfo(asset.id, { serial_number: serial } as Parameters<AssetsService['upsertHardwareInfo']>[1], tenantId, userId, { manager: mg, tenantId } as Parameters<AssetsService['upsertHardwareInfo']>[4]);
       } catch (error) {
         throw refusedFor(name, error);
       }
     }
+    for (const host of hosts) if (host.same_as) host.asset_id = host.proposal.asset_id = host.same_as.asset_id!;
     await mg.query(
-      `UPDATE asset_external_links h SET state = 'linked', asset_id = w.asset_id, candidate_asset_ids = '{}', last_synced_at = now(), updated_at = now()
-         FROM unnest($2::uuid[], $3::uuid[]) AS w(id, asset_id) WHERE h.tenant_id = $1 AND h.id = w.id`,
-      [tenantId, hosts.map(({ id }) => id), hosts.map((host) => host.asset_id)],
+      `UPDATE asset_external_links h SET state = 'linked', asset_id = w.asset_id, proposal = w.proposal, candidate_asset_ids = '{}', last_synced_at = now(), updated_at = now()
+         FROM jsonb_to_recordset($2::jsonb) AS w(id uuid, asset_id uuid, proposal jsonb) WHERE h.tenant_id = $1 AND h.id = w.id`,
+      [tenantId, JSON.stringify(hosts.map(({ id, asset_id, proposal }) => ({ id, asset_id, proposal })))],
     );
     await mg.query(
       `UPDATE inventory_installations SET link_id = NULL, assignment_id = NULL, applied_version = NULL
         WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) AND (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_version IS NOT NULL)`,
       [tenantId, hosts.map(({ id }) => id)],
     );
+  }
+
+  /** The machines whose new record may be one that came since: questions again, that a person answers. Nothing is written for them. */
+  private async askAgain({ doubts, hosts }: State, { manager: mg, tenantId, userId = null, audit }: InventoryOpts): Promise<void> {
+    if (doubts.length === 0) return;
+    // A candidate may be the record another machine has just been given.
+    const created = new Map(hosts.map((host) => [host.id, host.asset_id!]));
+    const asked = doubts.map(({ host, reason, candidates }) => ({
+      host, proposal: { by: 'rule' as const, reason, for_person: true as const }, candidates: candidates.map((id) => created.get(id) ?? id),
+    }));
+    await mg.query(
+      `UPDATE asset_external_links h SET proposal = w.proposal, candidate_asset_ids = ARRAY(SELECT jsonb_array_elements_text(w.candidates)::uuid), updated_at = now()
+         FROM jsonb_to_recordset($2::jsonb) AS w(id uuid, proposal jsonb, candidates jsonb) WHERE h.tenant_id = $1 AND h.id = w.id`,
+      [tenantId, JSON.stringify(asked.map(({ host, proposal, candidates }) => ({ id: host.id, proposal, candidates })))],
+    );
+    await writeAuditLogs(mg, asked.map(({ host, proposal }) => ({
+      table: 'inventory_servers', recordId: host.id, action: 'update' as const, userId, ...audit,
+      before: auditedServer({ name: host.name, state: 'ready', asset_id: null, proposal: host.proposal }), after: auditedServer({ name: host.name, state: 'to_decide', asset_id: null, proposal }),
+    })));
   }
 
   private async createVersions(state: State, { manager: mg, tenantId, userId, audit }: InventoryOpts): Promise<void> {
@@ -482,7 +558,8 @@ export class InventoryApplyService {
     const settled = (which: boolean) => rows.filter((row) => !!row.held === which).flatMap((row) => row.installations.map((id) => ({ id, link_id: row.link_id! })));
     await this.settle(mg, tenantId, settled(false), 'version');
     const known = new Map(state.groups.flatMap(({ installations }) => installations).map((row) => [row.id, row]));
-    const held = state.groups.flatMap(({ plan }) => plan.held)
+    const written = new Map(rows.map((row) => [row.planned_id, row.link_id!]));
+    const held = state.groups.flatMap(({ plan }) => plan.held).map((item) => ({ ...item, link_id: written.get(item.link_id) ?? item.link_id }))
       .filter((item) => known.get(item.installation_id)!.link_id !== item.link_id || known.get(item.installation_id)!.applied_version != null);
     await this.settle(mg, tenantId, [...settled(true), ...held.map((item) => ({ id: item.installation_id, link_id: item.link_id }))], 'NULL');
   }
@@ -513,7 +590,8 @@ export class InventoryApplyService {
     const role = (serverRoles.find(({ code }) => code === 'app') ?? serverRoles[0])?.code;
     if (!role) throw new BadRequestException('Add a server role in the settings first.');
     for (const item of wanted) {
-      const id = item.assignment_id ?? (await this.assignments.create(item.instance_id!, { asset_id: item.host.asset_id, role }, userId, { manager: mg, tenantId } as Parameters<AppAssetAssignmentsService['create']>[3])).id;
+      const id = item.assignment_id ?? item.same_as?.assignment_id ?? (await this.assignments.create(item.instance_id!, { asset_id: item.host.asset_id, role }, userId, { manager: mg, tenantId } as Parameters<AppAssetAssignmentsService['create']>[3])).id;
+      item.assignment_id = id;
       await mg.query(
         `UPDATE inventory_installations SET assignment_id = $3, applied_version = version WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
         [tenantId, item.installations, id],
@@ -590,8 +668,8 @@ export class InventoryApplyService {
 }
 
 /** Whether an application has anything to write: a second one in a row has nothing, and leaves no report. */
-function pending({ hosts, groups, systems, assignments }: State): boolean {
-  return hosts.some(fresh) || groups.some(({ plan }) => plan.writes.length > 0) || systems.some(({ state }) => state === 'write') || assignments.some(({ state }) => state === 'write' || state === 'assigned')
+function pending({ hosts, doubts, groups, systems, assignments }: State): boolean {
+  return hosts.some(fresh) || doubts.length > 0 || groups.some(({ plan }) => plan.writes.length > 0) || systems.some(({ state }) => state === 'write') || assignments.some(({ state }) => state === 'write' || state === 'assigned')
     || groups.some(({ plan, installations }) => plan.held.some((item) => { const row = installations.find(({ id }) => id === item.installation_id)!; return row.link_id !== item.link_id || row.applied_version != null; }));
 }
 

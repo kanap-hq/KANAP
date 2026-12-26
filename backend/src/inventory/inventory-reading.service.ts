@@ -43,6 +43,11 @@ export type Proposal = {
   missing_since?: string;
 };
 
+/** What the history of a machine keeps of it, before and after a decision. */
+export const auditedServer = ({ name, state, asset_id, proposal: { asset, by, note } }: { name: string; state: string; asset_id: string | null; proposal: Proposal }) => ({
+  name, state: state === 'applied' ? 'ready' : state, decision_maker: by, decision_note: note ?? null, asset_id, kind: asset?.kind ?? null, environment: asset?.environment ?? null, location_id: asset?.location_id ?? null,
+});
+
 const HOSTS_PER_BATCH = 100;
 
 /** Readings, decisions and applications of one tenant run one after the other. */

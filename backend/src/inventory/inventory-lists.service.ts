@@ -16,7 +16,7 @@ import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import type { ApplicationRights, NamedApplication } from './inventory-applications';
 import type { Difference } from './inventory-apply.service';
 import { pendingSql } from './inventory-plan';
-import { InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
+import { auditedServer, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type SoftwareTarget,
 } from './inventory.types';
@@ -712,11 +712,8 @@ export class InventoryListsService {
     }
     const rows = await this.servers(opts, changes.map(({ row }) => row.id));
     const old = new Map(changes.map(({ row }) => [row.id, row]));
-    const said = ({ name, state, asset_id, proposal: { asset, by, note } }: ServerRow) => ({
-      name, state: state === 'applied' ? 'ready' : state, decision_maker: by, decision_note: note ?? null, asset_id, kind: asset?.kind ?? null, environment: asset?.environment ?? null, location_id: asset?.location_id ?? null,
-    });
     await writeAuditLogs(mg, rows.map((row) => ({
-      table: 'inventory_servers', recordId: row.id, action: 'update', before: said(old.get(row.id)!), after: said(row), userId: opts.userId ?? null, ...opts.audit,
+      table: 'inventory_servers', recordId: row.id, action: 'update', before: auditedServer(old.get(row.id)!), after: auditedServer(row), userId: opts.userId ?? null, ...opts.audit,
     })));
     const answered = rows.filter((row) => asked.some((change) => change.row.id === row.id));
     return { updated: answered.length, skipped, items: await this.showServers(answered, opts), left_links: left };
