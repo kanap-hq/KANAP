@@ -179,7 +179,7 @@ The dates come from two sources. Most products take them from endoflife.date. Fo
 
 A version whose dates Kadratis read shows their source under its label: "Source:", the publisher, and the day the dates were verified. The publisher's name links to the page the dates come from. The line stays while both end dates match the catalog. It goes away once you change one of them. When the publisher plans no end of support, as for IBM WebSphere 8.5 and 9.0, both end of support columns say "No end planned by the vendor".
 
-For some products, the catalog has no support date, because the publisher gives none or because Kadratis has not verified them. The catalog brings these products without versions, so that you can follow their vulnerabilities. Add your versions and their dates yourself.
+For some products, the catalog has no support dates, because the publisher gives none or because Kadratis has not verified them. The catalog brings these products without versions, so that you can follow their vulnerabilities. Add your versions and their dates yourself.
 
 A Linux distribution from the catalog shows a line under the table: "This distributor publishes vulnerabilities per package". The line links to the distributor's security tracker, for example the Debian security tracker or Red Hat security updates. There you can see which packages a vulnerability affects and which updates fix it. See [Operating systems](#operating-systems).
 

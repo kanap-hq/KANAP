@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Verfügbare Werkzeuge
 
-Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die fünfzehn Werkzeuge unten, und sechzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
+Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die siebzehn Werkzeuge unten, und achtzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
 
 | Werkzeug | Funktion |
 |---|---|
@@ -282,11 +282,13 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `get_entity_context` | Liest die mit einem Datensatz verknüpften Datensätze |
 | `get_entity_comments` | Liest die Kommentare eines Projekts oder einer Aufgabe |
 | `get_record_history` | Liest den Verlauf eines Datensatzes, wie ihn sein Tab Verlauf zeigt |
+| `get_roadmap` | Liest die Portfolio-Roadmap: berechnete Endtermine und geplante Auslastung |
 | `search_knowledge` | Durchsucht die Wissensdatenbank |
 | `get_document` | Liest ein Dokument der Wissensdatenbank, mit seinen nicht veröffentlichten Änderungen für eine Person, die es bearbeiten darf |
 | `list_help_topics` | Listet die Seiten und Abschnitte des Benutzerhandbuchs auf |
 | `read_help_section` | Liest eine Seite oder einen Abschnitt des Benutzerhandbuchs, mit seinem Link |
 | `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |
+| `search_cve_names` | Findet die auf CVE.org veröffentlichten Produkte nach Name oder Hersteller, mit den passenden Einträgen des Technologiekatalogs und den Technologien, die sie bereits abdecken |
 | `web_search` | Sucht im Web, wenn die Websuche für Ihre Organisation eingeschaltet ist |
 
 Wenn sich ein Client verbindet, teilt der Server ihm mit, welchen Arbeitsbereich er liest, dass er nur liest, dass er mit den Rechten der Person hinter dem Schlüssel oder der Verbindung liest, wie er sucht (Kostenstellen, Kalender, Dimensionen und Mitwirkende eingeschlossen), wo er die Wechselkurse liest und welche Daten er nicht liest (das Audit-Protokoll und KI-Agenten). Rollen und Einstellungen des Datenzugriffs liest er nur für eine Person, die Benutzer verwaltet und Zugriff auf alle Daten hat. Außerdem weist er den Client an, mit `find_setting` nachzusehen, wo eine Einstellung festgelegt wird, und Fragen zur Bedienung von Kadratis anhand des Benutzerhandbuchs zu beantworten.

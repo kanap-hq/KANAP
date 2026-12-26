@@ -304,6 +304,7 @@
         "searchPlaceholder": "p. ej., SQL Server",
         "noMatch": "Ninguna entrada del catálogo coincide.",
         "alreadyHeading": "Ya en sus tecnologías",
+        "cveHeading": "Otros productos publicados en CVE.org",
         "manualLink": "Introducir una tecnología que no está en el catálogo",
         "backToCatalog": "Volver al catálogo",
         "completes": "Completa {{reference}}"
