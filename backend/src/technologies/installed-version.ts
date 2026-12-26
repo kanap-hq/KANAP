@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { withoutEpoch } from '../vulnerabilities/vulnerability-rules';
 import { optionalText, UUID_RE } from './technology-rows';
 
 /**
@@ -35,7 +36,7 @@ function continues(number: string, prefix: string): boolean {
  * word of its label.
  */
 export function installedVersionFits(installed: string, version: VersionPrefixes): boolean {
-  const number = installed.trim().toLowerCase();
+  const number = withoutEpoch(installed).toLowerCase();
   const prefixes = version.build_prefixes?.length
     ? version.build_prefixes
     : [version.cpe_version ?? '', version.label.trim().split(/\s+/)[0]];

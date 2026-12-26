@@ -24,6 +24,9 @@ const cases: Array<[string, ReturnType<typeof version>, boolean]> = [
   ['22.04.3', version('22.04 LTS'), true],
   ['r81.20 take 45', version('Quantum R81.20', 'R81.20'), true],
   ['8u412', version('8'), true],
+  // The number of a Debian or RPM package, with its epoch.
+  ['1:2.4.57-2', version('2.4'), true],
+  ['1:2.4.57-2', version('1'), false],
   // The build prefixes decide alone when there are some: 15.6 is SP6 of SUSE 15, not SP5.
   ['15.0.4430.1', version('2019', null, ['15.0']), true],
   ['2019 CU4', version('2019', null, ['15.0']), false],
