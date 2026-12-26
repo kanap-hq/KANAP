@@ -356,6 +356,7 @@
       "application_id": "application",
       "created_at": null,
       "id": null,
+      "installed_version": null,
       "notes": null,
       "observed_at": null,
       "removed": null,
@@ -529,6 +530,7 @@
       "asset_id": "asset",
       "created_at": null,
       "id": null,
+      "installed_version": null,
       "is_operating_system": null,
       "notes": null,
       "observed_at": null,
@@ -1909,6 +1911,7 @@
       "vulnerability_alerts_effective": null
     },
     "technology_vulnerabilities": {
+      "cleared_versions": null,
       "cve_id": null,
       "detected_at": null,
       "id": null,
@@ -2625,6 +2628,9 @@
       "id": {
         "kind": "id"
       },
+      "installed_version": {
+        "kind": "text"
+      },
       "notes": {
         "kind": "text"
       },
@@ -3246,6 +3252,9 @@
       },
       "id": {
         "kind": "id"
+      },
+      "installed_version": {
+        "kind": "text"
       },
       "is_operating_system": {
         "kind": "boolean"
@@ -8367,6 +8376,9 @@
       }
     },
     "technology_vulnerabilities": {
+      "cleared_versions": {
+        "kind": "_text"
+      },
       "cve_id": {
         "kind": "text"
       },

@@ -826,6 +826,8 @@
       "owner_type": "Owner type",
       "technology_version_id": "Version",
       "is_operating_system": "Operating system",
+      "installed_version": "Exact version",
+      "cleared_versions": "Exact versions not affected",
       "cve_id": "CVE",
       "note": "Note",
       "vulnerability_state": "State",

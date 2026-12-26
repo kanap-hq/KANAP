@@ -145,6 +145,7 @@ const TECHNOLOGY_SUPPORT_CONTACT_FIELDS: HistoryFields = {
 /** A link between an application and a technology. */
 const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
   application_id: shown('application'),
+  installed_version: shown(),
   notes: shown(),
   added: hidden('link set additions, presented by the application events'),
   removed: hidden('link set removals, presented by the application events'),
@@ -163,6 +164,7 @@ const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
 const ASSET_TECHNOLOGY_FIELDS: HistoryFields = {
   asset_id: shown('asset'),
   is_operating_system: shown(),
+  installed_version: shown(),
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -240,6 +242,7 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   matching: hidden('matching detail'),
   detected_at: hidden('matching detail'),
   match_sources: hidden('matching detail'),
+  cleared_versions: hidden('matching detail'),
   updated_at: hidden('timestamp'),
 };
 
