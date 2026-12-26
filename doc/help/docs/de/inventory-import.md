@@ -29,7 +29,7 @@ Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen de
 3. Legen Sie Ihre Datei im Fenster ab. **Vorabprüfung** liest sie und zeigt, was sie findet, ohne etwas zu laden.
 4. Laden Sie die Datei. Die Listen der Seite füllen sich.
 
-Eine Datei enthält höchstens 20 MB und 200.000 Zeilen. Wenn eine Zeile einen Fehler hat, wird nichts geladen, und das Fenster nennt die Zeile.
+Eine Datei enthält höchstens 20 MB und 200.000 Zeilen. Wenn eine Zeile einen Fehler hat, wird nichts geladen, und das Fenster nennt die Zeile. Teilen Sie eine größere Datei in mehrere auf und lassen Sie **Die Datei enthält alle Server** bei jeder ohne Häkchen.
 
 ### Spalten
 
@@ -43,11 +43,19 @@ Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist 
 | **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
 | **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. |
 | **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. |
-| **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. |
+| **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. Ein Text wie `latest` oder `installed` ist keine Versionsnummer: siehe [Versionen ohne Nummer](#versionen-ohne-nummer). |
 | **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. |
 | **Komponente** | `System`, `integriert` oder `Aktualisierung` für einen Teil des Betriebssystems. Lassen Sie die Zelle bei einem Programm leer. |
 
-Die Titel werden auf Englisch, Französisch, Deutsch und Spanisch angenommen. Die Angaben zum Server können in jeder seiner Zeilen stehen.
+Die Titel werden auf Englisch, Französisch, Deutsch und Spanisch angenommen, mit oder ohne Großbuchstaben, Akzente und Leerzeichen. Die Angaben zum Server können in jeder seiner Zeilen stehen.
+
+Sie können den Export eines anderen Werkzeugs unverändert laden. Nur seine Spalte mit den Servernamen muss **Server** heißen. Spalten, die Kadratis nicht kennt, werden ausgelassen, und die Prüfung nennt sie. Wenn zwei Spalten denselben Titel haben, wird die erste gelesen.
+
+### Versionen ohne Nummer
+
+Ein Werkzeug schreibt manchmal `latest`, `installed` oder `unknown` statt einer Nummer. Kadratis legt dafür keine Version an, und die Zeile sagt es vor dem **Anwenden**. Die Version und die genaue Nummer, die schon im Datensatz stehen, bleiben erhalten. Ein Server, der die Software noch nicht hatte, erhält sie mit unbekannter Version.
+
+Wenn eine Version Ihrer Technologie einen Namen ohne Ziffer hat, etwa `XP`, wird sie an diesem Namen erkannt.
 
 ### Die Datei enthält alle Server
 
@@ -86,6 +94,7 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 | Abweichung | Was es bedeutet |
 |------------|---------------|
 | **Andere Version** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung nennt eine andere Version. |
+| **Genaue Version fehlt in Kadratis** | Eine von einer Person oder einer anderen Quelle erfasste Verknüpfung hat die richtige Version ohne ihre genaue Nummer. Die Zeile nennt die gelesene Nummer: Tragen Sie sie am Server ein, um die Schwachstellen genau zu vergleichen. |
 | **Anderes Betriebssystem** | Der Datensatz des Servers nennt ein anderes Betriebssystem. |
 | **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software nicht mehr auf dem Server. Das Datum zeigt, seit wann. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
@@ -147,7 +156,7 @@ Ein Datensatz kann eine Änderung ablehnen, zum Beispiel weil sein Standort gel�
 
 ### Berichte
 
-**Berichte** bewahrt den Verlauf der geladenen Dateien, der Lesevorgänge von GLPI und der angewendeten Änderungen auf, mit Datum und Person.
+**Berichte** bewahrt den Verlauf der geladenen Dateien, der Lesevorgänge von GLPI und der angewendeten Änderungen auf, mit Datum und Person. Jede Zeile sagt, was sich geändert hat, zum Beispiel die angelegten oder aktualisierten Verknüpfungen, oder dass sich nichts geändert hat.
 
 ## Der nächste Import
 

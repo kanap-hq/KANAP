@@ -112,10 +112,9 @@ Los objetos se reparten en cuatro listas.
 
 - **Por crear**: objetos sin equivalente en su espacio de trabajo.
 - **Por actualizar**: objetos asociados a un activo existente que difiere. Cada uno enumera los campos que cambian, como `antes → después`.
-- **Resueltos por usted**: objetos que ha decidido dejar fuera. **Aplicar** registra esa decisión.
 - **Ya no están en Netbox**: activos cuyo objeto acaba de desaparecer. **Aplicar** toma nota y después usted decide qué hacer con el activo.
 
-**Descartado** agrupa por motivo los objetos que se dejan fuera: rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted. Haga clic en un motivo para ver los primeros nombres. **Vinculado** enumera los objetos ya unidos a un activo.
+**Descartado** agrupa por motivo los objetos que se dejan fuera: rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted. Haga clic en un motivo para ver los primeros nombres. Lo que acaba de descartar está en **Ignorado por usted**, en **Se dejan fuera en el próximo Aplicar**, y **Aplicar** registra esa decisión. **Vinculado** enumera los objetos ya unidos a un activo.
 
 ### Corregir las listas antes de aplicar
 
@@ -123,12 +122,12 @@ Kadratis reconoce un activo por su número de serie, su nombre de host o su nomb
 
 - **Aceptar**: toma el activo propuesto, cuando solo hay uno.
 - **Elegir otra cosa**: busque el activo correcto o elija **Activo nuevo**. Un objeto vinculado pasa a **Por actualizar** y muestra lo que Netbox va a cambiar en ese activo.
-- **Descartar**: el objeto queda fuera de esta sincronización y de las siguientes. Ningún activo se modifica. Después de **Aplicar**, está en **Descartado**, motivo **Ignorado por usted**.
+- **Descartar**: el objeto queda fuera de esta sincronización y de las siguientes. Ningún activo se modifica. Sale de **Listo** de inmediato y pasa a **Descartado**, motivo **Ignorado por usted**.
 - **Retomar**: anula su decisión.
 
 Marque varias filas para aceptarlas o descartarlas juntas. Las teclas y **Deshacer** son las mismas que para el software: consulte [Decidir](inventory-import.md#decidir). Un objeto ya vinculado por una ejecución anterior no tiene botón: está resuelto, y la fila solo muestra lo que cambia.
 
-Sus decisiones se conservan en la pestaña abierta del navegador hasta que aplica. Si cierra la pestaña, se pierden. Una vez aplicadas, se mantienen: la sincronización automática sigue los vínculos que usted ha creado.
+Sus decisiones se conservan en la pestaña abierta del navegador hasta que aplica. El navegador le avisa antes de cerrar o recargar la pestaña, porque se perderían. Una vez aplicadas, se mantienen: la sincronización automática sigue los vínculos que usted ha creado.
 
 ### Aplicar
 

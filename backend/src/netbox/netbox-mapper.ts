@@ -31,6 +31,8 @@ export type NetboxCatalogs = {
   /** Hosting providers an asset may carry. Netbox knows nothing about them. */
   assetProviders: CatalogOption[];
   operatingSystems: CatalogOption[];
+  /** Whether two labels are one system: `Ubuntu 22.04` and `Ubuntu 22.04 LTS`. Without it, the same text. */
+  sameOperatingSystem?: (one: string, other: string) => boolean;
   lifecycleStates: CatalogOption[];
   ipAddressTypes: CatalogOption[];
   domains: DomainCatalogOption[];

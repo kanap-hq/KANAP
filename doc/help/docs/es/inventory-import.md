@@ -29,7 +29,7 @@ Cuando GLPI o Netbox está conectado, una opción en la parte superior de la pá
 3. Suelte su archivo en la ventana. **Verificación previa** lo lee e indica lo que encuentra, sin cargar nada.
 4. Cárguelo. Las listas de la página se rellenan.
 
-Un archivo contiene como máximo 20 MB y 200.000 filas. Cuando una fila tiene un error, no se carga nada y la ventana indica la fila.
+Un archivo contiene como máximo 20 MB y 200.000 filas. Cuando una fila tiene un error, no se carga nada y la ventana indica la fila. Divida un archivo más grande en varios y deje **El archivo incluye todos los servidores** sin marcar en cada uno.
 
 ### Columnas
 
@@ -43,11 +43,19 @@ Escriba una fila por software y servidor. Solo la columna **Servidor** es obliga
 | **Número de serie** | La forma más segura de encontrar el servidor entre sus activos. |
 | **Tipo de máquina** | Por ejemplo, `servidor` o `portátil`. Distingue los equipos de usuario. |
 | **Sistema operativo**, **Versión del sistema**, **Compilación del sistema** | El sistema operativo del servidor, con su número exacto. |
-| **Editor**, **Software (nombre)**, **Versión** | Lo que está instalado, tal como lo escribe su herramienta. Indique el número de versión completo: con él se comparan las vulnerabilidades. |
+| **Editor**, **Software (nombre)**, **Versión** | Lo que está instalado, tal como lo escribe su herramienta. Indique el número de versión completo: con él se comparan las vulnerabilidades. Un texto como `latest` o `installed` no es un número de versión: vea [Versiones sin número](#versiones-sin-numero). |
 | **Formato del paquete** | Para un paquete de Linux: `deb`, `rpm` o `apk`. |
 | **Componente** | `sistema`, `integrada` o `actualización` para una parte del sistema operativo. Deje la celda vacía para un programa. |
 
-Los títulos se aceptan en inglés, francés, alemán y español. Lo que describe el servidor puede figurar en cualquiera de sus filas.
+Los títulos se aceptan en inglés, francés, alemán y español, con o sin mayúsculas, acentos y espacios. Lo que describe el servidor puede figurar en cualquiera de sus filas.
+
+Puede cargar la exportación de otra herramienta tal como está. Solo su columna de nombres de servidores debe titularse **Servidor**. Las columnas que Kadratis no conoce se dejan fuera, y la verificación las nombra. Cuando dos columnas tienen el mismo título, se lee la primera.
+
+### Versiones sin número
+
+Una herramienta escribe a veces `latest`, `installed` o `unknown` en lugar de un número. Kadratis no crea ninguna versión para ello, y la fila lo indica antes de **Aplicar**. La versión y el número exacto que ya están en la ficha se conservan. Un servidor que no tenía el software lo recibe con una versión desconocida.
+
+Cuando una versión de su tecnología tiene un nombre sin cifras, como `XP`, se reconoce por ese nombre.
 
 ### El archivo incluye todos los servidores
 
@@ -86,6 +94,7 @@ En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha r
 | Diferencia | Qué significa |
 |------------|---------------|
 | **Otra versión** | Un vínculo introducido por una persona, o escrito por otra fuente, indica otra versión. |
+| **Falta la versión exacta en Kadratis** | Un vínculo introducido por una persona, o escrito por otra fuente, tiene la versión correcta sin su número exacto. La fila da el número leído: introdúzcalo en el servidor para comparar con precisión las vulnerabilidades. |
 | **Otro sistema operativo** | La ficha del servidor indica otro sistema operativo. |
 | **Ya no se lee** | El inventario había escrito este vínculo y ya no ve el software en el servidor. La fecha indica desde cuándo. |
 | **Vínculo eliminado por una persona** | Alguien quitó la tecnología del servidor y el inventario la sigue viendo. |
@@ -147,7 +156,7 @@ Una ficha puede rechazar un cambio, por ejemplo porque su ubicación se ha elimi
 
 ### Informes
 
-**Informes** conserva el historial de los archivos cargados, de las lecturas de GLPI y de los cambios aplicados, con la fecha y la persona.
+**Informes** conserva el historial de los archivos cargados, de las lecturas de GLPI y de los cambios aplicados, con la fecha y la persona. Cada línea indica qué ha cambiado, por ejemplo los vínculos creados o actualizados, o que no ha cambiado nada.
 
 ## La próxima importación
 

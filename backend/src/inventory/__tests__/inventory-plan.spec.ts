@@ -57,12 +57,36 @@ for (const [source, ref] of [['manual', null], ['import', 'servers.csv'], ['agen
   const same = plan([seen('i', '2.4.58-1ubuntu8.21')], [link('l', '2.4', '2.4.58', source, ref)]);
   assert.deepEqual([same.writes, same.held], [[], [{ installation_id: 'i', link_id: 'l', differs: false }]], source);
   assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.2', '2.2.1', source, ref)]).held[0].differs, true);
-  assert.equal(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)]).held[0].differs, false, 'the branch alone agrees');
+  // The branch alone agrees; the number a person's link does not have is said, and an inventory of another source's is not.
+  assert.deepEqual(plan([seen('i', '2.4.58')], [link('l', '2.4', null, source, ref)]).held, [{ installation_id: 'i', link_id: 'l', differs: false, ...(source === 'agent' ? {} : { number: '2.4.58' }) }]);
+  assert.deepEqual(plan([seen('i', '2.4')], [link('l', '2.4', null, source, ref)]).held, [{ installation_id: 'i', link_id: 'l', differs: false }], 'nothing more to say');
 }
 const typed = (label: string, number: string) => plan([seen('i', number)], [link('l', label, null, 'manual', null)], [version(label)]).held[0].differs;
 assert.deepEqual([typed('16', '17.2.1'), typed('16', '16.4'), typed('2019', '15.0.2000.5')], [true, false, false], 'a version named by a year is not said to differ from a build');
 
 assert.deepEqual([[null, null, '1'], ['l', '1', '1'], ['l', '1', '2'], [null, '1', '1'], ['l', null, '1']].map(([link_id, applied_version, number]) => isPending({ link_id, applied_version, version: number! })), [true, false, true, false, false]);
+
+// ---- A text that is no version -----------------------------------------------------------------------
+const words = [version('XP'), version('Vista'), version('10.1')];
+for (const text of ['latest', 'installed', 'unknown', 'n/a', 'Enterprise', '']) {
+  assert.equal(branchOf([version('2.4')], text || null, 'Tool'), null, text);
+  const on = (installed: PlanLink, more: Partial<PlanInstallation> = {}) => plan([{ ...settled, version: text, ...more }], [installed]).writes.map((write) => [write.link_id, write.label, write.version_id, write.installed_version]);
+  assert.deepEqual(plan([seen('i', text)]).writes.map((write) => [write.link_id, write.label, write.installed_version]), [[null, null, null]], 'a new link: the technology, version unknown');
+  assert.deepEqual(on(link('l', '2.4', '2.4.58')), [['l', '2.4', '2.4', '2.4.58']], 'the version and the number of the record stay');
+  assert.deepEqual(on(link('l', '2.4', '2.4.58'), { link_id: null, applied_version: null }), [['l', '2.4', '2.4', '2.4.58']], 'on a link this row did not write either');
+  assert.deepEqual(plan([{ ...settled, version: text, applied_version: text }], [link('l', '2.4', '2.4.58')]), { writes: [], held: [], removed: [], unchanged: 1 }, 'and nothing is left to write');
+  assert.deepEqual(plan([seen('i', text)], [link('l', '2.4', '2.4.58', 'manual', null)]).held, [{ installation_id: 'i', link_id: 'l', differs: false }], 'no difference with what a person wrote');
+  // The release its name gives is a version; the number of the record stays with it.
+  const named = plan([{ ...settled, version: text, software_name: 'Server 2019' }], [link('l', '2019', '15.0.4123')], [version('2019')]).writes[0];
+  assert.deepEqual([named.label, named.installed_version], ['2019', '15.0.4123']);
+  // Beside another installation of the product, it follows it.
+  assert.deepEqual(plan([seen('a', text), seen('b', '2.4.60')]).writes.map((write) => [write.label, write.installed_version, write.installations]), [['2.4', '2.4.60', ['b', 'a']]]);
+  assert.deepEqual(plan([{ ...settled, id: 'a', version: text }, { ...settled, id: 'b', version: '2.2.1' }], [link('l', '2.4', '2.4.58')]).writes.map((write) => [write.link_id, write.label, write.installations]), [['l', '2.2', ['b', 'a']]]);
+  assert.deepEqual(plan([{ ...settled, id: 'a', version: text }, seen('b', '2.2.1')], [link('l', '2.4', '2.4.58')]).writes.map((write) => [write.link_id, write.label, write.installed_version]), [[null, '2.2', '2.2.1'], ['l', '2.4', '2.4.58']]);
+}
+assert.deepEqual([branchOf(words, 'xp', 'Windows'), branchOf(words, 'Vista', 'Windows'), branchOf(words, 'latest', 'Windows')], [{ label: 'XP', id: 'XP' }, { label: 'Vista', id: 'Vista' }, null], 'a version of the technology without a digit is one');
+assert.deepEqual(plan([seen('i', 'Vista')], [], words).writes.map((write) => [write.label, write.installed_version]), [['Vista', null]]);
+assert.deepEqual(plan([seen('i', 'Vista')], [link('l', 'XP', null, 'manual', null)], words).held[0].differs, true);
 
 // ---- Operating systems -------------------------------------------------------------------------------
 const os = (name: string, number: string | null = null, build: string | null = null) => { const found = operatingSystemOf({ name, version: number, build }); return found && [found.label, found.installed_version]; };
@@ -80,7 +104,7 @@ for (const [name, number] of [['SUSE Linux Enterprise Server 15 SP5', '15.5'], [
 assert.deepEqual([os('SUSE Linux Enterprise Server 16.0', '16.0'), os('SLES', '12')], [['SUSE Linux Enterprise Server 16', null], ['SUSE Linux Enterprise Server 12', null]]);
 assert.deepEqual([os('VMware ESXi', '8.0.3 build-24022510'), os('VMware ESXi 7.0.3', '7.0.3'), os('ESXi 6.7'), os('VMware ESXi')], [['VMware ESXi 8.0', '8.0.3'], ['VMware ESXi 7.0', '7.0.3'], ['VMware ESXi 6.7', null], ['VMware ESXi', null]]);
 assert.deepEqual([os('Microsoft Windows Server Datacenter', '23H2', '25398.1189'), os('Windows Server Standard', '10.0.17134'), os('Windows Server 2022 Datacenter', '21H2')], [['Windows Server 23H2', '10.0.25398.1189'], ['Windows Server', '10.0.17134'], ['Windows Server 2022', null]]);
-assert.deepEqual([os('Appliance', 'n/a'), os('FortiOS', '7.4')], [['Appliance', null], ['FortiOS 7.4', null]]);
+assert.deepEqual([os('Appliance', 'n/a'), os('FortiOS', '7.4'), os('FortiOS', 'latest'), os('Ubuntu', 'installed')], [['Appliance', null], ['FortiOS 7.4', null], ['FortiOS', null], ['Ubuntu', null]]);
 const long = os('x'.repeat(300), '9'.repeat(90))![0]!;
 assert.deepEqual([long.length, long.endsWith(` ${'9'.repeat(90)}`)], [200, true]);
 

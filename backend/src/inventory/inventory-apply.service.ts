@@ -14,13 +14,14 @@ import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { technologyReference } from '../technologies/technology-rows';
 import type { ApplicationRights } from './inventory-applications';
 import { InventoryNamesService } from './inventory-names.service';
-import { connectionsFirst, LET_GO, operatingSystemOf, planGroup, renamedVersions, rewrites, speaksFor, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
+import { connectionsFirst, LET_GO, planGroup, renamedVersions, rewrites, speaksFor, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
 import { auditedServer, auditedSoftware, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type InventorySource, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp } from '../netbox/netbox-mapper';
 import { glpiReadSql, netboxReadSql, personAppliedGlpi, systemsHeldByGlpi } from './glpi/glpi-hold';
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField } from './server-fields';
+import { readSystem, sameSystem, type SystemRead } from './operating-system-reading';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
 import { targetKey } from './software-recognition';
 
@@ -43,7 +44,7 @@ type HostRow = {
 type Doubt = { host: HostRow; reason: string; candidates: string[]; installations: number };
 type InstallationRow = PlanInstallation & { assignment_id: string | null; software_id: string; target: SoftwareTarget; /** What the software is still stored as. */ stored: SoftwareTarget };
 type Group = { host: HostRow; target: SoftwareTarget; installations: InstallationRow[]; links: PlanLink[]; plan: GroupPlan };
-type System = { host: HostRow; label: string; shown: string; installed_version: string | null; current: { label: string; installed_version: string | null; source: string; source_ref: string | null } | null; state: 'write' | 'unchanged' | 'differs' | 'removed' | /** Its technology is to create, and nobody is there to say so. */ 'waits' };
+type System = { host: HostRow; label: string; installed_version: string | null; current: { label: string; technology: string; installed_version: string | null; source: string; source_ref: string | null } | null; state: 'write' | 'unchanged' | 'differs' | 'removed' | /** Its technology is to create, and nobody is there to say so. */ 'waits' };
 type Assignment = { host: HostRow; application_id: string; rows: InstallationRow[]; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string; /** Nothing new to keep of a removal. */ settled?: boolean; /** The one another source writes for the same record. */ same_as?: Assignment };
 /** What GLPI fills on a record it knows alone, and where the two do not say the same. */
 type Fields = { host: HostRow; asset_id: string; fills: Partial<Record<Fill, string>>; differs: FieldDifference[] };
@@ -52,7 +53,7 @@ type State = { hosts: HostRow[]; fields: Fields[]; doubts: Doubt[]; groups: Grou
 /** What a record answered to a row that could not be written: the row is a question again, with this reason. */
 export type Refusal = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
 
-export type DifferenceKind = 'version_differs' | 'operating_system_differs' | 'operating_system_netbox' | `${ServerField}_differs` | 'operating_system_removed' | 'software_missing' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
+export type DifferenceKind = 'version_differs' | 'number_missing' | 'operating_system_differs' | 'operating_system_netbox' | `${ServerField}_differs` | 'operating_system_removed' | 'software_missing' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
 export type Difference = {
   kind: DifferenceKind;
   source: string;
@@ -224,9 +225,9 @@ export class InventoryApplyService {
     if (hosts.length === 0) return new Map();
     const linked = hosts.filter((host) => !fresh(host));
     const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, linked)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
-    for (const { host, state, shown, installed_version, current } of await this.systems(mg, tenantId, hosts)) {
+    for (const { host, state, label, installed_version, current } of await this.systems(mg, tenantId, hosts)) {
       if (state !== 'write' || fresh(host)) continue;
-      found.set(host.id, { ...found.get(host.id), operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(shown, installed_version) } });
+      found.set(host.id, { ...found.get(host.id), operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(label, installed_version) } });
     }
     return found;
   }
@@ -418,16 +419,14 @@ export class InventoryApplyService {
 
   /** The operating system each machine says, against the one its record has. */
   private async systems(mg: EntityManager, tenantId: string, hosts: readonly HostRow[], decided = false): Promise<System[]> {
-    const read = hosts.filter((host) => !host.is_cluster).flatMap((host) => {
-      const system = operatingSystemOf(host.observed.os);
-      return system ? [{ host, ...system }] : [];
-    });
-    const shown = new Map<string, string>();
-    const unknown = new Set<string>();
-    for (const label of new Set(read.map((item) => item.label))) {
-      const found = await this.operatingSystems.preview(mg, tenantId, label);
-      shown.set(label, found?.label ?? label);
-      if (found?.technology !== 'tenant') unknown.add(label);
+    const known = new Map<string, SystemRead | null>();
+    const read: Array<SystemRead & { host: HostRow }> = [];
+    for (const host of hosts) {
+      if (host.is_cluster) continue;
+      const key = JSON.stringify([host.observed.os.name, host.observed.os.version, host.observed.os.build]);
+      if (!known.has(key)) known.set(key, await readSystem(this.operatingSystems, mg, tenantId, host.observed.os));
+      const system = known.get(key);
+      if (system) read.push({ host, ...system });
     }
     // The operating system of the record, or one a person linked without saying that it is.
     const marks: Array<{ asset_id: string; name: string; version: string | null; installed_version: string | null; source: string; source_ref: string | null }> = await mg.query(
@@ -439,22 +438,26 @@ export class InventoryApplyService {
         ORDER BY at.asset_id, at.is_operating_system DESC, at.created_at, at.id`,
       [tenantId, read.flatMap(({ host }) => (host.asset_id ? [host.asset_id] : []))],
     );
-    const byAsset = new Map(marks.map(({ name, version, ...row }) => [row.asset_id, { ...row, label: operatingSystemLabel(name, version) }]));
+    const byAsset = new Map(marks.map(({ name, version, ...row }) => [row.asset_id, { ...row, label: operatingSystemLabel(name, version), technology: name }]));
     const once: Array<{ id: string }> = await mg.query(`SELECT DISTINCT system_asset_id AS id FROM asset_external_links WHERE tenant_id = $1 AND system_asset_id IS NOT NULL`, [tenantId]);
     const written = new Set(once.map(({ id }) => id));
     const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
     const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
-    return read.map(({ host, label, installed_version }) => {
+    return read.map(({ host, ...system }) => {
       const key = hostKey(host);
       const current = byAsset.get(key) ?? null;
-      const same = current?.label.toLowerCase() === shown.get(label)!.toLowerCase();
+      const same = !!current && sameSystem(this.operatingSystems, system, current);
+      // The record keeps the name it has for the same system, and a number the source does not give.
+      const label = same ? current.label : system.label;
+      const given = same && !system.versioned && label !== system.label ? null : system.installed_version;
+      const installed_version = given ?? (same ? current.installed_version : null);
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
       const said = !current ? (written.has(key) ? 'removed' : 'write')
         : !speaks(host, current) ? (same ? 'unchanged' : 'differs')
           : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
-      const state = said === 'write' && decided && unknown.has(label) ? 'waits' : said;
-      if (state === 'write') byAsset.set(key, { asset_id: key, label: shown.get(label)!, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
-      return { host, label, shown: shown.get(label)!, installed_version, current, state };
+      const state = said === 'write' && decided && !system.known ? 'waits' : said;
+      if (state === 'write') byAsset.set(key, { asset_id: key, label, technology: system.technology, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
+      return { host, label, installed_version, current, state };
     });
   }
 
@@ -824,17 +827,26 @@ export class InventoryApplyService {
       const named = state.names.get(targetKey(target));
       const technology = target.kind === 'technology' && named ? { id: target.id, reference: named.reference, name: named.name } : null;
       const read = (id: string) => ({ version: installations.find((row) => row.id === id)?.version || null });
+      // A number the link does not have is said once, however many of the software read it.
+      const numbers = new Set<string>();
       for (const item of plan.held) {
-        if (!item.differs) continue;
         const link = links.find(({ id }) => id === item.link_id)!;
-        found.push({ ...base(host), kind: 'version_differs', technology, recorded: { version: link.label, installed_version: link.installed_version, source: link.source }, read: read(item.installation_id) });
+        const recorded = () => ({ version: link.label, installed_version: link.installed_version, source: link.source });
+        if (item.differs) found.push({ ...base(host), kind: 'version_differs', technology, recorded: recorded(), read: read(item.installation_id) });
+        else if (item.number && !numbers.has(`${link.id}|${item.number}`)) {
+          numbers.add(`${link.id}|${item.number}`);
+          found.push({ ...base(host), kind: 'number_missing', technology, recorded: recorded(), read: { version: item.number } });
+        }
       }
       for (const id of plan.removed) found.push({ ...base(host), kind: 'link_removed', technology, read: read(id) });
     }
-    for (const { host, shown, installed_version, current, state: status } of state.systems) {
-      if (status === 'removed') found.push({ ...base(host), kind: 'operating_system_removed', read: { version: shown } });
+    for (const { host, label, installed_version, current, state: status } of state.systems) {
+      if (status === 'removed') found.push({ ...base(host), kind: 'operating_system_removed', read: { version: label } });
+      if (status === 'unchanged' && current && installed_version && !current.installed_version && current.source !== INVENTORY_LINK_SOURCE) {
+        found.push({ ...base(host), kind: 'number_missing', recorded: { version: current.label, installed_version: null, source: current.source }, read: { version: installed_version } });
+      }
       if (status !== 'differs') continue;
-      found.push({ ...base(host), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(shown, installed_version) } });
+      found.push({ ...base(host), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(label, installed_version) } });
     }
     for (const { host, differs } of state.fields) {
       for (const { field, recorded, read } of differs) found.push({ ...base(host), kind: `${field}_differs`, recorded: { version: recorded, installed_version: null, source: '' }, read: { version: read } });
@@ -848,7 +860,7 @@ export class InventoryApplyService {
 
   /** The operating systems Netbox says otherwise, and leaves to GLPI: both values. */
   private async heldFromNetbox(mg: EntityManager, tenantId: string): Promise<Difference[]> {
-    return (await systemsHeldByGlpi(mg, tenantId)).map((row) => ({
+    return (await systemsHeldByGlpi(mg, tenantId, this.operatingSystems)).map((row) => ({
       kind: 'operating_system_netbox', source: 'netbox', server: { id: null, name: row.external_name ?? row.asset_name, asset: { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } },
       technology: null, application_id: null, recorded: { version: row.recorded, installed_version: null, source: INVENTORY_LINK_SOURCE }, read: { version: row.netbox }, since: null,
     }));

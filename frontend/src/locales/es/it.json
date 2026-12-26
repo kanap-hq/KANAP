@@ -1097,6 +1097,7 @@
       },
       "versions": {
         "unknown": "Versión no indicada",
+        "unreadable": "{{versions}}: no es un número de versión, se ignora",
         "more_one": "{{count, count}} versión más",
         "more_other": "{{count, count}} versiones más"
       },
@@ -1248,12 +1249,20 @@
         "serversAdded_one": "servidor nuevo",
         "serversAdded_other": "servidores nuevos",
         "serversMissing_one": "servidor que ya no se lee",
-        "serversMissing_other": "servidores que ya no se leen"
+        "serversMissing_other": "servidores que ya no se leen",
+        "noChange": "sin cambios"
       },
       "file": {
         "title": "Cargar un archivo de inventario",
         "complete": "El archivo incluye todos los servidores",
-        "completeHint": "Los servidores que no estén en él se muestran entonces como ausentes"
+        "completeHint": "Los servidores que no estén en él se muestran entonces como ausentes",
+        "tooLarge": "Este archivo supera los {{max}} MB. Divídalo en varios archivos y deje «El archivo incluye todos los servidores» sin marcar.",
+        "checked_one": "Verificación OK: {{count, count}} fila. Ahora puede cargar.",
+        "checked_other": "Verificación OK: {{count, count}} filas. Ahora puede cargar.",
+        "loaded_one": "{{count, count}} fila cargada.",
+        "loaded_other": "{{count, count}} filas cargadas.",
+        "known_one": "{{count, count}} instalación ya conocida.",
+        "known_other": "{{count, count}} instalaciones ya conocidas."
       },
       "differences": {
         "kindLabel": "Diferencia",
@@ -1267,6 +1276,7 @@
         "empty": "Ninguna diferencia de este tipo.",
         "kinds": {
           "version_differs": "Otra versión",
+          "number_missing": "Falta la versión exacta en Kadratis",
           "operating_system_differs": "Otro sistema operativo",
           "software_missing": "Ya no se lee",
           "link_removed": "Vínculo eliminado por una persona",
@@ -2008,7 +2018,6 @@
           "ambiguous": "Por decidir ({{n}})",
           "missing": "Ausentes de Netbox ({{n}})",
           "warnings": "Avisos",
-          "decided": "Resueltos por usted ({{n}})",
           "subLocations": "Sub-ubicaciones ({{n}})"
         },
         "subLocations": {
@@ -2220,6 +2229,7 @@
         "errors": "No se han podido guardar ({{n}})",
         "retriedNext": "Nuevo intento la próxima vez que aplique.",
         "gone": "Ya no están en Netbox ({{n}})",
+        "leftNext": "Se dejan fuera en el próximo Aplicar ({{n}})",
         "goneNext": "Aplicar toma nota de ello. Después usted retira el activo o lo descarta.",
         "retried_one": "Incluido {{count}} objeto que no se pudo guardar la última vez.",
         "retried_other": "Incluidos {{count}} objetos que no se pudieron guardar la última vez.",

@@ -602,14 +602,18 @@ describe('Inventory import', () => {
     }, {
       kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
     }, {
+      kind: 'number_missing', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13' }, since: null,
+    }, {
       kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
     }];
     show();
-    fireEvent.click(await tab(/Differences \(3\)/));
+    fireEvent.click(await tab(/Differences \(4\)/));
     const row = within((await screen.findByRole('link', { name: 'PHP' })).closest('tr')!);
     expect(row.getByText('Another version')).toBeInTheDocument();
     expect(row.getByText('8.3.1')).toBeInTheDocument();
     expect(row.getByText('8.3.6')).toBeInTheDocument();
+    const number = within(screen.getByRole('link', { name: 'MariaDB' }).closest('tr')!);
+    expect([number.getByText('Exact version missing in Kadratis'), number.getByText('10.11'), number.getByText('10.11.13')]).toHaveLength(3);
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
@@ -726,9 +730,67 @@ describe('Inventory import', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
     await waitFor(() => expect(web.post).toHaveBeenCalledWith('/inventory/file/import', expect.any(FormData), { params: expect.objectContaining({ dryRun: true, complete: true }) }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
+    expect(dialog.getByText('Preflight OK: 4 rows. You can now load.')).toBeInTheDocument();
     // Another choice asks for another check.
     fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
     expect(dialog.getByRole('button', { name: 'Load' })).toBeDisabled();
+  });
+
+  it('names the columns it leaves out, and says the rows loaded', async () => {
+    show();
+    await rowOf('Grafana');
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    web.post.mockImplementation((_url: string, _form: FormData, { params }: any) => Promise.resolve({ data: { ok: true, dryRun: params.dryRun, total: 1300, inserted: 1200, updated: 0, unchanged: 100, errors: [], warnings: [], ignoredColumns: ['Commentaire'] } }));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    expect(await dialog.findByText('Ignored columns: Commentaire.')).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Load' }));
+    expect(await dialog.findByText('1,300 rows loaded. 100 installations already known.')).toBeInTheDocument();
+    expect(dialog.queryByText(/created/)).not.toBeInTheDocument();
+  });
+
+  it('refuses a file over 20 MB before sending it, and says the same when a server on the way does', async () => {
+    show();
+    await rowOf('Grafana');
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    const pick = (size: number) => {
+      const file = new File(['x'], 'inventory.csv');
+      Object.defineProperty(file, 'size', { value: size });
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    };
+    const said = 'This file is larger than 20 MB. Split it into several files, and leave "The file lists every server" unchecked.';
+    web.post.mockClear();
+    pick(20 * 1024 * 1024 + 1);
+    expect(dialog.getByText(said)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Preflight check' })).toBeDisabled();
+    expect(web.post).not.toHaveBeenCalled();
+    pick(20 * 1024 * 1024);
+    expect(dialog.queryByText(said)).not.toBeInTheDocument();
+    web.post.mockRejectedValue({ response: { status: 413, data: '<html><body>413 Request Entity Too Large</body></html>' }, message: 'Request failed with status code 413' });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    expect(await dialog.findByText(said)).toBeInTheDocument();
+  });
+
+  it('says in the reports what each one changed, the links updated too', async () => {
+    const none = { servers_created: 0, servers_linked: 0, technologies: 0, versions: 0, links_created: 0, links_updated: 0, operating_systems: 0, applications: 0, waiting: 0, differences: 0, refused: 0 };
+    const read = { servers: 29, software: 40, installations: 300, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 };
+    const head = { at: '2026-12-26T10:42:00Z', by: null, source: 'file', filename: 'v2.csv' };
+    server.reports = [
+      { ...head, id: 'r1', kind: 'apply', counts: { ...none, links_updated: 3 } }, { ...head, id: 'r2', kind: 'apply', counts: none },
+      { ...head, id: 'r3', kind: 'read', counts: { ...read, updated: 2 } }, { ...head, id: 'r4', kind: 'read', counts: read },
+    ];
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    for (const text of ['3 links updated', 'no change', '29 servers, 2 changed versions', '29 servers, no change']) expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('says a version that is no version, before Apply', async () => {
+    server = new FakeInventory([aSoftware('s9', 'Redis', { state: 'ready', target: { kind: 'catalog', key: 'redis', name: 'Redis', editor: null }, versions: [{ version: 'latest', servers: 2, unreadable: true }] })], []);
+    show();
+    fireEvent.click(await tab(/Ready/));
+    expect(within(await rowOf('Redis')).getByText('latest: not a version number, ignored')).toBeInTheDocument();
   });
 
   it('says a failed reading and tries again', async () => {

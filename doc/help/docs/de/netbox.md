@@ -112,10 +112,9 @@ Die Objekte sind auf vier Listen verteilt.
 
 - **Anzulegen**: Objekte ohne Gegenstück in Ihrem Arbeitsbereich.
 - **Zu aktualisieren**: Objekte, die einem vorhandenen Asset zugeordnet sind und davon abweichen. Jedes listet die Felder auf, die sich ändern, als `vorher → nachher`.
-- **Von Ihnen geklärt**: Objekte, die Sie weglassen möchten. **Anwenden** hält diese Wahl fest.
 - **Nicht mehr in Netbox**: Assets, deren Objekt gerade verschwunden ist. **Anwenden** vermerkt es, danach entscheiden Sie, was mit dem Asset geschieht.
 
-**Aussortiert** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert. Klicken Sie auf einen Grund, um die ersten Namen zu sehen. **Verknüpft** listet die Objekte auf, die bereits mit einem Asset verbunden sind.
+**Aussortiert** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert. Klicken Sie auf einen Grund, um die ersten Namen zu sehen. Was Sie gerade aussortiert haben, steht unter **Von Ihnen ignoriert**, in **Beim nächsten Anwenden ausgelassen**, und **Anwenden** hält diese Wahl fest. **Verknüpft** listet die Objekte auf, die bereits mit einem Asset verbunden sind.
 
 ### Die Listen vor dem Anwenden korrigieren
 
@@ -123,12 +122,12 @@ Kadratis erkennt ein Asset an seiner Seriennummer, seinem Hostnamen oder seinem 
 
 - **Annehmen**: übernimmt das vorgeschlagene Asset, wenn es nur eines gibt.
 - **Etwas anderes wählen**: Suchen Sie das richtige Asset oder wählen Sie **Neues Asset**. Ein verknüpftes Objekt wandert zu **Zu aktualisieren** und zeigt, was Netbox an diesem Asset ändert.
-- **Aussortieren**: Das Objekt bleibt bei dieser und den nächsten Synchronisierungen außen vor. Kein Asset wird verändert. Nach dem **Anwenden** steht es unter **Aussortiert**, Grund **Von Ihnen ignoriert**.
+- **Aussortieren**: Das Objekt bleibt bei dieser und den nächsten Synchronisierungen außen vor. Kein Asset wird verändert. Es verlässt **Bereit** sofort und steht dann unter **Aussortiert**, Grund **Von Ihnen ignoriert**.
 - **Aufheben**: nimmt Ihre Entscheidung zurück.
 
 Wählen Sie mehrere Zeilen aus, um sie zusammen anzunehmen oder auszusortieren. Die Tasten und **Rückgängig** sind dieselben wie bei der Software: siehe [Entscheiden](inventory-import.md#entscheiden). Ein Objekt, das ein früherer Lauf bereits verknüpft hat, hat keine Schaltfläche: Es ist geklärt, und die Zeile zeigt nur, was sich ändert.
 
-Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Wenn Sie den Tab schließen, gehen sie verloren. Einmal angewendet, bleiben sie bestehen: Die automatische Synchronisierung folgt den Verknüpfungen, die Sie gesetzt haben.
+Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Der Browser warnt Sie, bevor Sie den Tab schließen oder neu laden, denn dabei gehen sie verloren. Einmal angewendet, bleiben sie bestehen: Die automatische Synchronisierung folgt den Verknüpfungen, die Sie gesetzt haben.
 
 ### Anwenden
 

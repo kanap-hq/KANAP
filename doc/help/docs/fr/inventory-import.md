@@ -29,7 +29,7 @@ Quand GLPI ou Netbox est connecté, un choix en haut de la page permet de passer
 3. Déposez votre fichier dans la fenêtre. **Vérification préalable** le lit et dit ce qu'elle trouve, sans rien charger.
 4. Chargez-le. Les listes de la page se remplissent.
 
-Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte une erreur, rien n'est chargé et la fenêtre indique la ligne.
+Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte une erreur, rien n'est chargé et la fenêtre indique la ligne. Découpez un fichier plus gros en plusieurs, et laissez **Le fichier donne tous les serveurs** décoché pour chacun.
 
 ### Colonnes
 
@@ -43,11 +43,19 @@ Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte un
 | **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
 | **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
 | **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. |
-| **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. |
+| **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. Un texte comme `latest` ou `installed` n'est pas un numéro de version : voir [Versions sans numéro](#versions-sans-numero). |
 | **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. |
 | **Composant** | `système`, `intégrée` ou `mise à jour` pour une partie du système d'exploitation. Laissez la cellule vide pour un programme. |
 
-Les titres sont acceptés en anglais, en français, en allemand et en espagnol. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
+Les titres sont acceptés en anglais, en français, en allemand et en espagnol, avec ou sans majuscules, accents et espaces. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
+
+Vous pouvez charger l'export d'un autre outil tel quel. Seule sa colonne des noms de serveurs doit s'intituler **Serveur**. Les colonnes que Kadratis ne connaît pas sont laissées de côté, et la vérification les nomme. Quand deux colonnes ont le même titre, la première est lue.
+
+### Versions sans numéro
+
+Un outil écrit parfois `latest`, `installed` ou `unknown` à la place d'un numéro. Kadratis ne crée pas de version pour cela, et la ligne le dit avant **Appliquer**. La version et le numéro exact déjà présents sur la fiche restent. Un serveur qui n'avait pas ce logiciel le reçoit avec une version inconnue.
+
+Quand une version de votre technologie porte un nom sans chiffre, comme `XP`, elle est reconnue par ce nom.
 
 ### Le fichier donne tous les serveurs
 
@@ -86,6 +94,7 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 | Différence | Ce que cela signifie |
 |------------|---------------|
 | **Autre version** | Un lien saisi par une personne, ou écrit par une autre source, indique une autre version. |
+| **Version exacte absente de Kadratis** | Un lien saisi par une personne, ou écrit par une autre source, a la bonne version sans son numéro exact. La ligne donne le numéro lu : saisissez-le sur le serveur pour comparer précisément les vulnérabilités. |
 | **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation. |
 | **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel sur le serveur. La date dit depuis quand. |
 | **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
@@ -147,7 +156,7 @@ Une fiche peut refuser un changement, par exemple parce que son site a été sup
 
 ### Bilans
 
-**Bilans** garde l'historique des fichiers chargés, des lectures de GLPI et des changements appliqués, avec la date et la personne.
+**Bilans** garde l'historique des fichiers chargés, des lectures de GLPI et des changements appliqués, avec la date et la personne. Chaque ligne dit ce qui a changé, par exemple les liens créés ou mis à jour, ou que rien n'a changé.
 
 ## L'import suivant
 

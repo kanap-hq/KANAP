@@ -55,7 +55,7 @@ export type InventorySoftware = {
   /** The applications left out of `candidates`: the person cannot read them. */
   candidates_withheld: number;
   servers: number;
-  versions: Array<{ version: string | null; servers: number }>;
+  versions: Array<{ version: string | null; servers: number; /** A text that is no version (`latest`): Apply ignores it. */ unreadable?: true }>;
   versions_total: number;
   platforms: string[];
   /** Its installations not written yet, and those that are. */
@@ -208,7 +208,7 @@ export type InventoryReport = ReportHead & (
 );
 
 export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
+  'version_differs', 'number_missing', 'operating_system_differs', 'software_missing', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
   'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
 ] as const;
 export type InventoryDifference = {

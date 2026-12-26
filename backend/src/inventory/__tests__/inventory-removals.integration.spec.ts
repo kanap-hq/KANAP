@@ -64,7 +64,7 @@ async function testLinkRemoved(world: World) {
   assert.deepEqual(await links(world, srv), ['Apache HTTP Server', 'Database engine']);
 }
 
-/** The person writes the link back: it speaks for the inventory, and nothing is left to say. */
+/** The person writes the link back: it speaks for the inventory. */
 async function testWrittenBack(world: World) {
   const srv = await asset(world, 'concarneau');
   await read(world, [host('concarneau', [MARIADB])]);
@@ -75,7 +75,7 @@ async function testWrittenBack(world: World) {
     `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, source)
      SELECT $1, $2, t.id, v.id, 'manual' FROM technologies t JOIN technology_versions v ON v.technology_id = t.id AND v.label = '10.11' WHERE t.tenant_id = $1 AND t.name = 'MariaDB'`, [world.tenantId, srv],
   );
-  assert.deepEqual(await difference(world), []);
+  assert.deepEqual(await difference(world), [['number_missing', 'concarneau', 'MariaDB']], 'only the number the person did not give');
   await apply(world);
   // And deletes it: the inventory had found it there, it does not put its own instead.
   await removeLink(world, srv, 'MariaDB');

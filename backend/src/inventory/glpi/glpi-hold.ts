@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { operatingSystemLabelSql } from '../../technologies/operating-system-codes';
+import type { OperatingSystemService } from '../../technologies/operating-system.service';
 import { INVENTORY_LINK_SOURCE } from '../inventory.types';
 
 /**
@@ -32,8 +33,8 @@ export const netboxReadSql = (tenant: string): string => `EXISTS (
 export type SystemHeldByGlpi = { asset_id: string; asset_name: string; asset_reference: string | null; external_name: string | null; netbox: string; recorded: string };
 
 /** The servers whose operating system Netbox says otherwise and leaves to GLPI, as its last run found them. */
-export async function systemsHeldByGlpi(mg: Pick<EntityManager, 'query'>, tenantId: string, assetId?: string): Promise<SystemHeldByGlpi[]> {
-  return mg.query(
+export async function systemsHeldByGlpi(mg: Pick<EntityManager, 'query'>, tenantId: string, systems: Pick<OperatingSystemService, 'sameBranch'>, assetId?: string): Promise<SystemHeldByGlpi[]> {
+  const rows: SystemHeldByGlpi[] = await mg.query(
     `SELECT * FROM (
        SELECT a.id AS asset_id, a.name AS asset_name, a.asset_reference, l.external_name, l.message_params->>'netbox_os' AS netbox, ${operatingSystemLabelSql('a')} AS recorded
          FROM asset_external_links l JOIN assets a ON a.tenant_id = l.tenant_id AND a.id = l.asset_id
@@ -42,6 +43,7 @@ export async function systemsHeldByGlpi(mg: Pick<EntityManager, 'query'>, tenant
       WHERE lower(netbox) <> lower(recorded) ORDER BY lower(asset_name), asset_id`,
     [tenantId, assetId ?? null],
   );
+  return rows.filter(({ netbox, recorded }) => !systems.sameBranch(netbox, recorded));
 }
 
 /** A person applied what GLPI says from its new address: the scheduled run may again (`apply_first`). */

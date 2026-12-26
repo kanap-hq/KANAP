@@ -29,7 +29,7 @@ When GLPI or Netbox is connected, a choice at the top of the page switches betwe
 3. Drop your file in the window. **Preflight check** reads it and says what it finds, without loading anything.
 4. Load it. The lists of the page fill up.
 
-A file holds up to 20 MB and 200,000 rows. When one row has an error, nothing is loaded and the window names the row.
+A file holds up to 20 MB and 200,000 rows. When one row has an error, nothing is loaded and the window names the row. Split a larger file into several, and leave **The file lists every server** unchecked for each of them.
 
 ### Columns
 
@@ -43,11 +43,19 @@ Write one row per software and server. Only the **Server** column is required. A
 | **Serial number** | The surest way to find the server among your assets. |
 | **Machine type** | For example `server` or `laptop`. It sets workstations apart. |
 | **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. |
-| **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. |
+| **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. A text such as `latest` or `installed` is not a version number: see [Versions without a number](#versions-without-a-number). |
 | **Package format** | For a Linux package: `deb`, `rpm` or `apk`. |
 | **Component** | `system`, `built_in` or `update` for a part of the operating system. Leave it empty for a program. |
 
-The titles are accepted in English, French, German and Spanish. What describes the server can stand on any of its rows.
+The titles are accepted in English, French, German and Spanish, with or without capitals, accents and spaces. What describes the server can stand on any of its rows.
+
+You can load the export of another tool as it is. Only its column of server names has to be titled **Server**. The columns Kadratis does not know are left out, and the check names them. When two columns have the same title, the first one is read.
+
+### Versions without a number
+
+A tool sometimes writes `latest`, `installed` or `unknown` instead of a number. Kadratis creates no version for it, and the row says so before **Apply**. The version and the exact number already on the record stay. A server that did not have the software gets it with an unknown version.
+
+When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name.
 
 ### The file lists every server
 
@@ -86,6 +94,7 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 | Difference | What it means |
 |------------|---------------|
 | **Another version** | A link entered by a person, or by another source, names another version. |
+| **Exact version missing in Kadratis** | A link entered by a person, or by another source, has the right version without its exact number. The row gives the number read: enter it on the server to compare the vulnerabilities precisely. |
 | **Another operating system** | The record of the server names another operating system. |
 | **No longer read** | The inventory had written this link, and no longer sees the software on the server. The date says since when. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
@@ -147,7 +156,7 @@ A record can refuse a change, for example because its location was deleted or it
 
 ### Reports
 
-**Reports** keeps the history of the files loaded, the readings of GLPI and the changes applied, with the date and the person.
+**Reports** keeps the history of the files loaded, the readings of GLPI and the changes applied, with the date and the person. Each line says what changed, for example the links created or updated, or that nothing did.
 
 ## The next import
 
