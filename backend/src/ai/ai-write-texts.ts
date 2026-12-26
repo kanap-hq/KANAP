@@ -1239,30 +1239,30 @@ export function vulnerabilityStateRowText(row: VulnerabilityStateCardRow, langua
   return `${row.cve_id} ${on} ${row.technology} ${row.technology_name}${version}`;
 }
 
-/** Rows back to review that no longer match: the matching deletes them next time. */
+/** Rows back to review that no longer match: the lists and the counts leave them out. */
 function vulnerabilityNoLongerMatchingText(language: AiWriteLanguage, n: number): string {
   const one = n === 1;
   return {
     en: one
-      ? '1 no longer matches and will disappear at the next matching'
-      : `${n} no longer match and will disappear at the next matching`,
+      ? '1 no longer matches and will not come back to the list'
+      : `${n} no longer match and will not come back to the list`,
     fr: one
-      ? '1 ne correspond plus et disparaîtra au prochain rapprochement'
-      : `${n} ne correspondent plus et disparaîtront au prochain rapprochement`,
+      ? '1 ne correspond plus et ne reviendra pas dans la liste'
+      : `${n} ne correspondent plus et ne reviendront pas dans la liste`,
     de: one
-      ? '1 trifft nicht mehr zu und verschwindet beim nächsten Abgleich'
-      : `${n} treffen nicht mehr zu und verschwinden beim nächsten Abgleich`,
+      ? '1 trifft nicht mehr zu und kehrt nicht in die Liste zurück'
+      : `${n} treffen nicht mehr zu und kehren nicht in die Liste zurück`,
     es: one
-      ? '1 ya no coincide y desaparecerá en el próximo cotejo'
-      : `${n} ya no coinciden y desaparecerán en el próximo cotejo`,
+      ? '1 ya no coincide y no volverá a la lista'
+      : `${n} ya no coinciden y no volverán a la lista`,
   }[language];
 }
 
 /**
  * The card of a change of vulnerability state, as sober as the page's bulk dialog: the rows and
  * CVE, the states before and after, the note when one is given, up to five rows, and a line only
- * for what changes the decision (rows outside the alerts, rows that will disappear at the next
- * matching).
+ * for what changes the decision (rows outside the alerts, rows that no longer match and stay out of
+ * the list).
  */
 export function vulnerabilityStateCardText(card: VulnerabilityStateCard, language: AiWriteLanguage = 'en'): string {
   const colon = language === 'fr' ? ' : ' : ': ';
@@ -1333,7 +1333,7 @@ export type VulnerabilityStateUndoCard = {
   notes: boolean;
   /** The rows by the state and note they go back to. */
   groups: Array<{ state: string; note: string | null; rows: number }>;
-  /** Rows going back to review that no longer match (deleted at the next matching). */
+  /** Rows going back to review that no longer match (left out of the lists). */
   noLongerMatching?: number;
 };
 

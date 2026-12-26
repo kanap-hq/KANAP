@@ -1379,6 +1379,10 @@ export class AiQueryExecutor {
         alerts: row.alerts,
         estate: row.estate,
         matching: row.matching,
+        match_basis: row.match_basis,
+        verdict_source: scalar(row.verdict_source),
+        verdict_at: scalar(row.verdict_at),
+        fixed_version: scalar(row.fixed_version),
         published_at: scalar(row.published_at),
         detected_at: scalar(row.detected_at),
         servers_reached: row.servers_reached,
@@ -4599,7 +4603,7 @@ export class AiQueryExecutor {
     }
     const applications = await resolveAiApplicationsReach(context, this.policy);
     const { items } = await listAiVulnerabilities(context.manager, context.tenantId, { limit: 500 }, applications, { cveIds: [cveId], detail: true });
-    const row: AiVulnerabilityDetailRow | undefined = isId ? items.find((item) => item.id === value) : items[0];
+    const row: AiVulnerabilityDetailRow | undefined = isId ? items.find((item) => item.id === value) : items.find((item) => item.matching) ?? items[0];
     if (!row) throw entityNotFound('vulnerabilities', value);
     const { id: _id, created_at: _created, updated_at: _updated, ...fields } = row;
     return this.toDetailResult(this.mapVulnerability(row), {
@@ -4611,6 +4615,10 @@ export class AiQueryExecutor {
         state: item.state,
         alerts: item.alerts,
         matching: item.matching,
+        match_basis: item.match_basis,
+        verdict_source: item.verdict_source,
+        verdict_at: item.verdict_at,
+        fixed_version: item.fixed_version,
         servers_reached: item.servers_reached,
         applications_reached: item.applications_reached,
       })),

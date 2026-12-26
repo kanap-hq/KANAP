@@ -16,10 +16,11 @@ import { gridTextClause, gridTextModel } from '../technologies/technologies.serv
 import { TechnologyReachService } from '../technologies/technology-reach.service';
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
-import { probesOf, productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
+import { probesOf } from './cve-affected-rules';
+import { productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
-import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
-import { severityOf, VULNERABILITY_STATES, type MatchBasis, type VulnerabilityState } from './vulnerability-rules';
+import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql } from './vulnerability-reach-counts';
+import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 
 /** The sheet of the vulnerabilities workbook. */
@@ -191,6 +192,10 @@ type Row = {
   alerts: boolean;
   /** The feeds that produced the row, as stored (`cve_org`, `nvd`, or both). */
   match_sources: string[] | null;
+  /** The matching's last verdict: the source that decided, since when, and the fix it names. */
+  verdict_source: MatchSource | null;
+  verdict_at: Date | null;
+  verdict_fixed_version: string | null;
 };
 
 /** A row of the list grid: the row, with its CVE. */
@@ -268,9 +273,6 @@ function estateChoice(value: unknown): boolean {
   throw new BadRequestException('estate must be 1 or 0.');
 }
 
-const MATCH_SOURCES = ['cve_org', 'nvd'] as const;
-type MatchSource = (typeof MATCH_SOURCES)[number];
-
 /** The feeds of a row, in a stable order (`cve_org`, then `nvd`). */
 function sortedSources(value: unknown): MatchSource[] {
   const raw = Array.isArray(value) ? value : [];
@@ -300,6 +302,9 @@ const SOURCE_SQL: Record<'nvd' | 'cve_org' | 'both', string> = {
   cve_org: `'cve_org' = ANY (tv.match_sources)`,
   both: `tv.match_sources @> ARRAY['cve_org', 'nvd']::text[]`,
 };
+
+/** The value of the `match` filter for the rows that no longer match (`matching` false). */
+const RULED_OUT = 'ruled_out';
 
 /** The minimum EPSS probability, or nothing. A value that is not a number from 0 to 1 is a 400. */
 function epssMinimum(value: unknown): number | null {
@@ -334,6 +339,14 @@ function presentCve(c: Omit<Cve, 'cvss_vector' | 'reference_urls'>) {
   };
 }
 
+/** The matching's last verdict, as every answer gives it. */
+function presentVerdict(r: Row) {
+  return { verdict_source: r.verdict_source, verdict_at: r.verdict_at, verdict_fixed_version: r.verdict_fixed_version };
+}
+
+/** A row to review that no longer matches: kept as a trace, it concerns nothing any more. */
+const isRuledOut = (r: Row) => r.state === 'to_review' && !r.matching;
+
 function presentRow(r: Row) {
   return {
     id: r.id,
@@ -350,6 +363,7 @@ function presentRow(r: Row) {
     detected_at: r.detected_at,
     alerts: r.alerts,
     match_sources: sortedSources(r.match_sources),
+    ...presentVerdict(r),
   };
 }
 
@@ -367,8 +381,10 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Record<
       versions: [],
     };
     const prepared = matchesByTechnology.get(r.technology_id) ?? { cve_org: [], nvd: [] };
-    // A version the feed did not match carries none of that feed's criteria.
-    const matches = sortedSources(r.match_sources).flatMap((source) => prepared[source]);
+    // A version the feed did not match carries none of that feed's criteria, unless the sources
+    // disagree on it or one of them ruled it out: both readings then show.
+    const bothReadings = !r.matching || r.match_basis === 'sources_disagree';
+    const matches = (bothReadings ? MATCH_SOURCES : sortedSources(r.match_sources)).flatMap((source) => prepared[source]);
     entry.versions.push({ ...presentRow(r), matches });
     byTech.set(r.technology_id, entry);
   }
@@ -771,7 +787,20 @@ export class VulnerabilitiesService {
     where.push(...await this.gridClauses(mg, tenantId, filters.filters, push, applications));
     const alerts = this.alertsClause(filters);
     if (alerts) where.push(alerts);
+    // A row ruled out since an e-mail announced it shows under the Match filter only.
+    if (!this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
     return where.length ? `AND ${where.join(' AND ')}` : '';
+  }
+
+  /** Whether the grid's `match` filter ticks the rows that no longer match. */
+  private asksRuledOut(raw: unknown): boolean {
+    try {
+      const model = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const values = (model as Record<string, any> | null)?.match?.values;
+      return Array.isArray(values) && values.includes(RULED_OUT);
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -795,7 +824,9 @@ export class VulnerabilitiesService {
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
    * together match every row) and on `source` (`nvd`, `cve_org`, `both`; an unknown value
-   * matches nothing, several match the rows any of them would keep); set filters on `asset` and
+   * matches nothing, several match the rows any of them would keep) and on `match` (the bases of
+   * `MATCH_BASES` for the rows that match, `ruled_out` for those that no longer do, which only this
+   * value brings back while to review); set filters on `asset` and
    * `application` (id, `AST-n` or `APP-n`: the rows in their direct links, as
    * `vulnerability-reach-counts.ts` counts them; an unknown asset, or an application unknown or
    * outside what the user reads, matches nothing; several values keep the rows of any of them, and
@@ -877,6 +908,12 @@ export class VulnerabilitiesService {
         .map((value) => SOURCE_SQL[value]);
       out.push(parts.length ? `(${parts.join(' OR ')})` : 'false');
     }
+    const bases = setValues('match');
+    if (bases) {
+      const parts = [`(tv.matching AND tv.match_basis = ANY(${push(bases)}::text[]))`];
+      if (bases.includes(RULED_OUT)) parts.push('NOT tv.matching');
+      out.push(`(${parts.join(' OR ')})`);
+    }
     const published = gridDateClause('c.published_at', model.published_at, push);
     if (published) out.push(`(${published})`);
     return out;
@@ -926,7 +963,7 @@ export class VulnerabilitiesService {
     tv.detected_at, tv.state_changed_at,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
     t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
-    ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources`;
+    ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
 
@@ -1136,6 +1173,7 @@ export class VulnerabilitiesService {
       detected_at: r.detected_at,
       alerts: r.alerts,
       match_sources: sortedSources(r.match_sources),
+      ...presentVerdict(r),
       // The servers and applications of this version, by direct links.
       ...this.counts([r], reach),
     }));
@@ -1221,6 +1259,7 @@ export class VulnerabilitiesService {
    * reached by direct links (`vulnerability-reach-counts.ts`), of every row; `alerting` counts those
    * of the rows that alert, as the page does. `servers_list` and `applications_list` also hold what
    * is reached through another asset (`via_asset_name`), with `direct` false: listed, not counted.
+   * A row to review that a source ruled out is in `technologies` only: it reaches nothing.
    */
   async detail(cveIdRaw: string, opts: VulnOpts, applications: ApplicationsAccess) {
     const { manager: mg, tenantId } = opts;
@@ -1228,12 +1267,13 @@ export class VulnerabilitiesService {
     const rows = await this.rowsOf(mg, tenantId, `AND tv.cve_id = $2`, [tenantId, cveId]);
     const cve = (await this.cves(mg, [cveId])).get(cveId);
     if (!cve || rows.length === 0) throw new NotFoundException('Vulnerability not found');
-    const direct = await this.reachOf(mg, tenantId, rows, applications);
-    const reach = await this.graphReach(mg, tenantId, rows, applications);
-    const versionOf = new Map(rows.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
+    const concerned = rows.filter((r) => !isRuledOut(r));
+    const direct = await this.reachOf(mg, tenantId, concerned, applications);
+    const reach = await this.graphReach(mg, tenantId, concerned, applications);
+    const versionOf = new Map(concerned.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
 
-    const reachedAssets = rows.flatMap((r) => reach.servers.get(rowKey(r.technology_id, r.technology_version_id)) ?? []);
-    const reachedApps = reach.apps ? rows.flatMap((r) => reach.apps!.get(rowKey(r.technology_id, r.technology_version_id)) ?? []) : [];
+    const reachedAssets = concerned.flatMap((r) => reach.servers.get(rowKey(r.technology_id, r.technology_version_id)) ?? []);
+    const reachedApps = reach.apps ? concerned.flatMap((r) => reach.apps!.get(rowKey(r.technology_id, r.technology_version_id)) ?? []) : [];
     // The names of the servers, of the carriers they are reached through, and of the applications' servers, in one query.
     const assetIds = Array.from(new Set([...reachedAssets, ...reachedApps].flatMap((a) => [a.asset_id, a.via_asset_id]).filter((id): id is string => !!id)));
     const assetRows: Array<{ id: string; name: string; asset_reference: string | null; environment: string | null }> = assetIds.length
@@ -1307,8 +1347,8 @@ export class VulnerabilitiesService {
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
       technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds)),
-      ...this.counts(rows, direct),
-      alerting: this.counts(rows.filter((r) => r.alerts), direct),
+      ...this.counts(concerned, direct),
+      alerting: this.counts(concerned.filter((r) => r.alerts), direct),
       servers_list: servers,
       applications_list: apps,
     };
@@ -1343,6 +1383,7 @@ export class VulnerabilitiesService {
    * the version, as every count (`vulnerability-reach-counts.ts`); an asset the graph carries the
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
    * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
+   * A row to review that a source ruled out is in none of them.
    * `versions_excluded` and `versions_included` count every version.
    */
   async summary(idOrRef: string, opts: VulnOpts) {
@@ -1386,17 +1427,17 @@ export class VulnerabilitiesService {
        ),
        agg AS (
          SELECT tv.technology_version_id,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
-                count(DISTINCT tv.cve_id) FILTER (WHERE tv.state = 'to_review' AND ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
                 count(DISTINCT tv.cve_id)::int AS total
            FROM technology_vulnerabilities tv
            LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
            LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
-          WHERE tv.tenant_id = $1 AND tv.technology_id = $3
+          WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
           GROUP BY tv.technology_version_id
        ),
        versions AS (
@@ -1446,8 +1487,8 @@ export class VulnerabilitiesService {
        ),
        totals AS (
          SELECT count(DISTINCT cve_id)::int AS cves
-           FROM technology_vulnerabilities
-          WHERE tenant_id = $1 AND technology_id = $3
+           FROM technology_vulnerabilities tv
+          WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
        )
        SELECT l.technology_version_id, l.label, l.alerts, l.installed,
               (CASE WHEN l.installed THEN l.servers ELSE 0 END)::int AS servers,
@@ -1724,6 +1765,7 @@ export class VulnerabilitiesService {
     const headers = ['CVE', 'Severity', 'Score', 'Published', 'Technology reference', 'Technology', 'Publisher', 'Version', 'Match', 'Source', 'State', 'Note', 'Servers', 'Applications', 'Exploited', 'KEV added', 'Ransomware', 'EPSS', 'EPSS percentile', 'EUVD', 'Alerts'];
     const basisLabel: Record<MatchBasis, string> = {
       version_in_range: 'Version in range',
+      sources_disagree: 'To confirm: the sources disagree',
       version_not_comparable: 'Version not comparable',
       version_unknown: 'Version unknown',
     };
@@ -1737,7 +1779,7 @@ export class VulnerabilitiesService {
       item.technology.name,
       item.editor ?? '',
       item.version ?? 'Unknown',
-      basisLabel[item.match_basis],
+      item.matching ? basisLabel[item.match_basis] : item.verdict_source ? 'Ruled out' : 'No longer matches',
       sourceLabel(item.match_sources),
       stateLabel[item.state],
       item.note ?? '',

@@ -718,6 +718,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     severity: one(L.vulnerabilitySeverity),
     score_source: one(L.vulnerabilityFeed),
     sources: many(L.vulnerabilityFeed),
+    verdict_source: one(L.vulnerabilityFeed),
   },
   data_access: {
     // A data access row's `status` is its level.
