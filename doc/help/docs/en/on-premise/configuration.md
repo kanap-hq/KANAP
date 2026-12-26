@@ -514,7 +514,7 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 
 A web address is asked once a day. The files of a folder are read at the next run of the `vulnerability-feed` task after they change, and the data are as fresh as the last files copied. A missing file is named on the [External feeds](../external-feeds.md) page.
 
-Kadratis shows the date of the copied advisories (`Last-Modified` on a web server, the modification time in a folder) as the date of the reading, and warns when it is more than three days old. `wget -N` keeps the publisher's date: when a distribution publishes nothing for a few days, as AlmaLinux and Alpine can, the warning also shows on a copy that is up to date.
+Kadratis shows the date of the copied advisories (`Last-Modified` on a web server, the modification time in a folder) as the date of the reading, and warns when it is more than 14 days old. `wget -N` keeps the publisher's date, and some distributions, such as AlmaLinux and Alpine, can publish nothing for several days. A copy of the CVE.org list, which is published every day, warns after three days.
 
 ## Optional: technology catalog { #optional-technology-catalog }
 
