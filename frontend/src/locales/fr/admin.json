@@ -827,6 +827,7 @@
       "technology_version_id": "Version",
       "is_operating_system": "Système d'exploitation",
       "cve_id": "CVE",
+      "exploited": "Exploitation connue",
       "note": "Note",
       "vulnerability_state": "État",
       "asset_id": "Actif",
@@ -1277,6 +1278,9 @@
       "match_basis": "Base de correspondance",
       "matching": "Correspondance",
       "match_sources": "Sources de correspondance",
+      "verdict_at": "Correspondance décidée le",
+      "verdict_fixed_version": "Version corrigée",
+      "verdict_source": "Correspondance décidée par",
       "smtp_host": "Adresse du serveur SMTP",
       "smtp_port": "Port SMTP",
       "smtp_secure": "TLS implicite",
@@ -2389,6 +2393,7 @@
         "recovery_test": "Test de reprise"
       },
       "matchBasis": {
+        "sources_disagree": "À confirmer : les sources divergent",
         "version_in_range": "Version dans la plage concernée",
         "version_not_comparable": "Version non comparable",
         "version_unknown": "Version inconnue"

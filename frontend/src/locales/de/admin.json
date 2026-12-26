@@ -827,6 +827,7 @@
       "technology_version_id": "Version",
       "is_operating_system": "Betriebssystem",
       "cve_id": "CVE",
+      "exploited": "Bekanntermaßen ausgenutzt",
       "note": "Notiz",
       "vulnerability_state": "Status",
       "asset_id": "Asset",
@@ -1277,6 +1278,9 @@
       "match_basis": "Abgleichsgrundlage",
       "matching": "Abgleich",
       "match_sources": "Abgleichsquellen",
+      "verdict_at": "Abgleich entschieden am",
+      "verdict_fixed_version": "Behoben in Version",
+      "verdict_source": "Abgleich entschieden durch",
       "smtp_host": "SMTP-Serveradresse",
       "smtp_port": "SMTP-Port",
       "smtp_secure": "Implizites TLS",
@@ -2389,6 +2393,7 @@
         "recovery_test": "Wiederherstellungstest"
       },
       "matchBasis": {
+        "sources_disagree": "Zu bestätigen: Quellen widersprechen sich",
         "version_in_range": "Version im betroffenen Bereich",
         "version_not_comparable": "Version nicht vergleichbar",
         "version_unknown": "Version unbekannt"
