@@ -231,7 +231,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says in one line that the search is under way while a product is being collected', async () => {
     getMock.mockResolvedValue({
-      data: summary({ collecting: true, search: 'collecting', products: [{ product: 'a:apache:tomcat', status: 'pending' }], versions: [], cves: 0 }),
+      data: summary({ collecting: true, search: 'collecting', products: [{ product: 'a:apache:tomcat', status: 'pending' }], versions: [], to_review: 0, cves: 0 }),
     } as any);
     renderSection(true);
     expect(await screen.findByText('Searching for vulnerabilities…')).toBeTruthy();
@@ -241,7 +241,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says the search could not be completed when the product collection failed', async () => {
     getMock.mockResolvedValue({
-      data: summary({ collecting: false, search: 'failed', products: [{ product: 'a:apache:tomcat', status: 'failed' }], versions: [], cves: 0 }),
+      data: summary({ collecting: false, search: 'failed', products: [{ product: 'a:apache:tomcat', status: 'failed' }], versions: [], to_review: 0, cves: 0 }),
     } as any);
     renderSection(true);
     expect((await screen.findByTestId('technology-vulnerabilities-failed')).textContent).toBe('The search for vulnerabilities could not be completed.');
@@ -256,7 +256,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
         search: 'collecting',
         products: [{ product: 'a:apache:tomcat', status: 'pending' }, { product: 'a:apache:httpd', status: 'failed' }],
         versions: [],
-        cves: 0,
+        to_review: 0, cves: 0,
       }),
     } as any);
     renderSection(true);
@@ -265,7 +265,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   });
 
   it('says in one line that nothing concerns the technology', async () => {
-    getMock.mockResolvedValue({ data: summary({ versions: [], cves: 0 }) } as any);
+    getMock.mockResolvedValue({ data: summary({ versions: [], to_review: 0, cves: 0 }) } as any);
     renderSection(true);
     expect(await screen.findByText('No known vulnerability concerns this technology.')).toBeTruthy();
   });
@@ -281,7 +281,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   ])('says why and never "none known" when the search state is %s', async (search, sentence) => {
     const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
     getMock.mockResolvedValue({
-      data: summary({ search, cves: 0, versions: [version({ open: zero, total: 0, cves: 0 })] }),
+      data: summary({ search, to_review: 0, cves: 0, versions: [version({ open: zero, total: 0, cves: 0 })] }),
     } as any);
     renderSection(false);
     expect(await screen.findByText(sentence)).toBeTruthy();
@@ -294,14 +294,14 @@ describe('TechnologyVulnerabilitiesSection', () => {
   });
 
   it('gives a member the way to add the missing identifier', async () => {
-    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', cves: 0, versions: [] }) } as any);
+    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [] }) } as any);
     renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
     const link = await screen.findByRole('link', { name: 'Add one' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-vulnerability-identifiers');
   });
 
   it('gives a member the way to add the missing version', async () => {
-    getMock.mockResolvedValue({ data: summary({ search: 'no_version', cves: 0, versions: [] }) } as any);
+    getMock.mockResolvedValue({ data: summary({ search: 'no_version', to_review: 0, cves: 0, versions: [] }) } as any);
     renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
     const link = await screen.findByRole('link', { name: 'Add a version' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-versions');
@@ -312,6 +312,20 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(true);
     expect(await screen.findByRole('table', { name: 'Vulnerabilities' })).toBeTruthy();
     expect(screen.getByTestId('technology-vulnerabilities-failed')).toBeTruthy();
+  });
+
+  it('keeps the line of a version whose vulnerabilities are all reviewed while the search is not complete', async () => {
+    getMock.mockResolvedValue({
+      data: summary({
+        search: 'failed', to_review: 0, cves: 2,
+        versions: [version({ open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 0, cves: 2 })],
+      }),
+    } as any);
+    renderSection(false);
+    const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
+    expect(within(table).getByRole('link', { name: 'See' }).getAttribute('href')).toContain('version=10.1&alerts=all&state=all');
+    // No "0" next to the title: the search did not end.
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).not.toMatch(/^Vulnerabilities0/);
   });
 
   it('shows dots and no See for an installed version with no vulnerability', async () => {
@@ -358,7 +372,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('shows the published CVE of an unused technology under the sentence that nothing uses it', async () => {
     answers(
-      summary({ search: 'unused', cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
+      summary({ search: 'unused', to_review: 0, cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
       { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
     );
     renderSection(false);
@@ -370,7 +384,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('keeps only the unused versions with a CVE while the search is not complete', async () => {
     answers(
-      summary({ search: 'failed', cves: 0, versions: [unusedVersion('v-12', '12.0'), unusedVersion('v-11', '11.0')] }),
+      summary({ search: 'failed', to_review: 0, cves: 0, versions: [unusedVersion('v-12', '12.0'), unusedVersion('v-11', '11.0')] }),
       { versions: [
         { version_id: 'v-12', label: '12.0', open: zero, total: 0 },
         { version_id: 'v-11', label: '11.0', open: { ...zero, low: 1 }, total: 1 },
@@ -383,7 +397,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   });
 
   it('does not read published CVE without an identifier, or with every version in use', async () => {
-    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', cves: 0, versions: [unusedVersion('v-12', '12.0')] }) } as any);
+    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [unusedVersion('v-12', '12.0')] }) } as any);
     renderSection(false);
     expect(await screen.findByText('No vulnerability can be looked up: this technology has no identifier.')).toBeTruthy();
     expect(getMock).toHaveBeenCalledTimes(1);
@@ -406,7 +420,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says on the headers that the versions nothing uses count every published CVE', async () => {
     answers(
-      summary({ search: 'unused', cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
+      summary({ search: 'unused', to_review: 0, cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
       { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
     );
     renderSection(false);
