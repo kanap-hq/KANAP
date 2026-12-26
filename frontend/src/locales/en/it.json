@@ -2855,7 +2855,8 @@
         "unknown": "Version unknown",
         "create": "Add version \"{{label}}\"",
         "exact": "Exact version",
-        "exactPlaceholder": "e.g., 13.2.9"
+        "exactPlaceholder": "e.g., 13.2.9",
+        "exactOther": "This number does not look like one of version {{version}}."
       },
       "messages": {
         "saveFailed": "The technology could not be saved.",

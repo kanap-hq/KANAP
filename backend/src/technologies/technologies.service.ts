@@ -761,8 +761,8 @@ export class TechnologiesService {
   /**
    * Delete a version: the links that named it become "version unknown". A link whose asset or
    * application already names the technology with an unknown version is removed instead (the pair
-   * would repeat), and counted. When the removed link was the server's operating system, the mark
-   * moves to the remaining link, so the server keeps its operating system.
+   * would repeat), and counted. What it says moves to the remaining link: the exact number, when that
+   * one has none, and the mark of the server's operating system.
    */
   async deleteVersion(idOrRef: string, versionId: string, opts: Opts) {
     const { manager: mg, tenantId } = opts;
@@ -773,21 +773,31 @@ export class TechnologiesService {
     let merged = 0;
     for (const side of ['asset', 'application'] as const) {
       const marked = side === 'asset' ? 'l.is_operating_system' : 'false';
-      const [{ n, os_assets }] = await mg.query(
+      const [{ n, owners, os_assets }]: Array<{ n: number; owners: Array<{ id: string; number: string }>; os_assets: string[] }> = await mg.query(
         `WITH d AS (
            DELETE FROM ${side}_technologies l
             WHERE l.tenant_id = $1 AND l.technology_id = $2 AND l.technology_version_id = $3
               AND EXISTS (SELECT 1 FROM ${side}_technologies o
                            WHERE o.tenant_id = l.tenant_id AND o.${side}_id = l.${side}_id
                              AND o.technology_id = l.technology_id AND o.technology_version_id IS NULL)
-            RETURNING l.${side}_id AS owner_id, ${marked} AS marked)
+            RETURNING l.${side}_id AS owner_id, l.installed_version, ${marked} AS marked)
          SELECT count(*)::int AS n,
+                COALESCE(jsonb_agg(jsonb_build_object('id', owner_id, 'number', installed_version)) FILTER (WHERE installed_version IS NOT NULL), '[]') AS owners,
                 COALESCE(array_agg(owner_id) FILTER (WHERE marked), '{}') AS os_assets
            FROM d`,
         [tenantId, tech.id, before.id],
       );
       merged += Number(n) || 0;
-      if (side === 'asset' && Array.isArray(os_assets) && os_assets.length > 0) {
+      if (owners.length > 0) {
+        await mg.query(
+          `UPDATE ${side}_technologies l SET installed_version = o.number, updated_at = now()
+             FROM jsonb_to_recordset($3::jsonb) AS o(id uuid, number text)
+            WHERE l.tenant_id = $1 AND l.technology_id = $2 AND l.technology_version_id IS NULL
+              AND l.${side}_id = o.id AND l.installed_version IS NULL`,
+          [tenantId, tech.id, JSON.stringify(owners)],
+        );
+      }
+      if (side === 'asset' && os_assets.length > 0) {
         await mg.query(
           `UPDATE asset_technologies SET is_operating_system = true, updated_at = now()
             WHERE tenant_id = $1 AND technology_id = $2 AND technology_version_id IS NULL

@@ -469,8 +469,9 @@ export class TechnologyLinksService {
   /**
    * Declare the technology on several applications at once (manual), all at one version: `version`
    * names it as the other link writes do (an existing version, a label resolved or created, or none
-   * for "version unknown"), with its exact number when known. Idempotent. Every id must name an application the caller reads (400
-   * otherwise), checked before a label creates a version.
+   * for "version unknown"), with its exact number when known. An application already linked at that
+   * version takes the number given, and keeps its own without one. Idempotent. Every id must name an
+   * application the caller reads (400 otherwise), checked before a label creates a version.
    */
   async addApplications(
     idOrRef: string,
@@ -482,7 +483,7 @@ export class TechnologyLinksService {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef, true);
     const ids = Array.from(new Set((Array.isArray(applicationIds) ? applicationIds : []).map((id) => uuidOrThrow(id, 'One or more applications not found.'))));
-    if (ids.length === 0) return { ok: true, added: 0 };
+    if (ids.length === 0) return { ok: true, added: 0, updated: 0 };
     if (ids.length > 500) throw new BadRequestException('At most 500 applications at once.');
     const visible = await this.visibleApplicationIds(mg, tenantId, ids, applications.scope);
     if (visible.size !== ids.length) throw new BadRequestException('One or more applications not found.');
@@ -498,6 +499,28 @@ export class TechnologyLinksService {
        SELECT COALESCE(array_agg(application_id::text ORDER BY application_id), '{}') AS added FROM ins`,
       [tenantId, tech.id, ids, versionId, installedVersion],
     );
+    const updated: Array<{ id: string; application_id: string; installed_version: string | null }> = installedVersion ? await mg.query(
+      `WITH held AS (
+         SELECT id, installed_version FROM application_technologies
+          WHERE tenant_id = $1 AND technology_id = $2 AND application_id = ANY($3::uuid[])
+            AND technology_version_id IS NOT DISTINCT FROM $4 AND installed_version IS DISTINCT FROM $5
+       ), written AS (
+         UPDATE application_technologies l
+            SET installed_version = $5, source = 'manual', source_ref = NULL, observed_at = NULL, updated_at = now()
+           FROM held WHERE l.tenant_id = $1 AND l.id = held.id
+         RETURNING l.id, l.application_id, held.installed_version
+       )
+       SELECT * FROM written ORDER BY application_id`,
+      [tenantId, tech.id, ids, versionId, installedVersion],
+    ) : [];
+    for (const { id, application_id, installed_version } of updated) {
+      const link = { id, application_id, technology_version_id: versionId };
+      await this.audit.log(this.auditEntry({
+        table: 'application_technologies', recordId: tech.id, action: 'update',
+        before: { ...link, installed_version }, after: { ...link, installed_version: installedVersion },
+        userId: opts.userId ?? null,
+      }, opts), { manager: mg });
+    }
     if (added.length) {
       // One audit row per application, the application in the payload: the technology's history
       // reads each as one link added, and the application's history finds it by its key.
@@ -513,9 +536,9 @@ export class TechnologyLinksService {
           userId: opts.userId ?? null,
         }, opts), { manager: mg });
       }
-      await this.linksChanged(mg, tenantId, tech.id);
     }
-    return { ok: true, added: added.length };
+    if (added.length || updated.length) await this.linksChanged(mg, tenantId, tech.id);
+    return { ok: true, added: added.length, updated: updated.length };
   }
 
   /** Remove every declaration of the technology by the application (all versions). */
@@ -904,7 +927,7 @@ export class TechnologyLinksService {
 
   /**
    * Change a link in place: only the values the body names. A link that takes another version
-   * without a number keeps its exact number when it is one of that version, and loses it otherwise.
+   * without a number keeps its exact number when it goes with that version (`installedVersionFollows`).
    */
   private async updateLink(side: LinkSide, idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
@@ -923,7 +946,7 @@ export class TechnologyLinksService {
     const stored = before.installed_version as string | null;
     const installedVersion = body && 'installed_version' in body
       ? installedVersionOf(body.installed_version)
-      : versionId === before.technology_version_id ? stored : await installedVersionKept(mg, tenantId, stored, versionId);
+      : versionId === before.technology_version_id ? stored : await installedVersionKept(mg, tenantId, stored, versionId, before.technology_version_id === null);
     const notes = body && 'notes' in body ? notesOf(body.notes) : before.notes;
     try {
       await withSavepoint(mg, () => mg.query(

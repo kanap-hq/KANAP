@@ -232,6 +232,7 @@
   "CSV_TECHNOLOGY_VERSION_CREATED": "Version \"{{value}}\" is created.",
   "CSV_VERSION_TOO_LONG": "Version is longer than {{max}} characters.",
   "CSV_EXACT_VERSION_WITHOUT_SYSTEM": "The exact version needs an operating system on this server.",
+  "CSV_EXACT_VERSION_OF_ANOTHER": "\"{{value}}\" does not look like a number of version {{version}}. It is saved as written.",
   "CSV_NOTES_TOO_LONG": "Notes are longer than {{max}} characters.",
   "CSV_VALUE_TOO_LONG": "This value is longer than {{max}} characters.",
   "CSV_VALUE_INVISIBLE_CHARACTERS": "This value contains control or invisible characters.",

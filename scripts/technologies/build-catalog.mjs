@@ -143,6 +143,15 @@ function windowsServerLabel(release) {
   return cleaned.replace(/^Windows Server\s+/i, '').replace(/\s+SP\d+$/i, '') || cleaned;
 }
 
+/**
+ * The build every number of a release starts with, by label (`builds` of an entry): the prefix of its
+ * version, which tells an exact number of 2019 (`10.0.17763.5329`) from one of 2022.
+ */
+const WINDOWS_SERVER_BUILDS = {
+  2025: '10.0.26100', 2022: '10.0.20348', 2019: '10.0.17763', 2016: '10.0.14393', '2012 R2': '6.3', 2012: '6.2',
+  '2008 R2': '6.1', 2008: '6.0', 2003: '5.2', 2000: '5.0',
+};
+
 /** The long-term releases only: the semi-annual (`1809-sac`) and annual (`23h2-ac`) channels are left out. */
 function windowsServerRelease(release) {
   return !/-(sac|ac)$/i.test(String(release.name));
@@ -206,7 +215,7 @@ const PRODUCTS = [
   // also comes as `o:microsoft:windows_server` with the release as version (`2022`, 302 CVE).
   // RHEL 8 and 9 AppStream CVE carry only `a:redhat:enterprise_linux`. The matching compares that
   // form on the major, as it does for `o:` (`VERSION_PRECISION`).
-  { key: 'windows-server', slug: 'windows-server', name: 'Windows Server', editor: 'Microsoft', family: 'operating_system', cpe: ['o:microsoft:windows_server_2003', 'o:microsoft:windows_server_2008', 'o:microsoft:windows_server_2012', 'o:microsoft:windows_server_2016', 'o:microsoft:windows_server_2019', 'o:microsoft:windows_server_2022', 'o:microsoft:windows_server_2025', 'o:microsoft:windows_server'], versionLabel: windowsServerLabel, keepRelease: windowsServerRelease },
+  { key: 'windows-server', slug: 'windows-server', name: 'Windows Server', editor: 'Microsoft', family: 'operating_system', cpe: ['o:microsoft:windows_server_2003', 'o:microsoft:windows_server_2008', 'o:microsoft:windows_server_2012', 'o:microsoft:windows_server_2016', 'o:microsoft:windows_server_2019', 'o:microsoft:windows_server_2022', 'o:microsoft:windows_server_2025', 'o:microsoft:windows_server'], versionLabel: windowsServerLabel, keepRelease: windowsServerRelease, builds: WINDOWS_SERVER_BUILDS },
   { key: 'ubuntu', slug: 'ubuntu', name: 'Ubuntu', editor: 'Canonical', family: 'operating_system', cpe: ['o:canonical:ubuntu_linux'], security_tracker: 'https://ubuntu.com/security/cves', versionLabel: ubuntuLabel, keepRelease: ubuntuRelease },
   { key: 'rhel', slug: 'rhel', name: 'Red Hat Enterprise Linux', editor: 'Red Hat', family: 'operating_system', cpe: ['a:redhat:enterprise_linux', 'o:redhat:enterprise_linux', 'o:redhat:enterprise_linux_desktop', 'o:redhat:enterprise_linux_server', 'o:redhat:enterprise_linux_workstation'], security_tracker: 'https://access.redhat.com/security/security-updates/cve' },
   { key: 'debian', slug: 'debian', name: 'Debian', editor: 'Debian', family: 'operating_system', cpe: ['o:debian:debian_linux'], security_tracker: 'https://security-tracker.debian.org/tracker/', versionLabel: debianLabel },
@@ -1106,7 +1115,7 @@ function versionsOf(releases, today, entry) {
       key: folded ? label : name,
       label,
       cpe_version: cpeVersionOf(label, entry),
-      build_prefixes: folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
+      build_prefixes: entry.builds?.[label] ? [entry.builds[label]] : folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
       release_date: day(release.releaseDate),
       standard_support_end: standard,
       extended_support_end: extended,
@@ -1124,7 +1133,7 @@ async function fetchProduct(slug) {
 /**
  * `--refresh-cpe-versions`: the existing file with `cpe_version` recomputed, the `cpe` of PRODUCTS
  * added to `cpe_products` and its `cpeExclude` removed (the endoflife.date identifiers already in
- * the file are kept otherwise), the `cve_names` and the `hosting_type` of PRODUCTS copied,
+ * the file are kept otherwise), the `cve_names`, the `hosting_type` and the `builds` of PRODUCTS copied,
  * nothing fetched.
  */
 
@@ -1213,6 +1222,7 @@ function refreshCpeVersions(out) {
       const next = cpeVersionOf(version.label, entry);
       if (next !== version.cpe_version) changed += 1;
       version.cpe_version = next;
+      if (entry?.builds?.[version.label]) version.build_prefixes = [entry.builds[version.label]];
     }
   }
   writeFileSync(out, `${JSON.stringify(catalog, null, 2)}\n`);

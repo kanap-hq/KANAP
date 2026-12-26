@@ -47,6 +47,9 @@ export type AiTechnologyVersion = {
   created: boolean;
   standard_support_end: string | null;
   extended_support_end: string | null;
+  /** What an exact number is compared with (`ofAnotherVersion`). */
+  cpe_version?: string | null;
+  build_prefixes?: string[];
 };
 
 /** A link row as the drift check and the undo read it. */
@@ -291,8 +294,8 @@ export class AiTechnologyMutationSupportService {
 
   /** The version row of this technology (the id comes from the link service's resolution). */
   async versionRow(mg: EntityManager, tenantId: string, technologyId: string, versionId: string): Promise<AiTechnologyVersion> {
-    const rows: Array<{ id: string; label: string; standard_support_end: string | null; extended_support_end: string | null }> = await mg.query(
-      `SELECT v.id, v.label,
+    const rows: Array<{ id: string; label: string; cpe_version: string | null; build_prefixes: string[]; standard_support_end: string | null; extended_support_end: string | null }> = await mg.query(
+      `SELECT v.id, v.label, v.cpe_version, v.build_prefixes,
               to_char(v.standard_support_end, 'YYYY-MM-DD') AS standard_support_end,
               to_char(v.extended_support_end, 'YYYY-MM-DD') AS extended_support_end
          FROM technology_versions v
@@ -306,6 +309,8 @@ export class AiTechnologyMutationSupportService {
       created: false,
       standard_support_end: rows[0].standard_support_end ?? null,
       extended_support_end: rows[0].extended_support_end ?? null,
+      cpe_version: rows[0].cpe_version,
+      build_prefixes: rows[0].build_prefixes,
     };
   }
 

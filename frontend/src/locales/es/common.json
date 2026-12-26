@@ -841,6 +841,7 @@
         "admin_zone": "Zona de administración",
         "aliases": "Alias",
         "operating_system": "Sistema operativo",
+        "operating_system_installed_version": "Versión exacta del sistema operativo",
         "cluster": "Pertenencia al clúster",
         "ip_1_type": "Tipo de IP 1",
         "ip_1_address": "Dirección IP 1",
@@ -1091,6 +1092,7 @@
         "technology_reference": "Referencia de la tecnología",
         "technology_name": "Tecnología",
         "version": "Versión",
+        "installed_version": "Versión exacta",
         "operating_system": "Sistema operativo",
         "notes": "Notas"
       },
@@ -1100,6 +1102,7 @@
         "technology_reference": "Referencia de la tecnología",
         "technology_name": "Tecnología",
         "version": "Versión",
+        "installed_version": "Versión exacta",
         "notes": "Notas"
       }
     }

@@ -165,8 +165,8 @@ export const es: EmailStrings = {
       subjectOne: '1 nueva vulnerabilidad en sus tecnologías',
       subject: '{{count}} nuevas vulnerabilidades en sus tecnologías',
       heading: 'Nuevas vulnerabilidades en sus tecnologías',
-      introOne: '1 nueva vulnerabilidad afecta a tecnologías de las que usted es responsable de TI: crítica, alta o con explotación conocida. Revísela e indique su estado.',
-      intro: '{{count}} nuevas vulnerabilidades afectan a tecnologías de las que usted es responsable de TI: críticas, altas o con explotación conocida. Revíselas e indique su estado.',
+      introOne: '1 nueva vulnerabilidad afecta a tecnologías de las que usted es responsable de TI. Revísela e indique su estado.',
+      intro: '{{count}} nuevas vulnerabilidades afectan a tecnologías de las que usted es responsable de TI. Revíselas e indique su estado.',
       severities: {
         critical: 'Crítica',
         high: 'Alta',

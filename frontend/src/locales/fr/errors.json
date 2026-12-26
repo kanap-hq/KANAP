@@ -231,6 +231,8 @@
   "CSV_OPERATING_SYSTEM_MARKED": "Marqué comme système d'exploitation du serveur : le serveur n'en a pas encore.",
   "CSV_TECHNOLOGY_VERSION_CREATED": "La version « {{value}} » est créée.",
   "CSV_VERSION_TOO_LONG": "La version dépasse {{max}} caractères.",
+  "CSV_EXACT_VERSION_WITHOUT_SYSTEM": "La version exacte demande un système d'exploitation sur ce serveur.",
+  "CSV_EXACT_VERSION_OF_ANOTHER": "« {{value}} » ne semble pas être un numéro de la version {{version}}. Il est enregistré tel quel.",
   "CSV_NOTES_TOO_LONG": "Les notes dépassent {{max}} caractères.",
   "CSV_VALUE_TOO_LONG": "Cette valeur dépasse {{max}} caractères.",
   "CSV_VALUE_INVISIBLE_CHARACTERS": "Cette valeur contient des caractères de contrôle ou invisibles.",

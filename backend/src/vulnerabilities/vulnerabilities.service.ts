@@ -1441,7 +1441,9 @@ export class VulnerabilitiesService {
    * the version, as every count (`vulnerability-reach-counts.ts`); an asset the graph carries the
    * version to does not count. A version that is not installed has `servers` and every count at 0. `open` counts distinct CVE still to
    * review by severity, `unknown` when neither the NVD cache nor the CVE.org record has a severity, `total` every distinct CVE of the version, `cves` the distinct CVE of the technology.
-   * A row to review that a source ruled out is in none of them.
+   * A row to review that a source ruled out is in none of them. A version in the alerts counts the CVE
+   * in the alerts, as its list opens: on an operating system nobody decided on, not those that only
+   * concern servers without a known number. One out of the alerts counts every CVE to review.
    * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
    * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
    */
@@ -1485,24 +1487,32 @@ export class VulnerabilitiesService {
                  ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
        ),
        agg AS (
-         SELECT tv.technology_version_id,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${openRowSql('tv')} AND ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
-                count(DISTINCT tv.cve_id)::int AS total,
-                bool_or(${openRowSql('tv')} AND cardinality(tv.alerting_versions) > 0) AS by_number
-           FROM technology_vulnerabilities tv
-           LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
-           LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
-          WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
-          GROUP BY tv.technology_version_id
+         SELECT x.technology_version_id,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'critical')::int AS critical,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'high')::int AS high,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'medium')::int AS medium,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'low')::int AS low,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'none')::int AS none,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity IS NULL)::int AS unknown,
+                count(DISTINCT x.cve_id)::int AS total,
+                bool_or(x.alerts) AS alerts
+           FROM (
+             SELECT o.*, o.open AND (o.alerts OR NOT bool_or(o.alerts) OVER (PARTITION BY o.technology_version_id)) AS counted
+               FROM (
+                 SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
+                   FROM technology_vulnerabilities tv
+                   JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+                   LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
+                   LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
+                   LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
+                  WHERE tv.tenant_id = $1 AND tv.technology_id = $3 AND NOT ${ruledOutRowSql('tv')}
+               ) o
+           ) x
+          GROUP BY x.technology_version_id
        ),
        versions AS (
          SELECT v.id AS technology_version_id, v.label,
-                COALESCE(v.vulnerability_alerts, t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
+                (${vulnerabilityAlertsSql('v', 't')} OR COALESCE(ag.alerts, false)) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id = v.id) AS installed
            FROM technology_versions v
            JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
@@ -1510,7 +1520,7 @@ export class VulnerabilitiesService {
           WHERE v.tenant_id = $1 AND v.technology_id = $3
        ),
        unknown AS (
-         SELECT (t.vulnerability_alerts OR (NOT t.vulnerability_alerts_chosen AND COALESCE(ag.by_number, false))) AS alerts,
+         SELECT (t.vulnerability_alerts OR COALESCE(ag.alerts, false)) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id IS NULL) AS installed
            FROM technologies t
            LEFT JOIN agg ag ON ag.technology_version_id IS NULL

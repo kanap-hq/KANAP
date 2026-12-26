@@ -16,7 +16,7 @@ import { ContractsService } from '../../contracts/contracts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
-import { INSTALLED_VERSION_MAX } from '../../technologies/installed-version';
+import { INSTALLED_VERSION_MAX, ofAnotherVersion } from '../../technologies/installed-version';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { catalogValueRefusal, findCatalogOption, resolveOfferedCatalogCodes, type CatalogRefusalDetail } from '../../it-ops-settings/catalog-resolve';
@@ -82,6 +82,7 @@ import {
   INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE,
   INTERFACE_ROUTE_FIELDS_MESSAGE,
   PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE,
+  exactVersionWarning,
   incidentClosureWarning,
   incidentAccessWarning,
   previewSummaryText,
@@ -1923,6 +1924,20 @@ export class AiBusinessRecordMutationSupportService {
     };
   }
 
+  /** What the card says beside the changes: an incident's (`incidentWriteWarnings`), a server's exact number of another version. */
+  private async writeWarnings(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    existing: Record<string, unknown> | null,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | undefined> {
+    const number = entityType === 'assets' ? textOrNull(fields.operating_system_installed_version) : null;
+    if (!number || !this.operatingSystems) return this.incidentWriteWarnings(context, entityType, existing, fields);
+    const system = String(('operating_system' in fields ? fields.operating_system : existing?.operating_system) ?? '');
+    const version = await this.operatingSystems.versionFound(context.manager, context.tenantId, system);
+    return version && ofAnotherVersion(number, version) ? { exact_version: { number, version: version.label } } : undefined;
+  }
+
   async prepareCreatePreview(
     context: AiExecutionContextWithManager,
     input: AiCreateBusinessRecordInput,
@@ -1954,7 +1969,7 @@ export class AiBusinessRecordMutationSupportService {
       ? this.applicationClassificationPreviewState(normalized.fields, null)
       : null;
     const title = this.titleForPendingCreate(entityType, normalized.fields);
-    const warnings = await this.incidentWriteWarnings(context, entityType, null, normalized.fields);
+    const warnings = await this.writeWarnings(context, entityType, null, normalized.fields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, normalized.fields, normalized.displayValues, null)
       : null;
@@ -2262,7 +2277,7 @@ export class AiBusinessRecordMutationSupportService {
     const classification = entityType === 'applications'
       ? this.applicationClassificationPreviewState(nextFields, target.row)
       : null;
-    const warnings = await this.incidentWriteWarnings(context, entityType, target.row, nextFields);
+    const warnings = await this.writeWarnings(context, entityType, target.row, nextFields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, nextFields, nextDisplayValues, target.row)
       : null;
@@ -2539,6 +2554,10 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (warnings?.lose_access) {
       changes.access_warning = { label: 'Access', from: null, to: incidentAccessWarning(language), format: 'text' };
+    }
+    const exact = warnings?.exact_version as { number: string; version: string } | undefined;
+    if (exact) {
+      changes.exact_version_warning = { label: 'Operating System Exact Version', from: null, to: exactVersionWarning(language, exact.number, exact.version), format: 'text' };
     }
     // A budget line's linked fields: those the write fills, and those that keep another value.
     const linked = mutation.linked_values && typeof mutation.linked_values === 'object'

@@ -346,6 +346,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'it:pages.netbox.mappings.operatingSystems',
       'settings:notifications.emailNotifications',
       'it:pages.vulnerabilities.columns.severity',
+      'it:pages.settings.vulnerabilities.mailToConfirm',
     ],
     open: level('settings', 'reader'),
     change: level('settings', 'admin'),

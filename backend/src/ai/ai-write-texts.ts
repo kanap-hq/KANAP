@@ -897,9 +897,25 @@ export function technologyLinkCardText(
 }
 
 /** A version of the technology card with the exact number the link gets (`exact version 13.2.9`), when it gets one. */
-export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined): string {
+export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined, ofAnother = false): string {
   if (!installedVersion) return version;
-  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}`;
+  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}${ofAnother ? otherVersionNumberText(language) : ''}`;
+}
+
+/** Beside an exact number that reads as one of another version. */
+export function otherVersionNumberText(language: AiWriteLanguage): string {
+  return {
+    en: ' (does not look like one of this version)', fr: ' (ne semble pas être un numéro de cette version)',
+    de: ' (scheint keine Nummer dieser Version zu sein)', es: ' (no parece ser un número de esta versión)',
+  }[language];
+}
+
+/** The line of a server's card, for such a number of its operating system. */
+export function exactVersionWarning(language: AiWriteLanguage, number: string, version: string): string {
+  return {
+    en: `${number} does not look like a number of version ${version}.`, fr: `${number} ne semble pas être un numéro de la version ${version}.`,
+    de: `${number} scheint keine Nummer der Version ${version} zu sein.`, es: `${number} no parece ser un número de la versión ${version}.`,
+  }[language];
 }
 
 /**
