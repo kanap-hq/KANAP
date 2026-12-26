@@ -15,6 +15,7 @@ import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import type { CatalogTranslations } from '../it-ops-settings/catalog-codes';
 import { catalogFromMetadata } from '../it-ops-settings/classification-catalog';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { installedVersionKept, installedVersionOf } from './installed-version';
 import { operatingSystemLabelSql } from './operating-system-codes';
 import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDeployment, type ReachedAsset, type ReachingTechnology } from './technology-reach.service';
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
@@ -31,12 +32,14 @@ export type LinkOpts = {
 /**
  * `keepExistingProvenance`: an existing link keeps its source, reference and observation date.
  * The link-file import sets it. The screens omit it, so rewriting a link there still makes it manual.
+ * The provenance says who gave the exact number: a number written on a link no person wrote
+ * (another source than `manual`) takes the provenance of the write all the same.
  */
 /**
- * `clearNotes`: the existing link's notes are cleared (an import's `-`, D21 of 26.11.9), the notes
- * given being none.
+ * `clearNotes`, `clearInstalledVersion`: the existing link's notes, or its exact number, are cleared
+ * (an import's `-`, D21 of 26.11.9), the value given being none.
  */
-export type LinkWriteOptions = { keepExistingProvenance?: boolean; clearNotes?: boolean };
+export type LinkWriteOptions = { keepExistingProvenance?: boolean; clearNotes?: boolean; clearInstalledVersion?: boolean };
 
 /**
  * What a caller may see of the applications: none (`null`: no `applications` read right), or all
@@ -50,8 +53,13 @@ export type LinkInput = {
   version_label?: unknown;
   /** The label is found case aside only, never by a prefix (`versionOfInput`): an import's own say. */
   version_label_as_written?: unknown;
+  /** The exact number installed (`13.2.9`), the version being a branch (`13.2`): `installed-version.ts`. */
+  installed_version?: unknown;
   notes?: unknown;
 };
+
+/** What a link write puts on the row beside its version. */
+type LinkValues = { notes: string | null; installedVersion: string | null };
 
 type LinkSide = 'asset' | 'application';
 
@@ -75,6 +83,7 @@ export type RemovedDeclaration = {
   id: string;
   application_id: string;
   technology_version_id: string | null;
+  installed_version: string | null;
   notes: string | null;
   source: string;
   source_ref: string | null;
@@ -109,25 +118,25 @@ const APPLICATIONS_SHEET: Record<CsvLanguage, string> = { en: 'Applications', fr
 
 const APPLICATIONS_CSV_COPY: Record<CsvLanguage, ApplicationsCsvCopy> = {
   en: {
-    headers: ['Reference', 'Application', 'Link', 'Environment', 'Server', 'Installed on', 'Version', 'Criticality', 'External', 'IT owners', 'Notes'],
+    headers: ['Reference', 'Application', 'Link', 'Environment', 'Server', 'Installed on', 'Version', 'Exact version', 'Criticality', 'External', 'IT owners', 'Notes'],
     declared: 'Declared', hosted: 'Hosted', unknown: 'Version unknown', yes: 'Yes', no: 'No',
     environments: { prod: 'Prod', pre_prod: 'Pre-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
     allCompanies: 'all companies',
   },
   fr: {
-    headers: ['Référence', 'Application', 'Lien', 'Environnement', 'Serveur', 'Installée sur', 'Version', 'Criticité', 'Externe', 'Responsables IT', 'Notes'],
+    headers: ['Référence', 'Application', 'Lien', 'Environnement', 'Serveur', 'Installée sur', 'Version', 'Version exacte', 'Criticité', 'Externe', 'Responsables IT', 'Notes'],
     declared: 'Déclarée', hosted: 'Hébergée', unknown: 'Version inconnue', yes: 'Oui', no: 'Non',
     environments: { prod: 'Prod', pre_prod: 'Pré-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Bac à sable' },
     allCompanies: 'toutes les sociétés',
   },
   de: {
-    headers: ['Referenz', 'Anwendung', 'Verknüpfung', 'Umgebung', 'Server', 'Installiert auf', 'Version', 'Kritikalität', 'Extern', 'IT-Verantwortliche', 'Notizen'],
+    headers: ['Referenz', 'Anwendung', 'Verknüpfung', 'Umgebung', 'Server', 'Installiert auf', 'Version', 'Genaue Version', 'Kritikalität', 'Extern', 'IT-Verantwortliche', 'Notizen'],
     declared: 'Deklariert', hosted: 'Gehostet', unknown: 'Version unbekannt', yes: 'Ja', no: 'Nein',
     environments: { prod: 'Prod', pre_prod: 'Pre-Prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
     allCompanies: 'alle Unternehmen',
   },
   es: {
-    headers: ['Referencia', 'Aplicación', 'Vínculo', 'Entorno', 'Servidor', 'Instalada en', 'Versión', 'Criticidad', 'Externa', 'Responsables de TI', 'Notas'],
+    headers: ['Referencia', 'Aplicación', 'Vínculo', 'Entorno', 'Servidor', 'Instalada en', 'Versión', 'Versión exacta', 'Criticidad', 'Externa', 'Responsables de TI', 'Notas'],
     declared: 'Declarada', hosted: 'Alojada', unknown: 'Versión desconocida', yes: 'Sí', no: 'No',
     environments: { prod: 'Prod', pre_prod: 'Pre-prod', qa: 'QA', test: 'Test', dev: 'Dev', sandbox: 'Sandbox' },
     allCompanies: 'todas las empresas',
@@ -149,6 +158,17 @@ function notesOf(value: unknown): string | null {
   const text = String(value).trim();
   if (text.length > NOTES_MAX) throw new BadRequestException(`Notes are longer than ${NOTES_MAX} characters.`);
   return text || null;
+}
+
+/** What a body gives a link beside its version. */
+function linkValuesOf(body: LinkInput | undefined): LinkValues {
+  return { notes: notesOf(body?.notes), installedVersion: installedVersionOf(body?.installed_version) };
+}
+
+/** The exact numbers of several carriers, each once (a cluster whose members differ), null without one. */
+function numbersOf(rows: Array<{ installed_version: string | null }>): string | null {
+  return Array.from(new Set(rows.map((row) => row.installed_version).filter((number): number is string => !!number)))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(', ') || null;
 }
 
 function uuidOrThrow(value: unknown, message: string): string {
@@ -210,7 +230,7 @@ export class TechnologyLinksService {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef);
     const retired: ReachedAsset[] = await mg.query(
-      `SELECT at.technology_id, at.asset_id, NULL::uuid AS via_asset_id, at.technology_version_id, at.id AS link_id, at.source, 0 AS depth,
+      `SELECT at.technology_id, at.asset_id, NULL::uuid AS via_asset_id, at.technology_version_id, at.installed_version, at.id AS link_id, at.source, 0 AS depth,
               false AS through_host
          FROM asset_technologies at
          JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id AND NOT (${assetInServiceSql('a')})
@@ -242,7 +262,10 @@ export class TechnologyLinksService {
       const viaAssets = r.via.map((v) => viaRef(v.via_asset_id!)).sort(byName);
       // The first carrier names the provenance of the row, as `via`.
       const first = r.via.find((v) => v.via_asset_id === viaAssets[0]?.id);
-      return { ...r, via_asset_id: viaAssets[0]?.id ?? null, via_assets: viaAssets, source: first?.source ?? r.source };
+      return {
+        ...r, via_asset_id: viaAssets[0]?.id ?? null, via_assets: viaAssets, source: first?.source ?? r.source,
+        installed_version: r.via.length ? numbersOf(r.via) : r.installed_version,
+      };
     });
     const items = reached.map((r) => {
       const asset = assets.get(r.asset_id);
@@ -263,6 +286,7 @@ export class TechnologyLinksService {
         via_assets: r.via_assets,
         technology_version_id: r.technology_version_id,
         version_label: r.technology_version_id ? versions.get(r.technology_version_id) ?? null : null,
+        installed_version: r.installed_version,
         notes: r.link_id ? notes.get(r.link_id) ?? null : null,
         source: r.source,
         depth: r.depth,
@@ -283,7 +307,7 @@ export class TechnologyLinksService {
     const { manager: mg, tenantId } = opts;
     const asset = await this.readAsset(mg, tenantId, assetId);
     const retired: ReachingTechnology[] = await mg.query(
-      `SELECT at.asset_id AS subject_id, at.technology_id, 'installed' AS kind, at.technology_version_id,
+      `SELECT at.asset_id AS subject_id, at.technology_id, 'installed' AS kind, at.technology_version_id, at.installed_version,
               NULL::text AS environment, NULL::uuid AS asset_id, NULL::uuid AS via_asset_id, at.id AS link_id, at.source,
               at.is_operating_system
          FROM asset_technologies at
@@ -297,9 +321,9 @@ export class TechnologyLinksService {
 
   /**
    * Install the technology on an asset, with a version (id, or a label resolved and created when
-   * missing) or none. Writing an existing link changes its notes and provenance only.
-   * `keepExistingProvenance` leaves that provenance: omitted or equal notes write nothing, and
-   * different notes replace the notes only.
+   * missing) or none. Writing an existing link changes its notes, its exact number and its
+   * provenance only. `keepExistingProvenance` leaves that provenance: omitted or equal values write
+   * nothing, and different ones replace those values only.
    */
   async addAssetLink(
     idOrRef: string,
@@ -313,10 +337,10 @@ export class TechnologyLinksService {
     const tech = await readTechnology(mg, tenantId, idOrRef, true);
     const asset = await this.readAsset(mg, tenantId, assetId);
     const versionId = await versionOfInput(mg, tenantId, tech.id, body ?? {}, this.versionAudit(opts));
-    return this.upsertLink('asset', tech.id, asset.id, versionId, notesOf(body?.notes), provenance, opts, write);
+    return this.upsertLink('asset', tech.id, asset.id, versionId, linkValuesOf(body), provenance, opts, write);
   }
 
-  /** Change the version or the notes of an installed link: a person wrote it, it becomes manual. */
+  /** Change the version, the exact number or the notes of an installed link: a person wrote it, it becomes manual. */
   async updateAssetLink(idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {
     return this.updateLink('asset', idOrRef, linkId, body, opts);
   }
@@ -383,6 +407,7 @@ export class TechnologyLinksService {
         via_asset_name: r.via_asset_id ? assets.get(r.via_asset_id)?.name ?? null : null,
         technology_version_id: r.technology_version_id,
         version_label: r.technology_version_id ? versions.get(r.technology_version_id) ?? null : null,
+        installed_version: r.installed_version,
         notes: r.link_id ? notes.get(r.link_id) ?? null : null,
         source: r.source,
       };
@@ -424,6 +449,7 @@ export class TechnologyLinksService {
       item.asset_name ?? '',
       item.via_asset_name ?? '',
       item.version_label ?? copy.unknown,
+      item.installed_version ?? '',
       item.criticality ? criticality.get(item.criticality) ?? item.criticality : '',
       item.external_facing ? copy.yes : copy.no,
       item.it_owner_names.join(', '),
@@ -443,7 +469,7 @@ export class TechnologyLinksService {
   /**
    * Declare the technology on several applications at once (manual), all at one version: `version`
    * names it as the other link writes do (an existing version, a label resolved or created, or none
-   * for "version unknown"). Idempotent. Every id must name an application the caller reads (400
+   * for "version unknown"), with its exact number when known. Idempotent. Every id must name an application the caller reads (400
    * otherwise), checked before a label creates a version.
    */
   async addApplications(
@@ -461,15 +487,16 @@ export class TechnologyLinksService {
     const visible = await this.visibleApplicationIds(mg, tenantId, ids, applications.scope);
     if (visible.size !== ids.length) throw new BadRequestException('One or more applications not found.');
     const versionId = await versionOfInput(mg, tenantId, tech.id, version ?? {}, this.versionAudit(opts));
+    const installedVersion = installedVersionOf(version?.installed_version);
     const [{ added }]: Array<{ added: string[] }> = await mg.query(
       `WITH ins AS (
-         INSERT INTO application_technologies (tenant_id, application_id, technology_id, technology_version_id)
-         SELECT $1, a, $2, $4 FROM unnest($3::uuid[]) AS a
+         INSERT INTO application_technologies (tenant_id, application_id, technology_id, technology_version_id, installed_version)
+         SELECT $1, a, $2, $4, $5 FROM unnest($3::uuid[]) AS a
          ON CONFLICT ON CONSTRAINT application_technologies_key DO NOTHING
          RETURNING application_id
        )
        SELECT COALESCE(array_agg(application_id::text ORDER BY application_id), '{}') AS added FROM ins`,
-      [tenantId, tech.id, ids, versionId],
+      [tenantId, tech.id, ids, versionId, installedVersion],
     );
     if (added.length) {
       // One audit row per application, the application in the payload: the technology's history
@@ -477,7 +504,13 @@ export class TechnologyLinksService {
       for (const applicationId of added) {
         await this.audit.log(this.auditEntry({
           table: 'application_technologies', recordId: tech.id, action: 'update',
-          before: null, after: { application_id: applicationId, ...(versionId ? { technology_version_id: versionId } : {}) }, userId: opts.userId ?? null,
+          before: null,
+          after: {
+            application_id: applicationId,
+            ...(versionId ? { technology_version_id: versionId } : {}),
+            ...(installedVersion ? { installed_version: installedVersion } : {}),
+          },
+          userId: opts.userId ?? null,
         }, opts), { manager: mg });
       }
       await this.linksChanged(mg, tenantId, tech.id);
@@ -581,13 +614,13 @@ export class TechnologyLinksService {
       return { ok: true, changed: removed.length > 0 };
     }
     const versionId = await versionOfInput(mg, tenantId, tech.id, body ?? {}, this.versionAudit(opts));
-    const res = await this.upsertLink('application', tech.id, appId, versionId, notesOf(body?.notes), provenance, opts, write);
+    const res = await this.upsertLink('application', tech.id, appId, versionId, linkValuesOf(body), provenance, opts, write);
     return { ok: true, changed: res.changed, link_id: res.link_id };
   }
 
   /**
    * Declare a technology for an application, from the application's side, and record it at the
-   * same version on some of its deployment servers (`asset_ids`, optional): the declaration as
+   * same version, and exact number, on some of its deployment servers (`asset_ids`, optional): the declaration as
    * `setApplicationTechnology`, then one installed link per server, in the caller's transaction.
    * Every server must be a deployment server of the application in service
    * (`deploymentServersOfApplication`), else nothing is written (400). A server that already has
@@ -612,9 +645,9 @@ export class TechnologyLinksService {
       throw new BadRequestException("An operating system is recorded from the server's page.");
     }
     const versionId = await versionOfInput(mg, tenantId, tech.id, body ?? {}, this.versionAudit(opts));
-    const res = await this.upsertLink('application', tech.id, appId, versionId, notesOf(body?.notes), provenance, opts, write);
+    const res = await this.upsertLink('application', tech.id, appId, versionId, linkValuesOf(body), provenance, opts, write);
     if (serverIds.length === 0) return { ok: true, changed: res.changed, created: res.created, link_id: res.link_id };
-    const servers = await this.installOnServers(tech.id, versionId, serverIds, opts, provenance);
+    const servers = await this.installOnServers(tech.id, versionId, installedVersionOf(body?.installed_version), serverIds, opts, provenance);
     return { ok: true, changed: res.changed || servers.added > 0, created: res.created, link_id: res.link_id, servers };
   }
 
@@ -664,6 +697,7 @@ export class TechnologyLinksService {
   private async installOnServers(
     technologyId: string,
     versionId: string | null,
+    installedVersion: string | null,
     assetIds: string[],
     opts: LinkOpts,
     provenance: LinkProvenance = MANUAL_PROVENANCE,
@@ -671,8 +705,8 @@ export class TechnologyLinksService {
     const { manager: mg, tenantId } = opts;
     const added: Array<{ id: string; asset_id: string; source: string; source_ref: string | null }> = await mg.query(
       `WITH ins AS (
-         INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, notes, source, source_ref, observed_at)
-         SELECT $1, s.asset_id, $2, $3, NULL, $5, $6, $7
+         INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, notes, source, source_ref, observed_at)
+         SELECT $1, s.asset_id, $2, $3, $8, NULL, $5, $6, $7
            FROM unnest($4::uuid[]) AS s(asset_id)
           WHERE NOT EXISTS (
             SELECT 1 FROM asset_technologies at WHERE at.tenant_id = $1 AND at.asset_id = s.asset_id AND at.technology_id = $2
@@ -681,12 +715,12 @@ export class TechnologyLinksService {
          RETURNING id, asset_id, source, source_ref
        )
        SELECT id::text AS id, asset_id::text AS asset_id, source, source_ref FROM ins ORDER BY asset_id`,
-      [tenantId, technologyId, versionId, assetIds, ...provenanceParams(provenance)],
+      [tenantId, technologyId, versionId, assetIds, ...provenanceParams(provenance), installedVersion],
     );
     for (const row of added) {
       await this.audit.log(this.auditEntry({
         table: 'asset_technologies', recordId: technologyId, action: 'create', before: null,
-        after: { id: row.id, asset_id: row.asset_id, technology_version_id: versionId, notes: null, source: row.source, source_ref: row.source_ref },
+        after: { id: row.id, asset_id: row.asset_id, technology_version_id: versionId, installed_version: installedVersion, notes: null, source: row.source, source_ref: row.source_ref },
         userId: opts.userId ?? null,
       }, opts), { manager: mg });
     }
@@ -810,48 +844,54 @@ export class TechnologyLinksService {
 
   /**
    * Insert a link, or, when the same (subject, technology, version) is linked already, write its
-   * notes (when given) and provenance. Audited: `create` for a new link, `update` when an existing
-   * one changes (observation dates aside). With `keepExistingProvenance`, an existing link whose
-   * notes are omitted or unchanged is left as stored (no `updated_at`, no audit), and different
-   * notes replace the notes only.
+   * notes and its exact number (each when given) and its provenance. Audited: `create` for a new
+   * link, `update` when an existing one changes (observation dates aside). With
+   * `keepExistingProvenance`, an existing link whose notes and number are omitted or unchanged is
+   * left as stored (no `updated_at`, no audit), and different ones replace those values only.
    */
   private async upsertLink(
     side: LinkSide,
     technologyId: string,
     subjectId: string,
     versionId: string | null,
-    notes: string | null,
+    values: LinkValues,
     provenance: LinkProvenance,
     opts: LinkOpts,
     write: LinkWriteOptions = {},
   ): Promise<{ ok: true; link_id: string | null; created: boolean; changed: boolean }> {
     const { manager: mg, tenantId } = opts;
     const table = `${side}_technologies`;
-    const [before]: Array<{ id: string; notes: string | null; source: string; source_ref: string | null }> = await mg.query(
-      `SELECT id, notes, source, source_ref FROM ${table}
+    type Stored = { id: string; installed_version: string | null; notes: string | null; source: string; source_ref: string | null };
+    const [before]: Stored[] = await mg.query(
+      `SELECT id, installed_version, notes, source, source_ref FROM ${table}
         WHERE tenant_id = $1 AND ${side}_id = $2 AND technology_id = $3 AND technology_version_id IS NOT DISTINCT FROM $4`,
       [tenantId, subjectId, technologyId, versionId],
     );
     const keep = write.keepExistingProvenance === true;
-    const clear = write.clearNotes === true;
-    if (before && keep && (clear ? before.notes === null : notes === null || notes === before.notes)) {
+    const unchanged = (stored: string | null, given: string | null, clear?: boolean) => (clear ? stored === null : given === null || given === stored);
+    if (before && keep && unchanged(before.notes, values.notes, write.clearNotes)
+      && unchanged(before.installed_version, values.installedVersion, write.clearInstalledVersion)) {
       return { ok: true, link_id: before.id, created: false, changed: false };
     }
     // INSERT … ON CONFLICT returns rows directly. A bare UPDATE would come back as [rows, count].
-    const notesSet = clear ? 'notes = NULL' : `notes = COALESCE(EXCLUDED.notes, ${table}.notes)`;
-    const assignments = keep
-      ? `${notesSet}, updated_at = now()`
-      : `${notesSet}, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref, observed_at = EXCLUDED.observed_at, updated_at = now()`;
-    const [row]: Array<{ id: string; notes: string | null; source: string; source_ref: string | null }> = await mg.query(
-      `INSERT INTO ${table} (tenant_id, ${side}_id, technology_id, technology_version_id, notes, source, source_ref, observed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    const set = (column: 'notes' | 'installed_version', clear?: boolean) => (clear ? `${column} = NULL` : `${column} = COALESCE(EXCLUDED.${column}, ${table}.${column})`);
+    const numbered = !!before && !unchanged(before.installed_version, values.installedVersion, write.clearInstalledVersion);
+    const keepProvenance = keep && !(numbered && before.source !== 'manual');
+    const valuesSet = `${set('notes', write.clearNotes)}, ${set('installed_version', write.clearInstalledVersion)}`;
+    const assignments = keepProvenance
+      ? `${valuesSet}, updated_at = now()`
+      : `${valuesSet}, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref, observed_at = EXCLUDED.observed_at, updated_at = now()`;
+    const [row]: Stored[] = await mg.query(
+      `INSERT INTO ${table} (tenant_id, ${side}_id, technology_id, technology_version_id, notes, source, source_ref, observed_at, installed_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT ON CONSTRAINT ${table}_key DO UPDATE
          SET ${assignments}
-       RETURNING id, notes, source, source_ref`,
-      [tenantId, subjectId, technologyId, versionId, notes, ...provenanceParams(provenance)],
+       RETURNING id, installed_version, notes, source, source_ref`,
+      [tenantId, subjectId, technologyId, versionId, values.notes, ...provenanceParams(provenance), values.installedVersion],
     );
-    const after = { id: row.id, [`${side}_id`]: subjectId, technology_version_id: versionId, notes: row.notes, source: row.source, source_ref: row.source_ref };
-    const changed = !before || before.notes !== row.notes || before.source !== row.source || before.source_ref !== row.source_ref;
+    const after = { id: row.id, [`${side}_id`]: subjectId, technology_version_id: versionId, installed_version: row.installed_version, notes: row.notes, source: row.source, source_ref: row.source_ref };
+    const changed = !before || before.notes !== row.notes || before.installed_version !== row.installed_version
+      || before.source !== row.source || before.source_ref !== row.source_ref;
     if (changed) {
       await this.audit.log(this.auditEntry({
         table, recordId: technologyId, action: before ? 'update' : 'create',
@@ -862,26 +902,34 @@ export class TechnologyLinksService {
     return { ok: true, link_id: row.id, created: !before, changed };
   }
 
+  /**
+   * Change a link in place: only the values the body names. A link that takes another version
+   * without a number keeps its exact number when it is one of that version, and loses it otherwise.
+   */
   private async updateLink(side: LinkSide, idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef, true);
     const id = uuidOrThrow(linkId, 'Link not found.');
     const table = `${side}_technologies`;
     const rows: Array<{ id: string; [key: string]: unknown }> = await mg.query(
-      `SELECT id, ${side}_id, technology_version_id, notes, source FROM ${table} WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
+      `SELECT id, ${side}_id, technology_version_id, installed_version, notes, source FROM ${table} WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
       [tenantId, tech.id, id],
     );
     if (!rows[0]) throw new NotFoundException('Link not found');
     const before = rows[0];
     const subjectId = before[`${side}_id`] as string;
     const versionGiven = body && ('technology_version_id' in body || 'version_label' in body);
-    const versionId = versionGiven ? await versionOfInput(mg, tenantId, tech.id, body, this.versionAudit(opts)) : before.technology_version_id;
+    const versionId = versionGiven ? await versionOfInput(mg, tenantId, tech.id, body, this.versionAudit(opts)) : before.technology_version_id as string | null;
+    const stored = before.installed_version as string | null;
+    const installedVersion = body && 'installed_version' in body
+      ? installedVersionOf(body.installed_version)
+      : versionId === before.technology_version_id ? stored : await installedVersionKept(mg, tenantId, stored, versionId);
     const notes = body && 'notes' in body ? notesOf(body.notes) : before.notes;
     try {
       await withSavepoint(mg, () => mg.query(
-        `UPDATE ${table} SET technology_version_id = $4, notes = $5, source = 'manual', source_ref = NULL, observed_at = NULL, updated_at = now()
+        `UPDATE ${table} SET technology_version_id = $4, notes = $5, installed_version = $6, source = 'manual', source_ref = NULL, observed_at = NULL, updated_at = now()
           WHERE tenant_id = $1 AND technology_id = $2 AND id = $3`,
-        [tenantId, tech.id, id, versionId, notes],
+        [tenantId, tech.id, id, versionId, notes, installedVersion],
       ));
     } catch (error: any) {
       if ((error?.code ?? error?.driverError?.code) === '23505') throw new BadRequestException('This version is already linked.');
@@ -889,10 +937,10 @@ export class TechnologyLinksService {
     }
     await this.audit.log(this.auditEntry({
       table, recordId: tech.id, action: 'update', before,
-      after: { id, [`${side}_id`]: subjectId, technology_version_id: versionId, notes, source: 'manual' },
+      after: { id, [`${side}_id`]: subjectId, technology_version_id: versionId, installed_version: installedVersion, notes, source: 'manual' },
       userId: opts.userId ?? null,
     }, opts), { manager: mg });
-    if (versionId !== before.technology_version_id) await this.linksChanged(mg, tenantId, tech.id);
+    if (versionId !== before.technology_version_id || installedVersion !== stored) await this.linksChanged(mg, tenantId, tech.id);
     return { ok: true };
   }
 
@@ -905,7 +953,7 @@ export class TechnologyLinksService {
     const removed: Array<Record<string, unknown>> = await mg.query(
       `WITH d AS (
          DELETE FROM ${table} WHERE tenant_id = $1 AND technology_id = $2 AND id = $3
-         RETURNING id, ${side}_id, technology_version_id, notes, source, source_ref
+         RETURNING id, ${side}_id, technology_version_id, installed_version, notes, source, source_ref
        )
        SELECT * FROM d`,
       [tenantId, technologyId, id],
@@ -935,10 +983,10 @@ export class TechnologyLinksService {
          DELETE FROM application_technologies
           WHERE tenant_id = $1 AND technology_id = $2 AND application_id = $3
             ${versionId === undefined ? '' : `AND technology_version_id IS NOT DISTINCT FROM $4`}
-          RETURNING id, application_id, technology_version_id, notes, source, source_ref
+          RETURNING id, application_id, technology_version_id, installed_version, notes, source, source_ref
        )
        SELECT id::text AS id, application_id::text AS application_id,
-              technology_version_id::text AS technology_version_id, notes, source, source_ref
+              technology_version_id::text AS technology_version_id, installed_version, notes, source, source_ref
          FROM d ORDER BY id`,
       params,
     );
@@ -983,6 +1031,7 @@ export class TechnologyLinksService {
         hosting_type: tech?.hosting_type ?? null,
         technology_version_id: r.technology_version_id,
         version_label: r.technology_version_id ? versions.get(r.technology_version_id) ?? null : null,
+        installed_version: r.installed_version,
         standard_support_end: r.technology_version_id ? versionDates.get(r.technology_version_id)?.standard ?? null : null,
         extended_support_end: r.technology_version_id ? versionDates.get(r.technology_version_id)?.extended ?? null : null,
         environment: r.environment,

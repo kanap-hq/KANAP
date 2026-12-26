@@ -37,7 +37,7 @@ export const UPDATED_AT_TABLES: Readonly<Record<string, readonly string[]>> = {
   tasks: ['creator_id'],
   technologies: ['catalog_state'],
   technology_versions: [],
-  technology_vulnerabilities: ['state_changed_by'],
+  technology_vulnerabilities: ['state_changed_by', 'cleared_versions'],
   users: ['last_login_at', 'external_synced_at', 'password_hash', 'mfa_secret'],
   working_day_profiles: ['status'],
 };
@@ -56,6 +56,7 @@ export const UPDATED_AT_TECHNICAL_REASONS: Readonly<Record<string, string>> = {
   created_by_id: 'author: emptied when that person is deleted (ON DELETE SET NULL), which is no edit of the record',
   creator_id: 'author: emptied when that person is deleted (ON DELETE SET NULL), which is no edit of the record',
   state_changed_by: 'who changed the state last: emptied when that person is deleted (ON DELETE SET NULL); the state itself carries the change',
+  cleared_versions: 'the installed numbers a vulnerability does not concern, computed by the matching from the feeds and the links',
   catalog_state: 'memory of the catalog synchronization (what it last applied); the columns it fills carry the change',
   last_login_at: 'sign-in stamp',
   external_synced_at: 'directory synchronization stamp',

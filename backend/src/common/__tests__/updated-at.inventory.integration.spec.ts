@@ -66,7 +66,7 @@ const CASES: Record<string, Case> = {
   tasks: { edit: 'description', technical: { creator_id: PERSON('tasks') } },
   technologies: { edit: 'notes', technical: { catalog_state: `'{"synced": true}'::jsonb` } },
   technology_versions: { edit: 'notes' },
-  technology_vulnerabilities: { edit: 'note', technical: { state_changed_by: PERSON('technology_vulnerabilities') } },
+  technology_vulnerabilities: { edit: 'note', technical: { state_changed_by: PERSON('technology_vulnerabilities'), cleared_versions: `'{13.2.9}'` } },
   users: {
     edit: 'job_title',
     technical: {

@@ -11,7 +11,7 @@ import { shippedLabelIn } from '../../it-ops-settings/catalog-shipped-labels';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Asset } from '../asset.entity';
 import { parsePagination, Sort } from '../../common/pagination';
-import { operatingSystemLabelSql } from '../../technologies/operating-system-codes';
+import { operatingSystemLabelSql, operatingSystemNumberSql } from '../../technologies/operating-system-codes';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { clusterMembershipsOf, clusterNamesText, realClusterMembershipSql } from '../asset-rules';
 import { assertSetFilterModes, bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
@@ -322,6 +322,7 @@ export class AssetsListService extends AssetsBaseService {
         a.id, a.tenant_id, a.name, a.asset_reference, a.kind, a.provider, a.environment,
         a.region, a.zone, a.hostname, a.domain, a.admin_zone, a.fqdn, a.aliases,
         a.ip_addresses, a.is_cluster, ${ASSET_OS_LABEL} AS operating_system,
+        ${operatingSystemNumberSql('a')} AS operating_system_installed_version,
         a.location_id, a.sub_location_id, a.status, a.notes, a.created_at, a.updated_at,
         a.go_live_date::text AS go_live_date, a.end_of_life_date::text AS end_of_life_date,
         l.name AS location_name,
