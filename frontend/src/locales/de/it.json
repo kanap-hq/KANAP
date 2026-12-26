@@ -848,6 +848,57 @@
         "ruledOut": "Von {{source}} widerlegt am {{date}}",
         "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
         "noLongerMatches": "Trifft seit {{date}} nicht mehr zu"
+      },
+      "updates": {
+        "view": "Ansicht",
+        "listTab": "Schwachstellen",
+        "tab": "Zu aktualisieren",
+        "total_one": "Gesamt: {{count, count}} Update ({{closed, count}} von {{cves, count}} CVE behoben)",
+        "total_other": "Gesamt: {{count, count}} Updates ({{closed, count}} von {{cves, count}} CVE behoben)",
+        "columns": {
+          "installed": "Installiert",
+          "target": "Update auf",
+          "supportEnd": "Supportende",
+          "closed": "Behebt",
+          "severe": "Kritisch oder hoch",
+          "toConfirm": "Zu bestätigen",
+          "left": "Bleibt offen"
+        },
+        "reasons": {
+          "no_fix": "Keine Korrektur genannt",
+          "version_unknown": "Version nicht erfasst"
+        },
+        "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
+        "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
+        "packageHint": "Aus einem Paket installiert: Die Linux-Distribution liefert die Korrektur möglicherweise bereits unter ihrer eigenen Nummer.",
+        "exploitedHint": "Ausgenutzte Schwachstellen, die dieses Update behebt",
+        "severeHint": "Kritische oder hohe Schwachstellen, die dieses Update behebt",
+        "toConfirmHint": "Die Quellen sagen nicht klar, ob diese Schwachstellen behoben sind: Sie widersprechen sich oder nennen keine Version. Sie zählen nicht als behoben.",
+        "applicationsHidden_one": "{{count, count}} weitere Anwendung, die Sie nicht einsehen können",
+        "applicationsHidden_other": "{{count, count}} weitere Anwendungen, die Sie nicht einsehen können",
+        "otherFilters": "Auch gefiltert nach: {{columns}}",
+        "empty": {
+          "none": "Nichts zu aktualisieren: In den Warnungen ist keine Schwachstelle zu prüfen.",
+          "filtered": "Nichts zu aktualisieren mit diesen Filtern.",
+          "notSearched_one": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Technologie wurden noch nicht vollständig gesucht.",
+          "notSearched_other": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Technologien wurden noch nicht vollständig gesucht."
+        },
+        "detail": {
+          "moveTo": "Update auf {{version}}",
+          "closes_one": "Behebt {{count, count}} Schwachstelle: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
+          "closes_other": "Behebt {{count, count}} Schwachstellen: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
+          "open_one": "{{count, count}} offene Schwachstelle: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
+          "open_other": "{{count, count}} offene Schwachstellen: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
+          "next_one": "{{version}} würde {{count, count}} weitere beheben",
+          "next_other": "{{version}} würde {{count, count}} weitere beheben",
+          "supportEnd": "Supportende von {{version}}: {{date}}",
+          "technology": "Technologie öffnen",
+          "closed": "Behoben ({{count, count}})",
+          "toConfirm": "Zu bestätigen ({{count, count}})",
+          "left": "Bleiben offen ({{count, count}})",
+          "firstOnly": "Die ersten {{shown, count}} von {{count, count}}, zuerst die ausgenutzten, dann die schwersten.",
+          "failed": "Das Update konnte nicht geladen werden. Versuchen Sie es erneut."
+        }
       }
     },
     "interfaces": {
