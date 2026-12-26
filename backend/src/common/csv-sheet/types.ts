@@ -53,6 +53,8 @@ export interface CsvReadSchema {
    * field itself, which stays accepted.
    */
   fieldLabels?: Readonly<Record<string, readonly string[]>>;
+  /** A file another tool wrote: a title is read without its accents too, and a second column of a field is left out as an unknown one is, instead of refusing the file. */
+  lenientHeaders?: boolean;
   /**
    * When set, headers of the shape `<name>_<year>` and `<name>_<year>_<mm>` are amount
    * columns. A header that looks like one of these and does not parse is a header error.
