@@ -175,16 +175,16 @@ describe('VulnerabilitiesPage', () => {
     expect(grid.props!.getRowId(ROW_NONE)).toBe('row-2');
     expect(grid.props!.initialState.filter.filterModel).toEqual({ state: { filterType: 'set', values: ['to_review'] } });
     expect((grid.props!.columns as any[]).map((col) => col.field ?? col.colId)).toEqual([
-      'select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'match_sources', 'match_basis', 'editor', 'asset', 'application', 'state', 'note', 'published_at',
+      'select', 'cve_id', 'severity', 'match_basis', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'match_sources', 'editor', 'asset', 'application', 'state', 'note', 'published_at',
     ]);
     expect(column('published_at').filter).toBe('agDateColumnFilter');
     expect(column('published_at').sortable).not.toBe(false);
     // EPSS is shown as a percentage only. The exploited column stays hidden: the icon next to the severity carries that signal.
     // The default set was then 1,219 px, past the old 1,100 px budget. The summary still takes the rest.
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
-    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'version', 'match_sources', 'match_basis', 'asset', 'application', 'state', 'published_at']);
+    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'match_basis', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at']);
     // The full publication date with a localized month and the year takes 35 more pixels, a CVE number of seven digits 20.
-    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1574);
+    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1609);
     expect(column('exploited').defaultHidden).toBe(true);
     expect(column('cvss_score').defaultHidden).toBe(true);
     expect(column('select')).toMatchObject({ suppressColumnsToolPanel: true, filter: false, sortable: false, width: 44 });
@@ -576,6 +576,20 @@ describe('VulnerabilitiesPage', () => {
     expect(screen.queryByTestId('vulnerabilities-selection')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByTestId('vulnerability-detail')).toBeNull());
+  });
+
+  it('shows a finding note of two lines readably and writes nothing on a click that types nothing', async () => {
+    getMock.mockImplementation(async (url: string) => (url === `/vulnerabilities/${CVE}`
+      ? { data: { ...DETAIL, technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, note: 'Patched\nAsk the vendor' }] }] } }
+      : { data: {} }) as any);
+    renderPage();
+    act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
+    await screen.findByTestId('vulnerability-detail');
+    const note = screen.getByRole('textbox', { name: 'Note on 9.0.80' }) as HTMLInputElement;
+    expect(note.value).toBe('Patched · Ask the vendor');
+    fireEvent.focus(note);
+    fireEvent.blur(note);
+    expect(patchMock).not.toHaveBeenCalled();
   });
 
   it('places the drawer under the application bar and closes it on escape', async () => {
@@ -1377,8 +1391,8 @@ describe('VulnerabilitiesPage', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       const list = document.getElementById(toggle.getAttribute('aria-controls')!) as HTMLElement;
       expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-        'Apache Software Foundation · Apache Tomcat: versions 9.0.0.M1 to 9.0.98 affected; all other versions: not affected',
-        'CPE identifier a:apache:tomcat: versions before 9.0.99',
+        'CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0.M1 to 9.0.98 affected; all other versions: not affected',
+        'NVD: CPE identifier a:apache:tomcat: versions before 9.0.99',
       ]);
       fireEvent.click(toggle);
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -1483,12 +1497,17 @@ describe('VulnerabilitiesPage', () => {
       expect(document.querySelector('[data-sources]')).toBeNull();
     });
 
+    it('says the month of the Windows update that fixed a vulnerability no source bounds', async () => {
+      const text = await openPanel(verdict({ matching: false, verdict_source: 'cve_org', verdict_fixed_version: '10.0.17763.1577', verdict_update_month: '2019-05', match_sources: ['nvd'], matches: [] }));
+      expect(text).toBe(`Ruled out on ${day()}. Microsoft fixed it in its update of May 2019; the installed build is more recent.`);
+    });
+
     it('opens both readings when the sources disagree', async () => {
       const text = await openPanel(verdict({ match_basis: 'sources_disagree', match_sources: ['nvd'], matches }));
-      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, the other source says it is not`);
+      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);
       expect(screen.getByRole('button', { name: 'Why this row: 9.0.80' })).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByText(/versions before 9\.0\.85/)).toBeInTheDocument();
-      expect(screen.getByText(/9\.0\.79/)).toBeInTheDocument();
+      expect(screen.getByText(/^NVD: .*versions before 9\.0\.85/)).toBeInTheDocument();
+      expect(screen.getByText(/^CVE\.org: .*9\.0\.79/)).toBeInTheDocument();
     });
 
     it('shows the match in the list, filters on it, and mutes a row that no longer matches', async () => {
@@ -1505,8 +1524,14 @@ describe('VulnerabilitiesPage', () => {
         unmount();
         return text;
       };
-      expect(cell({ match_basis: 'sources_disagree' })).toBe('To confirm: the sources disagree');
-      expect(cell({ match_basis: 'version_not_comparable' })).toBe('To confirm: version not comparable');
+      // A short label that fits the column; the full reason on hover.
+      expect(cell({ match_basis: 'sources_disagree' })).toBe('Sources disagree');
+      expect(cell({ match_basis: 'version_not_comparable' })).toBe('To confirm');
+      expect(cell({ match_basis: 'version_unknown' })).toBe('Potential');
+      // A certain row says nothing.
+      expect(cell({ match_basis: 'version_in_range' })).toBe('');
+      const { container } = render(<ThemeProvider theme={createAppTheme('light')}>{match.cellRenderer({ data: { ...ROW, ...verdict({ match_basis: 'sources_disagree' }), id: 'row-1' } })}</ThemeProvider>);
+      expect(container.querySelector('[data-match]')).toHaveAttribute('aria-description', `To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);
       expect(cell({ matching: false })).toBe('Ruled out');
       expect(cell({ matching: false, verdict_source: null })).toBe('No longer matches');
       expect(grid.props!.getRowClass({ data: { ...ROW, matching: false } })).toBe('vulnerability-row-muted');

@@ -20,7 +20,7 @@ const postMock = vi.mocked(api.post);
 
 const version = (over: Partial<TechnologyVulnerabilityVersion>): TechnologyVulnerabilityVersion => ({
   version_id: 'v-1', label: '10.1', alerts: true, installed: true, servers: 4,
-  open: { critical: 2, high: 0, medium: 1, low: 0, none: 0, unknown: 0 }, total: 5, ...over,
+  open: { critical: 2, high: 0, medium: 1, low: 0, none: 0, unknown: 0 }, total: 3, cves: 5, ...over,
 });
 
 const summary = (over: Record<string, unknown> = {}) => ({
@@ -31,11 +31,12 @@ const summary = (over: Record<string, unknown> = {}) => ({
   collecting: false,
   products: [],
   search: 'searched',
-  cves: 3,
+  to_review: 4,
+  cves: 6,
   versions: [
     version({}),
-    version({ version_id: 'v-2', label: '9.0', alerts: false, servers: 1, open: { critical: 0, high: 1, medium: 0, low: 0, none: 0, unknown: 0 }, total: 1 }),
-    version({ version_id: null, label: null, alerts: true, servers: 0, open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 2 }),
+    version({ version_id: 'v-2', label: '9.0', alerts: false, servers: 1, open: { critical: 0, high: 1, medium: 0, low: 0, none: 0, unknown: 0 }, total: 1, cves: 1 }),
+    version({ version_id: null, label: null, alerts: true, servers: 0, open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 0, cves: 2 }),
   ],
   ...over,
 });
@@ -64,15 +65,15 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(false);
     const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
     expect(getMock).toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/summary');
-    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities3/);
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities4/);
     expect(within(table).getAllByRole('columnheader').map((th) => th.textContent))
       .toEqual(['Version', 'Servers', 'Critical', 'High', 'Medium', 'Low', 'Not rated', 'Total', '']);
     const rows = within(table).getAllByRole('row').slice(1);
-    // A zero is a tertiary dot; Total counts every state.
+    // A zero is a tertiary dot; Total is the sum of the columns.
     expect(rows.map((row) => row.textContent)).toEqual([
-      '10.142·1··5See',
+      '10.142·1··3See',
       '9.0Excluded from alerts1·1···1See',
-      'Version not recorded (potentially concerned)0·····2See',
+      'Version not recorded (potentially concerned)0·····0See',
     ]);
     // Every number column is right-aligned, its figures in tabular numbers.
     const cells = Array.from(rows[0].querySelectorAll('td'));
@@ -87,10 +88,10 @@ describe('TechnologyVulnerabilitiesSection', () => {
     const critical = within(table).getByRole('columnheader', { name: 'Critical' });
     expect(critical.querySelector('[data-severity="critical"]')).toBeTruthy();
     fireEvent.mouseOver(critical.querySelector('[data-severity]') as HTMLElement);
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Critical: CVE still to review. Total counts every state.');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Critical: CVE still to review.');
     const links = within(table).getAllByRole('link', { name: 'See' });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/it/vulnerabilities?technology=TEC-7&version=10.1&alerts=all',
+      '/it/vulnerabilities?technology=TEC-7&version=10.1',
       '/it/vulnerabilities?technology=TEC-7&version=9.0&alerts=all',
       // Every CVE of the unknown version is reviewed: the page opens on every state.
       '/it/vulnerabilities?technology=TEC-7&version=none&alerts=all&state=all',
@@ -100,6 +101,22 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Change' })).toBeNull();
+  });
+
+  it('says apart what the lines keep out of the alerts, with its own link', async () => {
+    getMock.mockResolvedValue({
+      data: summary({
+        technology_alerts: false, system_alerts: 'when_known', to_review: 16, excluded: 6599, cves: 6615,
+        versions: [version({ label: '2022', servers: 2, open: { critical: 0, high: 8, medium: 8, low: 0, none: 0, unknown: 0 }, total: 16, cves: 6615 })],
+      }),
+    } as any);
+    renderSection(false);
+    const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
+    expect(within(table).getAllByRole('row')[1].textContent).toBe('20222·88··16See');
+    expect(screen.getByRole('link', { name: '6,599 vulnerabilities excluded from alerts' }).getAttribute('href'))
+      .toBe('/it/vulnerabilities?technology=TEC-7&alerts=excluded');
+    expect(within(table).getByRole('link', { name: 'See' }).getAttribute('href')).toBe('/it/vulnerabilities?technology=TEC-7&version=2022');
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities16/);
   });
 
   it('counts a CVE rated None with Low, and one with no severity yet as Not rated', async () => {
@@ -118,15 +135,15 @@ describe('TechnologyVulnerabilitiesSection', () => {
     getMock.mockResolvedValue({
       data: summary({
         versions: [
-          version({ open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 1 }, total: 3 }),
-          version({ version_id: 'v-2', label: '9.0', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 3 }),
+          version({ open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 1 }, total: 1, cves: 3 }),
+          version({ version_id: 'v-2', label: '9.0', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 0, cves: 3 }),
         ],
       }),
     } as any);
     renderSection(false);
     const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
     expect(within(table).getAllByRole('link', { name: 'See' }).map((link) => link.getAttribute('href'))).toEqual([
-      '/it/vulnerabilities?technology=TEC-7&version=10.1&alerts=all',
+      '/it/vulnerabilities?technology=TEC-7&version=10.1',
       '/it/vulnerabilities?technology=TEC-7&version=9.0&alerts=all&state=all',
     ]);
     // The page reads `state`: absent is To review, `all` drops the state filter.
@@ -185,10 +202,12 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('names the versions excluded when the technology stays included', async () => {
     getMock.mockResolvedValue({
-      data: summary({ technology_alerts: true, versions_included: 4, versions_excluded: 1 }),
+      data: summary({ technology_alerts: true, versions_included: 4, versions_excluded: 1, excluded: 5 }),
     } as any);
     renderSection(true);
     expect(await screen.findByText('1 version excluded from alerts')).toBeTruthy();
+    // That version counts its own vulnerabilities, on its line.
+    expect(screen.queryByText('5 vulnerabilities excluded from alerts')).toBeNull();
     expect(screen.getByRole('link', { name: 'Change' })).toBeTruthy();
   });
 
@@ -262,7 +281,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   ])('says why and never "none known" when the search state is %s', async (search, sentence) => {
     const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
     getMock.mockResolvedValue({
-      data: summary({ search, cves: 0, versions: [version({ open: zero, total: 0 })] }),
+      data: summary({ search, cves: 0, versions: [version({ open: zero, total: 0, cves: 0 })] }),
     } as any);
     renderSection(false);
     expect(await screen.findByText(sentence)).toBeTruthy();
@@ -301,7 +320,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
         cves: 3,
         versions: [version({
           version_id: 'v-empty', label: '8.0', servers: 2,
-          open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 0,
+          open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, total: 0, cves: 0,
         })],
       }),
     } as any);
@@ -310,12 +329,12 @@ describe('TechnologyVulnerabilitiesSection', () => {
     const row = within(table).getAllByRole('row')[1];
     expect(row.textContent).toBe('8.02·····0');
     expect(within(row).queryByRole('link', { name: 'See' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities3/);
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities4/);
     expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
   });
 
   const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
-  const unusedVersion = (version_id: string, label: string) => version({ version_id, label, installed: false, servers: 0, open: zero, total: 0 });
+  const unusedVersion = (version_id: string, label: string) => version({ version_id, label, installed: false, servers: 0, open: zero, total: 0, cves: 0 });
   const answers = (data: unknown, published: unknown) => getMock.mockImplementation(async (url: string) => (
     url.endsWith('/published') ? { data: published } : { data }
   ) as any);
@@ -332,7 +351,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     await screen.findByTestId('vulnerabilities-unused-title');
     const table = screen.getByRole('table', { name: 'Vulnerabilities' });
     expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
-      '10.142·1··5See', 'Versions nothing uses', '12.0·····0', '11.0·3···3',
+      '10.142·1··3See', 'Versions nothing uses', '12.0·····0', '11.0·3···3',
     ]);
     expect(getMock).toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/published');
   });

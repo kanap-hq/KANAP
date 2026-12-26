@@ -281,16 +281,18 @@ Below them, when vulnerabilities are followed, the **Vulnerabilities** section s
 
 #### Vulnerabilities
 
-A summary of the vulnerabilities, one line per version in use of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities, every state.
+A summary of the vulnerabilities, one line per version in use of the technology, in the order of the versions table. The count next to the title is the number of distinct vulnerabilities these lines count.
 
 | Column | What it shows |
 |---|---|
 | **Version** | The version. A version out of the alerts is greyed and says **Excluded from alerts**. **Version not recorded (potentially concerned)** groups the servers and applications that name no version; this line shows only when there are some |
 | **Servers** | How many servers in service have this version recorded on themselves. Clusters and the servers that run inside another one are not counted. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts) |
 | **Critical**, **High**, **Medium**, **Low**, **Not rated** | One column per severity: the vulnerabilities still to review. A vulnerability rated **None** counts with **Low**. A dot stands for none left. Hover a header for a reminder |
-| **Total** | The distinct vulnerabilities of this version, every state |
+| **Total** | The vulnerabilities of the severity columns, together |
 
-**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the version: on its vulnerabilities to review when it has some, on every state otherwise. **See everything on the Vulnerabilities page**, under the table, opens the page on the whole technology, every state.
+**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the version: on the vulnerabilities its line counts when it has some, on every state otherwise. **See everything on the Vulnerabilities page**, under the table, opens the page on the whole technology, every state.
+
+On an operating system, a version can be in the alerts only for the servers whose exact version is known. Its line then counts the vulnerabilities in the alerts. The others, which only concern the other servers, are counted above the table, for example "24 vulnerabilities excluded from alerts": the link opens them.
 
 The versions that no server and no application uses come last, under **Versions nothing uses**, with their published vulnerabilities by severity. They are there for information: they raise no alert, have no state to review and count nowhere, including next to the title.
 
@@ -353,7 +355,7 @@ A version such as 13.2 names a branch, and fixes come out under a longer number,
 
 When you change the version of a link, its exact version stays if it belongs to the new version. Otherwise Kadratis clears it: 13.2.9 goes away when the link moves to version 14.1. It also goes away with **Version unknown**. A number you type along with the new version is kept, and so is one recorded before you knew the version, unless it belongs to another version.
 
-When a number does not look like one of the version, such as 17.2 on version 16, one line says so under the field. Kadratis saves it all the same. The file import and Kad's preview say it too.
+When a number does not look like one of the version already recorded, or of the version you type, such as 17.2 on version 16, one line says so under the field. Kadratis saves it all the same. The file import and Kad's preview say it too.
 
 ---
 

@@ -2,6 +2,8 @@
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
 import { mergeTechnologies } from '../../applications/services/applications-relations.service';
+import { recordHistoryEntry } from '../../audit/record-history.inventory';
+import { presentItem, type AuditRow, type PageContext } from '../../audit/record-history/presenters';
 import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { TechnologyCatalogService } from '../catalog/technology-catalog.service';
@@ -269,6 +271,56 @@ async function testOperatingSystem() {
   });
 }
 
+/** What the history of a record's page tells of one entry, the records at the other end named by `names`. */
+function historyOf(entry: AuditEntry, table: 'technologies' | 'assets', recordId: string, names: Record<string, Record<string, string>>) {
+  const context: PageContext = {
+    entry: recordHistoryEntry(table)!, recordId, users: new Map(), versions: new Map(), deleted: new Map(),
+    references: new Map(Object.entries(names).map(([kind, byId]) => [kind, new Map(Object.entries(byId).map(([id, label]) => [id, { label } as any]))])) as any,
+    readable: { asset: true, application: true, technology: true } as any, dimensions: new Map(), categories: new Map(), entityLabels: new Map(),
+  };
+  const item = presentItem({
+    id: 'x', table_name: entry.table, record_id: entry.recordId, action: entry.action, before_json: entry.before, after_json: entry.after,
+    user_id: null, source: 'user', created_at: '2026-12-26T00:00:00.000Z', created_at_text: '2026-12-26T00:00:00.000Z',
+  } as unknown as AuditRow, context.entry, context);
+  return item.changes.map((change) => [change.field, change.dimension ?? (change.on as any)?.label, change.before ?? null, change.after ?? null]);
+}
+
+/** The history says the version a link leaves and the one it takes, before the number that goes with it. */
+async function testVersionInHistory() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, pg, v132, v14, srv, opts } = await seedPostgres(runner, 'number-history');
+    const crm = await application(runner, tenantId, 'crm');
+    const { audit, links, os } = wiring();
+    const names = { asset: { [srv]: 'srv' }, application: { [crm]: 'crm' }, technology: { [pg]: 'PostgreSQL' } };
+    const last = (table: 'technologies' | 'assets' = 'technologies') => historyOf(audit.at(-1)!, table, table === 'assets' ? srv : pg, names);
+
+    const server = String((await links.addAssetLink(pg, srv, { technology_version_id: v132, installed_version: '13.2.3' }, opts)).link_id);
+    await links.updateAssetLink(pg, server, { technology_version_id: v14 }, opts);
+    assert.deepEqual(last(), [['link_version', 'srv', '13.2', '14'], ['installed_version', 'srv', '13.2.3', null]]);
+    assert.deepEqual(last('assets'), [['link_version', 'PostgreSQL', '13.2', '14'], ['installed_version', 'PostgreSQL', '13.2.3', null]]);
+    await links.updateAssetLink(pg, server, { technology_version_id: null }, opts);
+    assert.deepEqual(last(), [['link_version', 'srv', '14', null]], 'the version is no longer known');
+    await links.updateAssetLink(pg, server, { notes: 'Primary' }, opts);
+    assert.deepEqual(last(), [['notes', undefined, null, 'Primary']], 'a note is no change of version');
+
+    const declared = String((await links.declareApplicationTechnology(crm, pg, { technology_version_id: null }, opts)).link_id);
+    await links.updateApplicationLink(pg, declared, { technology_version_id: v14, installed_version: '14.1' }, opts);
+    assert.deepEqual(last(), [['link_version', 'crm', null, '14'], ['installed_version', 'crm', null, '14.1']]);
+
+    // The operating system of a server that takes another version: one change, not a link removed and one added.
+    const suse = await technology(runner, tenantId, 2, 'SUSE Linux', 'operating_system');
+    const [sp5, sp6] = [await version(runner, tenantId, suse, '15 SP5'), await version(runner, tenantId, suse, '15 SP6')];
+    const set = (versionId: string | null) => os.setFromBody(runner.manager, tenantId, srv, { technology_id: suse, technology_version_id: versionId }, 'manual', null);
+    await set(null);
+    for (const [versionId, before, after] of [[sp5, null, '15 SP5'], [sp6, '15 SP5', '15 SP6'], [null, '15 SP6', null]] as const) {
+      const entries = audit.length;
+      await set(versionId);
+      assert.equal(audit.length, entries + 1);
+      assert.deepEqual(historyOf(audit.at(-1)!, 'assets', srv, { technology: { [suse]: 'SUSE Linux' } }), [['link_version', 'SUSE Linux', before, after]]);
+    }
+  });
+}
+
 function csvFile(content: string): Express.Multer.File {
   return { buffer: Buffer.from(content, 'utf8'), originalname: 'links.csv' } as Express.Multer.File;
 }
@@ -354,6 +406,7 @@ runSpecs('installed-version-links.integration', [
   ['a deleted version leaves its numbers', testVersionDeleted],
   ['every server read gives the number', testServerReads],
   ['the operating system', testOperatingSystem],
+  ['a change of version in the history', testVersionInHistory],
   ['the two link files, there and back', testLinkFiles],
   ['tenant isolation', testIsolation],
 ]).catch((err) => {
