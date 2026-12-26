@@ -22,6 +22,7 @@ import { vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, openRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, technologyInEstateSql } from './vulnerability-reach-counts';
 import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
+import { cumulativeMonthSql } from './windows-cumulative-updates';
 
 /** The sheet of the vulnerabilities workbook. */
 const VULNERABILITIES_SHEET: Record<CsvLanguage, string> = { en: 'Vulnerabilities', fr: 'Vulnérabilités', de: 'Schwachstellen', es: 'Vulnerabilidades' };
@@ -196,6 +197,8 @@ type Row = {
   verdict_source: MatchSource | null;
   verdict_at: Date | null;
   verdict_fixed_version: string | null;
+  /** Set aside by the cumulative updates of Windows: the month of the update that fixed it, `2020-08`. */
+  verdict_update_month: string | null;
 };
 
 /** A row of the list grid: the row, with its CVE. */
@@ -347,7 +350,7 @@ function presentCve(c: Omit<Cve, 'cvss_vector' | 'reference_urls'>) {
 
 /** The matching's last verdict, as every answer gives it. */
 function presentVerdict(r: Row) {
-  return { verdict_source: r.verdict_source, verdict_at: r.verdict_at, verdict_fixed_version: r.verdict_fixed_version };
+  return { verdict_source: r.verdict_source, verdict_at: r.verdict_at, verdict_fixed_version: r.verdict_fixed_version, verdict_update_month: r.verdict_update_month };
 }
 
 /** A row to review that no longer matches: kept as a trace, it concerns nothing any more. */
@@ -969,7 +972,8 @@ export class VulnerabilitiesService {
     tv.detected_at, tv.state_changed_at,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
     t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
-    ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version`;
+    ${vulnerabilityAlertsSql('v', 't')} AS alerts, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version,
+    ${cumulativeMonthSql('tv')} AS verdict_update_month`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
 
