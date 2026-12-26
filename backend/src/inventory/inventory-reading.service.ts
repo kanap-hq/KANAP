@@ -353,7 +353,7 @@ export class InventoryReadingService {
     );
   }
 
-  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it, or something was written for it once. */
+  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it or took it back, or something was written for it once. */
   private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
     const kept = new Set(read);
     const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !kept.has(row.external_id));
@@ -363,7 +363,7 @@ export class InventoryReadingService {
       [tenantId, absent.map(({ id }) => id)],
     );
     const known = new Set(written.map(({ id }) => id));
-    const stays = (row: StoredHost) => !!row.asset_id || row.proposal.by === 'person' || known.has(row.id);
+    const stays = (row: StoredHost) => !!row.asset_id || row.proposal.by === 'person' || !!row.proposal.for_person || known.has(row.id);
     const signalled = absent.filter((row) => row.state !== 'missing' && row.state !== 'ignored' && stays(row)).map((row) => row.id);
     const left = absent.filter((row) => !stays(row)).map((row) => row.id);
     if (signalled.length > 0) {
@@ -380,31 +380,41 @@ export class InventoryReadingService {
   /**
    * What the software nobody decided on is, with the rules, the catalog and the workspace of today.
    * One already tied to a technology or an application keeps it: the past decision comes first. A
-   * target deleted since is a question again, until a person answers it.
+   * target deleted since is a question again, until a person answers it. So is one Kad set aside, once the
+   * products it may be are no longer those he saw: a name published since may carry vulnerabilities.
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
-    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
-      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target,
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
+      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad,
               CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
           AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
-            OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted')
+            OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted'
+            OR (decided_as = 'kad' AND state = 'set_aside'))
         ORDER BY id`,
       [tenantId, ids ?? null],
     );
     if (rows.length === 0) return;
     const names = await this.names.load(mg, tenantId, rows);
+    const reopened: SoftwareChange[] = [];
     const changed = rows.flatMap((row) => {
       const found = recognize(row, names);
       // What was deleted, or refused by its record, is a person's to say, whatever the rules find.
       const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
+      const facts = (candidates: readonly SoftwareTarget[]) => candidates.map((item) => stable(item)).sort().join();
+      const sameCandidates = facts(row.candidates) === facts(next.candidates);
+      if (row.by_kad && row.state === 'set_aside') {
+        if (!sameCandidates) reopened.push({ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) });
+        return [];
+      }
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
       // Other facts: what Kad said he missed no longer holds, and he is asked again. A refusal keeps its reason.
-      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked, ...targetColumns(next.target) }];
+      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked && !(sameCandidates && row.state === next.state && row.reason === next.reason), ...targetColumns(next.target) }];
     });
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
+    if (reopened.length > 0) await writeSoftware(mg, tenantId, reopened, 'rules');
   }
 }
 
@@ -439,19 +449,20 @@ export function targetColumns(target: SoftwareTarget | null) {
 
 type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null; forget_note?: boolean } & ReturnType<typeof targetColumns>;
 
-/** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is. */
-export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | null): Promise<void> {
+/** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is; `rules` when they take back what Kad decided. */
+export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | 'rules' | null): Promise<void> {
+  const mode = decided === undefined ? 'keep' : decided === 'rules' ? 'rules' : decided?.as ?? 'back';
   await mg.query(
     `UPDATE inventory_software s
         SET state = c.state, reason = c.reason, candidates = COALESCE(c.candidates, s.candidates), target_kind = c.target_kind,
             target = NULLIF(c.target, 'null'::jsonb), technology_id = c.technology_id, application_id = c.application_id,
-            decided_as = CASE $3 WHEN 'keep' THEN s.decided_as WHEN 'back' THEN NULL ELSE $3 END,
+            decided_as = CASE WHEN $3 = 'keep' THEN s.decided_as WHEN $3 IN ('back', 'rules') THEN NULL ELSE $3 END,
             decided_by = CASE $3 WHEN 'keep' THEN s.decided_by ELSE $4::uuid END,
-            decided_at = CASE $3 WHEN 'keep' THEN s.decided_at WHEN 'back' THEN NULL ELSE now() END,
+            decided_at = CASE WHEN $3 = 'keep' THEN s.decided_at WHEN $3 IN ('back', 'rules') THEN NULL ELSE now() END,
             decision_note = CASE WHEN $3 <> 'keep' THEN c.note WHEN c.forget_note AND s.decided_at IS NULL THEN NULL ELSE s.decision_note END,
             for_person = s.for_person OR $3 = 'back'
        FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text, forget_note boolean)
       WHERE s.tenant_id = $1 AND s.id = c.id`,
-    [tenantId, JSON.stringify(changes), decided === undefined ? 'keep' : decided?.as ?? 'back', decided?.userId ?? null],
+    [tenantId, JSON.stringify(changes), mode, typeof decided === 'object' ? decided?.userId ?? null : null],
   );
 }

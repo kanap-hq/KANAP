@@ -271,6 +271,11 @@ async function testServers(world: World) {
   assert.deepEqual((await controller.undoServers({ ids: [app.id] }, world.ctx)).items.map(({ state, for_person }) => [state, for_person]), [['to_decide', true]]);
   await read(world, hosts());
   assert.equal((await questions(world)).servers.total, 0);
+  // Away from a complete reading, then back: still theirs.
+  await read(world, hosts().filter(({ host: { name } }) => name !== 'dinan-app.example.test'));
+  await read(world, hosts());
+  assert.equal((await serverNamed(world, 'dinan-app.example.test')).for_person, true);
+  assert.equal((await questions(world)).servers.total, 0);
 }
 
 /** One record, two machines: his answer does not hold against another machine that has the same right, nor against a person. */
