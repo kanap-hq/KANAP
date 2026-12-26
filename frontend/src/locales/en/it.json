@@ -855,13 +855,15 @@
           "left": "Left open"
         },
         "reasons": {
-          "no_fix": "No known fix",
+          "no_fix": "No fix named by the sources",
           "version_unknown": "Version not recorded"
         },
-        "otherVersion": "Another version: no fix is known in {{version}}",
+        "otherVersion": "Another version: the sources name no fix in {{version}}",
+        "targetHint": "Vulnerabilities known only in the new version are not counted.",
+        "packageHint": "Installed from a package: the Linux distribution may already ship the fix under its own number.",
         "exploitedHint": "Exploited vulnerabilities this update closes",
         "severeHint": "Critical or high vulnerabilities this update closes",
-        "toConfirmHint": "The sources do not say clearly whether the update fixes these vulnerabilities. They are not counted as closed.",
+        "toConfirmHint": "The sources do not say clearly whether these vulnerabilities are fixed: they disagree, or give no version. They are not counted as closed.",
         "applicationsHidden_one": "{{count, count}} more application you cannot view",
         "applicationsHidden_other": "{{count, count}} more applications you cannot view",
         "otherFilters": "Also filtered by: {{columns}}",

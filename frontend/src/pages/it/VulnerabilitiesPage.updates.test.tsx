@@ -121,7 +121,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const other = { ...UPDATE, installed_version: null, target: { ...UPDATE.target, version: '10.1', number: '10.1.57', same_version: false } };
     expect([cell('version', other), cell('target', other)]).toEqual(['9.0', '10.1 (10.1.57)']);
     const none = { ...UPDATE, target: null, reason: 'no_fix', next: null };
-    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No known fix', '', '']);
+    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named by the sources', '', '']);
     expect(cell('target', { ...none, reason: 'version_unknown' })).toBe('Version not recorded');
     // The total row: its text alone.
     const total = { technology: 'Total: 49 updates' };
@@ -129,6 +129,38 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(cell('closed', build)).toBe('3');
     expect(cell('closed', { ...build, closed: { total: 5357, exploited: 66, severe: 3933 } })).toBe('5,357');
     expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012 })).toBe('Total: 49 updates (5,012 of 5,376 CVE closed)');
+  });
+
+  it('shows every default column beside the open menu on a 1440-pixel screen', () => {
+    renderPage();
+    const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
+    expect(shown.map((col) => col.colId)).toEqual(expect.arrayContaining(['left', 'support_end']));
+    expect(shown.reduce((total, col) => total + (col.width ?? col.minWidth), 0)).toBeLessThanOrEqual(1180);
+  });
+
+  it('says what the figures leave out: the vulnerabilities of the new version, and the fix of a distribution', async () => {
+    const LIMIT = 'Vulnerabilities known only in the new version are not counted.';
+    const PACKAGE = /the Linux distribution may already ship the fix under its own number/;
+    renderPage();
+    expect(column('target').headerTooltip).toBe(LIMIT);
+    const hint = (installed_version: string | null, more = {}) => {
+      const Renderer = column('target').cellRenderer;
+      const drawn = render(themed(<div data-testid="drawn"><Renderer data={{ ...UPDATE, installed_version, ...more }} /></div>));
+      const text = drawn.getByTestId('drawn').querySelector('[aria-description]')?.getAttribute('aria-description') ?? '';
+      drawn.unmount();
+      return text;
+    };
+    for (const number of ['2.4.57-2+deb12u1', '1:9.6p1-3ubuntu13.5', '2.4.57-11.el9_4.1', '2.4.62-1']) expect(hint(number), number).toMatch(PACKAGE);
+    expect(hint('2.4.57-2+deb12u1', { target: null, reason: 'no_fix' })).toMatch(PACKAGE);
+    for (const number of [null, '9.0.80', '10.0.20348.2000', '8.0.3-24022515', '13.2.1+security-01']) expect(hint(number), String(number)).toBe('');
+
+    listed(SEVERITY);
+    act(() => grid.props!.onCellClicked({ data: UPDATE }));
+    expect(await screen.findByText(LIMIT)).toBeInTheDocument();
+    expect(screen.queryByText(PACKAGE)).toBeNull();
+    getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, id: 'package', installed_version: '2.4.57-2+deb12u1' } } as any);
+    act(() => grid.props!.onCellClicked({ data: { ...UPDATE, id: 'package' } }));
+    expect(await screen.findByText(PACKAGE)).toBeInTheDocument();
   });
 
   it('names a filter of the other view, and removes it alone', () => {
