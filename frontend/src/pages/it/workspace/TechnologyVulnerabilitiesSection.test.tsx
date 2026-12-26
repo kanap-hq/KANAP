@@ -6,10 +6,6 @@ import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
 import { createAppTheme } from '../../../config/ThemeContext';
-import en from '../../../locales/en/it.json';
-import fr from '../../../locales/fr/it.json';
-import de from '../../../locales/de/it.json';
-import es from '../../../locales/es/it.json';
 import TechnologyVulnerabilitiesSection, { type TechnologyVulnerabilityVersion } from './TechnologyVulnerabilitiesSection';
 import { filterModelFromSearch } from '../VulnerabilitiesPage';
 
@@ -101,7 +97,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     ]);
     expect(screen.getByRole('link', { name: 'See everything on the Vulnerabilities page' }).getAttribute('href'))
       .toBe('/it/vulnerabilities?technology=TEC-7&alerts=all&state=all');
-    expect(screen.queryByTestId('vulnerabilities-not-installed')).toBeNull();
+    expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Change' })).toBeNull();
   });
@@ -298,66 +294,71 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(row.textContent).toBe('8.02·····0');
     expect(within(row).queryByRole('link', { name: 'See' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).toMatch(/^Vulnerabilities3/);
-    expect(screen.queryByTestId('vulnerabilities-not-installed')).toBeNull();
+    expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
   });
 
-  it('names the versions that are not installed in one line under the table', async () => {
-    getMock.mockResolvedValue({
-      data: summary({
-        cves: 4,
-        versions_excluded: 1,
-        versions: [
-          version({}),
-          version({ version_id: 'v-11', label: '11.0', installed: false, servers: 0, total: 0 }),
-          version({ version_id: 'v-2019', label: '8.5', alerts: false, installed: false, servers: 0, total: 0 }),
-          version({ version_id: null, label: null, installed: false, servers: 0, total: 0 }),
-        ],
-      }),
-    } as any);
-    renderSection(false);
-    const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
-    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['10.142·1··5See']);
-    const line = screen.getByTestId('vulnerabilities-not-installed');
-    expect(line.textContent).toBe('Not installed: 11.0, 8.5, Version not recorded (potentially concerned)');
-    // Under the table, before the link to the page.
-    const all = screen.getByRole('link', { name: 'See everything on the Vulnerabilities page' });
-    expect(Boolean(table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(Boolean(line.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    fireEvent.mouseOver(line);
-    expect((await screen.findByRole('tooltip')).textContent).toBe(
-      'Vulnerabilities are only looked up for versions installed on a server or declared by an application.',
+  const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
+  const unusedVersion = (version_id: string, label: string) => version({ version_id, label, installed: false, servers: 0, open: zero, total: 0 });
+  const answers = (data: unknown, published: unknown) => getMock.mockImplementation(async (url: string) => (
+    url.endsWith('/published') ? { data: published } : { data }
+  ) as any);
+
+  it('lists the versions nothing uses under their own title, with their published CVE', async () => {
+    answers(
+      summary({ cves: 4, versions: [version({}), unusedVersion('v-11', '11.0'), unusedVersion('v-12', '12.0')] }),
+      { versions: [
+        { version_id: 'v-12', label: '12.0', open: zero, total: 0 },
+        { version_id: 'v-11', label: '11.0', open: { ...zero, high: 3 }, total: 3 },
+      ] },
     );
+    renderSection(false);
+    await screen.findByTestId('vulnerabilities-unused-title');
+    const table = screen.getByRole('table', { name: 'Vulnerabilities' });
+    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
+      '10.142·1··5See', 'Versions nothing uses', '12.0·····0', '11.0·3···3',
+    ]);
+    expect(getMock).toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/published');
   });
 
-  it('shows the line alone when no version is installed', async () => {
-    getMock.mockResolvedValue({
-      data: summary({ cves: 1, versions: [version({ version_id: 'v-2025', label: '2025', installed: false, total: 1 })] }),
-    } as any);
-    renderSection(false, '/it/technologies/TEC-7/compliance', 'light');
-    expect((await screen.findByTestId('vulnerabilities-not-installed')).textContent).toBe('Not installed: 2025');
-    expect(screen.queryByRole('table', { name: 'Vulnerabilities' })).toBeNull();
+  it('shows the published CVE of an unused technology under the sentence that nothing uses it', async () => {
+    answers(
+      summary({ search: 'unused', cves: 0, versions: [unusedVersion('v-12', '12.0')] }),
+      { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
+    );
+    renderSection(false);
+    expect(await screen.findByText('No server or application uses this technology yet.')).toBeTruthy();
+    await screen.findByTestId('vulnerabilities-unused-title');
     expect(screen.queryByRole('link', { name: 'See' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See everything on the Vulnerabilities page' })).toBeNull();
   });
 
-  it('names the versions that are not installed in every language', () => {
-    type Section = { notInstalledList_one: string; notInstalledList_other: string; notInstalledHint: string };
-    const section = (tree: unknown) => (tree as { pages: { vulnerabilities: { section: Section } } }).pages.vulnerabilities.section;
-    expect(section(en)).toMatchObject({
-      notInstalledList_other: 'Not installed: {{versions}}',
-      notInstalledHint: 'Vulnerabilities are only looked up for versions installed on a server or declared by an application.',
-    });
-    expect(section(fr)).toMatchObject({
-      notInstalledList_one: 'Non installée : {{versions}}',
-      notInstalledList_other: 'Non installées : {{versions}}',
-      notInstalledHint: 'Les vulnérabilités ne sont recherchées que pour les versions installées sur un serveur ou déclarées par une application.',
-    });
-    expect(section(de)).toMatchObject({
-      notInstalledList_other: 'Nicht installiert: {{versions}}',
-      notInstalledHint: 'Schwachstellen werden nur für Versionen gesucht, die auf einem Server installiert oder von einer Anwendung deklariert sind.',
-    });
-    expect(section(es)).toMatchObject({
-      notInstalledList_other: 'No instaladas: {{versions}}',
-      notInstalledHint: 'Solo se buscan vulnerabilidades de las versiones instaladas en un servidor o declaradas por una aplicación.',
-    });
+  it('keeps only the unused versions with a CVE while the search is not complete', async () => {
+    answers(
+      summary({ search: 'failed', cves: 0, versions: [unusedVersion('v-12', '12.0'), unusedVersion('v-11', '11.0')] }),
+      { versions: [
+        { version_id: 'v-12', label: '12.0', open: zero, total: 0 },
+        { version_id: 'v-11', label: '11.0', open: { ...zero, low: 1 }, total: 1 },
+      ] },
+    );
+    renderSection(false);
+    await screen.findByTestId('vulnerabilities-unused-title');
+    const table = screen.getByRole('table', { name: 'Vulnerabilities' });
+    expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['Versions nothing uses', '11.0···1·1']);
+  });
+
+  it('does not read published CVE without an identifier, or with every version in use', async () => {
+    getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', cves: 0, versions: [unusedVersion('v-12', '12.0')] }) } as any);
+    renderSection(false);
+    expect(await screen.findByText('No vulnerability can be looked up: this technology has no identifier.')).toBeTruthy();
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the published CVE are being read', async () => {
+    getMock.mockImplementation((url: string) => (url.endsWith('/published')
+      ? new Promise(() => undefined)
+      : Promise.resolve({ data: summary({ versions: [version({}), unusedVersion('v-11', '11.0')] }) })) as any);
+    renderSection(false);
+    expect(await screen.findByText('Reading published vulnerabilities…')).toBeTruthy();
+    expect(screen.queryByTestId('vulnerabilities-unused-title')).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import { gridTextClause, gridTextModel } from '../technologies/technologies.serv
 import { TechnologyReachService } from '../technologies/technology-reach.service';
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
-import { probesOf, productsOf, readCveNames, VulnerabilityMatchService } from './vulnerability-match.service';
+import { probesOf, productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
@@ -1492,6 +1492,65 @@ export class VulnerabilitiesService {
         open: openOf(row),
         total: Number(row.total),
       })),
+    };
+  }
+
+  /**
+   * The published vulnerabilities of the versions nothing uses (no server in service, no application
+   * in service), by severity: the matching rule asked about them at read time (`wantedRows`), no row
+   * written, no state, no counter and no alert. Every declared version nothing uses gets a line,
+   * in the versions order; a retired technology and one with no identifier get none. Kept apart from
+   * `summary`, which stays as fast as it is.
+   */
+  async publishedForUnused(idOrRef: string, opts: VulnOpts) {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const identifiers = { id: tech.id, products: productsOf(tech.cpe_products), names: readCveNames(tech.cve_names) };
+    if (tech.lifecycle === 'retired' || (identifiers.products.length === 0 && identifiers.names.length === 0)) return { versions: [] };
+    const unused: Array<JudgedVersion & { id: string }> = await mg.query(
+      `WITH in_use AS MATERIALIZED (
+         SELECT DISTINCT l.technology_version_id
+           FROM (${assetLinksSql({ tenant: '$1', technologies: '$2' })}
+                 UNION ALL
+                 ${applicationLinksSql({ tenant: '$1', technologies: '$2' })}) l
+       )
+       SELECT v.id, v.label, v.cpe_version
+         FROM technology_versions v
+        WHERE v.tenant_id = $1 AND v.technology_id = $3
+          AND NOT EXISTS (SELECT 1 FROM in_use u WHERE u.technology_version_id = v.id)
+        ORDER BY ${versionOrderSql('v.label')}`,
+      [tenantId, [tech.id], tech.id],
+    );
+    if (unused.length === 0) return { versions: [] };
+    const wanted = Array.from((await this.matcher.wantedRows(mg, [identifiers], new Map([[tech.id, unused]]))).values());
+    // A CVE only CVE.org knows may not be in the screen cache yet: both joins hang on the CVE id.
+    const counts: Array<Record<string, string | number>> = await mg.query(
+      `SELECT k.version_id,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'critical')::int AS critical,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'high')::int AS high,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'medium')::int AS medium,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'low')::int AS low,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} = 'none')::int AS none,
+              count(*) FILTER (WHERE ${EFFECTIVE_SEVERITY} IS NULL)::int AS unknown,
+              count(*)::int AS total
+         FROM unnest($1::uuid[], $2::text[]) AS k(version_id, cve_id)
+         LEFT JOIN vulnerability_cves c ON c.cve_id = k.cve_id
+         LEFT JOIN vulnerability_cve_records r ON r.cve_id = k.cve_id
+        GROUP BY k.version_id`,
+      [wanted.map((row) => row.version_id), wanted.map((row) => row.cve_id)],
+    );
+    const byVersion = new Map(counts.map((row) => [String(row.version_id), row]));
+    return {
+      versions: unused.map((version) => {
+        const row = byVersion.get(version.id);
+        const count = (key: string) => Number(row?.[key] ?? 0);
+        return {
+          version_id: version.id,
+          label: version.label,
+          open: { critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low'), none: count('none'), unknown: count('unknown') },
+          total: count('total'),
+        };
+      }),
     };
   }
 

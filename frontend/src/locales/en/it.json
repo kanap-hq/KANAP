@@ -571,9 +571,10 @@
         "addIdentifier": "Add one",
         "cveOrgNotRead": "The CVE.org feed has not been read yet.",
         "retired": "Retired technology: vulnerabilities are not looked up.",
-        "notInstalledList_one": "Not installed: {{versions}}",
-        "notInstalledList_other": "Not installed: {{versions}}",
-        "notInstalledHint": "Vulnerabilities are only looked up for versions installed on a server or declared by an application.",
+        "unusedVersions": "Versions nothing uses",
+        "unusedVersionsHint": "Published vulnerabilities of the versions no server or application uses. They raise no alert.",
+        "publishedLoading": "Reading published vulnerabilities…",
+        "publishedFailed": "Published vulnerabilities could not be loaded.",
         "columns": {
           "openHint": "{{severity}}: CVE still to review. Total counts every state.",
           "total": "Total"

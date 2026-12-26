@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Box, Button, Link, Tooltip, Typography, useTheme } from '@mui/material';
+import { Box, Button, Link, Typography, useTheme } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import api from '../../../api';
+import InfoHint from '../../../components/workspace/InfoHint';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { SEVERITIES, versionText } from '../vulnerabilities/vulnerabilityTypes';
@@ -34,6 +35,15 @@ export type TechnologyVulnerabilityVersion = {
 /** What was looked up (`vulnerability-search-state.ts`): only `searched` lets an empty list mean "none known". */
 export type VulnerabilitySearchState =
   | 'searched' | 'unused' | 'no_identifier' | 'collecting' | 'failed' | 'cve_org_not_read' | 'retired';
+
+/** One version nothing uses, of `GET /technologies/:id/vulnerabilities/published`. */
+export type PublishedVersion = { version_id: string; label: string; open: VulnerabilityOpenCounts; total: number };
+
+/** The lines of the table: the versions in use, then, under their own title, those nothing uses. */
+type Row =
+  | { kind: 'installed'; version: TechnologyVulnerabilityVersion }
+  | { kind: 'title' }
+  | { kind: 'unused'; version: PublishedVersion };
 
 type VulnerabilitySectionData = {
   technology: { id: string; name?: string; reference: string | null };
@@ -82,8 +92,9 @@ type Props = {
 
 /**
  * The vulnerabilities of a technology, for its Compliance tab: one line per version in use, with
- * its servers, the CVE still to review in one column per severity, and the total. The versions not
- * in use are named in one line under the table. "See" opens the Vulnerabilities page on an installed version that has a
+ * its servers, the CVE still to review in one column per severity, and the total. Under their own
+ * title come the versions nothing uses, with their published CVE by severity, read apart and after
+ * (no alert, no counter). "See" opens the Vulnerabilities page on an installed version that has a
  * CVE: on its CVE to review when it has some, on every state otherwise. The count next to the title
  * is of distinct CVE, every state; "See everything" opens every state too. A member can match the
  * technology again.
@@ -115,7 +126,19 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const cves = data?.cves ?? 0;
   // Only the versions in use get a line; the others are named once, under the table.
   const installed = versions.filter((row) => row.installed);
-  const notInstalled = versions.filter((row) => !row.installed);
+  // The versions nothing uses: their published CVE are computed by the server at each read.
+  const unusedIds = versions.filter((row) => !row.installed && row.version_id).map((row) => row.version_id);
+  const readPublished = enabled && unusedIds.length > 0 && search !== 'retired' && search !== 'no_identifier';
+  const published = useQuery({
+    queryKey: ['vulnerabilities', 'technology', technologyId, 'published', unusedIds.join(','), search],
+    queryFn: async () => (await api.get<{ versions: PublishedVersion[] }>(`/technologies/${technologyId}/vulnerabilities/published`)).data,
+    enabled: readPublished,
+    // The heaviest technologies take a few seconds: not read again on every return to the window.
+    staleTime: 5 * 60 * 1000,
+  });
+  // While something was not looked up, a line of dots would read as "none known".
+  const complete = search === 'searched' || search === 'unused';
+  const unused = (readPublished ? published.data?.versions ?? [] : []).filter((row) => complete || row.total > 0);
   // A line of dots reads as "none known": only a successful search shows one.
   const showInstalled = installed.length > 0 && (installed.some((row) => row.total > 0) || (search === 'searched' && cves > 0));
   // The page's technology filter takes the reference: a raw id would show in it.
@@ -146,32 +169,48 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     }
   };
 
-  const columns: Array<RelationsColumn<TechnologyVulnerabilityVersion>> = [
+  const rows: Row[] = [
+    ...(showInstalled ? installed.map((version) => ({ kind: 'installed' as const, version })) : []),
+    ...(unused.length > 0 ? [{ kind: 'title' as const }] : []),
+    ...unused.map((version) => ({ kind: 'unused' as const, version })),
+  ];
+  const columns: Array<RelationsColumn<Row>> = [
     {
       key: 'version',
       header: t('pages.vulnerabilities.columns.version'),
+      span: (row) => (row.kind === 'title' ? Number.MAX_SAFE_INTEGER : 1),
       // The first column without a width is the one the table fades when the version is excluded.
-      render: (row) => (
-        <>
-          {versionText({ version_label: row.label }, t)}
-          {row.alerts === false && (
-            <Box component="span" data-muted-reason="" sx={{ ml: 1, fontSize: 11, color: 'kanap.text.tertiary' }}>
-              {t('pages.vulnerabilities.section.alerts.excluded')}
+      render: (row) => {
+        if (row.kind === 'title') {
+          return (
+            <Box component="span" data-testid="vulnerabilities-unused-title" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 500, color: 'kanap.text.secondary', pt: 1 }}>
+              {t('pages.vulnerabilities.section.unusedVersions')}
+              <InfoHint text={t('pages.vulnerabilities.section.unusedVersionsHint')} />
             </Box>
-          )}
-        </>
-      ),
+          );
+        }
+        return (
+          <>
+            {versionText({ version_label: row.version.label }, t)}
+            {row.kind === 'installed' && row.version.alerts === false && (
+              <Box component="span" data-muted-reason="" sx={{ ml: 1, fontSize: 11, color: 'kanap.text.tertiary' }}>
+                {t('pages.vulnerabilities.section.alerts.excluded')}
+              </Box>
+            )}
+          </>
+        );
+      },
     },
     {
       key: 'servers',
       header: t('pages.vulnerabilities.columns.servers'),
       width: 64,
       align: 'right',
-      render: (row) => <Box component="span" sx={numberSx}>{row.servers}</Box>,
+      render: (row) => row.kind === 'installed' ? <Box component="span" sx={numberSx}>{row.version.servers}</Box> : null,
     },
     // The CVE still to review, by severity: the header's hint says so, apart from Total.
-    ...openSeverityColumns<TechnologyVulnerabilityVersion>(
-      (row) => row.open,
+    ...openSeverityColumns<Row>(
+      (row) => (row as Exclude<Row, { kind: 'title' }>).version.open,
       t,
       mode,
       (severity) => t('pages.vulnerabilities.section.columns.openHint', { severity }),
@@ -181,17 +220,17 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       header: t('pages.vulnerabilities.section.columns.total'),
       width: 56,
       align: 'right',
-      render: (row) => <Box component="span" sx={{ ...numberSx, fontWeight: 500 }}>{row.total}</Box>,
+      render: (row) => row.kind !== 'title' ? <Box component="span" sx={{ ...numberSx, fontWeight: 500 }}>{row.version.total}</Box> : null,
     },
     {
       key: 'see',
       header: '',
       width: 48,
       align: 'right',
-      render: (row) => row.total > 0 ? (
+      render: (row) => row.kind === 'installed' && row.version.total > 0 ? (
         <Link
           component={RouterLink}
-          to={pageOf(row)}
+          to={pageOf(row.version)}
           underline="hover"
           onClick={(event) => event.stopPropagation()}
           sx={seeLinkSx}
@@ -253,25 +292,19 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       {query.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.loadFailed')}</RelationsEmpty>}
       {versions.length > 0 && (
         <>
-          {showInstalled && (
+          {rows.length > 0 && (
             <RelationsTable
               columns={columns}
-              rows={installed}
-              rowKey={(row) => row.version_id ?? 'none'}
-              rowMuted={(row) => row.alerts === false}
+              rows={rows}
+              rowKey={(row) => (row.kind === 'title' ? 'unused' : `${row.kind}:${row.version.version_id ?? 'none'}`)}
+              rowMuted={(row) => row.kind === 'installed' && row.version.alerts === false}
               ariaLabel={t('pages.vulnerabilities.section.title')}
             />
           )}
-          {notInstalled.length > 0 && (
-            <Tooltip title={t('pages.vulnerabilities.section.notInstalledHint')} placement="bottom-start">
-              <Typography data-testid="vulnerabilities-not-installed" sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: 1, width: 'fit-content', maxWidth: '100%' }}>
-                {t('pages.vulnerabilities.section.notInstalledList', {
-                  count: notInstalled.length,
-                  versions: notInstalled.map((row) => versionText({ version_label: row.label }, t)).join(', '),
-                })}
-              </Typography>
-            </Tooltip>
+          {readPublished && published.isLoading && (
+            <RelationsEmpty><span role="status">{t('pages.vulnerabilities.section.publishedLoading')}</span></RelationsEmpty>
           )}
+          {readPublished && published.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.publishedFailed')}</RelationsEmpty>}
           {cves > 0 && (
             <Box sx={{ mt: 1 }}>
               <Link component={RouterLink} to={`${pageBase}&alerts=all&state=all`} underline="hover" sx={{ fontSize: 13 }}>
