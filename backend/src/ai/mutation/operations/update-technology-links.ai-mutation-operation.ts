@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { z } from 'zod';
 import { linkProvenance } from '../../../common/link-provenance';
 import { textOrNull } from '../../../common/text-or-null';
+import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../../technologies/installed-version';
 import { TechnologyLinksService } from '../../../technologies/technology-links.service';
 import type { LinkWriteOptions } from '../../../technologies/technology-links.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
@@ -10,6 +11,7 @@ import {
   previewSummaryText,
   quoted,
   technologyLinkCardText,
+  technologyNumberCardText,
   technologyKeptVersionCardText,
   technologyVersionCardText,
   writeActionText,
@@ -30,11 +32,15 @@ import { previewTarget } from '../ai-preview-target';
 const OPERATING_SYSTEM_MESSAGE =
   "An operating system is recorded from the server's page, in its operating system field, not as a technology link.";
 
+const INSTALLED_VERSION = z.string().trim().max(INSTALLED_VERSION_MAX).nullable().optional()
+  .describe('Exact number installed (13.2.9) when the version is a branch (13.2). On a link already there, sets that number; null clears it. Never guess it.');
+
 const APPLICATION_ADD = z.object({
   application: z.string().trim().min(1)
     .describe('Application to declare the technology on: an APP-n reference or its exact name.'),
   version: z.string().trim().min(1).max(100).optional()
     .describe('Version label, as the screen writes it; created when the technology does not have it. Omitted: version unknown.'),
+  installed_version: INSTALLED_VERSION,
   servers: z.array(z.string().trim().min(1)).max(200).optional()
     .describe('Deployment servers of the application to install the technology on, by AST-n reference, exact name, hostname or fqdn. A server that already has the technology is left as it is.'),
 });
@@ -53,18 +59,20 @@ const SERVER_LINK = z.object({
     .describe('Version label, as the screen writes it; created when the technology does not have it. Omitted: version unknown.'),
 });
 
+const SERVER_ADD = SERVER_LINK.extend({ installed_version: INSTALLED_VERSION });
+
 export const UpdateTechnologyLinksInputSchema = z.object({
   technology: z.string().trim().min(1)
     .describe('Technology to link: a TEC-n reference, its UUID or its exact name.'),
   applications: z.object({
     add: z.array(APPLICATION_ADD).optional()
-      .describe('Applications to declare the technology on, each with its version and optional deployment servers.'),
+      .describe('Applications to declare the technology on, each with its version, exact number and optional deployment servers.'),
     remove: z.array(APPLICATION_REMOVE).optional()
       .describe('Applications to remove the technology from, with the version to remove or every version.'),
   }).optional(),
   servers: z.object({
-    add: z.array(SERVER_LINK).optional()
-      .describe('Servers to install the technology on directly, each with its version.'),
+    add: z.array(SERVER_ADD).optional()
+      .describe('Servers to install the technology on directly, each with its version and exact number.'),
     remove: z.array(SERVER_LINK).optional()
       .describe('Servers to remove the technology from, on the exact version (omitted: the version-unknown link).'),
   }).optional(),
@@ -77,10 +85,13 @@ export const UpdateTechnologyLinksInputSchema = z.object({
 
 type UpdateTechnologyLinksInput = z.infer<typeof UpdateTechnologyLinksInputSchema>;
 
-type Declaration = { link_id: string; version: AiTechnologyVersion | null; notes: string | null };
+type Declaration = { link_id: string; version: AiTechnologyVersion | null; installed_version: string | null; notes: string | null };
+/** A link already there whose exact number changes, and the number it had. */
+type Renumbered<T> = T & { version: AiTechnologyVersion | null; link_id: string; before: string | null; after: string | null };
 type ApplicationAdd = {
   application: AiApplicationTarget;
   version: AiTechnologyVersion | null;
+  installed_version?: string | null;
   notes?: string | null;
   servers: Array<{ server: AiServerTarget; install: boolean }>;
 };
@@ -90,20 +101,22 @@ type ApplicationRemove = {
   allVersions: boolean;
   declarations: Declaration[];
 };
-type ApplicationAlready = { application: AiApplicationTarget; version: AiTechnologyVersion | null; servers: Array<{ server: AiServerTarget; install: boolean }> };
+type ApplicationAlready = { application: AiApplicationTarget; version: AiTechnologyVersion | null; installed_version?: string | null; servers: Array<{ server: AiServerTarget; install: boolean }> };
 type ApplicationAbsent = { application: AiApplicationTarget; version: AiTechnologyVersion | null; allVersions: boolean };
-type ServerVersioned = { server: AiServerTarget; version: AiTechnologyVersion | null; notes?: string | null };
-type ServerRemove = { server: AiServerTarget; version: AiTechnologyVersion | null; link: { id: string; notes: string | null } };
+type ServerVersioned = { server: AiServerTarget; version: AiTechnologyVersion | null; installed_version?: string | null; notes?: string | null };
+type ServerRemove = { server: AiServerTarget; version: AiTechnologyVersion | null; link: { id: string; installed_version: string | null; notes: string | null } };
 type StoredChanges = {
   applications: {
     add: ApplicationAdd[];
     remove: ApplicationRemove[];
+    number: Array<Renumbered<{ application: AiApplicationTarget }>>;
     already: ApplicationAlready[];
     absent: ApplicationAbsent[];
   };
   servers: {
     add: ServerVersioned[];
     remove: ServerRemove[];
+    number: Array<Renumbered<{ server: AiServerTarget }>>;
     already: ServerVersioned[];
     absent: ServerVersioned[];
   };
@@ -111,12 +124,14 @@ type StoredChanges = {
 type Applied = {
   applications: {
     /** The row added, with the provenance and notes the undo requires back. */
-    added: Array<{ application: AiApplicationTarget; version: AiTechnologyVersion | null; link_id: string; notes: string | null; source_ref: string | null }>;
+    added: Array<{ application: AiApplicationTarget; version: AiTechnologyVersion | null; link_id: string; installed_version: string | null; notes: string | null; source_ref: string | null }>;
+    numbered: Array<Renumbered<{ application: AiApplicationTarget }>>;
     removed: Array<{ application: AiApplicationTarget; declarations: Declaration[] }>;
   };
   servers: {
-    added: Array<{ server: AiServerTarget; version: AiTechnologyVersion | null; link_id: string; notes: string | null; source_ref: string | null }>;
-    removed: Array<{ server: AiServerTarget; version: AiTechnologyVersion | null; notes: string | null }>;
+    added: Array<{ server: AiServerTarget; version: AiTechnologyVersion | null; link_id: string; installed_version: string | null; notes: string | null; source_ref: string | null }>;
+    numbered: Array<Renumbered<{ server: AiServerTarget }>>;
+    removed: Array<{ server: AiServerTarget; version: AiTechnologyVersion | null; installed_version: string | null; notes: string | null }>;
   };
   versions_created: Array<{ id: string; label: string }>;
 };
@@ -159,13 +174,33 @@ function asDeclaration(value: unknown): Declaration | null {
   const raw = value as Record<string, unknown>;
   const linkId = textOrNull(raw.link_id);
   if (!linkId) return null;
-  return { link_id: linkId, version: asVersion(raw.version), notes: textOrNull(raw.notes) };
+  return { link_id: linkId, version: asVersion(raw.version), installed_version: textOrNull(raw.installed_version), notes: textOrNull(raw.notes) };
 }
+
+/** The renumbered links of a stored group, each with its application or its server. */
+function asRenumbered<T>(rows: Array<Record<string, unknown>>, subject: (row: Record<string, unknown>) => T | null): Array<Renumbered<T>> {
+  return rows.flatMap((row) => {
+    const target = subject(row);
+    const linkId = textOrNull(row.link_id);
+    return target && linkId
+      ? [{ ...target, version: asVersion(row.version), link_id: linkId, before: textOrNull(row.before), after: textOrNull(row.after) }]
+      : [];
+  });
+}
+
+const applicationOf = (row: Record<string, unknown>) => {
+  const application = asApplication(row.application);
+  return application && { application };
+};
+const serverOf = (row: Record<string, unknown>) => {
+  const server = asServer(row.server);
+  return server && { server };
+};
 
 function emptyChanges(): StoredChanges {
   return {
-    applications: { add: [], remove: [], already: [], absent: [] },
-    servers: { add: [], remove: [], already: [], absent: [] },
+    applications: { add: [], remove: [], number: [], already: [], absent: [] },
+    servers: { add: [], remove: [], number: [], already: [], absent: [] },
   };
 }
 
@@ -175,6 +210,8 @@ function coerceChanges(value: unknown): StoredChanges {
   const appRaw = raw.applications && typeof raw.applications === 'object' ? raw.applications as Record<string, unknown> : {};
   const serverRaw = raw.servers && typeof raw.servers === 'object' ? raw.servers as Record<string, unknown> : {};
   const entries = (group: Record<string, unknown>, key: string) => (Array.isArray(group[key]) ? group[key] as Array<Record<string, unknown>> : []);
+  changes.applications.number = asRenumbered(entries(appRaw, 'number'), applicationOf);
+  changes.servers.number = asRenumbered(entries(serverRaw, 'number'), serverOf);
   for (const row of entries(appRaw, 'add')) {
     const application = asApplication(row.application);
     if (!application) continue;
@@ -184,7 +221,7 @@ function coerceChanges(value: unknown): StoredChanges {
         return server ? { server, install: entry.install !== false } : null;
       })
       .filter((entry): entry is { server: AiServerTarget; install: boolean } => !!entry);
-    changes.applications.add.push({ application, version: asVersion(row.version), notes: textOrNull(row.notes), servers });
+    changes.applications.add.push({ application, version: asVersion(row.version), installed_version: textOrNull(row.installed_version), notes: textOrNull(row.notes), servers });
   }
   for (const row of entries(appRaw, 'remove')) {
     const application = asApplication(row.application);
@@ -208,7 +245,7 @@ function coerceChanges(value: unknown): StoredChanges {
         return server ? { server, install: entry.install !== false } : null;
       })
       .filter((entry): entry is { server: AiServerTarget; install: boolean } => !!entry);
-    changes.applications.already.push({ application, version: asVersion(row.version), servers });
+    changes.applications.already.push({ application, version: asVersion(row.version), installed_version: textOrNull(row.installed_version), servers });
   }
   for (const row of entries(appRaw, 'absent')) {
     const application = asApplication(row.application);
@@ -217,13 +254,13 @@ function coerceChanges(value: unknown): StoredChanges {
   }
   for (const row of entries(serverRaw, 'add')) {
     const server = asServer(row.server);
-    if (server) changes.servers.add.push({ server, version: asVersion(row.version), notes: textOrNull(row.notes) });
+    if (server) changes.servers.add.push({ server, version: asVersion(row.version), installed_version: textOrNull(row.installed_version), notes: textOrNull(row.notes) });
   }
   for (const row of entries(serverRaw, 'remove')) {
     const server = asServer(row.server);
     const link = row.link && typeof row.link === 'object' ? row.link as Record<string, unknown> : {};
     const id = textOrNull(link.id);
-    if (server && id) changes.servers.remove.push({ server, version: asVersion(row.version), link: { id, notes: textOrNull(link.notes) } });
+    if (server && id) changes.servers.remove.push({ server, version: asVersion(row.version), link: { id, installed_version: textOrNull(link.installed_version), notes: textOrNull(link.notes) } });
   }
   for (const row of entries(serverRaw, 'already')) {
     const server = asServer(row.server);
@@ -236,14 +273,16 @@ function coerceChanges(value: unknown): StoredChanges {
   return changes;
 }
 
+const rowsOf = (value: unknown) => (Array.isArray(value) ? value as Array<Record<string, unknown>> : []);
+
 function coerceApplied(value: unknown): Applied | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
   const appRaw = raw.applications && typeof raw.applications === 'object' ? raw.applications as Record<string, unknown> : {};
   const serverRaw = raw.servers && typeof raw.servers === 'object' ? raw.servers as Record<string, unknown> : {};
   const applied: Applied = {
-    applications: { added: [], removed: [] },
-    servers: { added: [], removed: [] },
+    applications: { added: [], numbered: asRenumbered(rowsOf(appRaw.numbered), applicationOf), removed: [] },
+    servers: { added: [], numbered: asRenumbered(rowsOf(serverRaw.numbered), serverOf), removed: [] },
     versions_created: [],
   };
   for (const row of (Array.isArray(appRaw.added) ? appRaw.added as Array<Record<string, unknown>> : [])) {
@@ -253,6 +292,7 @@ function coerceApplied(value: unknown): Applied | null {
         application,
         version: asVersion(row.version),
         link_id: textOrNull(row.link_id) ?? '',
+        installed_version: textOrNull(row.installed_version),
         notes: textOrNull(row.notes),
         source_ref: textOrNull(row.source_ref),
       });
@@ -273,6 +313,7 @@ function coerceApplied(value: unknown): Applied | null {
         server,
         version: asVersion(row.version),
         link_id: textOrNull(row.link_id) ?? '',
+        installed_version: textOrNull(row.installed_version),
         notes: textOrNull(row.notes),
         source_ref: textOrNull(row.source_ref),
       });
@@ -280,7 +321,7 @@ function coerceApplied(value: unknown): Applied | null {
   }
   for (const row of (Array.isArray(serverRaw.removed) ? serverRaw.removed as Array<Record<string, unknown>> : [])) {
     const server = asServer(row.server);
-    if (server) applied.servers.removed.push({ server, version: asVersion(row.version), notes: textOrNull(row.notes) });
+    if (server) applied.servers.removed.push({ server, version: asVersion(row.version), installed_version: textOrNull(row.installed_version), notes: textOrNull(row.notes) });
   }
   for (const row of (Array.isArray(raw.versions_created) ? raw.versions_created as Array<Record<string, unknown>> : [])) {
     const label = textOrNull(row.label);
@@ -303,7 +344,7 @@ function linkedNotes(changes: StoredChanges): string[] {
 @Injectable()
 export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOperation<UpdateTechnologyLinksInput> {
   readonly toolName = 'update_technology_links' as const;
-  readonly description = 'Create a preview to declare a technology on applications (with its version and, optionally, its deployment servers) or install it on servers, and to remove those links. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
+  readonly description = 'Create a preview to declare a technology on applications (with its version, its exact number and, optionally, its deployment servers) or install it on servers, and to remove those links. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
   readonly inputSchema = UpdateTechnologyLinksInputSchema;
   readonly inputSummary = {
     technology: 'Technology to link: TEC-n, the UUID, or its exact name.',
@@ -315,7 +356,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     entity_type: 'technologies',
     fields: ['linked_applications', 'linked_servers'],
     reversible: true,
-    prompt_hint: 'For the links of a technology, use `update_technology_links` with the technology (TEC-n, UUID or exact name) and, per side, what to `add` and `remove`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. A link already present, or already absent, writes nothing. An operating system is recorded from the server\'s page, not here. Undo reverses the links that changed; a version created on the way stays.',
+    prompt_hint: 'For the links of a technology, use `update_technology_links` with the technology (TEC-n, UUID or exact name) and, per side, what to `add` and `remove`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. `installed_version` gives the exact number installed (13.2.9) beside the version, which is a branch (13.2): put it in the `add` entry, also to change it on a link already there. A link already present, or already absent, writes nothing. An operating system is recorded from the server\'s page, not here. Undo reverses the links that changed; a version created on the way stays.',
   };
 
   constructor(
@@ -341,7 +382,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     // request equips servers: those installations are the change, and the card lists them.
     const equipsServers = changes.applications.already.some((entry) => entry.servers.some((server) => server.install));
     if (changes.applications.add.length === 0 && changes.applications.remove.length === 0
-      && !equipsServers && changes.servers.add.length === 0 && changes.servers.remove.length === 0) {
+      && !equipsServers && changes.servers.add.length === 0 && changes.servers.remove.length === 0
+      && changes.applications.number.length === 0 && changes.servers.number.length === 0) {
       throw new BadRequestException(`Nothing to change: ${linkedNotes(changes).join('; ')}.`);
     }
     return {
@@ -397,23 +439,29 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       );
     }
 
+    const versionText = (version: AiTechnologyVersion | null, installed?: string | null) =>
+      technologyNumberCardText(language, technologyVersionCardText(language, technologyName, version), installed);
+    const numberText = (label: string, entry: Renumbered<unknown>) =>
+      `${label}: ${[technologyName, entry.version?.label].filter(Boolean).join(' ')}, ${entry.before ?? '-'} → ${entry.after ?? '-'}`;
     const applications = {
-      add: changes.applications.add.map((entry) => `${entry.application.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`),
+      number: changes.applications.number.map((entry) => numberText(entry.application.label, entry)),
+      add: changes.applications.add.map((entry) => `${entry.application.label}: ${versionText(entry.version, entry.installed_version)}`),
       remove: changes.applications.remove.flatMap((entry) => (entry.declarations.length > 0
-        ? entry.declarations.map((declaration) => `${entry.application.label}: ${technologyVersionCardText(language, technologyName, declaration.version)}`)
+        ? entry.declarations.map((declaration) => `${entry.application.label}: ${versionText(declaration.version, declaration.installed_version)}`)
         : [`${entry.application.label}`])),
       already: changes.applications.already.map((entry) => `${entry.application.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`),
       absent: changes.applications.absent.map((entry) => `${entry.application.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`),
     };
     const servers = {
+      number: changes.servers.number.map((entry) => numberText(entry.server.label, entry)),
       add: [
         ...changes.applications.add.flatMap((entry) => entry.servers.filter((server) => server.install)
-          .map((server) => `${server.server.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`)),
+          .map((server) => `${server.server.label}: ${versionText(entry.version, entry.installed_version)}`)),
         ...changes.applications.already.flatMap((entry) => entry.servers.filter((server) => server.install)
-          .map((server) => `${server.server.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`)),
-        ...changes.servers.add.map((entry) => `${entry.server.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`),
+          .map((server) => `${server.server.label}: ${versionText(entry.version, entry.installed_version)}`)),
+        ...changes.servers.add.map((entry) => `${entry.server.label}: ${versionText(entry.version, entry.installed_version)}`),
       ],
-      remove: changes.servers.remove.map((entry) => `${entry.server.label}: ${technologyVersionCardText(language, technologyName, entry.version)}`),
+      remove: changes.servers.remove.map((entry) => `${entry.server.label}: ${versionText(entry.version, entry.link.installed_version)}`),
       already: [
         ...changes.applications.add.flatMap((entry) => entry.servers.filter((server) => !server.install)
           .map((server) => `${server.server.label}`)),
@@ -469,8 +517,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     const provenance = linkProvenance('ai', preview.id);
     const audit = buildAiMutationAudit(preview);
     const applied: Applied = {
-      applications: { added: [], removed: [] },
-      servers: { added: [], removed: [] },
+      applications: { added: [], numbered: [], removed: [] },
+      servers: { added: [], numbered: [], removed: [] },
       versions_created: [],
     };
     const versions = new Map<string, AiTechnologyVersion>();
@@ -491,7 +539,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       await this.support.assertApplicationInScope(context, options, entry.application.id);
       const version = await resolveVersion(entry.version);
       const installIds = entry.servers.filter((server) => server.install).map((server) => server.server.id);
-      const result = await this.supportLinkDeclaration(context, preview, technology, entry.application, version, installIds, entry.notes);
+      const result = await this.supportLinkDeclaration(context, preview, technology, entry.application, version, installIds, { notes: entry.notes, installed_version: entry.installed_version });
       // The service creates the declaration: a row it did not create means someone else wrote
       // the same link since the preview, and nothing more is written.
       if (!result?.created || !result.link_id) {
@@ -501,10 +549,28 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         application: entry.application,
         version,
         link_id: result.link_id,
+        installed_version: entry.installed_version ?? null,
         notes: entry.notes ?? null,
         source_ref: preview.id,
       });
       await this.recordInstalledServers(context, technology, entry.servers, version, applied);
+    }
+    // A number alone: a link a person wrote stays theirs, another one takes this card's provenance.
+    const numberWrite = (entry: Renumbered<unknown>) => ({ keepExistingProvenance: true, clearInstalledVersion: entry.after === null });
+    for (const entry of changes.applications.number) {
+      await this.support.assertApplicationInScope(context, options, entry.application.id);
+      await this.links.setApplicationTechnology(
+        entry.application.id, technology.id, true, { technology_version_id: entry.version?.id ?? null, installed_version: entry.after },
+        linkOptions, provenance, numberWrite(entry),
+      );
+      applied.applications.numbered.push(entry);
+    }
+    for (const entry of changes.servers.number) {
+      await this.links.addAssetLink(
+        technology.id, entry.server.id, { technology_version_id: entry.version?.id ?? null, installed_version: entry.after },
+        linkOptions, provenance, numberWrite(entry),
+      );
+      applied.servers.numbered.push(entry);
     }
     for (const entry of changes.applications.already) {
       const version = await resolveVersion(entry.version);
@@ -518,7 +584,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
           throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
         }
         const result = await this.supportLinkDeclaration(
-          context, preview, technology, entry.application, version, installIds, undefined, { keepExistingProvenance: true },
+          context, preview, technology, entry.application, version, installIds, { installed_version: entry.installed_version }, { keepExistingProvenance: true },
         );
         if (!result || result.servers_added !== installIds.length) {
           throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
@@ -545,7 +611,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       const result = await this.links.addAssetLink(
         technology.id,
         entry.server.id,
-        { technology_version_id: version?.id ?? null, notes: entry.notes ?? undefined },
+        { technology_version_id: version?.id ?? null, installed_version: entry.installed_version, notes: entry.notes ?? undefined },
         linkOptions,
         provenance,
         {},
@@ -558,6 +624,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         server: entry.server,
         version,
         link_id: result.link_id,
+        installed_version: entry.installed_version ?? null,
         notes: entry.notes ?? null,
         source_ref: preview.id,
       });
@@ -565,7 +632,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     for (const entry of changes.servers.remove) {
       const result = await this.links.removeAssetLink(technology.id, entry.link.id, linkOptions);
       if (!result.changed) throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
-      applied.servers.removed.push({ server: entry.server, version: entry.version, notes: entry.link.notes });
+      applied.servers.removed.push({ server: entry.server, version: entry.version, installed_version: entry.link.installed_version, notes: entry.link.notes });
     }
 
     preview.current_values = {
@@ -593,6 +660,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       if (!current
         || !this.linkMatchesVersion(current, entry.version)
         || (current.notes ?? null) !== (entry.notes ?? null)
+        || current.installed_version !== entry.installed_version
         || (current.source_ref ?? null) !== (entry.source_ref ?? null)) {
         throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
       }
@@ -600,7 +668,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         application: entry.application,
         version: entry.version,
         allVersions: false,
-        declarations: [{ link_id: current.link_id, version: entry.version, notes: current.notes }],
+        declarations: [{ link_id: current.link_id, version: entry.version, installed_version: current.installed_version, notes: current.notes }],
       });
     }
     for (const entry of applied.applications.removed) {
@@ -611,6 +679,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         changes.applications.add.push({
           application: entry.application,
           version: declaration.version,
+          installed_version: declaration.installed_version,
           notes: declaration.notes,
           servers: [],
         });
@@ -623,23 +692,35 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       if (!current
         || !this.linkMatchesVersion(current, entry.version)
         || (current.notes ?? null) !== (entry.notes ?? null)
+        || current.installed_version !== entry.installed_version
         || (current.source_ref ?? null) !== (entry.source_ref ?? null)) {
         throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
       }
       changes.servers.remove.push({
         server: entry.server,
         version: entry.version,
-        link: { id: current.link_id, notes: current.notes },
+        link: { id: current.link_id, installed_version: current.installed_version, notes: current.notes },
       });
     }
     for (const entry of applied.servers.removed) {
       const present = assetLinks.find((link) => link.subject_id === entry.server.id && this.linkMatchesVersion(link, entry.version));
       if (present) throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
-      changes.servers.add.push({ server: entry.server, version: entry.version, notes: entry.notes });
+      changes.servers.add.push({ server: entry.server, version: entry.version, installed_version: entry.installed_version, notes: entry.notes });
     }
+    // The former number goes back while the link still holds the one this preview wrote.
+    const back = <T>(entry: Renumbered<T>, links: typeof assetLinks): Renumbered<T> => {
+      const current = links.find((link) => link.link_id === entry.link_id);
+      if (!current || !this.linkMatchesVersion(current, entry.version) || current.installed_version !== entry.after) {
+        throw new ConflictException(`Links of ${technology.label} changed after the preview was created.`);
+      }
+      return { ...entry, before: entry.after, after: entry.before };
+    };
+    changes.applications.number = applied.applications.numbered.map((entry) => back(entry, applicationLinks));
+    changes.servers.number = applied.servers.numbered.map((entry) => back(entry, assetLinks));
 
     if (changes.applications.remove.length === 0 && changes.applications.add.length === 0
-      && changes.servers.remove.length === 0 && changes.servers.add.length === 0) {
+      && changes.servers.remove.length === 0 && changes.servers.add.length === 0
+      && changes.applications.number.length === 0 && changes.servers.number.length === 0) {
       throw new BadRequestException('This preview changed no link.');
     }
     return {
@@ -742,9 +823,14 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         }
       }
       const current = applicationLinks.find((link) => link.subject_id === application.id && this.linkMatchesVersion(link, version));
-      const entry: ApplicationAdd = { application, version, servers };
+      const installedVersion = installedVersionOf(raw.installed_version);
+      const entry: ApplicationAdd = { application, version, installed_version: installedVersion, servers };
       if (current) {
-        changes.applications.already.push({ application, version, servers });
+        const renumbered = raw.installed_version !== undefined && installedVersion !== current.installed_version;
+        if (renumbered) {
+          changes.applications.number.push({ application, version, link_id: current.link_id, before: current.installed_version, after: installedVersion });
+        }
+        if (!renumbered || servers.length > 0) changes.applications.already.push({ application, version, installed_version: installedVersion, servers });
       } else {
         appAddEntries.push(entry);
         changes.applications.add.push(entry);
@@ -782,6 +868,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
           version: link.version_id
             ? await this.support.versionRow(context.manager, context.tenantId, technology.id, link.version_id)
             : null,
+          installed_version: link.installed_version,
           notes: link.notes,
         });
       }
@@ -796,10 +883,14 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       if (removeKeys.has(key)) throw new BadRequestException(`"${server.label}" cannot be both added and removed on the same preview.`);
       if (addKeys.has(key) || plannedServerKeys.has(key)) continue;
       const current = assetLinks.find((link) => link.subject_id === server.id && this.linkMatchesVersion(link, version));
-      if (current) changes.servers.already.push({ server, version });
+      const installedVersion = installedVersionOf(raw.installed_version);
+      if (current && raw.installed_version !== undefined && installedVersion !== current.installed_version) {
+        addKeys.add(key);
+        changes.servers.number.push({ server, version, link_id: current.link_id, before: current.installed_version, after: installedVersion });
+      } else if (current) changes.servers.already.push({ server, version });
       else {
         addKeys.add(key);
-        changes.servers.add.push({ server, version });
+        changes.servers.add.push({ server, version, installed_version: installedVersion });
       }
     }
 
@@ -812,7 +903,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       removeKeys.add(key);
       const current = assetLinks.find((link) => link.subject_id === server.id && this.linkMatchesVersion(link, version));
       if (!current) changes.servers.absent.push({ server, version });
-      else changes.servers.remove.push({ server, version, link: { id: current.link_id, notes: current.notes } });
+      else changes.servers.remove.push({ server, version, link: { id: current.link_id, installed_version: current.installed_version, notes: current.notes } });
     }
 
     return changes;
@@ -820,8 +911,8 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
 
   /**
    * The drift check, under the technology row lock: every link the preview promised absent is
-   * still absent, every link it promised present is still the same row, with the same version and
-   * notes. Any difference refuses the execution before a write.
+   * still absent, every link it promised present is still the same row, with the same version, exact
+   * number and notes. Any difference refuses the execution before a write.
    */
   private async assertNoDrift(
     context: AiExecutionContextWithManager,
@@ -848,16 +939,17 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     for (const entry of changes.applications.remove) {
       if (entry.allVersions) {
         const current = applicationLinks.filter((link) => link.subject_id === entry.application.id)
-          .map((link) => `${link.link_id}|${link.version_id ?? 'null'}|${link.notes ?? ''}`)
+          .map((link) => `${link.link_id}|${link.version_id ?? 'null'}|${link.installed_version ?? ''}|${link.notes ?? ''}`)
           .sort();
         const expected = entry.declarations
-          .map((declaration) => `${declaration.link_id}|${declaration.version?.id ?? 'null'}|${declaration.notes ?? ''}`)
+          .map((declaration) => `${declaration.link_id}|${declaration.version?.id ?? 'null'}|${declaration.installed_version ?? ''}|${declaration.notes ?? ''}`)
           .sort();
         if (JSON.stringify(current) !== JSON.stringify(expected)) throw conflict();
       } else {
         const current = present(applicationLinks, entry.application.id, entry.version);
         const expected = entry.declarations[0];
-        if (!current || !expected || current.link_id !== expected.link_id || (current.notes ?? null) !== (expected.notes ?? null)) throw conflict();
+        if (!current || !expected || current.link_id !== expected.link_id || (current.notes ?? null) !== (expected.notes ?? null)
+          || current.installed_version !== expected.installed_version) throw conflict();
       }
     }
     for (const entry of changes.servers.add) {
@@ -865,7 +957,14 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     }
     for (const entry of changes.servers.remove) {
       const current = assetLinks.find((link) => link.link_id === entry.link.id);
-      if (!current || !this.linkMatchesVersion(current, entry.version) || (current.notes ?? null) !== (entry.link.notes ?? null)) throw conflict();
+      if (!current || !this.linkMatchesVersion(current, entry.version) || (current.notes ?? null) !== (entry.link.notes ?? null)
+        || current.installed_version !== entry.link.installed_version) throw conflict();
+    }
+    for (const [links, entries] of [[applicationLinks, changes.applications.number], [assetLinks, changes.servers.number]] as const) {
+      for (const entry of entries) {
+        const current = links.find((link) => link.link_id === entry.link_id);
+        if (!current || !this.linkMatchesVersion(current, entry.version) || current.installed_version !== entry.before) throw conflict();
+      }
     }
   }
 
@@ -884,13 +983,13 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     application: AiApplicationTarget,
     version: AiTechnologyVersion | null,
     serverIds: string[],
-    notes?: string | null,
+    values: { notes?: string | null; installed_version?: string | null },
     write: LinkWriteOptions = {},
   ): Promise<{ link_id: string | null; created: boolean; servers_added: number } | null> {
     const result = await this.links.declareApplicationTechnology(
       application.id,
       technology.id,
-      { technology_version_id: version?.id ?? null, asset_ids: serverIds, notes: notes ?? undefined },
+      { technology_version_id: version?.id ?? null, installed_version: values.installed_version, asset_ids: serverIds, notes: values.notes ?? undefined },
       this.support.linkOptions(context, preview),
       linkProvenance('ai', preview.id),
       write,
@@ -913,6 +1012,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         server: entry.server,
         version,
         link_id: link.link_id,
+        installed_version: link.installed_version,
         notes: link.notes,
         source_ref: link.source_ref,
       });

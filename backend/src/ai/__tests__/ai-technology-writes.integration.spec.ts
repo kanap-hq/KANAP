@@ -21,6 +21,9 @@ import { AGENT_NAME, PRODUCT_NAME } from '../../config/product';
 // - Undo removes exactly the added links and puts back exactly the removed rows (version and
 //   notes); a version created on the way stays.
 // - A link changed between the preview and the approval answers 409 and writes nothing.
+// - The exact number (13.2.9) is written with a link, changed or cleared on one that is there, and
+//   put back by the undo; a number changed in between answers 409. The server's page and the
+//   technology's detail read it.
 // - The rights are the screen's: infrastructure member, applications reader for an application,
 //   the Business Contributor's participation; a role lowered in between is refused at execution.
 // - An operating system is refused, towards an application as towards a server.
@@ -574,6 +577,103 @@ async function testServerOnly(harness: Harness) {
       [seed.tenantId, link.id],
     );
     assert.equal(left.length, 0, 'the exact server link is removed');
+  });
+}
+
+const undoCard = async (harness: Harness, ctx: any, preview: any) => {
+  const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+  assert.equal(undo.status, 'pending');
+  return undo;
+};
+
+async function testExactNumber(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'exact-number');
+    const onServer = async () => (await runner.query(
+      `SELECT l.installed_version, l.source FROM asset_technologies l
+        WHERE l.tenant_id = $1 AND l.asset_id = $2 AND l.technology_id = $3`,
+      [seed.tenantId, seed.servers.db, seed.technologies.nginx],
+    ))[0];
+    const onApplication = async (versionId: string) => (await runner.query(
+      `SELECT installed_version, source, notes FROM application_technologies
+        WHERE tenant_id = $1 AND application_id = $2 AND technology_version_id = $3`,
+      [seed.tenantId, seed.apps.cheeseTrack, versionId],
+    ))[0];
+
+    // With a new link, on a server and on an application.
+    const added = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: ' 1.26.3 ' }] },
+    });
+    assert.equal(added.changes.technology_servers.to, '**Added**\n- AST-12 - srv-db-01: nginx 1.26 (existing, end of support 2028-01-31), exact version 1.26.3');
+    await approvePreview(harness, ctx, added);
+    assert.deepEqual(await onServer(), { installed_version: '1.26.3', source: 'ai' });
+
+    // On a link already there: the card says the former number and the new one.
+    const changed = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: '1.26.4' }] },
+    });
+    assert.equal(changed.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.3 → 1.26.4');
+    await approvePreview(harness, ctx, changed);
+    assert.equal((await onServer()).installed_version, '1.26.4');
+    const [audit] = await runner.query(
+      `SELECT before_json->>'installed_version' AS before, after_json->>'installed_version' AS after, source FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'asset_technologies' AND source_ref = $2`,
+      [seed.tenantId, changed.preview_id],
+    );
+    assert.deepEqual(audit, { before: '1.26.3', after: '1.26.4', source: 'ai_chat' });
+
+    // The same number again writes nothing, and saying no number is not asking to clear it.
+    for (const entry of [{ installed_version: '1.26.4' }, {}]) {
+      await expectRejects(() => executeToolPreview(harness, ctx, 'update_technology_links', {
+        technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', ...entry }] },
+      }), /Nothing to change/);
+    }
+
+    // The undo of the change puts the former number back.
+    const undo = await undoCard(harness, ctx, changed);
+    assert.equal(undo.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.4 → 1.26.3');
+    await approvePreview(harness, ctx, undo);
+    assert.equal((await onServer()).installed_version, '1.26.3');
+
+    // Null clears; a link removed then restored keeps its number.
+    const cleared = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: null }] },
+    });
+    assert.equal(cleared.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.3 → -');
+    await approvePreview(harness, ctx, cleared);
+    assert.equal((await onServer()).installed_version, null);
+
+    // A declaration a person wrote stays theirs, and keeps its notes.
+    const declared = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { add: [{ application: 'CheeseTrack', version: '14', installed_version: '14.11' }] },
+    });
+    assert.equal(declared.changes.technology_applications.to, '**Exact version**\n- APP-36 - CheeseTrack: PostgreSQL 14, - → 14.11');
+    await approvePreview(harness, ctx, declared);
+    assert.deepEqual(await onApplication(seed.versions.pg14), { installed_version: '14.11', source: 'manual', notes: 'Database of the orders' });
+    const removed = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { remove: [{ application: 'CheeseTrack', version: '14' }] },
+    });
+    assert.match(removed.changes.technology_applications.to, /PostgreSQL 14 \(.*\), exact version 14\.11$/);
+    await approvePreview(harness, ctx, removed);
+    await approvePreview(harness, ctx, await undoCard(harness, ctx, removed));
+    assert.equal((await onApplication(seed.versions.pg14)).installed_version, '14.11', 'the undo restores the number with the declaration');
+
+    // The number moved between the card and the approval.
+    const drifting = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { add: [{ application: 'CheeseTrack', version: '14', installed_version: '14.12' }] },
+    });
+    await runner.query(
+      `UPDATE application_technologies SET installed_version = '14.13' WHERE tenant_id = $1 AND application_id = $2 AND technology_version_id = $3`,
+      [seed.tenantId, seed.apps.cheeseTrack, seed.versions.pg14],
+    );
+    const failed = await approveFailingPreview(harness, ctx, drifting);
+    assert.equal(failed.error_message, 'Links of TEC-1 - PostgreSQL changed after the preview was created.');
+    assert.equal((await onApplication(seed.versions.pg14)).installed_version, '14.13');
+
+    // Read back, from the technology.
+    const read = await harness.tools.execute(ctx, 'get_entity_context', { entity_type: 'technologies', entity_id: seed.technologies.postgres }) as any;
+    const declaredGroup = read.related.find((group: any) => group.relation === 'declared_applications');
+    assert.equal(declaredGroup.items.find((item: any) => item.label === 'CheeseTrack').metadata.exact_version, '14.13');
   });
 }
 
@@ -2749,6 +2849,7 @@ async function run() {
     await testCreatedVersion(harness);
     await testDeploymentServers(harness);
     await testServerOnly(harness);
+    await testExactNumber(harness);
     await testRemoveOneDeclaration(harness);
     await testRemoveAllDeclarations(harness);
     await testAlreadyAndAbsent(harness);

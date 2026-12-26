@@ -1329,6 +1329,7 @@ export class AiQueryExecutor {
         region: scalar(row.region),
         zone: scalar(row.zone),
         os: scalar(row.operating_system),
+        os_exact_version: scalar(row.operating_system_installed_version),
         hostname: scalar(row.hostname),
         domain: scalar(row.domain),
         admin_zone: scalar(row.admin_zone),

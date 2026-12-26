@@ -16,6 +16,7 @@ import { ContractsService } from '../../contracts/contracts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
+import { INSTALLED_VERSION_MAX } from '../../technologies/installed-version';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { catalogValueRefusal, findCatalogOption, resolveOfferedCatalogCodes, type CatalogRefusalDetail } from '../../it-ops-settings/catalog-resolve';
@@ -341,6 +342,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       cluster: { label: 'Cluster', kind: 'text', nullable: true },
       is_cluster: { label: 'Cluster Asset', kind: 'boolean' },
       operating_system: { label: 'Operating System', kind: 'text', nullable: true },
+      // The exact number installed (10.0.20348.2700), beside the operating system and its version.
+      operating_system_installed_version: { label: 'Operating System Exact Version', kind: 'text', nullable: true, maxLength: INSTALLED_VERSION_MAX },
       // Every asset has a site: required at creation, and an update cannot clear it.
       location_id: { label: 'Location', kind: 'relation', requiredOnCreate: true, relationTarget: 'locations' as RelationTarget, aliases: ['location'] },
       sub_location_id: { label: 'Sub-location', kind: 'relation', nullable: true, relationTarget: 'location_sub_items' as RelationTarget, aliases: ['sub_location'] },
@@ -2203,6 +2206,23 @@ export class AiBusinessRecordMutationSupportService {
     });
   }
 
+  /**
+   * Another operating system or version clears the server's exact number when it is not one of the
+   * new version, as the screen does: the card says it, and the undo puts the number back.
+   */
+  private async withClearedNumber(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    target: ResolvedReference,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (entityType !== 'assets' || !this.operatingSystems || !target.row.operating_system_installed_version) return fields;
+    if (!('operating_system' in fields) || 'operating_system_installed_version' in fields) return fields;
+    const label = String(fields.operating_system ?? '');
+    if (await this.operatingSystems.keepsInstalledVersion(context.manager, context.tenantId, target.id, label)) return fields;
+    return { ...fields, operating_system_installed_version: null };
+  }
+
   private async prepareUpdatePreviewForTarget(
     context: AiExecutionContextWithManager,
     entityType: AiBusinessRecordEntityType,
@@ -2213,7 +2233,7 @@ export class AiBusinessRecordMutationSupportService {
     if (entityType === 'incidents' && isFrozenIncidentStatus(String(target.row.status ?? ''))) {
       throw incidentLocked();
     }
-    const normalized = await this.normalizeFields(context, entityType, rawFields, 'update', target.row);
+    const normalized = await this.normalizeFields(context, entityType, await this.withClearedNumber(context, entityType, target, rawFields), 'update', target.row);
     if (entityType === 'technologies') {
       await this.assertTechnologyUpdateRules(context, target.id, normalized.fields);
     }

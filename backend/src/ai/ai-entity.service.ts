@@ -45,7 +45,7 @@ import { contractMismatchNote } from '../contracts/contract-line-match';
 import { deriveStatusFromDisabledAt } from '../common/status';
 import { utcDateYmd } from '../notifications/expiry-reminder-schedule';
 import { loadContractCoverage, type ContractCoveredFamily } from './query/ai-contract-coverage';
-import { operatingSystemLabelSql } from '../technologies/operating-system-codes';
+import { operatingSystemLabelSql, operatingSystemNumberSql } from '../technologies/operating-system-codes';
 import { catalogEntryName, catalogKeysNameContaining } from '../technologies/catalog/technology-catalog.service';
 import { TechnologyLinksService } from '../technologies/technology-links.service';
 import { assetInServiceSql, type ReachedApplication, TechnologyReachService } from '../technologies/technology-reach.service';
@@ -2036,7 +2036,8 @@ export class AiEntityService {
   private async listAssets(context: AiExecutionContextWithManager) {
     const rows = await context.manager.query<any[]>(
       `SELECT a.id, a.asset_reference AS item_ref, NULL::int AS item_number, a.name AS label, COALESCE(a.fqdn, a.hostname, a.notes) AS summary, a.status, a.updated_at,
-              a.kind, a.provider, a.environment, ${ASSET_OS_LABEL} AS operating_system
+              a.kind, a.provider, a.environment, ${ASSET_OS_LABEL} AS operating_system,
+              ${operatingSystemNumberSql('a')} AS operating_system_installed_version
        FROM assets a
        WHERE a.tenant_id = $1
        ORDER BY a.name ASC`,
@@ -2049,6 +2050,7 @@ export class AiEntityService {
         provider: row.provider ?? null,
         environment: row.environment ?? null,
         os: row.operating_system ?? null,
+        os_exact_version: row.operating_system_installed_version ?? null,
       },
     }));
   }
@@ -3479,6 +3481,7 @@ export class AiEntityService {
       metadata: {
         link: item.kind,
         version: item.version_label,
+        exact_version: item.installed_version,
         operating_system: item.is_operating_system,
         via_asset: item.via_asset_name,
       },
@@ -3502,7 +3505,7 @@ export class AiEntityService {
       summary: null,
       status: null,
       updated_at: null,
-      metadata: { version: item.version_label },
+      metadata: { version: item.version_label, exact_version: item.installed_version },
     }));
     const hosted = new Map<string, typeof items>();
     for (const item of items) {
@@ -3519,6 +3522,7 @@ export class AiEntityService {
       updated_at: null,
       metadata: {
         version: rows[0].version_label,
+        exact_version: joinedDistinct(rows.map((row) => row.installed_version)),
         environments: joinedDistinct(rows.map((row) => row.environment)),
         // The deployments that bring it, by label: an environment may hold several.
         deployments: joinedLabels(rows.map((row) => (row.deployment && row.environment ? aiDeploymentLabel({ ...row.deployment, environment: row.environment }, readsCompanies) : null))),
@@ -3550,9 +3554,9 @@ export class AiEntityService {
     if (!technology) throw new NotFoundException('Technology not found.');
 
     // The first servers only, with their total: a technology can sit on thousands of them.
-    const serverRows = await manager.query<Array<SearchRow & { version: string | null; is_operating_system: boolean; total: string }>>(
+    const serverRows = await manager.query<Array<SearchRow & { version: string | null; installed_version: string | null; is_operating_system: boolean; total: string }>>(
       `SELECT a.id, a.asset_reference AS item_ref, a.name AS label, COALESCE(a.fqdn, a.hostname) AS summary, a.status, a.updated_at,
-              v.label AS version, at.is_operating_system, count(*) OVER () AS total
+              v.label AS version, at.installed_version, at.is_operating_system, count(*) OVER () AS total
        FROM asset_technologies at
        JOIN assets a ON a.id = at.asset_id AND a.tenant_id = at.tenant_id AND ${assetInServiceSql('a')}
        LEFT JOIN technology_versions v ON v.id = at.technology_version_id AND v.tenant_id = at.tenant_id
@@ -3562,9 +3566,9 @@ export class AiEntityService {
        LIMIT $3`,
       [technologyId, tenantId, AI_CONTEXT_GROUP_ITEM_LIMIT],
     );
-    const servers = serverRows.map(({ version, is_operating_system, total: _total, ...row }) => toSummary('assets', {
+    const servers = serverRows.map(({ version, installed_version, is_operating_system, total: _total, ...row }) => toSummary('assets', {
       ...row,
-      metadata: { version: version ?? null, operating_system: is_operating_system === true },
+      metadata: { version: version ?? null, exact_version: installed_version ?? null, operating_system: is_operating_system === true },
     }));
 
     const related: AiEntityRelationshipGroupDto[] = [boundedGroup('servers', 'Servers', servers, Number(serverRows[0]?.total ?? 0))];
@@ -3624,12 +3628,14 @@ export class AiEntityService {
       const summaries = (kind: ReachedApplication['kind'], apps: SearchRow[]) => apps.map((app) => {
         const rows = byApplication.get(app.id)?.[kind] ?? [];
         const versions = joinedDistinct(rows.map((row) => (row.technology_version_id ? versionLabels.get(row.technology_version_id) : null)));
+        const numbers = joinedDistinct(rows.map((row) => row.installed_version));
         return toSummary('applications', {
           ...app,
           metadata: kind === 'declared'
-            ? { version: versions }
+            ? { version: versions, exact_version: numbers }
             : {
               version: versions,
+              exact_version: numbers,
               environments: joinedDistinct(rows.map((row) => row.environment)),
               // The deployments that bring it, by label: an environment may hold several.
               deployments: joinedLabels(rows.map((row) => (row.deployment && row.environment ? aiDeploymentLabel({ ...row.deployment, environment: row.environment }, readsCompanies) : null))),
