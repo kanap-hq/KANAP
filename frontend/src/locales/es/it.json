@@ -616,7 +616,8 @@
         "column": "Fuente",
         "badge": {
           "nvd": "NVD",
-          "cve_org": "Editor"
+          "cve_org": "Editor",
+          "kadratis": "Kadratis"
         },
         "filter": {
           "both": "Ambas"

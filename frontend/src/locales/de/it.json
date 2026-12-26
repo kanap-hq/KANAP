@@ -616,7 +616,8 @@
         "column": "Quelle",
         "badge": {
           "nvd": "NVD",
-          "cve_org": "Hersteller"
+          "cve_org": "Hersteller",
+          "kadratis": "Kadratis"
         },
         "filter": {
           "both": "Beide"

@@ -9,7 +9,7 @@ import { formatShortDate } from '../../../lib/dateFormat';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export type MatchSource = 'nvd' | 'cve_org';
+export type MatchSource = 'nvd' | 'cve_org' | 'kadratis';
 export type AffectedStatus = 'affected' | 'unaffected' | 'unknown';
 
 /** One NVD bound: an exact version, or a range with optional ends. */
@@ -49,7 +49,18 @@ export type CveOrgMatch = {
   modules?: string[];
 };
 
-export type FeedMatch = NvdMatch | CveOrgMatch;
+/** The fix the vendor announces, read by the Kadratis feed. */
+export type KadratisMatch = {
+  source: 'kadratis';
+  /** The fix of the version's own branch; null when the vendor names none there. */
+  fixed_version: string | null;
+  fixed_versions: string[];
+  source_url: string | null;
+  /** The vendor's passage: plain text, never markup. */
+  quote: string;
+};
+
+export type FeedMatch = NvdMatch | CveOrgMatch | KadratisMatch;
 
 const K = 'pages.vulnerabilities.feeds';
 
@@ -185,7 +196,13 @@ export function describeCveOrgMatch(match: CveOrgMatch, t: Translate): string {
   return t(`${K}.why.withVersions`, { subject: name, versions: body.join(separator) });
 }
 
+/** "Kadratis: fixed in 13.2.9"; every fix the vendor names when none is in the version's branch. */
+export function describeKadratisMatch(match: KadratisMatch, t: Translate): string {
+  return t(`${K}.why.vendor.fixed`, { version: match.fixed_version ?? match.fixed_versions.join(', ') });
+}
+
 export function describeMatch(match: FeedMatch, t: Translate): string {
+  if (match.source === 'kadratis') return describeKadratisMatch(match, t);
   return match.source === 'nvd' ? describeNvdMatch(match, t) : describeCveOrgMatch(match, t);
 }
 
@@ -213,16 +230,17 @@ export function nvdState(status: string | null | undefined): NvdState {
   }
 }
 
-/** NVD, CVE.org, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
+/** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
 export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd';
 
-const FEED_SOURCES = new Set<string>(['nvd', 'cve_org', 'cisa_kev', 'eu_kev', 'epss', 'euvd']);
+const FEED_SOURCES = new Set<string>(['nvd', 'cve_org', 'kadratis', 'cisa_kev', 'eu_kev', 'epss', 'euvd']);
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The locale suffix of a feed's warning (`failingNvd`, `staleCisaKev`). */
 const AGE_SUFFIX: Record<FeedSourceName, string> = {
   nvd: 'Nvd',
   cve_org: 'CveOrg',
+  kadratis: 'Kadratis',
   cisa_kev: 'CisaKev',
   eu_kev: 'EuKev',
   epss: 'Epss',

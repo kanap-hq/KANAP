@@ -42,6 +42,7 @@ import {
   formatCvssScore,
   MATCH_VALUES,
   MatchCell,
+  sourceBadgeHint,
   SourceBadges,
   VULNERABILITY_STATES,
   VulnerabilityStateCell,
@@ -60,7 +61,7 @@ import {
   type VulnerabilityState,
   type VulnerabilityVersion,
 } from './vulnerabilities/vulnerabilityTypes';
-import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus } from './vulnerabilities/feedText';
+import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
 
 const ENDPOINT = '/vulnerabilities';
 
@@ -479,10 +480,25 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
   );
 }
 
+/** The vendor's page (https only) and the passage read there, as plain text: someone else wrote it. */
+function VendorPassage({ match }: { match: KadratisMatch }) {
+  const { t } = useTranslation('it');
+  return (
+    <>
+      {match.source_url?.startsWith('https://') && (
+        <>{' · '}<ExternalLink href={match.source_url}>{t('pages.vulnerabilities.feeds.why.vendor.link')}</ExternalLink></>
+      )}
+      {match.quote.trim() && (
+        <Box component="q" data-testid="vendor-quote" sx={{ display: 'block', color: 'kanap.text.tertiary', overflowWrap: 'anywhere' }}>{match.quote.trim()}</Box>
+      )}
+    </>
+  );
+}
+
 /**
  * Under a version: the feeds that matched it, who decided and since when, and "Why this row", which
  * lists each CPE once, with its distinct bounds: closed by default, open when the sources disagree
- * (both readings are what the person has to compare). Nothing on an answer that names no feed.
+ * (their readings are what the person has to compare). Nothing on an answer that names no feed.
  */
 function VersionMatches({ version, label }: { version: VulnerabilityVersion; label: string }) {
   const { t } = useTranslation('it');
@@ -520,7 +536,10 @@ function VersionMatches({ version, label }: { version: VulnerabilityVersion; lab
       {open && (
         <Box component="ul" id={listId} sx={{ ...listSx, mt: 0.5, fontSize: 12, color: 'kanap.text.secondary' }}>
           {shown.map((match, index) => (
-            <li key={`${match.source}:${index}`}>{describeMatch(match, t)}</li>
+            <li key={`${match.source}:${index}`}>
+              {describeMatch(match, t)}
+              {match.source === 'kadratis' && <VendorPassage match={match} />}
+            </li>
           ))}
         </Box>
       )}
@@ -1253,12 +1272,23 @@ export default function VulnerabilitiesPage() {
     { value: 'yes', label: t('pages.vulnerabilities.columns.exploitedYes') },
     { value: 'no', label: t('pages.vulnerabilities.columns.exploitedNo') },
   ], [t]);
-  // `nvd` and `cve_org` keep a row both feeds matched; `both` keeps only those.
+  // How fresh each feed is, for the line above the grid. A failed read shows no line.
+  const feedSources = useQuery({
+    queryKey: ['vulnerabilities', 'sources'],
+    queryFn: async () => (await api.get<{ items: FeedSourceStatus[]; signals?: FeedSourceStatus[] }>(`${ENDPOINT}/sources`)).data,
+    enabled: enabled && allowed,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+  // The server names the Kadratis feed only where it exists.
+  const kadratisShown = (feedAgeItems(feedSources.data) ?? []).some((item) => item.source === 'kadratis');
+  // Each source keeps a row several feeds matched; `both` keeps those of the NVD and the publisher.
   const sourceValues = useCallback(async () => [
     { value: 'nvd', label: t('pages.vulnerabilities.feeds.badge.nvd') },
     { value: 'cve_org', label: t('pages.vulnerabilities.feeds.badge.cve_org') },
-    { value: 'both', label: t('pages.vulnerabilities.feeds.filter.both') },
-  ], [t]);
+    ...(kadratisShown ? [{ value: 'kadratis', label: t('pages.vulnerabilities.feeds.badge.kadratis') }] : []),
+    { value: 'both', label: t(`pages.vulnerabilities.feeds.filter.${kadratisShown ? 'nvdAndPublisher' : 'both'}`) },
+  ], [kadratisShown, t]);
   const matchValues = useCallback(async () => MATCH_VALUES.map((value) => ({
     value,
     label: t(`pages.vulnerabilities.verdict.values.${value}`),
@@ -1405,9 +1435,9 @@ export default function VulnerabilitiesPage() {
       colId: 'source',
       field: 'match_sources',
       // "NVD" and "Hersteller" side by side.
-      width: 130,
+      width: kadratisShown ? 185 : 130,
       sortable: false,
-      headerTooltip: t('pages.vulnerabilities.feeds.badgeHint'),
+      headerTooltip: sourceBadgeHint(t, kadratisShown),
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: sourceValues, searchable: false },
@@ -1480,7 +1510,7 @@ export default function VulnerabilitiesPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale) : ''),
     },
-  ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, locale, matchValues, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
+  ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, kadratisShown, locale, matchValues, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
 
   // One write, so resetting the alerts, the publication window and the shortcut cannot overwrite each other.
   // `subject: null` drops the address's asset and application, read once into their column filters.
@@ -1524,14 +1554,6 @@ export default function VulnerabilitiesPage() {
     if (alerts !== 'included' || !request || request.total !== 0) return null;
     return excludedProbeOf(request);
   }, [alerts, request]);
-  // How fresh each feed is, for the line above the grid. A failed read shows no line.
-  const feedSources = useQuery({
-    queryKey: ['vulnerabilities', 'sources'],
-    queryFn: async () => (await api.get<{ items: FeedSourceStatus[]; signals?: FeedSourceStatus[] }>(`${ENDPOINT}/sources`)).data,
-    enabled: enabled && allowed,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-  });
   const excludedRows = useQuery({
     queryKey: ['vulnerabilities', 'excluded-rows', excludedProbe],
     queryFn: async () => Number((await api.get<{ total: number }>(ENDPOINT, { params: excludedProbe ?? {} })).data?.total ?? 0),

@@ -617,12 +617,15 @@
         "column": "Source",
         "badge": {
           "nvd": "NVD",
-          "cve_org": "Publisher"
+          "cve_org": "Publisher",
+          "kadratis": "Kadratis"
         },
         "filter": {
-          "both": "Both"
+          "both": "Both",
+          "nvdAndPublisher": "NVD and publisher"
         },
         "badgeHint": "NVD: the US vulnerability database. Publisher: the record the publisher released on CVE.org.",
+        "badgeHintKadratis": "Kadratis: the fixes vendors announce in their release notes.",
         "scoreFromPublisher": "Score released by the publisher: the NVD has not assessed it yet",
         "title": "Sources",
         "nvdLabel": "NVD:",
@@ -677,6 +680,10 @@
             "modules": "modules {{list}}",
             "unnamed": "Publisher record"
           },
+          "vendor": {
+            "fixed": "Kadratis: fixed in {{version}}",
+            "link": "Vendor's announcement"
+          },
           "status": {
             "affected_one": "affected",
             "affected_other": "affected",
@@ -693,12 +700,14 @@
           "never": "{{source}} not read yet",
           "nvd": "NVD",
           "cve_org": "Publishers (CVE.org)",
+          "kadratis": "Kadratis",
           "cisa_kev": "CISA KEV",
           "eu_kev": "EU KEV",
           "epss": "EPSS",
           "euvd": "EUVD",
           "failingNvd": "The last read of the NVD failed",
           "failingCveOrg": "The last read of CVE.org failed",
+          "failingKadratis": "The last read of the Kadratis advisories failed",
           "failingCisaKev": "The last read of CISA KEV failed",
           "failingEuKev": "The last read of EU KEV failed",
           "failingEpss": "The last read of EPSS failed",
@@ -707,6 +716,8 @@
           "staleNvd_other": "The NVD has not been read for {{count}} days",
           "staleCveOrg_one": "CVE.org has not been read for {{count}} day",
           "staleCveOrg_other": "CVE.org has not been read for {{count}} days",
+          "staleKadratis_one": "The Kadratis advisories have not been read for {{count}} day",
+          "staleKadratis_other": "The Kadratis advisories have not been read for {{count}} days",
           "staleCisaKev_one": "CISA KEV has not been read for {{count}} day",
           "staleCisaKev_other": "CISA KEV has not been read for {{count}} days",
           "staleEuKev_one": "EU KEV has not been read for {{count}} day",
@@ -761,12 +772,14 @@
         },
         "sources": {
           "nvd": "the NVD",
-          "cve_org": "CVE.org"
+          "cve_org": "CVE.org",
+          "kadratis": "Kadratis"
         },
         "concerned": "Concerned according to {{source}}, since {{date}}",
         "concernedFixed": "Concerned according to {{source}}, since {{date}}: fixed in {{version}}",
-        "disagree": "To confirm since {{date}}: concerned according to {{source}}, the other source says it is not",
+        "disagree": "To confirm since {{date}}: concerned according to {{source}}, another source says it is not",
         "notComparable": "To confirm since {{date}}: this version cannot be compared with what {{source}} publishes",
+        "vendorSilent": "To confirm since {{date}}: the vendor's announcements do not say whether this version has the fix",
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",
         "ruledOut": "Ruled out by {{source}} on {{date}}",
         "ruledOutFixed": "Ruled out by {{source}} on {{date}}: fixed in {{version}}",

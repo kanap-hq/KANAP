@@ -4130,6 +4130,7 @@
     "sourcesSection": "Sources",
     "vulnerabilities": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
     "cveList": "Published CVE list (CVE.org)",
+    "kadratis": "Fixes announced by vendors (Kadratis)",
     "technologyCatalog": "Technology catalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "The CVE.org list is read with the vulnerabilities: turn them on first.",
     "firstReadingStarted": "The first reading has started. It can take several minutes.",
@@ -4137,6 +4138,8 @@
       "never": "Not read yet",
       "running": "Reading…",
       "lastSuccess": "Last read on {{date}} at {{time}}",
+      "fileWritten": "File written on {{date}} at {{time}}",
+      "fileStale": "File written on {{date}} at {{time}}: over 24 hours old, new fixes no longer arrive",
       "lastFailure": "Failed on {{date}} at {{time}}: {{cause}}",
       "taskDisabled": "Scheduled task turned off: readings run on demand only."
     },

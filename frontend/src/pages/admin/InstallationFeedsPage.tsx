@@ -27,6 +27,7 @@ import {
   type FeedReadStates,
   type FeedSwitchKey,
   type InstallationFeedsState,
+  type KadratisReadState,
 } from './installationFeedsApi';
 
 /** The queries of the page; only the operator of the installation reads them. */
@@ -36,8 +37,10 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
 
+type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis'>;
+
 /** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
-const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: keyof FeedReadStates; firstReading: boolean }> = [
+const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: FeedSwitchKeyReading; firstReading: boolean }> = [
   { key: 'vulnerability_feed_enabled', label: 'feedsSettings.vulnerabilities', reading: 'vulnerabilities', firstReading: true },
   { key: 'cve_list_feed_enabled', label: 'feedsSettings.cveList', reading: 'cve_list', firstReading: false },
   { key: 'technology_catalog_sync_enabled', label: 'feedsSettings.technologyCatalog', reading: 'technology_catalog', firstReading: true },
@@ -45,18 +48,43 @@ const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: keyo
 
 const LINE_SX = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 
-/** One line under a switch: when it was last read, a failure since with its cause, a reading going on. */
-function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | undefined; scheduledTask: boolean }) {
-  const { t } = useTranslation(['admin']);
+/** An instant as the page writes it: its day and its time. */
+function useWhen() {
   const locale = useLocale();
-  if (!reading) return null;
-  const when = (iso: string) => {
+  return (iso: string) => {
     const at = new Date(iso);
     return {
       date: formatShortInstantDate(at, locale),
       time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at),
     };
   };
+}
+
+/**
+ * The Kadratis feed, read with the vulnerabilities and without a switch of its own. Its file can
+ * age while the reads succeed: its date is shown, and stands out past a day.
+ */
+function KadratisReading({ reading }: { reading: KadratisReadState }) {
+  const { t } = useTranslation(['admin']);
+  const when = useWhen();
+  return (
+    <Box data-testid="kadratis-reading" sx={{ mb: 1.5 }}>
+      <Typography sx={{ fontSize: 13, pl: 4.5 }}>{t('feedsSettings.kadratis')}</Typography>
+      <ReadingLines reading={reading} scheduledTask={false} />
+      {reading.generated_at ? (
+        <Typography sx={{ ...LINE_SX, pl: 4.5, ...(reading.stale ? { color: 'kanap.orange' } : {}) }}>
+          {t(reading.stale ? 'feedsSettings.reading.fileStale' : 'feedsSettings.reading.fileWritten', when(reading.generated_at))}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
+
+/** One line under a switch: when it was last read, a failure since with its cause, a reading going on. */
+function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | undefined; scheduledTask: boolean }) {
+  const { t } = useTranslation(['admin']);
+  const when = useWhen();
+  if (!reading) return null;
   return (
     <Box sx={{ pl: 4.5 }}>
       <Typography sx={LINE_SX}>
@@ -340,22 +368,25 @@ export default function InstallationFeedsPage() {
           {!isSingleTenant && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('feedsSettings.cloudScope')}</Typography>}
           <SettingsSection variant="flat" title={t('feedsSettings.sourcesSection')}>
             {SWITCHES.map(({ key, label, reading, firstReading }) => {
+              const kadratis = key === 'cve_list_feed_enabled' && vulnerabilitiesOn ? status.data?.kadratis : undefined;
               const setting = state.settings[key];
               const followsVulnerabilities = key === 'cve_list_feed_enabled' && !vulnerabilitiesOn;
               return (
-                <FeedSwitch
-                  key={key}
-                  label={t(label)}
-                  checked={valueOf(key)}
-                  disabled={followsVulnerabilities}
-                  locked={setting.locked}
-                  unavailableHint={followsVulnerabilities ? t('feedsSettings.cveListNeedsVulnerabilities') : null}
-                  error={refusal(key)}
-                  notice={started[key] ? t('feedsSettings.firstReadingStarted') : null}
-                  onChange={(value) => void choose(key, value, firstReading)}
-                >
-                  <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
-                </FeedSwitch>
+                <React.Fragment key={key}>
+                  <FeedSwitch
+                    label={t(label)}
+                    checked={valueOf(key)}
+                    disabled={followsVulnerabilities}
+                    locked={setting.locked}
+                    unavailableHint={followsVulnerabilities ? t('feedsSettings.cveListNeedsVulnerabilities') : null}
+                    error={refusal(key)}
+                    notice={started[key] ? t('feedsSettings.firstReadingStarted') : null}
+                    onChange={(value) => void choose(key, value, firstReading)}
+                  >
+                    <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
+                  </FeedSwitch>
+                  {kadratis ? <KadratisReading reading={kadratis} /> : null}
+                </React.Fragment>
               );
             })}
           </SettingsSection>

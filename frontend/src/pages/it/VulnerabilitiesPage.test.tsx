@@ -1386,6 +1386,42 @@ describe('VulnerabilitiesPage', () => {
       expect(within(detail).queryByRole('button', { name: /Version not recorded/ })).toBeNull();
     });
 
+    it('shows the fix a vendor announces, its page and its words, as plain text', async () => {
+      const vendor = (patch: Record<string, unknown> = {}) => ({
+        source: 'kadratis', fixed_version: '9.0.99', fixed_versions: ['9.0.99', '10.1.35'], source_url: 'https://vendor.example/9.0.99',
+        quote: '<img src=x onerror=alert(1)> $t(common) {{version}} Fix', ...patch,
+      });
+      const open = async (matches: any[]) => {
+        await openDetail({
+          ...DETAIL,
+          technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, match_sources: ['kadratis'], matches }] }],
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Why this row: 9.0.80' }));
+        return screen.getByTestId('vulnerability-detail');
+      };
+      let detail = await open([vendor()]);
+      expect(detail.querySelector('[data-sources]')?.textContent).toBe('Kadratis');
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99');
+      expect(within(detail).getByRole('link', { name: "Vendor's announcement" }).getAttribute('href')).toBe('https://vendor.example/9.0.99');
+      expect(within(detail).getByTestId('vendor-quote').textContent).toBe('<img src=x onerror=alert(1)> $t(common) {{version}} Fix');
+      expect(detail.querySelector('img')).toBeNull();
+      cleanup();
+      detail = await open([vendor({ fixed_version: null, source_url: 'javascript:alert(1)' })]);
+      expect(detail.textContent).toContain('Kadratis: fixed in 9.0.99, 10.1.35');
+      expect(within(detail).queryByRole('link', { name: "Vendor's announcement" })).toBeNull();
+    });
+
+    it('offers the Kadratis source in the filter where the feed exists', async () => {
+      const usual = getMock.getMockImplementation()!;
+      getMock.mockImplementation(async (url: string, ...rest: any[]) => (url === '/vulnerabilities/sources'
+        ? { data: { items: [{ source: 'kadratis', last_success_at: null, last_attempt_at: null, failing: false, enabled: true }] } } as any
+        : (usual as any)(url, ...rest)));
+      renderPage();
+      await waitFor(async () => expect(await column('match_sources').filterParams.getValues({})).toEqual([
+        { value: 'nvd', label: 'NVD' }, { value: 'cve_org', label: 'Publisher' }, { value: 'kadratis', label: 'Kadratis' }, { value: 'both', label: 'NVD and publisher' },
+      ]));
+    });
+
     it('says when each feed was read, and warns on a failed or old read', async () => {
       const now = new Date('2026-10-21T08:00:00.000Z');
       const at = (iso: string) => {
@@ -1485,7 +1521,7 @@ describe('VulnerabilitiesPage', () => {
 
     it('opens both readings when the sources disagree', async () => {
       const text = await openPanel(verdict({ match_basis: 'sources_disagree', match_sources: ['nvd'], matches }));
-      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, the other source says it is not`);
+      expect(text).toBe(`To confirm since ${day()}: concerned according to the NVD, another source says it is not`);
       expect(screen.getByRole('button', { name: 'Why this row: 9.0.80' })).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByText(/versions before 9\.0\.85/)).toBeInTheDocument();
       expect(screen.getByText(/9\.0\.79/)).toBeInTheDocument();
