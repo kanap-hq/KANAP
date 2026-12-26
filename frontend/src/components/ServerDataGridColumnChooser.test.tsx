@@ -27,6 +27,7 @@ const { gridApi, gridProps, hiddenColumns, filterModel } = vi.hoisted(() => {
       }),
       getColumnState: vi.fn(() => Array.from(hidden, (colId) => ({ colId, hide: true }))),
       purgeInfiniteCache: vi.fn(),
+      applyColumnState: vi.fn(),
       // Filters are keyed by column id while the chooser names a column by its field or id.
       getColumn: vi.fn((key: string) => ({ getColId: () => key })),
       getFilterModel: vi.fn(() => ({ ...model.filters })),
@@ -237,5 +238,28 @@ describe('ServerDataGrid column chooser search', () => {
     renderChooser();
 
     expect(gridProps.current.suppressDragLeaveHidesColumns).toBe(true);
+  });
+});
+
+describe('ServerDataGrid column layout', () => {
+  beforeEach(() => { vi.clearAllMocks(); hiddenColumns.clear(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('names a column by its own id when it differs from its field, so the layout keeps its place', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    render(
+      <MemoryRouter>
+        <ServerDataGrid<ChooserRow>
+          columns={[{ field: 'name' }, { colId: 'match', field: 'notes' }, { field: 'oeuvre' }]}
+          endpoint="/things"
+          queryKey="things"
+          enableColumnChooser
+          columnPreferencesKey="things"
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.resetColumns' }));
+    const { state } = gridApi.applyColumnState.mock.lastCall![0] as { state: Array<{ colId: string }> };
+    expect(state.map((column) => column.colId)).toEqual(['name', 'match', 'oeuvre']);
   });
 });
