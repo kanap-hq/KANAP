@@ -53,6 +53,7 @@ const INFRASTRUCTURE_SCREENS = [
   '/it/technologies',
   '/it/technologies/end-of-support',
   '/it/vulnerabilities',
+  '/it/inventory',
   '/it/administration-view',
 ];
 

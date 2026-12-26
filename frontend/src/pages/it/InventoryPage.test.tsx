@@ -1,0 +1,494 @@
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../i18n';
+import { NotifyProvider } from '../../components/notify/NotifyProvider';
+import { createAppTheme } from '../../config/ThemeContext';
+import { aServer, aSoftware, FakeInventory } from '../../test/fakeInventoryServer';
+import InventoryPage from './InventoryPage';
+
+const net = vi.hoisted(() => ({ server: null as null | { handle: (...args: any[]) => { status: number; data: any } } }));
+const access = vi.hoisted(() => ({ infrastructure: 'admin' as 'admin' | 'reader', cveNames: true }));
+
+vi.mock('../../api/client', () => {
+  const call = async (method: string, url: string, params?: any, body?: any) => {
+    const { status, data } = net.server!.handle(method, url, params, body);
+    if (status >= 400) throw Object.assign(new Error(`status ${status}`), { response: { status, data } });
+    return JSON.parse(JSON.stringify(data));
+  };
+  return {
+    api: {
+      get: (url: string, config?: any) => call('GET', url, config?.params),
+      paginated: (url: string, params?: any) => call('GET', url, params),
+      post: (url: string, body?: any) => call('POST', url, undefined, body),
+    },
+  };
+});
+/** The searches of the picker and the file import. */
+const web = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('../../api', () => ({ default: web, api: web }));
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => resource !== 'infrastructure' || level !== 'admin' || access.infrastructure === 'admin' }),
+}));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, importXlsx: true } } }) }));
+const enums = vi.hoisted(() => ({
+  settings: null, byField: { serverKind: [{ code: 'virtual', label: 'Virtual machine' }] }, labelFor: (_field: string, code: string) => (code === 'virtual' ? 'Virtual machine' : code), entityName: () => '',
+}));
+vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums, useItOpsEnumOptions: () => enums }));
+vi.mock('../../components/fields/LocationSelect', () => ({
+  default: ({ value, onChange }: { value: string | null; onChange: (id: string) => void }) => <button type="button" onClick={() => onChange('loc-1')}>{value ? 'Paris' : 'Pick a location'}</button>,
+}));
+
+let server: FakeInventory;
+let client: QueryClient;
+
+function show(path = '/it/inventory') {
+  net.server = server;
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <NotifyProvider><InventoryPage /></NotifyProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+
+const names = () => screen.queryAllByRole('button', { name: /^Details of / }).map((node) => node.textContent);
+const rowOf = async (name: string) => (await screen.findByRole('button', { name: `Details of ${name}` })).closest('tr')!;
+const tab = (name: RegExp) => screen.findByRole('tab', { name });
+const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+const current = () => document.querySelector('tr[aria-current="true"]')?.querySelector('button')?.textContent ?? null;
+const sent = (route: string) => server.calls.filter((call) => call.route === route).map((call) => call.sent);
+
+const GRAFANA = () => aSoftware('s1', 'Grafana', { known_cves: 9, known_exploited: 2, servers: 4 });
+const NGINX = () => aSoftware('s2', 'Nginx', { known_cves: 5, to_confirm: true });
+const ODDITY = () => aSoftware('s3', 'Oddity', { candidates: [], reason: 'unknown', known_cves: null, known_exploited: null });
+const PAR = () => aServer('h1', 'SRV-PAR-01');
+const LYO = () => aServer('h2', 'SRV-LYO-01', {
+  reason: 'short_name',
+  candidates: [{ choice: 'asset:a1', id: 'a1', reference: 'AST-7', name: 'LYO-01', operating_system: 'Debian 12', retired: false, same_serial: null, same_fqdn: null, same_name: true, taken: false }],
+});
+
+describe('Inventory import', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    access.infrastructure = 'admin';
+    access.cveNames = true;
+    web.get.mockReset().mockResolvedValue({ data: { items: [] } });
+    web.post.mockReset();
+    server = new FakeInventory([GRAFANA(), NGINX(), ODDITY()], [PAR(), LYO()]);
+  });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('refuses someone who only reads the infrastructure, without a request', () => {
+    access.infrastructure = 'reader';
+    show();
+    expect(server.calls).toEqual([]);
+    expect(screen.queryByText('Inventory import')).not.toBeInTheDocument();
+  });
+
+  it('opens on what is left to decide, the servers first, then the software with most vulnerabilities', async () => {
+    show();
+    await rowOf('Grafana');
+    expect(await tab(/To decide \(5\)/)).toHaveAttribute('aria-selected', 'true');
+    expect(names()).toEqual(['SRV-LYO-01', 'SRV-PAR-01', 'Grafana', 'Nginx', 'Oddity']);
+    expect(screen.getByText(/^File, read on .*: 2 servers, 973 installations$/)).toBeInTheDocument();
+    expect(sent('GET /inventory/software')[0]).toMatchObject({ state: 'to_decide', sort: 'vulnerabilities', page: 1, limit: 50 });
+  });
+
+  it('says what a row is: proposal, reason, servers, vulnerabilities', async () => {
+    show();
+    const grafana = within(await rowOf('Grafana'));
+    expect(grafana.getByText('New technology, name on CVE.org')).toBeInTheDocument();
+    expect(grafana.getByText('A close name.')).toBeInTheDocument();
+    expect(grafana.getByText('4')).toBeInTheDocument();
+    expect(grafana.getByText('9')).toBeInTheDocument();
+    expect(grafana.getByText('2 exploited')).toBeInTheDocument();
+    expect(within(await rowOf('Nginx')).getByText('To confirm')).toBeInTheDocument();
+    const oddity = within(await rowOf('Oddity'));
+    expect(oddity.getByText('No proposal')).toBeInTheDocument();
+    // Never "none" for what was not counted.
+    expect(oddity.getByText('Not counted')).toBeInTheDocument();
+    expect(oddity.queryByRole('button', { name: 'Accept Oddity' })).not.toBeInTheDocument();
+  });
+
+  it('shows no vulnerability column when the CVE.org list is off, and sorts by servers', async () => {
+    access.cveNames = false;
+    show();
+    await rowOf('Grafana');
+    expect(screen.queryByRole('columnheader', { name: 'Vulnerabilities' })).not.toBeInTheDocument();
+    expect(sent('GET /inventory/software')[0]).toMatchObject({ sort: 'servers' });
+  });
+
+  it('says an application the person cannot see, never "no proposal"', async () => {
+    server = new FakeInventory([
+      aSoftware('s1', 'Payroll', { candidates: [], candidates_withheld: 1 }),
+      aSoftware('s2', 'Ledger', { state: 'ready', reason: 'person', decided_by: 'person', target: { kind: 'application', withheld: true } }),
+    ]);
+    show();
+    expect(within(await rowOf('Payroll')).getByText('1 application you cannot see')).toBeInTheDocument();
+    fireEvent.click(await tab(/Ready/));
+    expect(within(await rowOf('Ledger')).getByText('An application you cannot see')).toBeInTheDocument();
+  });
+
+  it('accepts a proposal, and Undo brings the row back', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept Grafana' }));
+    await waitFor(() => expect(names()).not.toContain('Grafana'));
+    expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1'], decision: { action: 'accept' } }]);
+    await tab(/Ready \(1\)/);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(names()).toContain('Grafana'));
+    expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
+    await waitFor(() => expect(current()).toBe('Grafana'));
+  });
+
+  it('puts a row back when the server refuses the decision, and says why', async () => {
+    show();
+    await rowOf('SRV-LYO-01');
+    server.once.set('POST /inventory/servers/decide', { status: 409, data: { statusCode: 409, code: 'record_taken', message: 'Taken' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept SRV-LYO-01' }));
+    expect(await screen.findByText('1 left unchanged: another machine of the source has the record.')).toBeInTheDocument();
+    await rowOf('SRV-LYO-01');
+  });
+
+  it('asks type, environment and location once for a group with new servers', async () => {
+    show();
+    await rowOf('SRV-PAR-01');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select every row shown' }));
+    expect(screen.getByText('5 selected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New server: SRV-PAR-01' }));
+    expect(dialog.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.mouseDown(dialog.getByRole('combobox', { name: 'Type' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Virtual machine' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Pick a location' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(names()).toEqual(['Oddity']));
+    expect(sent('POST /inventory/servers/decide')).toEqual([
+      { ids: ['h1'], decision: { action: 'create', asset: { kind: 'virtual', environment: 'prod', location_id: 'loc-1' } } },
+      { ids: ['h2'], decision: { action: 'accept' } },
+    ]);
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1', 's2'], decision: { action: 'accept' } }]);
+    expect(await screen.findByText('1 left unchanged: no proposal.')).toBeInTheDocument();
+    expect(await screen.findByText('4 accepted')).toBeInTheDocument();
+  });
+
+  it('chooses something else from the search, a new technology included', async () => {
+    web.get.mockImplementation(async (url: string) => ({
+      data: { items: url === '/technologies' ? [{ id: 't1', reference: 'TEC-4', name: 'Oddity Server', editor: 'Odd Ltd' }] : [] },
+    }));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for Oddity' }));
+    const search = await screen.findByRole('combobox', { name: 'Technology or application' });
+    fireEvent.change(search, { target: { value: 'odd' } });
+    await screen.findByRole('option', { name: /Oddity Server/ });
+    expect(screen.getByRole('option', { name: /odd.*New technology/ })).toBeInTheDocument();
+    await waitFor(() => { fireEvent.keyDown(search, { key: 'Enter' }); expect(sent('POST /inventory/software/decide')).toHaveLength(1); });
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'technology', id: 't1' } } }]);
+  });
+
+  it('chooses the record of a server among those that look like it, or creates it', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for SRV-LYO-01' }));
+    expect(await screen.findByRole('option', { name: /LYO-01.*AST-7 · Debian 12 · Same name/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /SRV-LYO-01.*New server/ }));
+    expect(await screen.findByRole('dialog', { name: 'New server: SRV-LYO-01' })).toBeInTheDocument();
+  });
+
+  describe('keyboard', () => {
+    it('moves, accepts, sets aside and undoes', async () => {
+      server = new FakeInventory([GRAFANA(), NGINX(), ODDITY()]);
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      expect(current()).toBe('Grafana');
+      press('ArrowDown');
+      expect(current()).toBe('Nginx');
+      press('ArrowUp');
+      press('a');
+      // The next row is in hand before the server answers.
+      expect(current()).toBe('Nginx');
+      press('e');
+      expect(current()).toBe('Oddity');
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([
+        { ids: ['s1'], decision: { action: 'accept' } }, { ids: ['s2'], decision: { action: 'set_aside' } },
+      ]));
+      await tab(/To decide \(1\)/);
+      press('z');
+      await waitFor(() => expect(names()).toEqual(['Nginx', 'Oddity']));
+      await waitFor(() => expect(current()).toBe('Nginx'));
+      press('z');
+      await waitFor(() => expect(names()).toEqual(['Grafana', 'Nginx', 'Oddity']));
+    });
+
+    it('opens the choice with C and gives nothing to A without a proposal', async () => {
+      server = new FakeInventory([ODDITY()]);
+      show();
+      await rowOf('Oddity');
+      press('ArrowDown');
+      press('a');
+      press('c');
+      expect(await screen.findByRole('dialog', { name: 'What is Oddity?' })).toBeInTheDocument();
+      expect(sent('POST /inventory/software/decide')).toEqual([]);
+    });
+
+    it('answers when the scroller around the page holds the focus, not another part of the screen', async () => {
+      server = new FakeInventory([GRAFANA()]);
+      show();
+      await rowOf('Grafana');
+      const beside = document.body.appendChild(document.createElement('button'));
+      fireEvent.keyDown(beside, { key: 'ArrowDown' });
+      expect(current()).toBeNull();
+      beside.remove();
+      fireEvent.keyDown(document.querySelector('table')!.closest('body > div')!, { key: 'ArrowDown' });
+      expect(current()).toBe('Grafana');
+    });
+
+    it('stays out of the search field', async () => {
+      show();
+      await rowOf('Grafana');
+      fireEvent.click(await rowOf('Grafana'));
+      const search = screen.getByRole('textbox', { name: 'Search' });
+      search.focus();
+      fireEvent.keyDown(search, { key: 'a' });
+      fireEvent.keyDown(search, { key: 'e' });
+      fireEvent.keyDown(search, { key: 'z' });
+      await act(async () => { await Promise.resolve(); });
+      expect(server.calls.filter(({ route }) => route.startsWith('POST'))).toEqual([]);
+    });
+  });
+
+  it('reads the lists page by page, and searches on the server', async () => {
+    server = new FakeInventory(Array.from({ length: 5000 }, (_, index) => aSoftware(`s${index}`, `Tool ${String(index).padStart(4, '0')}`)));
+    show();
+    await rowOf('Tool 0000');
+    expect(names()).toHaveLength(50);
+    expect(screen.getByText('1 to 50 of 5,000')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await rowOf('Tool 0050');
+    expect(names()).toHaveLength(50);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'tool 4999' } });
+    await rowOf('Tool 4999');
+    expect(names()).toEqual(['Tool 4999']);
+    // One request, on the first page of what is found.
+    expect(sent('GET /inventory/software').filter(({ q }) => q)).toEqual([expect.objectContaining({ q: 'tool 4999', page: 1 })]);
+  });
+
+  it('goes back a page when the last one is emptied', async () => {
+    server = new FakeInventory(Array.from({ length: 51 }, (_, index) => aSoftware(`s${index}`, `Tool ${String(index).padStart(2, '0')}`)));
+    show();
+    await rowOf('Tool 00');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set aside Tool 50' }));
+    await rowOf('Tool 00');
+    expect(names()).toHaveLength(50);
+  });
+
+  describe('ready and set aside', () => {
+    beforeEach(() => {
+      server = new FakeInventory([
+        aSoftware('r1', 'Apache', { state: 'ready', reason: 'rule', target: { kind: 'technology', id: 't1', reference: 'TEC-1', name: 'Apache HTTP Server', editor: null } }),
+        aSoftware('k1', 'KeePassXC', { state: 'ready', reason: 'kad', decided_by: 'kad', decision_note: 'One product has this name.', target: { kind: 'new', name: 'KeePassXC', editor: null } }),
+        aSoftware('k2', 'Npcap', { state: 'set_aside', reason: 'kad', decided_by: 'kad', decision_note: 'Installed by the probe.' }),
+        aSoftware('l1', 'libfoo', { state: 'set_aside', reason: 'library' }),
+        aSoftware('l2', 'libbar', { state: 'set_aside', reason: 'library' }),
+      ]);
+      server.kad = { state: 'idle', remaining: 0 };
+    });
+
+    it('marks what the agent decided with his reason, and keeps only that on demand', async () => {
+      show('/it/inventory?list=ready');
+      expect((await rowOf('KeePassXC')).textContent).toContain('Kad · One product has this name.');
+      // A rule leaves nothing to take back.
+      expect(within(await rowOf('Apache')).queryByRole('button', { name: /Take back/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('checkbox', { name: "Kad's decisions only" }));
+      await waitFor(() => expect(names()).toEqual(['KeePassXC']));
+      expect(sent('GET /inventory/software').slice(-1)[0]).toMatchObject({ decided_by: 'kad' });
+      fireEvent.click(screen.getByRole('button', { name: 'Take back KeePassXC' }));
+      await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['k1'] }]));
+    });
+
+    it('folds what was set aside by reason, and reads a group when it opens', async () => {
+      show('/it/inventory?list=set_aside');
+      const groups = await screen.findAllByRole('button', { expanded: false });
+      expect(groups.map((node) => node.textContent)).toEqual(['Set aside by Kad1', 'Libraries and add-ons2']);
+      expect(sent('GET /inventory/software')).toEqual([]);
+      fireEvent.click(groups[1]);
+      await rowOf('libfoo');
+      expect(sent('GET /inventory/software')).toEqual([expect.objectContaining({ state: 'set_aside', reason: 'library' })]);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'bar' } });
+      await waitFor(() => expect(names()).toEqual(['libbar']));
+    });
+
+    it('takes back what a rule set aside by asking what it is, and undoes it', async () => {
+      show('/it/inventory?list=set_aside');
+      fireEvent.click(await screen.findByRole('button', { name: /Libraries/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Take back libfoo' }));
+      fireEvent.click(await screen.findByRole('option', { name: /libfoo.*name on CVE.org/ }));
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toHaveLength(1));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['l1'] }]));
+      await rowOf('libfoo');
+    });
+  });
+
+  describe('the agent', () => {
+    it('shows nothing of him while the server says nothing of him', async () => {
+      server = new FakeInventory([aSoftware('s1', 'Grafana', { for_person: true, reason: 'target_deleted' })]);
+      show();
+      await rowOf('Grafana');
+      expect(screen.queryByText(/Kad/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Yours to decide/)).not.toBeInTheDocument();
+    });
+
+    it('offers to let him check only when he does not do it by himself', async () => {
+      server.kad = { state: 'off', remaining: 0 };
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Let Kad check' }));
+      expect(await screen.findByText('Kad is checking… 3 left')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
+    });
+
+    it('says why a question comes back to the person', async () => {
+      server = new FakeInventory([], [aServer('h1', 'SRV-01', { reason: 'record_differs', for_person: true })]);
+      server.kad = { state: 'idle', remaining: 0 };
+      show();
+      expect(within(await rowOf('SRV-01')).getByText('Yours to decide: linking it could merge two servers.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
+    });
+
+    it('keeps every row in its place while he settles the ones above', async () => {
+      server = new FakeInventory([GRAFANA(), NGINX(), ODDITY()]);
+      server.kad = { state: 'running', remaining: 3 };
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      show();
+      fireEvent.click(await rowOf('Nginx'));
+      Object.assign(server.software[0], { state: 'ready', decided_by: 'kad', decision_note: 'Only one product.' });
+      server.kad = { state: 'running', remaining: 2 };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+      expect(await screen.findByText('Kad is checking… 2 left')).toBeInTheDocument();
+      await waitFor(() => expect(document.querySelector('tr[data-row="software:s1"]')?.textContent).toContain('Kad · Settled'));
+      expect(names()).toEqual(['Grafana', 'Nginx', 'Oddity']);
+      expect(current()).toBe('Nginx');
+      expect(screen.queryByRole('button', { name: 'Accept Grafana' })).not.toBeInTheDocument();
+      // The person's own decision leaves at once, and moves nothing else back.
+      press('a');
+      await waitFor(() => expect(names()).toEqual(['Grafana', 'Oddity']));
+    });
+  });
+
+  describe('apply', () => {
+    const READY = () => new FakeInventory([
+      aSoftware('r1', 'Apache', { state: 'ready', servers: 2, target: { kind: 'catalog', key: 'apache', name: 'Apache HTTP Server', editor: null } }),
+    ], [aServer('h1', 'SRV-01', { state: 'ready', proposal: { action: 'create', asset: { kind: 'virtual', environment: 'prod', location_id: 'loc-1' } } })]);
+
+    it('proposes to apply once everything is decided, shows what will change, then the report', async () => {
+      server = READY();
+      show();
+      expect(await screen.findByText('Everything is decided.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
+      const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
+      expect((await plan.findByText('server created')).closest('li')).toHaveTextContent('1server createdSRV-01');
+      expect(plan.getByText('technology created').closest('li')).toHaveTextContent('Apache HTTP Server');
+      expect(sent('POST /inventory/apply')).toEqual([]);
+      fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
+      const report = within(await screen.findByRole('dialog', { name: 'Import report' }));
+      expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1' }]);
+      fireEvent.click(report.getByRole('button', { name: 'Close' }));
+      expect(await screen.findByText('Nothing new in the inventory.')).toBeInTheDocument();
+      // The report stays at hand.
+      fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Changes applied/ }));
+      expect(await screen.findByText('technology created')).toBeInTheDocument();
+    });
+
+    it('shows the new plan when the inventory changed, and writes nothing before a second yes', async () => {
+      server = READY();
+      show();
+      await screen.findByText('Everything is decided.');
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
+      await screen.findByText('technology created');
+      server.handle('POST', '/inventory/software/decide', {}, { ids: ['r1'], decision: { action: 'set_aside' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(await screen.findByText('The inventory has changed. Here is what will change now.')).toBeInTheDocument();
+      expect(screen.queryByText('technology created')).not.toBeInTheDocument();
+      expect(server.reports).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      await screen.findByRole('dialog', { name: 'Import report' });
+      expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1' }, { digest: 'v2' }]);
+    });
+
+    it('says a failed preview, and offers nothing to apply', async () => {
+      server = READY();
+      server.once.set('POST /inventory/preview', { status: 500, data: {} });
+      show();
+      await screen.findByText('Everything is decided.');
+      fireEvent.click(screen.getByRole('button', { name: 'Apply (2)' }));
+      expect(await screen.findByText('The preview could not be calculated. Try again.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    });
+  });
+
+  it('shows the differences when there are some, nothing otherwise', async () => {
+    const first = show();
+    await rowOf('Grafana');
+    expect(screen.queryByRole('tab', { name: /Differences/ })).not.toBeInTheDocument();
+    first.unmount();
+    server.differences = [{
+      kind: 'version_differs', server: { id: 'h1', name: 'SRV-01', asset: { id: 'a1', reference: 'AST-1', name: 'SRV-01' } }, technology: { id: 't1', reference: 'TEC-1', name: 'PHP' },
+      application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null,
+    }, {
+      kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
+    }];
+    show();
+    fireEvent.click(await tab(/Differences \(2\)/));
+    const row = within((await screen.findByRole('link', { name: 'PHP' })).closest('tr')!);
+    expect(row.getByText('Another version')).toBeInTheDocument();
+    expect(row.getByText('8.3.1')).toBeInTheDocument();
+    expect(row.getByText('8.3.6')).toBeInTheDocument();
+    expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
+  });
+
+  it('starts with a file when nothing was ever read', async () => {
+    server = new FakeInventory();
+    server.read = false;
+    show();
+    expect(await screen.findByText(/^Load an inventory file/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /To decide/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    web.post.mockResolvedValue({ data: { ok: true, dryRun: true, total: 4, inserted: 4, updated: 0, unchanged: 0, errors: [], warnings: [], ignoredColumns: [] } });
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    await waitFor(() => expect(web.post).toHaveBeenCalledWith('/inventory/file/import', expect.any(FormData), { params: expect.objectContaining({ dryRun: true, complete: true }) }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
+    // Another choice asks for another check.
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
+    expect(dialog.getByRole('button', { name: 'Load' })).toBeDisabled();
+  });
+
+  it('says a failed reading and tries again', async () => {
+    server.once.set('GET /inventory/summary', { status: 500, data: {} });
+    show();
+    expect(await screen.findByText('The inventory could not be loaded.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await rowOf('Grafana');
+  });
+
+  it('opens a software on its servers and the decisions taken', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Grafana' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Grafana' }));
+    expect(await dialog.findByText('SRV-01')).toBeInTheDocument();
+    expect(dialog.getByText('To decide → Ready, Grafana')).toBeInTheDocument();
+  });
+});
