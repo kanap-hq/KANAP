@@ -136,6 +136,24 @@ async function testThroughCluster(world: World) {
   assert.deepEqual([report.refused.total, report.applications.assigned, await names(world, 'applied')], [0, 0, ['Orion Suite']]);
 }
 
+/** A reading that stops between two batches leaves no question the rules answer. */
+async function testInterrupted(world: World) {
+  await asset(world, 'carnac');
+  await world.h.reading.readHosts('glpi', [host('carnac', [MARIADB, software('Ubuntu', 'libssl3t64', '3.0.13-0ubuntu3.18'), software('Contoso', 'Contoso Billing', '4.2')])], { manager: world.mg, tenantId: world.tenantId, userId: world.userId });
+  assert.deepEqual([await names(world, 'to_decide'), await names(world, 'ready'), await names(world, 'set_aside')], [['Contoso Billing'], ['mariadb-server'], ['libssl3t64']]);
+}
+
+/** The name a new record takes is a part of what was announced. */
+async function testRenamedSince(world: World) {
+  const { controller } = world.h;
+  const at = (name: string) => [host(name, [], { external_id: '7', kind: 'QEMU' })];
+  await read(world, at('pontivy-1'));
+  await decideServer(world, 'pontivy-1', createHere(world));
+  const preview = await controller.preview({}, world.ctx);
+  await read(world, at('pontivy-2'));
+  await refused(world, () => controller.apply({ digest: preview.digest }, world.ctx), 409, 'inventory_changed');
+}
+
 const decideServerId = (world: World, ids: string[]) => world.h.controller.decideServers({ ids, decision: createHere(world) }, world.ctx);
 
-void runInventorySpec('software inventory refusals', [testServerRefused, testSoftwareRefused, testRestRefused, testLongSystem, testRefusedAtOnce, testAcceptTwoSources, testThroughCluster]);
+void runInventorySpec('software inventory refusals', [testServerRefused, testSoftwareRefused, testRestRefused, testLongSystem, testRefusedAtOnce, testAcceptTwoSources, testThroughCluster, testInterrupted, testRenamedSince]);

@@ -505,7 +505,7 @@ async function testApplications(world: World) {
   const decided = async (ctx: typeof outsider) => (await controller.softwareDetail(row.id, {}, ctx)).history[0].after as any;
   assert.deepEqual([(await decided(world.ctx)).target.name, (await decided(outsider)).target], ['Orion ERP', { kind: 'application', withheld: true }]);
   const mute = await controller.apply({}, outsider);
-  assert.equal(mute.applications.assigned, 0);
+  assert.deepEqual([mute.applications.assigned, mute.applications.withheld], [0, 2], 'said, for somebody who may to apply them');
   const report = await apply(world);
   assert.equal(report.applications.assigned, 1);
   const assigned = await world.mg.query(`SELECT aa.asset_id, aa.role FROM app_asset_assignments aa WHERE aa.tenant_id = $1`, [world.tenantId]);

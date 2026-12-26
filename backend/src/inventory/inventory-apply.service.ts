@@ -127,11 +127,10 @@ export class InventoryApplyService {
     await this.materialize(planned, opts, refused);
     await this.linkServers(planned, opts, refused);
     if (refused.length > 0) return refused;
-    await this.askAgain(planned.doubts.map(({ host, reason, candidates }) => {
-      // A candidate may be the record another machine has just been given.
-      const created = new Map(planned.hosts.map((one) => [one.id, one.asset_id!]));
-      return { host, proposal: { by: 'rule', reason, for_person: true }, candidates: candidates.map((id) => created.get(id) ?? id) };
-    }), opts);
+    // A candidate may be the record another machine has just been given.
+    const created = new Map(planned.hosts.map((host) => [host.id, host.asset_id!]));
+    await this.askAgain(planned.doubts.map(({ host, reason, candidates }) => (
+      { host, proposal: { by: 'rule', reason, for_person: true }, candidates: candidates.map((id) => created.get(id) ?? id) })), opts);
     // The records exist now, and nobody else writes a link of these technologies until the end: the
     // same plan is worked out on what the tables really hold.
     const technologyIds = Array.from(new Set(planned.groups.map(({ target }) => (target.kind === 'technology' ? target.id : '')).filter(Boolean))).sort();
