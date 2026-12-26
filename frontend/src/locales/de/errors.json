@@ -900,5 +900,12 @@
   "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
   "INTERFACE_FLOW_LAST_END": "Eine Schnittstelle behält mindestens einen Eingang und einen Ausgang. Fügen Sie zuerst einen weiteren hinzu oder löschen Sie die Schnittstelle.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich.",
-  "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst."
+  "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst.",
+  "netbox_asset_seen_by_glpi": "GLPI sieht diesen Server noch, daher kann er hier nicht stillgelegt werden.",
+  "glpi_inventory_right_missing": "Das GLPI-Konto darf das Inventar nicht lesen. Geben Sie seinem Profil das Recht, die Computer und die Software zu lesen.",
+  "glpi_inventory_unsupported": "Dieses GLPI stellt sein Inventar nicht bereit.",
+  "glpi_inventory_off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
+  "glpi_inventory_running": "Ein Inventar wird bereits gelesen. Warten Sie, bis es fertig ist.",
+  "glpi_inventory_interrupted": "Das vorherige Lesen wurde unterbrochen, bevor es abgeschlossen war. Starten Sie es neu.",
+  "glpi_inventory_failed": "Das Inventar von GLPI konnte nicht gelesen werden. Prüfen Sie die GLPI-Verbindung und versuchen Sie es erneut."
 }

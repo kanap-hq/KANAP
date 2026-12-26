@@ -1193,7 +1193,9 @@
         "refusedSystem": "{{name}}, système d’exploitation : {{message}} La prochaine application réessaiera.",
         "refusedAgain": "Les serveurs et les logiciels sont de retour dans « À décider », avec la raison.",
         "waiting_one": "{{count, count}} installation attend un serveur ou un logiciel encore à décider.",
-        "waiting_other": "{{count, count}} installations attendent un serveur ou un logiciel encore à décider."
+        "waiting_other": "{{count, count}} installations attendent un serveur ou un logiciel encore à décider.",
+        "completed_one": "fiche complétée",
+        "completed_other": "fiches complétées"
       },
       "reports": {
         "title": "Bilans",
@@ -1248,8 +1250,14 @@
           "operating_system_removed": "Système supprimé par une personne",
           "server_missing": "Serveur qui n’est plus lu",
           "no_deployment": "Aucun déploiement pour ce serveur",
-          "several_deployments": "Plusieurs déploiements possibles"
-        }
+          "several_deployments": "Plusieurs déploiements possibles",
+          "operating_system_netbox": "Netbox donne un autre système d’exploitation",
+          "name_differs": "Autre nom",
+          "serial_number_differs": "Autre numéro de série",
+          "address_differs": "Autre adresse IP",
+          "rack_differs": "Autre baie"
+        },
+        "stillInNetbox": "Toujours dans Netbox"
       },
       "detail": {
         "installations": "Serveurs",
@@ -1276,6 +1284,41 @@
           "set_aside": "Écarté",
           "missing": "Absent"
         }
+      },
+      "glpi": {
+        "read": "Lire maintenant",
+        "readFailed": "La lecture n’a pas pu démarrer. Réessayez.",
+        "running": "Lecture de GLPI en cours…",
+        "off": "L’inventaire de GLPI n’est pas lu. Activez sa lecture dans les paramètres de l’intégration.",
+        "first": "Lisez GLPI : Kadratis reconnaît les serveurs et les logiciels, et demande le reste une seule fois.",
+        "failed": "La dernière lecture, le {{date}}, a échoué. {{cause}}",
+        "applied_one": "{{count, count}} changement écrit automatiquement, sur ce qui était déjà décidé.",
+        "applied_other": "{{count, count}} changements écrits automatiquement, sur ce qui était déjà décidé.",
+        "notices": {
+          "partial_account": "Le compte GLPI ne voit pas tous les ordinateurs : les serveurs qu’il ne donne pas ne sont pas considérés comme disparus.",
+          "hidden_software_one": "{{count, count}} installation concerne un logiciel que le compte GLPI ne peut pas lire.",
+          "hidden_software_other": "{{count, count}} installations concernent des logiciels que le compte GLPI ne peut pas lire.",
+          "no_software": "GLPI ne donne plus aucun logiciel : rien n’est considéré comme désinstallé.",
+          "no_computer": "GLPI ne donne aucun ordinateur pour ce compte."
+        }
+      },
+      "netbox": {
+        "unknown": "Netbox ne le connaît pas.",
+        "missing": "N’est plus dans Netbox."
+      },
+      "fields": {
+        "name": "nom",
+        "hostname": "nom d’hôte",
+        "serial_number": "numéro de série",
+        "address": "adresse IP",
+        "rack": "baie",
+        "rack_location": "baie",
+        "rack_unit": "unité de baie",
+        "operating_system": "système d’exploitation"
+      },
+      "asset": {
+        "label": "Ce que les inventaires disent d’autre",
+        "differs": "{{source}} donne {{read}} au lieu de {{recorded}} ({{field}})."
       }
     },
     "interfaces": {
@@ -2099,7 +2142,10 @@
         "locations_unavailable": "Netbox n'a pas renvoyé ses emplacements. Les sous-sites n'ont pas été modifiés lors de cette exécution.",
         "cluster_not_mapped": "Le cluster Netbox « {{value}} » n'a pas de correspondance avec un cluster, ses machines virtuelles n'ont donc été rattachées à aucun.",
         "cluster_match_invalid": "Le cluster Netbox « {{value}} » correspond à un actif supprimé, retiré ou qui n'est plus un cluster, ses machines virtuelles n'y ont donc pas été rattachées.",
-        "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation a été conservée : retirez-la à la main si elle n'est plus à jour."
+        "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation a été conservée : retirez-la à la main si elle n'est plus à jour.",
+        "os_held_by_glpi": "GLPI donne {{glpi_os}} et Netbox donne {{netbox_os}}. Le système d'exploitation lu par GLPI est conservé.",
+        "os_taken_from_glpi": "GLPI ne lit plus ce serveur : le système d'exploitation vient maintenant de Netbox ({{netbox_os}} au lieu de {{glpi_os}}).",
+        "missing_seen_by_glpi": "Cet objet n'est plus dans Netbox, mais GLPI voit toujours le serveur."
       },
       "previewNotices": {
         "os_not_in_catalog": "Le système d'exploitation « {{value}} » ne figure pas dans votre catalogue, la valeur sera laissée inchangée.",

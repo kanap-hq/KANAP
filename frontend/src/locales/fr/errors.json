@@ -900,5 +900,12 @@
   "INTERFACE_FLOW_INVALID": "Vérifiez le trajet, les applications et les entrées utilisées par les règles de mappage.",
   "INTERFACE_FLOW_LAST_END": "Une interface garde au moins une entrée et une sortie. Ajoutez-en une autre d'abord, ou supprimez l'interface.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Vérifiez l’origine des champs, la destination et la portée.",
-  "INTERFACE_MESSAGE_HAS_RULES": "Ce message porte encore des règles. Supprimez-les d’abord."
+  "INTERFACE_MESSAGE_HAS_RULES": "Ce message porte encore des règles. Supprimez-les d’abord.",
+  "netbox_asset_seen_by_glpi": "GLPI voit toujours ce serveur : il ne peut pas être retiré d'ici.",
+  "glpi_inventory_right_missing": "Le compte GLPI ne peut pas lire l'inventaire. Donnez à son profil le droit de lire les ordinateurs et les logiciels.",
+  "glpi_inventory_unsupported": "Ce GLPI ne fournit pas son inventaire.",
+  "glpi_inventory_off": "L'inventaire de GLPI n'est pas lu. Activez sa lecture dans les paramètres de l'intégration.",
+  "glpi_inventory_running": "Un inventaire est déjà en cours de lecture. Attendez qu'il se termine.",
+  "glpi_inventory_interrupted": "La lecture précédente s'est arrêtée sans se terminer. Lancez-en une nouvelle.",
+  "glpi_inventory_failed": "L'inventaire de GLPI n'a pas pu être lu. Vérifiez la connexion GLPI, puis réessayez."
 }
