@@ -490,7 +490,8 @@
         "exploitedNo": "Nein",
         "epss": "EPSS (%)",
         "editor": "Hersteller",
-        "note": "Notiz"
+        "note": "Notiz",
+        "match": "Abgleich"
       },
       "severities": {
         "critical": "Kritisch",
@@ -563,7 +564,6 @@
         "rematch": "Aktualisieren",
         "rematched": "Erneut abgeglichen: {{added}} neu, {{removed}} entfernt.",
         "rematchFailed": "Der Abgleich konnte nicht ausgeführt werden. Versuchen Sie es erneut.",
-        "noLongerMatches": "Trifft nicht mehr zu",
         "see": "Ansehen",
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
         "notInstalledList_one": "Nicht installiert: {{versions}}",
@@ -749,6 +749,28 @@
       "estateFilter": {
         "label": "Im Bestand im Einsatz",
         "hint": "Technologie, die auf einem Asset in Betrieb installiert oder von einer Anwendung in Betrieb deklariert ist."
+      },
+      "verdict": {
+        "values": {
+          "version_in_range": "Betroffen",
+          "sources_disagree": "Zu bestätigen: Quellen widersprechen sich",
+          "version_not_comparable": "Zu bestätigen: Version nicht vergleichbar",
+          "version_unknown": "Potenziell betroffen",
+          "ruled_out": "Widerlegt",
+          "no_longer_matches": "Trifft nicht mehr zu"
+        },
+        "sources": {
+          "nvd": "der NVD",
+          "cve_org": "CVE.org"
+        },
+        "concerned": "Laut {{source}} betroffen, seit {{date}}",
+        "concernedFixed": "Laut {{source}} betroffen, seit {{date}}: behoben in {{version}}",
+        "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut der anderen Quelle nicht",
+        "notComparable": "Zu bestätigen seit {{date}}: Diese Version lässt sich nicht mit den Angaben von {{source}} vergleichen",
+        "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
+        "ruledOut": "Von {{source}} widerlegt am {{date}}",
+        "ruledOutFixed": "Von {{source}} widerlegt am {{date}}: behoben in {{version}}",
+        "noLongerMatches": "Trifft seit {{date}} nicht mehr zu"
       }
     },
     "interfaces": {

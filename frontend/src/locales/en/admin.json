@@ -832,6 +832,7 @@
       "installed_version": "Exact version",
       "cleared_versions": "Exact versions not affected",
       "cve_id": "CVE",
+      "exploited": "Known to be exploited",
       "note": "Note",
       "vulnerability_state": "State",
       "asset_id": "Asset",

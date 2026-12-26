@@ -564,7 +564,6 @@
         "rematch": "Refresh",
         "rematched": "Matched again: {{added}} new, {{removed}} removed.",
         "rematchFailed": "The match could not run. Try again.",
-        "noLongerMatches": "No longer matches",
         "see": "See",
         "seeAll": "See everything on the Vulnerabilities page",
         "notInstalledList_one": "Not installed: {{versions}}",
@@ -757,10 +756,10 @@
           "version_in_range": "Concerned",
           "sources_disagree": "To confirm: the sources disagree",
           "version_not_comparable": "To confirm: version not comparable",
-          "version_unknown": "Potentially concerned"
+          "version_unknown": "Potentially concerned",
+          "ruled_out": "Ruled out",
+          "no_longer_matches": "No longer matches"
         },
-        "toConfirm": "To confirm",
-        "ruledOutShort": "Ruled out",
         "sources": {
           "nvd": "the NVD",
           "cve_org": "CVE.org"
