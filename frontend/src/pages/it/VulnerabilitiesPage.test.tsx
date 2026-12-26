@@ -578,6 +578,20 @@ describe('VulnerabilitiesPage', () => {
     await waitFor(() => expect(screen.queryByTestId('vulnerability-detail')).toBeNull());
   });
 
+  it('shows a finding note of two lines readably and writes nothing on a click that types nothing', async () => {
+    getMock.mockImplementation(async (url: string) => (url === `/vulnerabilities/${CVE}`
+      ? { data: { ...DETAIL, technologies: [{ ...DETAIL.technologies[0], versions: [{ ...VERSION_980, note: 'Patched\nAsk the vendor' }] }] } }
+      : { data: {} }) as any);
+    renderPage();
+    act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
+    await screen.findByTestId('vulnerability-detail');
+    const note = screen.getByRole('textbox', { name: 'Note on 9.0.80' }) as HTMLInputElement;
+    expect(note.value).toBe('Patched · Ask the vendor');
+    fireEvent.focus(note);
+    fireEvent.blur(note);
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
   it('places the drawer under the application bar and closes it on escape', async () => {
     renderPage();
     act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));

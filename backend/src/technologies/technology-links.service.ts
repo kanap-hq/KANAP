@@ -164,10 +164,13 @@ function notesOf(value: unknown): string | null {
   return text || null;
 }
 
-/** The notes of two links that become one: the kept link's, then the moved one's, the same text once. */
+/**
+ * The notes of two links that become one: the kept link's, then the moved one's, the same text once.
+ * The separator is one a one-line field keeps.
+ */
 function mergedNotes(kept: string | null, moved: string | null): string | null {
   const texts = [kept, moved].map((text) => text?.trim()).filter((text): text is string => !!text);
-  return Array.from(new Set(texts)).join('\n') || null;
+  return Array.from(new Set(texts)).join(' · ') || null;
 }
 
 /** Introduces, in the notes, the exact number the kept link of two does not take. */

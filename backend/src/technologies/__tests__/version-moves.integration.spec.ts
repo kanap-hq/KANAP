@@ -246,9 +246,9 @@ async function testMergedNotes() {
     await service.moveToVersion(ubuntu, move, opts, {});
     const after = await linksOf(runner, 'asset_technologies', tenantId, ubuntu);
     const notesOf = (id: string) => after.filter((row: any) => row.subject === id).map((row: any) => row.notes);
-    assert.deepEqual(notesOf(two), ['owned by ops\npatched monthly']);
+    assert.deepEqual(notesOf(two), ['owned by ops · patched monthly']);
     assert.deepEqual(notesOf(same), ['kernel pinned']);
-    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)}\nshort`]);
+    assert.deepEqual(notesOf(long), [`${'b'.repeat(1200)} · short`]);
     assert.equal(audit.filter((entry) => entry.action === 'delete').length, 0);
   });
 }
@@ -305,7 +305,7 @@ async function testExactNumbers() {
     assert.deepEqual(await numbersOf('asset', fits), [['22.04.3', null]], 'a number of the catalog version stays');
     assert.deepEqual(await numbersOf('asset', another), [[null, null]], 'a number of another version does not follow');
     assert.deepEqual(await numbersOf('asset', takes), [['22.04.2', null]], 'the kept link had none');
-    assert.deepEqual(await numbersOf('asset', differs), [['22.04.5', 'old note\nOther exact version: 22.04.1']]);
+    assert.deepEqual(await numbersOf('asset', differs), [['22.04.5', 'old note · Other exact version: 22.04.1']]);
     assert.deepEqual(await numbersOf('asset', same), [['22.04.4', null]]);
     assert.deepEqual(await numbersOf('application', app), [['22.04.7', 'Other exact version: 22.04.6']]);
 
