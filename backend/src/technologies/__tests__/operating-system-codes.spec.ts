@@ -42,6 +42,7 @@ function testLabels() {
   assert.throws(() => operatingSystemLabelSql('a;drop'), /Unsafe asset alias/);
 }
 
+/** The list of a shipped migration stays as it was: a version released since is in the catalog only. */
 function testFrozenProductsMatchTheCatalog() {
   assert.equal(OS_PRODUCTS.length, 9);
   for (const frozen of OS_PRODUCTS) {
@@ -59,7 +60,7 @@ function testFrozenProductsMatchTheCatalog() {
         standard_support_end: version.standard_support_end,
         extended_support_end: version.extended_support_end,
       })),
-      product!.versions.map((version) => ({
+      product!.versions.filter((version) => frozen.versions.some((item) => item.key === version.key)).map((version) => ({
         key: version.key,
         label: version.label,
         cpe_version: version.cpe_version,

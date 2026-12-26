@@ -1152,6 +1152,1458 @@
       "fr": "Service de coordination open source de l’Apache Software Foundation qui tient la configuration, le nommage et les verrous des systèmes distribués.",
       "de": "Open-Source-Koordinationsdienst der Apache Software Foundation, der Konfiguration, Namensgebung und Sperren für verteilte Systeme verwaltet.",
       "es": "Servicio de coordinación de código abierto de la Apache Software Foundation que gestiona la configuración, los nombres y los bloqueos de sistemas distribuidos."
+    },
+    "freebsd": {
+      "en": "Open-source Unix system used on servers, firewalls and storage appliances.",
+      "fr": "Système Unix open source utilisé sur des serveurs, des pare-feu et des baies de stockage.",
+      "de": "Quelloffenes Unix-System für Server, Firewalls und Speichersysteme.",
+      "es": "Sistema Unix de código abierto usado en servidores, cortafuegos y equipos de almacenamiento."
+    },
+    "openbsd": {
+      "en": "Open-source Unix system focused on security, used for firewalls, gateways and servers.",
+      "fr": "Système Unix open source axé sur la sécurité, utilisé pour des pare-feu, des passerelles et des serveurs.",
+      "de": "Quelloffenes Unix-System mit Schwerpunkt Sicherheit für Firewalls, Gateways und Server.",
+      "es": "Sistema Unix de código abierto centrado en la seguridad, para cortafuegos, pasarelas y servidores."
+    },
+    "centos-stream": {
+      "en": "Linux distribution of the CentOS Project that receives changes before Red Hat Enterprise Linux.",
+      "fr": "Distribution Linux du projet CentOS qui reçoit les évolutions avant Red Hat Enterprise Linux.",
+      "de": "Linux-Distribution des CentOS-Projekts, die Änderungen vor Red Hat Enterprise Linux erhält.",
+      "es": "Distribución Linux del proyecto CentOS que recibe los cambios antes que Red Hat Enterprise Linux."
+    },
+    "opensuse": {
+      "en": "Community Linux distribution built from the same sources as SUSE Linux Enterprise.",
+      "fr": "Distribution Linux communautaire construite à partir des mêmes sources que SUSE Linux Enterprise.",
+      "de": "Community-Linux-Distribution auf derselben Quellbasis wie SUSE Linux Enterprise.",
+      "es": "Distribución Linux comunitaria creada con las mismas fuentes que SUSE Linux Enterprise."
+    },
+    "photon": {
+      "en": "Lightweight Linux system from VMware, used for containers and virtual appliances.",
+      "fr": "Système Linux léger de VMware, utilisé pour les conteneurs et les appliances virtuelles.",
+      "de": "Schlankes Linux-System von VMware für Container und virtuelle Appliances.",
+      "es": "Sistema Linux ligero de VMware para contenedores y dispositivos virtuales."
+    },
+    "suse-linux-micro": {
+      "en": "Minimal SUSE Linux system with transactional updates, for containers and edge servers.",
+      "fr": "Système SUSE Linux minimal à mises à jour transactionnelles, pour les conteneurs et les serveurs en périphérie.",
+      "de": "Minimales SUSE-Linux-System mit transaktionalen Updates für Container und Edge-Server.",
+      "es": "Sistema SUSE Linux mínimo con actualizaciones transaccionales, para contenedores y servidores perimetrales."
+    },
+    "apache-couchdb": {
+      "en": "Document database that stores JSON and replicates between servers over HTTP.",
+      "fr": "Base de données documentaire qui stocke du JSON et se réplique entre serveurs par HTTP.",
+      "de": "Dokumentendatenbank, die JSON speichert und über HTTP zwischen Servern repliziert.",
+      "es": "Base de datos documental que guarda JSON y se replica entre servidores por HTTP."
+    },
+    "apache-hadoop": {
+      "en": "Framework that stores and processes large data sets on clusters of servers.",
+      "fr": "Plateforme qui stocke et traite de grands volumes de données sur des grappes de serveurs.",
+      "de": "Plattform zum Speichern und Verarbeiten großer Datenmengen auf Serverclustern.",
+      "es": "Plataforma que almacena y procesa grandes volúmenes de datos en clústeres de servidores."
+    },
+    "hbase": {
+      "en": "Distributed column database that runs on Hadoop.",
+      "fr": "Base de données distribuée orientée colonnes qui fonctionne sur Hadoop.",
+      "de": "Verteilte spaltenorientierte Datenbank auf Basis von Hadoop.",
+      "es": "Base de datos distribuida orientada a columnas que funciona sobre Hadoop."
+    },
+    "arangodb": {
+      "en": "Database that combines graph, document and key-value models.",
+      "fr": "Base de données qui réunit les modèles graphe, document et clé-valeur.",
+      "de": "Datenbank, die Graph-, Dokument- und Schlüssel-Wert-Modelle vereint.",
+      "es": "Base de datos que combina los modelos de grafo, documento y clave-valor."
+    },
+    "cockroachdb": {
+      "en": "Distributed SQL database, compatible with the PostgreSQL protocol, that survives the loss of a server.",
+      "fr": "Base de données SQL distribuée, compatible avec le protocole PostgreSQL, qui supporte la perte d’un serveur.",
+      "de": "Verteilte SQL-Datenbank mit PostgreSQL-Protokoll, die den Ausfall eines Servers übersteht.",
+      "es": "Base de datos SQL distribuida, compatible con el protocolo de PostgreSQL, que resiste la pérdida de un servidor."
+    },
+    "etcd": {
+      "en": "Distributed key-value store that holds the state of Kubernetes clusters.",
+      "fr": "Magasin clé-valeur distribué qui conserve l’état des clusters Kubernetes.",
+      "de": "Verteilter Schlüssel-Wert-Speicher, der den Zustand von Kubernetes-Clustern hält.",
+      "es": "Almacén distribuido de clave-valor que guarda el estado de los clústeres de Kubernetes."
+    },
+    "foundationdb": {
+      "en": "Distributed transactional key-value database.",
+      "fr": "Base de données clé-valeur distribuée et transactionnelle.",
+      "de": "Verteilte transaktionale Schlüssel-Wert-Datenbank.",
+      "es": "Base de datos distribuida y transaccional de clave-valor."
+    },
+    "tarantool": {
+      "en": "In-memory database and Lua application server.",
+      "fr": "Base de données en mémoire et serveur d’applications Lua.",
+      "de": "In-Memory-Datenbank und Lua-Anwendungsserver.",
+      "es": "Base de datos en memoria y servidor de aplicaciones Lua."
+    },
+    "vitess": {
+      "en": "System that spreads MySQL databases over many servers.",
+      "fr": "Système qui répartit des bases MySQL sur de nombreux serveurs.",
+      "de": "System, das MySQL-Datenbanken auf viele Server verteilt.",
+      "es": "Sistema que reparte bases de datos MySQL entre muchos servidores."
+    },
+    "apache-flink": {
+      "en": "Engine that processes data streams and batches on a cluster.",
+      "fr": "Moteur qui traite des flux et des lots de données sur une grappe de serveurs.",
+      "de": "Engine zur Verarbeitung von Datenströmen und Stapeln auf einem Cluster.",
+      "es": "Motor que procesa flujos y lotes de datos en un clúster."
+    },
+    "amazon-elasticsearch": {
+      "en": "Former managed Elasticsearch service of Amazon Web Services, now part of Amazon OpenSearch Service.",
+      "fr": "Ancien service Elasticsearch géré d’Amazon Web Services, intégré à Amazon OpenSearch Service.",
+      "de": "Früherer verwalteter Elasticsearch-Dienst von Amazon Web Services, heute Teil von Amazon OpenSearch Service.",
+      "es": "Antiguo servicio gestionado de Elasticsearch de Amazon Web Services, hoy parte de Amazon OpenSearch Service."
+    },
+    "amazon-neptune": {
+      "en": "Managed graph database of Amazon Web Services.",
+      "fr": "Base de données graphe gérée d’Amazon Web Services.",
+      "de": "Verwaltete Graphdatenbank von Amazon Web Services.",
+      "es": "Base de datos de grafos gestionada de Amazon Web Services."
+    },
+    "amazon-glue": {
+      "en": "Managed data integration service of Amazon Web Services: it runs jobs that extract, transform and load data.",
+      "fr": "Service géré d’intégration de données d’Amazon Web Services, qui exécute des traitements d’extraction, de transformation et de chargement.",
+      "de": "Verwalteter Datenintegrationsdienst von Amazon Web Services für Jobs zum Extrahieren, Transformieren und Laden von Daten.",
+      "es": "Servicio gestionado de integración de datos de Amazon Web Services que ejecuta tareas de extracción, transformación y carga."
+    },
+    "amazon-mq-activemq": {
+      "en": "Managed ActiveMQ message broker of Amazon Web Services.",
+      "fr": "Broker de messages ActiveMQ géré d’Amazon Web Services.",
+      "de": "Verwalteter ActiveMQ-Message-Broker von Amazon Web Services.",
+      "es": "Bróker de mensajes ActiveMQ gestionado de Amazon Web Services."
+    },
+    "amazon-mq-rabbitmq": {
+      "en": "Managed RabbitMQ message broker of Amazon Web Services.",
+      "fr": "Broker de messages RabbitMQ géré d’Amazon Web Services.",
+      "de": "Verwalteter RabbitMQ-Message-Broker von Amazon Web Services.",
+      "es": "Bróker de mensajes RabbitMQ gestionado de Amazon Web Services."
+    },
+    "coldfusion": {
+      "en": "Application server that runs web applications written in CFML.",
+      "fr": "Serveur d’applications qui exécute des applications web écrites en CFML.",
+      "de": "Anwendungsserver für Webanwendungen in CFML.",
+      "es": "Servidor de aplicaciones que ejecuta aplicaciones web escritas en CFML."
+    },
+    "craft-cms": {
+      "en": "PHP content management system for websites.",
+      "fr": "Système de gestion de contenu en PHP pour sites web.",
+      "de": "PHP-Content-Management-System für Websites.",
+      "es": "Sistema de gestión de contenidos en PHP para sitios web."
+    },
+    "joomla": {
+      "en": "Open-source content management system for websites.",
+      "fr": "Système de gestion de contenu open source pour sites web.",
+      "de": "Quelloffenes Content-Management-System für Websites.",
+      "es": "Sistema de gestión de contenidos de código abierto para sitios web."
+    },
+    "typo3": {
+      "en": "Open-source content management system for large and multi-site websites.",
+      "fr": "Système de gestion de contenu open source pour les grands sites et les ensembles de sites.",
+      "de": "Quelloffenes Content-Management-System für große Websites und Multisite-Umgebungen.",
+      "es": "Sistema de gestión de contenidos de código abierto para sitios web grandes y conjuntos de sitios."
+    },
+    "umbraco": {
+      "en": "Open-source content management system built on .NET.",
+      "fr": "Système de gestion de contenu open source fondé sur .NET.",
+      "de": "Quelloffenes Content-Management-System auf Basis von .NET.",
+      "es": "Sistema de gestión de contenidos de código abierto basado en .NET."
+    },
+    "concrete-cms": {
+      "en": "Open-source content management system with editing in the page.",
+      "fr": "Système de gestion de contenu open source avec édition directement dans la page.",
+      "de": "Quelloffenes Content-Management-System mit Bearbeitung direkt auf der Seite.",
+      "es": "Sistema de gestión de contenidos de código abierto con edición en la propia página."
+    },
+    "contao": {
+      "en": "Open-source PHP content management system for websites.",
+      "fr": "Système de gestion de contenu PHP open source pour sites web.",
+      "de": "Quelloffenes PHP-Content-Management-System für Websites.",
+      "es": "Sistema de gestión de contenidos PHP de código abierto para sitios web."
+    },
+    "plone": {
+      "en": "Python content management system for websites and intranets.",
+      "fr": "Système de gestion de contenu en Python pour sites web et intranets.",
+      "de": "Python-Content-Management-System für Websites und Intranets.",
+      "es": "Sistema de gestión de contenidos en Python para sitios web e intranets."
+    },
+    "magento": {
+      "en": "E-commerce platform for online stores, sold by Adobe and published as Magento Open Source.",
+      "fr": "Plateforme de commerce en ligne, vendue par Adobe et publiée sous le nom Magento Open Source.",
+      "de": "E-Commerce-Plattform für Onlineshops, von Adobe vertrieben und als Magento Open Source veröffentlicht.",
+      "es": "Plataforma de comercio electrónico, vendida por Adobe y publicada como Magento Open Source."
+    },
+    "shopware": {
+      "en": "E-commerce platform for online stores.",
+      "fr": "Plateforme de commerce en ligne pour boutiques web.",
+      "de": "E-Commerce-Plattform für Onlineshops.",
+      "es": "Plataforma de comercio electrónico para tiendas en línea."
+    },
+    "akeneo-pim": {
+      "en": "Product information management: one place for the descriptions and attributes of a product catalog.",
+      "fr": "Gestion de l’information produit, qui réunit les descriptions et les attributs d’un catalogue de produits.",
+      "de": "Produktinformationsmanagement, das Beschreibungen und Attribute eines Produktkatalogs an einem Ort hält.",
+      "es": "Gestión de información de producto que reúne las descripciones y los atributos de un catálogo."
+    },
+    "mautic": {
+      "en": "Open-source marketing automation: campaigns, e-mails and contact scoring.",
+      "fr": "Automatisation marketing open source, avec campagnes, e-mails et notation des contacts.",
+      "de": "Quelloffene Marketing-Automatisierung mit Kampagnen, E-Mails und Kontaktbewertung.",
+      "es": "Automatización de marketing de código abierto con campañas, correos y puntuación de contactos."
+    },
+    "matomo": {
+      "en": "Self-hosted web analytics that measures the traffic of websites.",
+      "fr": "Mesure d’audience web auto-hébergée qui suit la fréquentation des sites.",
+      "de": "Selbst gehostete Webanalyse, die den Verkehr von Websites misst.",
+      "es": "Analítica web autoalojada que mide el tráfico de los sitios."
+    },
+    "oracle-apex": {
+      "en": "Low-code platform that builds web applications inside Oracle Database.",
+      "fr": "Plateforme low-code qui construit des applications web dans Oracle Database.",
+      "de": "Low-Code-Plattform für Webanwendungen in der Oracle-Datenbank.",
+      "es": "Plataforma low-code que crea aplicaciones web dentro de Oracle Database."
+    },
+    "geoserver": {
+      "en": "Open-source server that publishes maps and geographic data.",
+      "fr": "Serveur open source qui publie des cartes et des données géographiques.",
+      "de": "Quelloffener Server zur Veröffentlichung von Karten und Geodaten.",
+      "es": "Servidor de código abierto que publica mapas y datos geográficos."
+    },
+    "varnish": {
+      "en": "HTTP cache placed in front of web servers to speed up their pages.",
+      "fr": "Cache HTTP placé devant les serveurs web pour accélérer leurs pages.",
+      "de": "HTTP-Cache vor Webservern, der die Auslieferung der Seiten beschleunigt.",
+      "es": "Caché HTTP situada delante de los servidores web para acelerar sus páginas."
+    },
+    "proftpd": {
+      "en": "FTP server for Unix and Linux.",
+      "fr": "Serveur FTP pour Unix et Linux.",
+      "de": "FTP-Server für Unix und Linux.",
+      "es": "Servidor FTP para Unix y Linux."
+    },
+    "virtualbox": {
+      "en": "Hypervisor that runs virtual machines on a workstation or a server.",
+      "fr": "Hyperviseur qui exécute des machines virtuelles sur un poste ou un serveur.",
+      "de": "Hypervisor für virtuelle Maschinen auf einem Arbeitsplatz oder Server.",
+      "es": "Hipervisor que ejecuta máquinas virtuales en un puesto o en un servidor."
+    },
+    "proxmox-datacenter-manager": {
+      "en": "Single console for several Proxmox VE and Proxmox Backup Server installations.",
+      "fr": "Console unique pour plusieurs installations Proxmox VE et Proxmox Backup Server.",
+      "de": "Zentrale Konsole für mehrere Installationen von Proxmox VE und Proxmox Backup Server.",
+      "es": "Consola única para varias instalaciones de Proxmox VE y Proxmox Backup Server."
+    },
+    "argo-cd": {
+      "en": "Continuous delivery tool that keeps Kubernetes clusters in line with a Git repository.",
+      "fr": "Outil de déploiement continu qui aligne des clusters Kubernetes sur un dépôt Git.",
+      "de": "Continuous-Delivery-Werkzeug, das Kubernetes-Cluster mit einem Git-Repository abgleicht.",
+      "es": "Herramienta de entrega continua que mantiene los clústeres de Kubernetes alineados con un repositorio Git."
+    },
+    "argo-workflows": {
+      "en": "Engine that runs chains of container jobs on Kubernetes.",
+      "fr": "Moteur qui exécute des enchaînements de tâches en conteneurs sur Kubernetes.",
+      "de": "Engine, die Ketten von Container-Jobs auf Kubernetes ausführt.",
+      "es": "Motor que ejecuta cadenas de tareas en contenedores sobre Kubernetes."
+    },
+    "flux": {
+      "en": "GitOps tool that applies to Kubernetes the configuration kept in Git.",
+      "fr": "Outil GitOps qui applique à Kubernetes la configuration conservée dans Git.",
+      "de": "GitOps-Werkzeug, das die in Git gehaltene Konfiguration auf Kubernetes anwendet.",
+      "es": "Herramienta GitOps que aplica a Kubernetes la configuración guardada en Git."
+    },
+    "calico": {
+      "en": "Network and network policies for Kubernetes clusters.",
+      "fr": "Réseau et règles de filtrage pour clusters Kubernetes.",
+      "de": "Netzwerk und Netzwerkrichtlinien für Kubernetes-Cluster.",
+      "es": "Red y políticas de red para clústeres de Kubernetes."
+    },
+    "cilium": {
+      "en": "Network, security and observability for Kubernetes, based on eBPF.",
+      "fr": "Réseau, sécurité et observabilité pour Kubernetes, fondés sur eBPF.",
+      "de": "Netzwerk, Sicherheit und Beobachtbarkeit für Kubernetes auf Basis von eBPF.",
+      "es": "Red, seguridad y observabilidad para Kubernetes basadas en eBPF."
+    },
+    "contour": {
+      "en": "Ingress controller that brings outside traffic into Kubernetes through Envoy.",
+      "fr": "Contrôleur d’entrée qui fait entrer le trafic externe dans Kubernetes par Envoy.",
+      "de": "Ingress-Controller, der externen Verkehr über Envoy in Kubernetes leitet.",
+      "es": "Controlador de entrada que lleva el tráfico externo a Kubernetes mediante Envoy."
+    },
+    "cert-manager": {
+      "en": "Issues and renews TLS certificates in Kubernetes clusters.",
+      "fr": "Émet et renouvelle les certificats TLS dans les clusters Kubernetes.",
+      "de": "Stellt TLS-Zertifikate in Kubernetes-Clustern aus und erneuert sie.",
+      "es": "Emite y renueva certificados TLS en clústeres de Kubernetes."
+    },
+    "gatekeeper": {
+      "en": "Checks Kubernetes resources against policies before they are created.",
+      "fr": "Contrôle les ressources Kubernetes au regard de règles avant leur création.",
+      "de": "Prüft Kubernetes-Ressourcen vor dem Anlegen gegen Richtlinien.",
+      "es": "Comprueba los recursos de Kubernetes frente a políticas antes de crearlos."
+    },
+    "kyverno": {
+      "en": "Policy engine that validates, changes and generates Kubernetes resources.",
+      "fr": "Moteur de règles qui valide, modifie et génère des ressources Kubernetes.",
+      "de": "Richtlinien-Engine, die Kubernetes-Ressourcen prüft, ändert und erzeugt.",
+      "es": "Motor de políticas que valida, modifica y genera recursos de Kubernetes."
+    },
+    "keda": {
+      "en": "Scales Kubernetes workloads according to events such as the length of a queue.",
+      "fr": "Ajuste les charges Kubernetes selon des événements comme la longueur d’une file.",
+      "de": "Skaliert Kubernetes-Workloads nach Ereignissen wie der Länge einer Warteschlange.",
+      "es": "Ajusta las cargas de Kubernetes según eventos como la longitud de una cola."
+    },
+    "knative": {
+      "en": "Runs serverless applications on Kubernetes.",
+      "fr": "Exécute des applications serverless sur Kubernetes.",
+      "de": "Führt Serverless-Anwendungen auf Kubernetes aus.",
+      "es": "Ejecuta aplicaciones sin servidor en Kubernetes."
+    },
+    "dapr": {
+      "en": "Runtime that gives microservices ready-made state, messaging and secret services.",
+      "fr": "Environnement qui fournit aux microservices l’état, la messagerie et les secrets.",
+      "de": "Laufzeitumgebung, die Microservices Zustand, Messaging und Secrets bereitstellt.",
+      "es": "Entorno que ofrece a los microservicios estado, mensajería y secretos."
+    },
+    "longhorn": {
+      "en": "Distributed block storage for Kubernetes.",
+      "fr": "Stockage distribué en mode bloc pour Kubernetes.",
+      "de": "Verteilter Blockspeicher für Kubernetes.",
+      "es": "Almacenamiento distribuido en bloque para Kubernetes."
+    },
+    "metallb": {
+      "en": "Load balancer for Kubernetes clusters that run outside a public cloud.",
+      "fr": "Répartiteur de charge pour clusters Kubernetes hors cloud public.",
+      "de": "Load Balancer für Kubernetes-Cluster außerhalb einer Public Cloud.",
+      "es": "Balanceador de carga para clústeres de Kubernetes fuera de una nube pública."
+    },
+    "ldap-account-manager": {
+      "en": "Web interface that manages users, groups and other entries of an LDAP directory.",
+      "fr": "Interface web qui gère les utilisateurs, les groupes et les autres entrées d’un annuaire LDAP.",
+      "de": "Weboberfläche zur Verwaltung von Benutzern, Gruppen und weiteren Einträgen eines LDAP-Verzeichnisses.",
+      "es": "Interfaz web que gestiona usuarios, grupos y otras entradas de un directorio LDAP."
+    },
+    "roundcube": {
+      "en": "Webmail client for IMAP servers.",
+      "fr": "Client de messagerie web pour serveurs IMAP.",
+      "de": "Webmail-Client für IMAP-Server.",
+      "es": "Cliente de correo web para servidores IMAP."
+    },
+    "mattermost": {
+      "en": "Self-hosted team messaging with channels, calls and file sharing.",
+      "fr": "Messagerie d’équipe auto-hébergée avec canaux, appels et partage de fichiers.",
+      "de": "Selbst gehosteter Teamchat mit Kanälen, Anrufen und Dateifreigabe.",
+      "es": "Mensajería de equipo autoalojada con canales, llamadas y archivos compartidos."
+    },
+    "rocket-chat": {
+      "en": "Self-hosted team messaging and customer conversations.",
+      "fr": "Messagerie d’équipe et échanges avec les clients, en auto-hébergement.",
+      "de": "Selbst gehosteter Teamchat und Kundenkommunikation.",
+      "es": "Mensajería de equipo y conversaciones con clientes, autoalojada."
+    },
+    "apache-pulsar": {
+      "en": "Distributed messaging and event streaming platform.",
+      "fr": "Plateforme distribuée de messagerie et de flux d’événements.",
+      "de": "Verteilte Plattform für Messaging und Event-Streaming.",
+      "es": "Plataforma distribuida de mensajería y flujos de eventos."
+    },
+    "bigbluebutton": {
+      "en": "Open-source web conferencing for online teaching.",
+      "fr": "Visioconférence open source pour l’enseignement en ligne.",
+      "de": "Quelloffene Webkonferenz für den Online-Unterricht.",
+      "es": "Videoconferencia de código abierto para la enseñanza en línea."
+    },
+    "apache-hop": {
+      "en": "Data integration tool that designs and runs data pipelines.",
+      "fr": "Outil d’intégration de données qui conçoit et exécute des traitements.",
+      "de": "Datenintegrationswerkzeug zum Entwerfen und Ausführen von Datenpipelines.",
+      "es": "Herramienta de integración de datos que diseña y ejecuta flujos de datos."
+    },
+    "netbackup-appliance-os": {
+      "en": "Software of the NetBackup backup appliances.",
+      "fr": "Logiciel des appliances de sauvegarde NetBackup.",
+      "de": "Software der NetBackup-Backup-Appliances.",
+      "es": "Software de los dispositivos de copia de seguridad NetBackup."
+    },
+    "beats": {
+      "en": "Agents that send logs, metrics and network data to Elasticsearch or Logstash.",
+      "fr": "Agents qui envoient journaux, métriques et données réseau à Elasticsearch ou Logstash.",
+      "de": "Agenten, die Logs, Metriken und Netzwerkdaten an Elasticsearch oder Logstash senden.",
+      "es": "Agentes que envían registros, métricas y datos de red a Elasticsearch o Logstash."
+    },
+    "telegraf": {
+      "en": "Agent that collects metrics from servers and applications.",
+      "fr": "Agent qui collecte les métriques des serveurs et des applications.",
+      "de": "Agent, der Metriken von Servern und Anwendungen sammelt.",
+      "es": "Agente que recoge métricas de servidores y aplicaciones."
+    },
+    "fluent-bit": {
+      "en": "Lightweight agent that collects, filters and forwards logs and metrics.",
+      "fr": "Agent léger qui collecte, filtre et transmet journaux et métriques.",
+      "de": "Schlanker Agent, der Logs und Metriken sammelt, filtert und weiterleitet.",
+      "es": "Agente ligero que recoge, filtra y reenvía registros y métricas."
+    },
+    "jaeger": {
+      "en": "Distributed tracing that follows a request through several services.",
+      "fr": "Traçage distribué qui suit une requête à travers plusieurs services.",
+      "de": "Verteiltes Tracing, das eine Anfrage über mehrere Dienste verfolgt.",
+      "es": "Trazado distribuido que sigue una petición a través de varios servicios."
+    },
+    "icinga-web": {
+      "en": "Web interface of the Icinga monitoring system.",
+      "fr": "Interface web du système de supervision Icinga.",
+      "de": "Weboberfläche des Überwachungssystems Icinga.",
+      "es": "Interfaz web del sistema de monitorización Icinga."
+    },
+    "metabase": {
+      "en": "Business intelligence tool that queries databases and builds dashboards.",
+      "fr": "Outil d’analyse qui interroge les bases de données et construit des tableaux de bord.",
+      "de": "Business-Intelligence-Werkzeug für Datenbankabfragen und Dashboards.",
+      "es": "Herramienta de análisis que consulta bases de datos y crea paneles."
+    },
+    "looker": {
+      "en": "Business intelligence platform of Google Cloud with a shared data model.",
+      "fr": "Plateforme d’analyse de Google Cloud fondée sur un modèle de données commun.",
+      "de": "Business-Intelligence-Plattform von Google Cloud mit gemeinsamem Datenmodell.",
+      "es": "Plataforma de análisis de Google Cloud con un modelo de datos común."
+    },
+    "openssl": {
+      "en": "Cryptography library that secures TLS connections on servers and appliances.",
+      "fr": "Bibliothèque de chiffrement qui protège les connexions TLS des serveurs et des équipements.",
+      "de": "Kryptobibliothek, die TLS-Verbindungen von Servern und Geräten absichert.",
+      "es": "Biblioteca criptográfica que protege las conexiones TLS de servidores y equipos."
+    },
+    "perl": {
+      "en": "Programming language used for system scripts and web applications.",
+      "fr": "Langage de programmation utilisé pour les scripts système et les applications web.",
+      "de": "Programmiersprache für Systemskripte und Webanwendungen.",
+      "es": "Lenguaje de programación usado en scripts de sistema y aplicaciones web."
+    },
+    "erlang": {
+      "en": "Language and runtime for distributed systems, used by RabbitMQ among others.",
+      "fr": "Langage et environnement d’exécution pour systèmes distribués, utilisé entre autres par RabbitMQ.",
+      "de": "Sprache und Laufzeitumgebung für verteilte Systeme, unter anderem von RabbitMQ genutzt.",
+      "es": "Lenguaje y entorno de ejecución para sistemas distribuidos, usado entre otros por RabbitMQ."
+    },
+    "rust": {
+      "en": "Compiled programming language that prevents most memory errors.",
+      "fr": "Langage de programmation compilé qui évite la plupart des erreurs de mémoire.",
+      "de": "Kompilierte Programmiersprache, die die meisten Speicherfehler verhindert.",
+      "es": "Lenguaje de programación compilado que evita la mayoría de los errores de memoria."
+    },
+    "scala": {
+      "en": "Programming language that runs on the Java virtual machine.",
+      "fr": "Langage de programmation qui s’exécute sur la machine virtuelle Java.",
+      "de": "Programmiersprache, die auf der Java Virtual Machine läuft.",
+      "es": "Lenguaje de programación que se ejecuta en la máquina virtual de Java."
+    },
+    "apache-groovy": {
+      "en": "Scripting and programming language for the Java platform.",
+      "fr": "Langage de script et de programmation pour la plateforme Java.",
+      "de": "Skript- und Programmiersprache für die Java-Plattform.",
+      "es": "Lenguaje de scripts y de programación para la plataforma Java."
+    },
+    "oracle-graalvm": {
+      "en": "Oracle Java development kit that also compiles applications to native programs.",
+      "fr": "Kit de développement Java d’Oracle qui compile aussi les applications en programmes natifs.",
+      "de": "Java Development Kit von Oracle, das Anwendungen auch in native Programme übersetzt.",
+      "es": "Kit de desarrollo Java de Oracle que también compila las aplicaciones en programas nativos."
+    },
+    "graalvm-ce": {
+      "en": "Open-source edition of GraalVM, a Java development kit with native compilation.",
+      "fr": "Édition open source de GraalVM, un kit de développement Java avec compilation native.",
+      "de": "Quelloffene Ausgabe von GraalVM, einem Java Development Kit mit nativer Kompilierung.",
+      "es": "Edición de código abierto de GraalVM, un kit de desarrollo Java con compilación nativa."
+    },
+    "openjdk-builds-from-oracle": {
+      "en": "Free builds of OpenJDK that Oracle publishes for each Java release.",
+      "fr": "Versions gratuites d’OpenJDK qu’Oracle publie pour chaque version de Java.",
+      "de": "Kostenlose OpenJDK-Builds, die Oracle für jede Java-Version veröffentlicht.",
+      "es": "Compilaciones gratuitas de OpenJDK que Oracle publica para cada versión de Java."
+    },
+    "sapmachine": {
+      "en": "Build of OpenJDK maintained by SAP for its own and its customers’ applications.",
+      "fr": "Version d’OpenJDK maintenue par SAP pour ses applications et celles de ses clients.",
+      "de": "OpenJDK-Build, das SAP für eigene Anwendungen und die seiner Kunden pflegt.",
+      "es": "Compilación de OpenJDK mantenida por SAP para sus aplicaciones y las de sus clientes."
+    },
+    "visual-cobol": {
+      "en": "Development and execution environment for COBOL applications on servers.",
+      "fr": "Environnement de développement et d’exécution d’applications COBOL sur serveurs.",
+      "de": "Entwicklungs- und Laufzeitumgebung für COBOL-Anwendungen auf Servern.",
+      "es": "Entorno de desarrollo y ejecución de aplicaciones COBOL en servidores."
+    },
+    "windows-powershell": {
+      "en": "Command shell and scripting language included in Windows, up to version 5.1.",
+      "fr": "Interpréteur de commandes et langage de script inclus dans Windows, jusqu’à la version 5.1.",
+      "de": "In Windows enthaltene Shell und Skriptsprache, bis Version 5.1.",
+      "es": "Consola y lenguaje de scripts incluidos en Windows, hasta la versión 5.1."
+    },
+    "openzfs": {
+      "en": "File system and volume manager with snapshots and data integrity checks.",
+      "fr": "Système de fichiers et gestionnaire de volumes avec instantanés et contrôle d’intégrité.",
+      "de": "Dateisystem und Volume-Manager mit Snapshots und Integritätsprüfung.",
+      "es": "Sistema de archivos y gestor de volúmenes con instantáneas y control de integridad."
+    },
+    "nextcloud": {
+      "en": "Self-hosted file sharing and collaboration.",
+      "fr": "Partage de fichiers et collaboration en auto-hébergement.",
+      "de": "Selbst gehostete Dateifreigabe und Zusammenarbeit.",
+      "es": "Archivos compartidos y colaboración, autoalojados."
+    },
+    "openvpn": {
+      "en": "Open-source VPN for remote access and links between sites.",
+      "fr": "VPN open source pour l’accès distant et les liaisons entre sites.",
+      "de": "Quelloffenes VPN für Fernzugriff und Standortverbindungen.",
+      "es": "VPN de código abierto para acceso remoto y enlaces entre sedes."
+    },
+    "isc-dhcp": {
+      "en": "DHCP server and client that assign IP addresses. ISC no longer maintains it.",
+      "fr": "Serveur et client DHCP qui attribuent les adresses IP. ISC ne le maintient plus.",
+      "de": "DHCP-Server und -Client zur Vergabe von IP-Adressen. ISC pflegt ihn nicht mehr.",
+      "es": "Servidor y cliente DHCP que asignan direcciones IP. ISC ya no lo mantiene."
+    },
+    "sns-smc": {
+      "en": "Central console that manages a fleet of Stormshield firewalls.",
+      "fr": "Console centrale qui gère un parc de pare-feu Stormshield.",
+      "de": "Zentrale Konsole zur Verwaltung mehrerer Stormshield-Firewalls.",
+      "es": "Consola central que gestiona un parque de cortafuegos Stormshield."
+    },
+    "clamav": {
+      "en": "Open-source antivirus engine, used on mail and file servers.",
+      "fr": "Moteur antivirus open source, utilisé sur les serveurs de messagerie et de fichiers.",
+      "de": "Quelloffene Antiviren-Engine für Mail- und Dateiserver.",
+      "es": "Motor antivirus de código abierto para servidores de correo y de archivos."
+    },
+    "openbao": {
+      "en": "Open-source secrets manager for passwords, keys and certificates.",
+      "fr": "Gestionnaire de secrets open source pour mots de passe, clés et certificats.",
+      "de": "Quelloffene Verwaltung von Passwörtern, Schlüsseln und Zertifikaten.",
+      "es": "Gestor de secretos de código abierto para contraseñas, claves y certificados."
+    },
+    "boundary": {
+      "en": "Gives people access to servers and databases without a VPN.",
+      "fr": "Donne accès aux serveurs et aux bases de données sans VPN.",
+      "de": "Gewährt Zugriff auf Server und Datenbanken ohne VPN.",
+      "es": "Da acceso a servidores y bases de datos sin VPN."
+    },
+    "teleport": {
+      "en": "Access gateway for servers, databases and Kubernetes, with session recording.",
+      "fr": "Passerelle d’accès aux serveurs, aux bases de données et à Kubernetes, avec enregistrement des sessions.",
+      "de": "Zugriffsgateway für Server, Datenbanken und Kubernetes mit Sitzungsaufzeichnung.",
+      "es": "Pasarela de acceso a servidores, bases de datos y Kubernetes, con grabación de sesiones."
+    },
+    "dependency-track": {
+      "en": "Follows the software components of applications and their vulnerabilities.",
+      "fr": "Suit les composants logiciels des applications et leurs vulnérabilités.",
+      "de": "Verfolgt die Softwarekomponenten von Anwendungen und deren Schwachstellen.",
+      "es": "Sigue los componentes de software de las aplicaciones y sus vulnerabilidades."
+    },
+    "jfrog-xray": {
+      "en": "Scans the packages stored in Artifactory for vulnerabilities and licenses.",
+      "fr": "Analyse les vulnérabilités et les licences des paquets stockés dans Artifactory.",
+      "de": "Prüft die in Artifactory gespeicherten Pakete auf Schwachstellen und Lizenzen.",
+      "es": "Analiza las vulnerabilidades y las licencias de los paquetes guardados en Artifactory."
+    },
+    "ansible": {
+      "en": "Automation package that installs ansible-core with the community collections.",
+      "fr": "Paquet d’automatisation qui installe ansible-core avec les collections de la communauté.",
+      "de": "Automatisierungspaket mit ansible-core und den Community-Collections.",
+      "es": "Paquete de automatización que instala ansible-core con las colecciones de la comunidad."
+    },
+    "bamboo": {
+      "en": "Atlassian server that builds, tests and deploys software.",
+      "fr": "Serveur d’Atlassian qui construit, teste et déploie les logiciels.",
+      "de": "Atlassian-Server zum Bauen, Testen und Bereitstellen von Software.",
+      "es": "Servidor de Atlassian que compila, prueba y despliega software."
+    },
+    "cfengine": {
+      "en": "Configuration management that keeps servers in their expected state.",
+      "fr": "Gestion de configuration qui maintient les serveurs dans leur état attendu.",
+      "de": "Konfigurationsmanagement, das Server im gewünschten Zustand hält.",
+      "es": "Gestión de configuración que mantiene los servidores en el estado previsto."
+    },
+    "chef-infra-client": {
+      "en": "Agent that applies Chef configuration to a server.",
+      "fr": "Agent qui applique la configuration Chef à un serveur.",
+      "de": "Agent, der die Chef-Konfiguration auf einem Server anwendet.",
+      "es": "Agente que aplica la configuración de Chef a un servidor."
+    },
+    "controlm": {
+      "en": "Job scheduler that runs and monitors batch processing across applications.",
+      "fr": "Ordonnanceur qui lance et surveille les traitements par lots des applications.",
+      "de": "Job-Scheduler, der Batchläufe anwendungsübergreifend startet und überwacht.",
+      "es": "Planificador que lanza y supervisa los procesos por lotes de las aplicaciones."
+    },
+    "foreman": {
+      "en": "Provisions and manages physical and virtual servers.",
+      "fr": "Installe et gère des serveurs physiques et virtuels.",
+      "de": "Stellt physische und virtuelle Server bereit und verwaltet sie.",
+      "es": "Instala y gestiona servidores físicos y virtuales."
+    },
+    "suse-manager": {
+      "en": "Patches and configures Linux servers of several distributions. Formerly SUSE Manager.",
+      "fr": "Met à jour et configure les serveurs Linux de plusieurs distributions. Anciennement SUSE Manager.",
+      "de": "Aktualisiert und konfiguriert Linux-Server mehrerer Distributionen. Früher SUSE Manager.",
+      "es": "Actualiza y configura servidores Linux de varias distribuciones. Antes SUSE Manager."
+    },
+    "nomad": {
+      "en": "Scheduler that places containers and other workloads on a cluster of servers.",
+      "fr": "Ordonnanceur qui répartit conteneurs et autres charges sur une grappe de serveurs.",
+      "de": "Scheduler, der Container und andere Workloads auf einen Servercluster verteilt.",
+      "es": "Planificador que reparte contenedores y otras cargas en un clúster de servidores."
+    },
+    "opentofu": {
+      "en": "Open-source tool that describes and creates infrastructure from code, derived from Terraform.",
+      "fr": "Outil open source qui décrit et crée l’infrastructure par le code, dérivé de Terraform.",
+      "de": "Quelloffenes Infrastructure-as-Code-Werkzeug, abgeleitet von Terraform.",
+      "es": "Herramienta de código abierto que describe y crea la infraestructura con código, derivada de Terraform."
+    },
+    "gerrit": {
+      "en": "Code review server for Git repositories.",
+      "fr": "Serveur de revue de code pour dépôts Git.",
+      "de": "Code-Review-Server für Git-Repositorys.",
+      "es": "Servidor de revisión de código para repositorios Git."
+    },
+    "gitlab-runner": {
+      "en": "Agent that runs the build and deployment jobs of GitLab.",
+      "fr": "Agent qui exécute les tâches de construction et de déploiement de GitLab.",
+      "de": "Agent, der die Build- und Deployment-Jobs von GitLab ausführt.",
+      "es": "Agente que ejecuta las tareas de compilación y despliegue de GitLab."
+    },
+    "forgejo": {
+      "en": "Self-hosted Git server with issues and pull requests.",
+      "fr": "Serveur Git auto-hébergé avec tickets et demandes de fusion.",
+      "de": "Selbst gehosteter Git-Server mit Tickets und Pull Requests.",
+      "es": "Servidor Git autoalojado con incidencias y solicitudes de fusión."
+    },
+    "apache-subversion": {
+      "en": "Centralised version control for source code and documents.",
+      "fr": "Gestion de versions centralisée pour le code source et les documents.",
+      "de": "Zentrale Versionsverwaltung für Quellcode und Dokumente.",
+      "es": "Control de versiones centralizado para código fuente y documentos."
+    },
+    "sourcegraph": {
+      "en": "Code search across all the repositories of an organisation.",
+      "fr": "Recherche de code dans tous les dépôts d’une organisation.",
+      "de": "Codesuche über alle Repositorys einer Organisation.",
+      "es": "Búsqueda de código en todos los repositorios de una organización."
+    },
+    "sonarqube-community": {
+      "en": "Free edition of SonarQube, which checks the quality and security of source code.",
+      "fr": "Édition gratuite de SonarQube, qui contrôle la qualité et la sécurité du code source.",
+      "de": "Kostenlose Ausgabe von SonarQube zur Prüfung von Qualität und Sicherheit des Quellcodes.",
+      "es": "Edición gratuita de SonarQube, que comprueba la calidad y la seguridad del código fuente."
+    },
+    "youtrack": {
+      "en": "Issue tracking and project management from JetBrains.",
+      "fr": "Suivi de tickets et gestion de projet de JetBrains.",
+      "de": "Ticketverfolgung und Projektmanagement von JetBrains.",
+      "es": "Seguimiento de incidencias y gestión de proyectos de JetBrains."
+    },
+    "redmine": {
+      "en": "Open-source project management and issue tracking.",
+      "fr": "Gestion de projet et suivi de tickets open source.",
+      "de": "Quelloffenes Projektmanagement mit Ticketverfolgung.",
+      "es": "Gestión de proyectos y seguimiento de incidencias de código abierto."
+    },
+    "otobo": {
+      "en": "Open-source ticketing and service management, derived from OTRS.",
+      "fr": "Gestion de tickets et de services open source, dérivée d’OTRS.",
+      "de": "Quelloffenes Ticket- und Servicemanagement, abgeleitet von OTRS.",
+      "es": "Gestión de incidencias y servicios de código abierto, derivada de OTRS."
+    },
+    "plesk": {
+      "en": "Control panel that manages websites, mail and databases on a hosting server.",
+      "fr": "Panneau de gestion des sites, de la messagerie et des bases d’un serveur d’hébergement.",
+      "de": "Verwaltungsoberfläche für Websites, E-Mail und Datenbanken eines Hosting-Servers.",
+      "es": "Panel que gestiona sitios, correo y bases de datos de un servidor de alojamiento."
+    },
+    "phpmyadmin": {
+      "en": "Web interface that administers MySQL and MariaDB databases.",
+      "fr": "Interface web d’administration des bases MySQL et MariaDB.",
+      "de": "Weboberfläche zur Verwaltung von MySQL- und MariaDB-Datenbanken.",
+      "es": "Interfaz web de administración de bases de datos MySQL y MariaDB."
+    },
+    "pgadmin": {
+      "en": "Administration tool for PostgreSQL databases.",
+      "fr": "Outil d’administration des bases PostgreSQL.",
+      "de": "Verwaltungswerkzeug für PostgreSQL-Datenbanken.",
+      "es": "Herramienta de administración de bases de datos PostgreSQL."
+    },
+    "mediawiki": {
+      "en": "Open-source wiki that runs Wikipedia and many internal knowledge bases.",
+      "fr": "Wiki open source qui fait fonctionner Wikipédia et de nombreuses bases de connaissances internes.",
+      "de": "Quelloffenes Wiki, auf dem Wikipedia und viele interne Wissensdatenbanken laufen.",
+      "es": "Wiki de código abierto que da servicio a Wikipedia y a muchas bases de conocimiento internas."
+    },
+    "moodle": {
+      "en": "Open-source learning platform for courses, assignments and assessments.",
+      "fr": "Plateforme de formation open source pour les cours, les devoirs et les évaluations.",
+      "de": "Quelloffene Lernplattform für Kurse, Aufgaben und Prüfungen.",
+      "es": "Plataforma de aprendizaje de código abierto para cursos, tareas y evaluaciones."
+    },
+    "discourse": {
+      "en": "Open-source discussion forum for communities and support.",
+      "fr": "Forum de discussion open source pour les communautés et l’assistance.",
+      "de": "Quelloffenes Diskussionsforum für Communitys und Support.",
+      "es": "Foro de debate de código abierto para comunidades y soporte."
+    },
+    "filemaker": {
+      "en": "Hosts custom applications built with FileMaker.",
+      "fr": "Héberge les applications sur mesure créées avec FileMaker.",
+      "de": "Stellt mit FileMaker erstellte Individualanwendungen bereit.",
+      "es": "Aloja aplicaciones a medida creadas con FileMaker."
+    },
+    "mitel-micollab": {
+      "en": "Unified communications: voice, video, chat and conferencing for Mitel telephone systems.",
+      "fr": "Communications unifiées : voix, vidéo, messagerie et conférence pour la téléphonie Mitel.",
+      "de": "Unified Communications mit Sprache, Video, Chat und Konferenzen für Mitel-Telefonanlagen.",
+      "es": "Comunicaciones unificadas: voz, vídeo, chat y conferencias para la telefonía Mitel."
+    },
+    "cisco-catalyst-sd-wan": {
+      "en": "Controllers that configure and supervise a Cisco SD-WAN network. Formerly vManage.",
+      "fr": "Contrôleurs qui configurent et supervisent un réseau SD-WAN de Cisco. Anciennement vManage.",
+      "de": "Controller zur Konfiguration und Überwachung eines Cisco-SD-WAN. Früher vManage.",
+      "es": "Controladores que configuran y supervisan una red SD-WAN de Cisco. Antes vManage."
+    },
+    "zimbra": {
+      "en": "Mail server with calendars, contacts and webmail.",
+      "fr": "Serveur de messagerie avec calendriers, contacts et webmail.",
+      "de": "Mailserver mit Kalendern, Kontakten und Webmail.",
+      "es": "Servidor de correo con calendarios, contactos y correo web."
+    },
+    "ivanti-epmm": {
+      "en": "Manages the phones and tablets of an organisation. Formerly MobileIron Core.",
+      "fr": "Gère les téléphones et les tablettes d’une organisation. Anciennement MobileIron Core.",
+      "de": "Verwaltet die Smartphones und Tablets einer Organisation. Früher MobileIron Core.",
+      "es": "Gestiona los teléfonos y tabletas de una organización. Antes MobileIron Core."
+    },
+    "ivanti-epm": {
+      "en": "Inventories, deploys and patches workstations and servers. Formerly LANDESK.",
+      "fr": "Inventorie, déploie et met à jour les postes et les serveurs. Anciennement LANDESK.",
+      "de": "Inventarisiert, installiert und patcht Arbeitsplätze und Server. Früher LANDESK.",
+      "es": "Inventaría, despliega y actualiza puestos y servidores. Antes LANDESK."
+    },
+    "ivanti-csa": {
+      "en": "Gateway that lets Ivanti Endpoint Manager reach machines over the internet.",
+      "fr": "Passerelle qui permet à Ivanti Endpoint Manager d’atteindre des machines par internet.",
+      "de": "Gateway, über das Ivanti Endpoint Manager Geräte im Internet erreicht.",
+      "es": "Pasarela que permite a Ivanti Endpoint Manager llegar a los equipos por internet."
+    },
+    "ivanti-sentry": {
+      "en": "Gateway between mobile devices and the internal mail and application servers.",
+      "fr": "Passerelle entre les appareils mobiles et les serveurs internes de messagerie et d’applications.",
+      "de": "Gateway zwischen Mobilgeräten und den internen Mail- und Anwendungsservern.",
+      "es": "Pasarela entre los dispositivos móviles y los servidores internos de correo y aplicaciones."
+    },
+    "ivanti-vtm": {
+      "en": "Software load balancer and application delivery controller.",
+      "fr": "Répartiteur de charge logiciel et contrôleur de diffusion d’applications.",
+      "de": "Software-Load-Balancer und Application Delivery Controller.",
+      "es": "Balanceador de carga por software y controlador de entrega de aplicaciones."
+    },
+    "langflow": {
+      "en": "Visual tool that builds applications and agents based on language models.",
+      "fr": "Outil visuel qui construit des applications et des agents fondés sur des modèles de langage.",
+      "de": "Visuelles Werkzeug für Anwendungen und Agenten auf Basis von Sprachmodellen.",
+      "es": "Herramienta visual que crea aplicaciones y agentes basados en modelos de lenguaje."
+    },
+    "litellm": {
+      "en": "Gateway that gives applications one interface to many language models.",
+      "fr": "Passerelle qui offre aux applications une interface unique vers de nombreux modèles de langage.",
+      "de": "Gateway mit einer einheitlichen Schnittstelle zu vielen Sprachmodellen.",
+      "es": "Pasarela que ofrece a las aplicaciones una interfaz única para muchos modelos de lenguaje."
+    },
+    "sonicwall-sma1000": {
+      "en": "Remote access gateway for large organisations: SMA 6210, 7210 and 8200v appliances.",
+      "fr": "Passerelle d’accès distant pour grandes organisations : appliances SMA 6210, 7210 et 8200v.",
+      "de": "Fernzugriffs-Gateway für große Organisationen: Appliances SMA 6210, 7210 und 8200v.",
+      "es": "Pasarela de acceso remoto para grandes organizaciones: equipos SMA 6210, 7210 y 8200v."
+    },
+    "sonicwall-sma100": {
+      "en": "Remote access gateway for small and medium organisations: SMA 200, 210, 400, 410 and 500v.",
+      "fr": "Passerelle d’accès distant pour petites et moyennes organisations : SMA 200, 210, 400, 410 et 500v.",
+      "de": "Fernzugriffs-Gateway für kleine und mittlere Organisationen: SMA 200, 210, 400, 410 und 500v.",
+      "es": "Pasarela de acceso remoto para organizaciones pequeñas y medianas: SMA 200, 210, 400, 410 y 500v."
+    },
+    "sonicos": {
+      "en": "Operating system of the SonicWall firewalls.",
+      "fr": "Système d’exploitation des pare-feu SonicWall.",
+      "de": "Betriebssystem der SonicWall-Firewalls.",
+      "es": "Sistema operativo de los cortafuegos SonicWall."
+    },
+    "n-able-n-central": {
+      "en": "Remote monitoring and management of servers and workstations for service providers.",
+      "fr": "Supervision et administration à distance de serveurs et de postes pour prestataires de services.",
+      "de": "Fernüberwachung und -verwaltung von Servern und Arbeitsplätzen für Dienstleister.",
+      "es": "Supervisión y gestión remotas de servidores y puestos para proveedores de servicios."
+    },
+    "solarwinds-web-help-desk": {
+      "en": "Ticketing and IT asset management.",
+      "fr": "Gestion de tickets et de parc informatique.",
+      "de": "Ticketsystem und IT-Asset-Management.",
+      "es": "Gestión de incidencias y de activos informáticos."
+    },
+    "serv-u": {
+      "en": "File transfer server over FTP, SFTP and HTTPS.",
+      "fr": "Serveur de transfert de fichiers par FTP, SFTP et HTTPS.",
+      "de": "Dateiübertragungsserver für FTP, SFTP und HTTPS.",
+      "es": "Servidor de transferencia de archivos por FTP, SFTP y HTTPS."
+    },
+    "beyondtrust-remote-support": {
+      "en": "Remote assistance tool for support teams.",
+      "fr": "Outil d’assistance à distance pour les équipes de support.",
+      "de": "Fernwartungswerkzeug für Supportteams.",
+      "es": "Herramienta de asistencia remota para equipos de soporte."
+    },
+    "beyondtrust-pra": {
+      "en": "Controls and records the remote access of administrators and suppliers.",
+      "fr": "Contrôle et enregistre les accès à distance des administrateurs et des fournisseurs.",
+      "de": "Kontrolliert und protokolliert den Fernzugriff von Administratoren und Lieferanten.",
+      "es": "Controla y registra el acceso remoto de administradores y proveedores."
+    },
+    "screenconnect": {
+      "en": "Remote control and support of workstations and servers.",
+      "fr": "Prise en main et assistance à distance de postes et de serveurs.",
+      "de": "Fernsteuerung und Support von Arbeitsplätzen und Servern.",
+      "es": "Control y soporte remotos de puestos y servidores."
+    },
+    "simplehelp": {
+      "en": "Self-hosted remote support and monitoring server.",
+      "fr": "Serveur auto-hébergé d’assistance à distance et de supervision.",
+      "de": "Selbst gehosteter Server für Fernwartung und Überwachung.",
+      "es": "Servidor autoalojado de soporte remoto y supervisión."
+    },
+    "fortiweb": {
+      "en": "Web application firewall of Fortinet.",
+      "fr": "Pare-feu applicatif web de Fortinet.",
+      "de": "Web Application Firewall von Fortinet.",
+      "es": "Cortafuegos de aplicaciones web de Fortinet."
+    },
+    "fortimanager": {
+      "en": "Central management of Fortinet firewalls and their policies.",
+      "fr": "Administration centrale des pare-feu Fortinet et de leurs règles.",
+      "de": "Zentrale Verwaltung von Fortinet-Firewalls und ihren Richtlinien.",
+      "es": "Gestión central de los cortafuegos Fortinet y sus políticas."
+    },
+    "fortianalyzer": {
+      "en": "Collects and analyses the logs of Fortinet equipment.",
+      "fr": "Collecte et analyse les journaux des équipements Fortinet.",
+      "de": "Sammelt und analysiert die Logs von Fortinet-Geräten.",
+      "es": "Recoge y analiza los registros de los equipos Fortinet."
+    },
+    "fortiproxy": {
+      "en": "Secure web proxy that filters the internet traffic of users.",
+      "fr": "Proxy web sécurisé qui filtre le trafic internet des utilisateurs.",
+      "de": "Sicherer Web-Proxy, der den Internetverkehr der Benutzer filtert.",
+      "es": "Proxy web seguro que filtra el tráfico de internet de los usuarios."
+    },
+    "fortimail": {
+      "en": "Mail security gateway against spam, malware and phishing.",
+      "fr": "Passerelle de sécurité de la messagerie contre le spam, les logiciels malveillants et l’hameçonnage.",
+      "de": "E-Mail-Sicherheitsgateway gegen Spam, Malware und Phishing.",
+      "es": "Pasarela de seguridad del correo contra spam, malware y suplantación."
+    },
+    "fortisandbox": {
+      "en": "Runs suspicious files in isolation to detect threats.",
+      "fr": "Exécute les fichiers suspects de façon isolée pour détecter les menaces.",
+      "de": "Führt verdächtige Dateien isoliert aus, um Bedrohungen zu erkennen.",
+      "es": "Ejecuta archivos sospechosos de forma aislada para detectar amenazas."
+    },
+    "forticlient-ems": {
+      "en": "Server that deploys and controls the FortiClient agents.",
+      "fr": "Serveur qui déploie et contrôle les agents FortiClient.",
+      "de": "Server zur Verteilung und Steuerung der FortiClient-Agenten.",
+      "es": "Servidor que despliega y controla los agentes FortiClient."
+    },
+    "teamcity": {
+      "en": "Continuous integration server that builds and tests software.",
+      "fr": "Serveur d’intégration continue qui construit et teste les logiciels.",
+      "de": "Continuous-Integration-Server zum Bauen und Testen von Software.",
+      "es": "Servidor de integración continua que compila y prueba software."
+    },
+    "papercut": {
+      "en": "Print management: quotas, costs and secure release of documents.",
+      "fr": "Gestion des impressions : quotas, coûts et libération sécurisée des documents.",
+      "de": "Druckverwaltung mit Kontingenten, Kosten und sicherer Druckfreigabe.",
+      "es": "Gestión de impresión: cuotas, costes y liberación segura de documentos."
+    },
+    "cisco-asyncos": {
+      "en": "Mail security gateway of Cisco. Formerly Email Security Appliance or IronPort.",
+      "fr": "Passerelle de sécurité de la messagerie de Cisco. Anciennement Email Security Appliance ou IronPort.",
+      "de": "E-Mail-Sicherheitsgateway von Cisco. Früher Email Security Appliance oder IronPort.",
+      "es": "Pasarela de seguridad del correo de Cisco. Antes Email Security Appliance o IronPort."
+    },
+    "cisco-ise": {
+      "en": "Network access control: decides which users and devices may connect.",
+      "fr": "Contrôle d’accès au réseau : décide quels utilisateurs et appareils peuvent se connecter.",
+      "de": "Netzwerkzugangskontrolle: entscheidet, welche Benutzer und Geräte sich verbinden dürfen.",
+      "es": "Control de acceso a la red: decide qué usuarios y dispositivos pueden conectarse."
+    },
+    "cisco-fmc": {
+      "en": "Central management of Cisco Secure Firewall Threat Defense. Formerly Firepower Management Center.",
+      "fr": "Administration centrale de Cisco Secure Firewall Threat Defense. Anciennement Firepower Management Center.",
+      "de": "Zentrale Verwaltung von Cisco Secure Firewall Threat Defense. Früher Firepower Management Center.",
+      "es": "Gestión central de Cisco Secure Firewall Threat Defense. Antes Firepower Management Center."
+    },
+    "cisco-cucm": {
+      "en": "Telephone system that handles calls, phones and voice over IP.",
+      "fr": "Système téléphonique qui gère les appels, les postes et la voix sur IP.",
+      "de": "Telefonanlage für Anrufe, Endgeräte und Voice over IP.",
+      "es": "Sistema telefónico que gestiona llamadas, terminales y voz sobre IP."
+    },
+    "cisco-expressway": {
+      "en": "Gateway that opens Cisco voice and video to people outside the network.",
+      "fr": "Passerelle qui ouvre la voix et la vidéo de Cisco aux personnes hors du réseau.",
+      "de": "Gateway, das Cisco-Sprache und -Video für Personen außerhalb des Netzes öffnet.",
+      "es": "Pasarela que abre la voz y el vídeo de Cisco a personas fuera de la red."
+    },
+    "cisco-broadworks": {
+      "en": "Telephony and collaboration platform for telecom operators.",
+      "fr": "Plateforme de téléphonie et de collaboration pour opérateurs télécoms.",
+      "de": "Telefonie- und Kollaborationsplattform für Telekommunikationsanbieter.",
+      "es": "Plataforma de telefonía y colaboración para operadores de telecomunicaciones."
+    },
+    "cisco-ios": {
+      "en": "Operating system of older Cisco routers and switches.",
+      "fr": "Système d’exploitation des anciens routeurs et commutateurs Cisco.",
+      "de": "Betriebssystem älterer Cisco-Router und -Switches.",
+      "es": "Sistema operativo de los routers y conmutadores Cisco más antiguos."
+    },
+    "delmia-apriso": {
+      "en": "Manufacturing execution system that runs and tracks production.",
+      "fr": "Système de pilotage de la production qui exécute et suit la fabrication.",
+      "de": "Manufacturing Execution System zur Steuerung und Verfolgung der Produktion.",
+      "es": "Sistema de ejecución de fabricación que dirige y sigue la producción."
+    },
+    "apache-ofbiz": {
+      "en": "Open-source ERP: accounting, orders, stock and e-commerce.",
+      "fr": "ERP open source : comptabilité, commandes, stocks et commerce en ligne.",
+      "de": "Quelloffenes ERP für Buchhaltung, Aufträge, Lager und E-Commerce.",
+      "es": "ERP de código abierto: contabilidad, pedidos, existencias y comercio electrónico."
+    },
+    "velocloud-orchestrator": {
+      "en": "Central management of a VeloCloud SD-WAN network.",
+      "fr": "Administration centrale d’un réseau SD-WAN VeloCloud.",
+      "de": "Zentrale Verwaltung eines VeloCloud-SD-WAN.",
+      "es": "Gestión central de una red SD-WAN VeloCloud."
+    },
+    "crushftp": {
+      "en": "File transfer server over FTP, SFTP, HTTPS and WebDAV.",
+      "fr": "Serveur de transfert de fichiers par FTP, SFTP, HTTPS et WebDAV.",
+      "de": "Dateiübertragungsserver für FTP, SFTP, HTTPS und WebDAV.",
+      "es": "Servidor de transferencia de archivos por FTP, SFTP, HTTPS y WebDAV."
+    },
+    "gladinet-centrestack": {
+      "en": "File sharing platform that service providers host for their customers.",
+      "fr": "Plateforme de partage de fichiers que les prestataires hébergent pour leurs clients.",
+      "de": "Dateifreigabeplattform, die Dienstleister für ihre Kunden betreiben.",
+      "es": "Plataforma de archivos compartidos que los proveedores alojan para sus clientes."
+    },
+    "gladinet-triofox": {
+      "en": "Remote access to file servers without a VPN.",
+      "fr": "Accès à distance aux serveurs de fichiers sans VPN.",
+      "de": "Fernzugriff auf Dateiserver ohne VPN.",
+      "es": "Acceso remoto a servidores de archivos sin VPN."
+    },
+    "kentico-xperience": {
+      "en": "Content management and digital marketing platform built on .NET.",
+      "fr": "Plateforme de gestion de contenu et de marketing numérique fondée sur .NET.",
+      "de": "Plattform für Content-Management und digitales Marketing auf Basis von .NET.",
+      "es": "Plataforma de gestión de contenidos y marketing digital basada en .NET."
+    },
+    "liferay": {
+      "en": "Java platform for portals, intranets and customer sites.",
+      "fr": "Plateforme Java pour portails, intranets et sites clients.",
+      "de": "Java-Plattform für Portale, Intranets und Kundenwebsites.",
+      "es": "Plataforma Java para portales, intranets y sitios de clientes."
+    },
+    "palo-alto-expedition": {
+      "en": "Tool that converts the rules of other firewalls to PAN-OS.",
+      "fr": "Outil qui convertit les règles d’autres pare-feu vers PAN-OS.",
+      "de": "Werkzeug, das Regeln anderer Firewalls nach PAN-OS konvertiert.",
+      "es": "Herramienta que convierte las reglas de otros cortafuegos a PAN-OS."
+    },
+    "servicenow": {
+      "en": "Cloud platform for IT service management and business workflows.",
+      "fr": "Plateforme cloud de gestion des services informatiques et de flux de travail.",
+      "de": "Cloud-Plattform für IT-Servicemanagement und Geschäftsabläufe.",
+      "es": "Plataforma en la nube para la gestión de servicios informáticos y flujos de trabajo."
+    },
+    "smartermail": {
+      "en": "Mail server for Windows and Linux with webmail and calendars.",
+      "fr": "Serveur de messagerie pour Windows et Linux avec webmail et calendriers.",
+      "de": "Mailserver für Windows und Linux mit Webmail und Kalendern.",
+      "es": "Servidor de correo para Windows y Linux con correo web y calendarios."
+    },
+    "mdaemon": {
+      "en": "Mail server for Windows with webmail and filtering.",
+      "fr": "Serveur de messagerie pour Windows avec webmail et filtrage.",
+      "de": "Mailserver für Windows mit Webmail und Filterung.",
+      "es": "Servidor de correo para Windows con correo web y filtrado."
+    },
+    "unifi-os": {
+      "en": "Runs the UniFi applications that manage Wi-Fi, switches and gateways.",
+      "fr": "Exécute les applications UniFi qui gèrent le Wi-Fi, les commutateurs et les passerelles.",
+      "de": "Betreibt die UniFi-Anwendungen zur Verwaltung von WLAN, Switches und Gateways.",
+      "es": "Ejecuta las aplicaciones UniFi que gestionan el wifi, los conmutadores y las pasarelas."
+    },
+    "barracuda-esg": {
+      "en": "Appliance that filters spam and malware in mail.",
+      "fr": "Appliance qui filtre le spam et les logiciels malveillants dans la messagerie.",
+      "de": "Appliance, die Spam und Malware aus E-Mails filtert.",
+      "es": "Equipo que filtra el spam y el malware del correo."
+    },
+    "libraesva-esg": {
+      "en": "Mail security gateway against spam, malware and phishing.",
+      "fr": "Passerelle de sécurité de la messagerie contre le spam, les logiciels malveillants et l’hameçonnage.",
+      "de": "E-Mail-Sicherheitsgateway gegen Spam, Malware und Phishing.",
+      "es": "Pasarela de seguridad del correo contra spam, malware y suplantación."
+    },
+    "veracore": {
+      "en": "Order and warehouse management for fulfilment companies.",
+      "fr": "Gestion des commandes et des entrepôts pour les logisticiens.",
+      "de": "Auftrags- und Lagerverwaltung für Fulfillment-Unternehmen.",
+      "es": "Gestión de pedidos y almacenes para empresas de logística."
+    },
+    "ahsaycbs": {
+      "en": "Backup server that service providers offer to their customers.",
+      "fr": "Serveur de sauvegarde que les prestataires proposent à leurs clients.",
+      "de": "Backup-Server, den Dienstleister ihren Kunden anbieten.",
+      "es": "Servidor de copias de seguridad que los proveedores ofrecen a sus clientes."
+    },
+    "nakivo-backup": {
+      "en": "Backup and replication of virtual machines, servers and cloud data.",
+      "fr": "Sauvegarde et réplication de machines virtuelles, de serveurs et de données cloud.",
+      "de": "Backup und Replikation von virtuellen Maschinen, Servern und Cloud-Daten.",
+      "es": "Copia de seguridad y replicación de máquinas virtuales, servidores y datos en la nube."
+    },
+    "veeam-service-provider-console": {
+      "en": "Console that service providers use to run the Veeam backups of their customers.",
+      "fr": "Console avec laquelle les prestataires gèrent les sauvegardes Veeam de leurs clients.",
+      "de": "Konsole, mit der Dienstleister die Veeam-Backups ihrer Kunden verwalten.",
+      "es": "Consola con la que los proveedores gestionan las copias Veeam de sus clientes."
+    },
+    "dell-recoverpoint-vm": {
+      "en": "Replicates VMware virtual machines for recovery after a disaster.",
+      "fr": "Réplique des machines virtuelles VMware pour la reprise après sinistre.",
+      "de": "Repliziert virtuelle VMware-Maschinen für die Wiederherstellung nach einem Ausfall.",
+      "es": "Replica máquinas virtuales VMware para la recuperación ante desastres."
+    },
+    "cleo-harmony": {
+      "en": "File transfer and data exchange (EDI) with business partners.",
+      "fr": "Transfert de fichiers et échange de données (EDI) avec les partenaires.",
+      "de": "Dateiübertragung und Datenaustausch (EDI) mit Geschäftspartnern.",
+      "es": "Transferencia de archivos e intercambio de datos (EDI) con socios comerciales."
+    },
+    "goanywhere-mft": {
+      "en": "Managed file transfer between systems, people and partners.",
+      "fr": "Transfert de fichiers géré entre systèmes, personnes et partenaires.",
+      "de": "Managed File Transfer zwischen Systemen, Personen und Partnern.",
+      "es": "Transferencia de archivos gestionada entre sistemas, personas y socios."
+    },
+    "ibm-aspera-faspex": {
+      "en": "Sends very large files between people at high speed.",
+      "fr": "Envoie des fichiers très volumineux entre personnes à grande vitesse.",
+      "de": "Überträgt sehr große Dateien mit hoher Geschwindigkeit zwischen Personen.",
+      "es": "Envía archivos muy grandes entre personas a gran velocidad."
+    },
+    "wing-ftp-server": {
+      "en": "File transfer server over FTP, SFTP and HTTPS.",
+      "fr": "Serveur de transfert de fichiers par FTP, SFTP et HTTPS.",
+      "de": "Dateiübertragungsserver für FTP, SFTP und HTTPS.",
+      "es": "Servidor de transferencia de archivos por FTP, SFTP y HTTPS."
+    },
+    "rejetto-hfs": {
+      "en": "Shares files over HTTP from a computer or a server.",
+      "fr": "Partage des fichiers par HTTP depuis un ordinateur ou un serveur.",
+      "de": "Gibt Dateien per HTTP von einem Rechner oder Server frei.",
+      "es": "Comparte archivos por HTTP desde un ordenador o un servidor."
+    },
+    "proself": {
+      "en": "File sharing server for organisations, widely used in Japan.",
+      "fr": "Serveur de partage de fichiers pour organisations, répandu au Japon.",
+      "de": "Dateifreigabeserver für Organisationen, in Japan verbreitet.",
+      "es": "Servidor de archivos compartidos para organizaciones, extendido en Japón."
+    },
+    "owncloud": {
+      "en": "Self-hosted file sharing and synchronisation.",
+      "fr": "Partage et synchronisation de fichiers en auto-hébergement.",
+      "de": "Selbst gehostete Dateifreigabe und Synchronisation.",
+      "es": "Archivos compartidos y sincronización, autoalojados."
+    },
+    "cyberpanel": {
+      "en": "Hosting control panel built on the OpenLiteSpeed web server.",
+      "fr": "Panneau de gestion d’hébergement fondé sur le serveur web OpenLiteSpeed.",
+      "de": "Hosting-Verwaltungsoberfläche auf Basis des Webservers OpenLiteSpeed.",
+      "es": "Panel de gestión de alojamiento basado en el servidor web OpenLiteSpeed."
+    },
+    "cpanel": {
+      "en": "Control panel that manages websites, mail and accounts on a hosting server.",
+      "fr": "Panneau de gestion des sites, de la messagerie et des comptes d’un serveur d’hébergement.",
+      "de": "Verwaltungsoberfläche für Websites, E-Mail und Konten eines Hosting-Servers.",
+      "es": "Panel que gestiona sitios, correo y cuentas de un servidor de alojamiento."
+    },
+    "draytek-vigorconnect": {
+      "en": "Central management of DrayTek access points, switches and routers.",
+      "fr": "Administration centrale des bornes, commutateurs et routeurs DrayTek.",
+      "de": "Zentrale Verwaltung von DrayTek-Access-Points, -Switches und -Routern.",
+      "es": "Gestión central de puntos de acceso, conmutadores y routers DrayTek."
+    },
+    "pentaho": {
+      "en": "Business intelligence server for reports, analyses and dashboards.",
+      "fr": "Serveur d’analyse pour rapports, études et tableaux de bord.",
+      "de": "Business-Intelligence-Server für Berichte, Analysen und Dashboards.",
+      "es": "Servidor de análisis para informes, estudios y paneles."
+    },
+    "qlik-sense": {
+      "en": "Business intelligence platform for data exploration and dashboards.",
+      "fr": "Plateforme d’analyse pour explorer les données et construire des tableaux de bord.",
+      "de": "Business-Intelligence-Plattform für Datenanalyse und Dashboards.",
+      "es": "Plataforma de análisis para explorar datos y crear paneles."
+    },
+    "apache-superset": {
+      "en": "Open-source tool that explores data and builds dashboards.",
+      "fr": "Outil open source qui explore les données et construit des tableaux de bord.",
+      "de": "Quelloffenes Werkzeug für Datenanalyse und Dashboards.",
+      "es": "Herramienta de código abierto que explora datos y crea paneles."
+    },
+    "telerik-report-server": {
+      "en": "Stores, schedules and distributes reports.",
+      "fr": "Stocke, planifie et diffuse des rapports.",
+      "de": "Speichert, plant und verteilt Berichte.",
+      "es": "Guarda, programa y distribuye informes."
+    },
+    "microsoft-defender": {
+      "en": "Antivirus included in Windows and Windows Server.",
+      "fr": "Antivirus inclus dans Windows et Windows Server.",
+      "de": "In Windows und Windows Server enthaltener Virenschutz.",
+      "es": "Antivirus incluido en Windows y Windows Server."
+    },
+    "trend-micro-apex-one": {
+      "en": "Protection of workstations and servers against malware. Formerly OfficeScan.",
+      "fr": "Protection des postes et des serveurs contre les logiciels malveillants. Anciennement OfficeScan.",
+      "de": "Schutz von Arbeitsplätzen und Servern vor Malware. Früher OfficeScan.",
+      "es": "Protección de puestos y servidores contra el malware. Antes OfficeScan."
+    },
+    "wazuh": {
+      "en": "Open-source security monitoring that analyses logs and detects intrusions.",
+      "fr": "Surveillance de sécurité open source qui analyse les journaux et détecte les intrusions.",
+      "de": "Quelloffene Sicherheitsüberwachung, die Logs analysiert und Angriffe erkennt.",
+      "es": "Supervisión de seguridad de código abierto que analiza registros y detecta intrusiones."
+    },
+    "openssh": {
+      "en": "Encrypted remote login and file transfer for servers.",
+      "fr": "Connexion à distance et transfert de fichiers chiffrés pour les serveurs.",
+      "de": "Verschlüsselte Fernanmeldung und Dateiübertragung für Server.",
+      "es": "Acceso remoto y transferencia de archivos cifrados para servidores."
+    },
+    "pingam": {
+      "en": "Access management with single sign-on and strong authentication.",
+      "fr": "Gestion des accès avec authentification unique et authentification forte.",
+      "de": "Zugriffsverwaltung mit Single Sign-on und starker Authentifizierung.",
+      "es": "Gestión de accesos con inicio de sesión único y autenticación reforzada."
+    },
+    "oracle-identity-manager": {
+      "en": "Creates, changes and removes user accounts across applications.",
+      "fr": "Crée, modifie et supprime les comptes d’utilisateurs des applications.",
+      "de": "Legt Benutzerkonten anwendungsübergreifend an, ändert und entfernt sie.",
+      "es": "Crea, modifica y elimina cuentas de usuario en las aplicaciones."
+    },
+    "oracle-http-server": {
+      "en": "Web server of Oracle Fusion Middleware, based on Apache HTTP Server.",
+      "fr": "Serveur web d’Oracle Fusion Middleware, fondé sur Apache HTTP Server.",
+      "de": "Webserver von Oracle Fusion Middleware auf Basis von Apache HTTP Server.",
+      "es": "Servidor web de Oracle Fusion Middleware, basado en Apache HTTP Server."
+    },
+    "oracle-agile-plm": {
+      "en": "Product lifecycle management: product data, changes and costs.",
+      "fr": "Gestion du cycle de vie des produits : données, évolutions et coûts.",
+      "de": "Product-Lifecycle-Management für Produktdaten, Änderungen und Kosten.",
+      "es": "Gestión del ciclo de vida del producto: datos, cambios y costes."
+    },
+    "oracle-e-business-suite": {
+      "en": "ERP of Oracle: finance, purchasing, logistics and human resources.",
+      "fr": "ERP d’Oracle : finances, achats, logistique et ressources humaines.",
+      "de": "ERP von Oracle für Finanzen, Einkauf, Logistik und Personal.",
+      "es": "ERP de Oracle: finanzas, compras, logística y recursos humanos."
+    },
+    "peoplesoft-peopletools": {
+      "en": "Technical base of the PeopleSoft applications for HR and finance.",
+      "fr": "Socle technique des applications PeopleSoft de RH et de finance.",
+      "de": "Technische Basis der PeopleSoft-Anwendungen für Personal und Finanzen.",
+      "es": "Base técnica de las aplicaciones PeopleSoft de recursos humanos y finanzas."
+    },
+    "sap-netweaver": {
+      "en": "Technical platform that runs SAP applications in ABAP and Java.",
+      "fr": "Plateforme technique qui exécute les applications SAP en ABAP et en Java.",
+      "de": "Technische Plattform für SAP-Anwendungen in ABAP und Java.",
+      "es": "Plataforma técnica que ejecuta las aplicaciones SAP en ABAP y Java."
+    },
+    "sap-commerce-cloud": {
+      "en": "E-commerce platform of SAP. Formerly Hybris.",
+      "fr": "Plateforme de commerce en ligne de SAP. Anciennement Hybris.",
+      "de": "E-Commerce-Plattform von SAP. Früher Hybris.",
+      "es": "Plataforma de comercio electrónico de SAP. Antes Hybris."
+    },
+    "ptc-windchill": {
+      "en": "Product lifecycle management: product data, documents and changes.",
+      "fr": "Gestion du cycle de vie des produits : données, documents et évolutions.",
+      "de": "Product-Lifecycle-Management für Produktdaten, Dokumente und Änderungen.",
+      "es": "Gestión del ciclo de vida del producto: datos, documentos y cambios."
+    },
+    "cityworks": {
+      "en": "Asset and work order management for cities and utilities.",
+      "fr": "Gestion du patrimoine et des interventions pour les villes et les services publics.",
+      "de": "Anlagen- und Auftragsverwaltung für Städte und Versorger.",
+      "es": "Gestión de activos y órdenes de trabajo para ciudades y servicios públicos."
+    },
+    "redcap": {
+      "en": "Collects and manages the data of research studies and surveys.",
+      "fr": "Recueille et gère les données d’études de recherche et d’enquêtes.",
+      "de": "Erfasst und verwaltet Daten aus Forschungsstudien und Umfragen.",
+      "es": "Recoge y gestiona los datos de estudios de investigación y encuestas."
+    },
+    "whatsup-gold": {
+      "en": "Monitors networks, servers and applications.",
+      "fr": "Supervise les réseaux, les serveurs et les applications.",
+      "de": "Überwacht Netzwerke, Server und Anwendungen.",
+      "es": "Supervisa redes, servidores y aplicaciones."
+    },
+    "sciencelogic-sl1": {
+      "en": "Monitors infrastructure, clouds and applications in one place.",
+      "fr": "Supervise l’infrastructure, les clouds et les applications en un seul endroit.",
+      "de": "Überwacht Infrastruktur, Clouds und Anwendungen an einem Ort.",
+      "es": "Supervisa la infraestructura, las nubes y las aplicaciones en un solo lugar."
+    },
+    "loadmaster": {
+      "en": "Load balancer and application delivery controller.",
+      "fr": "Répartiteur de charge et contrôleur de diffusion d’applications.",
+      "de": "Load Balancer und Application Delivery Controller.",
+      "es": "Balanceador de carga y controlador de entrega de aplicaciones."
+    },
+    "arrayos-ag": {
+      "en": "Remote access gateway (SSL VPN) of Array Networks.",
+      "fr": "Passerelle d’accès distant (VPN SSL) d’Array Networks.",
+      "de": "Fernzugriffs-Gateway (SSL-VPN) von Array Networks.",
+      "es": "Pasarela de acceso remoto (VPN SSL) de Array Networks."
+    },
+    "watchguard-fireware": {
+      "en": "Operating system of the WatchGuard Firebox firewalls.",
+      "fr": "Système d’exploitation des pare-feu WatchGuard Firebox.",
+      "de": "Betriebssystem der WatchGuard-Firebox-Firewalls.",
+      "es": "Sistema operativo de los cortafuegos WatchGuard Firebox."
+    },
+    "zyxel-zld": {
+      "en": "Operating system of the Zyxel ATP, USG FLEX and VPN firewalls.",
+      "fr": "Système d’exploitation des pare-feu Zyxel ATP, USG FLEX et VPN.",
+      "de": "Betriebssystem der Zyxel-Firewalls ATP, USG FLEX und VPN.",
+      "es": "Sistema operativo de los cortafuegos Zyxel ATP, USG FLEX y VPN."
+    },
+    "juniper-session-smart": {
+      "en": "SD-WAN routers and their central controller. Formerly 128 Technology.",
+      "fr": "Routeurs SD-WAN et leur contrôleur central. Anciennement 128 Technology.",
+      "de": "SD-WAN-Router und ihr zentraler Controller. Früher 128 Technology.",
+      "es": "Routers SD-WAN y su controlador central. Antes 128 Technology."
+    },
+    "versa-director": {
+      "en": "Central management of a Versa SD-WAN network.",
+      "fr": "Administration centrale d’un réseau SD-WAN Versa.",
+      "de": "Zentrale Verwaltung eines Versa-SD-WAN.",
+      "es": "Gestión central de una red SD-WAN Versa."
+    },
+    "versa-concerto": {
+      "en": "Orchestrator of the Versa SD-WAN and SASE services.",
+      "fr": "Orchestrateur des services SD-WAN et SASE de Versa.",
+      "de": "Orchestrator für die SD-WAN- und SASE-Dienste von Versa.",
+      "es": "Orquestador de los servicios SD-WAN y SASE de Versa."
+    },
+    "aviatrix-controller": {
+      "en": "Controls networks that span several public clouds.",
+      "fr": "Pilote des réseaux répartis sur plusieurs clouds publics.",
+      "de": "Steuert Netzwerke über mehrere Public Clouds hinweg.",
+      "es": "Controla redes que abarcan varias nubes públicas."
+    },
+    "brocade-fabric-os": {
+      "en": "Operating system of the Brocade Fibre Channel storage switches.",
+      "fr": "Système d’exploitation des commutateurs de stockage Fibre Channel Brocade.",
+      "de": "Betriebssystem der Fibre-Channel-Storage-Switches von Brocade.",
+      "es": "Sistema operativo de los conmutadores de almacenamiento Fibre Channel de Brocade."
+    },
+    "hpe-oneview": {
+      "en": "Manages HPE servers, storage and networking from one console.",
+      "fr": "Gère les serveurs, le stockage et le réseau HPE depuis une seule console.",
+      "de": "Verwaltet HPE-Server, -Speicher und -Netzwerk über eine Konsole.",
+      "es": "Gestiona servidores, almacenamiento y red de HPE desde una sola consola."
+    },
+    "microsoft-configuration-manager": {
+      "en": "Deploys software and updates to Windows machines. Formerly SCCM.",
+      "fr": "Déploie logiciels et mises à jour sur les machines Windows. Anciennement SCCM.",
+      "de": "Verteilt Software und Updates auf Windows-Rechner. Früher SCCM.",
+      "es": "Despliega software y actualizaciones en equipos Windows. Antes SCCM."
+    },
+    "azure-api-management": {
+      "en": "Managed service that publishes, protects and measures APIs.",
+      "fr": "Service géré qui publie, protège et mesure des API.",
+      "de": "Verwalteter Dienst zum Veröffentlichen, Schützen und Messen von APIs.",
+      "es": "Servicio gestionado que publica, protege y mide API."
+    },
+    "wso2-api-manager": {
+      "en": "Open-source platform that publishes, protects and measures APIs.",
+      "fr": "Plateforme open source qui publie, protège et mesure des API.",
+      "de": "Quelloffene Plattform zum Veröffentlichen, Schützen und Messen von APIs.",
+      "es": "Plataforma de código abierto que publica, protege y mide API."
+    },
+    "mirth-connect": {
+      "en": "Integration engine that exchanges health data between hospital systems.",
+      "fr": "Moteur d’intégration qui échange les données de santé entre systèmes hospitaliers.",
+      "de": "Integrationsserver für den Austausch von Gesundheitsdaten zwischen Krankenhaussystemen.",
+      "es": "Motor de integración que intercambia datos de salud entre sistemas hospitalarios."
+    },
+    "n8n": {
+      "en": "Automation tool that links applications through visual workflows.",
+      "fr": "Outil d’automatisation qui relie les applications par des flux visuels.",
+      "de": "Automatisierungswerkzeug, das Anwendungen über visuelle Workflows verbindet.",
+      "es": "Herramienta de automatización que conecta aplicaciones con flujos visuales."
+    },
+    "kestra": {
+      "en": "Open-source orchestrator of data pipelines and scheduled jobs.",
+      "fr": "Orchestrateur open source de traitements de données et de tâches planifiées.",
+      "de": "Quelloffener Orchestrator für Datenpipelines und geplante Jobs.",
+      "es": "Orquestador de código abierto de flujos de datos y tareas programadas."
+    },
+    "mlflow": {
+      "en": "Tracks machine learning experiments and publishes the models.",
+      "fr": "Suit les expériences d’apprentissage automatique et publie les modèles.",
+      "de": "Verfolgt Machine-Learning-Experimente und stellt Modelle bereit.",
+      "es": "Sigue los experimentos de aprendizaje automático y publica los modelos."
+    },
+    "gitea": {
+      "en": "Self-hosted Git server with issues and pull requests.",
+      "fr": "Serveur Git auto-hébergé avec tickets et demandes de fusion.",
+      "de": "Selbst gehosteter Git-Server mit Tickets und Pull Requests.",
+      "es": "Servidor Git autoalojado con incidencias y solicitudes de fusión."
+    },
+    "gogs": {
+      "en": "Lightweight self-hosted Git server.",
+      "fr": "Serveur Git auto-hébergé et léger.",
+      "de": "Schlanker, selbst gehosteter Git-Server.",
+      "es": "Servidor Git autoalojado y ligero."
+    },
+    "lanscope-endpoint-manager": {
+      "en": "Manages and monitors workstations, widely used in Japan.",
+      "fr": "Gère et surveille les postes de travail, répandu au Japon.",
+      "de": "Verwaltet und überwacht Arbeitsplätze, in Japan verbreitet.",
+      "es": "Gestiona y supervisa los puestos de trabajo, extendido en Japón."
+    },
+    "workspace-one-uem": {
+      "en": "Manages the workstations and mobile devices of an organisation. Formerly AirWatch.",
+      "fr": "Gère les postes et les appareils mobiles d’une organisation. Anciennement AirWatch.",
+      "de": "Verwaltet Arbeitsplätze und Mobilgeräte einer Organisation. Früher AirWatch.",
+      "es": "Gestiona los puestos y dispositivos móviles de una organización. Antes AirWatch."
+    },
+    "kace-sma": {
+      "en": "Inventory, patching and service desk for workstations and servers.",
+      "fr": "Inventaire, mises à jour et centre de services pour postes et serveurs.",
+      "de": "Inventar, Patches und Service Desk für Arbeitsplätze und Server.",
+      "es": "Inventario, parches y centro de servicios para puestos y servidores."
+    },
+    "sysaid": {
+      "en": "IT service management: tickets, assets and automation.",
+      "fr": "Gestion des services informatiques : tickets, parc et automatisation.",
+      "de": "IT-Servicemanagement mit Tickets, Assets und Automatisierung.",
+      "es": "Gestión de servicios informáticos: incidencias, activos y automatización."
+    },
+    "zammad": {
+      "en": "Open-source ticketing for mail, telephone and chat requests.",
+      "fr": "Gestion de tickets open source pour les demandes par e-mail, téléphone et messagerie.",
+      "de": "Quelloffenes Ticketsystem für Anfragen per E-Mail, Telefon und Chat.",
+      "es": "Gestión de incidencias de código abierto para correo, teléfono y chat."
+    },
+    "xen-orchestra": {
+      "en": "Web console that manages and backs up XCP-ng and XenServer.",
+      "fr": "Console web qui administre et sauvegarde XCP-ng et XenServer.",
+      "de": "Webkonsole zur Verwaltung und Sicherung von XCP-ng und XenServer.",
+      "es": "Consola web que administra y respalda XCP-ng y XenServer."
+    },
+    "acronis-cyber-infrastructure": {
+      "en": "Software-defined storage and computing for service providers.",
+      "fr": "Stockage et calcul définis par logiciel pour prestataires de services.",
+      "de": "Softwaredefinierter Speicher und Rechenleistung für Dienstleister.",
+      "es": "Almacenamiento y cómputo definidos por software para proveedores de servicios."
+    },
+    "freepbx": {
+      "en": "Web interface that runs an Asterisk telephone system.",
+      "fr": "Interface web qui pilote un standard téléphonique Asterisk.",
+      "de": "Weboberfläche für eine Asterisk-Telefonanlage.",
+      "es": "Interfaz web que gestiona una centralita Asterisk."
+    },
+    "switchvox": {
+      "en": "Business telephone system with unified communications.",
+      "fr": "Système téléphonique d’entreprise avec communications unifiées.",
+      "de": "Telefonanlage für Unternehmen mit Unified Communications.",
+      "es": "Centralita empresarial con comunicaciones unificadas."
+    },
+    "freeswitch": {
+      "en": "Open-source telephony server for voice, video and conferencing.",
+      "fr": "Serveur de téléphonie open source pour la voix, la vidéo et la conférence.",
+      "de": "Quelloffener Telefonieserver für Sprache, Video und Konferenzen.",
+      "es": "Servidor de telefonía de código abierto para voz, vídeo y conferencias."
+    },
+    "trueconf-server": {
+      "en": "Self-hosted video conferencing server.",
+      "fr": "Serveur de visioconférence auto-hébergé.",
+      "de": "Selbst gehosteter Videokonferenzserver.",
+      "es": "Servidor de videoconferencia autoalojado."
+    },
+    "onlyoffice-docs": {
+      "en": "Online editor for documents, spreadsheets and presentations.",
+      "fr": "Éditeur en ligne de documents, de feuilles de calcul et de présentations.",
+      "de": "Online-Editor für Dokumente, Tabellen und Präsentationen.",
+      "es": "Editor en línea de documentos, hojas de cálculo y presentaciones."
+    },
+    "xwiki": {
+      "en": "Open-source wiki and knowledge base for organisations.",
+      "fr": "Wiki et base de connaissances open source pour les organisations.",
+      "de": "Quelloffenes Wiki und Wissensdatenbank für Organisationen.",
+      "es": "Wiki y base de conocimiento de código abierto para organizaciones."
+    },
+    "sitecore": {
+      "en": "Content management and personalisation for large websites.",
+      "fr": "Gestion de contenu et personnalisation pour les grands sites web.",
+      "de": "Content-Management und Personalisierung für große Websites.",
+      "es": "Gestión de contenidos y personalización para grandes sitios web."
+    },
+    "movable-type": {
+      "en": "Content management system for websites and blogs.",
+      "fr": "Système de gestion de contenu pour sites web et blogs.",
+      "de": "Content-Management-System für Websites und Blogs.",
+      "es": "Sistema de gestión de contenidos para sitios web y blogs."
+    },
+    "adobe-experience-manager": {
+      "en": "Content, digital asset and form management for large websites.",
+      "fr": "Gestion de contenus, de médias et de formulaires pour les grands sites web.",
+      "de": "Verwaltung von Inhalten, Medien und Formularen für große Websites.",
+      "es": "Gestión de contenidos, recursos digitales y formularios para grandes sitios web."
+    },
+    "magicinfo": {
+      "en": "Publishes and schedules the content of Samsung display screens.",
+      "fr": "Publie et planifie le contenu des écrans d’affichage Samsung.",
+      "de": "Veröffentlicht und plant Inhalte für Samsung-Displays.",
+      "es": "Publica y programa el contenido de las pantallas Samsung."
+    },
+    "quantum-catdv": {
+      "en": "Catalogues and archives video and other media files.",
+      "fr": "Catalogue et archive les vidéos et les autres médias.",
+      "de": "Katalogisiert und archiviert Videos und andere Medien.",
+      "es": "Cataloga y archiva vídeos y otros medios."
+    },
+    "apache-hugegraph": {
+      "en": "Graph database for very large data sets.",
+      "fr": "Base de données graphe pour de très grands volumes de données.",
+      "de": "Graphdatenbank für sehr große Datenmengen.",
+      "es": "Base de datos de grafos para volúmenes de datos muy grandes."
     }
   }
 }

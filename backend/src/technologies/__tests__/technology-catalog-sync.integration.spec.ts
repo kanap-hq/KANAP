@@ -1086,9 +1086,6 @@ async function testUnusableAnswers() {
         `UPDATE technology_catalog_products SET versions = versions || $1::jsonb WHERE catalog_key = 'postgresql'`,
         [JSON.stringify([{ key: '97', label: '97', cpe_version: null, build_prefixes: [], release_date: '2026-01-01', standard_support_end: '2031-02-30', extended_support_end: null }])],
       );
-      // The adoption reads the cache against the real clock: the sync ran on the spec's clock.
-      const [{ last_success_at: syncedAt }] = await dataSource.query(`SELECT last_success_at FROM technology_catalog_products WHERE catalog_key = 'postgresql'`);
-      await dataSource.query(`UPDATE technology_catalog_products SET last_success_at = now() WHERE catalog_key = 'postgresql'`);
       const [other] = await dataSource.query(
         `INSERT INTO tenants (slug, name, status, metadata, branding, created_at, updated_at)
          VALUES ('catalog-sync-spec-' || substr(md5(random()::text), 1, 8), 'Catalog sync spec', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())
@@ -1106,7 +1103,6 @@ async function testUnusableAnswers() {
       } finally {
         await withTenant(dataSource, other.id, (mg) => mg.query(`DELETE FROM technologies WHERE tenant_id = $1`, [other.id]));
         await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [other.id]);
-        await dataSource.query(`UPDATE technology_catalog_products SET last_success_at = $1 WHERE catalog_key = 'postgresql'`, [syncedAt]);
       }
 
       // An answer over 1 MB is refused, not retried, and the run says so.
@@ -1307,7 +1303,8 @@ async function testAixTechnologyLevel() {
     const { technology } = await catalog.adopt('ibm-aix', { manager: runner.manager, tenantId });
     const before = await versionsOf(runner, technology.id);
     assert.equal(before.get('7.3')!.catalog_key, 'ibm-aix:7.3');
-    assert.equal(before.get('7.3')!.standard_support_end, '2028-12-31');
+    const shippedEnd = catalog.shippedProduct('ibm-aix')!.versions.find((version) => version.key === '7.3')!.standard_support_end;
+    assert.equal(before.get('7.3')!.standard_support_end, shippedEnd);
     const [stored] = await runner.query(
       `SELECT build_prefixes FROM technology_versions WHERE technology_id = $1 AND label = '7.3'`,
       [technology.id],
