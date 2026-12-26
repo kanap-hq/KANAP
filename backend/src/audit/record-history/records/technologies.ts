@@ -240,6 +240,9 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   matching: hidden('matching detail'),
   detected_at: hidden('matching detail'),
   match_sources: hidden('matching detail'),
+  verdict_source: hidden('matching detail'),
+  verdict_at: hidden('matching detail'),
+  verdict_fixed_version: hidden('matching detail'),
   updated_at: hidden('timestamp'),
 };
 

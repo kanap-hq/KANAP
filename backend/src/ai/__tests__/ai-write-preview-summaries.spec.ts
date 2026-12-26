@@ -871,25 +871,25 @@ function testVulnerabilityStateCards() {
     card(review, 'en'),
     '7 rows (1 CVE): Handled → To review\n\nNote cleared'
     + '\n\n' + ['1', '2', '3', '4', '5'].map((v) => `- CVE-2024-3333 on TEC-3 PostgreSQL ${v}`).join('\n') + '\n- and 2 more'
-    + '\n\n2 no longer match and will disappear at the next matching',
+    + '\n\n2 no longer match and will not come back to the list',
   );
   assert.equal(
     card(review, 'fr'),
     '7 lignes (1 CVE) : Traitée → À traiter\n\nNote effacée'
     + '\n\n' + ['1', '2', '3', '4', '5'].map((v) => `- CVE-2024-3333 sur TEC-3 PostgreSQL ${v}`).join('\n') + '\n- et 2 autres'
-    + '\n\n2 ne correspondent plus et disparaîtront au prochain rapprochement',
+    + '\n\n2 ne correspondent plus et ne reviendront pas dans la liste',
   );
   assert.equal(
     card(review, 'de'),
     '7 Zeilen (1 CVE): Behandelt → Zu prüfen\n\nNotiz gelöscht'
     + '\n\n' + ['1', '2', '3', '4', '5'].map((v) => `- CVE-2024-3333 auf TEC-3 PostgreSQL ${v}`).join('\n') + '\n- und 2 weitere'
-    + '\n\n2 treffen nicht mehr zu und verschwinden beim nächsten Abgleich',
+    + '\n\n2 treffen nicht mehr zu und kehren nicht in die Liste zurück',
   );
   assert.equal(
     card(review, 'es'),
     '7 filas (1 CVE): Tratada → Por revisar\n\nNota borrada'
     + '\n\n' + ['1', '2', '3', '4', '5'].map((v) => `- CVE-2024-3333 en TEC-3 PostgreSQL ${v}`).join('\n') + '\n- y 2 más'
-    + '\n\n2 ya no coinciden y desaparecerán en el próximo cotejo',
+    + '\n\n2 ya no coinciden y no volverán a la lista',
   );
 
   // One row: singular words.
@@ -904,17 +904,17 @@ function testVulnerabilityStateCards() {
   assert.equal(
     card(one, 'fr'),
     '1 ligne (1 CVE) : À traiter → Non concernée\n\n- CVE-2024-4444 sur TEC-3 PostgreSQL 9'
-    + '\n\n1 ne correspond plus et disparaîtra au prochain rapprochement',
+    + '\n\n1 ne correspond plus et ne reviendra pas dans la liste',
   );
   assert.equal(
     card(one, 'de'),
     '1 Zeile (1 CVE): Zu prüfen → Nicht betroffen\n\n- CVE-2024-4444 auf TEC-3 PostgreSQL 9'
-    + '\n\n1 trifft nicht mehr zu und verschwindet beim nächsten Abgleich',
+    + '\n\n1 trifft nicht mehr zu und kehrt nicht in die Liste zurück',
   );
   assert.equal(
     card(one, 'es'),
     '1 fila (1 CVE): Por revisar → No afectada\n\n- CVE-2024-4444 en TEC-3 PostgreSQL 9'
-    + '\n\n1 ya no coincide y desaparecerá en el próximo cotejo',
+    + '\n\n1 ya no coincide y no volverá a la lista',
   );
 
   // Lot E review: the note alone changes: the state once, then the note.
@@ -998,13 +998,13 @@ function testVulnerabilityStateCards() {
     card(undoMatching, 'en'),
     '3 rows (2 CVEs): Handled → back to their previous state'
     + '\n\n- 2 will go back to To review, note cleared\n- 1 will go back to Not affected, note "Old note"'
-    + '\n\n2 no longer match and will disappear at the next matching',
+    + '\n\n2 no longer match and will not come back to the list',
   );
   assert.equal(
     card(undoMatching, 'fr'),
     '3 lignes (2 CVE) : Traitée → retour à leur état précédent'
     + "\n\n- 2 lignes reviendront à l'état À traiter, note effacée\n- 1 ligne reviendra à l'état Non concernée, note « Old note »"
-    + '\n\n2 ne correspondent plus et disparaîtront au prochain rapprochement',
+    + '\n\n2 ne correspondent plus et ne reviendront pas dans la liste',
   );
   const undone = { ...undo, status: 'executed', current_values: { ...undo.current_values, applied: { changed: 3 } } } as AiMutationPreview;
   assert.equal(

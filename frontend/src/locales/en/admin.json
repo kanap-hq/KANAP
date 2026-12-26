@@ -1277,6 +1277,9 @@
       "match_basis": "Match basis",
       "matching": "Matching",
       "match_sources": "Match sources",
+      "verdict_at": "Matching decided on",
+      "verdict_fixed_version": "Fixed version",
+      "verdict_source": "Matching decided by",
       "smtp_host": "SMTP server address",
       "smtp_port": "SMTP port",
       "smtp_secure": "Implicit TLS",
@@ -2389,6 +2392,7 @@
         "recovery_test": "Recovery test"
       },
       "matchBasis": {
+        "sources_disagree": "To confirm: the sources disagree",
         "version_in_range": "Version in the affected range",
         "version_not_comparable": "Version not comparable",
         "version_unknown": "Version unknown"

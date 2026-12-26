@@ -18,6 +18,9 @@ export const AI_CODE_NAMES_PENDING: Readonly<Record<string, Readonly<Record<stri
     kind: 'no screen word: the list shows a standard calendar by its country and a custom one by an empty country',
     source: 'no screen word: the calendar shows the standard values of a year next to the days entered by hand',
   },
+  vulnerabilities: {
+    match_basis: 'no screen word: in French, German and Spanish, until `it:pages.vulnerabilities.verdict.values` is translated; to name then',
+  },
 };
 
 const NAME = 'a name the screen shows as stored (a record, a person, a library, a value of the workspace)';
