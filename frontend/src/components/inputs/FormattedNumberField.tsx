@@ -1,7 +1,9 @@
 import React from 'react';
 import { TextField, TextFieldProps } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { decimalMark, formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
+import { marksOf, readTypedNumber } from '../../i18n/typedNumber';
 
 /**
  * Groups the integer part with spaces; a typed separator and trailing zeros are kept ("1.", "400.10").
@@ -20,20 +22,13 @@ function formatWithSpaces(value: string | number | null | undefined, decimalSepa
 }
 
 /**
- * What the user typed, cleaned: no group spaces, a comma read as the decimal point, digits, one
- * leading minus and one point. The point and trailing zeros stay while `decimals > 0`, so "1." can
- * become "1.5"; decimals beyond `decimals` are dropped.
+ * A decimal string (a point, no group) held to `decimals`: the point and trailing zeros stay while
+ * `decimals > 0`, so "1." can become "1.5"; the decimals beyond are dropped.
  */
-function cleanTyped(raw: string, decimals: number): string {
-  let v = raw.replace(/\s+/g, '').replace(/,/g, '.');
-  const neg = v.startsWith('-');
-  if (neg) v = v.slice(1);
-  const dot = v.indexOf('.');
-  let intPart = (dot >= 0 ? v.slice(0, dot) : v).replace(/[^0-9]/g, '');
-  const decPart = dot >= 0 ? v.slice(dot + 1).replace(/[^0-9]/g, '').slice(0, Math.max(0, decimals)) : '';
-  const keepPoint = dot >= 0 && decimals > 0;
-  if (keepPoint && intPart === '') intPart = '0';
-  return (neg ? '-' : '') + intPart + (keepPoint ? `.${decPart}` : '');
+function clampDecimals(value: string, decimals: number): string {
+  const dot = value.indexOf('.');
+  if (dot < 0) return value;
+  return decimals > 0 ? value.slice(0, dot + 1 + decimals) : value.slice(0, dot);
 }
 
 /** The decimal string a parent receives: '' while nothing (or only a minus) is typed, no trailing point. */
@@ -45,16 +40,15 @@ function emittedString(cleaned: string): string {
 /**
  * The value at rest, as the application writes amounts in the interface language: 18,000 in
  * English, 18.000 in German and Spanish, 18 000 in French with the narrow space of the language.
- * A decimal string is cleaned as a typed one first. `null` for a shape the field does not know:
+ * `null` for a shape the field does not know:
  * the input form shows then. The form returned is only ever shown, never read back as a value.
  */
 function restPresentation(value: unknown, locale: string, decimals: number): string | null {
   if (value === '' || value == null) return '';
   if (typeof value === 'number') return Number.isFinite(value) ? formatDecimal(value, locale, decimals) : null;
   if (typeof value === 'string') {
-    const cleaned = cleanTyped(value, decimals);
-    if (cleaned === '' || cleaned === '-') return '';
-    const n = Number(cleaned);
+    if (value.trim() === '') return '';
+    const n = Number(clampDecimals(value.replace(/\s+/g, ''), decimals));
     return Number.isFinite(n) ? formatDecimal(n, locale, decimals) : null;
   }
   return null;
@@ -88,7 +82,15 @@ export type FormattedNumberFieldProps = TextFieldProps & {
 
 type Emitted = { value: number | string } | null;
 
-/** Forwards the ref so a tooltip can describe the field, as it does for a TextField. */
+/**
+ * A number typed or pasted, read with the marks of the interface language (`readTypedNumber`).
+ * While it is typed with the other mark (`12,5` on its way to `12,500` in English), the text stays
+ * as typed; leaving the field writes it as the field does. A text that is no number ("12k") is never
+ * cut to its digits: the value the field had comes back, and a message names what was refused until
+ * the next input.
+ *
+ * Forwards the ref so a tooltip can describe the field, as it does for a TextField.
+ */
 const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFieldProps>(function FormattedNumberField({
   value,
   onChange,
@@ -96,6 +98,9 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
   InputLabelProps,
   onFocus,
   onBlur,
+  onKeyDown,
+  error,
+  helperText,
   decimals = 2,
   emit = 'number',
   decimalSeparator,
@@ -105,7 +110,13 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
   const locale = useLocale();
   // An explicit mark wins. With none, the application language decides.
   const separator = decimalSeparator ?? decimalMark(locale);
+  const { t } = useTranslation('common');
   const [text, setText] = React.useState<string>('');
+  // The typed text that is no number, until the field is left (then `refused` names it).
+  const unreadableRef = React.useRef<string | null>(null);
+  const [refused, setRefused] = React.useState<string | null>(null);
+  // What the field held when the typing began: a text that is no number gives it back.
+  const heldRef = React.useRef(value);
   // The field is being edited, so it shows the input form. A change means it too: in a browser an
   // edit cannot arrive unfocused, and the input form is what the next keystroke reads.
   const [focused, setFocused] = React.useState(false);
@@ -149,17 +160,49 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, separator]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFocused(true);
-    const rawValue = e?.target?.value;
-    const raw = typeof rawValue === 'number' ? String(rawValue) : rawValue ?? '';
-    const cleaned = cleanTyped(raw, decimals);
-    setText(formatWithSpaces(cleaned, separator));
-    const asString = emittedString(cleaned);
+  const read = (raw: string) => {
+    const marks = marksOf(locale);
+    return readTypedNumber(raw, separator === marks.decimal ? marks : { decimal: separator, group: null }, decimals);
+  };
+
+  const emitValue = (e: React.ChangeEvent<HTMLInputElement>, asString: string) => {
     const next: number | string = emit === 'string' ? asString : asString === '' ? '' : Number(asString);
     emittedRef.current = { value: next };
     const synthetic = { ...e, target: { ...e.target, value: next as any } } as React.ChangeEvent<HTMLInputElement>;
     (onChange as any)?.(synthetic);
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!focused) {
+      heldRef.current = value;
+      setFocused(true);
+    }
+    setRefused(null);
+    const raw = String(e?.target?.value ?? '');
+    const typed = read(raw);
+    unreadableRef.current = typed.kind === 'unreadable' ? raw : null;
+    if (typed.kind === 'unreadable') {
+      setText(raw);
+      emitValue(e, heldRef.current == null ? '' : String(heldRef.current));
+      return;
+    }
+    const cleaned = typed.kind === 'empty' ? (raw.trim().startsWith('-') ? '-' : '') : clampDecimals(typed.value, decimals);
+    // A mark that may still turn out to group thousands stays as typed until the field is left.
+    setText(typed.kind === 'number' && typed.foreign ? raw : formatWithSpaces(cleaned, separator));
+    emitValue(e, emittedString(cleaned));
+  };
+
+  /** The field is left, or Enter gives its value: the text takes the field's form. */
+  const settle = () => {
+    if (unreadableRef.current != null) {
+      setRefused(unreadableRef.current.trim());
+      unreadableRef.current = null;
+      const held = heldRef.current;
+      setText(typeof held === 'number' || typeof held === 'string' ? formatWithSpaces(held, separator) : '');
+    } else if (emittedRef.current) {
+      const typed = read(text);
+      if (typed.kind === 'number' && typed.foreign) setText(formatWithSpaces(clampDecimals(typed.value, decimals), separator));
+    }
   };
 
   // At rest, `restAsLocale` shows the value as the language writes amounts; focused, or off, the
@@ -174,15 +217,23 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
       InputLabelProps={{ shrink: true, ...(InputLabelProps as any) }}
       value={restText ?? text}
       onChange={handleChange}
+      error={error || refused != null}
+      helperText={refused != null ? t('messages.notANumber', { text: refused }) : helperText}
       onFocus={(e) => {
+        heldRef.current = value;
         const field = e.target as HTMLInputElement;
         if (restAsLocale && field.value && field.selectionStart === 0 && field.selectionEnd === field.value.length) selectedOnFocus.current = field;
         setFocused(true);
         onFocus?.(e);
       }}
       onBlur={(e) => {
+        settle();
         setFocused(false);
         onBlur?.(e);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') settle();
+        onKeyDown?.(e);
       }}
       inputProps={{ inputMode: 'decimal', ...inputProps }}
     />

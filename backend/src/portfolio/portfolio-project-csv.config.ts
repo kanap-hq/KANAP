@@ -15,6 +15,7 @@ import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/in
 import { settleWithSlotBodies } from './portfolio-csv-document-slots';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { PROJECT_SCHEDULING_MODES } from './portfolio-project.entity';
+import { PLANNED_DATES, refuseWrongDateOrder } from '../common/date-order';
 import { NOT_BEFORE_AFTER_DEADLINE, notBeforeAfterDeadline, notBeforeAfterDeadlineMessage } from './project-schedule-rules';
 
 // Status label to code mapping
@@ -687,6 +688,7 @@ export const portfolioProjectCsvConfig: CsvEntityConfig = {
   afterValidate: async (rows, context) => {
     refuseProjectOrigin(rows, context.params.operation);
     refuseNotBeforeAfterDeadline(rows, context.params.operation);
+    refuseWrongDateOrder(PLANNED_DATES, rows, context.params.operation);
     clearProjectScoring(rows, context.params.operation);
     await keepStoredSlotBodies(rows, context, 'projects', { purpose: 'purpose' });
   },

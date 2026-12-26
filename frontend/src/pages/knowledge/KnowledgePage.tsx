@@ -61,6 +61,8 @@ import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx } from '.
 import {
   knowledgeFolderKeyLabel,
   knowledgeFolderName,
+  knowledgeDocumentTypeLabels,
+  knowledgeDocumentTypeName,
   knowledgeLibraryKeyLabels,
   knowledgeLibraryName,
 } from '../../utils/knowledgeNames';
@@ -547,10 +549,10 @@ export default function KnowledgePage() {
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
         filterParams: {
-        getValues: getDocFilterValues('document_type_name', { emptyLabel: t('shared.none') }),
+        getValues: getDocFilterValues('document_type_name', { labelMap: knowledgeDocumentTypeLabels(t), emptyLabel: t('shared.none') }),
       },
       cellRenderer: ClickableCell,
-      valueFormatter: (p: any) => p.value || t('shared.document'),
+      valueFormatter: (p: any) => knowledgeDocumentTypeName(t, p.value) || t('shared.document'),
     });
     nextColumns.push({
       field: 'current_version_number',
@@ -866,7 +868,7 @@ export default function KnowledgePage() {
     const groups: Array<{ typeName: string; items: TemplateListItem[] }> = [];
     const byType = new Map<string, TemplateListItem[]>();
     for (const item of templatesData?.items || []) {
-      const typeName = String(item.document_type_name || 'Document').trim() || 'Document';
+      const typeName = knowledgeDocumentTypeName(t, item.document_type_name) || 'Document';
       if (!byType.has(typeName)) byType.set(typeName, []);
       byType.get(typeName)!.push(item);
     }

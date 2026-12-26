@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import { Button, Stack, Box, RadioGroup, FormControlLabel, Radio, Tooltip, Typography } from '@mui/material';
+import { Button, Link, Stack, Box, RadioGroup, FormControlLabel, Radio, Tooltip, Typography } from '@mui/material';
 import type { EnhancedColDef, ListRequest } from '../components/ServerDataGrid';
 import ServerDataGrid from '../components/ServerDataGrid';
 import { LinkCellRenderer } from '../components/grid/renderers';
+import { wholeCellLinkSx } from '../components/grid/renderers/LinkCellRenderer';
 import PageHeader from '../components/PageHeader';
 import { useAuth } from '../auth/AuthContext';
 import type { ICellRendererParams } from 'ag-grid-community';
@@ -284,7 +285,7 @@ export default function TasksPage() {
   // Task scope filter toolbar
   const taskScopeToolbar = (
     <Stack direction="row" spacing={0.5} alignItems="center">
-      <Typography variant="body2">{t('common:labels.show')}:</Typography>
+      <Typography variant="body2">{t('common:labels.showColon')}</Typography>
       <RadioGroup
         row
         value={taskScope}
@@ -378,6 +379,37 @@ export default function TasksPage() {
     };
   }, []);
 
+  const getTaskHref = useCallback((data: TaskRow | undefined) => {
+    const ref = data?.item_number ? `T-${data.item_number}` : data?.id;
+    return ref ? `/portfolio/tasks/${ref}?${buildWorkspaceSearch().toString()}` : null;
+  }, [buildWorkspaceSearch]);
+
+  // The cells drawn with a dot or a grey text open the task too, as every cell of the row.
+  const asTaskLink = useCallback((renderContent: (params: any) => React.ReactNode) => (params: ICellRendererParams<TaskRow, any>) => {
+    const content = renderContent(params);
+    const href = getTaskHref(params.data);
+    if (!content || !href) return content;
+    return (
+      <Link
+        href={href}
+        underline="none"
+        onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          navigate(href);
+        }}
+        sx={{ color: 'inherit', '&:visited, &:hover': { color: 'inherit' }, ...wholeCellLinkSx }}
+      >
+        {content}
+      </Link>
+    );
+  }, [getTaskHref, navigate]);
+  const statusCellRenderer = useMemo(() => asTaskLink(renderStatusCell), [asTaskLink, renderStatusCell]);
+  const priorityCellRenderer = useMemo(() => asTaskLink(renderPriorityCell), [asTaskLink, renderPriorityCell]);
+  const contextCellRenderer = useMemo(() => asTaskLink(renderTypeCell), [asTaskLink, renderTypeCell]);
+  const taskTypeCellRenderer = useMemo(() => asTaskLink((params) => <TaskTypeCellRenderer {...params} />), [asTaskLink]);
+  const scoreCellRenderer = useMemo(() => asTaskLink((params) => <ScoreCellRenderer {...params} />), [asTaskLink]);
+
   // Keep renderer stable so AG Grid does not treat column defs as changed on URL sort updates.
   const clickableCellRenderer = useCallback((params: ICellRendererParams<TaskRow, any>) => (
     <LinkCellRenderer
@@ -387,15 +419,10 @@ export default function TasksPage() {
         ? t('ops:contracts.outsideYourAccess')
         : params.value}
       linkType="internal"
-      getHref={(data) => {
-        const sp = buildWorkspaceSearch();
-        const ref = data?.item_number ? `T-${data.item_number}` : data?.id;
-        if (!ref) return null;
-        return `/portfolio/tasks/${ref}?${sp.toString()}`;
-      }}
+      getHref={getTaskHref}
       onNavigate={(href) => navigate(href)}
     />
-  ), [buildWorkspaceSearch, navigate, t]);
+  ), [getTaskHref, navigate, t]);
 
   const columns: EnhancedColDef<TaskRow>[] = useMemo(() => [
     {
@@ -429,7 +456,7 @@ export default function TasksPage() {
         searchable: false,
       },
       valueFormatter: (p: any) => typeLabel(p.value, p.data?.task_type_code) ?? '',
-      cellRenderer: TaskTypeCellRenderer,
+      cellRenderer: taskTypeCellRenderer,
     },
     {
       field: 'related_object_type',
@@ -448,7 +475,7 @@ export default function TasksPage() {
         searchable: false,
         emptyLabel: t('tasks.values.standalone'),
       },
-      cellRenderer: renderTypeCell,
+      cellRenderer: contextCellRenderer,
     },
     {
       field: 'related_object_name',
@@ -489,7 +516,7 @@ export default function TasksPage() {
         labelFormatter: (value: string | null) => (value == null ? t('shared.blankValue') : (statusLabelMap[value] ?? value)),
         searchable: false,
       },
-      cellRenderer: renderStatusCell,
+      cellRenderer: statusCellRenderer,
     },
     {
       field: 'priority_level',
@@ -505,7 +532,7 @@ export default function TasksPage() {
         labelFormatter: (value: string | null) => (value == null ? t('shared.blankValue') : (priorityLabelMap[value] ?? value)),
         searchable: false,
       },
-      cellRenderer: renderPriorityCell,
+      cellRenderer: priorityCellRenderer,
       hide: true,
     },
     {
@@ -514,7 +541,15 @@ export default function TasksPage() {
       width: 90,
       sort: 'desc',
       filter: 'agNumberColumnFilter',
-      cellRenderer: ScoreCellRenderer,
+      cellRenderer: scoreCellRenderer,
+    },
+    {
+      field: 'due_date',
+      headerName: t('tasks.columns.dueDate'),
+      width: 120,
+      filter: 'agDateColumnFilter',
+      valueFormatter: (params) => formatShortDate(params.value, locale),
+      cellRenderer: clickableCellRenderer,
     },
     {
       field: 'assignee_name',
@@ -569,15 +604,6 @@ export default function TasksPage() {
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: getTaskFilterValues('creator_name') },
-      cellRenderer: clickableCellRenderer,
-      hide: true,
-    },
-    {
-      field: 'due_date',
-      headerName: t('tasks.columns.dueDate'),
-      width: 120,
-      filter: 'agDateColumnFilter',
-      valueFormatter: (params) => formatShortDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
       hide: true,
     },
@@ -655,7 +681,7 @@ export default function TasksPage() {
       cellRenderer: clickableCellRenderer,
       hide: true,
     },
-  ], [clickableCellRenderer, contextLabelMap, getTaskFilterValues, locale, priorityLabelMap, renderPriorityCell, renderStatusCell, renderTypeCell, statusLabelMap, t, taskTypeLabelMap, typeLabel]);
+  ], [clickableCellRenderer, contextCellRenderer, contextLabelMap, getTaskFilterValues, locale, priorityCellRenderer, priorityLabelMap, scoreCellRenderer, statusCellRenderer, statusLabelMap, taskTypeCellRenderer, t, taskTypeLabelMap, typeLabel]);
 
   const openNewTask = () => {
     const sp = buildWorkspaceSearch();

@@ -1829,7 +1829,8 @@
       "deployment": "Bereitstellung {{deployment}}",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} hinzugefügt",
-      "interfaceJobDeleted": "Job {{name}} gelöscht"
+      "interfaceJobDeleted": "Job {{name}} gelöscht",
+      "hours": "{{hours}} Std."
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."

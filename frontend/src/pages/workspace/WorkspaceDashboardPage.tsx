@@ -1,3 +1,4 @@
+import { knowledgeDocumentTypeName } from '../../utils/knowledgeNames';
 import { useState, useMemo, Suspense, lazy } from 'react';
 import {
   Box,
@@ -166,7 +167,7 @@ export default function WorkspaceDashboardPage() {
     const groups: Array<{ typeName: string; items: TemplateListItem[] }> = [];
     const byType = new Map<string, TemplateListItem[]>();
     for (const item of templatesData?.items || []) {
-      const typeName = String(item.document_type_name || 'Document').trim() || 'Document';
+      const typeName = knowledgeDocumentTypeName(t, item.document_type_name) || 'Document';
       if (!byType.has(typeName)) byType.set(typeName, []);
       byType.get(typeName)!.push(item);
     }

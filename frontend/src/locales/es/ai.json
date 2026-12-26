@@ -488,6 +488,8 @@
     "remaining_other": "{{count}} mensajes restantes este mes"
   },
   "workspace": {
+    "showConversations": "Mostrar las conversaciones",
+    "hideConversations": "Ocultar las conversaciones",
     "empty": {
       "subtitle": "Pregunta cualquier cosa sobre tus tareas, proyectos, activos o documentos.",
       "suggestionsTitle": "Para comenzar",

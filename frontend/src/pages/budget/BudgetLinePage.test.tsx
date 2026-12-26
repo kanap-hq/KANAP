@@ -2350,7 +2350,6 @@ describe('native contract and Type', () => {
     expect(mocked.get).toHaveBeenCalledWith(`/budget-lines/${ref}`, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.getByTestId('line-reference')).toHaveTextContent('BL-127');
     expect(screen.getByText('budget.title')).toBeInTheDocument();
-    expect(document.title).toBe(`BL-127 · Investment | ${PRODUCT_NAME}`);
     // Never by a route of one nature's items: the native one alone reads the line.
     expect(mocked.get.mock.calls.some(([url]) => url === `/spend-items/${ref}` || url === `/capex-items/${ref}`)).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { workspaceOfPath, type WorkspaceKey } from '../navigation/workspaces';
-import type { OnboardingAngle } from './onboardingApi';
+import type { PermissionLevel } from '../../auth/AuthContext';
+import type { OnboardingAngle, OnboardingState } from './onboardingApi';
 
 /**
  * `opensRecord`: the step opens one record of its list rather than the list (the largest budget
@@ -67,6 +68,59 @@ export function stepModules(key: string, angle: OnboardingAngle | null): Array<W
   return screen ? [workspaceOfPath(screen.to), ...(screen.alsoIn ?? [])] : [];
 }
 
+/**
+ * The right a step asks of the person: its screen opens with it, and what its sentence sends them to
+ * do is offered (the imports are their administrator's). A step without a line is open to everyone.
+ */
+const STEP_RIGHTS: Record<string, { resource: string; level: PermissionLevel }> = {
+  budget_overview: { resource: 'budget', level: 'reader' },
+  budget_line: { resource: 'budget', level: 'reader' },
+  budget_report: { resource: 'reporting', level: 'reader' },
+  budget_plaid: { resource: 'ai_chat', level: 'reader' },
+  budget_import: { resource: 'budget', level: 'admin' },
+  own_company: { resource: 'companies', level: 'reader' },
+  own_budget_lines: { resource: 'budget', level: 'member' },
+  own_contract: { resource: 'contracts', level: 'member' },
+  own_report: { resource: 'reporting', level: 'reader' },
+  map_applications: { resource: 'applications', level: 'reader' },
+  map_application: { resource: 'applications', level: 'reader' },
+  map_assets: { resource: 'infrastructure', level: 'reader' },
+  map_technologies: { resource: 'infrastructure', level: 'reader' },
+  map_import: { resource: 'applications', level: 'admin' },
+  own_sites: { resource: 'locations', level: 'member' },
+  own_applications: { resource: 'applications', level: 'member' },
+  own_technologies: { resource: 'infrastructure', level: 'member' },
+  own_assets: { resource: 'infrastructure', level: 'member' },
+  portfolio_request: { resource: 'portfolio_requests', level: 'reader' },
+  portfolio_project: { resource: 'portfolio_projects', level: 'reader' },
+  portfolio_tasks: { resource: 'tasks', level: 'reader' },
+  portfolio_time: { resource: 'portfolio_reports', level: 'reader' },
+  portfolio_import: { resource: 'portfolio_projects', level: 'admin' },
+  own_request: { resource: 'portfolio_requests', level: 'member' },
+  own_projects: { resource: 'portfolio_projects', level: 'reader' },
+  own_tasks: { resource: 'tasks', level: 'member' },
+  own_project_budget: { resource: 'portfolio_projects', level: 'member' },
+};
+
+/**
+ * The first steps as the person can follow them: a step they have no right for is left out, and the
+ * next step and the end of the path are read on the steps left.
+ */
+export function stepsWithinRights(
+  state: OnboardingState,
+  hasLevel: (resource: string, level: PermissionLevel) => boolean,
+): OnboardingState {
+  const steps = state.steps.filter((step) => {
+    // Colleagues are invited by who administers users; the portfolio path opens the person's own profile.
+    if (step.key === 'own_invite') return state.angle === 'portfolio' || hasLevel('users', 'admin');
+    const right = STEP_RIGHTS[step.key];
+    return !right || hasLevel(right.resource, right.level);
+  });
+  if (steps.length === state.steps.length) return state;
+  const next = steps.find((step) => !step.done_at)?.key ?? null;
+  return { ...state, steps, next_step: next, completed: steps.length > 0 && next === null };
+}
+
 /** The query parameter that carries a step to its screen. */
 export const STEP_PARAM = 'step';
 
@@ -107,4 +161,8 @@ export function stepHintKey(key: string, angle: OnboardingAngle | null): string 
 }
 
 /** What the hint of a record opened by its step names: carried in the navigation state. */
-export type StepLocationState = { onboardingRecord?: string };
+export type StepLocationState = {
+  onboardingRecord?: string;
+  /** The step opens a record and there is none to open: its hint does not speak of one. */
+  onboardingEmpty?: boolean;
+};

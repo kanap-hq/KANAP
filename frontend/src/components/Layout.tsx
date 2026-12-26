@@ -1,6 +1,7 @@
 import TextTooltip from './workspace/TextTooltip';
 import React from 'react';
-import { AppBar, Box, CircularProgress, Divider, Drawer, IconButton, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Toolbar, Typography, Tooltip, Tabs, Tab, Menu, MenuItem } from '@mui/material';
+import { AppBar, Box, useMediaQuery, CircularProgress, Divider, Drawer, IconButton, LinearProgress, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Toolbar, Typography, Tooltip, Tabs, Tab, Menu, MenuItem } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import type { TabsActions } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { keyframes } from '@emotion/react';
@@ -374,7 +375,12 @@ export default function Layout() {
     const ws = workspaceOfPath(shownPath);
     return ws === 'admin' && !visibleWorkspaces.includes('admin') ? 'home' : ws;
   }, [shownPath, isPlatformHost, visibleWorkspaces]);
-  const [navOpen, setNavOpen] = React.useState<boolean>(() => {
+  // Below md the side menu opens over the page, closed at first and at each navigation, so that the
+  // page has the whole width; what the person keeps on a wide screen (`navOpen`) stays theirs.
+  const overlayNav = useMediaQuery(useTheme().breakpoints.down('md'));
+  const [overlayNavOpen, setOverlayNavOpen] = React.useState(false);
+  React.useEffect(() => { setOverlayNavOpen(false); }, [location.pathname, overlayNav]);
+  const [wideNavOpen, setNavOpen] = React.useState<boolean>(() => {
     // Default to open unless explicitly stored as 'false'
     try {
       return window.localStorage.getItem('navOpen') !== 'false';
@@ -385,9 +391,14 @@ export default function Layout() {
 
   React.useEffect(() => {
     try {
-      window.localStorage.setItem('navOpen', String(navOpen));
+      window.localStorage.setItem('navOpen', String(wideNavOpen));
     } catch {}
-  }, [navOpen]);
+  }, [wideNavOpen]);
+  /** The entries show with their names: always over the page. */
+  const navOpen = overlayNav || wideNavOpen;
+  const navShown = overlayNav ? overlayNavOpen : wideNavOpen;
+  // The home page, Knowledge and Kad have no side menu.
+  const hasSideNav = workspace !== 'home' && workspace !== 'knowledge' && workspace !== 'ai';
 
   const themeModeLabel = mode === 'system' ? t('settings:appearance.system') : mode === 'dark' ? t('settings:appearance.dark') : t('settings:appearance.light');
   const themeModeIcon = mode === 'dark'
@@ -461,12 +472,14 @@ export default function Layout() {
     <Box className="kanap-app-shell" sx={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
       <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
         <Toolbar>
-          <TextTooltip asChild title={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}>
+          <TextTooltip asChild title={navShown ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}>
             <IconButton
               edge="start"
-              onClick={() => setNavOpen((v) => !v)}
-              sx={{ mr: 1.5, color: 'text.secondary' }}
-              aria-label={navOpen ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}
+              onClick={() => (overlayNav ? setOverlayNavOpen((v) => !v) : setNavOpen((v) => !v))}
+              // Without a side menu it keeps its place, so that the logo and the tabs do not move; a phone needs the room.
+              sx={{ mr: 1.5, color: 'text.secondary', ...(hasSideNav ? {} : { visibility: 'hidden', display: { xs: 'none', md: 'inline-flex' } }) }}
+              aria-expanded={navShown}
+              aria-label={navShown ? t('nav:topBar.collapseNav') : t('nav:topBar.expandNav')}
             >
               <MenuIcon />
             </IconButton>
@@ -630,9 +643,14 @@ export default function Layout() {
       <StepHint workspace={workspace} />
 
       <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
-      {workspace !== 'home' && workspace !== 'knowledge' && workspace !== 'ai' && <Drawer
-        variant="permanent"
-        sx={{
+      {hasSideNav && <Drawer
+        variant={overlayNav ? 'temporary' : 'permanent'}
+        open={overlayNav ? overlayNavOpen : undefined}
+        onClose={() => setOverlayNavOpen(false)}
+        sx={overlayNav ? {
+          // Under the app bar, whose button closes it.
+          [`& .MuiDrawer-paper`]: { width: drawerWidth, boxSizing: 'border-box', pt: { xs: 7, sm: 8 } },
+        } : {
           width: (theme) => (navOpen ? drawerWidth : `calc(${theme.spacing(7)} + 1px)`),
           flexShrink: 0,
           [`& .MuiDrawer-paper`]: (theme) => ({

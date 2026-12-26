@@ -158,7 +158,8 @@ export default function FirstStepsTile() {
 
   return (
     <DashboardTile
-      title={t('onboarding.firstSteps.title')}
+      // The title counts the five steps of a path; a person whose rights leave fewer sees no number.
+      title={t(steps.length === 5 ? 'onboarding.firstSteps.title' : 'onboarding.firstSteps.titleFewer')}
       icon="Assignment"
       action={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>

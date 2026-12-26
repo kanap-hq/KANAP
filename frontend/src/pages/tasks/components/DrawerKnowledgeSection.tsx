@@ -3,6 +3,7 @@
  * Shows linked docs as 1-line items with hover actions,
  * and provides `+ Link existing` / `+ New document ▾` teal links.
  */
+import { knowledgeDocumentTypeName } from '../../../utils/knowledgeNames';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import {
@@ -311,7 +312,7 @@ export default function DrawerKnowledgeSection({ taskId, canCreate }: DrawerKnow
                 {tmpl.title}
                 {tmpl.document_type_name && (
                   <Typography component="span" sx={{ ml: 1, fontSize: 11, color: 'text.secondary' }}>
-                    ({tmpl.document_type_name})
+                    ({knowledgeDocumentTypeName(t, tmpl.document_type_name)})
                   </Typography>
                 )}
               </MenuItem>

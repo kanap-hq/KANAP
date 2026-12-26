@@ -145,7 +145,8 @@
     "reviewStates": "Estados de revisión",
     "previousTask": "Tarea anterior",
     "nextTask": "Tarea siguiente",
-    "closeDialog": "Cerrar el cuadro de diálogo"
+    "closeDialog": "Cerrar el cuadro de diálogo",
+    "showColon": "Mostrar:"
   },
   "yearTabs": {
     "single": "Año: {{year}}",
@@ -284,6 +285,7 @@
     }
   },
   "messages": {
+    "notANumber": "«{{text}}» no se puede leer como un número.",
     "loadFailed": "No se pudieron cargar los datos",
     "saveFailed": "No se pudieron guardar las preferencias",
     "loadFailedRefresh": "No se pudieron cargar los datos. Por favor, actualice la página.",
@@ -1756,6 +1758,7 @@
     },
     "firstSteps": {
       "title": "Sus cinco primeros pasos",
+      "titleFewer": "Sus primeros pasos",
       "progress": "{{done}}/{{total}}",
       "hide": "Ocultar los primeros pasos",
       "markDone": "Marcar como hecho",
@@ -1825,7 +1828,8 @@
         },
         "map_application": {
           "title": "Una ficha de aplicación",
-          "hint": "Esta es la ficha de una aplicación. Explore el panel de propiedades y las distintas pestañas para descubrir todas las facetas de este objeto clave."
+          "hint": "Esta es la ficha de una aplicación. Explore el panel de propiedades y las distintas pestañas para descubrir todas las facetas de este objeto clave.",
+          "hintEmpty": "Todavía no hay ninguna aplicación que mostrarle. La ficha de una aplicación reúne sus propiedades, sus entornos y sus relaciones."
         },
         "map_technologies": {
           "title": "Tecnologías, fin de soporte y vulnerabilidades",
@@ -1853,7 +1857,8 @@
         },
         "portfolio_request": {
           "title": "Una solicitud y su puntuación",
-          "hint": "Esta es una solicitud, en su pestaña Evaluación: los criterios y la puntuación calculada. Una vez aprobada, se convierte en proyecto con un clic."
+          "hint": "Esta es una solicitud, en su pestaña Evaluación: los criterios y la puntuación calculada. Una vez aprobada, se convierte en proyecto con un clic.",
+          "hintEmpty": "Todavía no hay ninguna solicitud que mostrarle. Una solicitud reúne los criterios de su evaluación y una puntuación calculada; una vez aprobada, se convierte en proyecto con un clic."
         },
         "portfolio_import": {
           "title": "Sus datos",
@@ -1861,7 +1866,8 @@
         },
         "own_projects": {
           "title": "Su proyecto",
-          "hint": "El proyecto surgido de la solicitud está creado. Descubra sus detalles: responsables, equipo del proyecto, fases, carga…"
+          "hint": "El proyecto surgido de la solicitud está creado. Descubra sus detalles: responsables, equipo del proyecto, fases, carga…",
+          "hintEmpty": "Todavía no hay ningún proyecto que mostrarle. Un proyecto reúne su objetivo, su equipo, sus fases y sus relaciones: la solicitud de origen, sus aplicaciones y sus líneas presupuestarias."
         },
         "own_request": {
           "title": "Su primera solicitud",
@@ -1881,7 +1887,8 @@
         },
         "portfolio_project": {
           "title": "El proyecto nacido de la solicitud",
-          "hint": "Este es un proyecto nacido de una solicitud: objetivo, equipo, fases y, en Relaciones, la solicitud de origen, sus aplicaciones y sus líneas presupuestarias."
+          "hint": "Este es un proyecto nacido de una solicitud: objetivo, equipo, fases y, en Relaciones, la solicitud de origen, sus aplicaciones y sus líneas presupuestarias.",
+          "hintEmpty": "Todavía no hay ningún proyecto que mostrarle. Un proyecto reúne su objetivo, su equipo, sus fases y sus relaciones: la solicitud de origen, sus aplicaciones y sus líneas presupuestarias."
         },
         "portfolio_tasks": {
           "title": "Las tareas",

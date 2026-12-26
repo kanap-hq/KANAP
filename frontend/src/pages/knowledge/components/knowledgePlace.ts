@@ -21,11 +21,13 @@ export function samePlace(a: KnowledgePlace, b: KnowledgePlace): boolean {
   return a.library === b.library && a.folder === b.folder;
 }
 
-/** The place an address opens; the first library for an address that names none, or one the person cannot read. */
+/** The place an address opens; every library for an address that names none, the first one for a library the person cannot read. */
 export function readPlace(params: URLSearchParams, libraries: ReadonlyArray<{ slug: string }>): KnowledgePlace {
   const everywhere = params.get('allLibraries') === '1' || (!!params.get('q') && params.get(CHOSEN_IN_SEARCH) !== '1');
   if (everywhere || !libraries.length) return EVERY_LIBRARY;
   const asked = params.get('library');
+  // A folder alone is read in the first library, the one its tree opens.
+  if (!asked && !params.get('folder_id')) return EVERY_LIBRARY;
   if (asked && !libraries.some((library) => library.slug === asked)) return { library: libraries[0].slug, folder: null };
   return { library: asked || libraries[0].slug, folder: params.get('folder_id') || null };
 }

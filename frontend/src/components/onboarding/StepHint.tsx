@@ -116,11 +116,13 @@ export default function StepHint({ workspace }: {
 
   // A record opened by its step is named in the hint, when the step has a sentence for it.
   const record = step ? (location.state as StepLocationState | null)?.onboardingRecord : undefined;
+  const emptyKey = step ? `onboarding.firstSteps.steps.${step.key}.hintEmpty` : '';
+  const empty = !!(location.state as StepLocationState | null)?.onboardingEmpty && i18n.exists(`common:${emptyKey}`);
   const recordKey = step ? `onboarding.firstSteps.steps.${step.key}.hintRecord` : '';
   const hint = step && state
     ? (record && i18n.exists(`common:${recordKey}`)
       ? t(recordKey, { record })
-      : t(stepHintKey(step.key, state.angle)))
+      : t(empty ? emptyKey : stepHintKey(step.key, state.angle)))
     : '';
 
   // Pages sized to the window take the line's height off theirs (`stepLineHeight.ts`). Measured

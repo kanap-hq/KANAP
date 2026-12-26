@@ -1,3 +1,4 @@
+import { assertDateOrder, TASK_DATES } from '../../../common/date-order';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { validate as isUuid } from 'uuid';
@@ -313,6 +314,9 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     const normalized = await this.normalizeFields(context, task, rawFields);
     const changedFields = Object.keys(normalized.fields).filter((fieldName) => !sameValue(task[fieldName], normalized.fields[fieldName]));
     if (changedFields.length === 0) throw new BadRequestException('Task already has the requested values.');
+
+    // The write's rule, told at preview: a date sent alone is compared with the other one stored.
+    assertDateOrder(TASK_DATES, { ...task, ...normalized.fields }, task);
 
     const fields: Record<string, unknown> = {};
     const previousValues: Record<string, unknown> = {};

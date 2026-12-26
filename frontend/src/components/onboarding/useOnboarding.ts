@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
 import { useTenant } from '../../tenant/TenantContext';
 import { resetBudgetList } from '../../pages/budget/listContextStorage';
+import { stepsWithinRights } from './onboardingPaths';
 import { onboardingApi, type OnboardingState } from './onboardingApi';
 
 export const ONBOARDING_QUERY_KEY = ['onboarding'] as const;
@@ -41,7 +42,7 @@ export function useRunningTrial(): boolean {
 export function useOnboarding(options: { refetchOnMount?: 'always' } = {}) {
   const available = useOnboardingAvailable();
   const queryClient = useQueryClient();
-  const { refreshMe } = useAuth();
+  const { refreshMe, hasLevel } = useAuth();
 
   const query = useQuery({
     queryKey: ONBOARDING_QUERY_KEY,
@@ -71,7 +72,8 @@ export function useOnboarding(options: { refetchOnMount?: 'always' } = {}) {
     queryClient.setQueryData(ONBOARDING_QUERY_KEY, state);
   }, [queryClient]);
 
-  return { query, state: available ? data : undefined, apply };
+  const state = React.useMemo(() => (available && data ? stepsWithinRights(data, hasLevel) : undefined), [available, data, hasLevel]);
+  return { query, state, apply };
 }
 
 /** The onboarding actions; each answer is the new state, put in the cache at once. */

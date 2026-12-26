@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, IconButton, Link, Stack, Typography } from '@mui/material';
+import { Alert, Box, Drawer, IconButton, Link, Stack, Typography, useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -90,7 +91,10 @@ export default function AiWorkspacePage() {
   const { t } = useTranslation(['ai']);
   const dialogs = useKanapDialogs();
   const aiCapabilities = useAiCapabilities();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Below md the conversations open over the page, closed at first: the chat has the whole width.
+  const overlaySidebar = useMediaQuery(useTheme().breakpoints.down('md'));
+  const [sidebarOpen, setSidebarOpen] = useState(!overlaySidebar);
+  useEffect(() => { setSidebarOpen(!overlaySidebar); }, [overlaySidebar]);
   const chat = useChat();
   const inputRef = useRef<ChatInputHandle>(null);
   const builtinLimitReached = (chat.builtinUsage?.limit ?? 0) > 0
@@ -220,14 +224,16 @@ export default function AiWorkspacePage() {
   const handleSelect = useCallback(
     (id: string) => {
       chat.loadConversation(id);
+      if (overlaySidebar) setSidebarOpen(false);
     },
-    [chat.loadConversation],
+    [chat.loadConversation, overlaySidebar],
   );
 
   const handleNew = useCallback(() => {
     chat.newConversation();
+    if (overlaySidebar) setSidebarOpen(false);
     setTimeout(() => inputRef.current?.focus(), 0);
-  }, [chat.newConversation]);
+  }, [chat.newConversation, overlaySidebar]);
 
   const handleSend = useCallback(
     async (text: string) => {
@@ -371,12 +377,31 @@ export default function AiWorkspacePage() {
     />
   );
 
+  const conversationList = (
+    <ChatConversationList
+      activeId={chat.conversationId}
+      onSelect={handleSelect}
+      onNew={handleNew}
+      onDelete={handleDelete}
+      // Before the acceptance the server refuses the list: nothing to ask for yet.
+      enabled={!!aiCapabilities.data && !awaitsConsent}
+    />
+  );
+
   return (
     // Fills the app's page scroller exactly (Layout bounds it to the viewport), trial banner
     // included, so the chat never scrolls the page.
     <Box sx={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
-      {/* Sidebar */}
-      {sidebarOpen && (
+      {/* The conversations: beside the chat, or over it on a narrow screen */}
+      {overlaySidebar ? (
+        <Drawer
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          PaperProps={{ sx: { width: SIDEBAR_WIDTH, bgcolor: 'kanap.bg.page', pt: { xs: 7, sm: 8 } } }}
+        >
+          {conversationList}
+        </Drawer>
+      ) : sidebarOpen && (
         <Box
           sx={(theme) => ({
             width: SIDEBAR_WIDTH,
@@ -387,14 +412,7 @@ export default function AiWorkspacePage() {
             flexDirection: 'column',
           })}
         >
-          <ChatConversationList
-            activeId={chat.conversationId}
-            onSelect={handleSelect}
-            onNew={handleNew}
-            onDelete={handleDelete}
-            // Before the acceptance the server refuses the list: nothing to ask for yet.
-            enabled={!!aiCapabilities.data && !awaitsConsent}
-          />
+          {conversationList}
         </Box>
       )}
 
@@ -405,6 +423,8 @@ export default function AiWorkspacePage() {
           <IconButton
             size="small"
             onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label={t(sidebarOpen ? 'workspace.hideConversations' : 'workspace.showConversations')}
+            aria-expanded={sidebarOpen}
             sx={{ color: 'kanap.text.secondary' }}
           >
             <MenuIcon />
@@ -424,8 +444,8 @@ export default function AiWorkspacePage() {
               flexDirection: 'column',
               alignItems: 'center',
               overflow: awaitsConsent ? 'auto' : 'visible',
-              px: 3,
-              pb: 6,
+              px: { xs: 2, sm: 3 },
+              pb: { xs: 2, sm: 6 },
             }}
           >
             <Box
@@ -469,7 +489,7 @@ export default function AiWorkspacePage() {
                 scrollbarColor: 'auto transparent',
               }}
             >
-              <Box ref={contentRef} sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: 3 }}>
+              <Box ref={contentRef} sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: { xs: 2, sm: 3 } }}>
                 <ChatMessageList
                   messages={chat.messages}
                   previews={chat.previews}
@@ -488,7 +508,7 @@ export default function AiWorkspacePage() {
             </Box>
 
             {errorAlert && (
-              <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: 3, flexShrink: 0 }}>
+              <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: { xs: 2, sm: 3 }, flexShrink: 0 }}>
                 {errorAlert}
               </Box>
             )}
@@ -500,7 +520,7 @@ export default function AiWorkspacePage() {
                 pb: 2,
               }}
             >
-              <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: 3 }}>
+              <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, mx: 'auto', px: { xs: 2, sm: 3 } }}>
                 <Stack spacing={0.75}>
                   <Stack direction="row" justifyContent="flex-end" alignItems="center" sx={{ minHeight: 18 }}>
                     <BuiltinUsageIndicator usage={chat.builtinUsage} />

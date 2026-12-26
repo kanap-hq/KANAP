@@ -1,3 +1,6 @@
+import TextTooltip from '../../components/workspace/TextTooltip';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
 import React from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Link as MuiLink, Stack, Typography } from '@mui/material';
@@ -813,6 +816,13 @@ export default function ConnectionWorkspacePage() {
           onCreate={() => { void createAction(); }}
           onCancel={() => { void cancelAction(); }}
         />
+      )}
+      {!isCreate && !creation.beingCreated && (
+        <TextTooltip asChild title={t('common:buttons.close')}>
+          <IconButton onClick={() => { void handleClose(); }} aria-label={t('common:buttons.close')} size="small">
+            <CloseIcon />
+          </IconButton>
+        </TextTooltip>
       )}
     </>
   );

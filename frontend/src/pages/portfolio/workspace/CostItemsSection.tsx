@@ -155,7 +155,7 @@ function CostItemDialog({ base, item, data, natureLabel, onClose, onSaved }: {
     for (const year of years) {
       const text = amounts[year].trim();
       if (!text) continue;
-      const value = parseAmount(text);
+      const value = parseAmount(text, locale);
       if (value == null) {
         setError(t('errors:COST_AMOUNTS_INVALID'));
         return;

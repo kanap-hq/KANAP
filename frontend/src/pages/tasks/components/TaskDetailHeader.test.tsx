@@ -123,7 +123,7 @@ describe('TaskDetailHeader breadcrumbs', () => {
 
   it('renders the origin crumb only when there is no parent', () => {
     renderHeader([originCrumb]);
-    const origin = screen.getByRole('link', { name: '← Tasks' });
+    const origin = screen.getByRole('link', { name: 'Tasks' });
     expect(origin).toHaveAttribute('href', '/portfolio/tasks');
     expect(screen.queryByRole('link', { name: 'SAP Cheddar Migration' })).not.toBeInTheDocument();
   });
@@ -136,7 +136,7 @@ describe('TaskDetailHeader breadcrumbs', () => {
 
   it('calls onOriginClick on a plain left click and keeps modifier clicks native', () => {
     const { onOriginClick } = renderHeader([originCrumb]);
-    const origin = screen.getByRole('link', { name: '← Tasks' });
+    const origin = screen.getByRole('link', { name: 'Tasks' });
     fireEvent.click(origin);
     expect(onOriginClick).toHaveBeenCalledTimes(1);
 

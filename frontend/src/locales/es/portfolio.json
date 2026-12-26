@@ -820,7 +820,7 @@
         "actions": {
           "combineThree": "{{first}}, {{second}} y {{third}}",
           "combineTwo": "{{first}} y {{second}}",
-          "comment": "Comentario",
+          "comment": "Comentar",
           "logHours": "Registrar {{hours}}\u00a0h",
           "setStatus": "Pasar a «{{status}}»",
           "submit": "Enviar",
@@ -2124,7 +2124,8 @@
         "tasks": "Creadas hace",
         "requests": "Creadas hace",
         "projects": "Creados hace"
-      }
+      },
+      "scopeHint": "Tareas contadas aquí: las tareas independientes y las de los proyectos. Las tareas de una línea presupuestaria, un contrato o un incidente quedan fuera."
     },
     "timeLogged": {
       "title": "Tiempo registrado",

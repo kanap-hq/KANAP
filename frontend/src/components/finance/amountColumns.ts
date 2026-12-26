@@ -396,7 +396,7 @@ export function buildAmountColumnDefs<T>({
         return p.value == null ? '' : formatAmount(p.value, locale);
       },
       type: 'rightAligned',
-      width: 180,
+      width: 140,
       filter: 'agNumberColumnFilter',
       filterParams: AMOUNT_FILTER_PARAMS,
       // The grid's default floating filter writes text models; amounts need number models.
