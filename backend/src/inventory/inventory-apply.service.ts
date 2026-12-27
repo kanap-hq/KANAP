@@ -715,7 +715,7 @@ export class InventoryApplyService {
         // Two names may lead to one technology, the second once the first is there.
         const { technology, name } = (await this.names.resolver(mg, tenantId))(target);
         return technology ?? (await this.technologies.create({
-          name, editor: target.editor, ...(target.kind === 'cve_name' ? { cve_names: await this.names.spellings(mg, target) } : {}),
+          name, editor: target.editor, ...(target.kind === 'cve_name' ? { cve_names: await this.names.spellings(mg, target, await this.publishersOf(mg, tenantId, rows.filter((row) => targetKey(row.target) === key))) } : {}),
         } as Parameters<TechnologiesService['create']>[0], context as Parameters<TechnologiesService['create']>[1])).id;
       }));
     }
@@ -733,6 +733,15 @@ export class InventoryApplyService {
         [tenantId, Array.from(tied.keys()), Array.from(tied.values())],
       );
     }
+  }
+
+  /** Who publishes the software a technology is created for, as the inventories say it. */
+  private async publishersOf(mg: EntityManager, tenantId: string, rows: ReadonlyArray<{ software_id: string }>): Promise<string[]> {
+    const found: Array<{ publisher: string }> = await mg.query(
+      `SELECT DISTINCT publisher FROM inventory_software WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND publisher IS NOT NULL ORDER BY publisher`,
+      [tenantId, Array.from(new Set(rows.map((row) => row.software_id)))],
+    );
+    return found.map(({ publisher }) => publisher);
   }
 
   /** Gives each machine its record, creating those a person asked for. */
