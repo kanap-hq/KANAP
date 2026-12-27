@@ -899,9 +899,9 @@ export class VulnerabilitiesService {
     const { manager: mg, tenantId } = opts;
     const grid = gridModelOf(filters.filters);
     const flaws = ['severity', 'cve_id', 'summary', 'cvss_score', 'epss', 'exploited', 'published_at'];
-    const read = [...flaws, 'asset', 'application', 'state', 'technology'];
     if ([filters.technology, filters.editor, filters.source].some((value) => commaList(value).length > 0)) return null;
-    if (Object.keys(grid).some((key) => grid[key] != null && !read.includes(key))) return null;
+    // An unknown column is ignored, as it is for the rows (`gridClauses`).
+    if (['editor', 'version', 'source', 'match'].some((key) => grid[key] != null)) return null;
     // The column holds the technologies and the packages ticked: without a package, no line of theirs.
     const ticked = grid.technology && (Array.isArray(grid.technology.values) ? grid.technology.values.map((value: unknown) => String(value).trim()) : []);
     const named: string[] | null = ticked ? ticked.filter((value: string) => value && !UUID_RE.test(value) && !/^TEC-\d+$/i.test(value)) : null;
