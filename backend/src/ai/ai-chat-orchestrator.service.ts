@@ -93,6 +93,7 @@ import {
   type AiWriteLanguage,
 } from './ai-write-texts';
 import { AGENT_NAME, workspaceDisplayName } from '../config/product';
+import { withSentAt } from './ai-message-date.util';
 import { replayLatestBulkCard } from './mutation/ai-bulk-edit';
 import { aiChatMaxTokens, aiReasoningMaxTokens } from '../installation/ai-installation-settings';
 
@@ -2334,7 +2335,7 @@ export class AiChatOrchestratorService {
                 msgs.push({
                   role: 'user',
                   content: withTableSummaries(
-                    this.toProviderUserContent(msg.content),
+                    withSentAt(this.toProviderUserContent(msg.content), msg.created_at, timeZone),
                     tableSummariesAfterApproval.get(msg.id),
                   ),
                 });
@@ -2565,7 +2566,7 @@ export class AiChatOrchestratorService {
               : this.toProviderUserContent(msg.content);
             msgs.push({
               role: 'user',
-              content: withTableSummaries(content, tableSummariesByMessage.get(msg.id)),
+              content: withTableSummaries(withSentAt(content, msg.created_at, timeZone), tableSummariesByMessage.get(msg.id)),
               ...(images && images.length > 0 ? { images } : {}),
             });
             replayableToolCallIds = new Set<string>();
