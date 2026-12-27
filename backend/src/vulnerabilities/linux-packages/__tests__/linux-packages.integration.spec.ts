@@ -253,22 +253,34 @@ async function testReadingOrder(world: World) {
 async function testMirrorDate(world: World) {
   const s = await estate(world);
   const used = await estateOf(world, s);
-  const modified = 'Tue, 01 Dec 2026 08:00:00 GMT';
   const readOn = async () => (await feedReadStates(world.mg)).distributions[0].last_success_at!.toISOString();
+  const undated = async () => (await feedReadStates(world.mg)).distributions[0].undated;
+  let modified: string | null = 'Tue, 01 Dec 2026 08:00:00 GMT';
   const dated = (runtime: LinuxFeedRuntime): LinuxFeedRuntime => ({
     ...runtime, fetch: (async (url: string, init?: RequestInit) => {
       const answer = await runtime.fetch(String(url).replace('https://mirror.example/linux/', 'https://'), init);
-      return new Response(answer.status === 304 ? null : answer.body, { status: answer.status, headers: { etag: s.host.etag, ...(String(url).endsWith('osv-all.tar.xz') && answer.status === 200 ? { 'last-modified': modified } : {}) } });
+      return new Response(answer.status === 304 ? null : answer.body, { status: answer.status, headers: { etag: s.host.etag, ...(String(url).endsWith('osv-all.tar.xz') && answer.status === 200 && modified ? { 'last-modified': modified } : {}) } });
     }) as unknown as typeof fetch,
   });
   const now = Date.now();
   const started = new Date(now - 5000).toISOString();
   await s.feed.collect(used, dated(runtimeOf(s.host, now)));
   assert.ok(await readOn() > started, 'the publisher itself');
+  assert.equal(await undated(), false);
   const mirror = (at: number) => ({ ...dated(runtimeOf(s.host, at)), mirror: 'https://mirror.example/linux' });
   s.host.etag = '"2"';
   assert.deepEqual([(await s.feed.collect(used, mirror(now + DAY)))[0].status, await readOn()], ['updated', '2026-12-01T08:00:00.000Z']);
-  assert.deepEqual([(await s.feed.collect(used, mirror(now + 2 * DAY)))[0].status, await readOn()], ['not_modified', '2026-12-01T08:00:00.000Z']);
+  assert.deepEqual([(await s.feed.collect(used, mirror(now + 2 * DAY)))[0].status, await readOn(), await undated()], ['not_modified', '2026-12-01T08:00:00.000Z', false]);
+  // Without a date, or with one that cannot be read, the reading alone has one, and the page says so.
+  for (const [at, said] of [null, 'yesterday'].entries()) {
+    modified = said;
+    s.host.etag = `"${at + 3}"`;
+    for (const status of ['updated', 'not_modified']) {
+      assert.deepEqual([(await s.feed.collect(used, mirror(now + (2 * at + 3 + Number(status !== 'updated')) * DAY)))[0].status, await readOn() > started, await undated()], [status, true, true], `${said}: ${status}`);
+    }
+  }
+  const refused = (await s.feed.collect(used, { ...runtimeOf(s.host, now + 9 * DAY), mirror: 'https://ada:s3cret@mirror.example/linux' }))[0];
+  assert.equal(refused.error, 'LINUX_PACKAGES_FEED_URL must not hold a user name or a password: give an address that asks for none, or a folder', 'said once for all the files');
 }
 
 /** A list cut before its end, a kernel no package answers for, and a server taken out of service. */
@@ -567,6 +579,8 @@ async function testSuse(world: World) {
     suseRecord('SUSE-SU-1', [cve(1)], [`${M} SP7`], [{ 'openssl-3': '3.5.0-150700.5.56.1', libopenssl3: '3.5.0-150700.5.56.1' }]),
     suseRecord('SUSE-SU-2', [cve(5)], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.28.1' }]),
     suseRecord('SUSE-SU-3', [cve(2)], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ sudo: '1.9.15p5-150600.3.15.1' }]),
+    suseRecord('SUSE-SU-4', [cve(3)], ['SUSE:Multi Linux Manager Tools SLE-15'], [{ 'venv-salt-minion': '3006.0-150002.5.22.1' }]),
+    suseRecord('SUSE-SU-5', [cve(4)], ['SUSE:Linux Enterprise Server 12 SP5-LTSS'], [{ 'libMagickCore-6_Q16-1': '6.8.8.1-71.200.1' }]),
   ]));
   const SUSE = 'SUSE LLC <https://www.suse.com/>';
   const list = (publisher: string, ...more: Array<[string, string]>) => [['glibc', '2.38-150600.14.32.1'], ...more].map(([name, version]) => software(publisher, name, version, { package_format: 'rpm' }));
@@ -580,13 +594,11 @@ async function testSuse(world: World) {
     await world.mg.query(`DELETE FROM inventory_software WHERE tenant_id = $1`, [world.tenantId]);
     await read(world, [host('SRV-2', list(first, ['openssl-3', '1.0-1']), {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null })], false);
     await read(world, [sles('SRV-1')], false);
-    suseRecord('SUSE-SU-4', [cve(3)], ['SUSE:Multi Linux Manager Tools SLE-15'], [{ 'venv-salt-minion': '3006.0-150002.5.22.1' }]),
-    suseRecord('SUSE-SU-5', [cve(4)], ['SUSE:Linux Enterprise Server 12 SP5-LTSS'], [{ 'libMagickCore-6_Q16-1': '6.8.8.1-71.200.1' }]),
     await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
     await s.packages.judge(world.mg, world.tenantId);
     assert.deepEqual((await linesOf(0)).sort((a, b) => Number(a[0] === 'venv-salt-minion') - Number(b[0] === 'venv-salt-minion')), [['openssl-3', '3.5.0-150700.5.56.1', 1, [], null], ['kernel-default', '6.4.0-150700.53.28.1', 1, ['restart'], null], ['venv-salt-minion', '3006.0-150002.5.22.1', 1, [], null]], `${first} first`);
     const check = (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
-    assert.deepEqual([check.state, check.release, check.unrecognised_names, check.unfixed, check.kernel], ['examined', 'SUSE Linux Enterprise Server 15 SP7', ['chromium'], null, { known: true, name: 'kernel-default', version: '6.4.0-150700.53.16.1' }]);
+    assert.deepEqual([check.state, check.release, check.unrecognised_names, check.unfixed, check.kernel], ['examined', 'SUSE Linux Enterprise Server 15 SP7', ['chromium', 'libMagickCore-6_Q16-1'], null, { known: true, name: 'kernel-default', version: '6.4.0-150700.53.16.1' }]);
   }
   // 15 SP6 after its general support: for the subscribers of LTSS, and an update like the others on SLES for SAP.
   const said: unknown[] = [];
