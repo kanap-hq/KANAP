@@ -205,6 +205,7 @@ describe('InstallationFeedsPage', () => {
       distributions: [
         { source: 'ubuntu', last_success_at: '2026-12-26T06:00:00.000Z', last_failure_at: null, last_error: null },
         { source: 'redhat', last_success_at: null, last_failure_at: '2026-12-26T06:10:00.000Z', last_error: 'HTTP 503' },
+        { source: 'suse', last_success_at: '2026-12-26T06:00:00.000Z', last_failure_at: null, last_error: null, undated: true },
       ],
     };
     renderPage();
@@ -212,6 +213,7 @@ describe('InstallationFeedsPage', () => {
     for (const text of ['Ubuntu, by Canonical (CC BY-SA 4.0)', 'Red Hat, through OSV.dev (CC BY 4.0)', 'Not read yet']) expect(within(block).getByText(text)).toBeInTheDocument();
     expect(block).toHaveTextContent(/Last read on/);
     expect(block).toHaveTextContent(/Failed on .*: HTTP 503/);
+    expect(within(block).getAllByText('Date of the files unknown: the mirror does not give it')).toHaveLength(1);
     expect(block).not.toHaveTextContent('Debian,');
   });
 

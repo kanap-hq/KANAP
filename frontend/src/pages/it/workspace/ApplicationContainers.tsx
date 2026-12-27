@@ -82,7 +82,7 @@ export default function ApplicationContainers({ applicationId, containers, canEd
     if (ok) removal.mutate(container);
   };
   const others = (container: ApplicationContainer) => container.others
-    .map(({ kind, count }) => `${count.toLocaleString(locale)} ${kind === 'other' ? t(`${K}.otherKind`) : kind}`).join(', ');
+    .map(({ kind, count }) => `${count.toLocaleString(locale)} ${kind === 'other' ? t(`${K}.otherKind`) : kind === 'other_versions' ? t(`${K}.otherVersions`) : kind}`).join(', ');
 
   const columns: Array<RelationsColumn<ApplicationContainer>> = [
     {

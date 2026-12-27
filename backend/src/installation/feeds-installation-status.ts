@@ -30,7 +30,7 @@ export type FeedReadStates = {
   /** Absent while this version ships no key to check the feed: the source does not exist then. */
   kadratis?: KadratisReadState;
   /** The Linux distributions whose advisories were read: those of at least one server whose packages are known. */
-  distributions: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & Pick<DistributionReading, 'source'>>;
+  distributions: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & Pick<DistributionReading, 'source' | 'undated'>>;
   technology_catalog: FeedReadState;
 };
 
@@ -92,7 +92,7 @@ export async function feedReadStates(manager: Pick<EntityManager, 'query'>): Pro
         },
       }
       : {}),
-    distributions: (await distributionReadings(manager)).map((row) => ({ source: row.source, last_success_at: row.last_success_at, ...failure(row) })),
+    distributions: (await distributionReadings(manager)).map((row) => ({ source: row.source, last_success_at: row.last_success_at, undated: row.undated, ...failure(row) })),
     technology_catalog: {
       last_success_at: catalogSuccess,
       ...catalogFailed,

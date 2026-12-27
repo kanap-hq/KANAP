@@ -312,8 +312,8 @@ async function holdsNoConnection(world: GlpiWorld) {
   try {
     const pool = world.h.dataSource.driver as unknown as { master: { totalCount: number; idleCount: number } };
     const active = () => pool.master.totalCount - pool.master.idleCount;
-    // The reading of the test before says its end, then gives its connection back.
-    const settle = async () => { for (let i = 0; i < 100 && active() > worlds.length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 20); }); };
+    // The reading of the test before says its end, then gives its connection back; what it wrote is matched in the background, on another one.
+    const settle = async () => { await world.h.get('vulnerabilities/nvd-feed.service', 'NvdFeedService').whenIdle(); for (let i = 0; i < 100 && active() > worlds.length; i += 1) await new Promise((resolve) => { setTimeout(resolve, 20); }); };
     await settle();
     const alone = active();
     assert.equal(alone, worlds.length, 'one connection for each workspace of the test');

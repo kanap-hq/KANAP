@@ -200,12 +200,15 @@ async function testNotASystem(world: World) {
     ['no-address', [{ type: 'library', name: 'openssl', version: '3.3.4-r0' }]],
     ['busybox', [{ type: 'library', name: 'busybox', version: '1.36.1-r29', purl: 'pkg:apk/alpine/busybox@1.36.1-r29?distro=alpine-3.20.3' }]],
   ];
+  // More versions of a package than an image has: the one left out may be the one with the flaw, and nothing is said of the file.
+  const versions = ['3.3.4-r0', ...Array.from({ length: 20 }, (_, n) => `3.3.${n + 6}-r0`)].reverse();
+  files.push(['versions', [...versions.map((version) => ({ type: 'library', name: 'openssl', version, purl: `pkg:apk/alpine/openssl@${version}?distro=alpine-3.20.3` })), { type: 'library', name: 'musl', version: '1.2.5-r1', purl: 'pkg:apk/alpine/musl@1.2.5-r1?distro=alpine-3.20.3' }]]);
   for (const [name, components] of files) await s.controller.put(shop, upload({ bomFormat: 'CycloneDX', components: [system, ...components] }, `${name}.cdx.json`), world.ctx);
   await s.controller.put(shop, upload(syftFile(WEB)), world.ctx);
   await s.publish();
-  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state]), [['busybox', 'partial'], ['nginx', 'examined'], ['no-address', 'partial'], ['npm-alone', 'partial']]);
+  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state]), [['busybox', 'partial'], ['nginx', 'examined'], ['no-address', 'partial'], ['npm-alone', 'partial'], ['versions', 'partial']]);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, ALL, null) as any;
-  assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [3, ['examined', 'partial', 'partial', 'partial']], 'the assistant says the same');
+  assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [4, ['examined', 'partial', 'partial', 'partial', 'partial']], 'the assistant says the same');
 }
 
 /** Files at the limit, and one that cannot be judged: neither stops the other containers nor the servers. */

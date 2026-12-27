@@ -1020,7 +1020,8 @@
           },
           "waiting": "Pakete werden untersucht.",
           "others": "Nicht untersucht: {{list}}",
-          "otherKind": "andere Komponenten"
+          "otherKind": "andere Komponenten",
+          "otherVersions": "andere Versionen eines Pakets"
         },
         "source": {
           "ubuntu": "Quelle: Sicherheitshinweise von Ubuntu, Canonical (CC BY-SA 4.0)",
@@ -1035,6 +1036,7 @@
           "extended_support": "Die Korrektur ist für die Versionen mit erweitertem Support von Red Hat veröffentlicht.",
           "epoch": "Die Nummerierung dieses Pakets hat sich geändert, und das Inventar sagt nicht, welcher seine Version folgt.",
           "several_fixes": "Die Distribution hat mehrere Korrekturen veröffentlicht, und die installierte Version liegt dazwischen.",
+          "other_build": "Die Korrektur ist für einen anderen Build dieses Pakets veröffentlicht, den der Server möglicherweise nicht erhält.",
           "later_versions": "Die Distribution nennt diese Schwachstelle nur für neuere Versionen: Ob die installierte sie hat, wird nicht gesagt.",
           "version_unknown": "Die Distribution hat die installierte Version nie aufgeführt.",
           "source_version": "Die installierte Version sagt nicht, aus welcher Quellversion sie gebaut wurde.",

@@ -65,8 +65,8 @@ export function defaultLinuxFeedRuntime(): LinuxFeedRuntime {
 /** What the servers of all the workspaces run, without saying whose: the releases, and the kernels of Ubuntu by image (`6.8.0-generic`). */
 export type LinuxEstate = { releases: Set<string>; kernels: Set<string> };
 
-/** `dated`: on a mirror, the date of the copy. It is as old as what was read, whenever it was read. */
-type FileState = FileMark & { read_at?: string; dated?: string };
+/** `dated`: on a mirror, the date of the copy. It is as old as what was read, whenever it was read. Null: the mirror does not say it. */
+type FileState = FileMark & { read_at?: string; dated?: string | null };
 /** `vulnerability_feed_sources.cursor`: each file read, by its published address wherever it was read, and the kernels the advisories were read for. */
 export type LinuxCursor = { files?: Record<string, FileState>; kernels?: string[] };
 
@@ -75,15 +75,16 @@ export type LinuxFeedSummary = { source: AdvisorySource; status: 'updated' | 'no
 /** The distributions, as a person names them. */
 export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux', suse: 'SUSE', alpine: 'Alpine Linux' };
 
-export type DistributionReading = { source: AdvisorySource; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; failing: boolean };
+/** `undated`: read on a mirror that does not say how old its copy is. */
+export type DistributionReading = { source: AdvisorySource; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; failing: boolean; undated: boolean };
 
 /** When each distribution was last read. One no server runs was never read, and is not there. */
 export async function distributionReadings(mg: Pick<EntityManager, 'query'>): Promise<DistributionReading[]> {
   const names = Object.keys(DISTRIBUTION_NAMES);
-  const rows: Array<Omit<DistributionReading, 'failing'>> = await mg.query(
-    `SELECT source, last_success_at, last_attempt_at, last_error FROM vulnerability_feed_sources WHERE source = ANY($1::text[]) ORDER BY array_position($1::text[], source)`, [names],
+  const rows: Array<Omit<DistributionReading, 'failing' | 'undated'> & { cursor: LinuxCursor }> = await mg.query(
+    `SELECT source, last_success_at, last_attempt_at, last_error, cursor FROM vulnerability_feed_sources WHERE source = ANY($1::text[]) ORDER BY array_position($1::text[], source)`, [names],
   );
-  return rows.map((row) => ({ ...row, failing: !!row.last_error }));
+  return rows.map(({ cursor, ...row }) => ({ ...row, failing: !!row.last_error, undated: cursor?.files?.[ADVISORY_FILES[row.source]]?.dated === null }));
 }
 
 /**
@@ -201,7 +202,8 @@ export class LinuxAdvisoriesFeedService {
     } finally {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined);
     }
-    const error = failures.length > 0 ? failures.join('. ').slice(0, ERROR_LIMIT) : undefined;
+    // What is wrong with the address of a mirror is so for each file.
+    const error = failures.length > 0 ? [...new Set(failures)].join('. ').slice(0, ERROR_LIMIT) : undefined;
     if (error) this.logger.warn(`[linux-advisories] ${source}: ${error}`);
     await this.dataSource.query(
       `UPDATE vulnerability_feed_sources SET last_success_at = CASE WHEN $2::text IS NULL THEN LEAST(now(), (cursor->'files'->$3->>'dated')::timestamptz) ELSE last_success_at END, last_error = $2 WHERE source = $1`,
@@ -225,7 +227,7 @@ export class LinuxAdvisoriesFeedService {
     const file = 'path' in at ? at.path : path.join(p.directory, 'file');
     const found = 'path' in at ? await checkFile({ name, path: file }, state, runtime.limits)
       : await downloadFile(runtime.fetch, { name, url: at.url }, file, state, runtime.userAgent, runtime.limits);
-    const dated = runtime.mirror ? found.dated ?? (found.status === 'same' ? state?.dated : undefined) : undefined;
+    const dated = runtime.mirror ? found.dated ?? (found.status === 'same' ? state?.dated : null) ?? null : undefined;
     const read_at = new Date(runtime.now()).toISOString();
     if (found.status === 'same') {
       await this.remember(this.dataSource, source, address, { ...state, read_at, dated });
@@ -236,8 +238,10 @@ export class LinuxAdvisoriesFeedService {
       const missing: string[] = [];
       const stored = await this.dataSource.transaction(async (mg) => {
         const before: Array<{ release: string; n: number }> = await mg.query(
-          `SELECT release, sum(CASE WHEN $3 THEN GREATEST(cardinality(binaries), 1) ELSE 1 END)::int AS n FROM distribution_packages WHERE origin = $1 AND release = ANY($2::text[]) GROUP BY release`,
-          [origin, [...sizes.keys()], origin !== ADVISORIES || NAMES_PACKAGES.has(p.source)],
+          `SELECT release, sum(CASE WHEN $3 THEN GREATEST(cardinality(binaries), 1) ELSE 1 END)::int AS n FROM distribution_packages
+            WHERE origin = $1 AND release = ANY($2::text[]) AND NOT ($4 AND cardinality(versions) > 0) GROUP BY release`,
+          // The packages which products that are not read name are not the release's (`suse-collector.ts`).
+          [origin, [...sizes.keys()], origin !== ADVISORIES || NAMES_PACKAGES.has(p.source), origin === ADVISORIES && NAMES_PACKAGES.has(p.source)],
         );
         const held = new Map(before.map((row) => [row.release, row.n]));
         const lost = new Set([...sizes].filter(([release, size]) => size < (held.get(release) ?? 0) / 2).map(([release]) => release));

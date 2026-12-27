@@ -155,7 +155,7 @@ async function testReadStates() {
   const at = (hour: number) => new Date(Date.UTC(2026, 10, 30, hour));
   const empty = await feedReadStates(rowsManager({}));
   const none = { last_success_at: null, last_failure_at: null, last_error: null, running: false, task_enabled: true };
-  assert.deepEqual(empty, { vulnerabilities: none, cve_list: none, technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
+  assert.deepEqual(empty, { vulnerabilities: none, cve_list: none, distributions: [], technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
 
   const states = await feedReadStates(rowsManager({
     sources: [

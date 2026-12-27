@@ -4211,6 +4211,7 @@
       "lastSuccess": "Dernière lecture le {{date}} à {{time}}",
       "fileWritten": "Fichier écrit le {{date}} à {{time}}",
       "fileStale": "Fichier écrit le {{date}} à {{time}} : il a plus de 24 heures, les nouveaux correctifs n'arrivent plus",
+      "fileUndated": "Date des fichiers inconnue : le miroir ne la donne pas",
       "lastFailure": "Échec le {{date}} à {{time}} : {{cause}}",
       "taskDisabled": "Tâche planifiée désactivée : les lectures ne se font qu'à la demande."
     },
