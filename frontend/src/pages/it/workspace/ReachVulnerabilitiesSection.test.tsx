@@ -376,7 +376,7 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(screen.getByTestId('reach-vulnerabilities-count')).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12');
     const check = screen.getByTestId('reach-package-check');
     for (const text of ['Ubuntu 24.04 · 700 packages examined', '12 not recognised', '98 known vulnerabilities with no published fix, or not assessed yet, of which 41 in the kernel', 'the newest one installed is examined (6.8.0-31.31)']) expect(check).toHaveTextContent(text);
-    expect(within(check).getByRole('img', { name: /docker-ce, grafana and 10 more/ })).toBeInTheDocument();
+    expect(within(check).getByRole('img', { name: /do not cover these packages, or not in these versions: docker-ce, grafana and 10 more/ })).toBeInTheDocument();
     expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
   });
 

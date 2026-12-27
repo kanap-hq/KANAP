@@ -31,12 +31,16 @@ import type { PackageFamily } from './package-version-order';
  */
 export type PackageCheck = {
   state: 'examined' | 'partial' | 'not_examined' | 'not_read' | 'failed';
-  /** Not examined, although advisories exist: the ones Kadratis can read lack updates the distribution published. */
-  reason?: 'incomplete_advisories';
+  /**
+   * - `incomplete_advisories`: not examined, although advisories exist: the ones Kadratis can read lack updates the
+   *   distribution published;
+   * - `many_versions`: partial, as the file has more versions of a package than are kept.
+   */
+  reason?: 'incomplete_advisories' | 'many_versions';
   /** Null: the list of components of a container does not name its system. */
   release: string | null;
   packages: number;
-  /** Packages that are not the distribution's, and the first of their names. */
+  /** Packages the advisories do not cover, or not in these versions, and the first of their names. */
   unrecognised: number;
   unrecognised_names: string[];
   /** Flaws known without a fix, those of the kernel apart. Null when the distribution does not publish them. */
@@ -241,14 +245,14 @@ export class LinuxPackagesService {
     const readable = await publishedReadings(mg);
     const hosts = pass.servers ? await this.hosts(mg, tenantId) : [];
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
-    const said = (one: Host | Container, state: PackageCheck['state']) => checks.set(one.id, {
-      links: [], check: { state, ...(state === 'not_examined' && lacksAdvisories(one.label) ? { reason: 'incomplete_advisories' as const } : {}), release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
+    const said = (one: Host | Container, state: PackageCheck['state'], reason?: PackageCheck['reason']) => checks.set(one.id, {
+      links: [], check: { state, ...(reason ? { reason } : {}), release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
     });
     const byRelease = new Map<LinuxRelease, Carriers>();
     let waiting = false;
     /** The servers or the containers of a release that can be judged; what is said of the others is written. */
     const place = <T extends Host | Container>(one: T, kept: (carriers: Carriers) => T[]) => {
-      if (!one.release) said(one, 'not_examined');
+      if (!one.release) said(one, 'not_examined', lacksAdvisories(one.label) ? 'incomplete_advisories' : undefined);
       else if (!readable.releases.has(one.release.label)) {
         waiting = true;
         said(one, 'not_read');
@@ -262,7 +266,8 @@ export class LinuxPackagesService {
     for (const container of pass.failed) said(container, 'failed');
     for (const container of pass.containers) {
       // Another image than a system's, or a list that lacks most of it: what it does not name is not known.
-      if (container.release && (container.cut || !container.libraries.includes(SYSTEM_PACKAGE[container.release.family]))) said(container, 'partial');
+      if (container.release && container.cut) said(container, 'partial', 'many_versions');
+      else if (container.release && !container.libraries.includes(SYSTEM_PACKAGE[container.release.family])) said(container, 'partial');
       else place(container, (carriers) => carriers.containers);
     }
     const lines: WrittenLine[] = [];
