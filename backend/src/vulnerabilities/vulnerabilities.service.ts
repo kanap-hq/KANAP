@@ -1088,6 +1088,8 @@ export class VulnerabilitiesService {
    * `subjects`: under a filter on assets or applications, the links of those (`updateLinkKey`), one set
    * per filter, since a row may concern one number of its version and not the other.
    * `only`: the rows of one version.
+   * In the order of the CVE: between two fixes whose numbers do not compare (`14.1.7`, `14.1-12.35`), the
+   * first named is kept, and the same line must come back at each display.
    */
   async rowsToUpdate(
     filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, only?: RowKey,
