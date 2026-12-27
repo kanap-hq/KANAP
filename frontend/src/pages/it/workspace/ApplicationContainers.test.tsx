@@ -58,6 +58,7 @@ describe('ApplicationContainers', () => {
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'partial' } })] }, /the file lists only part of the packages of this image/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
       [{ containers: [container()] }, /Not examined: 1,412 npm/],
+      [{ containers: [container({ others: [{ kind: 'other_versions', count: 980 }], check: { ...CHECK, state: 'partial' } })] }, /Not examined: 980 other versions of a package/],
       [{ containers: [], servers_not_examined: [{ id: 's-1', name: 'SRV-1' }] }, /The packages of 1 server are not examined: SRV-1/],
     ];
     for (const [data, text] of cases) {

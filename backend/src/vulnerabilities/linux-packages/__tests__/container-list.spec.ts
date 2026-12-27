@@ -36,9 +36,11 @@ async function main() {
     assert.equal((await readContainerList(fileOf(bom([{ type: 'operating-system', name: id, version }, component('pkg:apk/a@1-r0')])))).system, label);
   }
 
-  // A thousand versions of a package are no image's: the first ones are kept, and the rest is counted apart.
+  // A thousand versions of a package are no image's: the first ones are kept, and the rest is counted apart, whatever the number of other kinds.
   const many = await readContainerList(fileOf(bom(Array.from({ length: 1000 }, (_, n) => component(`pkg:deb/debian/openssl@3.0.${n}-1?distro=debian-12`)))));
-  assert.deepEqual([many.packages.length, many.others], [20, { deb: 980 }]);
+  assert.deepEqual([many.packages.length, many.others], [20, { other_versions: 980 }]);
+  const kinds = Array.from({ length: 120 }, (_, n) => component(`pkg:kind-${n % 60}/a@${n}`));
+  assert.equal((await readContainerList(fileOf(bom([...Array.from({ length: 21 }, (_, n) => component(`pkg:deb/debian/openssl@3.0.${n}-1?distro=debian-12`)), ...kinds])))).others.other_versions, 1);
 
   // SUSE writes its service pack as a number, in its system as in its packages.
   const sles = (more: unknown[]) => readContainerList(fileOf(bom([...more, component('pkg:rpm/suse/glibc@2.38-150600.14.32.1?distro=sles-15.7', { publisher: 'SUSE LLC <https://www.suse.com/>' })])));
