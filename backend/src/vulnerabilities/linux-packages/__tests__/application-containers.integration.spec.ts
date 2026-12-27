@@ -206,7 +206,7 @@ async function testNotASystem(world: World) {
   for (const [name, components] of files) await s.controller.put(shop, upload({ bomFormat: 'CycloneDX', components: [system, ...components] }, `${name}.cdx.json`), world.ctx);
   await s.controller.put(shop, upload(syftFile(WEB)), world.ctx);
   await s.publish();
-  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state]), [['busybox', 'partial'], ['nginx', 'examined'], ['no-address', 'partial'], ['npm-alone', 'partial'], ['versions', 'partial']]);
+  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state, one.check!.reason]), [['busybox', 'partial', undefined], ['nginx', 'examined', undefined], ['no-address', 'partial', undefined], ['npm-alone', 'partial', undefined], ['versions', 'partial', 'many_versions']]);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, ALL, null) as any;
   assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [4, ['examined', 'partial', 'partial', 'partial', 'partial']], 'the assistant says the same');
 }

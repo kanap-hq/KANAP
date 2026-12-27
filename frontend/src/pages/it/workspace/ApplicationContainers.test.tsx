@@ -56,6 +56,7 @@ describe('ApplicationContainers', () => {
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: 'Rocky Linux 9' } })] }, /this version of Kadratis does not cover Rocky Linux 9/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: null } })] }, /does not name a Linux distribution/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'partial' } })] }, /the file lists only part of the packages of this image/],
+      [{ containers: [container({ others: [], check: { ...CHECK, state: 'partial', reason: 'many_versions' } })] }, /not examined: the file lists more than 20 versions of one package/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
       [{ containers: [container()] }, /Not examined: 1,412 npm/],
       [{ containers: [container({ others: [{ kind: 'other_versions', count: 980 }], check: { ...CHECK, state: 'partial' } })] }, /Not examined: 980 other versions of a package/],

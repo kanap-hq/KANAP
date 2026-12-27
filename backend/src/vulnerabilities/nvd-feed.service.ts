@@ -38,6 +38,8 @@ const REQUEST_TIMEOUT_MS = 120_000;
 /** How much of a product error `vulnerability_feed_sources.last_error` keeps. */
 const FEED_ERROR_LIMIT = 300;
 const NVD_SOURCE = 'nvd';
+/** The Linux kernel, as the NVD names it: most of its flaws have no severity from their publisher. */
+const KERNEL_PRODUCT = 'o:linux:linux_kernel';
 
 export type ParsedCve = {
   cve_id: string;
@@ -227,7 +229,8 @@ type DueMatch = { tenantId: string; technologyId: string; products: string[]; si
  * `vulnerability_cve_matches`) for the CPE products the tenants follow, then matches every tenant.
  *
  * - Products: the union of the `cpe_products` of the technologies not retired of every tenant in
- *   use, read tenant by tenant under its own context; the cache and the feed's progress (`vulnerability_feed_products`) name no tenant.
+ *   use, and the Linux kernel where a server has one that is examined, read tenant by tenant under its
+ *   own context; the cache and the feed's progress (`vulnerability_feed_products`) name no tenant.
  * - Per product: every CVE at the first pass (pages only, no date), then the CVE modified since
  *   the last success (an hour of overlap), in windows of at most 120 days (`lastModStartDate` /
  *   `lastModEndDate`), 2,000 per page (`startIndex`). Products tried longest ago go first. Each window that completes moves the product's
@@ -359,14 +362,19 @@ export class NvdFeedService implements OnModuleInit {
     return rows.map((r) => r.id);
   }
 
-  /** The union of the CPE products every tenant follows, without saying which tenant follows which. */
+  /**
+   * The union of the CPE products every tenant follows, without saying which tenant follows which. The kernel is one
+   * where a server has a kernel that is examined (`linux-packages/`): its distribution gives the flaws, and no severity.
+   */
   async followedProducts(): Promise<string[]> {
     const products = new Set<string>();
     for (const tenantId of await this.tenantIds()) {
       const rows: Array<{ product: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
         `SELECT DISTINCT lower(p) AS product FROM technologies t, unnest(t.cpe_products) AS p
-          WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired'`,
-        [tenantId],
+          WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired'
+         UNION
+         SELECT $2 WHERE EXISTS (SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.package_check->'kernel'->>'version' IS NOT NULL)`,
+        [tenantId, KERNEL_PRODUCT],
       ));
       for (const row of rows) products.add(row.product);
     }

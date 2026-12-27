@@ -30,7 +30,7 @@ import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
 import { publishedCounts } from './vulnerability-published';
-import { MATCH_SOURCES, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
+import { MATCH_SOURCES, NOT_RATED, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 import { cumulativeMonthSql } from './windows-cumulative-updates';
@@ -122,6 +122,8 @@ export const EFFECTIVE_SUMMARY = `(CASE WHEN NULLIF(btrim(c.summary), '') IS NOT
 export const EFFECTIVE_CVSS_VERSION = `(CASE WHEN c.cvss_score IS NOT NULL THEN c.cvss_version ELSE COALESCE(r.cvss_version, c.cvss_version) END)`;
 export const EFFECTIVE_CVSS_VECTOR = `(CASE WHEN c.cvss_score IS NOT NULL THEN c.cvss_vector ELSE COALESCE(r.cvss_vector, c.cvss_vector) END)`;
 export const SCORE_SOURCE_SQL = `(CASE WHEN COALESCE(c.cvss_score, r.cvss_score) IS NULL THEN NULL WHEN c.cvss_score IS NOT NULL AND c.nvd_status IS NOT NULL THEN 'nvd' ELSE 'cve_org' END)`;
+/** What the severity filters read: a flaw without one has `NOT_RATED`. */
+const FILTERED_SEVERITY = `COALESCE(${EFFECTIVE_SEVERITY}, '${NOT_RATED}')`;
 const SEVERITY_ORDER = `CASE ${EFFECTIVE_SEVERITY} WHEN 'critical' THEN 5 WHEN 'high' THEN 4 WHEN 'medium' THEN 3 WHEN 'low' THEN 2 WHEN 'none' THEN 1 ELSE 0 END`;
 
 /** The grid's sortable columns. */
@@ -871,8 +873,8 @@ export class VulnerabilitiesService {
     const severities = commaList(filters.severity);
     if (severities.length) {
       const valid = severities.map(severityOf);
-      if (valid.some((s) => !s)) throw new BadRequestException('severity must be critical, high, medium, low or none.');
-      where.push(`${EFFECTIVE_SEVERITY} = ANY(${push(valid)}::text[])`);
+      if (valid.some((s) => !s)) throw new BadRequestException('severity must be critical, high, medium, low, none or unknown.');
+      where.push(`${FILTERED_SEVERITY} = ANY(${push(valid)}::text[])`);
     }
     for (const [key, op] of [['from', '>='], ['to', '<']] as const) {
       const value = String(filters[key] ?? '').trim();
@@ -935,7 +937,7 @@ export class VulnerabilitiesService {
   }
 
   /**
-   * The list grid's filter model (lots T6b, T6c), on rows: set filters on `severity`, `state`,
+   * The list grid's filter model (lots T6b, T6c), on rows: set filters on `severity` (`unknown`: not rated), `state`,
    * `editor` (without case), `technology` (id or `TEC-n`; another one, such as a package, matches no row) and
    * `version` (labels, `null` for the rows without version), text filters on `cve_id` and
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
@@ -975,7 +977,7 @@ export class VulnerabilitiesService {
       if (!m || m.filterType !== 'set' || !Array.isArray(m.values)) return null;
       return m.values.filter((v: unknown): v is string => typeof v === 'string' && v.trim() !== '').map((v: string) => v.trim());
     };
-    for (const [column, expr] of [['severity', EFFECTIVE_SEVERITY], ['state', 'tv.state']] as const) {
+    for (const [column, expr] of [['severity', FILTERED_SEVERITY], ['state', 'tv.state']] as const) {
       const values = setValues(column);
       if (values) out.push(values.length ? `${expr} = ANY(${push(values)}::text[])` : 'false');
     }

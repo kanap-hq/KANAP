@@ -37,7 +37,7 @@ import ForbiddenPage from '../ForbiddenPage';
 import {
   EPSS_HOME,
   ExploitedBadge,
-  SEVERITIES,
+  SEVERITY_FILTER_VALUES,
   ScoreSourceMark,
   SeverityCell,
   formatCvssScore,
@@ -103,7 +103,7 @@ export function filterModelFromSearch(search: string): Record<string, unknown> {
   const version = params.get('version');
   if (version) model.version = set([version === 'none' ? null : version]);
   const severity = params.get('severity');
-  if (severity && (SEVERITIES as readonly string[]).includes(severity)) model.severity = set([severity]);
+  if (severity && (SEVERITY_FILTER_VALUES as readonly string[]).includes(severity)) model.severity = set([severity]);
   const match = params.get('match');
   if (match && (MATCH_VALUES as readonly string[]).includes(match)) model.match = set([match]);
   for (const kind of SUBJECT_KINDS) {
@@ -1272,7 +1272,7 @@ export default function VulnerabilitiesPage() {
     (answer: { total: number } & Record<string, unknown>) => t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), cves: Number(answer.cves ?? 0) }),
     [t],
   );
-  const severityValues = useCallback(async () => SEVERITIES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.severities.${s}`) })), [t]);
+  const severityValues = useCallback(async () => SEVERITY_FILTER_VALUES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.severities.${s}`) })), [t]);
   const exploitedValues = useCallback(async () => [
     { value: 'yes', label: t('pages.vulnerabilities.columns.exploitedYes') },
     { value: 'no', label: t('pages.vulnerabilities.columns.exploitedNo') },
