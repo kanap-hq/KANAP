@@ -141,7 +141,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Modèles IA](ai-models.md): Enregistrez les modèles IA utilisés par votre organisation, avec leurs tarifs, et désignez celui par défaut
 - [Paramètres Kad](ai-settings.md): Choisissez le modèle utilisé par Kad, ainsi que les fonctionnalités de chat, la rétention et les clés MCP
 - [Utilisation & coûts](ai-usage.md): L'utilisation de l'IA et les coûts réels du chat et des agents, par agent et par modèle
-- [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets et pour les agents
+- [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets, pour les agents et pour l'inventaire des logiciels
 - [Tâches planifiées](scheduled-tasks.md): Consultez et gérez les tâches d'arrière-plan récurrentes
 - [Tous les paramètres](all-settings.md): Toutes les pages de paramètres que vous pouvez ouvrir, sur un seul écran
 - [Où se règle quoi](settings-map.md): Chaque page de paramètres par niveau, avec ses paramètres et le droit qu'il faut pour les modifier

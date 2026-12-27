@@ -3,8 +3,10 @@ import { Box, Button } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { useAiCapabilities } from '../../../ai/useAiCapabilities';
 import { inventoryApi, type InventoryGlpi, type InventorySummary } from '../../../api/endpoints/inventory';
 import { WorkingLabel } from '../../../components/design';
+import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -22,11 +24,26 @@ export function useGlpiInventory() {
   });
 }
 
+/** Whether this person has the card of GLPI, where its reading is turned on: it goes with the AI settings. */
+function useGlpiCard(): boolean {
+  const { config } = useFeatures();
+  const capabilities = useAiCapabilities();
+  return config.features.aiSettings && capabilities.data?.surfaces.settings.available === true;
+}
+
+/** Why nothing is read: where to turn it on, or who can. */
+export function GlpiOff() {
+  const { t } = useTranslation('it');
+  return <>{t(`${K}glpi.${useGlpiCard() ? 'off' : 'offForAdmin'}`)}</>;
+}
+
 /** Reads GLPI, or leads to the setting that turns its reading on. */
 export function GlpiReadButton({ glpi, onRefused }: { glpi: InventoryGlpi; onRefused: (message: string | null) => void }) {
   const { t } = useTranslation(['it', 'errors']);
   const queryClient = useQueryClient();
   const [asking, setAsking] = React.useState(false);
+  const hasCard = useGlpiCard();
+  if (!glpi.enabled && !hasCard) return null;
   if (!glpi.enabled) return <Button variant="action" component={RouterLink} to="/admin/integrations">{t('pages.netbox.actions.openSettings')}</Button>;
   const read = async () => {
     setAsking(true);
@@ -58,8 +75,6 @@ export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: Inve
     read?.last_read_at
       ? t(`${K}source.line`, { source, date: formatShortDateTime(read.last_read_at, locale), count: read.servers, installations: read.installations })
       : t(`${K}source.neverRead`, { source }),
-    // Without a server, the empty list says it.
-    !glpi.enabled && read && t(`${K}glpi.off`),
     last.status === 'running' && t(`${K}glpi.running`),
     last.status === 'failure' && t(`${K}glpi.failed`, {
       date: formatShortDateTime(last.finished_at ?? last.started_at ?? '', locale),
@@ -71,6 +86,8 @@ export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: Inve
   return (
     <Box role="status" sx={{ mt: -1.5, mb: read ? 0 : 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
       {lines.filter(Boolean).map((line) => <div key={String(line)}>{line}</div>)}
+      {/* Without a server, the empty list says it. */}
+      {!glpi.enabled && read && <div><GlpiOff /></div>}
     </Box>
   );
 }

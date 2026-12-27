@@ -1090,6 +1090,7 @@
       },
       "sections": {
         "servers": "Servers ({{count, count}})",
+        "updates": "Servers to update ({{count, count}})",
         "software": "Software ({{count, count}})"
       },
       "waiting": {
@@ -1187,7 +1188,12 @@
         "new": "New technology",
         "application": "Existing application",
         "newServer": "New server",
-        "existingServer": "Existing server"
+        "existingServer": "Existing server",
+        "systemChange": "{{from}} becomes {{to}}",
+        "systemNew": "Operating system: {{to}}",
+        "completes": "To complete: {{fields}}",
+        "number": "Exact number to fill: {{numbers}}",
+        "systemNumber": "{{from}}, exact number to fill: {{numbers}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1239,6 +1245,7 @@
       },
       "versions": {
         "unknown": "Version not given",
+        "unreadable": "{{versions}}: not a version number, ignored",
         "more_one": "{{count, count}} other version",
         "more_other": "{{count, count}} other versions"
       },
@@ -1390,12 +1397,20 @@
         "serversAdded_one": "new server",
         "serversAdded_other": "new servers",
         "serversMissing_one": "server no longer read",
-        "serversMissing_other": "servers no longer read"
+        "serversMissing_other": "servers no longer read",
+        "noChange": "no change"
       },
       "file": {
         "title": "Load an inventory file",
         "complete": "The file lists every server",
-        "completeHint": "The servers it leaves out are then shown as missing"
+        "completeHint": "The servers it leaves out are then shown as missing",
+        "tooLarge": "This file is larger than {{max}} MB. Split it into several files, and leave \"The file lists every server\" unchecked.",
+        "checked_one": "Preflight OK: {{count, count}} row. You can now load.",
+        "checked_other": "Preflight OK: {{count, count}} rows. You can now load.",
+        "loaded_one": "{{count, count}} row loaded.",
+        "loaded_other": "{{count, count}} rows loaded.",
+        "known_one": "{{count, count}} installation already known.",
+        "known_other": "{{count, count}} installations already known."
       },
       "differences": {
         "kindLabel": "Difference",
@@ -1409,8 +1424,10 @@
         "empty": "No difference of this kind.",
         "kinds": {
           "version_differs": "Another version",
+          "numbers_differ": "Several exact numbers read",
           "operating_system_differs": "Another operating system",
           "software_missing": "No longer read",
+          "link_left": "No longer updated",
           "link_removed": "Link deleted by a person",
           "operating_system_removed": "Operating system deleted by a person",
           "server_missing": "Server no longer read",
@@ -1442,6 +1459,7 @@
         "platforms": "Operating systems",
         "publisher": "Publisher",
         "change": "{{before}} → {{after}}",
+        "number": "number {{number}} in the source",
         "states": {
           "to_decide": "To decide",
           "ready": "Ready",
@@ -1455,6 +1473,7 @@
         "readFailed": "The reading could not be started. Try again.",
         "running": "Reading GLPI…",
         "off": "The inventory of GLPI is not read. Turn it on in the integration settings.",
+        "offForAdmin": "The inventory of GLPI is not read. An administrator of the AI settings can turn it on, in the integration settings.",
         "first": "Read GLPI: Kadratis recognises the servers and the software, and asks the rest once.",
         "failed": "The last reading, on {{date}}, failed. {{cause}}",
         "applied_one": "{{count, count}} change written automatically, on what was already decided.",
@@ -1464,7 +1483,8 @@
           "hidden_software_one": "{{count, count}} installation is of a software the GLPI account cannot read.",
           "hidden_software_other": "{{count, count}} installations are of software the GLPI account cannot read.",
           "no_software": "GLPI no longer lists any software: nothing is taken for removed.",
-          "no_computer": "GLPI lists no computer for this account."
+          "no_computer": "GLPI lists no computer for this account.",
+          "apply_first": "The address of GLPI has changed: nothing is written automatically until you check the servers and apply once."
         }
       },
       "netbox": {
@@ -2147,7 +2167,6 @@
           "ambiguous": "Needs a decision ({{n}})",
           "missing": "Missing from Netbox ({{n}})",
           "warnings": "Warnings",
-          "decided": "Settled by you ({{n}})",
           "subLocations": "Sub-locations ({{n}})"
         },
         "subLocations": {
@@ -2359,6 +2378,7 @@
         "errors": "Could not be saved ({{n}})",
         "retriedNext": "Tried again on the next Apply.",
         "gone": "No longer in Netbox ({{n}})",
+        "leftNext": "Left aside from the next Apply ({{n}})",
         "goneNext": "Apply notes it. You then retire the asset, or set it aside.",
         "retried_one": "Including {{count}} object that could not be saved last time.",
         "retried_other": "Including {{count}} objects that could not be saved last time.",

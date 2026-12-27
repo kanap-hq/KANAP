@@ -55,6 +55,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
   const others = row.target ? 0 : Math.max(0, row.candidates.length - 1);
   const versions = row.versions.map(({ version }) => version).filter(Boolean).join(', ');
   const more = row.versions_total - row.versions.length;
+  const unreadable = row.versions.filter((item) => item.unreadable).map(({ version }) => version).join(', ');
   return {
     key,
     name: row.name,
@@ -65,6 +66,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
           {versions || t(`${K}versions.unknown`)}
           {more > 0 && ` · ${t(`${K}versions.more`, { count: more })}`}
         </div>
+        {unreadable && <div className="quiet">{t(`${K}versions.unreadable`, { versions: unreadable })}</div>}
         {publisherName(row.publisher) && <div className="quiet">{publisherName(row.publisher)}</div>}
       </>
     ),
@@ -72,6 +74,12 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
       <>
         {target ? <div>{targetName(t, target)}</div> : none(t)}
         {target && !isWithheld(target) && <div className="quiet">{targetKind(t, target)}</div>}
+        {!!row.fills?.total && (
+          <div>
+            {t(`${K}proposal.number`, { numbers: row.fills.items.map(({ number }) => number).join(', ') })}
+            {row.fills.total > row.fills.items.length && ` · ${t(`${K}versions.more`, { count: row.fills.total - row.fills.items.length })}`}
+          </div>
+        )}
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
         {!row.target && row.candidates_withheld > 0 && (
           <div className="quiet">{t(`${K}proposal.withheldCount`, { count: row.candidates_withheld })}</div>
@@ -88,6 +96,12 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
     vulnerabilities: row.state === 'set_aside' ? null : <Vulnerabilities row={row} t={t} locale={locale} />,
     actions: settled ? [] : actionsOf(row),
   };
+}
+
+/** What Apply writes of an operating system: its exact number alone, or the whole. */
+function systemText(t: TFunction, { from, to, number }: { from: string | null; to: string; number?: string }): string {
+  if (number) return t(`${K}proposal.systemNumber`, { from, numbers: number });
+  return t(`${K}proposal.${from ? 'systemChange' : 'systemNew'}`, { from, to });
 }
 
 /** The CVE published for the product. "Not counted" is never "none". */
@@ -132,6 +146,8 @@ export function serverRow(row: InventoryServer, key: string, words: RowWords, se
           </div>
         )}
         {others > 0 && <div className="quiet">{t(`${K}proposal.others`, { count: others })}</div>}
+        {row.updates?.operating_system && <div>{systemText(t, row.updates.operating_system)}</div>}
+        {!!row.updates?.fields?.length && <div>{t(`${K}proposal.completes`, { fields: row.updates.fields.map(({ field, to }) => `${t(`${K}fields.${field}`)} ${to}`).join(', ') })}</div>}
       </>
     ),
     reason: (

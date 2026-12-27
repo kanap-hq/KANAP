@@ -10,6 +10,8 @@ export type NetboxConnection = {
   insecureTls?: boolean;
   /** Operator-tuned per-request timeout, already clamped by the caller. */
   requestTimeoutMs?: number | null;
+  /** When the whole reading this connection serves is given up, in milliseconds since 1970. */
+  until?: number;
 };
 
 export type NetboxApiErrorCode =
@@ -21,7 +23,8 @@ export type NetboxApiErrorCode =
   | 'provider_unavailable'
   | 'invalid_response'
   | 'tls_untrusted'
-  | 'dns';
+  | 'dns'
+  | 'reading_too_long';
 
 /**
  * Structured transport error carrying a normalized code so callers never have

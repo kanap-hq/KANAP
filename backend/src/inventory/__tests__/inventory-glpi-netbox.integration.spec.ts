@@ -1,5 +1,7 @@
+// @database-spec
 import * as assert from 'node:assert/strict';
 import { normalizeNetboxVirtualMachine } from '../../netbox/netbox-mapper';
+import { NetboxApiError } from '../../netbox/netbox.types';
 import { readGlpi, runGlpiSpec, type GlpiWorld } from './glpi.fixtures';
 import { asset, createHere, decideServer, linksOf, rowsOf, serverNamed } from './inventory.fixtures';
 
@@ -8,7 +10,7 @@ import { asset, createHere, decideServer, linksOf, rowsOf, serverNamed } from '.
 
 const NETBOX = 'https://netbox.example.test';
 type Machine = { id: number; name: string; platform?: string; serial?: string; ip?: string };
-type Both = GlpiWorld & { machines: Machine[]; netbox: () => Promise<any> };
+type Both = GlpiWorld & { machines: Machine[]; /** The Netbox that is read now. */ address: string; places: Array<{ id: string; name: string }>; netbox: () => Promise<any> };
 
 /** Netbox connected too, its virtual machines given by `machines`. */
 async function withNetbox(world: GlpiWorld, machines: Machine[] = []): Promise<Both> {
@@ -20,12 +22,12 @@ async function withNetbox(world: GlpiWorld, machines: Machine[] = []): Promise<B
     [tenantId, NETBOX, JSON.stringify({ kind: 'encrypted', ciphertext: cipher.encrypt('t'), material_shape: 'api_token' }), JSON.stringify({ role_map: { 'kanap:virtual-machines': 'virtual_machine' }, site_map: { lorient: locationId }, os_map: { 'ubuntu-22': 'Ubuntu 22.04' } })],
   );
   const sync = h.get('netbox/netbox-sync.service', 'NetboxSyncService');
-  const list = { listDevices: async () => ({ objects: [], complete: true }), listLocations: async () => ({ locations: [], complete: true }), listVirtualMachines: async () => ({ complete: true, objects: (world as Both).machines.map((vm) => normalizeNetboxVirtualMachine({
+  const list = { listDevices: async () => ({ objects: [], complete: true }), listLocations: async () => ({ complete: true, locations: (world as Both).places.map((place) => ({ ...place, description: null, parentId: null, siteSlug: 'lorient', url: `${(world as Both).address}/dcim/locations/${place.id}/` })) }), listVirtualMachines: async () => ({ complete: true, objects: (world as Both).machines.map((vm) => normalizeNetboxVirtualMachine({
     id: vm.id, name: vm.name, status: { value: 'active' }, site: { slug: 'lorient', name: 'Lorient' }, serial: vm.serial, primary_ip4: vm.ip ? { address: `${vm.ip}/24` } : null, platform: vm.platform ? { slug: vm.platform, name: vm.platform } : null,
-  }, NETBOX)) }) };
+  }, (world as Both).address)) }) };
   Object.assign(sync.client, list);
   const both: Both = Object.assign(world as Both, {
-    machines,
+    machines, address: NETBOX, places: [],
     netbox: async () => {
       const result = await sync.runInBackground(tenantId, 'scheduled');
       assert.equal(result.status, 'success', JSON.stringify(result));
@@ -118,6 +120,26 @@ async function anUpgradeStaysGlpis(world: GlpiWorld) {
   assert.equal((await messageOf(world)).code, null);
 }
 
+/** Netbox's `Ubuntu 22.04` and the record's `Ubuntu 22.04 LTS` are one branch of the catalog, both versions being there. */
+async function oneSystemTwoLabels(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }]);
+  const { mg, tenantId } = world;
+  const [{ id: lts }] = await mg.query(`INSERT INTO technology_versions (tenant_id, technology_id, label) SELECT $1, id, '22.04 LTS' FROM technologies WHERE tenant_id = $1 AND name = 'Ubuntu' RETURNING id`, [tenantId]);
+  await both.netbox();
+  const app = await assetNamed(world, 'app-01');
+  await mg.query(`UPDATE asset_technologies SET technology_version_id = $3 WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [tenantId, app, lts]);
+  const id = inGlpi(world);
+  world.glpi.system(id, ['Ubuntu 22.04.5 LTS', '22.04.5 LTS (Jammy Jellyfish)']);
+  assert.equal((await both.netbox()).update, 0, 'Netbox has nothing to change');
+  await readGlpi(world);
+  await apply(world);
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 22.04 LTS', '22.04.5', 'agent:glpi'], 'GLPI brings its number, on the version the record has');
+  assert.equal((await both.netbox()).update, 0);
+  assert.equal((await messageOf(world)).code, null);
+  assert.ok(!(await differences(world)).some(([kind]) => /^operating_system/.test(String(kind))));
+  assert.ok(!Object.values(await pageOf(world, app)).flat().some((row: any) => row?.field === 'operating_system'));
+}
+
 async function glpiUnplugged(world: GlpiWorld) {
   const both = await withNetbox(world, [{ ...VM }]);
   const { h: { controller }, ctx } = world;
@@ -132,6 +154,12 @@ async function glpiUnplugged(world: GlpiWorld) {
   assert.deepEqual(await messageOf(world), { code: 'os_taken_from_glpi', params: { netbox_os: 'Ubuntu 22.04', glpi_os: 'Ubuntu 24.04' } });
   await both.netbox();
   assert.equal((await messageOf(world)).code, null, 'said once');
+  // What GLPI said before takes nothing back: they would write over each other for ever.
+  const kept = await written(world);
+  for (const pass of [() => apply(world), both.netbox, () => apply(world), both.netbox]) {
+    await pass();
+    assert.deepEqual(await written(world), kept);
+  }
   // Plugged again, GLPI takes it back when it is applied.
   await controller.saveGlpi({ enabled: true }, ctx);
   await readGlpi(world);
@@ -143,6 +171,93 @@ async function glpiUnplugged(world: GlpiWorld) {
   await readGlpi(world);
   await both.netbox();
   assert.deepEqual(await systemOf(world, app), ['Ubuntu 22.04', null, 'netbox']);
+}
+
+/** Turned on, and not answering for a week: Netbox says the operating system again. */
+async function glpiSilentForAWeek(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }]);
+  inGlpi(world);
+  await both.netbox();
+  await readGlpi(world);
+  await apply(world);
+  const app = await assetNamed(world, 'app-01');
+  const readLast = (days: number) => world.mg.query(`UPDATE ai_adapter_configs SET metadata_json = metadata_json || jsonb_build_object('last_success_at', now() - make_interval(days => $2)) WHERE tenant_id = $1 AND provider_key = 'glpi'`, [world.tenantId, days]);
+  await readLast(6);
+  world.glpi.token = 'revoked';
+  assert.equal((await readGlpi(world)).last.status, 'failure');
+  await both.netbox();
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 24.04', '24.04.4', 'agent:glpi']);
+  await readLast(8);
+  await both.netbox();
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 22.04', null, 'netbox']);
+  await apply(world);
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 22.04', null, 'netbox']);
+  world.glpi.token = 'reader';
+  await readGlpi(world);
+  await apply(world);
+  assert.deepEqual(await systemOf(world, app), ['Ubuntu 24.04', '24.04.4', 'agent:glpi']);
+}
+
+/** Netbox turned off keeps nothing for itself: GLPI fills what is empty. */
+async function netboxUnplugged(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM, ip: undefined }]);
+  await both.netbox();
+  const app = await assetNamed(world, 'app-01');
+  inGlpi(world);
+  await readGlpi(world);
+  await apply(world);
+  assert.deepEqual((({ ip, rack_location }) => [ip, rack_location])(await recordOf(world, app)), [null, null]);
+  await world.mg.query(`UPDATE ai_adapter_configs SET enabled = false WHERE tenant_id = $1 AND provider_key = 'netbox'`, [world.tenantId]);
+  assert.equal((await world.h.controller.summary(world.ctx)).servers_to_update, 1);
+  await apply(world);
+  assert.deepEqual((({ ip, rack_location, serial_number }) => [ip, rack_location, serial_number])(await recordOf(world, app)), ['10.99.0.5', 'R7', 'QK77XZ12']);
+}
+
+/** Another Netbox at another address gives its numbers to other machines, and other rooms. */
+async function netboxElsewhere(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }, { id: 42, name: 'db-01' }, { id: 43, name: 'gone-01' }]);
+  const { mg, tenantId, locationId } = world;
+  both.places.push({ id: '7', name: 'Room A' });
+  await mg.query(`INSERT INTO location_sub_items (tenant_id, location_id, name, display_order, external_source, external_id, external_url) VALUES ($1, $2, 'Room A', 1, 'netbox', '7', $3)`, [tenantId, locationId, `${NETBOX}/dcim/locations/7/`]);
+  await both.netbox();
+  const [app, db, gone] = [await assetNamed(world, 'app-01'), await assetNamed(world, 'db-01'), await assetNamed(world, 'gone-01')];
+  both.address = 'https://other-netbox.example.test';
+  await mg.query(`UPDATE ai_adapter_configs SET base_url = $2 WHERE tenant_id = $1 AND provider_key = 'netbox'`, [tenantId, both.address]);
+  // 41 and 42 are others there; the first server is under 50, the second keeps its number, the third is nowhere.
+  both.machines.splice(0, 3, { id: 41, name: 'mail-09', ip: '10.30.0.77' }, { id: 42, name: 'DB-01' }, { id: 50, name: 'app-01', ip: '10.30.0.5' }, { id: 43, name: 'proxy-02' });
+  both.places[0].name = 'Room Z';
+  const { create } = await both.netbox();
+  assert.equal(create, 2, 'the two machines nobody knew');
+  assert.deepEqual((({ name, ip }) => [name, ip])(await recordOf(world, app)), ['app-01', '10.30.0.5']);
+  assert.equal((await recordOf(world, gone)).name, 'gone-01');
+  const links = await mg.query(`SELECT external_id AS id, asset_id, state FROM asset_external_links WHERE tenant_id = $1 AND source = 'netbox' AND asset_id = ANY($2::uuid[]) ORDER BY external_id`, [tenantId, [app, db, gone]]);
+  assert.deepEqual(links, [{ id: '42', asset_id: db, state: 'linked' }, { id: '50', asset_id: app, state: 'linked' }]);
+  const rooms = await mg.query(`SELECT name, external_id AS id FROM location_sub_items WHERE tenant_id = $1`, [tenantId]);
+  assert.deepEqual(rooms, [{ name: 'Room A', id: null }], 'a room keeps its name: the number is another room there');
+  const [freed] = await mg.query(`SELECT before_json->>'external_id' AS id, after_json->>'external_id' AS now, source_ref FROM audit_log WHERE tenant_id = $1 AND table_name = 'location_sub_items'`, [tenantId]);
+  assert.deepEqual(freed, { id: '7', now: null, source_ref: 'netbox' });
+  const settled = await written(world);
+  await both.netbox();
+  assert.deepEqual(await written(world), settled);
+}
+
+/** A Netbox that never ends: its rooms, a help, do not turn the end of the time into a run without rooms. */
+async function netboxTooSlow(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }]);
+  await both.netbox();
+  both.machines[0].name = 'renamed';
+  const sync = world.h.get('netbox/netbox-sync.service', 'NetboxSyncService');
+  const { listLocations } = sync.client;
+  let left = 0;
+  sync.client.listLocations = async (connection: { until: number }) => { left = connection.until - Date.now(); throw new NetboxApiError('reading_too_long', 'x'); };
+  const before = await rowsOf(world);
+  const result = await sync.runInBackground(world.tenantId, 'scheduled');
+  sync.client.listLocations = listLocations;
+  assert.ok(left > 19 * 60_000 && left <= 20 * 60_000, `${left} ms left`);
+  assert.equal(result.status, 'failure');
+  assert.deepEqual(await rowsOf(world), before);
+  const [{ code }] = await world.mg.query(`SELECT metadata_json->'sync_state'->>'error_code' AS code FROM ai_adapter_configs WHERE tenant_id = $1 AND provider_key = 'netbox'`, [world.tenantId]);
+  assert.equal(code, 'netbox_reading_too_long');
 }
 
 async function aPersonsWordStays(world: GlpiWorld) {
@@ -267,5 +382,5 @@ async function aFileNeverTakesNetboxs(world: GlpiWorld) {
 }
 
 void runGlpiSpec('inventory-glpi-netbox', [
-  eachSaysItsPart, anUpgradeStaysGlpis, glpiUnplugged, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, aFileNeverTakesNetboxs,
+  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, aFileNeverTakesNetboxs,
 ]);

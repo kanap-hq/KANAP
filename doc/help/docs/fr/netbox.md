@@ -43,7 +43,7 @@ L'icône d'information à côté d'un champ indique où trouver sa valeur.
 
 **Tester** effectue un appel en lecture seule avec les valeurs de la carte, enregistrées ou non, dès que l'adresse et le jeton sont renseignés. La ligne d'état en haut à droite de la carte donne le résultat : « Dernier test réussi le … » avec la version de Netbox trouvée, ou la raison de l'échec. Lancez-le après chaque changement d'adresse ou de jeton. Le test des valeurs enregistrées est conservé et s'affiche de nouveau quand vous revenez sur la page, avec la version ou la raison ; le test de valeurs non enregistrées reste affiché jusqu'à ce que vous quittiez la page. Sans test, la ligne d'état indique **Enregistré, pas encore testé** ou **Jamais testé**, et **Modifications non enregistrées** tant que la carte contient des changements. **Enregistrer** est disponible dès que quelque chose a changé. Une fois les paramètres enregistrés, la carte propose un lien **Configurer la synchronisation**, qui mène à l'onglet **Netbox** de **Cartographie > Paramètres**.
 
-**Retirer la connexion.** Videz l'adresse, enregistrez, puis confirmez. Kadratis supprime l'adresse et le jeton, coupe la connexion et la synchronisation automatique, et écrit une entrée au journal d'audit. Les actifs importés restent, avec leur lien vers Netbox, ainsi que vos correspondances. Une nouvelle connexion repart d'une synchronisation que vous appliquez vous-même avant que l'exécution horaire ne reprenne.
+**Retirer la connexion.** Videz l'adresse, enregistrez, puis confirmez. Kadratis supprime l'adresse et le jeton, coupe la connexion et la synchronisation automatique, et écrit une entrée au journal d'audit. Les actifs importés restent, avec leur lien vers Netbox, ainsi que vos correspondances, à part celles des clusters. Une nouvelle connexion vous demande de refaire celles des clusters, et repart d'une synchronisation que vous appliquez vous-même avant que l'exécution horaire ne reprenne.
 
 ---
 
@@ -112,10 +112,9 @@ Les objets sont répartis en quatre listes.
 
 - **À créer** : les objets sans équivalent dans votre espace de travail.
 - **À mettre à jour** : les objets rapprochés d'un actif existant qui diffère. Chacun liste les champs qui changent, sous la forme `avant → après`.
-- **Réglés par vous** : les objets que vous avez choisi de laisser de côté. **Appliquer** enregistre ce choix.
 - **Ne sont plus dans Netbox** : les actifs dont l'objet vient de disparaître. **Appliquer** en prend note, puis vous décidez de ce que devient l'actif.
 
-**Écarté** regroupe par raison les objets laissés de côté : rôle sans correspondance, site sans correspondance, sans nom dans Netbox, ignoré par vous. Cliquez sur une raison pour voir les premiers noms. **Lié** donne les objets déjà rattachés à un actif.
+**Écarté** regroupe par raison les objets laissés de côté : rôle sans correspondance, site sans correspondance, sans nom dans Netbox, ignoré par vous. Cliquez sur une raison pour voir les premiers noms. Ce que vous venez d'écarter est dans **Ignoré par vous**, sous **Laissés de côté au prochain Appliquer**, et **Appliquer** enregistre ce choix. **Lié** donne les objets déjà rattachés à un actif.
 
 ### Corriger les listes avant d'appliquer
 
@@ -123,12 +122,12 @@ Kadratis reconnaît un actif à son numéro de série, à son nom d'hôte ou à 
 
 - **Accepter** : prend l'actif proposé, quand il n'y en a qu'un.
 - **Choisir autre chose** : cherchez le bon actif, ou choisissez **Nouvel actif**. Un objet lié passe dans **À mettre à jour** et montre ce que Netbox va changer sur cet actif.
-- **Écarter** : l'objet est laissé de côté pour cette synchronisation et les suivantes. Aucun actif ne change. Après **Appliquer**, il se trouve dans **Écarté**, raison **Ignoré par vous**.
+- **Écarter** : l'objet est laissé de côté pour cette synchronisation et les suivantes. Aucun actif ne change. Il quitte **Prêt** aussitôt et passe dans **Écarté**, raison **Ignoré par vous**.
 - **Reprendre** : annule votre décision.
 
 Cochez plusieurs lignes pour les accepter ou les écarter ensemble. Les touches et **Annuler** sont les mêmes que pour les logiciels : voir [Décider](inventory-import.md#decider). Un objet déjà lié par une exécution précédente n'a pas de bouton : il est réglé, et la ligne montre seulement ce qui change.
 
-Vos décisions sont gardées dans l'onglet ouvert du navigateur jusqu'à ce que vous appliquiez. Fermer l'onglet les perd. Une fois appliquées, elles tiennent : la synchronisation automatique suit les liens que vous avez faits.
+Vos décisions sont gardées dans l'onglet ouvert du navigateur jusqu'à ce que vous appliquiez. Le navigateur vous avertit avant de fermer ou de recharger l'onglet, ce qui les perdrait. Une fois appliquées, elles tiennent : la synchronisation automatique suit les liens que vous avez faits.
 
 ### Appliquer
 
@@ -181,6 +180,8 @@ Deux règles complètent le dispositif :
 | Sous-site | |
 
 Sur un actif lié à Netbox, un champ géré porte la mention **Géré par Netbox** et n'est pas modifiable. Modifiez-le dans Netbox : l'exécution suivante le reprend. Tout le reste de la fiche reste modifiable comme d'habitude.
+
+**Quand l'inventaire de GLPI est lu lui aussi, le système d'exploitation vient de GLPI.** Netbox garde les autres champs, et donne de nouveau le système d'exploitation quand GLPI ne voit plus le serveur. Voir [GLPI et Netbox ensemble](inventory-import.md#glpi-et-netbox-ensemble).
 
 **Seuls les champs que Netbox renseigne réellement pour cet objet sont verrouillés.** Netbox n'a pas la notion de domaine, un équipement n'a souvent pas de plateforme, et il n'a parfois pas d'adresse principale. Ces champs restent à vous de compléter, et comme une synchronisation n'écrit jamais une valeur vide, ce que vous y saisissez n'est jamais écrasé. La fiche de l'actif le dit en une ligne : « Netbox renseigne les champs qu'il fournit. Les autres sont à vous de compléter. »
 
@@ -241,7 +242,7 @@ Une synchronisation ne passe jamais un actif en **Retiré**. Retirer un équipem
 
 ## Synchronisation automatique
 
-Activez **Synchronisation automatique** sur la carte d'intégration : Kadratis exécute le même traitement toutes les heures et applique les changements sans aperçu. L'interrupteur est propre à chaque organisation, et seules celles qui l'ont activé sont traitées. Le traitement horaire ne fait jamais le premier import : il démarre une fois que vous avez appliqué vous-même une synchronisation et qu'elle s'est terminée sans erreur. D'ici là, l'interrupteur peut être activé sans que rien ne s'exécute. Une adresse qui mène à un autre serveur Netbox compte comme un nouveau premier import. Il en va de même tant qu'une vérification n'est pas terminée : aussi longtemps que des objets attendent leur lot, le traitement horaire reste suspendu, car il importerait ce que personne n'a lu. Il reprend dès qu'une synchronisation que vous appliquez ne laisse plus rien en attente.
+Activez **Synchronisation automatique** sur la carte d'intégration : Kadratis exécute le même traitement toutes les heures et applique les changements sans aperçu. L'interrupteur est propre à chaque organisation, et seules celles qui l'ont activé sont traitées. Le traitement horaire ne fait jamais le premier import : il démarre une fois que vous avez appliqué vous-même une synchronisation et qu'elle s'est terminée sans erreur. D'ici là, l'interrupteur peut être activé sans que rien ne s'exécute. Une adresse qui mène à un autre serveur Netbox compte comme un nouveau premier import. Chaque actif est reconnu par son numéro de série, ou par son nom quand il n'en a pas. Les autres repassent par la vérification, et vous refaites les correspondances des clusters. Le traitement horaire est aussi suspendu tant qu'une vérification n'est pas terminée, aussi longtemps que des objets attendent leur lot, car il importerait ce que personne n'a lu. Il reprend dès qu'une synchronisation que vous appliquez ne laisse plus rien en attente.
 
 Les objets qui demandent une décision ne sont jamais tranchés automatiquement. Ils s'accumulent dans **À décider** et vous attendent.
 

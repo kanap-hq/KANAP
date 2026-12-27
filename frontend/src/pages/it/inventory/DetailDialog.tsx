@@ -57,7 +57,8 @@ export default function DetailDialog({ of, onClose }: { of: DetailOf; onClose: (
   const said = (entry: InventorySoftwareDetail['history'][number]['after'] | InventoryServerDetail['history'][number]['after']) => {
     if (!entry) return '';
     const what = 'target' in entry && entry.target ? targetName(t, entry.target as Parameters<typeof targetName>[1]) : 'asset' in entry && entry.asset ? entry.asset.name : null;
-    return [t(`${K}detail.states.${entry.state}`, { defaultValue: entry.state }), what].filter(Boolean).join(', ');
+    const number = 'number' in entry && entry.number ? t(`${K}detail.number`, { number: entry.number }) : null;
+    return [t(`${K}detail.states.${entry.state}`, { defaultValue: entry.state }), what, number].filter(Boolean).join(', ');
   };
   return (
     <KanapDialog open title={of.name} onClose={onClose} onSave={onClose} showSave={false} cancelLabel={t('common:buttons.close')} sx={{ maxWidth: 720 }}>

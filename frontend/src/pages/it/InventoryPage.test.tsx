@@ -5,13 +5,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
-import { NotifyProvider } from '../../components/notify/NotifyProvider';
+import { NotifyContext, NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
 import { aServer, aSoftware, FakeInventory } from '../../test/fakeInventoryServer';
+import { useInventoryDecisions } from './inventory/useInventoryDecisions';
 import InventoryPage from './InventoryPage';
 
 const net = vi.hoisted(() => ({ server: null as null | { handle: (...args: any[]) => { status: number; data: any } } }));
-const access = vi.hoisted(() => ({ infrastructure: 'admin' as 'admin' | 'reader', cveNames: true }));
+const access = vi.hoisted(() => ({ infrastructure: 'admin' as 'admin' | 'reader', cveNames: true, aiSettings: true }));
 
 vi.mock('../../api/client', () => {
   const call = async (method: string, url: string, params?: any, body?: any) => {
@@ -33,7 +34,8 @@ vi.mock('../../api', () => ({ default: web, api: web }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => resource !== 'infrastructure' || level !== 'admin' || access.infrastructure === 'admin' }),
 }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, importXlsx: true } } }) }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, importXlsx: true, aiSettings: true } } }) }));
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: { surfaces: { settings: { available: access.aiSettings } } } }) }));
 const enums = vi.hoisted(() => ({
   settings: null, byField: { serverKind: [{ code: 'virtual', label: 'Virtual machine' }] }, labelFor: (_field: string, code: string) => (code === 'virtual' ? 'Virtual machine' : code), entityName: () => '',
 }));
@@ -80,6 +82,7 @@ describe('Inventory import', () => {
     await i18n.changeLanguage('en');
     access.infrastructure = 'admin';
     access.cveNames = true;
+    access.aiSettings = true;
     web.get.mockReset().mockResolvedValue({ data: { items: [] } });
     web.post.mockReset();
     server = new FakeInventory([GRAFANA(), NGINX(), ODDITY()], [PAR(), LYO()]);
@@ -90,6 +93,7 @@ describe('Inventory import', () => {
     access.infrastructure = 'reader';
     show();
     expect(server.calls).toEqual([]);
+    expect(screen.getByText(/You need the “Admin” right on “Infrastructure”/)).toBeInTheDocument();
     expect(screen.queryByText('Inventory import')).not.toBeInTheDocument();
   });
 
@@ -255,6 +259,47 @@ describe('Inventory import', () => {
       await waitFor(() => expect(current()).toBe('Nginx'));
       press('z');
       await waitFor(() => expect(names()).toEqual(['Grafana', 'Nginx', 'Oddity']));
+    });
+
+    it('takes the notice away with its own decision, and leaves the one before alone', async () => {
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+      expect(current()).toBe('Grafana');
+      press('a');
+      expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
+      press('e');
+      expect(await screen.findByText('Nginx: set aside')).toBeInTheDocument();
+      press('z');
+      await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s2'] }]));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument());
+      expect(screen.queryByText('Nginx: set aside')).not.toBeInTheDocument();
+      expect(server.software.find(({ id }) => id === 's1')!.state).toBe('ready');
+    });
+
+    it('undoes from a notice the decision it names, even when another was taken since', async () => {
+      const shown: Array<{ message: string; undo?: () => void | Promise<void> }> = [];
+      const Probe = () => {
+        const { decide } = useInventoryDecisions({ onRestored: () => undefined });
+        return <>{server.software.map((row) => <button key={row.id} type="button" onClick={() => void decide([{ kind: 'software', rows: [{ ...row }], decision: { action: 'set_aside' } }], () => row.name)}>{row.name}</button>)}</>;
+      };
+      net.server = server;
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <NotifyContext.Provider value={(options) => { shown.push(options); return () => undefined; }}><Probe /></NotifyContext.Provider>
+        </QueryClientProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Grafana' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana']));
+      fireEvent.click(screen.getByRole('button', { name: 'Nginx' }));
+      await waitFor(() => expect(shown.map(({ message }) => message)).toEqual(['Grafana', 'Nginx']));
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
+      // Once: it does not go on to the others.
+      await act(async () => { await shown[0].undo!(); });
+      expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['s1'] }]);
     });
 
     it('opens the choice with C and gives nothing to A without a proposal', async () => {
@@ -426,6 +471,8 @@ describe('Inventory import', () => {
       const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
       expect((await plan.findByText('server created')).closest('li')).toHaveTextContent('1server createdSRV-01');
       expect(plan.getByText('technology created').closest('li')).toHaveTextContent('Apache HTTP Server');
+      expect(plan.getByText(/created between/).closest('li')).toHaveTextContent('Apache HTTP Server 2.4.58 (SRV-01)');
+      expect(plan.getByText(/^operating systems? updated/).closest('li')).toHaveTextContent('Debian 13 (SRV-01)');
       expect(sent('POST /inventory/apply')).toEqual([]);
       fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
       const report = within(await screen.findByRole('dialog', { name: 'Import report' }));
@@ -516,6 +563,43 @@ describe('Inventory import', () => {
     });
   });
 
+  it('counts and shows the servers that keep their record and change of operating system', async () => {
+    server = new FakeInventory([], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { operating_system: { from: 'Windows Server 2022 (10.0.20348.4405)', to: 'Windows Server 2022 (10.0.20348.5000)' } },
+    })]);
+    show('/it/inventory?list=ready');
+    expect(await screen.findByText('Servers to update (1)')).toBeInTheDocument();
+    expect(await rowOf('SRV-DB-01')).toHaveTextContent('Windows Server 2022 (10.0.20348.4405) becomes Windows Server 2022 (10.0.20348.5000)');
+    expect(await tab(/^Ready \(1\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (1)' }));
+    const plan = within(await screen.findByRole('dialog', { name: 'What will change' }));
+    expect(await plan.findByText(/operating system/)).toBeInTheDocument();
+    fireEvent.click(plan.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Import report' })).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Apply (0)' })).toBeDisabled();
+    expect(screen.queryByText(/Servers to update/)).not.toBeInTheDocument();
+  });
+
+  it('names what Apply completes on a record, and the number a server had before', async () => {
+    server = new FakeInventory([], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { fields: [{ field: 'serial_number', to: 'CZC55501XY' }, { field: 'address', to: '10.99.0.5' }] },
+    })]);
+    const answers = server.handle.bind(server);
+    const said = (number: string) => ({ state: 'applied', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, number, decided_by: 'rule', note: null });
+    server.handle = (method, path, ...sentWith) => {
+      const answer = answers(method, path, ...sentWith);
+      return path === '/inventory/servers/h9' ? { ...answer, data: { ...(answer.data as object), history: [{ at: '2026-12-26T10:00:00Z', by: null, before: said('12'), after: said('40') }] } } : answer;
+    };
+    show('/it/inventory?list=ready');
+    const row = await rowOf('SRV-DB-01');
+    expect(row).toHaveTextContent('To complete: serial number CZC55501XY, IP address 10.99.0.5');
+    expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeEnabled();
+    fireEvent.click(within(row).getByRole('button', { name: 'Details of SRV-DB-01' }));
+    expect(await screen.findByText('Applied, SRV-DB-01, number 12 in the source → Applied, SRV-DB-01, number 40 in the source')).toBeInTheDocument();
+  });
+
   it('lists apart what waits for a decision on its servers, out of the count of Apply', async () => {
     server = new FakeInventory([
       aSoftware('r1', 'Apache', { state: 'ready', target: { kind: 'catalog', key: 'apache', name: 'Apache HTTP Server', editor: null } }),
@@ -563,14 +647,18 @@ describe('Inventory import', () => {
     }, {
       kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
     }, {
+      kind: 'numbers_differ', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13, 10.11.14' }, since: null,
+    }, {
       kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
     }];
     show();
-    fireEvent.click(await tab(/Differences \(3\)/));
+    fireEvent.click(await tab(/Differences \(4\)/));
     const row = within((await screen.findByRole('link', { name: 'PHP' })).closest('tr')!);
     expect(row.getByText('Another version')).toBeInTheDocument();
     expect(row.getByText('8.3.1')).toBeInTheDocument();
     expect(row.getByText('8.3.6')).toBeInTheDocument();
+    const number = within(screen.getByRole('link', { name: 'MariaDB' }).closest('tr')!);
+    expect([number.getByText('Several exact numbers read'), number.getByText('10.11'), number.getByText('10.11.13, 10.11.14')]).toHaveLength(3);
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
   });
@@ -647,6 +735,24 @@ describe('Inventory import', () => {
       expect(screen.queryByRole('button', { name: 'Read now' })).not.toBeInTheDocument();
     });
 
+    it('says who can turn it on to a person without the card of GLPI', async () => {
+      access.aiSettings = false;
+      connected({ enabled: false });
+      show('/it/inventory?source=glpi');
+      expect(await screen.findByText(/An administrator of the AI settings can turn it on/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Open the integration settings' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Read now' })).not.toBeInTheDocument();
+    });
+
+    it('says that a new address waits for a person, and why a reading was too large', async () => {
+      connected({ last: { ...last, trigger: 'scheduled', applied: 0, notices: [{ code: 'apply_first' }] } });
+      show('/it/inventory?source=glpi');
+      expect(await screen.findByText(/^The address of GLPI has changed: nothing is written automatically/)).toBeInTheDocument();
+      connected({ last: { ...last, status: 'failure', error_code: 'glpi_inventory_too_large' } });
+      await act(async () => { await client.invalidateQueries({ queryKey: ['glpi-inventory'] }); });
+      expect(await screen.findByText(/larger than one reading takes/)).toBeInTheDocument();
+    });
+
     it('shows no GLPI view when it is not connected', async () => {
       server = new FakeInventory([GRAFANA()], [PAR()]);
       show('/it/inventory?source=glpi');
@@ -669,9 +775,82 @@ describe('Inventory import', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
     await waitFor(() => expect(web.post).toHaveBeenCalledWith('/inventory/file/import', expect.any(FormData), { params: expect.objectContaining({ dryRun: true, complete: true }) }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
+    expect(dialog.getByText('Preflight OK: 4 rows. You can now load.')).toBeInTheDocument();
     // Another choice asks for another check.
     fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
     expect(dialog.getByRole('button', { name: 'Load' })).toBeDisabled();
+  });
+
+  it('names the columns it leaves out, and says the rows loaded', async () => {
+    show();
+    await rowOf('Grafana');
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    web.post.mockImplementation((_url: string, _form: FormData, { params }: any) => Promise.resolve({ data: { ok: true, dryRun: params.dryRun, total: 1300, inserted: 1200, updated: 0, unchanged: 100, errors: [], warnings: [], ignoredColumns: ['Commentaire'] } }));
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    expect(await dialog.findByText('Ignored columns: Commentaire.')).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Load' }));
+    expect(await dialog.findByText('1,300 rows loaded. 100 installations already known.')).toBeInTheDocument();
+    expect(dialog.queryByText(/created/)).not.toBeInTheDocument();
+  });
+
+  it('refuses a file over 20 MB before sending it, and says the same when a server on the way does', async () => {
+    show();
+    await rowOf('Grafana');
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    const pick = (size: number) => {
+      const file = new File(['x'], 'inventory.csv');
+      Object.defineProperty(file, 'size', { value: size });
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    };
+    const said = 'This file is larger than 20 MB. Split it into several files, and leave "The file lists every server" unchecked.';
+    web.post.mockClear();
+    pick(20 * 1024 * 1024 + 1);
+    expect(dialog.getByText(said)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Preflight check' })).toBeDisabled();
+    expect(web.post).not.toHaveBeenCalled();
+    pick(20 * 1024 * 1024);
+    expect(dialog.queryByText(said)).not.toBeInTheDocument();
+    web.post.mockRejectedValue({ response: { status: 413, data: '<html><body>413 Request Entity Too Large</body></html>' }, message: 'Request failed with status code 413' });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    expect(await dialog.findByText(said)).toBeInTheDocument();
+  });
+
+  it('says in the reports what each one changed, the links updated too', async () => {
+    const none = { servers_created: 0, servers_linked: 0, technologies: 0, versions: 0, links_created: 0, links_updated: 0, operating_systems: 0, applications: 0, waiting: 0, differences: 0, refused: 0 };
+    const read = { servers: 29, software: 40, installations: 300, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 };
+    const head = { at: '2026-12-26T10:42:00Z', by: null, source: 'file', filename: 'v2.csv' };
+    server.reports = [
+      { ...head, id: 'r1', kind: 'apply', counts: { ...none, links_updated: 3 } }, { ...head, id: 'r2', kind: 'apply', counts: none },
+      { ...head, id: 'r3', kind: 'read', counts: { ...read, updated: 2 } }, { ...head, id: 'r4', kind: 'read', counts: read },
+    ];
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    for (const text of ['3 links updated', 'no change', '29 servers, 2 changed versions', '29 servers, no change']) expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('says a version that is no version, before Apply', async () => {
+    server = new FakeInventory([aSoftware('s9', 'Redis', { state: 'ready', target: { kind: 'catalog', key: 'redis', name: 'Redis', editor: null }, versions: [{ version: 'latest', servers: 2, unreadable: true }] })], []);
+    show();
+    fireEvent.click(await tab(/Ready/));
+    expect(within(await rowOf('Redis')).getByText('latest: not a version number, ignored')).toBeInTheDocument();
+  });
+
+  it('says the exact number Apply fills on a link of a person, for a software and for an operating system', async () => {
+    const target = { kind: 'technology' as const, id: 't1', reference: 'TEC-1', name: 'Grafana', editor: null };
+    server = new FakeInventory([
+      aSoftware('s1', 'Grafana', { state: 'ready', target, fills: { items: [{ number: '13.2.9', servers: 1 }], total: 1 } }),
+      aSoftware('s2', 'MariaDB', { state: 'ready', target, fills: { items: [{ number: '10.11.13', servers: 3 }, { number: '10.11.9', servers: 1 }], total: 4 } }),
+    ], [aServer('h9', 'SRV-DB-01', {
+      state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
+      updates: { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } },
+    })]);
+    show('/it/inventory?list=ready');
+    expect(await rowOf('Grafana')).toHaveTextContent('Exact number to fill: 13.2.9');
+    expect(await rowOf('MariaDB')).toHaveTextContent('Exact number to fill: 10.11.13, 10.11.9 · 2 other versions');
+    expect(await rowOf('SRV-DB-01')).toHaveTextContent('Ubuntu 22.04 LTS, exact number to fill: 22.04.5');
   });
 
   it('says a failed reading and tries again', async () => {

@@ -10,6 +10,7 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.entity';
 import { AssetsService } from '../assets/services';
+import { writeAuditLogs } from '../audit/audit.service';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../common/tenant-run-lock';
@@ -33,6 +34,7 @@ import {
   NetboxCatalogs,
   NetboxMapping,
   NetboxSubLocationTarget,
+  fromAnotherNetbox,
   managedFieldsOf,
   mapNetboxObject,
   matchCatalogOption,
@@ -102,6 +104,8 @@ const DECISION_LIMIT = 1000;
  * Previews only: a run always reads Netbox again.
  */
 const PREVIEW_INVENTORY_TTL_MS = 2 * 60 * 1000;
+/** What one reading of a Netbox may take, all its pages together. */
+const READING_MAX_MS = 20 * 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -257,6 +261,8 @@ type LocalContext = {
   assets: ExistingAsset[];
   links: ExistingLink[];
   subLocations: ExistingSubLocation[];
+  /** Sub-locations tied to a Location of an earlier address: read here as if a person had made them. */
+  strayedSubLocations: string[];
   defaultEnvironment: string;
   roleMap: Record<string, string>;
   siteMap: Record<string, string>;
@@ -816,18 +822,22 @@ export class NetboxSyncService {
     // One query for every sub-location of the tenant: the resolver needs the
     // ones of the locations this run writes to, and grouping per location would
     // cost a round trip per row.
-    const subLocations: ExistingSubLocation[] = await manager.query(
+    const storedSubLocations: ExistingSubLocation[] = await manager.query(
       `SELECT id, location_id, name, description, external_source, external_id, external_url
        FROM location_sub_items
        WHERE tenant_id = $1`,
       [tenantId],
     );
-    const links: ExistingLink[] = await manager.query(
-      `SELECT id, external_type, external_id, asset_id, state
+    const storedLinks: Array<ExistingLink & { external_url: string | null }> = await manager.query(
+      `SELECT id, external_type, external_id, asset_id, state, external_name, external_url, managed_fields
        FROM asset_external_links
        WHERE tenant_id = $1 AND source = $2`,
       [tenantId, NETBOX_LINK_SOURCE],
     );
+    // Another Netbox gives its ids to other objects: what an earlier address left keeps nothing of them.
+    const links = storedLinks.map((link): ExistingLink => ({ ...link, elsewhere: fromAnotherNetbox(link.external_url, config.base_url) }));
+    const strayed = new Set(storedSubLocations.filter((item) => item.external_source === NETBOX_LINK_SOURCE && fromAnotherNetbox(item.external_url, config.base_url)).map(({ id }) => id));
+    const subLocations = storedSubLocations.map((item) => (strayed.has(item.id) ? { ...item, external_source: null, external_id: null, external_url: null } : item));
     const mapping = this.config.getMapping(config);
     const clusters = await this.loadClusterContext(manager, tenantId, mapping.cluster_map);
 
@@ -837,6 +847,7 @@ export class NetboxSyncService {
         assetKinds: settings.serverKinds,
         assetProviders: settings.serverProviders,
         operatingSystems: await this.operatingSystemChoices(manager, tenantId),
+        sameOperatingSystem: (one, other) => this.operatingSystems?.sameBranch(one, other) ?? false,
         lifecycleStates: settings.lifecycleStates,
         ipAddressTypes: settings.ipAddressTypes,
         domains: settings.domains,
@@ -846,6 +857,7 @@ export class NetboxSyncService {
       assets,
       links,
       subLocations,
+      strayedSubLocations: [...strayed],
       defaultEnvironment: view.default_environment,
       roleMap: mapping.role_map,
       siteMap: mapping.site_map,
@@ -929,13 +941,15 @@ export class NetboxSyncService {
    * says why. A partial assignment would be worse than none.
    */
   private async fetchObjects(local: LocalContext): Promise<FetchedInventory> {
-    const connection = this.config.buildConnection(local.config);
+    // The scheduled run reads one workspace after the other: a slow Netbox does not hold the next ones back for longer.
+    const connection = { ...this.config.buildConnection(local.config), until: Date.now() + READING_MAX_MS };
     const [devices, virtualMachines, locations] = await Promise.all([
       this.client.listDevices(connection),
       this.client.listVirtualMachines(connection),
       this.client.listLocations(connection)
         .then((page) => (page.complete ? indexNetboxLocations(page.locations) : null))
         .catch((error) => {
+          if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') throw error;
           this.logger.warn(
             `Netbox locations could not be read for tenant ${local.config.tenant_id}: ${plainErrorMessage(error)}`,
           );
@@ -994,7 +1008,8 @@ export class NetboxSyncService {
     seen: Set<string> | null,
   ): void {
     const assetIds = new Set(local.assets.map((asset) => asset.id));
-    const owners = claimedAssets(local.links, seen);
+    // A link of an earlier address is the planner's to judge, on what Netbox now says.
+    const owners = claimedAssets(local.links.filter((link) => !link.elsewhere), seen);
     for (const decision of decisions) {
       if (decision.action !== 'link' || !decision.asset_id) continue;
       if (!assetIds.has(decision.asset_id)) {
@@ -1291,8 +1306,29 @@ export class NetboxSyncService {
     // Records whose object Netbox no longer lists are flagged first, so that a
     // device deleted and recreated under a new id finds its asset free and the
     // stale record is cleared away when the new one takes over, below.
-    for (const link of plan.missing) {
+    for (const link of [...plan.missing, ...plan.released]) {
       await this.markMissing(tenantId, link).catch((error) => this.logRecordFailure(link, error));
+    }
+
+    // Before any Location of this address takes its id.
+    if (local.strayedSubLocations.length > 0 && fetched.locations) {
+      await withTenantExecution(this.dataSource, tenantId, async (manager) => {
+        const freed: Array<{ id: string; before: Record<string, unknown> }> = await manager.query(
+          `WITH old AS (
+             SELECT id, external_source, external_id, external_url FROM location_sub_items
+              WHERE tenant_id = $1 AND external_source = $2 AND id = ANY($3::uuid[]) FOR UPDATE
+           ), freed AS (
+             UPDATE location_sub_items s SET external_source = NULL, external_id = NULL, external_url = NULL, updated_at = now()
+               FROM old WHERE s.tenant_id = $1 AND s.id = old.id RETURNING s.id
+           )
+           SELECT id, to_jsonb(old) - 'id' AS before FROM old WHERE id IN (SELECT id FROM freed)`,
+          [tenantId, NETBOX_LINK_SOURCE, local.strayedSubLocations],
+        );
+        await writeAuditLogs(manager, freed.map(({ id, before }) => ({
+          table: 'location_sub_items', recordId: id, action: 'update' as const, before,
+          after: { external_source: null, external_id: null, external_url: null }, userId: null, source: 'system', sourceRef: NETBOX_LINK_SOURCE,
+        })));
+      });
     }
 
     // Upkeep of the sub-locations already linked, before any equipment row is
@@ -1956,6 +1992,7 @@ export class NetboxSyncService {
     // Applying the Netbox values right away means reading the object again —
     // that one object, not the whole inventory.
     const local = await this.loadLocalContext(manager, tenantId);
+    if (fromAnotherNetbox(record.external_url, local.config.base_url)) throw netboxBadRequest('netbox_record_from_another_address');
     const connection = this.config.buildConnection(local.config);
     let object: NetboxObject;
     let locationIndex: NetboxLocationIndex | null = null;

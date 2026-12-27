@@ -57,9 +57,9 @@ function testSources() {
         assert.doesNotThrow(() => assertPayloadKey(source.where!.key), `${entry.page}: the payload key is a column name`);
         assert.ok(source.where.values.length > 0, `${entry.page}: the required values are listed`);
       }
-      if (source.card) {
-        const setting = page.settings.find((candidate) => candidate.key === source.card);
-        assert.ok(setting?.open, `${entry.page}: "${source.card}" is a setting of a card of the page`);
+      for (const card of typeof source.card === 'string' ? [source.card] : source.card ?? []) {
+        const setting = page.settings.find((candidate) => candidate.key === card);
+        assert.ok(setting?.open, `${entry.page}: "${card}" is a setting of a card of the page`);
       }
       if (source.installation) {
         assert.ok(page.settings.some((setting) => setting.installation), `${entry.page}: holds installation settings`);

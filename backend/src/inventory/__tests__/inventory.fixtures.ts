@@ -159,7 +159,7 @@ export const createHere = (world: World) => ({ action: 'create', asset: { ...PRO
 /** Applies, and checks what the screen counts on: once everything was applied, nothing is ready any more. */
 export async function apply(world: World, body: Record<string, unknown> = {}) {
   const report = await world.h.controller.apply(body, world.ctx);
-  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers }) => [software.ready, servers.ready])(await world.h.controller.summary(world.ctx)), [0, 0], 'ready after an application');
+  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers, servers_to_update }) => [software.ready, servers.ready, servers_to_update - report.refused.items.filter(({ kind }) => kind === 'operating_system').length])(await world.h.controller.summary(world.ctx)), [0, 0, 0], 'ready after an application');
   return report;
 }
 export async function decideServer(world: World, name: string, decision: Record<string, unknown>) {

@@ -28,12 +28,14 @@
       "retentionDuration": "Durée (jours)"
     },
     "glpi": {
-      "description": "Configurez des identifiants GLPI propres à l'espace de travail pour que {{agent}} puisse importer des tickets GLPI sélectionnés en tâches après confirmation de l'utilisateur.",
+      "description": "Connectez GLPI pour que {{agent}} importe en tâches les tickets que vous confirmez, et pour lire l'inventaire des logiciels de vos serveurs.",
       "fields": {
         "appToken": "Jeton d'application",
         "enabled": "Activer l'import de tickets GLPI",
         "url": "URL GLPI",
-        "userToken": "Jeton utilisateur"
+        "userToken": "Jeton utilisateur",
+        "inventory": "Lire l'inventaire des logiciels",
+        "inventoryAuto": "Mettre à jour automatiquement"
       },
       "messages": {
         "testFailed": "Le test de connexion GLPI a échoué."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "L'adresse avec laquelle vous ouvrez GLPI, par exemple https://glpi.example.com. Son API doit être active : dans GLPI, Configuration > Générale > API, Activer l'API Rest.",
         "userToken": "Dans GLPI, ouvrez vos préférences (votre nom en haut à droite), puis Clefs d'accès distant, et copiez le jeton d'API. S'il est vide, cochez Regénérer et enregistrez.",
-        "appToken": "Facultatif. Dans GLPI, Configuration > Générale > API, ouvrez le client de l'API par lequel Kadratis se connecte et copiez son jeton d'application. Laissez vide si le client n'en a pas."
+        "appToken": "Facultatif. Dans GLPI, Configuration > Générale > API, ouvrez le client de l'API par lequel Kadratis se connecte et copiez son jeton d'application. Laissez vide si le client n'en a pas.",
+        "inventory": "Les serveurs de GLPI et leurs logiciels sont listés dans Cartographie > Import de l'inventaire, où vous décidez de ce qui devient une fiche. Rien n'est écrit dans GLPI.",
+        "inventoryAuto": "Toutes les 6 heures, lit GLPI et met à jour ce que vous avez déjà décidé. Ce qui est nouveau vous attend. Démarre après la première lecture que vous lancez vous-même."
       }
     },
     "keys": {
@@ -415,6 +419,7 @@
       "technologyServerLinks": "Serveurs et technologies",
       "users": "Utilisateurs",
       "vulnerabilities": "Vulnérabilités",
+      "vulnerabilityUpdates": "Mises à jour à faire contre les vulnérabilités",
       "companyChargebackReport": "Rapport de refacturation par société",
       "globalChargebackReport": "Rapport de refacturation globale",
       "analyticsReport": "Rapport par dimension analytique",
@@ -1234,6 +1239,8 @@
       "implementation": "Connecteur",
       "provider_key": "Système connecté",
       "auto_sync": "Synchronisation automatique",
+      "glpi_inventory_auto_sync": "Inventaire GLPI mis à jour automatiquement",
+      "glpi_inventory_enabled": "Inventaire GLPI lu",
       "default_environment": "Environnement des nouveaux actifs",
       "insecure_tls": "Ignorer les erreurs de certificat",
       "request_timeout_seconds": "Délai d'attente des requêtes (secondes)",
@@ -1350,6 +1357,7 @@
       "message_name": "Message"
     },
     "history": {
+      "numberFilledBy": "{{name}}, valeur remplie par un import ({{source}})",
       "empty": "Aucun historique",
       "error": "L'historique n'a pas pu être chargé",
       "loadMore": "Charger plus",
@@ -3231,7 +3239,8 @@
       "trial-signup-retention": "Supprime les inscriptions à l'essai restées inutilisées plus de 90 jours.",
       "trial-workspace-expiry": "Supprime les espaces de travail dont l'essai a pris fin il y a plus de 30 jours sans abonnement, et efface la note et la date de l'appel découverte 60 jours après l'appel.",
       "vulnerability-feed": "Lit les vulnérabilités publiées par la NVD et CVE.org, et les rapproche de chaque espace de travail.",
-      "vulnerability-signals": "Indique quelles vulnérabilités connues sont exploitées (CISA et UE), avec leur score EPSS et leur identifiant EUVD."
+      "vulnerability-signals": "Indique quelles vulnérabilités connues sont exploitées (CISA et UE), avec leur score EPSS et leur identifiant EUVD.",
+      "glpi-inventory-read": "Lit l'inventaire des logiciels du GLPI connecté et met à jour les serveurs déjà décidés."
     },
     "actions": {
       "runNow": "Exécuter maintenant",
@@ -3719,7 +3728,7 @@
     "secretAddressChanged": "L'adresse a changé : saisissez de nouveau cette valeur.",
     "removeConnection": {
       "title": "Retirer la connexion {{name}} ?",
-      "glpi": "Son adresse et les jetons enregistrés sont supprimés, et les tickets ne peuvent plus être importés. Les tickets déjà importés restent.",
+      "glpi": "Son adresse et les jetons enregistrés sont supprimés, les tickets ne peuvent plus être importés et l'inventaire n'est plus lu. Les tickets importés restent, tout comme les fiches et les versions déjà écrites.",
       "prtg": "Son adresse et la clé enregistrée sont supprimées. Les agents de supervision ne peuvent plus lire PRTG.",
       "netbox": "Son adresse et le jeton enregistré sont supprimés, et la synchronisation automatique s'arrête. Ce qui a déjà été synchronisé reste."
     },

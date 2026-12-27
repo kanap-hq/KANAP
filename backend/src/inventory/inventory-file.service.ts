@@ -141,7 +141,7 @@ export class InventoryFileService {
   async import(request: { file: Express.Multer.File; dryRun: boolean; complete: boolean; language: CsvLanguage }, opts: InventoryOpts): Promise<InventoryFileResult> {
     const servers = new ServersOfFile();
     const read = await readMasterDataFile({
-      file: uploadedBytes(request.file), fields: COLUMNS, fieldLabels: INVENTORY_FILE_COLUMNS, keys: [['server']], language: request.language, maxRows: INVENTORY_FILE_ROWS, onRow: servers.take,
+      file: uploadedBytes(request.file), fields: COLUMNS, fieldLabels: INVENTORY_FILE_COLUMNS, keys: [['server']], language: request.language, maxRows: INVENTORY_FILE_ROWS, onRow: servers.take, lenientHeaders: true,
     });
     const report = (errors: ImportReportError[], reading: ReadingCounts = noReading()): InventoryFileResult => ({
       ok: errors.length === 0, dryRun: request.dryRun, total: read.headerError ? 0 : servers.total,

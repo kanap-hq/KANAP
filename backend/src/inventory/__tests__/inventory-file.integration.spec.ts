@@ -57,8 +57,6 @@ async function testRefusals(world: World) {
   const bad = await load(world, csv('en', [{ software: 'x' }, { server: 'a', software: 'y', component: 'driver' }]), { dryRun: 'false' });
   assert.deepEqual([bad.ok, bad.errors.map(({ row, column, code }) => [row, column, code])], [false, [[2, 'server', 'CSV_SERVER_REQUIRED'], [3, 'component', 'CSV_COMPONENT_UNKNOWN']]]);
   assert.equal((await world.h.controller.summary(world.ctx)).sources.length, 0, 'a file with an error loads nothing');
-  const unknown = await load(world, uploaded(Buffer.from('server,software,colour\na,b,c')));
-  assert.equal(unknown.ok, false);
   const minimal = await load(world, uploaded(Buffer.from('server,software\nsolo,Tool')));
   assert.equal(minimal.ok, true, 'the server and the software are enough');
   // The cells of a server stand on any of its rows.
@@ -77,12 +75,28 @@ async function testRefusals(world: World) {
   assert.deepEqual([page.total, page.items[0].name], [1, '=HYPERLINK(x) 20499 <b>']);
 }
 
+/** What another tool exports: its columns too many are named and left out, its titles are read in any language, however they are written. */
+async function testTitles(world: World) {
+  const colour = await load(world, uploaded(Buffer.from('server,software,colour,,Software\na,b,c,d,e')));
+  assert.deepEqual([colour.ok, colour.total, colour.reading.software, colour.ignoredColumns, colour.errors], [true, 1, 1, ['colour', '#4', 'Software'], []]);
+  for (const language of LANGUAGES) {
+    for (const written of [(title: string) => title.toUpperCase(), (title: string) => title.normalize('NFD').replace(/\p{M}/gu, ''), (title: string) => `  ${title.replace(/ /g, '   ')} `, (title: string) => title.replace(/ /g, '')]) {
+      const text = [COLUMNS.map((column) => written(INVENTORY_FILE_COLUMNS[column][language])), COLUMNS.map((column) => (column === 'component' ? '' : 'x1'))].map((cells) => cells.join(';')).join('\n');
+      // The screen may be in another language than the file.
+      const found = await load(world, uploaded(Buffer.from(text)), { language: 'en' });
+      assert.deepEqual([found.ok, found.ignoredColumns, found.errors], [true, [], []], `${language}: ${text}`);
+    }
+  }
+  const nameless = await load(world, uploaded(Buffer.from('logiciel;couleur\nb;c')), { language: 'fr' });
+  assert.deepEqual([nameless.ok, nameless.errors.map(({ code, params }) => [code, params])], [false, [['CSV_HEADER_MISSING_COLUMNS', { missing: 'Serveur', extra: '' }]]], 'only a column it cannot do without refuses it');
+}
+
 async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const template = new InventoryFileService(undefined as never).template('fr', 'csv');
   if (!String(template.content).includes('Identifiant du serveur')) failures.push('template');
-  for (const test of [testLanguages, testLoad, testRefusals]) {
+  for (const test of [testLanguages, testLoad, testRefusals, testTitles]) {
     try { await rolledBack(h, test); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 14).join('\n')}`); }
   }
   await h.close();

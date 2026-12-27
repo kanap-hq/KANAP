@@ -309,6 +309,26 @@ describe('Netbox in the inventory import', () => {
       expect(previews()).toHaveLength(2);
     });
 
+    it('warns before a reload loses the decisions, and only then', async () => {
+      const reload = () => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+      await open();
+      expect(reload()).toBe(false);
+      fireEvent.click(button('Set aside par-esx-03'));
+      expect(reload()).toBe(true);
+      press('z');
+      await waitFor(() => expect(reload()).toBe(false));
+    });
+
+    it('writes a decision to leave aside even when nothing else is ready', async () => {
+      planned({ rows: [object('12', 'par-sw-02')] });
+      show();
+      await openTab(/^Ready \(1\)/);
+      fireEvent.click(await screen.findByRole('button', { name: 'Set aside par-sw-02' }));
+      expect(await screen.findByRole('tab', { name: 'Ready (0)' })).toBeInTheDocument();
+      await answered(2);
+      await waitFor(() => expect(button('Apply')).toBeEnabled());
+    });
+
     it('retires an asset at once, says so before, and offers no undo after', async () => {
       records = [MISSING()];
       await open();
@@ -436,7 +456,13 @@ describe('Netbox in the inventory import', () => {
       await open();
       await openTab(/^Ready/);
       fireEvent.click(button('Set aside par-sw-02'));
-      // Shown at once, before the new plan comes back.
+      // It leaves the count of what is ready at once, before the new plan comes back.
+      expect(screen.getByRole('tab', { name: 'Ready (1)' })).toBeInTheDocument();
+      expect(button('Apply (1)')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'par-sw-02' })).not.toBeInTheDocument();
+      await openTab(/^Set aside \(2\)/);
+      fireEvent.click(await screen.findByRole('button', { name: /Ignored by you/ }));
+      expect(screen.getByText('Left aside from the next Apply (1)')).toBeInTheDocument();
       expect((await rowOf('par-sw-02')).getByText('Will not be imported')).toBeInTheDocument();
       await answered(2);
       expect(previews()[1]).toEqual({ decisions: [{ external_type: 'device', external_id: '12', action: 'ignore' }], reuse_inventory: true });

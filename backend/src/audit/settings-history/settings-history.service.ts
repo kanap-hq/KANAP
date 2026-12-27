@@ -167,8 +167,8 @@ export class SettingsHistoryService {
     const readable = sources.filter((source) => {
       if (closed.includes(source.label)) return false;
       if (source.installation && !operator(context)) return false;
-      const rule = source.card ? cardRule(page, source.card) : null;
-      return !rule || settingsAccessAnswer(rule, context) === true;
+      const rules = (typeof source.card === 'string' ? [source.card] : source.card ?? []).map((card) => cardRule(page, card));
+      return rules.length === 0 || rules.some((rule) => !rule || settingsAccessAnswer(rule, context) === true);
     });
     return { sources: readable, access: access.access };
   }

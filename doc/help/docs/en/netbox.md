@@ -43,7 +43,7 @@ The information icon beside a field says where to find its value.
 
 **Test** makes a read-only call with the values on the card, saved or not, once the address and the token are there. The status line at the top right of the card says how it went: "Last test passed on …" with the Netbox version it found, or the reason it failed. Run it after every change to the address or the token. A test of the saved values is kept and shows again when you come back to the page, with the version or the reason; a test of values you have not saved shows until you leave the page. Without a test, the status line says **Saved, not tested yet** or **Never tested**, and **Changes not saved** while the card holds changes. **Save** is available once something changed. Once the settings are saved, the card offers a link to **Set up the synchronisation**, which takes you to the **Netbox** tab of **IT Landscape > Settings**.
 
-**Removing the connection.** Empty the address, save, and confirm. Kadratis deletes the address and the token, turns the connection and the automatic synchronisation off, and writes an entry to the audit log. Imported assets stay, with their link to Netbox, and so do your matches. A new connection starts again with a synchronisation you apply yourself before the hourly run resumes.
+**Removing the connection.** Empty the address, save, and confirm. Kadratis deletes the address and the token, turns the connection and the automatic synchronisation off, and writes an entry to the audit log. Imported assets stay, with their link to Netbox, and so do your matches, apart from those of the clusters. A new connection asks you to match the clusters again, and starts again with a synchronisation you apply yourself before the hourly run resumes.
 
 ---
 
@@ -112,10 +112,9 @@ The objects are sorted into four lists.
 
 - **To create**: objects with no counterpart in your workspace.
 - **To update**: objects matched to an existing asset that differs. Each one lists the fields that change, as `before → after`.
-- **Settled by you**: objects you chose to leave out. **Apply** records the choice.
 - **No longer in Netbox**: assets whose object has just disappeared. **Apply** notes it, then you decide what becomes of the asset.
 
-**Set aside** groups the objects that are left out by reason: role not mapped, site not mapped, no name in Netbox, ignored by you. Click a reason to see the first names. **Linked** lists the objects already tied to an asset.
+**Set aside** groups the objects that are left out by reason: role not mapped, site not mapped, no name in Netbox, ignored by you. Click a reason to see the first names. What you have just set aside is in **Ignored by you**, under **Left aside from the next Apply**, and **Apply** records the choice. **Linked** lists the objects already tied to an asset.
 
 ### Correct the lists before applying
 
@@ -123,12 +122,12 @@ Kadratis recognises an asset by its serial number, its host name or its name. Eq
 
 - **Accept**: takes the asset proposed, when there is only one.
 - **Choose something else**: search for the right asset, or choose **New asset**. A linked object moves to **To update** and shows what Netbox will change on that asset.
-- **Set aside**: the object is left out of this synchronisation and the next ones. No asset changes. After **Apply**, it is under **Set aside**, in **Ignored by you**.
+- **Set aside**: the object is left out of this synchronisation and the next ones. No asset changes. It leaves **Ready** at once and goes under **Set aside**, in **Ignored by you**.
 - **Take back**: cancels your decision.
 
 Tick several rows to accept them or set them aside together. The keys and **Undo** are the same as for the software: see [Decide](inventory-import.md#decide). An object already linked by an earlier run has no button: it is settled, and the row only shows what changes.
 
-Your decisions are kept in the open browser tab until you apply. Closing the tab loses them. Once applied, they hold: the automatic synchronisation follows the links you made.
+Your decisions are kept in the open browser tab until you apply. The browser warns you before you close or reload the tab, which loses them. Once applied, they hold: the automatic synchronisation follows the links you made.
 
 ### Apply
 
@@ -181,6 +180,8 @@ Two further rules keep the result clean:
 | Sub-location | |
 
 On an asset that is linked to Netbox, a managed field is shown as **Managed by Netbox** and cannot be edited. Change it in Netbox and the next run brings it over. Everything else on the asset stays editable as usual.
+
+**When the inventory of GLPI is read too, the operating system comes from GLPI.** Netbox keeps the other fields, and gives the operating system again when GLPI no longer sees the server. See [GLPI and Netbox together](inventory-import.md#glpi-and-netbox-together).
 
 **Only the fields Netbox actually fills for that object are locked.** Netbox has no notion of a domain, a device often has no platform, and it sometimes has no primary address. Those fields stay yours to complete, and since a synchronisation never writes an empty value, what you type there is never overwritten. The asset page says it in one line: "Netbox fills in the fields it provides. The others are yours to complete."
 
@@ -241,7 +242,7 @@ A synchronisation never sets an asset to **Retired**. Retiring equipment is a de
 
 ## Automatic synchronisation
 
-Turn **Automatic synchronisation** on in the integration card and Kadratis runs the same job every hour, applying the changes without a preview. The switch is per tenant, and only tenants that turned it on are visited. The hourly job never does the first import: it starts once you have applied a synchronisation yourself and it finished without error. Until then the switch can be on and nothing runs. An address that points to another Netbox server counts as a new first import. The same holds while a review is unfinished: as long as objects wait for their batch, the hourly job stays on hold, because it would import what nobody has read. It resumes once a synchronisation you apply leaves nothing waiting.
+Turn **Automatic synchronisation** on in the integration card and Kadratis runs the same job every hour, applying the changes without a preview. The switch is per tenant, and only tenants that turned it on are visited. The hourly job never does the first import: it starts once you have applied a synchronisation yourself and it finished without error. Until then the switch can be on and nothing runs. An address that points to another Netbox server counts as a new first import. Each asset is recognised by its serial number, or by its name when it has none. The others go through the review again, and you match the clusters again. The hourly job is also on hold while a review is unfinished, as long as objects wait for their batch, because it would import what nobody has read. It resumes once a synchronisation you apply leaves nothing waiting.
 
 Objects that need a decision are never resolved automatically. They pile up under **To decide** and wait for you.
 
