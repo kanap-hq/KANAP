@@ -504,6 +504,30 @@ async function testOneCount(world: World) {
   assert.match(file.content.toString(), /openssl[^\n]*3\.0\.13-0ubuntu3\.18[^\n]*Ubuntu 24\.04/);
 }
 
+/** While the packages wait, the updates say it; an inventory without a Linux server says nothing. */
+async function testSearchingSaid(world: World) {
+  const s = services(world);
+  const nvd = world.h.get('vulnerabilities/nvd-feed.service', 'NvdFeedService') as NvdFeedService;
+  const real = nvd.packagesPending;
+  let waiting = true;
+  nvd.packagesPending = (id: string) => waiting && id === world.tenantId;
+  try {
+    const said = async () => (await s.reach.searching(s.opts)).packages;
+    assert.equal(await said(), false, 'no server');
+    await read(world, [host('WIN-1', [software('Igor Pavlov', '7-Zip', '24.08')], {}, { name: 'Windows Server 2022', version: '21H2', build: '10.0.20348' })]);
+    await decideServer(world, 'WIN-1', { action: 'link', asset_id: await asset(world, 'WIN-1') });
+    await apply(world);
+    assert.equal(await said(), false, 'no list of packages');
+    await estate(world);
+    assert.equal(await said(), true);
+    assert.equal(((await vulnerabilityUpdatesAnswer(s.updates, s.reach, {}, s.opts, ALL, null)) as any).searching.packages, true, 'the assistant says it');
+    waiting = false;
+    assert.equal(await said(), false, 'compared, or its reading failed');
+  } finally {
+    nvd.packagesPending = real;
+  }
+}
+
 async function testWhatIsNotExamined(world: World) {
   const s = await estate(world);
   const state = async (name: string) => {
@@ -675,4 +699,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

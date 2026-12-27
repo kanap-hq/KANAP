@@ -1265,10 +1265,14 @@ export default function VulnerabilitiesPage() {
   );
 
   // A search ended: the list has its lines now. The selection stays, as the rows asked for are the same.
-  const { searching, noteAnswer } = useSearching(() => setRefreshKey((k) => k + 1));
+  const { searching, noteAnswer } = useSearching(() => setRefreshKey((k) => k + 1), updates);
   // Beside the total, while technologies wait for their vulnerabilities: the figures lack them.
   const withSearching = useCallback(
-    (total: string) => [total, searching && t('pages.vulnerabilities.searching', { count: searching.technologies })].filter(Boolean).join(' · '),
+    (total: string) => {
+      if (!searching) return total;
+      const said = !searching.packages ? 'searching' : searching.technologies > 0 ? 'searchingWithPackages' : 'searchingPackages';
+      return `${total} · ${t(`pages.vulnerabilities.${said}`, { count: searching.technologies })}`;
+    },
     [searching, t],
   );
   // The grid's total in rows, and in CVE as the counters of the technologies list and record.

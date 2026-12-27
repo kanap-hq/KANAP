@@ -176,6 +176,11 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         listAnswer({ technologies: 0 });
         await wait(120_000);
         expect([total(), reads() - before, grid.props!.refreshKey]).toEqual([alone, 13, refreshKey + 1]);
+        // The Linux packages are in the updates alone.
+        listAnswer({ technologies: 0, packages: true });
+        expect(total()).toBe(path === VIEW ? `${alone} · Search in progress for the Linux packages: the list is incomplete.` : alone);
+        listAnswer({ technologies: 2, packages: true });
+        expect(total()).toBe(`${alone} · Search in progress for 2 technologies${path === VIEW ? ' and the Linux packages' : ''}: the list is incomplete.`);
         page.unmount();
       }
     } finally {

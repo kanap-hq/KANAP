@@ -243,7 +243,7 @@ Once a server is updated, record its new exact version. The vulnerabilities it c
 - **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
 - **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
 - **Servers and containers not examined**: a line above the grid gives the number of servers and containers whose packages are listed and not examined. The record of the server or of the application says why.
-- **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many. While a search is in progress, the line at the bottom of both views says for how many technologies: until it ends, the list and its export are incomplete.
+- **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many. While a search is in progress, the line at the bottom of both views says for how many technologies, and whether it concerns the Linux packages: until it ends, the list and its export are incomplete.
 
 ## Changing the state of several rows
 
