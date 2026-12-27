@@ -108,8 +108,14 @@ export const minorStreamOf = (version: string): string | null => /[.+_]el(\d+_\d
  * Debian's backports write another mark after it, or none: their packages are not the distribution's.
  */
 const UBUNTU_FORM = /(?:ubuntu\d+(?:\.\d+)*|build\d+)(?:~\d\d\.\d\d(?:\.\d+)*)?(?:[+~]esm\d+)?$/;
-const DEBIAN_FORM = /-\d+(?:\.\d+)*(?:[+~]deb\d+u\d+(?:\.\d+)*|\+b\d+|\+nmu\d+)*$/;
+const DEBIAN_FORM = /-\d+(?:\.\d+)*(?:[+~]deb\d+u\d+(?:\.\d+)*|\+b\d+|\+nmu\d+)*$|^\d+(?:\.\d+)*[+~]deb\d+u\d+(?:\.\d+)*$/;
 export const hasDebForm = (version: string, release: LinuxRelease): boolean => (release.source === 'ubuntu' ? UBUNTU_FORM : DEBIAN_FORM).test(version);
+
+/** What a distribution writes itself has a number of its own, without a revision: `1.65.2`, `12.4+deb12u5`, `13ubuntu10.1`. */
+const OWN_NUMBER = /^\d+(?:\.\d+)*(?:[+~]deb\d+u\d+(?:\.\d+)*|\+nmu\d+|ubuntu\d+(?:\.\d+)*)*$/;
+/** Whether a version is written as those the distribution lists of the source: `known`. */
+export const hasSourceForm = (version: string, release: LinuxRelease, known: ReadonlySet<string>): boolean => (
+  hasDebForm(version, release) || (known.size > 0 && OWN_NUMBER.test(version) && [...known].every((one) => OWN_NUMBER.test(one))));
 
 /** The kernel image a running system names (`uname -r`): its number without its build, and its flavour. */
 export function debKernelKey(build: string | null | undefined): string | null {
