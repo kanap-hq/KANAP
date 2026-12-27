@@ -185,8 +185,7 @@ function Address() {
   return <div data-testid="address">{search}</div>;
 }
 
-function renderPage(path = '/it/technologies/end-of-support') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(path = '/it/technologies/end-of-support', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
@@ -712,6 +711,28 @@ describe('EndOfSupportReportPage', () => {
       params: { list: 'deadlines', horizon_months: 12, handling: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
       responseType: 'blob',
     }));
+  });
+
+  it('reads the deadlines again on every return, however recent the last read', async () => {
+    respondWithActions();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
+    const { unmount } = renderPage(undefined, client);
+    await screen.findByRole('link', { name: /HR rewrite/ });
+    unmount();
+    // Meanwhile the request became a project.
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      const answer: any = await base(url, config);
+      return url === '/technologies/reports/end-of-support'
+        ? { data: { ...answer.data, items: WITH_ACTIONS.map((row) => (row.key === APPLICATION.key ? { ...row, action_state: 'planned', actions: [project(30, 'HR project')] } : row)) } } as any
+        : answer;
+    });
+    renderPage(undefined, client);
+    expect(await screen.findByRole('link', { name: /HR project/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /HR rewrite/ })).toBeNull();
+    const before = reads();
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(reads()).toBe(before + 1));
   });
 
   it('filters the deadlines that leave servers out', async () => {

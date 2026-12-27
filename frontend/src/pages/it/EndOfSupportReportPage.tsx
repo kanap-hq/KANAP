@@ -583,8 +583,8 @@ function useDeadlineActions() {
       done = false;
       refused(getApiErrorMessage(err, t, t(failed)));
     }
-    // The next search leaves out what was attached, and offers what was created: another row may need it.
-    void queryClient.invalidateQueries({ queryKey: ['relation-add'] });
+    // The next search leaves out what was attached and offers what was created, and the lists and records opened next show it.
+    void queryClient.invalidateQueries({ refetchType: 'none' });
     await queryClient.invalidateQueries({ queryKey: ['technologies', 'end-of-support'] });
     setBusy(false);
     return done;
@@ -605,7 +605,6 @@ function useDeadlineActions() {
         ...(type === 'task' && record.serverIds.length > 0 ? { asset_ids: record.serverIds } : {}),
         ...(type === 'task' && record.applicationIds.length > 0 ? { application_ids: record.applicationIds } : {}),
       });
-      if (type === 'project') void queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
       // The links first: each set is written whole, and attaching adds the item's own.
       let linked = true;
       if (type !== 'task') await addLinks({ type, id: created.id }, record).catch(() => { linked = false; });
@@ -849,6 +848,9 @@ function GapsTable({ rows }: { rows: GapRow[] }) {
  * horizon and what it touches, and the missing data that keeps it from answering. Built on
  * `ReportLayout`, as the FTE reports (`pages/reports/CostPerFteReport.tsx`).
  */
+/** Its rows open records (a request approved, a server corrected) that change it: read again on every return, from a page or another tab. */
+const READ_AGAIN = { refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as const;
+
 export default function EndOfSupportReportPage() {
   const { t } = useTranslation('it');
   const { hasLevel } = useAuth();
@@ -877,11 +879,13 @@ export default function EndOfSupportReportPage() {
     queryFn: async () => (await api.get<{ until: string; applications_visible: boolean; action_types: ActionType[]; items: DeadlineRow[] }>(ENDPOINT, { params: { horizon_months: horizon } })).data,
     enabled: allowed && view === 'deadlines',
     placeholderData: (previous) => previous,
+    ...READ_AGAIN,
   });
   const gaps = useQuery({
     queryKey: ['technologies', 'end-of-support', 'gaps'],
     queryFn: async () => (await api.get<{ applications_visible: boolean; items: GapRow[] }>(`${ENDPOINT}/gaps`)).data,
     enabled: allowed && view === 'gaps',
+    ...READ_AGAIN,
   });
 
   const links = useDeadlineActions();
