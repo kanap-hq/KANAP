@@ -128,11 +128,11 @@ Your decisions are saved as you take them. You can leave the page and come back 
 
 ### Kad's check { #kad }
 
-When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What he settles goes to **Ready** or **Set aside**, marked "Kad" with his reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of his decisions.
+When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What it settles goes to **Ready** or **Set aside**, marked "Kad" with its reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of its decisions.
 
-Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. He checks each choice twice. When he cannot settle a row, he leaves it to you and says what is missing.
+Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. It checks each choice twice. When it cannot settle a row, it leaves it to you and says what is missing.
 
-When he has an answer but a doubt remains, such as another publisher or a machine that may be a test one, he suggests it. The row stays under **To decide**, with his suggestion first and a reason that starts with "Suggested, to confirm". **Accept** takes the suggestion, as your decision. When he suggests to set a software aside, the proposal reads **Set aside**, and **Accept** sets it aside. Tick **Kad's suggestions only** to see them together, then select those you agree with and accept them in one go. A suggestion goes away when a later import changes what the row may be.
+When it has an answer but a doubt remains, such as another publisher or a machine that may be a test one, it suggests it. The row stays under **To decide**, with its suggestion first and a reason that starts with "Suggested, to confirm". **Accept** takes the suggestion, as your decision. When it suggests to set a software aside, the proposal reads **Set aside**, and **Accept** sets it aside. Tick **Kad's suggestions only** to see them together, then select those you agree with and accept them in one go. A suggestion goes away when a later import changes what the row may be.
 
 Some decisions are always yours:
 
@@ -143,9 +143,9 @@ Some decisions are always yours:
 
 A component Kad set aside is looked at again when an import finds a product it could be.
 
-Under **Ready**, tick **Kad's decisions only** to review his choices.
+Under **Ready**, tick **Kad's decisions only** to review its choices.
 
-If Kad stops before the end, the page says why, and **Let Kad check** starts him again. When he has reached his limit for the day, he goes on by himself the next day; when the included messages of the month are used up, he goes on when there are messages again. With the included AI model, his checks use the [included messages](ai-models.md) of the workspace, shared with the assistant. To have him check only when you ask, turn off **Kad checks each import** in the [IT landscape settings](it-ops-settings.md#vulnerabilities). A check under way that nobody asked for then stops.
+If Kad stops before the end, the page says why, and **Let Kad check** starts it again. When it has reached its limit for the day, it goes on by itself the next day; when the included messages of the month are used up, it goes on when there are messages again. With the included AI model, its checks use the [included messages](ai-models.md) of the workspace, shared with the assistant. To have it check only when you ask, turn off **Kad checks each import** in the [IT landscape settings](it-ops-settings.md#vulnerabilities). A check under way that nobody asked for then stops.
 
 The AI model receives the publisher, name, versions and systems of a software, and its proposals. For a server, it receives the full name of the machine, domain included, its system, and the name and system of the records it may be. It never receives an address or a serial number.
 
