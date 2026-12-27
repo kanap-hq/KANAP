@@ -1869,7 +1869,8 @@
         "mailToConfirm": "Vulnerabilities to confirm",
         "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent",
         "kadChecksImports": "{{agent}} checks each import",
-        "kadChecksImportsHint": "After each import, {{agent}} settles what can be settled among the software and servers to decide. Nothing is written on a record before Apply. With the included AI model, these checks use the included messages of the workspace"
+        "kadChecksImportsHint": "After each import, {{agent}} settles what can be settled among the software and servers to decide. Nothing is written on a record before Apply",
+        "kadChecksImportsIncluded": "With the included AI model, these checks use the included messages of the workspace"
       },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",

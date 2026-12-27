@@ -1869,7 +1869,8 @@
         "mailToConfirm": "Vulnerabilidades por confirmar",
         "mailToConfirmHint": "Las que la versión conocida o las fuentes no permiten resolver. Una vulnerabilidad con explotación conocida se envía siempre",
         "kadChecksImports": "{{agent}} comprueba cada importación",
-        "kadChecksImportsHint": "Después de cada importación, {{agent}} resuelve lo que se puede resolver del software y los servidores por decidir. No se escribe nada en una ficha antes de Aplicar. Con el modelo de IA incluido, estas comprobaciones usan los mensajes incluidos del espacio de trabajo"
+        "kadChecksImportsHint": "Después de cada importación, {{agent}} resuelve lo que se puede resolver del software y los servidores por decidir. No se escribe nada en una ficha antes de Aplicar",
+        "kadChecksImportsIncluded": "Con el modelo de IA incluido, estas comprobaciones usan los mensajes incluidos del espacio de trabajo"
       },
       "loadFailed": "Error al cargar la configuración del panorama IT.",
       "updateFailed": "Error al actualizar la configuración",

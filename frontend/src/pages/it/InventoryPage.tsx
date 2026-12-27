@@ -535,10 +535,9 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const bulk = (action: ReviewAction, label: string) => <Button variant="action" size="small" onClick={() => act(action, chosen)}>{t(`${K}actions.${label}`)}</Button>;
   const searches = tab !== 'differences' && (!inGroups || reason !== null) && (rowsShown || filtered);
   // He goes by himself after a reading: a pass that stopped before the end can be started again.
-  const kadStopped = kad?.state === 'idle' && kad.remaining > 0;
-  const offersKad = tab === 'to_decide' && ((kad?.state === 'off' && count('to_decide') > 0) || kadStopped);
+  const offersKad = tab === 'to_decide' && (kad?.state === 'off' || kad?.state === 'idle') && kad.remaining > 0;
   // Without a model there is nothing to start, and the reason stays.
-  const kadProblem = (offersKad && kad && kad.remaining > 0) || (tab === 'to_decide' && kad?.problem === 'setup' && count('to_decide') > 0) ? kad?.problem : null;
+  const kadProblem = offersKad || (tab === 'to_decide' && kad?.problem === 'setup' && count('to_decide') > 0) ? kad?.problem : null;
   // An open group moves nothing: its search has its place from the start.
   const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || (tab === 'to_decide' && suggestedOnly) || chosen.length > 0);
   const suggestedByKad = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
@@ -606,7 +605,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
                       <WorkingLabel working={startingKad}>{t(`${K}kad.run`)}</WorkingLabel>
                     </Button>
                   )}
-                  {kadProblem && <Box component="span" role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}kad.problem.${kadProblem}`)}</Box>}
+                  {kadProblem && <Box component="span" role="status" sx={{ flex: '1 1 0', minWidth: 240, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}kad.problem.${kadProblem}`)}</Box>}
                   {searches && (
                     <TextField
                       variant="standard"
