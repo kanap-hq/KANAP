@@ -258,6 +258,14 @@ describe('VulnerabilitiesPage', () => {
     });
   });
 
+  it('leaves the text of the quick filter to the grid, as a reload and the link of a package bring it back', () => {
+    const state = { filterType: 'set', values: ['to_review'] };
+    expect(filterModelFromSearch('?q=Windows+Server')).toEqual({ state });
+    expect(filterModelFromSearch('?view=updates&q=openssl')).toEqual({ state });
+    expect(filterModelFromSearch('?q=CVE-2026')).toEqual({ state });
+    expect(filterModelFromSearch('?q=cve-2026-1001').cve_id).toEqual({ filterType: 'text', type: 'contains', filter: 'cve-2026-1001' });
+  });
+
   it('turns the asset and application of the address into Servers and Applications column filters', () => {
     const set = (values: string[]) => ({ filterType: 'set', values });
     expect(filterModelFromSearch('?asset=ast-12')).toEqual({ state: set(['to_review']), asset: set(['AST-12']) });
