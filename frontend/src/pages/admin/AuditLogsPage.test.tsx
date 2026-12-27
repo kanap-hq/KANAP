@@ -244,7 +244,7 @@ describe('AuditLogsPage', () => {
     renderPage();
     expect(column('source').valueFormatter({ value: 'budget_file' })).toBe('Import du fichier budgétaire');
     expect(column('source').filterParams.labelFormatter('budget_file')).toBe('Import du fichier budgétaire');
-    expect(column('source').valueFormatter({ value: 'ai_chat' })).toBe('Chat IA');
+    expect(column('source').valueFormatter({ value: 'ai_chat' })).toBe('Assistant IA');
     // The removal of a company from an application, with what it takes from its deployments and interfaces.
     expect(column('source').valueFormatter({ value: 'company_removal' })).toBe("Retrait d'une société");
     expect(column('source').filterParams.labelFormatter('company_removal')).toBe("Retrait d'une société");

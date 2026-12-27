@@ -495,10 +495,17 @@ describe('Inventory import', () => {
     });
 
     it('offers to let him check only when he does not do it by himself', async () => {
-      server.kad = { state: 'off', remaining: 0 };
+      server.kad = { state: 'off', remaining: 3 };
       show();
       fireEvent.click(await screen.findByRole('button', { name: 'Let Kad check' }));
       expect(await screen.findByText('Kad is checking… 3 left')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
+    });
+
+    it('offers nothing once he has looked at every row', async () => {
+      server.kad = { state: 'off', remaining: 0 };
+      show('/it/inventory?list=to_decide');
+      expect(await screen.findByRole('tab', { name: /To decide/ })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Let Kad check' })).not.toBeInTheDocument();
     });
 

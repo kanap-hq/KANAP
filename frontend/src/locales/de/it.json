@@ -1867,7 +1867,8 @@
         "mailToConfirm": "Zu bestätigende Schwachstellen",
         "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
         "kadChecksImports": "{{agent}} prüft jeden Import",
-        "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben. Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs"
+        "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben",
+        "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs"
       },
       "loadFailed": "Fehler beim Laden der IT-Landschaft-Einstellungen.",
       "updateFailed": "Fehler beim Aktualisieren der Einstellungen",
