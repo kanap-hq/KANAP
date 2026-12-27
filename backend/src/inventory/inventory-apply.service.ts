@@ -15,7 +15,7 @@ import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { technologyReference } from '../technologies/technology-rows';
 import type { ApplicationRights } from './inventory-applications';
 import { InventoryNamesService } from './inventory-names.service';
-import { connectionsFirst, filledNumber, filledNumbers, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, withoutNumber, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
+import { connectionsFirst, filledNumber, filledNumbers, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, withoutNumber, type GroupPlan, type LinkWrite, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
 import { auditedServer, auditedSoftware, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type InventorySource, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
@@ -233,14 +233,14 @@ export class InventoryApplyService {
 
   // ==================== WHAT IS READY ====================
 
-  /** What Apply would change on the records the machines already have, beside their software, by machine: the lists count and show it. */
-  async updates({ manager: mg, tenantId }: InventoryOpts, { source }: { source?: InventorySource | null } = {}): Promise<Map<string, ServerUpdate>> {
+  /** What Apply would change on the records the machines already have, or with `ready` on those they take, beside their software, by machine: the lists count and show it. */
+  async updates({ manager: mg, tenantId }: InventoryOpts, { source, ready = false }: { source?: InventorySource | null; ready?: boolean } = {}): Promise<Map<string, ServerUpdate>> {
     const hosts = (await this.hosts(mg, tenantId, { source: source ?? undefined })).filter(({ asset_id }) => asset_id).sort(connectionsFirst);
     if (hosts.length === 0) return new Map();
-    const linked = hosts.filter((host) => !fresh(host));
-    const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, linked)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
+    const shown = hosts.filter((host) => fresh(host) === ready);
+    const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, shown)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
     for (const { host, state, label, installed_version, current } of await this.systems(mg, tenantId, hosts)) {
-      if ((state !== 'write' && state !== 'fill') || fresh(host)) continue;
+      if ((state !== 'write' && state !== 'fill') || fresh(host) !== ready) continue;
       found.set(host.id, { ...found.get(host.id), operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(label, installed_version), ...(state === 'fill' ? { number: installed_version! } : {}) } });
     }
     return found;
@@ -252,7 +252,7 @@ export class InventoryApplyService {
     const hosts = await this.hosts(mg, tenantId, scope);
     const byId = new Map(hosts.map((host) => [host.id, host]));
     const rows = await withoutNestedLoops<InstallationRow[]>(mg,
-      `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, s.name AS software_name, s.package_format, s.target
+      `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, ${leftLinkSql('i')} AS left_link, s.name AS software_name, s.package_format, s.target
          FROM inventory_installations i
          JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id AND s.state = 'ready'
               AND (s.target_kind NOT IN ('technology', 'application') OR s.technology_id IS NOT NULL OR s.application_id IS NOT NULL)
@@ -274,7 +274,7 @@ export class InventoryApplyService {
       }
     }
     // A machine that takes a record starts again: what was written for it was on another one, or is gone.
-    for (const row of rows) if (fresh(byId.get(row.host_id)!)) Object.assign(row, { link_id: null, assignment_id: null, applied_version: null });
+    for (const row of rows) if (fresh(byId.get(row.host_id)!)) Object.assign(row, { left_link: row.link_id ?? row.left_link, link_id: null, assignment_id: null, applied_version: null });
 
     const wanted = scope.software_ids && new Set(scope.software_ids);
     const asked = groupsOf(rows, byId).filter(({ installations }) => !wanted || installations.some((row) => wanted.has(row.software_id)));
@@ -288,7 +288,7 @@ export class InventoryApplyService {
     const software = kept.filter(({ target }) => target.kind !== 'application');
     const names = await this.targets(mg, tenantId, software.map(({ target }) => target), completed);
     const deleted: Array<{ applied_to: string }> = await mg.query(
-      `SELECT DISTINCT applied_to FROM inventory_installations WHERE tenant_id = $1 AND applied_to IS NOT NULL AND link_id IS NULL AND assignment_id IS NULL`, [tenantId],
+      `SELECT DISTINCT applied_to FROM inventory_installations WHERE tenant_id = $1 AND applied_to NOT LIKE 'link:%' AND link_id IS NULL AND assignment_id IS NULL`, [tenantId],
     );
     const removed = new Set(deleted.map(({ applied_to }) => applied_to));
     const groups = await this.planned(mg, tenantId, software, names, removed, scope.decided);
@@ -353,7 +353,7 @@ export class InventoryApplyService {
    */
   async numbersToFill({ manager: mg, tenantId }: InventoryOpts, source?: InventorySource | null): Promise<Map<string, Array<{ id: string; host_id: string; number: string }>>> {
     const rows = await withoutNestedLoops<InstallationRow[]>(mg,
-      `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, s.name AS software_name, s.package_format, s.target, s.target AS stored
+      `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, ${leftLinkSql('i')} AS left_link, s.name AS software_name, s.package_format, s.target, s.target AS stored
          FROM asset_external_links h
          JOIN asset_technologies at ON at.tenant_id = h.tenant_id AND at.source <> '${INVENTORY_LINK_SOURCE}' AND at.technology_version_id IS NOT NULL AND (at.installed_version IS NULL OR ${numberFromInventorySql('at')})
               AND at.asset_id = ${RECORD}
@@ -769,7 +769,7 @@ export class InventoryApplyService {
     await withoutNestedLoops(mg,
       `UPDATE inventory_installations i SET applied_to = m.applied_to
          FROM ${before} JOIN inventory_installations m ON m.tenant_id = $1 AND m.host_id = gone.id AND m.applied_to IS NOT NULL AND m.link_id IS NULL AND m.assignment_id IS NULL
-        WHERE i.tenant_id = $1 AND i.host_id = w.id AND i.software_id = m.software_id`,
+        WHERE i.tenant_id = $1 AND i.host_id = w.id AND i.software_id = m.software_id AND (m.applied_to NOT LIKE 'link:%' OR i.applied_to IS NULL)`,
       [tenantId, taken],
     );
     await mg.query(`UPDATE asset_external_links h SET proposal = h.proposal || jsonb_build_object('filled', gone.proposal->'filled') FROM ${before} WHERE h.tenant_id = $1 AND h.id = w.id AND gone.proposal ? 'filled'`, [tenantId, taken]);
@@ -1081,7 +1081,7 @@ export class InventoryApplyService {
         CROSS JOIN LATERAL (
           SELECT COALESCE(bool_or(l.technology_id = at.technology_id), false) AS followed,
                  COALESCE(bool_or(l.technology_id IS DISTINCT FROM at.technology_id AND i.version = regexp_replace(at.installed_version, ' \\([a-z]+\\)$', '')), false) AS held,
-                 COALESCE(bool_or(s.state = 'ready' AND s.technology_id = at.technology_id AND i.link_id IS NULL AND i.applied_to IS NULL), false) AS next
+                 COALESCE(bool_or(s.state = 'ready' AND s.technology_id = at.technology_id AND i.link_id IS NULL AND (i.applied_to IS NULL OR i.applied_to LIKE 'link:%')), false) AS next
             FROM inventory_installations i
             JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
             LEFT JOIN asset_technologies l ON l.tenant_id = i.tenant_id AND l.id = i.link_id
