@@ -1,4 +1,4 @@
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Tooltip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { TokenUsage } from '../aiTypes';
 import { formatNumber } from '../../i18n/formatters';
@@ -34,6 +34,13 @@ export default function TokenUsageBar({ usage, lastRequestUsage }: TokenUsageBar
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const totalTokens = usage.input_tokens + usage.output_tokens;
 
+  const details = [
+    { label: t('tokenUsage.input'), value: usage.input_tokens },
+    { label: t('tokenUsage.output'), value: usage.output_tokens },
+    ...(lastRequestUsage ? [{ label: t('tokenUsage.lastInput'), value: lastRequestUsage.input_tokens }] : []),
+  ];
+
+  // The total alone: the detail is for whoever points at it, or reaches it with the keyboard.
   return (
     <Box
       data-testid="token-usage-bar"
@@ -43,22 +50,18 @@ export default function TokenUsageBar({ usage, lastRequestUsage }: TokenUsageBar
         bgcolor: 'action.hover',
       }}
     >
-      <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap">
-        <Typography variant="caption" color="text.secondary">
+      <Tooltip
+        describeChild
+        title={details.map(({ label, value }) => (
+          <Box key={label} component="span" sx={{ display: 'block' }}>
+            {label} {formatTokenCount(value, locale)}
+          </Box>
+        ))}
+      >
+        <Typography component="span" tabIndex={0} variant="caption" color="text.secondary">
           {t('tokenUsage.total')}{' '}<Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>{formatTokenCount(totalTokens, locale)}</Box>
         </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {t('tokenUsage.input')}{' '}<Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>{formatTokenCount(usage.input_tokens, locale)}</Box>
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {t('tokenUsage.output')}{' '}<Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>{formatTokenCount(usage.output_tokens, locale)}</Box>
-        </Typography>
-        {lastRequestUsage && (
-          <Typography variant="caption" color="text.secondary">
-            {t('tokenUsage.lastInput')}{' '}<Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>{formatTokenCount(lastRequestUsage.input_tokens, locale)}</Box>
-          </Typography>
-        )}
-      </Stack>
+      </Tooltip>
     </Box>
   );
 }

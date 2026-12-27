@@ -27,10 +27,12 @@ const RELATION_TABLES = [
  * Before "Cancel": what was written on the document since its creation. Its history's audit rows
  * give its fields (the body included: an autosave of new content counts, the template's content
  * given at the creation does not) and its attachments; the rest is no audit and is read directly:
- * - the versions, relations, classifications and contributors written after the creation (a row
- *   of the creation itself, such as the owner, the relations of the address or the template's
- *   classifications, carries the creation's time; a replaced set is written anew and counts);
- * - the attachments as they stand, and the comments.
+ * - the numbered versions (an automatic one repeats a text already counted), relations,
+ *   classifications and contributors written after the creation (a row of the creation itself, such
+ *   as the owner, the relations of the address or the template's classifications, carries the
+ *   creation's time; a replaced set is written anew and counts);
+ * - the attachments as they stand, the comments, and the fields its draft changes (a document
+ *   created published), which no audit row holds.
  * Nothing is written.
  */
 export function readDocumentCreationChanges(documentId: string, token: unknown, ctx: CreationContext): Promise<{ changes: CreationChanges }> {
@@ -38,12 +40,15 @@ export function readDocumentCreationChanges(documentId: string, token: unknown, 
     // The revision and the version number move with every save, beside the field it changed.
     ignoreFields: ['revision', 'current_version_number'],
     extra: async (changes, manager) => {
-      const later = (table: string) =>
-        `(SELECT count(*)::int FROM ${table} x WHERE x.tenant_id = d.tenant_id AND x.document_id = d.id AND x.created_at > d.created_at)`;
-      const [counts]: Array<{ versions: number; relations: number; classifications: number; contributors: number; attachments: number; comments: number }> =
+      const later = (table: string, condition = 'true') =>
+        `(SELECT count(*)::int FROM ${table} x WHERE x.tenant_id = d.tenant_id AND x.document_id = d.id AND x.created_at > d.created_at AND ${condition})`;
+      const [counts]: Array<{ draft_fields: number; versions: number; relations: number; classifications: number; contributors: number; attachments: number; comments: number }> =
         await manager.query(
-          `SELECT ${later('document_versions')} AS versions,
-                  ${RELATION_TABLES.map(later).join(' + ')} AS relations,
+          `SELECT ${later('document_versions', 'x.version_number IS NOT NULL')} AS versions,
+                  (SELECT (x.title <> d.title)::int + (coalesce(x.summary, '') <> coalesce(d.summary, ''))::int
+                          + (x.content_markdown <> d.content_markdown)::int
+                     FROM document_drafts x WHERE x.tenant_id = d.tenant_id AND x.document_id = d.id) AS draft_fields,
+                  ${RELATION_TABLES.map((table) => later(table)).join(' + ')} AS relations,
                   ${later('document_classifications')} AS classifications,
                   ${later('document_contributors')} AS contributors,
                   (SELECT count(*)::int FROM document_attachments x WHERE x.tenant_id = d.tenant_id AND x.document_id = d.id) AS attachments,
@@ -52,6 +57,7 @@ export function readDocumentCreationChanges(documentId: string, token: unknown, 
             WHERE d.tenant_id = $1 AND d.id = $2`,
           [ctx.tenantId, documentId],
         );
+      changes = { ...changes, fields: changes.fields + (counts?.draft_fields ?? 0) };
       changes = withChildCount(changes, 'attachment', counts?.attachments ?? 0);
       changes = withChildCount(changes, 'document_version', counts?.versions ?? 0);
       changes = withChildCount(changes, 'relation', counts?.relations ?? 0);

@@ -42,7 +42,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Budget > Berichte > Top-Zeilen**
 
-**Was Sie tun.** Prüfen Sie, dass die Filter Ihren Eingaben folgen: **Jahr**, OPEX oder CAPEX, **Anzahl Top**. Legen Sie weitere Zeilen an, um die Berichte zu füllen.
+**Was Sie tun.** Prüfen Sie, dass die Filter Ihren Eingaben folgen: **Jahr**, OPEX oder CAPEX, **Angezeigte Positionen**. Legen Sie weitere Zeilen an, um die Berichte zu füllen.
 
 **Was Sie sehen.** Ihre größten Zeilen des Jahres mit ihrem Anteil am Gesamtbetrag. Ein Klick auf eine Zeile öffnet sie.
 

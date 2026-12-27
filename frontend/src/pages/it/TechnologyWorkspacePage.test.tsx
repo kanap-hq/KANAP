@@ -22,6 +22,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
 const RANK: Record<string, number> = { reader: 1, member: 2, admin: 3 };
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (_resource: string, level: string) => RANK[auth.level] >= RANK[level] }),
 }));
@@ -215,7 +216,7 @@ describe('TechnologyWorkspacePage', () => {
       url === '/technologies/tech-1' || url === '/technologies/tec-3' ? { data: DETAIL } : base(url, config)
     ));
     renderAddressed(['/it/technologies/tech-1']);
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/it\/technologies\/TEC-3$/));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/it\/technologies\/TEC-3\/overview$/));
 
     renderAddressed(['/it/technologies/tec-3/overview']);
     await waitFor(() => expect(screen.getAllByTestId('location')[1]).toHaveTextContent('/it/technologies/TEC-3/overview'));

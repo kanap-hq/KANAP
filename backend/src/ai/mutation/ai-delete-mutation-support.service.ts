@@ -23,7 +23,7 @@ import { AiDeleteImpact, AiInterfaceDeleteInstances } from '../ai-write-texts';
 import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
-import { AiDocumentMutationSupportService } from './ai-document-mutation-support.service';
+import { AiDocumentMutationSupportService, AiDocumentSnapshot } from './ai-document-mutation-support.service';
 import { AiMasterDataMutationSupportService } from './ai-master-data-mutation-support.service';
 import { AiTaskMutationSupportService } from './ai-task-mutation-support.service';
 
@@ -108,6 +108,12 @@ function isoTimestamp(value: unknown): string | null {
 function instancesKey(value: unknown): string {
   const instances = (value as Partial<AiInterfaceDeleteInstances> | null | undefined)?.instances ?? [];
   return JSON.stringify(instances.map((instance) => [instance.environment, instance.name ?? null, instance.unnamed ?? null]));
+}
+
+/** The date of the last write of a document: a save of its draft does not move the document's own. */
+function documentFreshness(document: AiDocumentSnapshot): string | null {
+  const draftAt = document.draft?.updated_at ?? null;
+  return draftAt && document.updated_at && draftAt > document.updated_at ? draftAt : document.updated_at;
 }
 
 @Injectable()
@@ -275,7 +281,7 @@ export class AiDeleteMutationSupportService {
             id: document.document_id,
             ref: document.target_ref,
             title: document.target_title ?? 'Untitled document',
-            updatedAt: document.updated_at,
+            updatedAt: documentFreshness(document),
           },
           impact: await this.documentImpact(context, document.document_id),
         };
@@ -564,7 +570,9 @@ export class AiDeleteMutationSupportService {
   private async documentImpact(context: AiExecutionContextWithManager, documentId: string): Promise<AiDeleteImpact> {
     const [row] = await context.manager.query(
       `SELECT
-         (SELECT count(*)::int FROM document_versions WHERE tenant_id = $1 AND document_id = $2) AS versions,
+         (SELECT count(*)::int FROM document_drafts WHERE tenant_id = $1 AND document_id = $2) AS draft,
+         (SELECT count(*)::int FROM document_versions
+           WHERE tenant_id = $1 AND document_id = $2 AND version_number IS NOT NULL) AS versions,
          (SELECT count(*)::int FROM document_attachments WHERE tenant_id = $1 AND document_id = $2) AS attachments,
          (SELECT count(*)::int FROM document_references WHERE tenant_id = $1 AND target_document_id = $2) AS citing_documents,
          (SELECT count(*)::int FROM document_references WHERE tenant_id = $1 AND source_document_id = $2) AS cited_documents,
@@ -589,6 +597,7 @@ export class AiDeleteMutationSupportService {
       [context.tenantId, documentId, context.userId],
     );
     const counts: Record<string, number> = {
+      draft: Number(row?.draft ?? 0),
       versions: Number(row?.versions ?? 0),
       attachments: Number(row?.attachments ?? 0),
       citing_documents: Number(row?.citing_documents ?? 0),
@@ -856,7 +865,7 @@ export class AiDeleteMutationSupportService {
       }
       case 'documents': {
         const document = await this.documentSupport.resolveDocumentSnapshot(context, targetId);
-        this.assertNotChanged(entityType, expectedUpdatedAt, document.updated_at);
+        this.assertNotChanged(entityType, expectedUpdatedAt, documentFreshness(document));
         await this.knowledge.assertDocumentWritable(document.document_id, context.manager, context.userId);
         const refusal = await this.knowledge.managedDocumentRefusal(
           { id: document.document_id, title: document.target_title ?? '' },

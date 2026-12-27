@@ -42,6 +42,7 @@ import { TenantBaselineService } from '../tenants/tenant-baseline.service';
 import { TenantStatus } from '../tenants/tenant.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isTenantAdministrator } from '../onboarding/tenant-administrator';
+import { accountOfAddress, addressKey } from '../users/account-address';
 import { User } from '../users/user.entity';
 
 /**
@@ -1272,9 +1273,10 @@ export class DemoDataService implements OnApplicationShutdown {
         `SELECT email FROM trial_signups WHERE slug = $1`,
         [row.slug],
       );
-      const [user]: Array<{ id: string }> = signup?.email
-        ? await manager.query(`SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, [row.id, signup.email])
+      const users: Array<{ id: string; email: string }> = signup?.email
+        ? await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1 AND lower(btrim(email)) = $2`, [row.id, addressKey(signup.email)])
         : [];
+      const user = accountOfAddress(users, signup?.email);
       if (!user?.id) throw new Error('no administrator from the trial sign-up');
       await this.requireAdministrator(manager, row.id, user.id);
       return user.id;

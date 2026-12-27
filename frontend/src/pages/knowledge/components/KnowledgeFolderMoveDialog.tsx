@@ -14,6 +14,7 @@ import { KanapDialog, PropertyRow } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import { flattenFolders, type FolderNode } from './folderTree';
+import { MANAGED_DOCS_LIBRARY_SLUG } from './knowledgePlace';
 
 type DocumentLibrary = {
   id: string;
@@ -46,6 +47,7 @@ interface KnowledgeFolderMoveDialogProps {
   activeLibraryId: string | null;
   canChangeLibrary: boolean;
   initialTargetLibraryId?: string | null;
+  initialTargetFolderId?: string | null;
   templateLibraryId?: string | null;
   error?: string | null;
 }
@@ -75,6 +77,7 @@ export default function KnowledgeFolderMoveDialog({
   activeLibraryId,
   canChangeLibrary,
   initialTargetLibraryId = null,
+  initialTargetFolderId = null,
   templateLibraryId = null,
   error = null,
 }: KnowledgeFolderMoveDialogProps) {
@@ -83,18 +86,15 @@ export default function KnowledgeFolderMoveDialog({
   const sourceLibraryName = folder?.library_name || t('shared.unknown');
   const folderInTemplates = !!templateLibraryId && sourceLibraryId === templateLibraryId;
   const selectableLibraries = React.useMemo(() => {
-    if (!folder) {
-      return libraries.filter((library) => library.id !== templateLibraryId && library.can_write !== false);
-    }
     if (folderInTemplates) {
       return libraries.filter((library) => library.id === sourceLibraryId);
     }
     return libraries.filter((library) => {
       if (library.id === sourceLibraryId) return true;
-      if (library.id === templateLibraryId) return false;
+      if (library.id === templateLibraryId || library.slug === MANAGED_DOCS_LIBRARY_SLUG) return false;
       return library.can_write !== false;
     });
-  }, [folder, folderInTemplates, libraries, sourceLibraryId, templateLibraryId]);
+  }, [folderInTemplates, libraries, sourceLibraryId, templateLibraryId]);
   const defaultLibraryId = React.useMemo(() => {
     if (initialTargetLibraryId && selectableLibraries.some((library) => library.id === initialTargetLibraryId)) {
       return initialTargetLibraryId;
@@ -114,8 +114,8 @@ export default function KnowledgeFolderMoveDialog({
   React.useEffect(() => {
     if (!open) return;
     setTargetLibraryId(defaultLibraryId);
-    setTargetFolderId(null);
-  }, [defaultLibraryId, open]);
+    setTargetFolderId(defaultLibraryId === initialTargetLibraryId ? initialTargetFolderId : null);
+  }, [defaultLibraryId, initialTargetFolderId, initialTargetLibraryId, open]);
 
   const { data: folderTree } = useQuery({
     queryKey: ['knowledge-folders-tree', targetLibraryId],

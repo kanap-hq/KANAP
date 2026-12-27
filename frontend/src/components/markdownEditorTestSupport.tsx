@@ -304,17 +304,23 @@ async function settle() {
 function Harness({
   initial,
   disabled,
-  fillHeight,
   onChange,
   setValueRef,
   onImageUpload,
+  page,
+  onLeaveText,
+  onTyping,
+  onModSave,
 }: {
   initial: string;
   disabled: boolean;
-  fillHeight?: boolean;
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
   onImageUpload?: (file: File) => Promise<string>;
+  page?: boolean;
+  onLeaveText?: () => void;
+  onTyping?: () => void;
+  onModSave?: () => void;
 }) {
   const [value, setValue] = React.useState(initial);
   const [refreshNonce, setRefreshNonce] = React.useState(0);
@@ -327,9 +333,13 @@ function Harness({
       <MarkdownEditor
         value={value}
         disabled={disabled}
-        fillHeight={fillHeight}
         refreshNonce={refreshNonce}
         onImageUpload={onImageUpload}
+        page={page}
+        fullToolbar={page}
+        onLeaveText={onLeaveText}
+        onTyping={onTyping}
+        onModSave={onModSave}
         onChange={(markdown) => {
           onChange(markdown);
           setValue(markdown);
@@ -354,9 +364,19 @@ export async function mountEditor(
   text: string,
   {
     disabled = false,
-    fillHeight = false,
     onImageUpload,
-  }: { disabled?: boolean; fillHeight?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
+    page,
+    onLeaveText,
+    onTyping,
+    onModSave,
+  }: {
+    disabled?: boolean;
+      onImageUpload?: (file: File) => Promise<string>;
+    page?: boolean;
+    onLeaveText?: () => void;
+    onTyping?: () => void;
+    onModSave?: () => void;
+  } = {},
 ) {
   const onChange = vi.fn<(markdown: string) => void>();
   const setValueRef = { current: (_markdown: string, _refresh?: boolean) => {} };
@@ -364,8 +384,11 @@ export async function mountEditor(
     <Harness
       initial={text}
       disabled={disabled}
-      fillHeight={fillHeight}
       onImageUpload={onImageUpload}
+      page={page}
+      onLeaveText={onLeaveText}
+      onTyping={onTyping}
+      onModSave={onModSave}
       onChange={onChange}
       setValueRef={setValueRef}
     />,
@@ -400,6 +423,8 @@ export async function mountEditor(
     async appendParagraph(paragraph: string) {
       const editor = (content() as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
       await act(async () => {
+        // What a key, a dictation or a correction sends: without it the change is the editor's own.
+        content().dispatchEvent(new Event('beforeinput', { bubbles: true }));
         editor.update(() => {
           // The editor ends a text with an empty paragraph when its last block is not one.
           const last = $getRoot().getLastChild();

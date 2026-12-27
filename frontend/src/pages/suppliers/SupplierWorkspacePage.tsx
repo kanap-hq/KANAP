@@ -1,7 +1,7 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, IconButton, Link as MuiLink, Stack, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -10,6 +10,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
 import useAutosave, { useAutosaveRegistry, type AutosaveStatus } from '../../hooks/useAutosave';
+import { useRecordTab, useRecordTabMemory } from '../../hooks/useRecordTab';
 import { useSupplierNav } from '../../hooks/useSupplierNav';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
@@ -84,7 +85,7 @@ function useListContext() {
 }
 
 export default function SupplierWorkspacePage() {
-  const params = useParams();
+  const { params } = useRecordTab('supplier');
   const location = useLocation();
   // The address names the supplier by its reference (`SUP-12`); a uuid or `sup-12` moves to it once read.
   const id = String(params.id || '');
@@ -104,6 +105,7 @@ export default function SupplierWorkspacePage() {
 }
 
 function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
+  const { remember: rememberTab } = useRecordTabMemory('supplier');
   const { t } = useTranslation(['master-data', 'common']);
   const theme = useTheme();
   const navigate = useNavigate();
@@ -455,6 +457,7 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
           { key: RECORD_HISTORY_TAB_KEY, label: t('shared.labels.history'), disabled: isCreate },
         ]}
         onTabChange={(next) => goTo(reference ?? id, next as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey={DRAWER_KEY}
         backLabel={t('suppliers.title')}
         onBack={isCreate ? leave : close}

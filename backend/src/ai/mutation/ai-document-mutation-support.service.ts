@@ -65,6 +65,18 @@ export type AiDocumentSnapshot = {
   template_document_title: string | null;
   updated_at: string | null;
   relations: AiDocumentRelationState;
+  /** The unpublished text, when there is one. The fields above are the published ones. */
+  draft: AiDocumentDraftSnapshot | null;
+  /** A change of the title, summary or body goes to the draft (`KnowledgeService.update`). */
+  writes_to_draft: boolean;
+};
+
+export type AiDocumentDraftSnapshot = {
+  title: string;
+  summary: string | null;
+  content_markdown: string;
+  revision: number;
+  updated_at: string;
 };
 
 export type AiDocumentCreateDefaults = {
@@ -576,7 +588,30 @@ export class AiDocumentMutationSupportService {
       template_document_title: document.template_document_title ?? null,
       updated_at: document.updated_at ? new Date(document.updated_at).toISOString() : null,
       relations: this.toRelationState(document.relations),
+      draft: document.draft ? {
+        title: document.draft.title,
+        summary: document.draft.summary ?? null,
+        content_markdown: String(document.draft.content_markdown || ''),
+        revision: Number(document.draft.revision),
+        updated_at: new Date(document.draft.updated_at).toISOString(),
+      } : null,
+      writes_to_draft: document.is_managed_integrated_document !== true && (document.status === 'published' || !!document.draft),
     };
+  }
+
+  /** What a card keeps of the revisions it read: the document's, and the draft's for a write that goes there. */
+  revisionValues(document: AiDocumentSnapshot): Record<string, unknown> {
+    return {
+      revision: document.revision,
+      ...(document.writes_to_draft ? { writes_to_draft: true, draft_revision: document.draft?.revision ?? null } : {}),
+    };
+  }
+
+  /** At the approval: the document and its draft are the ones the card was made from. */
+  assertRevisionsUnchanged(live: AiDocumentSnapshot, current: Record<string, unknown>): void {
+    if (live.revision !== Number(current.revision) || (live.draft?.revision ?? null) !== (current.draft_revision ?? null)) {
+      throw new ConflictException('Document changed after the preview was created.');
+    }
   }
 
   private async getExactDocumentSnapshot(

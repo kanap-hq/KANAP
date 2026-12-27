@@ -128,7 +128,7 @@ View cost allocations across all companies with summary KPIs and intercompany fl
 
 **Overall total card**: The grand total for the selected metric and year, plus counts of companies, detailed lines, and KPI coverage.
 
-**Company totals table** (when enabled):
+**Company totals table** (when enabled): every company that is charged or that pays. A company that only pays shows an amount of 0 and a negative net. The KPI table and its totals keep the companies that are charged.
 
 - Company name
 - Amount for the selected metric
@@ -237,7 +237,7 @@ Identify your largest budget lines for a given year.
 - **Measure**: **Amount** or **FTE** (see [Choosing amount or FTE](#choosing-amount-or-fte))
 - **Year**: Previous, current, or next year
 - **Metric**: Any shown budget column. Starts on the default column
-- **Top count**: How many lines to show (default: 10, minimum: 1)
+- **Lines shown**: How many lines to show (default: 10, minimum: 1)
 - **Chart type**: Pie chart or horizontal bar chart
 - **Exclude lines**: Tick the lines to leave out
 - **Exclude accounts**: Tick the accounts to leave out
@@ -278,7 +278,7 @@ Identify the biggest changes between two budget columns (any combination of year
 - **Measure**: **Amount** or **FTE** (see [Choosing amount or FTE](#choosing-amount-or-fte))
 - **Source year** and **Source metric**: The baseline column to compare from
 - **Destination year** and **Destination metric**: The target column to compare to
-- **Top count**: How many lines to show per direction (default: 10)
+- **Lines shown**: How many lines to show per direction (default: 10)
 - **Chart type**: Pie chart (single direction only) or horizontal bar chart
 - **Exclude lines**: Tick the lines to leave out
 - **Exclude accounts**: Tick the accounts to leave out

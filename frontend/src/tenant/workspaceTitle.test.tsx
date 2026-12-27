@@ -1,9 +1,9 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setWorkspaceTitle, useRecordTitle } from './workspaceTitle';
+import { setWorkspaceTitle, usePageTitle } from './workspaceTitle';
 
 function RecordPage({ title }: { title: string | null }) {
-  useRecordTitle(title);
+  usePageTitle(title);
   return null;
 }
 
@@ -26,6 +26,14 @@ describe('workspace title', () => {
     expect(document.title).toBe('PRJ-3 New ERP | Acme Industries');
     view.unmount();
     expect(document.title).toBe('Acme Industries');
+  });
+
+  it('keeps the page in the title when the workspace is named after it, and follows the page', () => {
+    const view = render(<RecordPage title="Tasks" />);
+    setWorkspaceTitle('Acme Industries');
+    expect(document.title).toBe('Tasks | Acme Industries');
+    view.rerender(<RecordPage title="Contracts" />);
+    expect(document.title).toBe('Contracts | Acme Industries');
   });
 
   it('leaves the title alone while the record is not loaded', () => {

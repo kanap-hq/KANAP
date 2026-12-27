@@ -81,7 +81,7 @@ describe('ContractRenewalDecision', () => {
     const box = screen.getByTestId('contract-renewal-decision');
     expect(box).toHaveTextContent('contracts.renewal.dueBefore {"date":"30 Dec 26"}');
     expect(box).toHaveTextContent('contracts.deadlines.inDays {"count":78}');
-    expect(screen.getByRole('link', { name: 'T-142' })).toHaveAttribute('href', '/portfolio/tasks/T-142/overview');
+    expect(screen.getByRole('link', { name: 'T-142' })).toHaveAttribute('href', '/portfolio/tasks/T-142');
     expect(box).toHaveTextContent('contracts.renewal.taskFor {"name":"Thomas Berger"}');
     expect(box).toHaveTextContent('contracts.renewal.withoutDecision {"count":12,"date":"1 Jul 27"}');
     expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal');
@@ -118,6 +118,15 @@ describe('ContractRenewalDecision', () => {
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts/c-1/renewal/terminate', { reason: null, end_date: '2027-06-30' }));
     expect(await screen.findByText(/contracts\.renewal\.terminatedBy/)).toBeInTheDocument();
     expect(screen.getByText(/contracts\.renewal\.noticeHint/)).toHaveTextContent('{"date":"30 Dec 26"}');
+  });
+
+  it('closes the termination form on Escape, without terminating', async () => {
+    renderBox(PENDING);
+    fireEvent.click(await screen.findByRole('button', { name: 'contracts.renewal.terminate' }));
+    expect(screen.getByTestId('contract-renewal-consequences')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('contract-renewal-consequences')).toBeNull());
+    expect(mocked.post).not.toHaveBeenCalled();
   });
 
   it('proposes the end the notice allows, takes another day with a warning before it, and its consequences', async () => {

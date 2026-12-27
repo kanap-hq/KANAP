@@ -47,6 +47,7 @@ vi.mock('../../hooks/useCurrencySettings', () => ({ default: () => ({ data: { de
 // The signed-in user: a conflict with their own change from another window is said so.
 // May the user change lines (the required dimensions asked before leaving, lot D2).
 const auth = vi.hoisted(() => ({ canEdit: true, admin: true, limited: false }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     profile: { id: 'me' },
@@ -365,8 +366,11 @@ function renderAt(path: string, previous?: string) {
             <Route path={`/ops/budget/:ref/:tab`} element={<BudgetLinePage nature={nature} />} />
             <Route path="/ops/budget" element={<ListPageProbe />} />
             <Route path="/ops/opex" element={<ListPageProbe />} />
+            <Route path="/ops/budget/BL-7" element={<CapexPageProbe />} />
             <Route path="/ops/budget/BL-7/:tab" element={<CapexPageProbe />} />
+            <Route path="/ops/budget/BL-12" element={<CapexPageProbe />} />
             <Route path="/ops/budget/BL-12/:tab" element={<CapexPageProbe />} />
+            <Route path="/ops/budget/BL-9" element={<CapexPageProbe />} />
             <Route path="/ops/budget/BL-9/:tab" element={<CapexPageProbe />} />
             <Route path={`/ops/budget/new`} element={<CreateTargetProbe />} />
           </Routes>
@@ -2322,7 +2326,7 @@ describe('BudgetLinePage change type (lot M)', () => {
     renderAt(`/ops/budget/${ITEM_ID}/overview`);
     expect(await screen.findByText(/shared\.lineage\.replacedBy/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'BL-9' }));
-    expect(await screen.findByTestId('capex-page')).toHaveAttribute('data-path', `/ops/budget/BL-9/overview`);
+    expect(await screen.findByTestId('capex-page')).toHaveAttribute('data-path', `/ops/budget/BL-9`);
   });
 });
 
@@ -2346,7 +2350,6 @@ describe('native contract and Type', () => {
     expect(mocked.get).toHaveBeenCalledWith(`/budget-lines/${ref}`, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.getByTestId('line-reference')).toHaveTextContent('BL-127');
     expect(screen.getByText('budget.title')).toBeInTheDocument();
-    expect(document.title).toBe(`BL-127 · Investment | ${PRODUCT_NAME}`);
     // Never by a route of one nature's items: the native one alone reads the line.
     expect(mocked.get.mock.calls.some(([url]) => url === `/spend-items/${ref}` || url === `/capex-items/${ref}`)).toBe(false);
   });

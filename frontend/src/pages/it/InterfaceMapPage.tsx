@@ -579,7 +579,7 @@ export default function InterfaceMapPage() {
                                             <Button
                                               variant="text"
                                               size="small"
-                                              onClick={() => navigate(`/it/assets/${srv.asset_reference || srv.id}/overview`)}
+                                              onClick={() => navigate(`/it/assets/${srv.asset_reference || srv.id}`)}
                                               sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0 }}
                                             >
                                               {srv.name}
@@ -677,7 +677,7 @@ export default function InterfaceMapPage() {
                           <Button
                             variant="contained"
                             size="small"
-                            onClick={() => navigate(`/it/applications/${summary?.data?.reference || selectedNode.applicationId || selectedNode.id}/overview`)}
+                            onClick={() => navigate(`/it/applications/${summary?.data?.reference || selectedNode.applicationId || selectedNode.id}`)}
                           >
                             {t('pages.interfaceMap.openApplication')}
                           </Button>

@@ -53,7 +53,7 @@ export default function SuppliersPage() {
   }, []);
   const getSupplierHref = useCallback((row: any) => {
     const sp = buildWorkspaceSearch();
-    return `/master-data/suppliers/${itemAddress('supplier', row)}/overview?${sp.toString()}`;
+    return `/master-data/suppliers/${itemAddress('supplier', row)}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const columns: EnhancedColDef<any>[] = useMemo(() => [

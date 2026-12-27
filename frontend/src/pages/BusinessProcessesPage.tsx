@@ -75,7 +75,7 @@ export default function BusinessProcessesPage() {
   }, []);
   const getBusinessProcessHref = useCallback((row: BusinessProcessRow) => {
     const sp = buildWorkspaceSearch();
-    return `/master-data/business-processes/${row.id}/overview?${sp.toString()}`;
+    return `/master-data/business-processes/${row.id}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const columns: EnhancedColDef<BusinessProcessRow>[] = useMemo(

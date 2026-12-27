@@ -13,6 +13,7 @@ import { DocumentAsset } from './document-asset.entity';
 import { DocumentAttachment } from './document-attachment.entity';
 import { DocumentClassification } from './document-classification.entity';
 import { DocumentContributor } from './document-contributor.entity';
+import { DocumentDraft } from './document-draft.entity';
 import { DocumentEditLock } from './document-edit-lock.entity';
 import { DocumentFolder } from './document-folder.entity';
 import { DocumentIncident } from './document-incident.entity';
@@ -50,6 +51,7 @@ import { InlineImageResolverService } from './inline-image-resolver.service';
       DocumentLibraryMember,
       DocumentType,
       DocumentVersion,
+      DocumentDraft,
       DocumentEditLock,
       DocumentAttachment,
       DocumentActivity,

@@ -516,6 +516,29 @@ function mapPrimaryIp(
 }
 
 /**
+ * The new primary address takes the place of the first address of the same
+ * type; every other address, management ones included, stays in its order.
+ * With no address of that type the new one goes first and nothing is removed.
+ * The preview and the write both go through this one function, so they cannot
+ * disagree about what "the primary address" replaces.
+ */
+export function replacePrimaryIpAddress(
+  current: MappedIpAddress[] | null | undefined,
+  incoming: MappedIpAddress,
+): { addresses: MappedIpAddress[]; replaced: MappedIpAddress | null } {
+  const entries = Array.isArray(current) ? current : [];
+  if (entries.some((entry) => entry.ip === incoming.ip)) {
+    return { addresses: entries, replaced: null };
+  }
+  const index = entries.findIndex((entry) => entry.type === incoming.type);
+  if (index >= 0) {
+    const replaced = entries[index];
+    return { addresses: entries.map((entry, i) => (i === index ? incoming : entry)), replaced };
+  }
+  return { addresses: [incoming, ...entries], replaced: null };
+}
+
+/**
  * The fields this mapping actually carries a value for, which is exactly what
  * a run would write for this object. Netbox has no domain notion, often no
  * platform and sometimes no primary address: everything else stays the

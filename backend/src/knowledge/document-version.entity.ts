@@ -13,8 +13,9 @@ export class DocumentVersion {
   @Column('uuid')
   document_id!: string;
 
-  @Column('int')
-  version_number!: number;
+  /** Null: an automatic version (the text before a writing session), for those who can write the document. */
+  @Column('int', { nullable: true })
+  version_number!: number | null;
 
   @Column('text')
   title!: string;

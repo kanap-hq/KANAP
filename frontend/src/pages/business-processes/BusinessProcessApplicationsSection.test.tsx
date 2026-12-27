@@ -52,7 +52,7 @@ function renderSection(items: Row[] | null) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <MemoryRouter initialEntries={['/master-data/business-processes/bp-1/overview']}>
+        <MemoryRouter initialEntries={['/master-data/business-processes/bp-1']}>
           <Routes>
             <Route path="*" element={<><BusinessProcessApplicationsSection id="bp-1" /><Location /></>} />
           </Routes>
@@ -77,7 +77,7 @@ describe('BusinessProcessApplicationsSection', () => {
     expect(within(table).getByText('Business critical')).toBeTruthy();
     expect(within(table).getByText('Marc Petit, Claire Dubois')).toBeTruthy();
     fireEvent.click(within(table).getByText('SAP ERP'));
-    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-12/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-12');
   });
 
   it('adds an application from a search, without the linked ones', async () => {

@@ -23,12 +23,11 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { resolveOfferedCatalogCode, resolveOfferedCatalogCodes } from '../../it-ops-settings/catalog-resolve';
 import { StorageService } from '../../common/storage/storage.service';
 import { unreferencedPaths } from '../../common/storage-path-refs';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
 import type { ApplicationBulkValues } from '../application-bulk-edit';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { fixMulterFilename } from '../../common/upload';
+import { newStoredFile } from '../../common/storage/storage-key';
 import { ShareItemDto } from '../../notifications/dto/share-item.dto';
 import { shareRecipientsOf } from '../../notifications/share-recipients';
 import { displayName } from '../../common/display-name';
@@ -577,11 +576,10 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       size: (file as any).size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join('files', tenant_id, 'applications', resolvedAppId, stored);
+    const { storedName, key } = newStoredFile([tenant_id, 'applications', resolvedAppId], validated.extension);
     await this.storage.putObject({ key, body: buf as Buffer, contentType: validated.mimeType, contentLength: validated.size, sse: 'AES256' });
     const repo = mg.getRepository(ApplicationAttachment);
-    const saved = await repo.save(repo.create({ application_id: resolvedAppId, original_filename: originalName, stored_filename: stored, mime_type: validated.mimeType || null, size: validated.size, storage_path: key }));
+    const saved = await repo.save(repo.create({ application_id: resolvedAppId, original_filename: originalName, stored_filename: storedName, mime_type: validated.mimeType || null, size: validated.size, storage_path: key }));
     await this.audit.log({ table: 'application_attachments', recordId: (saved as any).id, action: 'create', before: null, after: saved, userId }, { manager: mg });
     return saved;
   }

@@ -37,6 +37,34 @@ assertScopeNatures('scheduled-notifications', BUDGET_ITEM_TABLES, (t) => t.table
 /** The person is the task's assignee or one of its owners (named on it); `user` is the SQL parameter. */
 const NAMED_ON_TASK = (user: string) => `(t.assignee_user_id IS NOT DISTINCT FROM ${user}::uuid OR t.owner_ids @> to_jsonb(${user}::text))`;
 
+/**
+ * The last status event of the week per task, from `audit_log` (the weekly report's rule): a
+ * creation counts, as does an update that changed the status, so a task created already `done`
+ * and a task retitled after closing keep their closing date. `tenant`, `start` and `end` are the
+ * week queries' parameters ($1, $2 and $3).
+ */
+const lastStatusEventsCte = (tenant: string, start: string, end: string) => `
+  last_status_event AS (
+    SELECT DISTINCT ON (al.record_id)
+      al.record_id,
+      al.tenant_id,
+      al.created_at,
+      al.after_json->>'status' AS last_status
+    FROM audit_log al
+    WHERE al.tenant_id = ${tenant}
+      AND al.table_name = 'tasks'
+      AND al.record_id IS NOT NULL
+      AND al.action IN ('create', 'update')
+      AND al.created_at >= ${start}
+      AND al.created_at < ${end}
+      AND (
+        al.action = 'create'
+        OR al.before_json->>'status' IS DISTINCT FROM al.after_json->>'status'
+      )
+    ORDER BY al.record_id, al.created_at DESC, al.id DESC
+  )
+`;
+
 type WeeklyTaskRow = { id: string; item_number: number | null; title: string; named: boolean; related_object_type: string | null };
 
 @Injectable()
@@ -613,14 +641,14 @@ export class ScheduledNotificationsService implements OnModuleInit {
     topTasks: Array<{ id: string; itemNumber: number | null; title: string; dueDate: string | Date | null; priority: string }>;
   }> {
     const closed: WeeklyTaskRow[] = await mg.query(
-      `SELECT t.id, t.item_number, t.title, t.related_object_type, ${NAMED_ON_TASK('$4')} AS named
+      `WITH ${lastStatusEventsCte('$1', '$2', '$3')}
+       SELECT t.id, t.item_number, t.title, t.related_object_type, ${NAMED_ON_TASK('$4')} AS named
        FROM tasks t
+       JOIN last_status_event lse ON lse.record_id = t.id AND lse.tenant_id = t.tenant_id AND lse.last_status = 'done'
        WHERE t.tenant_id = $1
          AND t.status = 'done'
-         AND t.updated_at >= $2
-         AND t.updated_at < $3
          AND (${NAMED_ON_TASK('$4')} OR t.creator_id = $4)
-       ORDER BY t.updated_at DESC`,
+       ORDER BY lse.created_at DESC`,
       [tenantId, weekStart, weekEnd, userId],
     );
     const active: Array<WeeklyTaskRow & { dueDate: string | Date | null; priority: string }> = await mg.query(
@@ -706,14 +734,14 @@ export class ScheduledNotificationsService implements OnModuleInit {
 
     // Query 3: Tasks closed on my projects (excluding my own tasks)
     const tasksClosedOnProjects = await mg.query(
-      `SELECT t.id, t.item_number, t.title, p.name as "projectName"
+      `WITH ${lastStatusEventsCte('$1', '$2', '$3')}
+       SELECT t.id, t.item_number, t.title, p.name as "projectName"
        FROM tasks t
+       JOIN last_status_event lse ON lse.record_id = t.id AND lse.tenant_id = t.tenant_id AND lse.last_status = 'done'
        JOIN portfolio_projects p ON t.related_object_id = p.id
          AND t.related_object_type = 'project'
        WHERE t.tenant_id = $1
          AND t.status = 'done'
-         AND t.updated_at >= $2
-         AND t.updated_at < $3
          AND (
            p.business_lead_id = $4
            OR p.it_lead_id = $4
@@ -729,7 +757,7 @@ export class ScheduledNotificationsService implements OnModuleInit {
            OR t.creator_id = $4
            OR t.owner_ids @> to_jsonb($4::text)
          )
-       ORDER BY t.updated_at DESC
+       ORDER BY lse.created_at DESC
        LIMIT 20`,
       [tenantId, weekStart, weekEnd, userId],
     );

@@ -142,7 +142,7 @@ async function casesFor(itemType: 'contract' | 'opex' | 'capex') {
     assert.equal(sent.length, 1, label('opted in → exactly one email'));
     assert.equal(sent[0].to, ALICE.email);
     if (itemType === 'contract') assert.ok(sent[0].html.includes('/ops/contracts/CTR-7/overview'), label('email links the contract by its reference'));
-    else assert.ok(sent[0].html.includes('/ops/budget/BL-127'), label('email links the native BL reference'));
+    else assert.ok(sent[0].html.includes('/ops/budget/BL-127/overview'), label('email links the native BL reference'));
 
     await warn(svc, itemType, [ALICE]);
     assert.equal(sent.length, 1, label('same item and warning again right after → deduped'));

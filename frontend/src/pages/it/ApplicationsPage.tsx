@@ -357,6 +357,7 @@ export default function ApplicationsPage() {
 
   const buildAppHref = useCallback((row: AppRow | null | undefined, tab: 'overview' | 'ownership' | 'technical' | 'relations' | 'compliance' | 'instances') => {
     if (!row?.id) return undefined;
+    // An ordinary cell names no tab: the application opens on the last one used.
     const workspaceTab = tab === 'instances'
       ? 'deployments'
       : tab === 'technical'
@@ -365,10 +366,12 @@ export default function ApplicationsPage() {
           ? 'business'
           : tab === 'ownership'
             ? 'overview'
-            : tab;
+            : tab === 'overview'
+              ? null
+              : tab;
     const routeId = row.sequential_id || row.id;
     const sp = buildWorkspaceSearch();
-    return `/it/applications/${routeId}/${workspaceTab}?${sp.toString()}`;
+    return `/it/applications/${routeId}${workspaceTab ? `/${workspaceTab}` : ''}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   // The suite a row belongs to (its first one, the one named in the cell); the row itself as a fallback.

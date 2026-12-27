@@ -1,6 +1,8 @@
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
@@ -20,6 +22,7 @@ import type {
   IntegratedDocumentSaveStatus,
 } from '../../components/IntegratedDocumentEditor';
 import useAutosave, { autosaveErrorMessage } from '../../hooks/useAutosave';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { sendPatchBuffer, usePatchBuffer } from '../../hooks/patchBuffer';
 import { useIncidentItemNav } from '../../hooks/useModuleItemNav';
 import { useLocale } from '../../i18n/useLocale';
@@ -83,7 +86,7 @@ export function IncidentWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const { hasLevel, profile } = useAuth();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('incident');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const dialogs = useKanapDialogs();
@@ -666,6 +669,13 @@ export function IncidentWorkspacePage() {
           onCancel={() => { if (isCreate) void handleClose(); else void cancelCreation(); }}
         />
       )}
+      {!isCreate && !creation.beingCreated && (
+        <TextTooltip asChild title={t('common:buttons.close')}>
+          <IconButton onClick={() => { void handleClose(); }} aria-label={t('common:buttons.close')} size="small">
+            <CloseIcon />
+          </IconButton>
+        </TextTooltip>
+      )}
     </>
   );
 
@@ -724,6 +734,7 @@ export function IncidentWorkspacePage() {
         activeTab={validTab}
         tabs={tabs}
         onTabChange={(next) => { void handleTabChange(next); }}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.incidents.drawerOpen"
         backLabel={t('workspace.incident.backLabel')}
         onBack={() => { void handleClose(); }}

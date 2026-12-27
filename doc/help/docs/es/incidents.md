@@ -122,7 +122,7 @@ El panel permanece visible en todas las pestañas y guarda a medida que edita.
 
 - **Inicio**: cuándo empezó realmente el incidente
 - **Detectado**: cuándo se advirtió (obligatorio)
-- **Resuelto**: se rellena automáticamente al pasar el estado a Resuelto y sigue siendo editable mientras el incidente está abierto, para corregirlo a la hora real del restablecimiento
+- **Resuelto**: se rellena automáticamente al pasar el estado a Resuelto y sigue siendo editable mientras el incidente está abierto, para corregirlo a la hora real del restablecimiento. No puede ser anterior a la detección
 - **Cerrado**: de solo lectura, se marca al cerrar el incidente
 
 **Personas**: **Notificante** (quien lo registró) y **Responsable** (quien lo gestiona).
@@ -155,7 +155,7 @@ Reescríbalas, elimine las que no necesite, añada las suyas. Para un incidente 
 
 Los títulos aparecen en el idioma de la persona que registra el incidente (inglés, francés, alemán o español). Una plantilla que sus administradores hayan reescrito conserva sus propios términos.
 
-La plantilla es un documento ordinario de la base de conocimiento, almacenado en la biblioteca **Plantillas** bajo el tipo de documento **Revisión del incidente**. Quien tenga `knowledge:admin` la edita como cualquier otro documento de esa biblioteca, para adaptarla a su propio formato de post-mortem. Una plantilla nueva se aplica a los incidentes registrados después y nunca reescribe una revisión que ya existe.
+La plantilla es un documento ordinario de la base de conocimiento, almacenado en la biblioteca **Plantillas** bajo el tipo de documento **Revisión del incidente**. Quien tenga `knowledge:admin` la edita como cualquier otro documento de esa biblioteca, para adaptarla a su propio formato de post-mortem. Haga clic en **Publicar** cuando el nuevo texto esté listo: se aplica a los incidentes registrados después. Las revisiones que ya existen conservan su texto.
 
 Cada guardado que modifica la revisión conserva una versión, así que el texto puede releerse tal como estaba en cualquier momento, incluido el cierre del incidente. Consulte [Diario](#diario).
 

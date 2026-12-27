@@ -12,6 +12,7 @@ import ConnectionWorkspacePage from './ConnectionWorkspacePage';
 const apiGet = vi.hoisted(() => vi.fn());
 
 vi.mock('../../api', () => ({ default: { get: apiGet, patch: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: undefined }) }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => {

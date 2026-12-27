@@ -176,6 +176,7 @@ import { BudgetFileModule } from '../spend/budget-file/budget-file.module';
 import { FreezeModule } from '../freeze/freeze.module';
 import { ImportGlpiTicketAiMutationOperation, ImportTicketAiMutationOperation } from './mutation/operations/import-glpi-ticket.ai-mutation-operation';
 import { SetIncidentConfidentialityAiMutationOperation } from './mutation/operations/set-incident-confidentiality.ai-mutation-operation';
+import { PublishDocumentAiMutationOperation } from './mutation/operations/publish-document.ai-mutation-operation';
 import { UpdateDocumentContentAiMutationOperation } from './mutation/operations/update-document-content.ai-mutation-operation';
 import { UpdateDocumentMetadataAiMutationOperation } from './mutation/operations/update-document-metadata.ai-mutation-operation';
 import { UpdateDocumentRelationsAiMutationOperation } from './mutation/operations/update-document-relations.ai-mutation-operation';
@@ -356,6 +357,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     SetCostShareAiMutationOperation,
     AddCostItemAiMutationOperation,
     UpdateDocumentContentAiMutationOperation,
+    PublishDocumentAiMutationOperation,
     UpdateDocumentMetadataAiMutationOperation,
     UpdateDocumentRelationsAiMutationOperation,
     UpdateBusinessRecordAiMutationOperation,

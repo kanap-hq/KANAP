@@ -1,12 +1,15 @@
 import { Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
+import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { StripeWebhookService } from './stripe-webhook.service';
 
 @Controller('stripe')
 export class StripeWebhookController {
   constructor(private readonly svc: StripeWebhookService) {}
 
+  // The service opens the transactions of the tenant it finds.
   @Post('webhook')
+  @SkipTenantTransaction()
   @HttpCode(200)
   async handleWebhook(@Req() req: Request, @Headers('stripe-signature') signature?: string) {
     const raw = this.getRawBody(req);

@@ -110,7 +110,7 @@ describe('reference data', () => {
     ['document', 'DOC-12', '/knowledge/DOC-12', '/knowledge/rec-1'],
     ['spend_item', 'BL-7', '/ops/budget/BL-7', '/ops/budget/rec-1'],
     ['capex_item', 'BL-8', '/ops/budget/BL-8', '/ops/budget/rec-1'],
-    ['incident', 'INC-6', '/it/incidents/INC-6/overview', '/it/incidents/rec-1/overview'],
+    ['incident', 'INC-6', '/it/incidents/INC-6', '/it/incidents/rec-1'],
   ] as const)('opens a kept %s by its reference, by its uuid when kept without one', (type, ref, byRef, byId) => {
     expect(ENTITY_TYPE_CONFIG[type].route('rec-1', ref)).toBe(byRef);
     expect(ENTITY_TYPE_CONFIG[type].route('rec-1')).toBe(byId);

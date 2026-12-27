@@ -36,7 +36,7 @@ export function applyDocumentColumnFilters(qb: SelectQueryBuilder<any>, filters:
     if (condition) conditions.push(condition);
   }
   const status = normalizeAgFilterModel(filters.status);
-  if (status?.filterType === 'set' && Array.isArray(status.values) && status.values.length > 0
+  if (status?.filterType === 'set' && Array.isArray(status.values)
     && !status.values.some((value: unknown) => isDocumentStatus(String(value)))) {
     conditions.push({ sql: '1 = 0', params: {} });
   }

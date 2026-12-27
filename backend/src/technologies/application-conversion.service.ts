@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import * as path from 'path';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { ApplicationsDeleteService } from '../applications/applications-delete.service';
 import { AuditService } from '../audit/audit.service';
 import { StorageService } from '../common/storage/storage.service';
+import { newStoredFile } from '../common/storage/storage-key';
+import { unreferencedPaths } from '../common/storage-path-refs';
+import { attachmentExtension } from '../common/upload-validation';
 import { incidentVisibilitySql, type IncidentViewer } from '../incidents/incident-visibility';
 import { IncidentRelationsService } from '../incidents/services/incident-relations.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
@@ -88,7 +90,8 @@ export type ConversionPreview = {
 
 /**
  * The storage keys of a conversion: the copies made under the technology, and the originals of
- * the application. Once the transaction has committed the originals go; otherwise the copies do.
+ * the application that no other record names. Once the transaction has committed the originals go;
+ * otherwise the copies do.
  */
 export type ConversionFiles = { copies: string[]; originals: string[] };
 
@@ -334,25 +337,25 @@ export class ApplicationConversionService {
   }
 
   private attachmentsOf(mg: EntityManager, tenantId: string, appId: string): Promise<Array<{
-    id: string; original_filename: string; stored_filename: string; mime_type: string | null; size: number; storage_path: string; uploaded_at: Date;
+    id: string; original_filename: string; mime_type: string | null; size: number; storage_path: string; uploaded_at: Date;
   }>> {
     return mg.query(
-      `SELECT id, original_filename, stored_filename, mime_type, size, storage_path, uploaded_at
+      `SELECT id, original_filename, mime_type, size, storage_path, uploaded_at
          FROM application_attachments WHERE tenant_id = $1 AND application_id = $2 ORDER BY uploaded_at, id`,
       [tenantId, appId],
     );
   }
 
   /**
-   * Copy each attachment to `files/<tenant>/technologies/<id>/<stored name>` (as an upload of the
-   * technology), add its row, then remove the application's rows. Keys are recorded in `files`.
+   * Copy each attachment under the technology with a new stored name (as an upload of the
+   * technology), add its row, then remove the application's rows. Keys are recorded in `files`: the
+   * copies, and the originals no other record names.
    * A file missing from storage stops the conversion with a 409 that names it.
    */
   private async copyAttachments(mg: EntityManager, tenantId: string, appId: string, techId: string, files: ConversionFiles): Promise<number> {
     const rows = await this.attachmentsOf(mg, tenantId, appId);
     for (const row of rows) {
-      const stored = row.stored_filename || path.posix.basename(row.storage_path);
-      const key = path.posix.join('files', tenantId, 'technologies', techId, stored);
+      const { storedName, key } = newStoredFile([tenantId, 'technologies', techId], attachmentExtension(row.original_filename));
       const obj = await this.storage.getObjectStream(row.storage_path).catch((err: any) => {
         this.logger.warn(`Conversion: attachment ${row.id} unreadable: ${err?.message || 'Unknown error'}`);
         throw new ConflictException({
@@ -372,12 +375,13 @@ export class ApplicationConversionService {
       await mg.query(
         `INSERT INTO technology_attachments (tenant_id, technology_id, original_filename, stored_filename, mime_type, size, storage_path, uploaded_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [tenantId, techId, row.original_filename, stored, row.mime_type, row.size ?? 0, key, row.uploaded_at],
+        [tenantId, techId, row.original_filename, storedName, row.mime_type, row.size ?? 0, key, row.uploaded_at],
       );
-      files.originals.push(row.storage_path);
     }
     if (rows.length) {
       await mg.query(`DELETE FROM application_attachments WHERE tenant_id = $1 AND application_id = $2`, [tenantId, appId]);
+      // The rows first, then the check: a file another record names stays.
+      files.originals = await unreferencedPaths(mg, tenantId, [...new Set(rows.map((row) => row.storage_path))]);
     }
     return rows.length;
   }

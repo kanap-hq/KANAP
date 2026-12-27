@@ -50,7 +50,7 @@ function renderField(processes: Parameters<typeof relations>[0], canManage = tru
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <MemoryRouter initialEntries={['/it/applications/app-1/overview']}>
+        <MemoryRouter initialEntries={['/it/applications/app-1']}>
           <Routes>
             <Route path="*" element={<><ApplicationProcessesField applicationId="app-1" canManage={canManage} onChange={onChange} /><Location /></>} />
           </Routes>
@@ -81,7 +81,7 @@ describe('ApplicationProcessesField', () => {
   it('lists the processes by name, each leading to its page, a disabled one faded', async () => {
     renderField(PROCESSES);
     fireEvent.click(await screen.findByText('Order to cash'));
-    expect(screen.getByTestId('location').textContent).toBe('/master-data/business-processes/bp-1/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/master-data/business-processes/bp-1');
     expect(screen.getByText('Record to report')).toBeTruthy();
     expect(screen.getByText('workspace.application.ownership.businessProcesses')).toBeTruthy();
   });

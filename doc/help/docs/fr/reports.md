@@ -128,7 +128,7 @@ Consultez les ventilations de coûts à travers toutes les sociétés avec des K
 
 **Carte du total global** : Le total général pour la métrique et l'année sélectionnées, plus les nombres de sociétés, lignes détaillées et couverture KPI.
 
-**Tableau des totaux par société** (lorsque activé) :
+**Tableau des totaux par société** (lorsque activé) : toute société qui consomme ou qui paie. Une société qui paie sans consommer affiche un montant de 0 et un net négatif. Le tableau des KPI et ses totaux gardent les sociétés qui consomment.
 
 - Nom de la société
 - Montant pour la métrique sélectionnée
@@ -237,7 +237,7 @@ Identifiez vos lignes budgétaires les plus importantes pour une année donnée.
 - **Mesure** : **Montant** ou **ETP** (voir [Choisir le montant ou les ETP](#choisir-le-montant-ou-les-etp))
 - **Année** : Année précédente, en cours ou suivante
 - **Métrique** : Toute colonne budgétaire affichée. Démarre sur la colonne par défaut
-- **Nombre top** : Combien de lignes budgétaires afficher (par défaut : 10, minimum : 1)
+- **Nombre de lignes affichées** : Combien de lignes budgétaires afficher (par défaut : 10, minimum : 1)
 - **Type de graphique** : Graphique en secteurs ou en barres horizontales
 - **Exclure des lignes** : cochez les lignes à écarter
 - **Exclure des comptes** : cochez les comptes à écarter
@@ -278,7 +278,7 @@ Identifiez les plus grandes variations entre deux colonnes budgétaires (toute c
 - **Mesure** : **Montant** ou **ETP** (voir [Choisir le montant ou les ETP](#choisir-le-montant-ou-les-etp))
 - **Année source** et **Métrique source** : La colonne de référence pour la comparaison
 - **Année destination** et **Métrique destination** : La colonne cible de comparaison
-- **Nombre top** : Combien de lignes budgétaires afficher par direction (par défaut : 10)
+- **Nombre de lignes affichées** : Combien de lignes budgétaires afficher par direction (par défaut : 10)
 - **Type de graphique** : Graphique en secteurs (une seule direction) ou en barres horizontales
 - **Exclure des lignes** : cochez les lignes à écarter
 - **Exclure des comptes** : cochez les comptes à écarter

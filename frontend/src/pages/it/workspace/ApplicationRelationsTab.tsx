@@ -258,7 +258,7 @@ export default function ApplicationRelationsTab({ id, onRelationsChange, onOpenK
         canEdit={canEdit}
         referenceOf={(row) => refOf(row.type === 'budget_line' ? 'budget' : row.type, row.item_number)}
         href={(row) => (row.type === 'contract'
-          ? `/ops/contracts/${refOf('contract', row.item_number) ?? row.id}/overview`
+          ? `/ops/contracts/${refOf('contract', row.item_number) ?? row.id}`
           : pathOf(row.type === 'budget_line' ? 'budget' : 'project', row))}
         onLink={(row) => { void handleLink(SUGGESTION_KIND[row.type], row.id); }}
       />

@@ -40,6 +40,7 @@ vi.mock('../../api', () => ({
     delete: vi.fn(),
   },
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: undefined }) }));
 vi.mock('../../hooks/useItOpsSettings', () => ({

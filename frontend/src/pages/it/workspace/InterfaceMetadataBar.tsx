@@ -104,7 +104,7 @@ export default function InterfaceMetadataBar({
     <TextTooltip asChild title={t('it:workspace.interface.metadata.openApplication')}>
       <Box
         component={RouterLink}
-        to={`${buildItemPath('application', applicationId)}/overview`}
+        to={buildItemPath('application', applicationId)}
         sx={applicationLinkSx}
       >
         {name}

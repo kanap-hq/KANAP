@@ -8,6 +8,7 @@ import { CreateBusinessRecordAiMutationOperation } from './operations/create-bus
 import { CreateMasterDataRecordAiMutationOperation } from './operations/create-master-data-record.ai-mutation-operation';
 import { CreateTaskAiMutationOperation } from './operations/create-task.ai-mutation-operation';
 import { DeleteRecordAiMutationOperation } from './operations/delete-record.ai-mutation-operation';
+import { PublishDocumentAiMutationOperation } from './operations/publish-document.ai-mutation-operation';
 import { PrepareImportMappingAiMutationOperation } from './operations/prepare-import-mapping.ai-mutation-operation';
 import { ImportGlpiTicketAiMutationOperation, ImportTicketAiMutationOperation } from './operations/import-glpi-ticket.ai-mutation-operation';
 import { SetIncidentConfidentialityAiMutationOperation } from './operations/set-incident-confidentiality.ai-mutation-operation';
@@ -86,9 +87,12 @@ export class AiMutationOperationRegistry {
     importTicket?: ImportTicketAiMutationOperation,
     @Optional()
     prepareImportMapping?: PrepareImportMappingAiMutationOperation,
+    @Optional()
+    publishDocument?: PublishDocumentAiMutationOperation,
   ) {
     for (const operation of [
       ...(importTicket ? [importTicket] : []),
+      ...(publishDocument ? [publishDocument] : []),
       importGlpiTicket,
       createDocument,
       createTask,

@@ -141,6 +141,12 @@ async function testNotificationRecipients(runner: QueryRunner, s: Seed, t: Tasks
   assert.deepEqual(sorted(top.topTasks.map((r) => r.id)), sorted([t.l4ByMarta, t.free, t.visibleContractTask]), 'weekly review: the L1 and hidden-contract tasks Marta created are not listed to her');
   await as(runner, null, async (m) => {
     await m.query(`UPDATE tasks SET status = 'done', updated_at = now() WHERE tenant_id = $1`, [s.tenantId]);
+    // The day a task was closed is read in the audit log, where every write of a task goes.
+    await m.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json)
+       SELECT tenant_id, 'tasks', id, 'update', '{"status":"open"}'::jsonb, '{"status":"done"}'::jsonb FROM tasks WHERE tenant_id = $1`,
+      [s.tenantId],
+    );
     const closed = await scheduled.weeklyReviewTasks(m, s.tenantId, marta, week.start, week.end);
     assert.deepEqual(sorted(closed.tasksClosed.map((r) => r.id)), sorted([t.l4ByMarta, t.free, t.visibleContractTask]), 'weekly review, closed tasks: nor the closed hidden one');
     // Paul is the L1 task's owner: named, it is listed to him whatever his access.

@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../../components/design';
@@ -43,6 +43,7 @@ import InterfaceRelationsTab from './workspace/InterfaceRelationsTab';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
@@ -165,7 +166,7 @@ export default function InterfaceWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const dialogs = useKanapDialogs();
   const { hasLevel } = useAuth();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('interface');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { addToRecent } = useRecentlyViewed();
@@ -854,6 +855,7 @@ export default function InterfaceWorkspacePage() {
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={handleTabChange}
+        onTabClick={rememberTab}
         saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.interfaces.drawerOpen"
         defaultDrawerOpen={!narrowWorkspace}

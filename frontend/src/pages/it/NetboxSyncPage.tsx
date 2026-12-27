@@ -301,7 +301,7 @@ function RecordRow({ row, onLink, onCreate, onIgnore, onUnignore, onRetire }: {
             <Box component="span" className="kanap-mono">{row.asset.asset_reference || ''}</Box>
             <Link
               component={RouterLink}
-              to={`/it/assets/${row.asset.asset_reference || row.asset.id}/overview`}
+              to={`/it/assets/${row.asset.asset_reference || row.asset.id}`}
               underline="hover"
             >
               {row.asset.name}

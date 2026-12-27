@@ -10,10 +10,10 @@ const ID = '11111111-1111-4111-8111-111111111111';
 function run() {
   assert.deepEqual(
     withTargetPage({ entity_type: 'applications', entity_id: ID, ref: 'APP-32', title: 'Figma' }),
-    { entity_type: 'applications', entity_id: ID, ref: 'APP-32', title: 'Figma', page_url: '/it/applications/APP-32' },
+    { entity_type: 'applications', entity_id: ID, ref: 'APP-32', title: 'Figma', page_url: '/it/applications/APP-32/overview' },
   );
-  assert.equal(withTargetPage({ entity_type: 'tasks', entity_id: ID, ref: 'T-4', title: 'Renew' }).page_url, '/portfolio/tasks/T-4');
-  assert.equal(withTargetPage({ entity_type: 'locations', entity_id: ID, ref: 'LOC-2', title: 'Lyon' }).page_url, '/it/locations/LOC-2');
+  assert.equal(withTargetPage({ entity_type: 'tasks', entity_id: ID, ref: 'T-4', title: 'Renew' }).page_url, '/portfolio/tasks/T-4/overview');
+  assert.equal(withTargetPage({ entity_type: 'locations', entity_id: ID, ref: 'LOC-2', title: 'Lyon' }).page_url, '/it/locations/LOC-2/overview');
   assert.equal(withTargetPage({ entity_type: 'applications', entity_id: null, ref: null, title: 'New' }).page_url, undefined, 'a creation has no page');
   assert.equal(withTargetPage({ entity_type: 'unknown_family', entity_id: ID, ref: 'X-1', title: 'X' }).page_url, undefined, 'a family without a page');
   console.log('ai-preview-target-page.spec: ok');

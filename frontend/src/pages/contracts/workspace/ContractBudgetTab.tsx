@@ -226,7 +226,7 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
               <tbody>
                 {shown.map((line) => {
                   const reference = line.item_number != null ? formatItemRef('budget', line.item_number) : null;
-                  const open = () => navigate(`/ops/budget/${reference ?? line.id}/overview`);
+                  const open = () => navigate(`/ops/budget/${reference ?? line.id}`);
                   return (
                     <tr key={line.id} className="clickable" tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.key === 'Enter') open(); }}>
                       <Box component="td" sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '12px !important', color: 'kanap.text.tertiary !important' }}>{reference}</Box>

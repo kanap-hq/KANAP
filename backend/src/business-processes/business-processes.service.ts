@@ -97,6 +97,7 @@ function importRowUnchanged(stored: BusinessProcess, body: BusinessProcessUpsert
  * name (null at the top), the owner's name, else the e-mail.
  */
 const BUSINESS_PROCESS_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
+  name: { expression: 'bp.name' },
   process_type: { expression: 'bp.process_type' },
   parent_name: { expression: businessProcessParentNameSql('bp') },
   owner_name: {
@@ -176,8 +177,11 @@ export class BusinessProcessesService {
    * right after its parent); text alphabetically; then the id.
    */
   private async orderList(qb: SelectQueryBuilder<BusinessProcess>, sort: { field: string; direction: string }) {
-    const field = ['name', 'status', 'updated_at', 'created_at', 'process_type', 'parent_name', 'path'].includes(sort.field) ? sort.field : 'name';
-    if (field === 'path') {
+    const field = ['name', 'status', 'updated_at', 'created_at', 'process_type', 'parent_name', 'owner_name', 'path'].includes(sort.field) ? sort.field : 'name';
+    if (field === 'owner_name') {
+      // The owner's name the list shows (name, else e-mail), alphabetically, the processes without one last; the name breaks ties.
+      await orderListQuery(qb, BUSINESS_PROCESS_FILTER_TARGETS.owner_name.expression, sort.direction, { text: true, idExpr: 'bp.id', nulls: 'NULLS LAST', thenByText: 'bp.name' });
+    } else if (field === 'path') {
       const textKey = await textSortKey((qb as any).queryRunner?.manager ?? qb.connection.manager);
       await orderListQuery(qb, businessProcessTreeSortSql('bp', textKey), sort.direction, { text: false, idExpr: 'bp.id' });
     } else if (field === 'parent_name') {
@@ -192,20 +196,12 @@ export class BusinessProcessesService {
   }
 
   /**
-   * The column filters of the list: the name (contains), and the shared compiler for the type,
+   * The column filters of the list, all through the shared compiler: the name, the type,
    * the parent, the owner and the last change. `under` (the assistant) keeps every process below
    * the named ones, at every level, the named ones left out.
    */
   private applyListFilters(qb: SelectQueryBuilder<BusinessProcess>, filters: any) {
     if (!filters || typeof filters !== 'object') return;
-    const nameFilter = filters.name;
-    if (nameFilter && typeof nameFilter === 'object') {
-      const value = nameFilter.filter ?? nameFilter.value ?? nameFilter;
-      if (typeof value === 'string' && value.trim()) {
-        // The typed value is read as it is: `\`, `%` and `_` are characters of it.
-        qb.andWhere('bp.name ILIKE :filterName', { filterName: `%${escapeLikePattern(value.trim())}%` });
-      }
-    }
     const under = filters.under;
     if (under && typeof under === 'object') {
       const raw = Array.isArray(under.values) ? under.values : [under.filter ?? under.value];

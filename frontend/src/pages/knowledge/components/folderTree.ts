@@ -27,3 +27,12 @@ export function flattenFolders(nodes: FolderNode[], depth = 0): FlatFolder[] {
   });
   return out;
 }
+/** The folders from the library's root down to `folderId`, itself last; none when the tree does not hold it. */
+export function folderPath(nodes: FolderNode[], folderId: string | null): FolderNode[] {
+  for (const node of nodes) {
+    if (node.id === folderId) return [node];
+    const below = folderPath(node.children ?? [], folderId);
+    if (below.length > 0) return [node, ...below];
+  }
+  return [];
+}

@@ -1,7 +1,8 @@
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Box, Button,
@@ -51,7 +52,6 @@ import {
 } from '../../utils/portfolioI18n';
 import { useLocale } from '../../i18n/useLocale';
 import { useTenant } from '../../tenant/TenantContext';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
 import { getScoreColor } from '../tasks/theme/taskDetailTokens';
 import { displayedRequestPriority } from './requestPriority';
 import { useEnabledCriterionIds } from './useEnabledCriterionIds';
@@ -131,7 +131,7 @@ export default function RequestWorkspacePage() {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('request');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
@@ -194,7 +194,6 @@ export default function RequestWorkspacePage() {
   }, [data?.id, data?.name, data?.item_number, addToRecent]);
 
   // Browser tab title
-  useRecordTitle(data?.item_number && data?.name ? `REQ-${data.item_number} ${data.name}` : null);
 
   const requestMatchesCurrentRoute = React.useMemo(() => {
     const raw = String(idParam || '').trim();
@@ -941,8 +940,9 @@ export default function RequestWorkspacePage() {
           disabled: isCreate && tab.key !== 'summary',
         }))}
         onTabChange={(nextTab) => onTabChange(null, nextTab as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.request.drawerOpen"
-        backLabel={t('portfolio:requests.backToList')}
+        backLabel={t('portfolio:requests.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={requestReference}
         onCopyReference={requestReference ? () => { void navigator.clipboard?.writeText(requestReference); } : undefined}
@@ -1054,7 +1054,7 @@ export default function RequestWorkspacePage() {
             {form?.origin_task?.id && originTaskLabel && (
               <PortfolioMetadataItem
                 label={t('portfolio:workspace.request.originTask.sourceLabel')}
-                onClick={() => navigate(`${buildItemPath('task', itemAddress('task', form.origin_task))}/overview`)}
+                onClick={() => navigate(buildItemPath('task', itemAddress('task', form.origin_task)))}
                 title={t('portfolio:workspace.request.originTask.title', { name: form.origin_task.title || form.origin_task.id })}
                 mono={!!form.origin_task.item_number}
               >

@@ -200,7 +200,7 @@ describe('InterfacesPage', () => {
       </MemoryRouter>,
     );
     const href = container.querySelector('a')?.getAttribute('href') ?? '';
-    expect(href.startsWith('/it/interfaces/INT-7/overview?')).toBe(true);
+    expect(href.startsWith('/it/interfaces/INT-7?')).toBe(true);
     const params = new URLSearchParams(href.split('?')[1]);
     expect(params.get('sort')).toBe('name:ASC');
     expect(params.get('q')).toBe('pay');

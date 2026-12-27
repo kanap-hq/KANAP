@@ -36,6 +36,7 @@ export type AiMutationWriteToolName =
   | 'update_document_content'
   | 'update_document_metadata'
   | 'update_document_relations'
+  | 'publish_document'
   | 'update_task_fields'
   | 'update_task_status'
   | 'update_task_assignee'

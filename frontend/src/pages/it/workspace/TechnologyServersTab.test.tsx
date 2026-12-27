@@ -95,7 +95,7 @@ describe('TechnologyServersTab', () => {
     expect(within(rows[3]).getByText('PAR-DB-01')).toBeTruthy();
 
     fireEvent.click(first.getByText('PAR-DB-01'));
-    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-1/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-1');
   });
 
   it('shows a retired server in tertiary text, removable, and leaves it out of the total and the badge', async () => {
@@ -266,7 +266,7 @@ describe('TechnologyServersTab', () => {
     expect(within(clusterRow).getByRole('img', { name: 'pages.assets.columns.cluster' })).toBeTruthy();
     const hosts = within(clusterRow).getAllByRole('link');
     expect(hosts.map((link) => link.textContent)).toEqual(['ESX-01', 'ESX-02']);
-    expect(hosts.map((link) => link.getAttribute('href'))).toEqual(['/it/assets/AST-1/overview', '/it/assets/AST-2/overview']);
+    expect(hosts.map((link) => link.getAttribute('href'))).toEqual(['/it/assets/AST-1', '/it/assets/AST-2']);
     const hostRow = rows.find((tr) => tr.textContent?.includes('AST-1') && !tr.textContent?.includes('VSPHERE-CL'))!;
     expect(within(hostRow).queryByRole('img')).toBeNull();
   });

@@ -134,7 +134,7 @@ export default function TechnologiesPage() {
 
   const buildHref = useCallback((row: TechnologyRow | null | undefined) => {
     if (!row?.id) return undefined;
-    return `/it/technologies/${row.reference || row.id}/overview?${buildWorkspaceSearch().toString()}`;
+    return `/it/technologies/${row.reference || row.id}?${buildWorkspaceSearch().toString()}`;
   }, [buildWorkspaceSearch]);
 
   const LinkCell = useMemo(() => {

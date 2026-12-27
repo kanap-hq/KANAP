@@ -183,9 +183,17 @@ async function testRateLimitCarriesRetryAfter() {
 function keysService(records: any[], counters: { saves: number; audits: any[] }) {
   const repo = {
     findOne: async ({ where }: any) => records.find((record) => record.id === where.id) ?? null,
-    save: async (record: any) => { counters.saves += 1; return record; },
   };
-  const manager = { getRepository: () => repo } as any;
+  // The double plays the UPDATE of a revocation on `records`.
+  const query = async (sql: string, [tenantId, id, revokedAt, userId, reason]: any[]) => {
+    assert.match(sql, /WHERE tenant_id = \$1 AND id = \$2 AND revoked_at IS NULL/);
+    const record = records.find((entry) => entry.tenant_id === tenantId && entry.id === id && !entry.revoked_at);
+    if (!record) return [{ count: 0 }];
+    counters.saves += 1;
+    Object.assign(record, { revoked_at: revokedAt, revoked_by_user_id: userId, revocation_reason: reason });
+    return [{ count: 1 }];
+  };
+  const manager = { getRepository: () => repo, query } as any;
   const service = new AiApiKeysService(
     { manager } as any,
     {} as any,

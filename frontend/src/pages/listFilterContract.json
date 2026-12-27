@@ -11,12 +11,12 @@
       "status": "set",
       "priority_level": "set",
       "priority_score": "number",
+      "due_date": "date",
       "assignee_name": "set",
       "assignee_user_id": "set",
       "related_object_id": "set",
       "assignee_team_id": "set",
       "creator_name": "set",
-      "due_date": "date",
       "created_at": "date",
       "updated_at": "date",
       "description": "text",
@@ -35,11 +35,11 @@
       "status",
       "priority_level",
       "priority_score",
+      "due_date",
       "assignee_name",
       "assignee_user_id",
       "related_object_id",
       "creator_name",
-      "due_date",
       "created_at",
       "updated_at",
       "description",
@@ -429,8 +429,8 @@
       "location_reference": "text",
       "name": "text",
       "hosting_type": "set",
-      "provider": "text",
-      "country_iso": "text",
+      "provider": "set",
+      "country_iso": "set",
       "city": "text",
       "created_at": "date"
     },
@@ -786,9 +786,7 @@
     ]
   },
   "/knowledge": {
-    "params": {
-      "root_folder": "1"
-    },
+    "params": {},
     "filters": {
       "item_ref": "text",
       "title": "text",

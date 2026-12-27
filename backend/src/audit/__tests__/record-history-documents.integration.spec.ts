@@ -526,14 +526,16 @@ async function testDocumentEntries(f: Fixture) {
 }
 
 /**
- * A document saved with the values it has still writes its row: every save takes a revision
- * (`KnowledgeService.update`), and the revision is a field the history shows. The row's only
- * change is the revision.
+ * A document not published yet, saved with the values it has, still writes its row: every save takes
+ * a revision (`KnowledgeService.update`), and the revision is a field the history shows. The row's
+ * only change is the revision. (On a published document such a save writes nothing:
+ * `document-draft-publish.integration.spec.ts`.)
  */
 async function testIdenticalSaveTakesARevision(f: Fixture) {
   await withTenantRunner(f.tenantId, async (runner) => {
     const knowledge = createKnowledgeService(runner.manager, new AuditService(runner.manager.getRepository(AuditLog)));
     const documentId = await seedDocument(runner, f.tenantId, f.openLibrary, f.openFolder, f.documentType, `Saved again ${f.tag}`);
+    await runner.query(`UPDATE documents SET status = 'draft' WHERE tenant_id = $1 AND id = $2`, [f.tenantId, documentId]);
     const [current] = await runner.query(
       `SELECT title, summary, content_markdown, revision FROM documents WHERE tenant_id = $1 AND id = $2`,
       [f.tenantId, documentId],

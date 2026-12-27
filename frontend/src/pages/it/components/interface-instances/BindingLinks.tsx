@@ -139,7 +139,7 @@ export function BindingLinkList({ bindingId, deployments, onAdd, onRemove, onAcc
             {own.length === 0 && <Typography sx={{ ...lineSx, color: 'kanap.text.tertiary' }}>{t(`${base}.none`)}</Typography>}
             {own.map((link) => (
               <Stack key={link.id} direction="row" alignItems="center" spacing={0.5}>
-                <Box component="a" href={`/it/connections/${link.connection.id}/overview`} target="_blank" rel="noopener noreferrer"
+                <Box component="a" href={`/it/connections/${link.connection.id}`} target="_blank" rel="noopener noreferrer"
                   sx={{ ...lineSx, color: 'kanap.teal' }}>{link.connection.name}</Box>
                 {onRemove && (
                   <IconButton size="small" sx={{ p: 0.25 }} disabled={busy} aria-label={t(`${base}.remove`, { name: link.connection.name })} onClick={() => onRemove(link)}>

@@ -84,7 +84,7 @@ export default function ApplicationSuitesField({ applicationId, canManage, textF
             {current.map((suite) => (
               <PickedNameRow
                 key={suite.id}
-                href={`/it/applications/${suite.reference || suite.id}/overview`}
+                href={`/it/applications/${suite.reference || suite.id}`}
                 onRemove={canManage ? () => { void remove(suite); } : undefined}
                 removeLabel={t('workspace.application.relations.remove', { name: suite.name })}
                 removeDisabled={saving}

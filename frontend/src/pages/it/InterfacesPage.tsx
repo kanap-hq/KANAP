@@ -146,7 +146,7 @@ export default function InterfacesPage() {
     setListFiltersParam(sp, '/interfaces', state?.filters);
     for (const [name, value] of Object.entries(selectionRef.current)) if (value) sp.set(name, value);
     const qs = sp.toString();
-    return `/it/interfaces/${row.interface_reference || row.id}/overview${qs ? `?${qs}` : ''}`;
+    return `/it/interfaces/${row.interface_reference || row.id}${qs ? `?${qs}` : ''}`;
   }, []);
 
   const handleInternalNavigate = useCallback((event: React.MouseEvent, href: string | undefined) => {

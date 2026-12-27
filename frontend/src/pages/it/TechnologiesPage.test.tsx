@@ -159,7 +159,7 @@ describe('TechnologiesPage', () => {
     const Cell = column('name').cellRenderer;
     render(<MemoryRouter><Cell value="SQL Server" data={{ id: 'u1', reference: 'TEC-3', name: 'SQL Server' }} /></MemoryRouter>);
     const link = screen.getByRole('link', { name: 'SQL Server' });
-    expect(link.getAttribute('href')).toMatch(/^\/it\/technologies\/TEC-3\/overview\?sort=name%3AASC/);
+    expect(link.getAttribute('href')).toMatch(/^\/it\/technologies\/TEC-3\?sort=name%3AASC/);
   });
 
   it('colours the next end of support from the shared support states', () => {
@@ -293,7 +293,7 @@ describe('TechnologiesPage', () => {
     expect(column('vulnerabilities_to_review')).toBeUndefined();
     const Cell = column('editor').cellRenderer;
     render(<MemoryRouter><Cell value="Oracle" data={{ id: 'u1', reference: 'TEC-3', editor: 'Oracle' }} /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Oracle' }).getAttribute('href')).toMatch(/^\/it\/technologies\/TEC-3\/overview/);
+    expect(screen.getByRole('link', { name: 'Oracle' }).getAttribute('href')).toMatch(/^\/it\/technologies\/TEC-3\?/);
   });
 
   it('leads from an editor to the vulnerabilities of that editor while the feed is on', () => {

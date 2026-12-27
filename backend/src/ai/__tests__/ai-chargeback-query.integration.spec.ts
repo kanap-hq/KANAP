@@ -380,6 +380,27 @@ async function testCompanyAsTheReport(): Promise<void> {
   console.log('ok - chargeback_lines: the lines and figures of the company report; aggregates by company, department, nature and method');
 }
 
+/** A company that pays and consumes nothing has its company row, so the nets add up as on the screen. */
+async function testACompanyThatOnlyPays(): Promise<void> {
+  await inTransaction(async (runner) => {
+    const s = await seed(runner);
+    // No headcount: the year's split gives it nothing.
+    const holding = await seedCompany(runner, s.tenantId, `Holding ${s.tag}`, 0, 0, 1);
+    await runner.query(`UPDATE spend_items SET paying_company_id = $2 WHERE id = $1`, [s.lines.L3.id, holding]);
+    const { query, service } = executors();
+    const report = await service.generateGlobal(Y, 'budget', s.tenantId, { manager: runner.manager, scope: 'all' });
+    const listed: any = await query.execute(context(runner, s, s.admin), { entity_type: 'chargeback', filters: { level: ['company'] } });
+    assert.deepEqual(
+      listed.items.map((item: any) => [item.metadata.company, item.metadata.amount, item.metadata.paid, item.metadata.net]).sort(),
+      report.companies.map((row: any) => [row.companyName, row.amount, row.paid, row.net]).sort(),
+      'the companies of the report',
+    );
+    const row = listed.items.find((item: any) => item.metadata.company === `Holding ${s.tag}`);
+    assert.deepEqual([row?.metadata.amount, row?.metadata.paid, row?.metadata.net], [0, 600, -600]);
+  });
+  console.log('ok - chargeback: a company that only pays has its row');
+}
+
 /** The paid amount of each paying company equals the budget lines summed by paying company. */
 async function testPaidEqualsTheBudgetLines(): Promise<void> {
   await inTransaction(async (runner) => {
@@ -573,6 +594,7 @@ async function run(): Promise<void> {
     for (const [name, test] of [
       ['global as the report', testGlobalAsTheReport],
       ['company as the report', testCompanyAsTheReport],
+      ['a company that only pays', testACompanyThatOnlyPays],
       ['paid equals the budget lines', testPaidEqualsTheBudgetLines],
       ['departments of the same name', testDepartmentsOfTheSameName],
       ['reporting right', testReportingRight],

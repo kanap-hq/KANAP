@@ -54,9 +54,9 @@ describe('ApplicationRelationsPanel', () => {
   it('opens a component of a suite through a router link, without reloading the page', async () => {
     renderPanel();
     const link = await screen.findByRole('link', { name: 'Billing module' });
-    expect(link.getAttribute('href')).toBe('/it/applications/APP-2/overview');
+    expect(link.getAttribute('href')).toBe('/it/applications/APP-2');
     fireEvent.click(link);
-    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-2/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-2');
   });
 
   it('saves a web link and leaves the list to show it', async () => {

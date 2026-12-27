@@ -128,7 +128,7 @@ Zeigen Sie Kostenzuordnungen über alle Unternehmen hinweg mit Zusammenfassungs-
 
 **Gesamtsummen-Karte**: Die Gesamtsumme für die ausgewählte Kennzahl und das Jahr, plus Anzahl der Unternehmen, Detailzeilen und KPI-Abdeckung.
 
-**Unternehmens-Summentabelle** (wenn aktiviert):
+**Unternehmens-Summentabelle** (wenn aktiviert): jedes Unternehmen, das verbraucht oder bezahlt. Ein Unternehmen, das nur bezahlt, zeigt einen Betrag von 0 und ein negatives Netto. Die KPI-Tabelle und ihre Summen behalten die Unternehmen, die verbrauchen.
 
 - Unternehmensname
 - Betrag für die ausgewählte Kennzahl
@@ -237,7 +237,7 @@ Identifizieren Sie Ihre größten Budgetzeilen für ein bestimmtes Jahr.
 - **Messgröße**: **Betrag** oder **VZÄ** (siehe [Betrag oder VZÄ wählen](#betrag-oder-vza-wahlen))
 - **Jahr**: Vorheriges, aktuelles oder nächstes Jahr
 - **Kennzahl**: Jede angezeigte Budgetspalte. Beginnt mit der Standardspalte
-- **Top-Anzahl**: Wie viele Budgetzeilen angezeigt werden (Standard: 10, Minimum: 1)
+- **Angezeigte Positionen**: Wie viele Budgetzeilen angezeigt werden (Standard: 10, Minimum: 1)
 - **Diagrammtyp**: Kreisdiagramm oder horizontales Balkendiagramm
 - **Zeilen ausschließen**: Kreuzen Sie die auszulassenden Zeilen an
 - **Konten ausschließen**: Kreuzen Sie die auszulassenden Konten an
@@ -278,7 +278,7 @@ Identifizieren Sie die größten Veränderungen zwischen zwei Budgetspalten (jed
 - **Messgröße**: **Betrag** oder **VZÄ** (siehe [Betrag oder VZÄ wählen](#betrag-oder-vza-wahlen))
 - **Quelljahr** und **Quellkennzahl**: Die Basisspalte zum Vergleich
 - **Zieljahr** und **Zielkennzahl**: Die Zielspalte zum Vergleich
-- **Top-Anzahl**: Wie viele Budgetzeilen pro Richtung angezeigt werden (Standard: 10)
+- **Angezeigte Positionen**: Wie viele Budgetzeilen pro Richtung angezeigt werden (Standard: 10)
 - **Diagrammtyp**: Kreisdiagramm (nur eine Richtung) oder horizontales Balkendiagramm
 - **Zeilen ausschließen**: Kreuzen Sie die auszulassenden Zeilen an
 - **Konten ausschließen**: Kreuzen Sie die auszulassenden Konten an

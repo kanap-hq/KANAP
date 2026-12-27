@@ -25,6 +25,7 @@ vi.mock('../../api', () => ({
     delete: (...args: any[]) => del(...args),
   },
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (_resource: string, level: string) => level !== 'admin' || auth.admin }),
 }));

@@ -1829,7 +1829,8 @@
       "deployment": "{{deployment}} deployment",
       "interfaceJob": "Job {{name}}",
       "interfaceJobCreated": "Job {{name}} added",
-      "interfaceJobDeleted": "Job {{name}} deleted"
+      "interfaceJobDeleted": "Job {{name}} deleted",
+      "hours": "{{hours}} h"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -1985,6 +1986,7 @@
       "document_classifications": "Document classifications",
       "document_connections": "Document connections",
       "document_contributors": "Document contributors",
+      "document_drafts": "Document drafts",
       "document_edit_locks": "Document edit locks",
       "document_folders": "Document folders",
       "document_incidents": "Document incidents",
@@ -3503,7 +3505,7 @@
       "lastName": "Last name",
       "mobilePhone": "Mobile phone",
       "roles": "Roles",
-      "rolesEmptyHint": "No roles: the user can sign in but has no access until a role is assigned."
+      "rolesEmptyHint": "No roles: the user has no access until a role is assigned."
     },
     "entraSyncedAt": "Last synced from Microsoft Entra: {{date}}"
   },
@@ -3566,6 +3568,7 @@
       "inviteConfirm_one": "Send an invitation to {{email}}?",
       "inviteConfirm_other": "Send invitations to {{count}} users?",
       "disableConfirm": "{{name}} will lose access and be signed out immediately. Disable this account?",
+      "disableWithoutAccountConfirm": "Disable {{name}}?",
       "unlinkMicrosoftConfirm": "{{name}} will sign in with a password from now on. Unlink this account from Microsoft?",
       "deleteConfirm": "Delete {{name}}? This cannot be undone.",
       "inviteSentOne": "Invitation sent to {{email}}",

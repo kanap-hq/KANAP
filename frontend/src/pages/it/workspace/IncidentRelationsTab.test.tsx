@@ -257,13 +257,13 @@ describe('IncidentRelationsTab', () => {
     expect(related.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(within(assets).getByText('sap-prd-db01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-2/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-2');
     fireEvent.click(within(applications).getByText('SAP S/4HANA'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-4/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-4');
     fireEvent.click(within(technologies).getByText('Oracle Database'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/technologies/TEC-9/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/technologies/TEC-9');
     fireEvent.click(within(related).getByText('Nginx'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/technologies/TEC-4/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/technologies/TEC-4');
   });
 
   it('adds an asset from the picker, updates the badge and invalidates the journal', async () => {
@@ -371,7 +371,7 @@ describe('IncidentRelationsTab', () => {
     expect(screen.queryByRole('button', { name: /relations\.linkNamed/ })).toBeNull();
     expect(screen.getByTestId('incident-tasks')).toBeTruthy();
     fireEvent.click(screen.getByText('old-printer'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-8/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-8');
   });
 
   it.each([

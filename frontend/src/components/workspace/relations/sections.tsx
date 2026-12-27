@@ -199,7 +199,7 @@ export function contractsSection({
     empty: t('workspace.application.relations.empty.contracts'),
     searchPlaceholder: t('workspace.application.relations.search.contracts'),
     rows,
-    href: (row) => `/ops/contracts/${itemAddress('contract', row)}/overview`,
+    href: (row) => `/ops/contracts/${itemAddress('contract', row)}`,
     label: (row) => row.name,
     muted: (row) => row.status === 'disabled',
     columns: [
@@ -333,7 +333,7 @@ export function incidentsSection({
     empty: t('workspace.technology.relations.empty.incidents'),
     searchPlaceholder: t('workspace.technology.relations.search.incidents'),
     rows,
-    href: (row) => `${buildItemPath('incident', formatItemRef('incident', row.item_number))}/overview`,
+    href: (row) => buildItemPath('incident', formatItemRef('incident', row.item_number)),
     label: (row) => row.title ?? formatItemRef('incident', row.item_number),
     editable: canEdit,
     removable: (row) => !locked(row.status),
@@ -396,7 +396,7 @@ function storedRefColumn<T extends { reference: string | null }>(header: string)
 }
 
 const recordHref = (type: 'application' | 'asset' | 'technology', row: { id: string; reference: string | null }) => (
-  `${buildItemPath(type, row.reference || row.id)}/overview`
+  buildItemPath(type, row.reference || row.id)
 );
 
 async function searchNamed(
@@ -563,7 +563,7 @@ export function processesSection({
     searchPlaceholder: t('workspace.application.relations.search.processes'),
     rows,
     editable,
-    href: (row) => `/master-data/business-processes/${row.id}/overview`,
+    href: (row) => `/master-data/business-processes/${row.id}`,
     label: (row) => row.name,
     muted: (row) => row.status === 'disabled',
     columns: [
@@ -656,7 +656,7 @@ export function interfacesSection({
     empty,
     searchPlaceholder: t('workspace.interface.relations.search'),
     rows,
-    href: (row) => `${buildItemPath('interface', row.reference || row.id)}/overview`,
+    href: (row) => buildItemPath('interface', row.reference || row.id),
     label: (row) => row.name,
     muted: (row) => row.lifecycle === 'retired',
     linkedIds: (linked) => new Set([ownerId, ...linked.map((row) => row.id)]),

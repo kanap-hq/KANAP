@@ -139,7 +139,7 @@ export default function IncidentRelationsTab({ incidentId, incidentReference, re
         suggestions={data?.suggestions ?? []}
         canEdit={canWrite && canRead('technologies')}
         referenceOf={(row) => row.reference}
-        href={(row) => `${buildItemPath('technology', row.reference || row.id)}/overview`}
+        href={(row) => buildItemPath('technology', row.reference || row.id)}
         onLink={(row) => { void link('technologies', row.id); }}
       />
 

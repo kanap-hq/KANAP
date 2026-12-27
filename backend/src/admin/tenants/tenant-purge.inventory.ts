@@ -83,6 +83,7 @@ export const TENANT_PURGE_TABLES = [
   'document_workflows',
   'document_activities',
   'document_attachments',
+  'document_drafts',
   'document_edit_locks',
   'document_versions',
   'document_locations',

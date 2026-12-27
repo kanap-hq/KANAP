@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek der Leiste verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
+    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek im Baum verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
     "resetLibraryAccess": "Diese Bibliothek wieder für alle freigeben und die benutzerdefinierten Leser- und Bearbeiterlisten löschen?"
   },
   "dialogs": {
@@ -86,7 +86,8 @@
   "empty": {
     "all": "Noch keine Dokumente in diesen Bibliotheken.",
     "folder": "Noch keine Dokumente in diesem Ordner.",
-    "library": "Noch keine Dokumente in dieser Bibliothek."
+    "library": "Noch keine Dokumente in dieser Bibliothek.",
+    "unfiled": "Noch keine nicht abgelegten Dokumente in dieser Bibliothek."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Ordner ziehen",
       "newSubfolder": "Neuer Unterordner",
       "newTopLevelFolder": "Neuer Ordner auf oberster Ebene",
       "rename": "Umbenennen"
-    },
-    "aria": {
-      "folderActions": "Ordneraktionen für {{name}}",
-      "rootActions": "Ordneraktionen"
     },
     "confirmations": {
       "deleteFolder": "Dokumente in „{{name}}“ werden nach Nicht abgelegt verschoben. Dies kann nicht rückgängig gemacht werden."
@@ -128,13 +124,8 @@
       "parentFolder": "Übergeordneter Ordner"
     },
     "messages": {
-      "folderMoved": "Ordner verschoben.",
-      "moveFailed": "Ordner konnte nicht verschoben werden.",
-      "moveInProgress": "Ordner wird verschoben",
       "deleteFailed": "Der Ordner konnte nicht gelöscht werden."
     },
-    "libraryRoot": "Stammverzeichnis",
-    "title": "Ordner",
     "values": {
       "root": "Stammverzeichnis"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} Dokumente",
     "label": "Bibliotheken",
     "manage": "Bibliothek verwalten",
-    "newChip": "Neu",
     "newLibrary": "Neue Bibliothek",
     "restrictedAccess": "Eingeschränkter Zugriff"
   },
@@ -155,10 +145,8 @@
   "messages": {
     "documentMoved": "Dokument verschoben.",
     "documentsMoved": "{{count}} Dokumente verschoben.",
-    "dragSingleLibraryOnly": "Ziehen ist nur in der Einzelbibliotheksansicht verfügbar.",
     "dragToFolderOrLibrary": "In einen Ordner oder eine andere Bibliothek ziehen",
     "folderMoved": "Ordner verschoben.",
-    "managedDocsCannotDelete": "Verwaltete Dokumente können nicht aus der Wissensdatenbank gelöscht werden.",
     "managedDocsCannotMove": "Verwaltete Dokumente können nicht aus der Wissensdatenbank verschoben werden.",
     "moveDocumentsFailed": "Dokumente konnten nicht verschoben werden.",
     "moveFolderFailed": "Ordner konnte nicht verschoben werden.",
@@ -209,17 +197,10 @@
     "unknown": "Unbekannt"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Vorlage öffnen"
-    },
     "classification": {
-      "empty": "Keine Klassifizierungen.",
       "fields": {
         "category": "Kategorie",
         "stream": "Stream"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um zu klassifizieren."
       },
       "values": {
         "select": "Auswählen"
@@ -229,13 +210,12 @@
       "actions": {
         "post": "Veröffentlichen"
       },
-      "empty": "Noch keine Aktivität.",
+      "empty": "Noch keine Kommentare.",
       "fields": {
         "addComment": "Kommentar hinzufügen"
       }
     },
     "contributors": {
-      "empty": "Keine Mitwirkenden.",
       "fields": {
         "approvers": "Genehmiger",
         "authors": "Autoren",
@@ -247,16 +227,6 @@
         "authors": "Autoren hinzufügen",
         "owner": "Verantwortlichen auswählen",
         "reviewers": "Prüfer hinzufügen"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verantwortliche, Prüfer und Genehmiger zu verwalten."
-      },
-      "primary": "Primär",
-      "roles": {
-        "approver": "Genehmiger",
-        "author": "Autor",
-        "owner": "Verantwortlicher",
-        "reviewer": "Prüfer"
       }
     },
     "fields": {
@@ -267,7 +237,6 @@
       "type": "Typ"
     },
     "relations": {
-      "empty": "Keine Verknüpfungen.",
       "labels": {
         "applications": "Anwendungen",
         "assets": "Assets",
@@ -275,23 +244,17 @@
         "requests": "Anfragen",
         "tasks": "Aufgaben",
         "incidents": "Vorfälle"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verknüpfungen zu erstellen."
-      },
-      "search": "{{value}} suchen"
+      }
     },
     "sections": {
+      "changes": "Änderungen",
       "classification": "Klassifizierung",
-      "contributors": "Mitwirkende",
-      "relations": "Verknüpfungen",
       "versions": "Versionen",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Kommentare",
-      "history": "Verlauf",
-      "properties": "Eigenschaften"
+      "history": "Verlauf"
     },
     "tooltips": {
       "managedFolder": "Verwaltete Dokumente behalten die Ordnerplatzierung unter Kontrolle des Quellarbeitsbereichs.",
@@ -318,6 +281,15 @@
         "importedApplication": "Aus der früheren Anwendungsbeschreibung importiert",
         "importedIncident": "Aus den früheren Vorfallfeldern importiert",
         "importedProject": "Aus dem früheren Projektfeld importiert"
+      },
+      "automatic": {
+        "title": "Automatische Sicherungen",
+        "beforeEditing": "Vor der Bearbeitung",
+        "beforeImport": "Vor einem Import",
+        "beforeRestore": "Vor einer Wiederherstellung",
+        "draftDiscarded": "Nicht veröffentlichte Änderungen entfernt",
+        "replacedByDraft": "Veröffentlichter Text ersetzt",
+        "revert": "Wiederherstellung einer automatischen Sicherung"
       }
     },
     "workflow": {
@@ -330,9 +302,9 @@
         "approvedPublished": "Genehmigt und veröffentlicht",
         "changesRequested": "Änderungen angefordert",
         "reviewCancelled": "Review abgebrochen",
-        "reviewRequested": "Review angefordert"
+        "reviewRequested": "Review angefordert",
+        "reviewCompleted": "Review abgeschlossen"
       },
-      "approvedOn": "Genehmigt am {{value}}",
       "empty": "Noch keine Workflow-Aktivität.",
       "fields": {
         "decisionNote": "Entscheidungsnotiz",
@@ -341,10 +313,8 @@
       "lastApprovedVersion": "Letzte genehmigte Version",
       "messages": {
         "approversWaiting": "Genehmiger warten. Sie werden erst benachrichtigt, nachdem alle Prüfer genehmigt haben.",
-        "noActiveWorkflow": "Kein aktiver Workflow. Sie können direkt veröffentlichen oder Prüfer und Genehmiger zuweisen, um den optionalen Review-Ablauf zu nutzen.",
         "publishWhenApproversApprove": "Dieses Dokument wird erst veröffentlicht, wenn alle Genehmiger genehmigt haben.",
-        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben.",
-        "unavailableForManagedDocs": "Der Review-Workflow ist für verwaltete integrierte Dokumente nicht verfügbar."
+        "reviewersPublishNothing": "Der Review endet, wenn alle Prüfer genehmigt haben. Das Dokument wird dadurch nicht veröffentlicht."
       },
       "recentActivity": "Aktuelle Workflow-Aktivität",
       "requestedBy": "Angefordert von {{user}}",
@@ -359,7 +329,6 @@
         "completed": "Abgeschlossen",
         "neverApproved": "Nie genehmigt",
         "pending": "Ausstehend",
-        "revision": "Revision {{count}}",
         "waiting": "Wartend",
         "you": "Sie"
       }
@@ -385,6 +354,14 @@
       "integrated_applications": "Anwendungen",
       "integrated_assets": "Assets",
       "integrated_incidents": "Vorfälle"
+    },
+    "types": {
+      "applicationOverview": "Anwendungsübersicht",
+      "requestPurpose": "Zweck der Anfrage",
+      "requestRisks": "Risiken und Gegenmaßnahmen der Anfrage",
+      "projectPurpose": "Zweck des Projekts",
+      "interfaceSpecification": "Schnittstellenspezifikation",
+      "incidentReview": "Vorfallanalyse"
     }
   },
   "typesManager": {
@@ -454,15 +431,9 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Review abbrechen und bearbeiten",
-      "createVersion": "Version erstellen",
-      "done": "Fertig",
-      "edit": "Bearbeiten",
-      "hideSidebar": "Seitenleiste ausblenden",
       "requestReview": "Review anfordern",
-      "retryLock": "Sperre erneut versuchen",
-      "showSidebar": "Seitenleiste einblenden",
-      "versionAlreadyCurrent": "Bereits aktuell",
-      "versionCreated": "Version erstellt"
+      "backToPublished": "Zum veröffentlichten Text zurückkehren",
+      "publish": "Veröffentlichen"
     },
     "breadcrumbs": {
       "knowledge": "Wissen",
@@ -472,36 +443,38 @@
       "titlePlaceholder": "Titel des Dokuments"
     },
     "messages": {
-      "acquireLockBeforeImport": "Erwerben Sie eine Bearbeitungssperre, bevor Sie ein Dokument importieren.",
-      "acquireLockFailed": "Sperre konnte nicht erworben werden.",
       "approveWorkflowFailed": "Workflow-Genehmigung fehlgeschlagen.",
       "cancelReviewFailed": "Review-Abbruch fehlgeschlagen.",
       "clickToCopyReference": "Klicken, um die Referenz zu kopieren",
-      "createVersionFailed": "Version konnte nicht erstellt werden.",
-      "importAvailableAfterCreate": "Der Dokumentimport ist nach dem Erstellen des Dokuments verfügbar.",
       "importFailed": "Dokumentimport fehlgeschlagen.",
       "inReview": "Dieses Dokument befindet sich im Review. Die Bearbeitung ist deaktiviert, bis der Workflow genehmigt wird, Änderungen angefordert werden oder der Review abgebrochen wird.",
-      "lockExpired": "Die Bearbeitungssperre ist abgelaufen. Wechseln Sie erneut in den Bearbeitungsmodus, um fortzufahren.",
-      "lockUntil": " bis {{value}}",
-      "lockedByUser": "Dieser Wissensartikel ist von {{user}}{{until}} gesperrt. Sie können ihn lesen, solange die Sperre aktiv ist.",
+      "lockedByUser": "{{user}} bearbeitet dieses Dokument gerade.",
       "managedReadOnly": "Dieses Dokument wird von einem anderen Element verwaltet. Die Bearbeitung richtet sich nach dessen Status und Berechtigungen.",
       "noDestinationLibrary": "Keine Zielbibliothek verfügbar.",
-      "readOnlyAccess": "Sie haben nur Lesezugriff auf diesen Wissensartikel.",
       "requestChangesFailed": "Änderungsanforderung fehlgeschlagen.",
       "requestReviewFailed": "Review-Anforderung fehlgeschlagen.",
       "saveClassificationsFailed": "Klassifizierungen konnten nicht gespeichert werden.",
       "saveContributorsFailed": "Mitwirkende konnten nicht gespeichert werden.",
       "saveFailed": "Dokument konnte nicht gespeichert werden.",
       "saveRelationsFailed": "Verknüpfungen konnten nicht gespeichert werden.",
-      "selectOwnerBeforeSaving": "Wählen Sie einen Verantwortlichen aus, bevor Sie die Mitwirkenden speichern."
+      "backToPublishedConfirm": "Die nicht veröffentlichten Änderungen werden aus dem Dokument entfernt. Sie bleiben im Verlauf unter Automatische Sicherungen.",
+      "backToPublishedDone": "Das Dokument zeigt wieder den veröffentlichten Text.",
+      "backToPublishedFailed": "Rückkehr zum veröffentlichten Text fehlgeschlagen.",
+      "publishFailed": "Dokument konnte nicht veröffentlicht werden.",
+      "textChangedBeforeDecision": "Der Text hat sich geändert, seit Sie ihn geöffnet haben. Lesen Sie ihn erneut, bevor Sie entscheiden.",
+      "showChangesTitle": "Nicht veröffentlichte Änderungen anzeigen?",
+      "showChangesConfirm": "Mit diesem Status sehen alle, die das Dokument lesen können, seine nicht veröffentlichten Änderungen.",
+      "showChangesAction": "Status ändern",
+      "changedWhileWriting": "Dieses Dokument wurde an anderer Stelle geändert, und Ihre letzten Änderungen sind nicht gespeichert. Kopieren Sie sie, laden Sie die Seite neu und fügen Sie sie dann wieder ein.",
+      "textRefreshed": "Dieses Dokument wurde geändert, seit Sie es geöffnet haben. Die Seite zeigt jetzt den neuesten Text.",
+      "textMerged": "Dieses Dokument wurde geändert, seit Sie es geöffnet haben. Die Seite zeigt den neuesten Text mit Ihrer letzten Eingabe.",
+      "leftUnsaved": "Die letzten Änderungen an {{document}} wurden nicht gespeichert. {{reason}}"
     },
     "values": {
-      "anotherUser": "ein anderer Benutzer",
       "integrated": "Integriert",
       "ownerLabel": "Verantwortlicher: {{value}}",
-      "typeLabel": "Typ: {{value}}",
-      "unassigned": "Nicht zugewiesen",
-      "untitled": "Unbenanntes Dokument"
+      "untitled": "Unbenanntes Dokument",
+      "unpublishedChanges": "Nicht veröffentlichte Änderungen"
     },
     "errors": {
       "notFoundTitle": "Dokument nicht gefunden oder Zugriff eingeschränkt",
@@ -512,6 +485,10 @@
     },
     "creation": {
       "record": "Das Dokument"
+    },
+    "review": {
+      "approversHint": "Ihre Genehmigung veröffentlicht das Dokument.",
+      "reviewersHint": "Sie geben eine Stellungnahme ab. Das Dokument wird dadurch nicht veröffentlicht."
     }
   },
   "delete": {

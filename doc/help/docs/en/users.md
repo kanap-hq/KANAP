@@ -82,7 +82,7 @@ The columns:
 |---|---|
 | `email` | Required. Matching ignores upper and lower case. If several people share the address, the row is refused. |
 | `first_name`, `last_name` | The person's name |
-| `role` | The role to give. A new person without one gets the **Contact** role |
+| `role` | The role to give. A new person without one gets the **Contact** role. On a person who has a role, it replaces the main role: the former one and its rights go, the additional roles stay. **Contact** takes every role away |
 | `company_name` | The company, by name. Optional |
 | `department_name` | The department, by name, in the company of the row. A row that changes the company clears the department, unless it names one |
 | `status` | `contact`, `invited`, `enabled` or `disabled`. A new person without one gets `contact` |
@@ -127,7 +127,7 @@ In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) 
 | **With Keycloak** (default, with the name given to your OpenID Connect server) | The same with your own server: the person chooses its button on the sign-in page. |
 | **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without single sign-on. For people outside your directory, such as consultants. |
 
-The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page.
+The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
 
 One way in is valid at a time: an invitation **With Microsoft** or with your own server cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
 

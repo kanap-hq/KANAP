@@ -1,9 +1,10 @@
 import React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Stack, TextField, Typography } from '@mui/material';
 import { CreationActions, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { UNSCOPED_PLACEMENT, firstFill, useFillOnce, useLookupLabelMatch, useOnlyCompany, type FillValue } from '../../hooks/useOnlyChoice';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { useListFilters } from '../../hooks/useListContextSearch';
 import { singleSetFilterValue } from '../../lib/listContext';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +68,7 @@ export default function CostCenterWorkspacePage() {
   const { hasLevel } = useAuth();
   const canAdminDataAccess = useDataAccessAdmin();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('cost_center');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const tree = useCostCenterTree();
@@ -400,6 +401,7 @@ export default function CostCenterWorkspacePage() {
           ...(canAdminDataAccess ? [{ key: 'access', label: t('shared.labels.access'), disabled: isCreate }] : []),
         ]}
         onTabChange={(next) => goTo(id, next as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.costCenters.drawerOpen"
         backLabel={t('costCenters.title')}
         onBack={isCreate ? leave : handleClose}

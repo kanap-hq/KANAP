@@ -3,12 +3,13 @@ import React from 'react';
 import { Alert, Box, IconButton, LinearProgress, Typography, useTheme } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../../components/design';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import { useTechnologyItemNav } from '../../hooks/useModuleItemNav';
 import { useLocale } from '../../i18n/useLocale';
 import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
@@ -97,7 +98,7 @@ export default function TechnologyWorkspacePage() {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('technology');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
@@ -248,6 +249,7 @@ export default function TechnologyWorkspacePage() {
         activeTab={routeTab}
         tabs={tabs}
         onTabChange={(next) => navigate(`/it/technologies/${technology.reference}/${next}${listSearch ? `?${listSearch}` : ''}`)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.technologies.drawerOpen"
         backLabel={t('pages.technologies.title')}
         onBack={closeWorkspace}

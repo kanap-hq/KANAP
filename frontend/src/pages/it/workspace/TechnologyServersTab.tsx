@@ -293,7 +293,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             rows={rows}
             folded={hosted.length > 0 ? { label: t('workspace.technology.servers.hosted', { count: hosted.length }), rows: hosted } : undefined}
             rowKey={(row) => `${row.kind}:${row.link_id ?? ''}:${row.asset_id}:${row.via_asset_id ?? ''}:${row.technology_version_id ?? ''}`}
-            rowHref={(row) => `/it/assets/${row.asset_reference ?? row.asset_id}/overview`}
+            rowHref={(row) => `/it/assets/${row.asset_reference ?? row.asset_id}`}
             rowMuted={isRetiredServer}
             onRemove={canManage ? (row) => { void remove(row); } : undefined}
             canRemove={(row) => row.kind === 'installed' && !!row.link_id}

@@ -1,7 +1,7 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, IconButton, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -10,6 +10,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { useBusinessProcessNav } from '../../hooks/useBusinessProcessNav';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
@@ -50,7 +51,7 @@ export default function BusinessProcessWorkspacePage() {
   const { t } = useTranslation(['master-data', 'common']);
   const theme = useTheme();
   const navigate = useNavigate();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('business_process');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
@@ -291,6 +292,7 @@ export default function BusinessProcessWorkspacePage() {
         activeTab={tab}
         tabs={tabs}
         onTabChange={(next) => goTo(id, next as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.businessProcesses.drawerOpen"
         backLabel={t('businessProcesses.title')}
         onBack={close}

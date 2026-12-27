@@ -3654,15 +3654,15 @@
           }
         },
         {
-          "key": "knowledge:libraries.restrictedAccess",
+          "key": "knowledge:dialogs.editLibrary.fields.accessMode",
           "installation": false,
           "open": null,
           "change": null,
           "label": {
-            "en": "Restricted access",
-            "fr": "Accès restreint",
-            "de": "Eingeschränkter Zugriff",
-            "es": "Acceso restringido"
+            "en": "Access mode",
+            "fr": "Mode d'accès",
+            "de": "Zugriffsmodus",
+            "es": "Modo de acceso"
           }
         }
       ]

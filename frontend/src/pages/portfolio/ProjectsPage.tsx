@@ -223,7 +223,7 @@ export default function ProjectsPage() {
 
   const projectScopeToolbar = (
     <Stack direction="row" spacing={0.5} alignItems="center">
-      <Typography variant="body2">{t('common:labels.show')}:</Typography>
+      <Typography variant="body2">{t('common:labels.showColon')}</Typography>
       <RadioGroup
         row
         value={projectScope}
@@ -262,7 +262,7 @@ export default function ProjectsPage() {
         if (!data?.id) return null;
         const sp = buildWorkspaceSearch();
         const ref = data.item_number ? `PRJ-${data.item_number}` : data.id;
-        return `/portfolio/projects/${ref}/summary?${sp.toString()}`;
+        return `/portfolio/projects/${ref}?${sp.toString()}`;
       }}
       onNavigate={(href) => navigate(href)}
     />
@@ -476,7 +476,7 @@ export default function ProjectsPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
   ], [clickableCellRenderer, getProjectFilterValues, locale, originLabelMap, renderStatusCell, statusLabelMap, t]);
 

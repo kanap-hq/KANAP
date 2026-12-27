@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import { DataSource } from 'typeorm';
 import { OpsMetricsStore } from './admin/ops/ops-metrics.store';
 import { createRequestMetricsMiddleware } from './admin/ops/request-metrics.middleware';
-import { createBodyParsers } from './common/body-parsers';
+import { createBodyParsers, JSON_BODY_LIMIT } from './common/body-parsers';
 import { applyTrustProxy, trustProxySettingFromEnv, trustProxyStartupLine } from './common/client-address';
 import { isLeadProcess } from './common/cluster/process-role';
 import { createCorsMiddlewares, createOriginPolicy } from './common/cors-policy';
@@ -41,7 +41,7 @@ export function applyHttpMiddleware(app: INestApplication): void {
       (req as any).rawBody = buffer;
     }
   };
-  app.use('/stripe/webhook', express.raw({ type: '*/*' }));
+  app.use('/stripe/webhook', express.raw({ type: '*/*', limit: JSON_BODY_LIMIT, inflate: false }));
   app.use(...createBodyParsers(rawBodySaver));
   // Ops metrics middleware — must be registered before tenancy so it wraps the full pipeline
   const opsMetricsStore = app.get(OpsMetricsStore);

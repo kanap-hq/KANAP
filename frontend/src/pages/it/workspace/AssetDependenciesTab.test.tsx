@@ -179,7 +179,7 @@ describe('AssetDependenciesTab', () => {
     expect(within(screen.getByRole('region', { name: A('dependedOnBy') })).getByText('backup-01')).toBeTruthy();
 
     fireEvent.click(within(screen.getByRole('region', { name: A('containedBy') })).getByText('esx-host-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-3/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-3');
   });
 
   it('folds what the members of a cluster depend on, closed first and opened on click', async () => {
@@ -199,15 +199,15 @@ describe('AssetDependenciesTab', () => {
     expect(within(region).getByText('esx-host-01')).toBeTruthy();
     expect(within(region).getAllByText('esx-host-02')).toHaveLength(2);
     // A member opens by its reference, by its id when it has none.
-    expect(within(region).getByRole('link', { name: 'esx-host-01' }).getAttribute('href')).toBe('/it/assets/AST-3/overview');
-    expect(within(region).getAllByRole('link', { name: 'esx-host-02' })[0].getAttribute('href')).toBe('/it/assets/as-7/overview');
+    expect(within(region).getByRole('link', { name: 'esx-host-01' }).getAttribute('href')).toBe('/it/assets/AST-3');
+    expect(within(region).getAllByRole('link', { name: 'esx-host-02' })[0].getAttribute('href')).toBe('/it/assets/as-7');
     expect(within(region).getByText('workspace.asset.relations.via')).toBeTruthy();
     // A carried dependency has no action of its own.
     expect(within(region).queryByRole('button', { name: /relations\.remove/ })).toBeTruthy();
     expect(within(region).queryByRole('button', { name: /san-01|nas-02/ })).toBeNull();
 
     fireEvent.click(within(region).getByText('san-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-4/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-4');
   });
 
   it('shows the folded line of a cluster whose only dependencies come from its members', async () => {
@@ -598,6 +598,6 @@ describe('AssetDependenciesTab', () => {
     expect(screen.queryByText('workspace.application.relations.add')).toBeNull();
     expect(screen.queryByRole('button', { name: /relations\.remove/ })).toBeNull();
     fireEvent.click(screen.getByText('san-01'));
-    expect(screen.getByTestId('location')).toHaveTextContent('/it/assets/AST-4/overview');
+    expect(screen.getByTestId('location').textContent).toBe('/it/assets/AST-4');
   });
 });

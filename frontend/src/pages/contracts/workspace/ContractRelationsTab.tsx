@@ -237,7 +237,7 @@ function ContractRelationsTabView({
         suggestions={data?.suggestions ?? []}
         canEdit={canEdit}
         referenceOf={(row) => row.reference}
-        href={(row) => `${buildItemPath(row.type, row.reference || row.id)}/overview`}
+        href={(row) => buildItemPath(row.type, row.reference || row.id)}
         onLink={(row) => { void link(SUGGESTION_KIND[row.type], row.id); }}
       />
 

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 
@@ -25,6 +25,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
@@ -184,7 +185,7 @@ describe('UserDialog tabs', () => {
   });
 
   it('opens again on Identity without reading the history when the parent keeps it mounted', async () => {
-    const { setOpen } = renderDialog();
+    const { setOpen } = renderDialog({ initialTab: 'identity' });
     await screen.findByRole('textbox', { name: 'userForm.fields.email' });
     const historyReads = () => get.mock.calls.filter(([url]) => url === '/records/users/u-1/history').length;
     fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
@@ -195,6 +196,37 @@ describe('UserDialog tabs', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(historyReads()).toBe(1);
     expect(screen.queryByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeNull();
+  });
+
+  describe('last tab used', () => {
+    const KEY = 'kanap-record-tab:acme:someone-else:user';
+    let store: Record<string, string>;
+    beforeEach(() => {
+      store = {};
+      vi.stubGlobal('localStorage', { getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; } });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const history = () => screen.findByRole('tab', { name: 'auditLogs.history.title' });
+
+    it('opens the next person on the tab clicked on this one', async () => {
+      const { unmount } = renderDialog();
+      fireEvent.click(await history());
+      expect(store[KEY]).toBe('history');
+      unmount();
+      renderDialog();
+      await waitFor(async () => expect(await history()).toHaveAttribute('aria-selected', 'true'));
+    });
+
+    it('opens on the tab asked for, and on Identity when the remembered one is not shown', async () => {
+      store[KEY] = 'history';
+      const { unmount } = renderDialog({ initialTab: 'access' });
+      expect(await screen.findByRole('tab', { name: 'users.actions.dataAccess' })).toHaveAttribute('aria-selected', 'true');
+      unmount();
+      auth.admin = false;
+      renderDialog();
+      expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeVisible();
+      expect(store[KEY]).toBe('history');
+    });
   });
 
   it('has no tab bar in create mode and keeps Save and invite', async () => {
@@ -306,6 +338,8 @@ describe('UserDialog save', () => {
     // The application's cache keeps a read for 30 seconds (`appQueryClient.ts`).
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     const SECOND_ROLE = { id: '22222222-2222-4222-8222-222222222222', role_name: 'Tasks member', role_description: '' };
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string) => (url === '/roles' ? { data: { items: [ROLE, SECOND_ROLE] } } : base(url)));
     const dialog = (opening: number | null) => (
       <QueryClientProvider client={client}>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -340,12 +374,8 @@ describe('UserDialog save', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(screen.getByRole('textbox', { name: 'userForm.fields.firstName' })).toHaveValue('Marta2');
-    // A second save sends the roles the server holds, never those of the first opening.
-    fireEvent.change(screen.getByRole('textbox', { name: 'userForm.fields.lastName' }), { target: { value: 'Ruiz2' } });
-    await waitFor(() => expect(saveButton()).toBeEnabled());
-    fireEvent.click(saveButton());
-    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
-    expect(patch.mock.calls[1][1]).toEqual(expect.objectContaining({ last_name: 'Ruiz2', role_ids: [ROLE_ID, SECOND_ROLE.id] }));
+    // The roles shown are those the server holds, never those of the first opening.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'userForm.fields.roles' })).toHaveTextContent('Budget member, Tasks member'));
   });
 
   it('saves only the identity when only it changed', async () => {
@@ -354,13 +384,48 @@ describe('UserDialog save', () => {
     fireEvent.change(firstName, { target: { value: 'Marta2' } });
     await waitFor(() => expect(saveButton()).toBeEnabled());
     fireEvent.click(saveButton());
-    // The profile and the roles go in one request: a refusal of either writes neither.
-    await waitFor(() => expect(patch).toHaveBeenCalledWith(
-      '/users/u-1',
-      expect.objectContaining({ first_name: 'Marta2', role_ids: [ROLE_ID] }),
-    ));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/u-1', expect.objectContaining({ first_name: 'Marta2' })));
     expect(put).not.toHaveBeenCalledWith('/users/u-1/roles', expect.anything());
     expect(put).not.toHaveBeenCalledWith('/users/u-1/data-access', expect.anything());
+  });
+
+  it.each(['contact', 'invited', 'enabled', 'disabled'])('leaves out the roles and the status nobody touched (%s)', async (status) => {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/users/u-1') return { data: { ...USER, status } };
+      if (url === '/users/u-1/roles') return { data: { items: [ROLE] } };
+      if (url === '/roles') return { data: { items: [ROLE] } };
+      return { data: { items: [] } };
+    });
+    renderDialog();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'userForm.fields.firstName' }), { target: { value: 'Marta2' } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(patch.mock.calls[0][1]).toMatchObject({ first_name: 'Marta2' });
+    expect(patch.mock.calls[0][1]).not.toHaveProperty('status');
+    expect(patch.mock.calls[0][1]).not.toHaveProperty('role_ids');
+  });
+
+  it('sends the roles the administrator changed, with the profile in one request', async () => {
+    const SECOND_ROLE = { id: '22222222-2222-4222-8222-222222222222', role_name: 'Tasks member', role_description: '' };
+    get.mockImplementation(async (url: string) => {
+      if (url === '/users/u-1') return { data: USER };
+      if (url === '/users/u-1/roles') return { data: { items: [ROLE] } };
+      if (url === '/roles') return { data: { items: [ROLE, SECOND_ROLE] } };
+      return { data: { items: [] } };
+    });
+    renderDialog();
+    const roles = await screen.findByRole('combobox', { name: 'userForm.fields.roles' });
+    await waitFor(() => expect(roles).toHaveTextContent('Budget member'));
+    fireEvent.keyDown(roles, { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: /Tasks member/ }));
+    // Closes the list: the rest of the dialog is hidden from assistive technology while it is open.
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    // A refusal of the profile or of the roles writes neither.
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/u-1', expect.objectContaining({ role_ids: [ROLE_ID, SECOND_ROLE.id] })));
+    expect(patch.mock.calls[0][1]).not.toHaveProperty('status');
   });
 
   it('leaves the roles out of the save when they could not be read', async () => {
@@ -785,7 +850,7 @@ describe('UserDialog empty role list', () => {
     await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
   }
 
-  it('shows no role chip when the role list is empty, and saving keeps that list empty', async () => {
+  it('shows no role chip when the role list is empty, and saving leaves the roles alone', async () => {
     mockOpenedUser(userWithLegacyContactOnly(), []);
     renderDialog();
     await waitForRolesLoaded();
@@ -797,7 +862,8 @@ describe('UserDialog empty role list', () => {
     });
     await waitFor(() => expect(saveButton()).toBeEnabled());
     fireEvent.click(saveButton());
-    await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/u-1', expect.objectContaining({ role_ids: [] })));
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(patch.mock.calls[0][1]).not.toHaveProperty('role_ids');
   });
 
   it('shows the chips from the role list and ignores the legacy Contact column', async () => {

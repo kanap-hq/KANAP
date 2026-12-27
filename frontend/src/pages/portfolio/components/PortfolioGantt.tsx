@@ -476,7 +476,7 @@ export function PortfolioGantt({
         navigate(`${buildItemPath('project', itemAddress('project', { id: task._projectId, item_number: task._projectItemNumber }))}/timeline`);
       }
     } else {
-      navigate(`${buildItemPath('project', itemAddress('project', { id: taskId, item_number: task?._itemNumber }))}/summary`);
+      navigate(buildItemPath('project', itemAddress('project', { id: taskId, item_number: task?._itemNumber })));
     }
   }, [navigate]);
 

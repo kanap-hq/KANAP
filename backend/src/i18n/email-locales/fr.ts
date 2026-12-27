@@ -224,6 +224,11 @@ export const fr: EmailStrings = {
       heading: 'Document publié',
       sentence: 'La revue du document {{document}} est terminée : il est approuvé et publié.',
     },
+    reviewed: {
+      subject: 'Revue terminée : {{documentRef}} {{documentTitle}}',
+      heading: 'Revue terminée',
+      sentence: "La revue du document {{document}} est terminée. Aucune approbation n'était demandée, rien n'a donc été publié : vous pourrez publier le document quand il sera prêt.",
+    },
     changesRequested: {
       subject: 'Modifications demandées : {{documentRef}} {{documentTitle}}',
       heading: 'Modifications demandées',

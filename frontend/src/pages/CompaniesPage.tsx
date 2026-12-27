@@ -122,11 +122,12 @@ export default function CompaniesPage() {
     return sp;
   }, [year]);
 
-  const getWorkspaceHref = useCallback((row: unknown, tab: 'overview' | 'details') => {
+  // Without a tab the record opens on the last one used; the figures' cells ask for theirs.
+  const getWorkspaceHref = useCallback((row: unknown, tab?: 'details') => {
     const company = row as CompanyRow | null | undefined;
     if (!company?.id) return null;
     const sp = buildWorkspaceSearch();
-    return `/master-data/companies/${itemAddress('company', company)}/${tab}?${sp.toString()}`;
+    return `/master-data/companies/${itemAddress('company', company)}${tab ? `/${tab}` : ''}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const columns: EnhancedColDef<CompanyRow>[] = useMemo(() => [
@@ -143,7 +144,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -157,7 +158,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -170,7 +171,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -185,7 +186,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -199,7 +200,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -213,7 +214,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -227,7 +228,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -241,7 +242,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -255,7 +256,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -268,7 +269,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -366,7 +367,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),
@@ -382,7 +383,7 @@ export default function CompaniesPage() {
         <LinkCellRenderer
           {...params}
           linkType="internal"
-          getHref={(row) => getWorkspaceHref(row, 'overview')}
+          getHref={(row) => getWorkspaceHref(row)}
           onNavigate={(href) => navigate(href)}
         />
       ),

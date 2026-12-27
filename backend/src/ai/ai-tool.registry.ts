@@ -712,7 +712,7 @@ export class AiToolRegistry {
         {
           name: 'get_document',
           category: 'inspection',
-          description: 'Returns one knowledge document by UUID or DOC reference (DOC-123): its full content as Markdown in `content_markdown`, with its title, summary, status, library, folder, document type, contributors, and the applications, assets, projects, requests and tasks it is linked to.',
+          description: 'Returns one knowledge document by UUID or DOC reference (DOC-123): its full content as Markdown in `content_markdown`, with its title, summary, status, library, folder, document type, contributors, and the applications, assets, projects, requests and tasks it is linked to. These are the published title, summary and content; `draft`, present only for a person who can write the document, holds changes not published yet.',
           inputSchema: GetDocumentInputSchema,
           inputSummary: fieldDescriptions(GetDocumentInputSchema),
           surfaces: ['chat', 'mcp'],
@@ -731,6 +731,15 @@ export class AiToolRegistry {
               status: document.status,
               content_markdown: document.content_markdown ?? '',
               updated_at: document.updated_at ? new Date(document.updated_at).toISOString() : null,
+              ...(document.can_write && document.draft ? {
+                draft: {
+                  title: document.draft.title,
+                  summary: document.draft.summary ?? null,
+                  content_markdown: document.draft.content_markdown,
+                  updated_at: new Date(document.draft.updated_at).toISOString(),
+                  updated_by: document.draft.updated_by_name ?? null,
+                },
+              } : {}),
               library: {
                 id: document.library_id ?? null,
                 name: document.library_name ?? null,

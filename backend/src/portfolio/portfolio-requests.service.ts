@@ -5,8 +5,6 @@ import { webLinkUrlsOf } from '../common/web-link-url';
 import { markLinkedEnds } from '../common/relations/linked-ends';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, ILike, In, IsNull, Repository, SelectQueryBuilder } from 'typeorm';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import {
   FeasibilityReview,
   FeasibilityReviewEntry,
@@ -57,6 +55,7 @@ import {
 import { PortfolioCriteriaService } from './portfolio-criteria.service';
 import { validateUploadedFile } from '../common/upload-validation';
 import { fixMulterFilename } from '../common/upload';
+import { newStoredFile } from '../common/storage/storage-key';
 import { extractInlineImageUrls } from '../common/content-image-urls';
 import { isInlineAttachmentShownInContent, isStoragePathReferencedInAnyTable, lockStoragePaths, unreferencedPaths } from '../common/storage-path-refs';
 import { detectChanges, REQUEST_TRACKED_FIELDS, resolveDisplayNames } from '../common/change-detection';
@@ -382,6 +381,29 @@ const REQUEST_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   },
 };
 
+/**
+ * The list's sort, shared by `list` and `listIds`: the number by its value, the linked names
+ * alphabetically on the value the screen shows (the rows without one last), the other columns
+ * as stored, then the id.
+ */
+const REQUEST_SORT_EXPRESSIONS: Record<string, { expr: string; text: boolean }> = {
+  name: { expr: 'r.name', text: true },
+  status: { expr: 'r.status', text: false },
+  source_id: { expr: 'r.source_id', text: false },
+  category_id: { expr: 'r.category_id', text: false },
+  stream_id: { expr: 'r.stream_id', text: false },
+  priority_score: { expr: 'r.priority_score', text: false },
+  target_delivery_date: { expr: 'r.target_delivery_date', text: false },
+  created_at: { expr: 'r.created_at', text: false },
+  updated_at: { expr: 'r.updated_at', text: false },
+  item_number: { expr: 'r.item_number', text: false },
+  source_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.source_name.textExpression}, '')`, text: true },
+  category_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.category_name.textExpression}, '')`, text: true },
+  stream_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.stream_name.textExpression}, '')`, text: true },
+  company_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.company_name.textExpression}, '')`, text: true },
+  requestor_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.requestor_name.textExpression}, '')`, text: true },
+};
+
 @Injectable()
 export class PortfolioRequestsService {
   constructor(
@@ -472,13 +494,8 @@ export class PortfolioRequestsService {
       qb.andWhere(`r.status <> :excludedStatus`, { excludedStatus: 'converted' });
     }
 
-    // Sorting
-    const validFields = new Set(['name', 'status', 'source_id', 'category_id', 'stream_id', 'priority_score', 'target_delivery_date', 'created_at', 'updated_at']);
-    const sortField = validFields.has(sort.field) ? sort.field : 'created_at';
-    // For priority_score, put NULLs last so requests without scores appear at the end
-    const nullsOption = sortField === 'priority_score' ? 'NULLS LAST' : undefined;
-    // The name alphabetically, case and accents ignored; the id breaks ties.
-    await orderListQuery(qb, `r.${sortField}`, sort.direction, { text: sortField === 'name', idExpr: 'r.id', nulls: nullsOption });
+    // Sorting (shared by `list` and `listIds`).
+    await this.applyRequestSort(qb, sort);
 
     // Count
     const total = await qb.getCount();
@@ -493,6 +510,16 @@ export class PortfolioRequestsService {
     }
 
     return { items, total, page, limit };
+  }
+
+  /** The list's order: one function for `list` and `listIds`, so the navigation follows the grid. */
+  private async applyRequestSort(qb: SelectQueryBuilder<PortfolioRequest>, sort: { field: string; direction: string }) {
+    const field = REQUEST_SORT_EXPRESSIONS[sort.field] ? sort.field : 'created_at';
+    const target = REQUEST_SORT_EXPRESSIONS[field];
+    // The rows without a score or a linked name come last, whichever way the list is sorted.
+    const nullsOption = field === 'priority_score' || field.endsWith('_name') ? 'NULLS LAST' : undefined;
+    // Text alphabetically, case and accents ignored; the id breaks ties.
+    await orderListQuery(qb, target.expr, sort.direction, { text: target.text, idExpr: 'r.id', nulls: nullsOption });
   }
 
   // ==================== LIST IDS ====================
@@ -564,12 +591,8 @@ export class PortfolioRequestsService {
       qb.andWhere(`r.status <> :excludedStatus`, { excludedStatus: 'converted' });
     }
 
-    // Sorting
-    const validFields = new Set(['name', 'status', 'source_id', 'category_id', 'stream_id', 'priority_score', 'target_delivery_date', 'created_at', 'updated_at']);
-    const sortField = validFields.has(sort.field) ? sort.field : 'created_at';
-    const nullsOption = sortField === 'priority_score' ? 'NULLS LAST' : undefined;
-    // The name alphabetically, case and accents ignored; the id breaks ties.
-    await orderListQuery(qb, `r.${sortField}`, sort.direction, { text: sortField === 'name', idExpr: 'r.id', nulls: nullsOption });
+    // Sorting (shared by `list` and `listIds`).
+    await this.applyRequestSort(qb, sort);
 
     const total = await qb.clone().getCount();
     // The navigation reads at most 10,000 ids; the export (`__export`, set by the server only: a query
@@ -2657,14 +2680,7 @@ export class PortfolioRequestsService {
       size: file.size,
     });
     const originalName = decodedName || `attachment${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      request.tenant_id,
-      'portfolio-requests',
-      requestId,
-      stored
-    );
+    const { storedName, key } = newStoredFile([request.tenant_id, 'portfolio-requests', request.id], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -2679,7 +2695,7 @@ export class PortfolioRequestsService {
       tenant_id: request.tenant_id,
       request_id: requestId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,
@@ -2772,15 +2788,7 @@ export class PortfolioRequestsService {
       size: file.size,
     }, { scope: 'inline-image' });
     const originalName = decodedName || `image${validated.extension}`;
-    const stored = `${randomUUID()}_${originalName}`;
-    const key = path.posix.join(
-      'files',
-      request.tenant_id,
-      'portfolio-requests',
-      requestId,
-      'inline',
-      stored
-    );
+    const { storedName, key } = newStoredFile([request.tenant_id, 'portfolio-requests', request.id, 'inline'], validated.extension);
 
     await this.storage.putObject({
       key,
@@ -2795,7 +2803,7 @@ export class PortfolioRequestsService {
       tenant_id: request.tenant_id,
       request_id: requestId,
       original_filename: originalName,
-      stored_filename: stored,
+      stored_filename: storedName,
       mime_type: validated.mimeType || null,
       size: validated.size,
       storage_path: key,

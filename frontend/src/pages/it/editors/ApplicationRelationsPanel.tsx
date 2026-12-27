@@ -177,12 +177,12 @@ export default function ApplicationRelationsPanel({ id, isSuite = false, onRelat
                       key={c.id}
                       hover
                       sx={{ cursor: 'pointer' }}
-                      onClick={(event) => { if (!(event.target as HTMLElement).closest('a')) navigate(`/it/applications/${c.reference || c.id}/overview`); }}
+                      onClick={(event) => { if (!(event.target as HTMLElement).closest('a')) navigate(`/it/applications/${c.reference || c.id}`); }}
                     >
                       <TableCell>
                         <Box
                           component={RouterLink}
-                          to={`/it/applications/${c.reference || c.id}/overview`}
+                          to={`/it/applications/${c.reference || c.id}`}
                           sx={{ color: 'inherit', textDecoration: 'none', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '2px' } }}
                         >
                           {c.name}

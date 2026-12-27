@@ -625,6 +625,7 @@ export class AssetsListService extends AssetsBaseService {
       end_of_life_date: 'a.end_of_life_date',
     };
     const nextDateParam = createParamNameGenerator('asset_date_');
+    const nextTextParam = createParamNameGenerator('asset_text_');
 
     // Number filters: the assignment count the list shows (`enrichListItems`), effective.
     const numberExpressions: Record<string, string> = {
@@ -696,29 +697,10 @@ export class AssetsListService extends AssetsBaseService {
         if (clauses.length > 0) {
           whereConditions += ` AND (${clauses.join(' OR ')})`;
         }
-      } else if (model && model.filterType === 'text' && model.filter) {
-        const filterText = String(model.filter);
-        const type = model.type || 'contains';
-        // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it.
-        // The exact case compares the value as typed.
-        const literal = escapeLikePattern(filterText);
-        if (type === 'contains') {
-          params.push(`%${literal}%`);
-          whereConditions += ` AND ${expression} ILIKE $${params.length}`;
-        } else if (type === 'equals') {
-          params.push(filterText);
-          whereConditions += ` AND ${expression} = $${params.length}`;
-        } else if (type === 'startsWith') {
-          params.push(`${literal}%`);
-          whereConditions += ` AND ${expression} ILIKE $${params.length}`;
-        } else if (type === 'endsWith') {
-          params.push(`%${literal}`);
-          whereConditions += ` AND ${expression} ILIKE $${params.length}`;
-        } else if (type === 'blank') {
-          whereConditions += ` AND (${expression} IS NULL OR ${expression} = '')`;
-        } else if (type === 'notBlank') {
-          whereConditions += ` AND ${expression} IS NOT NULL AND ${expression} != ''`;
-        }
+      } else if (model && model.filterType === 'text') {
+        // Every text operator through the shared compiler, blank and notBlank included.
+        const compiled = compileAgFilterCondition(model, { expression }, nextTextParam);
+        if (compiled) whereConditions += ` AND (${bindPositional(compiled, params)})`;
       }
     }
 

@@ -214,6 +214,14 @@ export class KnowledgeController {
     return this.docs.get(idOrRef, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
+  /** What tells an open page that the document changed: its revisions and its lock (`KnowledgeService.getState`). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('knowledge', 'reader')
+  @Get(':idOrRef/state')
+  getState(@Param('idOrRef') idOrRef: string, @Tenant() ctx: TenantRequest) {
+    return this.docs.getState(idOrRef, { manager: ctx.manager, userId: ctx.userId || null });
+  }
+
   @ShareRateLimit()
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'reader')
@@ -239,6 +247,30 @@ export class KnowledgeController {
     @Tenant() ctx: TenantRequest,
   ) {
     return this.docs.update(idOrRef, body, ctx.userId || '', lockToken, { manager: ctx.manager });
+  }
+
+  /** Publishes the draft (or a document never published). Body: the revisions read, `draft_revision` when there is a draft. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('knowledge', 'member')
+  @Post(':idOrRef/publish')
+  publish(
+    @Param('idOrRef') idOrRef: string,
+    @Body() body: { revision?: number; draft_revision?: number | null },
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.docs.publish(idOrRef, body, ctx.userId || '', { manager: ctx.manager });
+  }
+
+  /** Discards the draft: the published text stays, the discarded one is kept as an automatic version. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('knowledge', 'member')
+  @Delete(':idOrRef/draft')
+  discardDraft(
+    @Param('idOrRef') idOrRef: string,
+    @Body() body: { draft_revision?: number },
+    @Tenant() ctx: TenantRequest,
+  ) {
+    return this.docs.discardDraft(idOrRef, body, ctx.userId || '', { manager: ctx.manager });
   }
 
   /**
@@ -339,6 +371,7 @@ export class KnowledgeController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'reader')
+  // `from` and `to`: a version's number, or the id of an automatic one (as on the two routes below).
   @Get(':idOrRef/versions/compare')
   compareVersions(
     @Param('idOrRef') idOrRef: string,
@@ -346,30 +379,30 @@ export class KnowledgeController {
     @Query('to') to: string,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.docs.compareVersions(idOrRef, Number(from), Number(to), { manager: ctx.manager, userId: ctx.userId || null });
+    return this.docs.compareVersions(idOrRef, from, to, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'reader')
-  @Get(':idOrRef/versions/:versionNumber')
+  @Get(':idOrRef/versions/:versionRef')
   getVersion(
     @Param('idOrRef') idOrRef: string,
-    @Param('versionNumber') versionNumber: string,
+    @Param('versionRef') versionRef: string,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.docs.getVersion(idOrRef, Number(versionNumber), { manager: ctx.manager, userId: ctx.userId || null });
+    return this.docs.getVersion(idOrRef, versionRef, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'member')
-  @Post(':idOrRef/revert/:versionNumber')
+  @Post(':idOrRef/revert/:versionRef')
   revert(
     @Param('idOrRef') idOrRef: string,
-    @Param('versionNumber') versionNumber: string,
+    @Param('versionRef') versionRef: string,
     @Headers('x-lock-token') lockToken: string | undefined,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.docs.revert(idOrRef, Number(versionNumber), ctx.userId || '', lockToken, { manager: ctx.manager });
+    return this.docs.revert(idOrRef, versionRef, ctx.userId || '', lockToken, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)

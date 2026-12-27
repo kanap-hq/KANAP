@@ -43,7 +43,7 @@ export function useRecordUsages(owner: UsageOwner, id: string, enabled = true) {
 export function usageHref(type: UsageType, item: UsageItem): string {
   const ref = item.reference ?? item.id;
   switch (type) {
-    case 'suppliers': return `/master-data/suppliers/${ref}/overview`;
+    case 'suppliers': return `/master-data/suppliers/${ref}`;
     case 'budget_lines': return buildItemPath('budget', ref);
     case 'contracts': return `/ops/contracts/${ref}`;
     case 'applications': return buildItemPath('application', ref);

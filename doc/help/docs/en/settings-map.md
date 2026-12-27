@@ -45,7 +45,7 @@ The [All settings](all-settings.md) page of the application leads to the same pa
 | AI agents > **Shared context** | Profiles · Description · Name · Context lines | AI agents offered by the installation and AI agents: Reader and (AI agents: Admin or AI settings: Admin) | [AI Agents: Shared context](agents-shared-context.md) |
 | AI agents > Overview > **AI agent settings** | Objective · Targeting · Capabilities · Knowledge and web sources · Operating settings · AI model | AI agents offered by the installation and AI agents: Reader and (AI agents: Admin or AI settings: Admin) | [AI Agents: Overview](agents-overview.md) |
 | Knowledge > **Manage types** | Name · Description · Order · Stop offering · Default | Knowledge: Admin | [Knowledge > Templates and document types](knowledge.md#templates-and-document-types) |
-| Knowledge > **Manage library** | Library name · Owner · Restricted access | Knowledge: Reader and the right to manage the library, given on each library | [Knowledge > Libraries](knowledge.md#libraries) |
+| Knowledge > **Manage library** | Library name · Owner · Access mode | Knowledge: Reader and the right to manage the library, given on each library | [Knowledge > Libraries](knowledge.md#libraries) |
 
 ## Administration
 

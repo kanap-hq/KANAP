@@ -8,6 +8,7 @@ import { PortfolioPhaseTemplate } from '../portfolio-phase-template.entity';
 import { PortfolioPhaseTemplateItem } from '../portfolio-phase-template-item.entity';
 import { AuditService } from '../../audit/audit.service';
 import { PortfolioProjectsBaseService, ServiceOpts } from './portfolio-projects-base.service';
+import { assertDateOrder, PLANNED_DATES } from '../../common/date-order';
 import { PHASE_REORDER_MAX_IDS } from '../dto/reorder-phases.dto';
 
 /**
@@ -61,6 +62,7 @@ export class PortfolioPhasesService extends PortfolioProjectsBaseService {
     );
     const sequence = (maxSeq[0]?.max ?? -1) + 1;
 
+    assertDateOrder(PLANNED_DATES, body);
     const phase = phaseRepo.create({
       tenant_id: tenantId,
       project_id: projectId,
@@ -137,6 +139,7 @@ export class PortfolioPhasesService extends PortfolioProjectsBaseService {
     };
     const plannedEndChanged = has('planned_end') && toYmd(phase.planned_end) !== toYmd(body.planned_end);
     if (has('planned_end')) phase.planned_end = (body.planned_end || null) as any;
+    assertDateOrder(PLANNED_DATES, phase, before);
 
     const previousStatus = before.status;
     if (has('status')) {

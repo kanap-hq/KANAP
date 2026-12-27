@@ -1,4 +1,4 @@
-import { DataSource, QueryRunner } from 'typeorm';
+import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 
 /**
  * Data-scoped access: startup synchronisation and availability (planning/data-scoped-access/spec.md
@@ -371,7 +371,44 @@ async function withDedicatedSession<T>(dataSource: DataSource, fn: (session: Dat
   }
 }
 
-type CacheEntry = { at: number; value: DataAccessAvailability | null; pending: Promise<DataAccessAvailability> | null };
+const REQUEST_SAVEPOINT = 'data_access_availability';
+
+/**
+ * The check on the connection a request holds, inside its transaction: a savepoint, read only and
+ * out of the limited role (the check describes the application role), rolled back at the end, which
+ * gives the person's role back (as `withFullDataAccess`). Null when the check could not run; an
+ * error when the savepoint could not be closed: the request must not go on.
+ */
+async function checkInRequestTransaction(manager: EntityManager): Promise<DataAccessAvailability | null> {
+  const probe = `${REQUEST_SAVEPOINT}_probe`;
+  const session: DataAccessSession = {
+    query: (sql, params) => manager.query(sql, params),
+    inTransaction: async (work) => {
+      await manager.query(`SAVEPOINT ${probe}`);
+      try {
+        return await work();
+      } finally {
+        await manager.query(`ROLLBACK TO SAVEPOINT ${probe}; RELEASE SAVEPOINT ${probe}`);
+      }
+    },
+  };
+  await manager.query(`SAVEPOINT ${REQUEST_SAVEPOINT}; SET LOCAL transaction_read_only = on; RESET ROLE`);
+  try {
+    return await checkDataAccessAvailability(session);
+  } catch (error) {
+    warnNotChecked(error);
+    return null;
+  } finally {
+    await manager.query(`ROLLBACK TO SAVEPOINT ${REQUEST_SAVEPOINT}; RELEASE SAVEPOINT ${REQUEST_SAVEPOINT}`);
+  }
+}
+
+function warnNotChecked(error: unknown): void {
+  console.warn(`${LOG_PREFIX} availability not checked (${errorMessage(error)}): read as unavailable`);
+}
+
+/** `pending`: the check that runs now; null when it could not run. */
+type CacheEntry = { at: number; value: DataAccessAvailability | null; pending: Promise<DataAccessAvailability | null> | null };
 const cache = new WeakMap<DataSource, CacheEntry>();
 
 function entryOf(dataSource: DataSource): CacheEntry {
@@ -403,28 +440,38 @@ export async function runDataAccessStartup(dataSource: DataSource, logger: DataA
 
 /**
  * The availability as this process knows it: kept for a minute, then checked again (read-only),
- * one check at a time. Never throws: a check that fails for a technical reason (pool full, timeout)
- * reads as unavailable, with a warning, and is not kept: the next read checks again.
+ * one check at a time. A request passes its manager: the check runs on the connection it holds,
+ * never on a second one. A check that fails for a technical reason (pool full, timeout, a client
+ * gone) reads as unavailable, with a warning, and is not kept: the next read checks again, and a
+ * request that was waiting for it runs its own.
  */
-export async function dataAccessAvailability(dataSource: DataSource): Promise<DataAccessAvailability> {
+export async function dataAccessAvailability(dataSource: DataSource, manager?: EntityManager | null): Promise<DataAccessAvailability> {
   const entry = entryOf(dataSource);
   if (entry.value && Date.now() - entry.at < AVAILABILITY_TTL_MS) return entry.value;
-  if (!entry.pending) {
-    entry.pending = withDedicatedSession(dataSource, checkDataAccessAvailability)
-      .then(
-        (value) => {
-          entry.value = value;
-          entry.at = Date.now();
-          return value;
-        },
-        (error) => {
-          console.warn(`${LOG_PREFIX} availability not checked (${errorMessage(error)}): read as unavailable`);
-          return { available: false, missing: [] } as DataAccessAvailability;
-        },
-      )
-      .finally(() => {
-        entry.pending = null;
-      });
+  const ownConnection = manager?.queryRunner?.isTransactionActive ? manager : null;
+  if (entry.pending) {
+    const shared = await entry.pending;
+    if (shared || !ownConnection) return shared ?? { available: false, missing: [] };
   }
-  return entry.pending;
+  const check: Promise<DataAccessAvailability | null> = (ownConnection
+    ? checkInRequestTransaction(ownConnection)
+    : withDedicatedSession(dataSource, checkDataAccessAvailability).catch((error) => {
+        warnNotChecked(error);
+        return null;
+      })
+  ).then((value) => {
+    if (value) {
+      entry.value = value;
+      entry.at = Date.now();
+    }
+    return value;
+  });
+  // The requests that wait read a failure as null; the one that checks gets its own error.
+  const pending = check.catch(() => null);
+  entry.pending = pending;
+  try {
+    return (await check) ?? { available: false, missing: [] };
+  } finally {
+    if (entry.pending === pending) entry.pending = null;
+  }
 }

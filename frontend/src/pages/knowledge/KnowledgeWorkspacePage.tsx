@@ -5,149 +5,155 @@ import {
   Box,
   Breadcrumbs,
   Button,
-  IconButton,
+  CircularProgress,
   Link as MLink,
   Stack,
   Typography,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import EditIcon from '@mui/icons-material/Edit';
-import HistoryIcon from '@mui/icons-material/History';
-import CheckIcon from '@mui/icons-material/Check';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import api from '../../api';
+import { useKanapDialogs } from '../../components/design';
+import { pageScrollerOf } from '../../components/appScroll';
+import { giveNestedText } from '../../components/markdownEditorNestedText';
 import ExportButton from '../../components/ExportButton';
 import ImportButton from '../../components/ImportButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
-import { StatusDot } from '../../components/design';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../../api/endpoints/import';
 import { useAuth } from '../../auth/AuthContext';
+import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
 import { useTenant } from '../../tenant/TenantContext';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
-import { AUTOSAVE_RETRY_DELAYS_MS, autosaveRetryDelayMs, isRetriableAutosaveFailure } from '../../hooks/useAutosave';
-import KnowledgeSidebar from './components/KnowledgeSidebar';
-import FolderTreePanel from './components/FolderTreePanel';
+import KnowledgeCommentsTab from './components/KnowledgeCommentsTab';
+import KnowledgeHistoryTab from './components/KnowledgeHistoryTab';
+import KnowledgePropertiesPanel from './components/KnowledgePropertiesPanel';
+import KnowledgeRelationsTab from './components/KnowledgeRelationsTab';
+import DocumentStatus from './components/DocumentStatus';
+import KnowledgeReviewRequestDialog, { type ReviewPeople } from './components/KnowledgeReviewRequestDialog';
 import ValidatedBadge from './components/ValidatedBadge';
-import { CircularProgress } from '@mui/material';
-import { getApiErrorMessage, getDocumentSaveErrorMessage } from '../../utils/apiErrorMessage';
-import { getDotColor, KNOWLEDGE_STATUS_COLORS } from '../../utils/statusColors';
+import { folderPath } from './components/folderTree';
+import {
+  contributorLabel,
+  useKnowledgeContributorOptions,
+  useKnowledgeDocumentTypes,
+  useKnowledgeFolderTree,
+  type ClassificationRow,
+  type ContributorAssignments,
+  type KnowledgeContributorOption,
+  type RelationKey,
+  type RelationOption,
+  type RelationSelections,
+} from './components/knowledgeChoices';
+import { getApiErrorCode, getApiErrorMessage, getDocumentSaveErrorMessage } from '../../utils/apiErrorMessage';
 import { knowledgeFolderName, knowledgeLibraryName } from '../../utils/knowledgeNames';
 import { normalizeMarkdownForRichTextEditor } from '../../lib/markdownEditorNormalization';
-import { releaseLockKeepalive } from '../../lib/releaseLockKeepalive';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { classifyKnowledgeLoadError, isKnowledgeDocumentAddress } from './knowledgeLoadError';
+import {
+  documentReadOf,
+  isTextClosed,
+  lockHolderOf,
+  sameText,
+  type DocumentLockHolder,
+  type DocumentProperties,
+  type DocumentRead,
+  type DocumentText,
+} from './documentRead';
+import { useFamilySave } from './useFamilySave';
+import { useTextPlace } from './useTextPlace';
+import { carryTyping } from './textUnits';
+import { createTyping } from './typedKeys';
+import { isRefusalShown, leaveTitleField, lockHolderIn, useWritingSession, type SendDocument } from './useWritingSession';
 import EditableTitle from '../../components/workspace/EditableTitle';
-import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
-import { CreationActions, CreationPreview, useCreationFieldFocus, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
+import { useNotify } from '../../components/notify/NotifyProvider';
+import { RECORD_HISTORY_TAB_KEY, recordHistoryQueryKey } from '../../components/history/recordHistoryTabKey';
+import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
+import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 
-type RelationKey = 'applications' | 'assets' | 'projects' | 'requests' | 'tasks' | 'incidents';
-type RelationOption = { id: string; label: string };
-type ContributorAssignments = {
-  owner_user_id: string | null;
-  author_user_ids: string[];
-  reviewer_user_ids: string[];
-  approver_user_ids: string[];
-};
-type KnowledgeContributorOption = {
-  id: string;
-  email: string;
-  first_name?: string | null;
-  last_name?: string | null;
-  label: string;
-};
-type KnowledgeDocumentTypeOption = {
-  id: string;
-  name: string;
-  is_active: boolean;
-  is_default: boolean;
-  is_system: boolean;
-};
+/** A page on screen asks this often whether the document changed. */
+const WATCH_MS = 10_000;
+/** How long the page says that the document changed elsewhere. */
+const CHANGE_SHOWN_MS = 20_000;
 
-const RELATION_BODY_KEYS: Record<RelationKey, string> = {
-  applications: 'application_ids',
-  assets: 'asset_ids',
-  projects: 'project_ids',
-  requests: 'request_ids',
-  tasks: 'task_ids',
-  incidents: 'incident_ids',
-};
-
-const ALL_RELATION_KEYS = Object.keys(RELATION_BODY_KEYS) as RelationKey[];
+const RELATION_KEYS: RelationKey[] = ['applications', 'assets', 'projects', 'requests', 'tasks', 'incidents'];
 
 /**
  * The families a document shows and saves: those it came with. The server leaves out the families
- * whose module the person does not read, and a family that is not shown is never replaced.
+ * whose module the person does not read, and a family that is not shown is never written.
  */
 function readableRelationKeysOf(relations: unknown): RelationKey[] {
-  if (!relations || typeof relations !== 'object') return ALL_RELATION_KEYS;
-  return ALL_RELATION_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(relations, key));
+  if (!relations || typeof relations !== 'object') return RELATION_KEYS;
+  return RELATION_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(relations, key));
 }
 
-const EMPTY_RELATIONS: Record<RelationKey, RelationOption[]> = {
-  applications: [],
-  assets: [],
-  projects: [],
-  requests: [],
-  tasks: [],
-  incidents: [],
-};
+const eachRelation = (rows: (key: RelationKey) => RelationOption[]) => (
+  Object.fromEntries(RELATION_KEYS.map((key) => [key, rows(key)])) as RelationSelections
+);
 
-function buildCreateRelationSelections(searchParams: URLSearchParams): Record<RelationKey, RelationOption[]> {
-  const relationParamMap: Array<[RelationKey, string]> = [
-    ['applications', 'application_id'],
-    ['assets', 'asset_id'],
-    ['projects', 'project_id'],
-    ['requests', 'request_id'],
-    ['tasks', 'task_id'],
-    ['incidents', 'incident_id'],
-  ];
-
-  const next = { ...EMPTY_RELATIONS };
-  for (const [key, param] of relationParamMap) {
-    const value = String(searchParams.get(param) || '').trim();
-    if (!value) continue;
-    next[key] = [{ id: value, label: value }];
-  }
-  return next;
+function relationSelectionsOf(relations: any): RelationSelections {
+  return eachRelation((key) => (relations?.[key] || []).map((item: any) => ({
+    id: item?.id || item,
+    label: item?.label || item?.name || item?.title || item?.id || item,
+  })));
 }
 
-const EMPTY_CONTRIBUTOR_ASSIGNMENTS: ContributorAssignments = {
-  owner_user_id: null,
-  author_user_ids: [],
-  reviewer_user_ids: [],
-  approver_user_ids: [],
+const CREATE_RELATION_PARAMS: Record<RelationKey, string> = {
+  applications: 'application_id',
+  assets: 'asset_id',
+  projects: 'project_id',
+  requests: 'request_id',
+  tasks: 'task_id',
+  incidents: 'incident_id',
 };
 
-type ClassificationRow = {
-  category_id: string;
-  stream_id: string | null;
-};
-type RelationSaveRequest = {
-  selections: Record<RelationKey, RelationOption[]>;
-  version: number;
-};
-type ClassificationSaveRequest = {
-  rows: ClassificationRow[];
-  version: number;
-};
-type ContributorSaveRequest = {
-  assignments: ContributorAssignments;
-  version: number;
-};
+function buildCreateRelationSelections(searchParams: URLSearchParams): RelationSelections {
+  return eachRelation((key) => {
+    const value = String(searchParams.get(CREATE_RELATION_PARAMS[key]) || '').trim();
+    return value ? [{ id: value, label: value }] : [];
+  });
+}
 
-type ClassificationResponse = {
-  categories: Array<{ id: string; name: string; is_active?: boolean }>;
-  streams: Array<{ id: string; name: string; category_id: string; is_active?: boolean }>;
-};
+/** A record linked to the document, or taken off it. */
+type LinkChange = { family: RelationKey; record: RelationOption; linked: boolean };
+
+function applyLinks(selections: RelationSelections, changes: LinkChange[]): RelationSelections {
+  return changes.reduce((rows, { family, record, linked }) => {
+    const others = rows[family].filter((row) => row.id !== record.id);
+    return { ...rows, [family]: linked ? [...others, record] : others };
+  }, selections);
+}
+
+function classificationRowsOf(doc: any): ClassificationRow[] {
+  return (Array.isArray(doc?.classifications) ? doc.classifications : [])
+    .map((row: any) => ({ category_id: String(row?.category_id || ''), stream_id: row?.stream_id ? String(row.stream_id) : null }))
+    .filter((row: ClassificationRow) => !!row.category_id);
+}
+
+function contributorAssignmentsOf(doc: any): ContributorAssignments {
+  const contributors: any[] = Array.isArray(doc?.contributors) ? doc.contributors : [];
+  const owner = contributors.find((row) => row?.role === 'owner' && row?.is_primary)
+    || contributors.find((row) => row?.role === 'owner')
+    || contributors[0];
+  const idsOf = (role: string): string[] => Array.from(new Set(contributors
+    .filter((row) => row?.role === role && row?.user_id)
+    .map((row) => String(row.user_id))));
+  return {
+    owner_user_id: owner?.user_id ? String(owner.user_id) : null,
+    author_user_ids: idsOf('author'),
+    reviewer_user_ids: idsOf('reviewer'),
+    approver_user_ids: idsOf('validator'),
+  };
+}
+
+type DocumentForm = DocumentText & DocumentProperties;
+const PROPERTY_FIELDS = Object.keys(documentReadOf(null).properties) as Array<keyof DocumentProperties>;
+const formOf = (read: DocumentRead): DocumentForm => ({ ...read.typed, ...read.properties });
 
 type DocumentLibrary = {
   id: string;
@@ -160,47 +166,24 @@ type DocumentLibrary = {
   is_restricted?: boolean;
 };
 
-const EMPTY_RELATION_OPTIONS: RelationOption[] = [];
-const EMPTY_CONTRIBUTOR_OPTIONS: KnowledgeContributorOption[] = [];
 const EMPTY_VERSION_LIST: any[] = [];
 const EMPTY_ACTIVITY_LIST: any[] = [];
 
-type EditLockInfo = {
-  holder_user_id: string;
-  holder_name: string;
-  acquired_at?: string | null;
-  heartbeat_at?: string | null;
-  expires_at: string;
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  in_review: 'In review',
-  published: 'Published',
-  archived: 'Archived',
-  obsolete: 'Obsolete',
-};
-const SIDEBAR_STORAGE_KEY = 'kanap.knowledge.sidebarOpen';
-
-/** The document title keeps the size of the former title field. */
-const DOCUMENT_TITLE_TYPOGRAPHY = { fontSize: '1.5rem', fontWeight: 500, lineHeight: 1.334 } as const;
-
-/** On the new page, the editor and the sidebar of the document to come, dimmed (`CreationPreview`). */
+/** On the new page, the editor and the properties of the document to come, dimmed (`CreationPreview`). */
 function CreationFrame({ dimmed, children }: { dimmed: boolean; children: React.ReactNode }) {
   if (!dimmed) return <>{children}</>;
-  return <CreationPreview sx={{ height: '100%' }}>{children}</CreationPreview>;
+  return <CreationPreview>{children}</CreationPreview>;
 }
 
-function MarkdownEditorLoadingFallback({ minRows }: { minRows: number }) {
+function MarkdownEditorLoadingFallback() {
   return (
     <Box
       sx={{
-        minHeight: minRows * 24,
-        height: '100%',
+        minHeight: '55vh',
         border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
+        borderColor: 'kanap.border.default',
+        borderRadius: '8px',
+        bgcolor: 'kanap.bg.composer',
         display: 'grid',
         placeItems: 'center',
       }}
@@ -210,24 +193,90 @@ function MarkdownEditorLoadingFallback({ minRows }: { minRows: number }) {
   );
 }
 
+/** Out of the text, the keyboard is on the first action of the page: Tab goes on from there, Escape leaves the page. */
+function focusHeader() {
+  // On the next turn: Escape first drops the focus of a button (`useBlurPointerOpenedTriggerOnEscape`).
+  window.setTimeout(() => {
+    const action = document.querySelector<HTMLElement>('[data-workspace-shell] header button:not(:disabled)');
+    if (action) action.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+  });
+}
+
+/** What was typed goes on the text that took the place of the one on screen, or nothing was. */
+type Change = { typed: boolean };
+
+/** Beside the text, for the time to read it: nothing of the text moves for it. */
+function ChangeNotice({ change, onClose }: { change: Change; onClose: () => void }) {
+  const { t } = useTranslation(['knowledge', 'common']);
+  React.useEffect(() => {
+    const timer = window.setTimeout(onClose, CHANGE_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [change, onClose]);
+  return (
+    <Box sx={{ position: 'sticky', bottom: '16px', zIndex: 2, mt: '12px', display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+      <Alert severity="info" onClose={onClose} closeText={t('common:buttons.close')} sx={{ maxWidth: 420, pointerEvents: 'auto', boxShadow: 2 }}>
+        {t(change.typed ? 'workspace.messages.textMerged' : 'workspace.messages.textRefreshed')}
+      </Alert>
+    </Box>
+  );
+}
 
 /** The new document has no library it may be written in: its title says so. */
 const NO_DESTINATION_LIBRARY = new Error('No destination library');
 
+/** The document on screen: the address the API knows it by, and every address that leads to it. */
+type ShownDocument = { page: number; address: string; addresses: string[]; becomes: string | null };
+
+function shownAt(shown: ShownDocument, asked: string): ShownDocument {
+  if (shown.addresses.includes(asked)) return shown;
+  if (shown.becomes === asked) return { ...shown, address: asked, addresses: [asked], becomes: null };
+  return { page: shown.page + 1, address: asked, addresses: [asked], becomes: null };
+}
+
+/**
+ * One page per document: what is still on its way for the one left (a save, a lock, a decision)
+ * never reaches the next one. The new page becomes the document it creates, and a document keeps
+ * its page from one tab to another and from its id to its reference.
+ */
 export default function KnowledgeWorkspacePage() {
-  const theme = useTheme();
+  const { pathname } = useLocation();
+  const params = useParams();
+  const isNew = pathname === '/knowledge/new' || pathname.startsWith('/knowledge/new/');
+  const asked = isNew ? 'new' : String(params.id || '');
+  const [stored, setShown] = React.useState<ShownDocument>({ page: 0, address: asked, addresses: [asked], becomes: null });
+  const shown = shownAt(stored, asked);
+  if (shown !== stored) setShown(shown);
+  const onBecomes = React.useCallback((address: string) => setShown((current) => ({ ...current, becomes: address })), []);
+  const onAddresses = React.useCallback((addresses: string[]) => setShown((current) => (
+    { ...current, addresses: Array.from(new Set([...current.addresses, ...addresses])) }
+  )), []);
+  return <DocumentPage key={shown.page} id={shown.address} tab={params.tab} onBecomes={onBecomes} onAddresses={onAddresses} />;
+}
+
+type DocumentPageProps = {
+  /** The address the API knows the document by, `new` for one still to create. */
+  id: string;
+  tab?: string;
+  /** The new page goes on as the document created, at this address. */
+  onBecomes: (address: string) => void;
+  /** Other addresses of the document shown. */
+  onAddresses: (addresses: string[]) => void;
+};
+
+function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const { t } = useTranslation(['knowledge', 'common']);
   const locale = useLocale();
   const { profile, hasLevel } = useAuth();
   const { tenantSlug } = useTenant();
   const { addToRecent } = useRecentlyViewed();
   const qc = useQueryClient();
+  const notify = useNotify();
+  const dialogs = useKanapDialogs();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
   const inlineImageTenantSlug = resolveInlineImageTenantSlug(tenantSlug, window.location.hostname);
-  const isCreate = location.pathname === '/knowledge/new' || location.pathname.startsWith('/knowledge/new/');
-  const id = isCreate ? 'new' : String(params.id || '');
+  const isCreate = id === 'new';
   const searchParams = React.useMemo(() => new URLSearchParams(location.search), [location.search]);
   const requestedLibrarySlug = searchParams.get('library') || '';
   const templateDocumentIdParam = searchParams.get('template_document_id') || null;
@@ -237,159 +286,60 @@ export default function KnowledgeWorkspacePage() {
     [searchParams],
   );
 
-  const [form, setForm] = React.useState<any>({
-    title: '',
-    summary: '',
-    content_markdown: '',
-    status: 'draft',
+  const [form, setForm] = React.useState<DocumentForm>(() => ({
+    ...formOf(documentReadOf(null)),
     folder_id: createFolderIdParam,
-    document_type_id: null,
-    template_document_id: templateDocumentIdParam || null,
-    template_document_title: '',
-    template_document_type_id: null,
-    template_document_type_name: '',
-    revision: 1,
-  });
-  const [dirty, setDirty] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [editMode, setEditMode] = React.useState(isCreate);
-  const [lockToken, setLockTokenState] = React.useState<string | null>(null);
-  // Mirrors the held token so a release can claim it synchronously: a second
-  // release (Done, then the unmount cleanup) finds nothing left to release.
-  const lockTokenRef = React.useRef<string | null>(null);
-  // Set while an axios release is still in flight. A reload cancels that
-  // request; pagehide sends it again with keepalive, then clears this.
-  const releaseInFlightTokenRef = React.useRef<string | null>(null);
-  const setLockToken = React.useCallback((next: string | null) => {
-    lockTokenRef.current = next;
-    setLockTokenState(next);
+    template_document_id: templateDocumentIdParam,
+  }));
+  // The form as it is now: a save that starts as another write answers does not wait for a render.
+  const formRef = React.useRef(form);
+  const updateForm = React.useCallback((change: (current: DocumentForm) => DocumentForm) => {
+    formRef.current = change(formRef.current);
+    setForm(formRef.current);
   }, []);
-  const [lockExpiresAt, setLockExpiresAt] = React.useState<string | null>(null);
-  const [activeLockInfo, setActiveLockInfo] = React.useState<EditLockInfo | null>(null);
+  const [hydrated, setHydrated] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  // The document changed elsewhere and took the place of the text the person was in.
+  const [changedElsewhere, setChangedElsewhere] = React.useState<Change | null>(null);
+  const forgetChange = React.useCallback(() => setChangedElsewhere(null), []);
   const [commentText, setCommentText] = React.useState('');
-  const [relationSearch, setRelationSearch] = React.useState<Record<RelationKey, string>>({
-    applications: '',
-    assets: '',
-    projects: '',
-    requests: '',
-    tasks: '',
-    incidents: '',
-  });
-  // A relation's options load when its selector first opens, not with the document.
-  const [relationOpened, setRelationOpened] = React.useState<Record<RelationKey, boolean>>({
-    applications: false,
-    assets: false,
-    projects: false,
-    requests: false,
-    tasks: false,
-    incidents: false,
-  });
-  const [relationSelections, setRelationSelections] = React.useState<Record<RelationKey, RelationOption[]>>(
-    () => (isCreate ? createRelationSelections : EMPTY_RELATIONS),
-  );
-  const [readableRelationKeys, setReadableRelationKeys] = React.useState<RelationKey[]>(ALL_RELATION_KEYS);
-  const readableRelationKeysRef = React.useRef<RelationKey[]>(ALL_RELATION_KEYS);
-  const [classificationRows, setClassificationRows] = React.useState<ClassificationRow[]>([]);
+  // The note of a review decision: kept here, so closing the panel loses nothing of it.
+  const [decisionNote, setDecisionNote] = React.useState('');
   const [relationsError, setRelationsError] = React.useState<string | null>(null);
-  const [relationsDirty, setRelationsDirty] = React.useState(false);
   const [classificationError, setClassificationError] = React.useState<string | null>(null);
-  const [classificationsDirty, setClassificationsDirty] = React.useState(false);
-  const [contributorAssignments, setContributorAssignments] = React.useState<ContributorAssignments>(EMPTY_CONTRIBUTOR_ASSIGNMENTS);
-  const [contributorsDirty, setContributorsDirty] = React.useState(false);
   const [contributorsError, setContributorsError] = React.useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = React.useState(() => {
-    if (typeof window === 'undefined') return true;
-    const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    return stored == null ? true : stored === '1';
-  });
-  const [doneEditingPending, setDoneEditingPending] = React.useState(false);
-  const [createVersionFeedback, setCreateVersionFeedback] = React.useState<'created' | 'current' | null>(null);
+  // A write of the whole document is on its way. While its text is being replaced, nothing is typed.
+  const [writing, setWriting] = React.useState<'publish' | 'replace' | null>(null);
+  const textHeld = writing === 'replace';
+  const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
+  const [reviewRefusal, setReviewRefusal] = React.useState<string | null>(null);
   const canManageDocumentGlobal = hasLevel('knowledge', 'member');
   const [contentFocusNonce, setContentFocusNonce] = React.useState(0);
+  // Which text the editor was opened on: another one opens a new editor, and what the former one
+  // still reports until then is not a change of it.
   const [contentResetNonce, setContentResetNonce] = React.useState(0);
-  const [contentHasText, setContentHasText] = React.useState(false);
-  const [editorRows, setEditorRows] = React.useState(30);
-  const contentDraftRef = React.useRef('');
-  const hydratedDocumentIdRef = React.useRef<string | null>(null);
-  const hasLocalWorkspaceChangesRef = React.useRef(false);
-  const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
-  const relationsSaveVersionRef = React.useRef(0);
-  const classificationsSaveVersionRef = React.useRef(0);
-  const contributorsSaveVersionRef = React.useRef(0);
-  const relationsAutosaveAttemptedVersionRef = React.useRef(0);
-  const classificationsAutosaveAttemptedVersionRef = React.useRef(0);
-  const contributorsAutosaveAttemptedVersionRef = React.useRef(0);
-  const createVersionFeedbackTimerRef = React.useRef<number | null>(null);
-
-  hasLocalWorkspaceChangesRef.current = dirty || relationsDirty || classificationsDirty || contributorsDirty;
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarOpen ? '1' : '0');
-  }, [sidebarOpen]);
-
-  React.useEffect(() => () => {
-    if (createVersionFeedbackTimerRef.current != null) {
-      window.clearTimeout(createVersionFeedbackTimerRef.current);
+  const shownTextRef = React.useRef(0);
+  const [typing] = React.useState(createTyping);
+  /** `keepTyping`: what was typed in the former text goes on the new one. */
+  const replaceForm = React.useCallback((next: DocumentForm, { keepTyping = false } = {}) => {
+    if (!keepTyping) typing.clear();
+    if (next.content_markdown !== formRef.current.content_markdown) {
+      typing.hold();
+      shownTextRef.current += 1;
+      setContentResetNonce(shownTextRef.current);
+      // The cursor asked for in the former text is not for this one.
+      setContentFocusNonce(0);
     }
-  }, []);
+    updateForm(() => next);
+  }, [typing, updateForm]);
+  // An imported text is not saved yet.
+  const replacesTextRef = React.useRef(false);
+  const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (!isCreate) return;
-    setRelationSelections(createRelationSelections);
-    setRelationsDirty(false);
-  }, [createRelationSelections, isCreate]);
-
-  React.useEffect(() => {
-    if (!isCreate) return;
-    setForm((prev: any) => (
-      prev.folder_id === createFolderIdParam ? prev : { ...prev, folder_id: createFolderIdParam }
-    ));
-  }, [createFolderIdParam, isCreate]);
-
-  const updateEditorRows = React.useCallback((height: number) => {
-    const safeHeight = Math.max(240, Math.floor(height || 0));
-    const chromeHeight = 52; // editor border + toolbar chrome
-    const contentHeight = Math.max(160, safeHeight - chromeHeight);
-    const nextRows = Math.max(8, Math.floor((contentHeight + 24) / 24));
-    setEditorRows((prev) => (prev === nextRows ? prev : nextRows));
-  }, []);
-
-  // Callback ref: re-attaches ResizeObserver whenever the host element
-  // mounts (e.g. after the loading-spinner early-return unmounts it).
-  const roRef = React.useRef<ResizeObserver | null>(null);
-  const resizeListenerRef = React.useRef<(() => void) | null>(null);
-  const editorHostRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      // Cleanup previous observer / listener
-      if (roRef.current) { roRef.current.disconnect(); roRef.current = null; }
-      if (resizeListenerRef.current) {
-        window.removeEventListener('resize', resizeListenerRef.current);
-        resizeListenerRef.current = null;
-      }
-
-      if (!node) return;
-
-      // Measure immediately
-      updateEditorRows(node.getBoundingClientRect().height);
-
-      // Window resize listener
-      const onResize = () => updateEditorRows(node.getBoundingClientRect().height);
-      window.addEventListener('resize', onResize);
-      resizeListenerRef.current = onResize;
-
-      // ResizeObserver
-      if (typeof ResizeObserver !== 'undefined') {
-        const ro = new ResizeObserver((entries) => {
-          const entry = entries[0];
-          if (entry) updateEditorRows(entry.contentRect.height);
-        });
-        ro.observe(node);
-        roRef.current = ro;
-      }
-    },
-    [updateEditorRows],
-  );
+    updateForm((prev) => (prev.folder_id === createFolderIdParam ? prev : { ...prev, folder_id: createFolderIdParam }));
+  }, [createFolderIdParam, isCreate, updateForm]);
 
   // Fetch template document content when creating from a template
   const { data: templateDoc, status: templateStatus } = useQuery({
@@ -400,61 +350,42 @@ export default function KnowledgeWorkspacePage() {
 
   React.useEffect(() => {
     if (!isCreate || !templateDoc) return;
-    let nextTemplateContent: string | null = null;
-    setForm((prev: any) => {
-      const next = { ...prev };
-      if (!prev.content_markdown) {
-        next.content_markdown = templateDoc.content_markdown || '';
-        nextTemplateContent = next.content_markdown;
-      }
-      next.template_document_id = templateDoc.id || templateDocumentIdParam || null;
-      next.template_document_title = templateDoc.title || '';
-      next.template_document_type_id = templateDoc.template_document_type_id || templateDoc.document_type_id || null;
-      next.template_document_type_name = templateDoc.template_document_type_name || templateDoc.document_type_name || '';
-      next.document_type_id = templateDoc.document_type_id || next.document_type_id || null;
-      return next;
-    });
-    if (nextTemplateContent != null) {
-      contentDraftRef.current = nextTemplateContent;
-      setContentHasText(!!String(nextTemplateContent || '').trim());
-    }
-  }, [isCreate, templateDoc, templateDocumentIdParam]);
+    updateForm((prev) => ({
+      ...prev,
+      content_markdown: prev.content_markdown || normalizeMarkdownForRichTextEditor(templateDoc.content_markdown || ''),
+      template_document_id: templateDoc.id || templateDocumentIdParam || null,
+      template_document_title: templateDoc.title || '',
+      template_document_type_id: templateDoc.template_document_type_id || templateDoc.document_type_id || null,
+      document_type_id: templateDoc.document_type_id || prev.document_type_id || null,
+    }));
+  }, [isCreate, templateDoc, templateDocumentIdParam, updateForm]);
 
   // Data queries
+  const documentKey = React.useMemo(() => ['knowledge', id], [id]);
+  const heldByAnother = (doc: any): DocumentLockHolder | null => {
+    const holder = lockHolderOf(doc?.edit_lock);
+    return holder && holder.holder_user_id !== profile?.id ? holder : null;
+  };
   const { data: doc, isLoading, error: documentLoadError, refetch } = useQuery({
-    queryKey: ['knowledge', id],
+    queryKey: documentKey,
     queryFn: async () => (await api.get(`/knowledge/${id}`)).data,
     enabled: !isCreate,
     // A 400, 404 or 403 is a final answer: retrying only delays the "not found" screen.
     retry: (failureCount, err) => classifyKnowledgeLoadError(err) === 'failure' && failureCount < 2,
   });
-  const documentLoadErrorKind = isCreate ? null : classifyKnowledgeLoadError(documentLoadError);
-  const documentAccessDenied = documentLoadErrorKind === 'access';
+  const loadErrorKind = isCreate ? null : classifyKnowledgeLoadError(documentLoadError);
+  const documentAccessDenied = loadErrorKind === 'access';
+  // A document already on screen stays there when reading it again fails.
+  const documentLoadErrorKind = documentAccessDenied || !doc ? loadErrorKind : null;
 
   // A document the viewer may not read must leave no trace on screen or in the
-  // cache: its detail, versions and activities are dropped when the workspace
-  // is left (the back action below, or any route change).
-  const dropCachedDocument = React.useCallback((documentId: string) => {
-    qc.removeQueries({ queryKey: ['knowledge', documentId] });
-    qc.removeQueries({ queryKey: ['knowledge-versions', documentId] });
-    qc.removeQueries({ queryKey: ['knowledge-activities', documentId] });
-  }, [qc]);
-  // Which document was refused, not "is the current one refused": the cleanup
-  // below runs after the next document has already rendered, so reading a
-  // render-time value there would drop the wrong id (leaving DOC-9's cache
-  // behind and evicting DOC-3's instead).
-  const deniedDocumentIdRef = React.useRef<string | null>(null);
-  if (documentAccessDenied) deniedDocumentIdRef.current = id;
-  const dropCachedDocumentRef = React.useRef(dropCachedDocument);
-  dropCachedDocumentRef.current = dropCachedDocument;
-  React.useEffect(() => {
-    const leavingId = id;
-    return () => {
-      if (deniedDocumentIdRef.current !== leavingId) return;
-      deniedDocumentIdRef.current = null;
-      dropCachedDocumentRef.current(leavingId);
-    };
-  }, [id]);
+  // cache: its detail, versions and activities are dropped when its page is left.
+  const accessDeniedRef = React.useRef(false);
+  accessDeniedRef.current = documentAccessDenied;
+  const dropCachedDocument = React.useCallback(() => {
+    for (const name of ['knowledge', 'knowledge-versions', 'knowledge-activities']) qc.removeQueries({ queryKey: [name, id] });
+  }, [id, qc]);
+  React.useEffect(() => () => { if (accessDeniedRef.current) dropCachedDocument(); }, [dropCachedDocument]);
 
   React.useEffect(() => {
     if (isCreate || !doc?.id) return;
@@ -472,13 +403,13 @@ export default function KnowledgeWorkspacePage() {
   const { data: versions } = useQuery({
     queryKey: ['knowledge-versions', id],
     queryFn: async () => (await api.get(`/knowledge/${id}/versions`)).data,
-    enabled: !isCreate && sidebarOpen && documentAddress,
+    enabled: !isCreate && documentAddress,
   });
 
   const { data: activities } = useQuery({
     queryKey: ['knowledge-activities', id],
     queryFn: async () => (await api.get(`/knowledge/${id}/activities`)).data,
-    enabled: !isCreate && sidebarOpen && documentAddress,
+    enabled: !isCreate && documentAddress,
   });
 
   const { data: libraries = [], status: librariesStatus } = useQuery({
@@ -486,10 +417,8 @@ export default function KnowledgeWorkspacePage() {
     queryFn: async () => (await api.get('/knowledge-libraries')).data as DocumentLibrary[],
   });
 
-  const { data: documentTypes = [], status: documentTypesStatus } = useQuery({
-    queryKey: ['knowledge-types'],
-    queryFn: async () => (await api.get('/knowledge-types')).data as KnowledgeDocumentTypeOption[],
-  });
+  // A new document takes the default type; the choices themselves are the properties panel's.
+  const { data: documentTypes = [], status: documentTypesStatus } = useKnowledgeDocumentTypes(isCreate);
 
   const activeCreateLibrary = React.useMemo(() => {
     if (!libraries.length) return null;
@@ -507,11 +436,11 @@ export default function KnowledgeWorkspacePage() {
 
   React.useEffect(() => {
     if (!isCreate || !defaultDocumentTypeId) return;
-    setForm((prev: any) => {
+    updateForm((prev) => {
       if (prev.document_type_id) return prev;
       return { ...prev, document_type_id: defaultDocumentTypeId };
     });
-  }, [defaultDocumentTypeId, isCreate]);
+  }, [defaultDocumentTypeId, isCreate, updateForm]);
 
   React.useEffect(() => {
     if (!isCreate || !activeCreateLibrary?.slug) return;
@@ -532,241 +461,102 @@ export default function KnowledgeWorkspacePage() {
     [isCreate, activeCreateLibrary?.slug, doc?.library_slug],
   );
 
-  const { data: folderTree } = useQuery({
-    queryKey: ['knowledge-folders-tree', workspaceLibraryId],
-    queryFn: async () => (
-      await api.get('/knowledge-folders/tree', { params: { library_id: workspaceLibraryId } })
-    ).data as { items?: Array<any> },
-    enabled: !!workspaceLibraryId,
-  });
+  const tabs = [
+    { key: 'document', label: t('shared.document') },
+    // Without a family the person reads, there is nothing to say about the links.
+    ...(readableRelationKeysOf(doc?.relations).length > 0 ? [{ key: 'relations', label: t('portfolio:labels.relations'), disabled: isCreate }] : []),
+    { key: 'comments', label: t('sidebar.tabs.comments'), disabled: isCreate },
+    ...(isCreate ? [] : [{ key: RECORD_HISTORY_TAB_KEY, label: t('sidebar.tabs.history') }]),
+  ];
+  const activeTab = !isCreate && tabs.some(({ key }) => key === tab) ? String(tab) : 'document';
+  const documentPath = doc?.item_number ? `/knowledge/DOC-${doc.item_number}` : `/knowledge/${id}`;
+  // The tab is in the address: the way back from a linked record leads to it.
+  const showTab = (key: string) => {
+    if (activeTab === 'document' && textRef.current) readingAtRef.current = pageScrollerOf(textRef.current).scrollTop;
+    navigate(`${documentPath}${key === 'document' ? '' : `/${key}`}${location.search}`);
+  };
+  // The tabs share the scroll of the page: another one opens at its top, and the text comes back
+  // where it was being read.
+  const textRef = React.useRef<HTMLDivElement>(null);
+  const readingAtRef = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (textRef.current) pageScrollerOf(textRef.current).scrollTop = activeTab === 'document' ? readingAtRef.current : 0;
+  }, [activeTab]);
 
-  const { data: classificationData } = useQuery({
-    queryKey: ['knowledge-classification-options'],
-    queryFn: async () => (await api.get('/knowledge/classification-options')).data as ClassificationResponse,
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: contributorOptions = EMPTY_CONTRIBUTOR_OPTIONS } = useQuery({
-    queryKey: ['knowledge-contributor-options'],
-    queryFn: async () => (await api.get('/knowledge/contributor-options')).data as KnowledgeContributorOption[],
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  // Relation search queries
-  const { data: applicationOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'applications', relationSearch.applications],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/applications', {
-        params: { q: relationSearch.applications || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.applications,
-    staleTime: 60_000,
-  });
-
-  const { data: assetOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'assets', relationSearch.assets],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/assets', {
-        params: { q: relationSearch.assets || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.assets,
-    staleTime: 60_000,
-  });
-
-  const { data: projectOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'projects', relationSearch.projects],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/projects', {
-        params: { q: relationSearch.projects || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.projects,
-    staleTime: 60_000,
-  });
-
-  const { data: requestOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'requests', relationSearch.requests],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/requests', {
-        params: { q: relationSearch.requests || undefined, limit: 50, sort: 'name:ASC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.requests,
-    staleTime: 60_000,
-  });
-
-  const { data: taskOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'tasks', relationSearch.tasks],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/tasks', {
-        params: { q: relationSearch.tasks || undefined, limit: 50, sort: 'created_at:DESC' },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.tasks,
-    staleTime: 60_000,
-  });
-
-  const { data: incidentOptions = EMPTY_RELATION_OPTIONS } = useQuery({
-    queryKey: ['knowledge-relation-options', 'incidents', relationSearch.incidents],
-    queryFn: async () => {
-      const res = await api.get<{ items: Array<{ id: string; label: string }> }>('/knowledge/relation-options/incidents', {
-        params: { q: relationSearch.incidents || undefined, limit: 50 },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled: !isCreate && sidebarOpen && canManageDocumentGlobal && relationOpened.incidents,
-    staleTime: 60_000,
-  });
-
-  const parseLockInfo = React.useCallback((raw: any): EditLockInfo | null => {
-    if (!raw || typeof raw !== 'object') return null;
-    const holderUserId = String(raw.holder_user_id || '').trim();
-    const expiresAt = String(raw.expires_at || '').trim();
-    if (!holderUserId || !expiresAt) return null;
-    return {
-      holder_user_id: holderUserId,
-      holder_name: String(raw.holder_name || holderUserId).trim() || holderUserId,
-      acquired_at: raw.acquired_at ? String(raw.acquired_at) : null,
-      heartbeat_at: raw.heartbeat_at ? String(raw.heartbeat_at) : null,
-      expires_at: expiresAt,
-    };
-  }, []);
-
-  const parseLockInfoFromError = React.useCallback(
-    (e: any) => parseLockInfo(e?.response?.data?.lock),
-    [parseLockInfo],
+  // The folders of the breadcrumb. The panel reads the same tree for its choice.
+  const { data: folderTree } = useKnowledgeFolderTree(workspaceLibraryId, !!form.folder_id);
+  // What the open properties panel has read: the names of the people a save puts on the document.
+  // The History tab reads them for the authors of the automatic versions.
+  const contributorOptions = useKnowledgeContributorOptions(
+    activeTab === RECORD_HISTORY_TAB_KEY && !!versions?.some((version: any) => version.version_number == null),
   );
 
-  const applyDocumentState = React.useCallback((nextDoc: any) => {
-    if (!nextDoc) return;
-    const incomingRelations = nextDoc.relations || {};
-    const mapRelation = (item: any) => ({
-      id: item?.id || item,
-      label: item?.label || item?.name || item?.title || item?.id || item,
-    });
-    const incomingContributors = Array.isArray(nextDoc.contributors) ? nextDoc.contributors : [];
-    const nextRelations: Record<RelationKey, RelationOption[]> = {
-      applications: (incomingRelations.applications || []).map(mapRelation),
-      assets: (incomingRelations.assets || []).map(mapRelation),
-      projects: (incomingRelations.projects || []).map(mapRelation),
-      requests: (incomingRelations.requests || []).map(mapRelation),
-      tasks: (incomingRelations.tasks || []).map(mapRelation),
-      incidents: (incomingRelations.incidents || []).map(mapRelation),
-    };
-
-    const nextClassifications: ClassificationRow[] = Array.isArray(nextDoc.classifications)
-      ? nextDoc.classifications
-          .map((row: any) => ({
-            category_id: String(row?.category_id || ''),
-            stream_id: row?.stream_id ? String(row.stream_id) : null,
-          }))
-          .filter((row: ClassificationRow) => !!row.category_id)
-      : [];
-    const ownerContributor = incomingContributors.find((row: any) => row?.role === 'owner' && row?.is_primary)
-      || incomingContributors.find((row: any) => row?.role === 'owner')
-      || incomingContributors[0]
-      || null;
-    const nextContributorAssignments: ContributorAssignments = {
-      owner_user_id: ownerContributor?.user_id ? String(ownerContributor.user_id) : null,
-      author_user_ids: Array.from(new Set(incomingContributors
-        .filter((row: any) => row?.role === 'author' && row?.user_id)
-        .map((row: any) => String(row.user_id)))),
-      reviewer_user_ids: Array.from(new Set(incomingContributors
-        .filter((row: any) => row?.role === 'reviewer' && row?.user_id)
-        .map((row: any) => String(row.user_id)))),
-      approver_user_ids: Array.from(new Set(incomingContributors
-        .filter((row: any) => row?.role === 'validator' && row?.user_id)
-        .map((row: any) => String(row.user_id)))),
-    };
-
-    const nextContentMarkdown = nextDoc.content_markdown || '';
-    contentDraftRef.current = nextContentMarkdown;
-    setContentHasText(!!String(nextContentMarkdown || '').trim());
-
-    setForm({
-      title: nextDoc.title || '',
-      summary: nextDoc.summary || '',
-      content_markdown: nextContentMarkdown,
-      status: nextDoc.status || 'draft',
-      folder_id: nextDoc.folder_id || null,
-      document_type_id: nextDoc.document_type_id || null,
-      template_document_id: nextDoc.template_document_id || null,
-      template_document_title: nextDoc.template_document_title || '',
-      template_document_type_id: nextDoc.template_document_type_id || null,
-      template_document_type_name: nextDoc.template_document_type_name || '',
-      revision: Number(nextDoc.revision || 1),
-      relations: incomingRelations,
-      contributors: incomingContributors,
-      classifications: nextDoc.classifications || [],
-    });
-    setRelationSelections(nextRelations);
-    const readableKeys = readableRelationKeysOf(nextDoc.relations);
-    readableRelationKeysRef.current = readableKeys;
-    setReadableRelationKeys(readableKeys);
-    setRelationsDirty(false);
-    setClassificationRows(nextClassifications);
-    setClassificationsDirty(false);
-    setContributorAssignments(nextContributorAssignments);
-    setContributorsDirty(false);
-    setDirty(false);
-  }, []);
-
-  const updateDocumentCache = React.useCallback((updater: (current: any) => any) => {
-    if (isCreate) return;
-    qc.setQueryData(['knowledge', id], (current: any) => {
-      if (!current) return current;
-      return updater(current);
-    });
-  }, [id, isCreate, qc]);
-
-  const buildRelationPayload = React.useCallback(
-    (selections: Record<RelationKey, RelationOption[]>) => ({
-      applications: Array.from(new Set((selections.applications || []).map((option) => option.id).filter(Boolean))),
-      assets: Array.from(new Set((selections.assets || []).map((option) => option.id).filter(Boolean))),
-      projects: Array.from(new Set((selections.projects || []).map((option) => option.id).filter(Boolean))),
-      requests: Array.from(new Set((selections.requests || []).map((option) => option.id).filter(Boolean))),
-      tasks: Array.from(new Set((selections.tasks || []).map((option) => option.id).filter(Boolean))),
-      incidents: Array.from(new Set((selections.incidents || []).map((option) => option.id).filter(Boolean))),
-    }),
-    [],
+  // The writing: the form (text, title and the properties of the document itself) goes under the lock,
+  // each of the other families by its own route.
+  const updateDocumentCache = React.useCallback(
+    (updater: (current: any) => any) => qc.setQueryData(documentKey, (current: any) => (current ? updater(current) : current)),
+    [documentKey, qc],
   );
 
-  const buildRelationCacheValue = React.useCallback(
-    (selections: Record<RelationKey, RelationOption[]>) => ({
-      applications: (selections.applications || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-      assets: (selections.assets || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-      projects: (selections.projects || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-      requests: (selections.requests || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-      tasks: (selections.tasks || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-      incidents: (selections.incidents || []).map((option) => ({ id: option.id, name: option.label || option.id })),
-    }),
-    [],
+  /** The document was written: its versions, activities and history are read again where they show. */
+  const refreshTrails = React.useCallback(() => Promise.all([
+    qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
+    qc.invalidateQueries({ queryKey: ['knowledge-activities', id] }),
+    qc.invalidateQueries({ queryKey: recordHistoryQueryKey('documents', String(qc.getQueryData<any>(documentKey)?.id)) }),
+  ]), [documentKey, id, qc]);
+
+  /** Another person writes: the page says who, and reads the document until it is free. */
+  const showHolder = (holder: DocumentLockHolder) => {
+    // A reading still on its way may date from before the lock.
+    void qc.cancelQueries({ queryKey: documentKey, exact: true });
+    updateDocumentCache((current) => ({ ...current, edit_lock: holder }));
+    return qc.getQueryData<any>(documentKey);
+  };
+
+  const lockedMessage = (holder: DocumentLockHolder) => t('workspace.messages.lockedByUser', { user: holder.holder_name });
+  const saveErrorMessage = (e: any, fallback = t('workspace.messages.saveFailed')) => {
+    const holder = lockHolderIn(e);
+    if (holder) return lockedMessage(holder);
+    // A lock refused with no holder is told in the server's words, which name a token.
+    return [410, 423].includes(Number(e?.response?.status)) ? fallback : getDocumentSaveErrorMessage(e, t, fallback);
+  };
+
+  const refuseFamily = (show: (message: string) => void, fallback: string) => (e: unknown) => {
+    const holder = lockHolderIn(e);
+    if (holder) {
+      showHolder(holder);
+      return;
+    }
+    show(getApiErrorMessage(e, t, fallback));
+    // It may no longer be written: the page shows what it is now.
+    void refetch();
+  };
+
+  const links = useFamilySave<LinkChange[]>({
+    send: async (changes) => {
+      for (const { family, record, linked } of changes) {
+        const url = `/knowledge/${id}/relations/${family}/items/${record.id}`;
+        await (linked ? api.post(url) : api.delete(url));
+      }
+      updateDocumentCache((current) => {
+        const next = applyLinks(relationSelectionsOf(current.relations), changes);
+        const written = new Set(changes.map(({ family }) => family));
+        return {
+          ...current,
+          relations: {
+            ...current.relations,
+            ...Object.fromEntries([...written].map((key) => [key, next[key].map((row) => ({ id: row.id, name: row.label }))])),
+          },
+        };
+      });
+      setRelationsError(null);
+    },
+    onRefused: refuseFamily(setRelationsError, t('workspace.messages.saveRelationsFailed')),
+  });
+  const relationSelections = React.useMemo(
+    () => (isCreate ? createRelationSelections : applyLinks(relationSelectionsOf(doc?.relations), links.value ?? [])),
+    [createRelationSelections, doc?.relations, isCreate, links.value],
   );
-
-  const cloneRelationSelections = React.useCallback((selections: Record<RelationKey, RelationOption[]>) => ({
-    applications: [...(selections.applications || [])],
-    assets: [...(selections.assets || [])],
-    projects: [...(selections.projects || [])],
-    requests: [...(selections.requests || [])],
-    tasks: [...(selections.tasks || [])],
-    incidents: [...(selections.incidents || [])],
-  }), []);
-
-  const cloneContributorAssignments = React.useCallback((assignments: ContributorAssignments): ContributorAssignments => ({
-    owner_user_id: assignments.owner_user_id,
-    author_user_ids: [...assignments.author_user_ids],
-    reviewer_user_ids: [...assignments.reviewer_user_ids],
-    approver_user_ids: [...assignments.approver_user_ids],
-  }), []);
 
   const buildContributorCacheValue = React.useCallback((assignments: ContributorAssignments) => {
     const contributorById = new Map<string, KnowledgeContributorOption>();
@@ -798,249 +588,191 @@ export default function KnowledgeWorkspacePage() {
     ];
   }, [contributorOptions, profile?.id]);
 
-  // Sync doc data to form state
-  React.useEffect(() => {
-    if (!doc || isCreate) return;
-    const nextDocId = String(doc.id || id);
-    if (hydratedDocumentIdRef.current !== nextDocId) {
-      hydratedDocumentIdRef.current = nextDocId;
-      applyDocumentState(doc);
-      return;
-    }
-    if (!hasLocalWorkspaceChangesRef.current) {
-      applyDocumentState(doc);
-    }
-  }, [applyDocumentState, doc, id, isCreate]);
-
-  // Replace UUID in URL with item_ref
-  React.useEffect(() => {
-    if (isCreate) return;
-    if (!doc?.item_number) return;
-    const isUuid = /^[0-9a-f]{8}-/i.test(id);
-    if (!isUuid) return;
-    const search = location.search || '';
-    const next = `/knowledge/DOC-${doc.item_number}${search}`;
-    window.history.replaceState(null, '', next);
-  }, [doc?.item_number, id, isCreate, location.search]);
-
-  // Lock management
-  const acquireLock = React.useCallback(async () => {
-    if (isCreate || lockToken) return;
-    const res = await api.post(`/knowledge/${id}/locks`);
-    setLockToken(res.data?.lock_token || null);
-    setLockExpiresAt(res.data?.expires_at || null);
-    setActiveLockInfo(null);
-  }, [id, isCreate, lockToken]);
-
-  const releaseLock = React.useCallback(async () => {
-    // Claim the token first: a second caller (the unmount cleanup after Done)
-    // finds nothing left to release.
-    const heldToken = lockTokenRef.current;
-    if (isCreate || !heldToken) return;
-    lockTokenRef.current = null;
-    releaseInFlightTokenRef.current = heldToken;
-    try {
-      await api.delete(`/knowledge/${id}/locks`, {
-        headers: { 'X-Lock-Token': heldToken },
+  const people = useFamilySave<ContributorAssignments>({
+    send: async (assignments) => {
+      const contributors = buildContributorCacheValue(assignments);
+      await api.post(`/knowledge/${id}/contributors/bulk-replace`, {
+        contributors: contributors.map(({ user_id, role, is_primary }) => ({ user_id, role, is_primary })),
       });
-    } catch { /* best effort */ } finally {
-      if (releaseInFlightTokenRef.current === heldToken) {
-        releaseInFlightTokenRef.current = null;
-      }
-    }
-    setLockToken(null);
-    setLockExpiresAt(null);
-  }, [id, isCreate, setLockToken]);
+      updateDocumentCache((current) => ({ ...current, contributors }));
+      setContributorsError(null);
+    },
+    onRefused: refuseFamily(setContributorsError, t('workspace.messages.saveContributorsFailed')),
+  });
+  const contributorAssignments = React.useMemo(() => people.value ?? contributorAssignmentsOf(doc), [doc, people.value]);
 
-  React.useEffect(() => {
-    if (isCreate || lockToken) {
-      setActiveLockInfo(null);
-      return;
-    }
-    setActiveLockInfo(parseLockInfo(doc?.edit_lock));
-  }, [doc?.edit_lock, isCreate, lockToken, parseLockInfo]);
+  const classification = useFamilySave<ClassificationRow[]>({
+    send: async (rows) => {
+      const classifications = rows.filter((row) => !!row.category_id);
+      if (JSON.stringify(classifications) === JSON.stringify(classificationRowsOf(qc.getQueryData<any>(documentKey)))) return;
+      await api.post(`/knowledge/${id}/classifications/bulk-replace`, { classifications });
+      updateDocumentCache((current) => ({ ...current, classifications }));
+      setClassificationError(null);
+    },
+    onRefused: refuseFamily(setClassificationError, t('workspace.messages.saveClassificationsFailed')),
+  });
+  const classificationRows = React.useMemo(() => classification.value ?? classificationRowsOf(doc), [classification.value, doc]);
+  const changeClassification = (rows: ClassificationRow[]) => (
+    classification.change(rows, { incomplete: rows.some((row) => !row.category_id) })
+  );
 
-  // Lock heartbeat
-  React.useEffect(() => {
-    if (!editMode || isCreate || !lockToken) return;
-    const timer = window.setInterval(async () => {
-      try {
-        const res = await api.post(`/knowledge/${id}/locks/heartbeat`, null, {
-          headers: { 'X-Lock-Token': lockToken },
-        });
-        setLockExpiresAt(res.data?.expires_at || null);
-      } catch (e: any) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        const lockInfo = parseLockInfoFromError(e);
-        if (lockInfo) setActiveLockInfo(lockInfo);
-      }
-    }, 45_000);
-    return () => window.clearInterval(timer);
-  }, [editMode, id, isCreate, lockToken, parseLockInfoFromError]);
-
-  // Release lock on unmount
-  React.useEffect(() => {
-    return () => { void releaseLock(); };
-  }, [releaseLock]);
-
-  // A reload or a closed tab discards the page without unmounting, so the
-  // axios release above never leaves the browser and the lock stays until it
-  // expires. pagehide still runs: fetch keepalive delivers the same DELETE,
-  // lock header included, after the document is gone. A release already in
-  // flight is sent again, because that axios call is cancelled with the page.
-  React.useEffect(() => {
-    if (isCreate || !id) return;
-    const onPageHide = () => {
-      const heldToken = lockTokenRef.current ?? releaseInFlightTokenRef.current;
-      if (!heldToken) return;
-      lockTokenRef.current = null;
-      releaseInFlightTokenRef.current = null;
-      releaseLockKeepalive(`/knowledge/${id}/locks`, heldToken);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setEditMode(false);
-    };
-    window.addEventListener('pagehide', onPageHide);
-    return () => window.removeEventListener('pagehide', onPageHide);
-  }, [id, isCreate, setLockToken]);
-
-  // Autosaves refused in a row by a busy server or left without an answer, and when the next
-  // one may go (the server's Retry-After, growing waits).
-  const transientAutosaveFailuresRef = React.useRef(0);
-  const autosaveRetryNotBeforeRef = React.useRef(0);
-  // The form of the last save sent, and a form refused for good: the autosave waits for a new
-  // modification instead of sending it again.
-  const sentFormRef = React.useRef<any>(null);
-  const refusedFormRef = React.useRef<any>(null);
-  // Saves go one at a time, each with the revision the previous one answered: a save asked while
-  // another is on its way (Create or Done during an autosave) would carry the same revision and be
-  // refused as a conflict.
-  const saveQueueRef = React.useRef<Promise<unknown>>(Promise.resolve());
-  const savedRevisionRef = React.useRef<{ id: string | undefined; revision: number } | null>(null);
-
-  // Save mutation
-  const saveMutation = useMutation({
-    mutationFn: (mode: 'manual' | 'autosave') => {
-      sentFormRef.current = form;
-      const contentMarkdown = normalizeMarkdownForRichTextEditor(contentDraftRef.current);
-      const payload = {
-        title: form.title,
-        summary: form.summary,
-        content_markdown: contentMarkdown,
-        status: form.status,
-        folder_id: form.folder_id || null,
-        document_type_id: form.document_type_id || null,
-        template_document_id: form.template_document_id || null,
-        revision: form.revision,
-        save_mode: mode,
+  const families = [links, people, classification];
+  const session = useWritingSession({
+    address: id,
+    changes: (read) => {
+      giveNestedText();
+      const { status, folder_id, document_type_id, template_document_id, ...sent } = formRef.current;
+      const text = { title: sent.title, summary: sent.summary, content_markdown: normalizeMarkdownForRichTextEditor(sent.content_markdown) };
+      const textChanged = !sameText(text, read.typed);
+      if (!textChanged && PROPERTY_FIELDS.every((field) => formRef.current[field] === read.properties[field])) return null;
+      return {
+        body: {
+          // Only what the person changed: the text of a published document sent again as it was could
+          // open a draft, and its status take back a publication on its way.
+          ...(textChanged ? text : {}),
+          ...(status === read.properties.status ? {} : { status }),
+          folder_id,
+          document_type_id,
+          template_document_id,
+          save_mode: 'autosave',
+          ...(textChanged && replacesTextRef.current ? { replaces_text: true } : {}),
+        },
+        text,
       };
-      const save = saveQueueRef.current.catch(() => undefined).then(async () => {
-        const saved = savedRevisionRef.current;
-        const revision = saved?.id === id ? Math.max(Number(payload.revision), saved.revision) : payload.revision;
-        const res = await api.patch(`/knowledge/${id}`, { ...payload, revision }, {
-          headers: lockToken ? { 'X-Lock-Token': lockToken } : undefined,
-        });
-        if (res.data?.revision != null) savedRevisionRef.current = { id, revision: Number(res.data.revision) };
-        return { mode, data: res.data };
-      });
-      saveQueueRef.current = save;
-      return save;
     },
-    onSuccess: async (result) => {
-      transientAutosaveFailuresRef.current = 0;
-      autosaveRetryNotBeforeRef.current = 0;
-      refusedFormRef.current = null;
-      setError(null);
-      setDirty(false);
-      const savedContentMarkdown = String(result.data?.content_markdown ?? contentDraftRef.current ?? '');
-      contentDraftRef.current = savedContentMarkdown;
-      setContentHasText(!!savedContentMarkdown.trim());
-      setForm((prev: any) => ({
+    onRead: async (next, before) => {
+      if (!next) return;
+      // A property the person did not change follows the document: sent back as it was, the status
+      // would take a publication back.
+      const { properties } = documentReadOf(next);
+      updateForm((prev) => ({
         ...prev,
-        content_markdown: savedContentMarkdown,
-        revision: Number(result.data?.revision || prev.revision + 1),
+        ...Object.fromEntries(PROPERTY_FIELDS.filter((field) => prev[field] === before.properties[field]).map((field) => [field, properties[field]])),
       }));
-      updateDocumentCache((current) => result.data || current);
-      await qc.invalidateQueries({ queryKey: ['knowledge-versions', id] });
-      await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
+      // It takes the place of a reading still on its way too.
+      await qc.cancelQueries({ queryKey: documentKey, exact: true });
+      updateDocumentCache(() => next);
     },
-    onError: (e: any, mode: 'manual' | 'autosave') => {
-      const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
-      if (!isRetriableAutosaveFailure(e)) {
-        // Refused for its content (too large, too complex, ...) or otherwise for good: sending
-        // the same document again would fail the same way. The autosave waits for a new modification.
-        refusedFormRef.current = sentFormRef.current;
-      } else if (mode === 'autosave') {
-        // A busy server or no answer: sent again a few times, then it waits for a new modification.
-        transientAutosaveFailuresRef.current += 1;
-        const attempt = transientAutosaveFailuresRef.current;
-        if (attempt <= AUTOSAVE_RETRY_DELAYS_MS.length) {
-          autosaveRetryNotBeforeRef.current = Date.now() + autosaveRetryDelayMs(e, attempt);
-        } else {
-          refusedFormRef.current = sentFormRef.current;
+    onSafe: typing.clear,
+    beforeReplaced: typing.composed,
+    onReplaced: (next, changed, before) => {
+      replacesTextRef.current = false;
+      const read = session.lastRead();
+      const shown = formOf(read);
+      const typed = formRef.current;
+      setError(null);
+      if (changed) {
+        giveNestedText();
+        // What the person changed stays, on the document as it is now. Its status aside, which
+        // decides who reads a text they have not seen yet.
+        for (const field of ['title', 'summary'] as const) shown[field] = carryTyping(before.typed[field], typed[field], shown[field]);
+        Object.assign(shown, Object.fromEntries(PROPERTY_FIELDS
+          .filter((field) => field !== 'status' && typed[field] !== before.properties[field])
+          .map((field) => [field, typed[field]])));
+        // Only its title or its summary changed: its text goes on as it is being typed.
+        if (read.text.content_markdown === before.text.content_markdown) {
+          shown.content_markdown = formRef.current.content_markdown;
+          typing.clear();
         }
       }
-      if ((status === 410 || status === 423) && mode === 'autosave') {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        if (lockInfo) setActiveLockInfo(lockInfo);
-        return;
-      }
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
-        return;
-      }
-      setError(getDocumentSaveErrorMessage(e, t, t('workspace.messages.saveFailed')));
+      const isTyped = changed && !isTextClosed(shown.status)
+        && (typing.hasTyped() || !sameText(shown, read.typed));
+      replaceForm(shown, { keepTyping: changed });
+      updateDocumentCache(() => next);
+      setChangedElsewhere(changed ? { typed: isTyped } : null);
+      if (JSON.stringify(shown) !== JSON.stringify(formOf(read))) session.modified();
     },
+    onHeld: (holder) => {
+      setError(null);
+      return showHolder(holder);
+    },
+    onWritten: () => {
+      setError(null);
+      replacesTextRef.current = false;
+      void refreshTrails();
+    },
+    onSaveFailed: (e: any) => setError(getApiErrorCode(e) === 'document_revision_conflict'
+      ? t('workspace.messages.changedWhileWriting')
+      : saveErrorMessage(e)),
+    typed: typing.settled,
+    pending: () => session.unsaved() || typing.isHeld() || families.some((family) => family.isBusy()),
+    flush: async () => {
+      let refusal: { error: unknown } | null = null;
+      for (const part of [session, ...families]) {
+        await part.flush().catch((e) => { refusal ??= { error: e }; });
+      }
+      if (refusal) throw (refusal as { error: unknown }).error;
+    },
+    onReturn: () => refresh(),
+    onLeftUnsaved: (e) => notify({
+      tone: 'info',
+      message: t('workspace.messages.leftUnsaved', { document: doc?.item_ref || form.title, reason: saveErrorMessage(e) }),
+    }),
   });
+  const { flushAll, pending } = session;
+  // One state for the page: what is on its way first, then what did not go.
+  const saveStatus = (['saving', 'error', 'pending', 'saved'] as const)
+    .find((status) => [session, ...families].some((part) => part.status === status)) ?? 'idle';
 
-  // Autosave
+  // The document as read takes the form, before anything of it shows.
+  if (doc && !isCreate && !hydrated) {
+    setHydrated(true);
+    session.noteRead(doc);
+    formRef.current = formOf(session.lastRead());
+    setForm(formRef.current);
+  }
   React.useEffect(() => {
-    if (!editMode || !dirty || isCreate) return;
-    if (!lockToken || saveMutation.isPending) return;
-    if (refusedFormRef.current !== null) {
-      // The document was refused: nothing is sent until it changes.
-      if (form === refusedFormRef.current) return;
-      // A new modification: saved again, with fresh retries.
-      refusedFormRef.current = null;
-      transientAutosaveFailuresRef.current = 0;
-      autosaveRetryNotBeforeRef.current = 0;
+    if (!doc || isCreate || session.unsaved()) return;
+    session.noteRead(doc);
+    const next = formOf(session.lastRead());
+    if (next.content_markdown !== formRef.current.content_markdown && textRef.current?.contains(document.activeElement)) setChangedElsewhere({ typed: false });
+    replaceForm(next);
+  }, [doc, isCreate, replaceForm, session.lastRead, session.noteRead, session.unsaved]);
+
+  /** Nothing of the document is being written: it may be read again. */
+  const mayRefresh = () => !isCreate && session.atRest() && !pending();
+  /** Reads the document again, so that writing starts on its last text. */
+  const refresh = () => {
+    if (mayRefresh()) void refetch({ cancelRefetch: false });
+  };
+  // On screen, the page follows the document: it asks for its revisions and its lock, and reads it
+  // again once one of them moved.
+  const watch = async () => {
+    const shown = qc.getQueryData<any>(documentKey);
+    // While another person writes, a text kept from before waits for them to be done.
+    const mayFollow = () => mayRefresh() || (!!heldByAnother(shown) && !isCreate);
+    if (!shown || document.visibilityState === 'hidden' || !mayFollow()) return;
+    const tell = (state: any, draftRevision: unknown) => (
+      JSON.stringify([Number(state?.revision), draftRevision ?? null, heldByAnother(state)?.holder_user_id ?? null])
+    );
+    try {
+      const { data } = await api.get(`/knowledge/${id}/state`);
+      if (tell(data, data?.draft_revision) === tell(shown, shown.draft?.revision)) return;
+    } catch (e) {
+      // It may no longer be read: the page says so. Any other failure waits for the next time.
+      if (classifyKnowledgeLoadError(e) !== 'access') return;
     }
-    const delayMs = Math.max(1800, autosaveRetryNotBeforeRef.current - Date.now());
-    const timer = window.setTimeout(() => {
-      void saveMutation.mutate('autosave');
-    }, delayMs);
-    return () => window.clearTimeout(timer);
-  }, [
-    dirty,
-    editMode,
-    form,
-    form.content_markdown,
-    form.document_type_id,
-    form.folder_id,
-    form.status,
-    form.summary,
-    form.template_document_id,
-    form.title,
-    isCreate,
-    lockToken,
-    saveMutation,
-  ]);
+    if (qc.getQueryData(documentKey) !== shown || !mayFollow()) return;
+    await refetch({ cancelRefetch: false });
+    await refreshTrails();
+  };
+  const watchRef = React.useRef(watch);
+  watchRef.current = watch;
+  React.useEffect(() => {
+    if (isCreate) return undefined;
+    const timer = window.setInterval(() => { void watchRef.current(); }, WATCH_MS);
+    return () => window.clearInterval(timer);
+  }, [isCreate]);
+
+  // The document has one address, its reference; its page stays the same.
+  React.useEffect(() => {
+    if (isCreate || !doc?.item_number) return;
+    onAddresses([String(doc.id), `DOC-${doc.item_number}`]);
+    if (!/^[0-9a-f]{8}-/i.test(id)) return;
+    navigate(`/knowledge/DOC-${doc.item_number}${tab ? `/${tab}` : ''}${location.search}`, { replace: true });
+    // Once, as the document is read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, doc?.item_number, isCreate]);
 
   // Comment mutation
   const commentMutation = useMutation({
@@ -1053,77 +785,6 @@ export default function KnowledgeWorkspacePage() {
     onSuccess: async () => {
       setCommentText('');
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
-    },
-  });
-
-  // Revert mutation
-  const revertMutation = useMutation({
-    mutationFn: async (versionNumber: number) => {
-      await api.post(`/knowledge/${id}/revert/${versionNumber}`, null, {
-        headers: lockToken ? { 'X-Lock-Token': lockToken } : undefined,
-      });
-    },
-    onSuccess: async () => {
-      const result = await refetch();
-      applyDocumentState(result.data || doc);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
-        qc.invalidateQueries({ queryKey: ['knowledge-activities', id] }),
-      ]);
-    },
-  });
-
-  const createVersionMutation = useMutation({
-    mutationFn: async () => {
-      const res = await api.post(`/knowledge/${id}/versions`, {}, {
-        headers: lockToken ? { 'X-Lock-Token': lockToken } : undefined,
-      });
-      return res.data;
-    },
-    onMutate: () => {
-      if (createVersionFeedbackTimerRef.current != null) {
-        window.clearTimeout(createVersionFeedbackTimerRef.current);
-        createVersionFeedbackTimerRef.current = null;
-      }
-      setCreateVersionFeedback(null);
-    },
-    onSuccess: async (result) => {
-      setError(null);
-      setCreateVersionFeedback(result?.created === false ? 'current' : 'created');
-      createVersionFeedbackTimerRef.current = window.setTimeout(() => {
-        setCreateVersionFeedback(null);
-        createVersionFeedbackTimerRef.current = null;
-      }, 2400);
-      if (result?.document) {
-        applyDocumentState(result.document);
-      } else {
-        const refreshed = await refetch();
-        applyDocumentState(refreshed.data || doc);
-      }
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
-        qc.invalidateQueries({ queryKey: ['knowledge-activities', id] }),
-      ]);
-    },
-    onError: (e: any) => {
-      const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
-        return;
-      }
-      setError(getApiErrorMessage(e, t, t('workspace.messages.createVersionFailed')));
     },
   });
 
@@ -1141,83 +802,7 @@ export default function KnowledgeWorkspacePage() {
     return buildInlineImageUrl(`/knowledge/inline/${inlineImageTenantSlug}/${res.data.id}`);
   }, [id, inlineImageTenantSlug]);
 
-  // Edit mode transitions
-  const startEdit = React.useCallback(async (opts?: { silentConflict?: boolean }) => {
-    try {
-      if (!isCreate && doc) {
-        hydratedDocumentIdRef.current = String(doc.id || id);
-        applyDocumentState(doc);
-      }
-      setError(null);
-      await acquireLock();
-      setActiveLockInfo(null);
-      setEditMode(true);
-    } catch (e: any) {
-      const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
-      if (status === 423 && lockInfo) {
-        setEditMode(false);
-        setActiveLockInfo(lockInfo);
-        if (!opts?.silentConflict) setError(null);
-        return;
-      }
-      if (!opts?.silentConflict) {
-        setError(getApiErrorMessage(e, t, t('workspace.messages.acquireLockFailed')));
-      }
-    }
-  }, [acquireLock, applyDocumentState, doc, doc?.edit_lock, id, isCreate, parseLockInfo, parseLockInfoFromError, t]);
-
   // Derived data
-  const folderOptions = React.useMemo(() => {
-    const out: Array<{ id: string; label: string }> = [];
-    const walk = (nodes: Array<any>, depth: number) => {
-      nodes.forEach((node) => {
-        out.push({ id: node.id, label: `${'  '.repeat(depth)}${knowledgeFolderName(t, node)}` });
-        if (Array.isArray(node.children) && node.children.length > 0) {
-          walk(node.children, depth + 1);
-        }
-      });
-    };
-    walk(folderTree?.items || [], 0);
-    return out;
-  }, [folderTree?.items, t]);
-
-  const allRelationOptions = React.useMemo<Record<RelationKey, RelationOption[]>>(
-    () => ({
-      applications: applicationOptions,
-      assets: assetOptions,
-      projects: projectOptions,
-      requests: requestOptions,
-      tasks: taskOptions,
-      incidents: incidentOptions,
-    }),
-    [applicationOptions, assetOptions, incidentOptions, projectOptions, requestOptions, taskOptions],
-  );
-
-  const documentTypeOptionsForForm = React.useMemo(
-    () => documentTypes.filter((row) => row.is_active || row.id === form.document_type_id),
-    [documentTypes, form.document_type_id],
-  );
-
-  const contributorLabelById = React.useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const option of contributorOptions) {
-      // The server's label wins: it is the email when another account shares the name.
-      const firstName = String(option.first_name || '').trim();
-      const lastName = String(option.last_name || '').trim();
-      const fullName = [firstName, lastName].filter(Boolean).join(' ');
-      const label = String(option.label || '').trim() || fullName || option.email || option.id;
-      if (label) byId.set(option.id, label);
-    }
-    for (const row of Array.isArray(doc?.contributors) ? doc.contributors : []) {
-      const id = String(row?.user_id || '').trim();
-      if (!id || byId.has(id)) continue;
-      const label = String(row?.user_name || row?.email || row?.user_id || '').trim();
-      if (label) byId.set(id, label);
-    }
-    return byId;
-  }, [contributorOptions, doc?.contributors]);
-
   const ownerContributor = React.useMemo(() => {
     const contributors = Array.isArray(doc?.contributors) ? doc.contributors : [];
     return contributors.find((row: any) => row?.role === 'owner' && row?.is_primary)
@@ -1225,51 +810,14 @@ export default function KnowledgeWorkspacePage() {
       || null;
   }, [doc?.contributors]);
 
-  const currentStatusLabel = React.useMemo(
-    () => t(`statuses.${String(form.status || '').toLowerCase()}`, {
-      defaultValue: STATUS_LABELS[String(form.status || '').toLowerCase()] || String(form.status || t('statuses.draft')),
-    }),
-    [form.status, t],
-  );
+  const ownerLabel = React.useMemo(() => {
+    const option = contributorOptions.find((row) => row.id === contributorAssignments.owner_user_id);
+    return option
+      ? contributorLabel(option)
+      : String(ownerContributor?.user_name || ownerContributor?.email || '').trim();
+  }, [contributorAssignments.owner_user_id, contributorOptions, ownerContributor]);
 
-  const currentStatusColor = React.useMemo(
-    () => KNOWLEDGE_STATUS_COLORS[String(form.status || '').toLowerCase()] || 'default',
-    [form.status],
-  );
-
-  const currentDocumentTypeLabel = React.useMemo(() => {
-    const explicitType = documentTypes.find((row) => row.id === form.document_type_id);
-    return explicitType?.name || doc?.document_type_name || t('shared.document');
-  }, [doc?.document_type_name, documentTypes, form.document_type_id, t]);
-
-  const currentOwnerLabel = React.useMemo(() => {
-    const ownerUserId = contributorAssignments.owner_user_id;
-    if (ownerUserId && contributorLabelById.has(ownerUserId)) {
-      return contributorLabelById.get(ownerUserId) || t('workspace.values.unassigned');
-    }
-    const fallbackLabel = String(ownerContributor?.user_name || ownerContributor?.email || ownerContributor?.user_id || '').trim();
-    return fallbackLabel || t('workspace.values.unassigned');
-  }, [contributorAssignments.owner_user_id, contributorLabelById, ownerContributor, t]);
-
-  const activeEditorDocumentId = React.useMemo(
-    () => (!isCreate && doc ? String(doc.id || id) : id),
-    [doc, id, isCreate],
-  );
-
-  const isPendingCurrentDocumentHydration = React.useMemo(
-    () => !isCreate && !!doc && hydratedDocumentIdRef.current !== activeEditorDocumentId,
-    [activeEditorDocumentId, doc, isCreate],
-  );
-
-  const displayTitle = isPendingCurrentDocumentHydration
-    ? String(doc?.title || '')
-    : String(form.title || '');
-
-  const displayContentMarkdown = isPendingCurrentDocumentHydration
-    ? String(doc?.content_markdown || '')
-    : String(form.content_markdown || '');
-
-  const sidebarForm = React.useMemo(
+  const propertiesForm = React.useMemo(
     () => ({
       summary: form.summary,
       status: form.status,
@@ -1277,374 +825,119 @@ export default function KnowledgeWorkspacePage() {
       document_type_id: form.document_type_id,
       template_document_id: form.template_document_id,
       template_document_title: form.template_document_title,
-      template_document_type_id: form.template_document_type_id,
-      template_document_type_name: form.template_document_type_name,
-      revision: form.revision,
     }),
     [
       form.document_type_id,
       form.folder_id,
-      form.revision,
       form.status,
       form.summary,
       form.template_document_id,
       form.template_document_title,
-      form.template_document_type_id,
-      form.template_document_type_name,
     ],
   );
+  const contentHasText = !!form.content_markdown.trim();
 
-  const versionList = React.useMemo(() => versions || EMPTY_VERSION_LIST, [versions]);
+  const versionList: any[] = versions || EMPTY_VERSION_LIST;
+  // Without the automatic ones, which only the History tab lists.
+  const numberedVersions = React.useMemo(() => versionList.filter((version) => version.version_number != null), [versionList]);
+  const versionAuthorName = (userId: string) => {
+    const option = contributorOptions.find((row) => row.id === userId);
+    return option
+      ? contributorLabel(option)
+      : (Array.isArray(doc?.contributors) ? doc.contributors : []).find((row: any) => row?.user_id === userId)?.user_name;
+  };
   const activityList = React.useMemo(() => activities || EMPTY_ACTIVITY_LIST, [activities]);
 
-  // Enrich relation labels from fetched options
-  React.useEffect(() => {
-    setRelationSelections((prev) => {
-      let changed = false;
-      const next = {} as Record<RelationKey, RelationOption[]>;
-      (Object.keys(prev) as RelationKey[]).forEach((key) => {
-        const byId = new Map(allRelationOptions[key].map((option) => [option.id, option.label]));
-        next[key] = prev[key].map((entry) => {
-          const nextLabel = byId.get(entry.id) || entry.label || entry.id;
-          if (nextLabel !== entry.label) {
-            changed = true;
-            return {
-              ...entry,
-              label: nextLabel,
-            };
-          }
-          return entry;
-        });
-      });
-      return changed ? next : prev;
-    });
-  }, [allRelationOptions]);
+  const { modified } = session;
+  const modifyForm = React.useCallback((change: (current: DocumentForm) => DocumentForm) => {
+    updateForm(change);
+    // The new page writes nothing before its title is given.
+    if (isCreate) return;
+    modified();
+  }, [isCreate, modified, updateForm]);
 
-  const handleFormChange = React.useCallback((field: string, value: any) => {
-    setForm((prev: any) => {
-      const next = { ...prev, [field]: value };
-      if (
-        field === 'document_type_id'
-        && prev.template_document_id
-        && prev.template_document_type_id
-        && value
-        && value !== prev.template_document_type_id
-      ) {
-        next.template_document_id = null;
-        next.template_document_title = '';
-        next.template_document_type_id = null;
-        next.template_document_type_name = '';
-      }
-      return next;
-    });
-    setDirty(true);
-  }, []);
+  const handleFormChange = React.useCallback((field: string, value: any) => modifyForm((prev) => {
+    const next = { ...prev, [field]: value };
+    if (
+      field === 'document_type_id'
+      && prev.template_document_id
+      && prev.template_document_type_id
+      && value
+      && value !== prev.template_document_type_id
+    ) {
+      next.template_document_id = null;
+      next.template_document_title = '';
+      next.template_document_type_id = null;
+    }
+    return next;
+  }), [modifyForm]);
 
-  // A committed title goes through the save of the form: the autosave, under the lock.
-  const handleTitleSave = React.useCallback(
-    (value: string) => handleFormChange('title', value),
-    [handleFormChange],
-  );
+  const handleContentMarkdownChange = React.useCallback((value: string) => {
+    if (contentResetNonce !== shownTextRef.current || value === formRef.current.content_markdown) return;
+    modifyForm((prev) => ({ ...prev, content_markdown: value }));
+  }, [contentResetNonce, modifyForm]);
 
-  const handleContentMarkdownChange = React.useCallback(
-    (value: string) => {
-      contentDraftRef.current = value;
-      setForm((prev: any) => ({ ...prev, content_markdown: value }));
-      setDirty(true);
-      const nextHasText = !!String(value || '').trim();
-      setContentHasText((prev) => (prev === nextHasText ? prev : nextHasText));
-    },
-    [],
-  );
+  /** Typed in a cell or in a note: the text itself comes with the save. */
+  const handleTyping = React.useCallback(() => {
+    if (contentResetNonce === shownTextRef.current) modifyForm((prev) => prev);
+  }, [contentResetNonce, modifyForm]);
 
   const getCurrentContentMarkdown = React.useCallback(
-    () => normalizeMarkdownForRichTextEditor(contentDraftRef.current),
+    () => normalizeMarkdownForRichTextEditor(formRef.current.content_markdown),
     [],
   );
 
-  const handleSelectFolder = React.useCallback((folderId: string | null) => {
+  /** The list on the document's library, or on one of its folders. */
+  const listUrl = (folderId?: string) => {
     const sp = new URLSearchParams();
     if (workspaceLibrarySlug) sp.set('library', workspaceLibrarySlug);
     sp.set('allLibraries', '0');
     if (folderId) sp.set('folder_id', folderId);
-    const qs = sp.toString();
-    navigate(`/knowledge${qs ? `?${qs}` : ''}`);
-  }, [navigate, workspaceLibrarySlug]);
+    return `/knowledge?${sp.toString()}`;
+  };
 
-  const handleContributorAssignmentsChange = React.useCallback((next: ContributorAssignments) => {
-    contributorsSaveVersionRef.current += 1;
-    setContributorAssignments((prev) => ({
-      ...next,
-      owner_user_id: next.owner_user_id || prev.owner_user_id || profile?.id || null,
-    }));
-    setContributorsError(null);
-    setContributorsDirty(true);
-  }, [profile?.id]);
-
-  const handleClassificationRowsChange = React.useCallback((rows: ClassificationRow[]) => {
-    classificationsSaveVersionRef.current += 1;
-    setClassificationRows(rows);
-    setClassificationsDirty(true);
-  }, []);
-
-  const handleRelationSelectionsChange = React.useCallback((key: RelationKey, values: RelationOption[]) => {
-    relationsSaveVersionRef.current += 1;
-    setRelationSelections((prev) => ({ ...prev, [key]: values }));
-    setRelationsError(null);
-    setRelationsDirty(true);
-  }, []);
-
-  const handleRelationSearchChange = React.useCallback((key: RelationKey, value: string) => {
-    setRelationSearch((prev) => ({ ...prev, [key]: value }));
-  }, []);
-
-  const handleRelationOpen = React.useCallback((key: RelationKey) => {
-    setRelationOpened((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  }, []);
-
-  const handleDocumentImportError = React.useCallback((e: unknown) => {
-    const status = Number((e as any)?.response?.status || 0);
-    const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
-    if (status === 423) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setActiveLockInfo(lockInfo);
-      setError(null);
-      return;
+  // What is pending is saved first, and nothing is typed until the new text is there: the server
+  // keeps the text it replaces.
+  const handleDocumentImport = async (file: File): Promise<ImportDocumentResult> => {
+    setWriting('replace');
+    try {
+      await flushAll();
+      return await session.underLock((headers) => importMarkdownDocument(`/knowledge/${id}/import`, file, { headers }));
+    } finally {
+      setWriting(null);
     }
-    if (status === 410) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setError(t('workspace.messages.lockExpired'));
-      return;
-    }
-    setError(getApiErrorMessage(e, t, t('workspace.messages.importFailed')));
-  }, [doc?.edit_lock, parseLockInfo, parseLockInfoFromError, t]);
-
-  const handleDocumentImport = React.useCallback(async (selectedFile: File): Promise<ImportDocumentResult> => {
-    if (isCreate) {
-      throw new Error(t('workspace.messages.importAvailableAfterCreate'));
-    }
-    if (!lockToken) {
-      throw new Error(t('workspace.messages.acquireLockBeforeImport'));
-    }
-    return importMarkdownDocument(`/knowledge/${id}/import`, selectedFile, {
-      headers: { 'X-Lock-Token': lockToken },
-    });
-  }, [id, isCreate, lockToken, t]);
-
-  const handleDocumentImported = React.useCallback((result: ImportDocumentResult) => {
+  };
+  const handleDocumentImported = (result: ImportDocumentResult) => {
     setError(null);
-    contentDraftRef.current = result.markdown;
-    setContentHasText(!!String(result.markdown || '').trim());
-    setForm((prev: any) => ({ ...prev, content_markdown: result.markdown }));
-    setDirty(true);
-    setContentResetNonce((prev) => prev + 1);
-    window.setTimeout(() => {
-      setContentFocusNonce((prev) => prev + 1);
-    }, 0);
-  }, []);
+    replacesTextRef.current = true;
+    replaceForm({ ...formRef.current, content_markdown: result.markdown });
+    modifyForm((prev) => prev);
+    void flushAll().catch(() => undefined);
+    window.setTimeout(() => setContentFocusNonce((prev) => prev + 1), 0);
+  };
 
-  // Save relations
-  const saveRelationsMutation = useMutation({
-    mutationFn: async ({ selections }: RelationSaveRequest) => {
-      if (isCreate) return;
-      const nextSelections = cloneRelationSelections(selections);
-      const payload = buildRelationPayload(nextSelections);
-      const readableKeys = readableRelationKeysRef.current;
-      await Promise.all(
-        (Object.keys(payload) as RelationKey[]).filter((key) => readableKeys.includes(key)).map((key) => api.post(
-          `/knowledge/${id}/relations/${key}/bulk-replace`,
-          { [RELATION_BODY_KEYS[key]]: payload[key] },
-        )),
-      );
-      const cacheValue = buildRelationCacheValue(nextSelections);
-      return Object.fromEntries(readableKeys.map((key) => [key, cacheValue[key]]));
+  // A decision is about the text read: it carries its revisions, and a text that changed since is
+  // read again before the person decides.
+  const decisionMutation = useMutation({
+    mutationFn: async (action: 'approve' | 'request-changes') => {
+      const { revision, draft_revision } = session.lastRead();
+      await api.post(`/knowledge/${id}/workflow/${action}`, { comment: decisionNote.trim() || undefined, revision, draft_revision });
     },
-    onSuccess: async (nextRelations, variables) => {
-      if (variables.version !== relationsSaveVersionRef.current) return;
-      setRelationsError(null);
-      setRelationsDirty(false);
-      updateDocumentCache((current) => ({
-        ...current,
-        relations: nextRelations || current?.relations || {},
-      }));
+    onSuccess: async () => {
+      setError(null);
+      setDecisionNote('');
+      await refetch();
+      await refreshTrails();
     },
-    onError: (e: any, variables) => {
-      if (variables.version !== relationsSaveVersionRef.current) return;
-      setRelationsError(getApiErrorMessage(e, t, t('workspace.messages.saveRelationsFailed')));
-    },
-  });
-
-  // Save classifications
-  const saveClassificationsMutation = useMutation({
-    mutationFn: async ({ rows: rowsToSave }: ClassificationSaveRequest) => {
-      if (isCreate) return;
-      const rows = rowsToSave
-        .filter((row) => !!row.category_id)
-        .map((row) => ({ category_id: row.category_id, stream_id: row.stream_id || null }));
-      await api.post(`/knowledge/${id}/classifications/bulk-replace`, { classifications: rows });
-      return rows;
-    },
-    onSuccess: async (rows, variables) => {
-      if (variables.version !== classificationsSaveVersionRef.current) return;
-      setClassificationError(null);
-      setClassificationsDirty(false);
-      updateDocumentCache((current) => ({
-        ...current,
-        classifications: rows || [],
-      }));
-    },
-    onError: (e: any, variables) => {
-      if (variables.version !== classificationsSaveVersionRef.current) return;
-      setClassificationError(getApiErrorMessage(e, t, t('workspace.messages.saveClassificationsFailed')));
-    },
-  });
-
-  const saveContributorsMutation = useMutation({
-    mutationFn: async ({ assignments }: ContributorSaveRequest) => {
-      if (isCreate) return;
-      const ownerUserId = assignments.owner_user_id || profile?.id || null;
-      if (!ownerUserId) {
-        throw new Error(t('workspace.messages.selectOwnerBeforeSaving'));
+    onError: async (e: any, action) => {
+      if (getApiErrorCode(e) === 'document_revision_conflict') {
+        setError(t('workspace.messages.textChangedBeforeDecision'));
+        await refetch();
+        return;
       }
-      const rows = [
-        { user_id: ownerUserId, role: 'owner', is_primary: true },
-        ...Array.from(new Set(assignments.author_user_ids.filter(Boolean)))
-          .map((user_id) => ({ user_id, role: 'author', is_primary: false })),
-        ...Array.from(new Set(assignments.reviewer_user_ids.filter(Boolean)))
-          .map((user_id) => ({ user_id, role: 'reviewer', is_primary: false })),
-        ...Array.from(new Set(assignments.approver_user_ids.filter(Boolean)))
-          .map((user_id) => ({ user_id, role: 'validator', is_primary: false })),
-      ];
-      const nextContributors = buildContributorCacheValue(assignments);
-      await api.post(`/knowledge/${id}/contributors/bulk-replace`, { contributors: rows });
-      return nextContributors;
-    },
-    onSuccess: async (nextContributors, variables) => {
-      if (variables.version !== contributorsSaveVersionRef.current) return;
-      setContributorsError(null);
-      setContributorsDirty(false);
-      updateDocumentCache((current) => ({
-        ...current,
-        contributors: nextContributors || current?.contributors || [],
-      }));
-    },
-    onError: (e: any, variables) => {
-      if (variables.version !== contributorsSaveVersionRef.current) return;
-      setContributorsError(getApiErrorMessage(e, t, t('workspace.messages.saveContributorsFailed')));
-    },
-  });
-
-  React.useEffect(() => {
-    if (isCreate || !relationsDirty || saveRelationsMutation.isPending) return;
-    const version = relationsSaveVersionRef.current;
-    if (relationsAutosaveAttemptedVersionRef.current === version) return;
-    const selections = cloneRelationSelections(relationSelections);
-    const timer = window.setTimeout(() => {
-      relationsAutosaveAttemptedVersionRef.current = version;
-      saveRelationsMutation.mutate({ selections, version });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [
-    cloneRelationSelections,
-    isCreate,
-    relationSelections,
-    relationsDirty,
-    saveRelationsMutation.isPending,
-    saveRelationsMutation.mutate,
-  ]);
-
-  React.useEffect(() => {
-    if (isCreate || !classificationsDirty || saveClassificationsMutation.isPending) return;
-    if (classificationRows.some((row) => !row.category_id)) return;
-    const version = classificationsSaveVersionRef.current;
-    if (classificationsAutosaveAttemptedVersionRef.current === version) return;
-    const rows = classificationRows.map((row) => ({ ...row }));
-    const timer = window.setTimeout(() => {
-      classificationsAutosaveAttemptedVersionRef.current = version;
-      saveClassificationsMutation.mutate({ rows, version });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [
-    classificationRows,
-    classificationsDirty,
-    isCreate,
-    saveClassificationsMutation.isPending,
-    saveClassificationsMutation.mutate,
-  ]);
-
-  React.useEffect(() => {
-    if (isCreate || !contributorsDirty || saveContributorsMutation.isPending) return;
-    const version = contributorsSaveVersionRef.current;
-    if (contributorsAutosaveAttemptedVersionRef.current === version) return;
-    const assignments = cloneContributorAssignments(contributorAssignments);
-    const timer = window.setTimeout(() => {
-      contributorsAutosaveAttemptedVersionRef.current = version;
-      saveContributorsMutation.mutate({ assignments, version });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [
-    cloneContributorAssignments,
-    contributorAssignments,
-    contributorsDirty,
-    isCreate,
-    saveContributorsMutation.isPending,
-    saveContributorsMutation.mutate,
-  ]);
-
-  const requestReviewMutation = useMutation({
-    mutationFn: async () => {
-      if (isCreate) return;
-      await api.post(`/knowledge/${id}/workflow/request`, {
-        revision: Number(form.revision || 0),
-      });
-    },
-    onSuccess: async () => {
-      setError(null);
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      const result = await refetch();
-      applyDocumentState(result.data || doc);
-      await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
-    },
-    onError: (e: any) => {
-      setError(getApiErrorMessage(e, t, t('workspace.messages.requestReviewFailed')));
-    },
-  });
-
-  const approveWorkflowMutation = useMutation({
-    mutationFn: async (comment: string) => {
-      await api.post(`/knowledge/${id}/workflow/approve`, {
-        comment: comment.trim() || undefined,
-      });
-    },
-    onSuccess: async () => {
-      setError(null);
-      const result = await refetch();
-      applyDocumentState(result.data || doc);
-      await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
-    },
-    onError: (e: any) => {
-      setError(getApiErrorMessage(e, t, t('workspace.messages.approveWorkflowFailed')));
-    },
-  });
-
-  const requestChangesWorkflowMutation = useMutation({
-    mutationFn: async (comment: string) => {
-      await api.post(`/knowledge/${id}/workflow/request-changes`, { comment });
-    },
-    onSuccess: async () => {
-      setError(null);
-      const result = await refetch();
-      applyDocumentState(result.data || doc);
-      await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
-    },
-    onError: (e: any) => {
-      setError(getApiErrorMessage(e, t, t('workspace.messages.requestChangesFailed')));
+      setError(getApiErrorMessage(e, t, action === 'approve'
+        ? t('workspace.messages.approveWorkflowFailed')
+        : t('workspace.messages.requestChangesFailed')));
     },
   });
 
@@ -1654,113 +947,132 @@ export default function KnowledgeWorkspacePage() {
     },
     onSuccess: async () => {
       setError(null);
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      const result = await refetch();
-      applyDocumentState(result.data || doc);
-      await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
-      await startEdit({ silentConflict: true });
+      await refetch();
+      await refreshTrails();
     },
     onError: (e: any) => {
       setError(getApiErrorMessage(e, t, t('workspace.messages.cancelReviewFailed')));
     },
   });
 
-  const handlePostComment = React.useCallback(() => {
-    commentMutation.mutate();
-  }, [commentMutation.mutate]);
-
-  // What is still pending on the document: its form, relations, classifications and contributors.
-  const flushWorkspace = React.useCallback(async () => {
-    if (dirty) {
-      await saveMutation.mutateAsync('autosave');
-    }
-
-    if (relationsDirty) {
-      const version = relationsSaveVersionRef.current;
-      relationsAutosaveAttemptedVersionRef.current = version;
-      await saveRelationsMutation.mutateAsync({
-        selections: cloneRelationSelections(relationSelections),
-        version,
-      });
-    }
-
-    if (classificationsDirty) {
-      const version = classificationsSaveVersionRef.current;
-      classificationsAutosaveAttemptedVersionRef.current = version;
-      await saveClassificationsMutation.mutateAsync({
-        rows: classificationRows.map((row) => ({ ...row })),
-        version,
-      });
-    }
-
-    if (contributorsDirty) {
-      const version = contributorsSaveVersionRef.current;
-      contributorsAutosaveAttemptedVersionRef.current = version;
-      await saveContributorsMutation.mutateAsync({
-        assignments: cloneContributorAssignments(contributorAssignments),
-        version,
-      });
-    }
-  }, [
-    classificationRows,
-    classificationsDirty,
-    cloneContributorAssignments,
-    cloneRelationSelections,
-    contributorAssignments,
-    contributorsDirty,
-    dirty,
-    relationSelections,
-    relationsDirty,
-    saveClassificationsMutation,
-    saveContributorsMutation,
-    saveMutation,
-    saveRelationsMutation,
-  ]);
-
-  // Done: what is pending is saved, then the lock is released. `then` runs after that: Create of a
-  // document being created closes it.
-  const handleDoneEditing = React.useCallback(async (then?: () => void) => {
-    if (doneEditingPending) return;
-    setDoneEditingPending(true);
+  // The other writes of the document's text: its publication, a review, a version restored, the draft
+  // dropped. What is pending goes first, and a refusal stops there.
+  const writeDocument = async (
+    kind: 'publish' | 'replace',
+    failure: string,
+    send: SendDocument,
+    { locked = false, refuse = setError as (message: string) => void } = {},
+  ): Promise<boolean> => {
+    if (writing) return false;
+    setWriting(kind);
+    const shown = typing.isReplacing() ? null : shownTextRef.current;
     try {
-      await flushWorkspace();
-      setEditMode(false);
-      await releaseLock();
-      setError(null);
-      then?.();
+      await flushAll();
+      // Another text came on screen meanwhile, which the person has not read: the page says so.
+      if (shownTextRef.current !== shown) return false;
+      await session.write(send, { locked }).catch((e) => {
+        if (!isRefusalShown(e)) refuse(saveErrorMessage(e, failure));
+        throw e;
+      });
+      return true;
     } catch {
-      // Individual mutations surface errors and edit mode remains active.
+      return false;
     } finally {
-      setDoneEditingPending(false);
+      setWriting(null);
     }
-  }, [doneEditingPending, flushWorkspace, releaseLock]);
+  };
 
-  const handleCreateVersion = React.useCallback(async () => {
+  // The person may go on typing: what comes after is the next draft.
+  const publish = () => writeDocument('publish', t('workspace.messages.publishFailed'), ({ revision, draft_revision }) => (
+    api.post(`/knowledge/${id}/publish`, { revision, draft_revision })
+  ));
+  const publishRef = React.useRef(publish);
+  publishRef.current = publish;
+
+  const revertTo = (version: number | string) => writeDocument('replace', t('workspace.messages.saveFailed'), (_read, headers) => (
+    api.post(`/knowledge/${id}/revert/${version}`, null, { headers })
+  ), { locked: true });
+
+  const backToPublished = async () => {
+    const confirmed = await dialogs.confirm({
+      title: t('workspace.actions.backToPublished'),
+      message: t('workspace.messages.backToPublishedConfirm'),
+      confirmLabel: t('workspace.actions.backToPublished'),
+    });
+    if (!confirmed || session.isLeft()) return;
+    const done = await writeDocument('replace', t('workspace.messages.backToPublishedFailed'), ({ draft_revision }) => (
+      api.delete(`/knowledge/${id}/draft`, { data: { draft_revision } })
+    ));
+    if (done) notify({ message: t('workspace.messages.backToPublishedDone') });
+  };
+
+  // Its own refusal shows in the window; a save refused before it, on the page.
+  const requestReview = async (asked: ReviewPeople) => {
+    setReviewRefusal(null);
+    let refused = false;
+    await writeDocument('replace', t('workspace.messages.requestReviewFailed'), async ({ revision, draft_revision }) => {
+      const answer = await api.post(`/knowledge/${id}/workflow/request`, { revision, draft_revision, ...asked });
+      // The server gave the lock back.
+      session.forgetLock();
+      return answer;
+    }, {
+      refuse: (message) => {
+        refused = true;
+        setReviewRefusal(message);
+      },
+    });
+    if (!refused) setReviewDialogOpen(false);
+  };
+
+  // The ways out the page holds: what is pending goes first, and a refusal keeps the page open with
+  // its message. The session sees to the others, and to the lock.
+  const leavingRef = React.useRef(false);
+  const leave = async (go: () => void) => {
+    if (!pending()) {
+      go();
+      return;
+    }
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     try {
-      if (dirty) {
-        await saveMutation.mutateAsync('autosave');
-      }
-      await createVersionMutation.mutateAsync();
+      await flushAll();
+      if (!session.isLeft()) go();
     } catch {
-      // Individual mutations surface errors.
+      // Said where it was refused.
+    } finally {
+      leavingRef.current = false;
     }
-  }, [createVersionMutation, dirty, saveMutation]);
+  };
+  const leaveTo = (to: string) => { void leave(() => navigate(to)); };
+  const leaveToRef = React.useRef(leaveTo);
+  leaveToRef.current = leaveTo;
+  /** A link of the page: a plain click leaves as above, any other (a new tab) stays the browser's. */
+  const followLink = React.useCallback((event: React.MouseEvent, to: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    leaveToRef.current(to);
+  }, []);
 
-  const handleRevertVersion = React.useCallback((versionNumber: number) => {
-    revertMutation.mutate(versionNumber);
-  }, [revertMutation.mutate]);
+  // The ways out of the application (its menu, the end of the session) wait for the save and for the
+  // lock, which could not be given back once signed out. A refusal holds them, with its message.
+  useLeaveGuard(() => !isCreate && (session.isOpen() || pending()), async () => {
+    await flushAll();
+    await session.giveBack();
+    return true;
+  });
 
-  const handleApproveWorkflow = React.useCallback((comment: string) => (
-    approveWorkflowMutation.mutateAsync(comment)
-  ), [approveWorkflowMutation.mutateAsync]);
+  const showTabRef = React.useRef(showTab);
+  showTabRef.current = showTab;
+  const openHistory = React.useCallback(() => showTabRef.current(RECORD_HISTORY_TAB_KEY), []);
 
-  const handleRequestWorkflowChanges = React.useCallback((comment: string) => (
-    requestChangesWorkflowMutation.mutateAsync(comment)
-  ), [requestChangesWorkflowMutation.mutateAsync]);
+  const saveNow = () => {
+    leaveTitleField();
+    void flushAll().catch(() => undefined);
+  };
 
-  const libraryListUrl = `/knowledge?library=${encodeURIComponent(workspaceLibrarySlug || '')}&allLibraries=0`;
+  const libraryListUrl = listUrl();
+  // The way back gives the list as it was left: its search, its folder, its filters.
+  const listLeftUrl = searchParams.has('library') ? `/knowledge${location.search}` : libraryListUrl;
 
   // Creation at the title: the new page creates the document when its title is committed, then the
   // document shows Done and Cancel until the person leaves it.
@@ -1774,9 +1086,6 @@ export default function KnowledgeWorkspacePage() {
     queryKeyPrefixes: ['knowledge'],
     onError: setError,
   });
-  // The document the title created puts the cursor in its text, its description (the creation frame).
-  const workspaceRef = React.useRef<HTMLDivElement>(null);
-  useCreationFieldFocus(workspaceRef, isCreate ? 'new' : 'record');
   // The title committed before the library, the default type and the template were read waits for them.
   const createDefaultsReady = isCreate
     && librariesStatus !== 'pending'
@@ -1784,8 +1093,8 @@ export default function KnowledgeWorkspacePage() {
     && (!templateDocumentIdParam || templateStatus !== 'pending');
 
   // The title creates the document with what the former Save sent (the template's content and
-  // type, the folder, the relations of the address, the person as owner), then takes its lock and
-  // moves to it, still in edit mode (React Router keeps this instance).
+  // type, the folder, the relations of the address, the person as owner), then the page goes on as
+  // that document.
   const titleCreation = useTitleCreation<{ id: string; item_ref?: string; item_number?: number }>({
     isCreate,
     requiredMessage: t('common:creation.titleRequired'),
@@ -1795,25 +1104,18 @@ export default function KnowledgeWorkspacePage() {
       const payload = {
         title: value,
         summary: form.summary,
-        content_markdown: normalizeMarkdownForRichTextEditor(contentDraftRef.current || templateDoc?.content_markdown || ''),
+        content_markdown: normalizeMarkdownForRichTextEditor(form.content_markdown || templateDoc?.content_markdown || ''),
         status: form.status,
         folder_id: form.folder_id || null,
         library_id: workspaceLibraryId,
         document_type_id: form.document_type_id || templateDoc?.document_type_id || defaultDocumentTypeId || null,
         template_document_id: form.template_document_id || null,
-        relations: buildRelationPayload(relationSelections),
+        relations: Object.fromEntries(RELATION_KEYS.map((key) => [key, relationSelections[key].map(({ id: recordId }) => recordId)])),
         ...(profile?.id ? { owner_user_id: profile.id } : {}),
       };
       return (await api.post('/knowledge', payload)).data || {};
     },
     onCreated: async (created, token, stillHere) => {
-      try {
-        const lockRes = await api.post(`/knowledge/${created.id}/locks`);
-        setLockToken(lockRes.data?.lock_token || null);
-        setLockExpiresAt(lockRes.data?.expires_at || null);
-      } catch {
-        // No lock: the person can enter edit mode again by hand.
-      }
       const itemRef = created.item_ref || `DOC-${created.item_number}`;
       // The create answers with the row alone, without its owner, relations and classifications:
       // the page opens on the document as read, its first state (the row if the read fails).
@@ -1825,6 +1127,7 @@ export default function KnowledgeWorkspacePage() {
       const sp = new URLSearchParams();
       if (workspaceLibrarySlug) sp.set('library', workspaceLibrarySlug);
       sp.set('allLibraries', '0');
+      onBecomes(itemRef);
       navigate(`/knowledge/${itemRef}?${sp.toString()}`, { replace: true });
     },
     errorMessage: (err) => (err === NO_DESTINATION_LIBRARY
@@ -1834,44 +1137,85 @@ export default function KnowledgeWorkspacePage() {
   });
 
   // Create on the new page, where the title is the only field; Done on the document being created:
-  // what is pending is saved and the lock released, as the editing Done does, then the document is
-  // kept and closed.
-  const createAction = React.useCallback(() => {
-    if (isCreate) {
-      titleCreation.create();
-      return;
-    }
-    void handleDoneEditing(() => creation.finishCreation());
-  }, [creation, handleDoneEditing, isCreate, titleCreation]);
+  // what is pending is saved, then the document is kept and closed.
+  const createAction = () => {
+    if (isCreate) titleCreation.create();
+    else void leave(() => creation.finishCreation());
+  };
 
   // Cancel: the new page is left; the document being created is deleted (its lock goes with it),
   // after a confirmation when more than its title was given, counted once what is pending is saved.
-  const cancelAction = React.useCallback(async () => {
+  const cancelAction = async () => {
     if (isCreate) {
       navigate(creationReturn);
       return;
     }
-    try {
-      await flushWorkspace();
-    } catch {
-      // Cancelled all the same: what could not be saved goes with the document.
+    // Cancelled all the same: what could not be saved goes with the document.
+    await flushAll().catch(() => undefined);
+    session.abandon(true);
+    if (!(await creation.cancelCreation())) session.abandon(false);
+  };
+
+  // A code block keeps its keys from the page: the text brings it this one.
+  const saveFromTextRef = React.useRef(saveNow);
+  saveFromTextRef.current = creation.beingCreated ? createAction : saveNow;
+  const saveFromText = React.useCallback(() => saveFromTextRef.current(), []);
+
+  const reviewStage = doc?.workflow?.current_stage || null;
+  const canDecideReview = Array.isArray(doc?.workflow?.participants)
+    && doc.workflow.participants.some((row: any) => row?.user_id === profile?.id && row?.stage === reviewStage && row?.decision === 'pending');
+  const decision = React.useMemo(() => ({
+    canDecide: canDecideReview,
+    pending: decisionMutation.isPending,
+    note: decisionNote,
+    onNoteChange: setDecisionNote,
+    onApprove: () => decisionMutation.mutate('approve'),
+    onRequestChanges: () => decisionMutation.mutate('request-changes'),
+  }), [canDecideReview, decisionMutation.isPending, decisionMutation.mutate, decisionNote]);
+
+  // The status of a document never published publishes it, as the button does.
+  const isUnpublished = doc?.status === 'draft' && !doc?.is_managed_integrated_document;
+  /** To draft, or back to published, a document takes the text of its unpublished changes: its readers see it from then on. */
+  const changeStatus = async (value: string) => {
+    giveNestedText();
+    const { status, ...text } = formRef.current;
+    if ((value === 'draft' || value === 'published') && value !== status && (doc?.draft || !sameText(text, session.lastRead().typed))) {
+      const confirmed = await dialogs.confirm({
+        title: t('workspace.messages.showChangesTitle'),
+        message: t('workspace.messages.showChangesConfirm'),
+        confirmLabel: t('workspace.messages.showChangesAction'),
+      });
+      if (!confirmed || session.isLeft()) return;
     }
-    // The lock is not released on the way out of a deleted document; kept if the person keeps it.
-    const heldToken = lockTokenRef.current;
-    lockTokenRef.current = null;
-    const deleted = await creation.cancelCreation();
-    if (!deleted && lockTokenRef.current === null) lockTokenRef.current = heldToken;
-  }, [creation, creationReturn, flushWorkspace, isCreate, navigate]);
+    handleFormChange('status', value);
+  };
+  const changeStatusRef = React.useRef(changeStatus);
+  changeStatusRef.current = changeStatus;
+  const handlePropertyChange = React.useCallback((field: string, value: any) => {
+    if (field !== 'status') handleFormChange(field, value);
+    else if (value === 'published' && isUnpublished) void publishRef.current();
+    else void changeStatusRef.current(value);
+  }, [handleFormChange, isUnpublished]);
 
-  const classificationCategories = React.useMemo(
-    () => (classificationData?.categories || []).filter((row) => row?.is_active !== false),
-    [classificationData?.categories],
-  );
+  const isManagedIntegratedDocument = !isCreate && !!doc?.is_managed_integrated_document;
+  const workflowActive = !!doc?.workflow?.is_active;
+  const canWriteLibrary = isCreate ? !!activeCreateLibrary?.can_write : !!doc?.can_write;
+  const canManageDocument = canManageDocumentGlobal && canWriteLibrary;
+  const holder = heldByAnother(doc);
+  /** The person may write the document as it stands; the lock is taken once they do. */
+  const mayWrite = !isCreate && !!doc && canManageDocument && !workflowActive && !holder;
+  const mayWriteText = mayWrite && !isTextClosed(form.status);
+  const canEditText = isCreate ? canManageDocument : mayWriteText;
+  const canEdit = (isCreate ? canManageDocument : mayWrite) && !textHeld;
+  useTextPlace(textRef, `${contentResetNonce}:${canEditText}`, typing, session.isSafe);
 
-  const classificationStreams = React.useMemo(
-    () => (classificationData?.streams || []).filter((row) => row?.is_active !== false),
-    [classificationData?.streams],
-  );
+  const { resume } = session;
+  React.useEffect(() => {
+    // What a lost lock kept on screen goes once the document is free again.
+    if (mayWrite) resume();
+    // Asked before the document was held, the cursor does not come once it is free.
+    else setContentFocusNonce(0);
+  }, [mayWrite, resume]);
 
   if (isLoading) {
     return (
@@ -1882,11 +1226,6 @@ export default function KnowledgeWorkspacePage() {
   }
 
   if (documentLoadErrorKind) {
-    const backToLibrary = () => {
-      deniedDocumentIdRef.current = null;
-      dropCachedDocument(id);
-      navigate('/knowledge');
-    };
     return (
       <Stack spacing="10px" sx={{ maxWidth: 520, py: 8, mx: 'auto', textAlign: 'center', alignItems: 'center' }}>
         <Typography sx={{ fontSize: 16, fontWeight: 500, color: 'kanap.text.primary' }}>
@@ -1905,7 +1244,7 @@ export default function KnowledgeWorkspacePage() {
               {t('common:buttons.retry')}
             </Button>
           )}
-          <Button variant="action" size="small" onClick={backToLibrary}>
+          <Button variant="action" size="small" onClick={() => { dropCachedDocument(); navigate('/knowledge'); }}>
             {t('workspace.errors.backToLibrary')}
           </Button>
         </Stack>
@@ -1917,103 +1256,114 @@ export default function KnowledgeWorkspacePage() {
     t,
     isCreate ? activeCreateLibrary : { slug: doc?.library_slug, name: doc?.library_name },
   );
-  const workflow = doc?.workflow || null;
-  const workflowActive = !!workflow?.is_active;
   const isValidatedCurrentRevision = !!doc?.is_validated_current_revision;
   const validatedAtLabel = formatShortInstantDate(doc?.validated_at, locale) || null;
-  const isManagedIntegratedDocument = !isCreate && !!doc?.is_managed_integrated_document;
-  const showTitleMeta = (!isCreate && !!doc?.item_number) || isManagedIntegratedDocument;
-  const hasWorkflowAssignments = contributorAssignments.reviewer_user_ids.length > 0 || contributorAssignments.approver_user_ids.length > 0;
-  const hasPendingWorkflowChanges = dirty || relationsDirty || classificationsDirty || contributorsDirty;
-  const canWriteLibrary = isCreate ? !!activeCreateLibrary?.can_write : !!doc?.can_write;
-  const canManageDocument = canManageDocumentGlobal && canWriteLibrary;
-  const isLockedByAnotherUser = !!activeLockInfo?.holder_user_id && activeLockInfo.holder_user_id !== profile?.id;
-  const workspaceReadOnly = !isCreate && (isLockedByAnotherUser || !canWriteLibrary);
-  const canEditContent = canManageDocument && !doneEditingPending && (isCreate || (!workflowActive && editMode && !!lockToken));
-  const canManageDocumentState = canManageDocument && !doneEditingPending && (isCreate || (!workflowActive && editMode && !!lockToken));
-  const lockHolderLabel = activeLockInfo?.holder_name || t('workspace.values.anotherUser');
-  const currentWorkflowStage = workflow?.current_stage || null;
-  const currentWorkflowParticipant = Array.isArray(workflow?.participants)
-    ? workflow.participants.find((row: any) => row?.user_id === profile?.id && row?.stage === currentWorkflowStage)
-    : null;
-  const canApproveWorkflow = !!currentWorkflowParticipant && currentWorkflowParticipant.decision === 'pending';
-  const canRequestReview = !isCreate
-    && !creation.beingCreated
-    && canManageDocument
-    && !isManagedIntegratedDocument
-    && !workflowActive
-    && !isLockedByAnotherUser
-    && !hasPendingWorkflowChanges
-    && hasWorkflowAssignments
-    && !['archived', 'obsolete'].includes(String(form.status || '').toLowerCase());
-  const canCreateVersion = !isCreate
-    && !creation.beingCreated
-    && canEditContent
-    && !isManagedIntegratedDocument
-    && !workflowActive
-    && !workspaceReadOnly
-    && !!lockToken;
-  const workspaceSavePending = saveMutation.isPending
-    || saveRelationsMutation.isPending
-    || saveClassificationsMutation.isPending
-    || saveContributorsMutation.isPending
-    || doneEditingPending;
-  const createVersionActionLabel = createVersionFeedback === 'created'
-    ? t('workspace.actions.versionCreated')
-    : createVersionFeedback === 'current'
-      ? t('workspace.actions.versionAlreadyCurrent')
-      : t('workspace.actions.createVersion');
-  const lockExpiryLabel = (() => {
-    if (!activeLockInfo?.expires_at) return null;
-    const dt = new Date(activeLockInfo.expires_at);
-    if (Number.isNaN(dt.getTime())) return null;
-    return formatShortDateTime(dt, locale);
-  })();
+  const mayChangeDraft = mayWrite && !creation.beingCreated && !isManagedIntegratedDocument;
+  const offersReview = mayChangeDraft && mayWriteText;
+  const offersPublish = offersReview && (isUnpublished || !!doc?.draft);
   const showReadOnlyAccessNotice = (!isCreate && !canManageDocument) || (isCreate && !!activeCreateLibrary && !canManageDocument);
 
+  const exportTitle = String(form.title || doc?.item_ref || 'knowledge-document');
+  const notices = [
+    // What the properties could not save is said here too: their panel may be closed.
+    ...Array.from(new Set([error, contributorsError, classificationError, relationsError])).map((message) => (
+      message && <Alert key={message} severity="error">{message}</Alert>
+    )),
+    // `can_write` is the capability the backend returns for this document; for a managed integrated
+    // document it follows the source item (its status and its own permissions), so the edit actions
+    // stay hidden instead of failing on click.
+    showReadOnlyAccessNotice && isManagedIntegratedDocument && (
+      <Alert key="managed" severity="info">{t('workspace.messages.managedReadOnly')}</Alert>
+    ),
+    workflowActive && <Alert key="review" severity="info">{t('workspace.messages.inReview')}</Alert>,
+    holder && <Alert key="lock" severity="info">{lockedMessage(holder)}</Alert>,
+  ].filter(Boolean);
+
+  // The tree names the folders above the document's own, which the document alone does not.
+  const treePath = folderPath(folderTree?.items ?? [], form.folder_id || null);
+  const folders = treePath.length > 0 || !form.folder_id || form.folder_id !== doc?.folder_id
+    ? treePath
+    : [{ id: doc.folder_id, name: doc.folder_name, system_key: doc.folder_system_key }];
+  const crumb = (key: string, to: string, label: string) => (
+    <MLink key={key} component={Link} underline="hover" color="inherit" to={to} onClick={(event: React.MouseEvent) => followLink(event, to)} sx={{ display: 'block' }}>
+      <TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</TextTooltip>
+    </MLink>
+  );
+
   return (
-    <Box ref={workspaceRef} sx={{ display: 'contents' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1, flexWrap: 'wrap', gap: 1 }}>
-        <Breadcrumbs aria-label={t('common:labels.breadcrumb')}>
-          <MLink component={Link} underline="hover" color="inherit" to="/knowledge">{t('workspace.breadcrumbs.knowledge')}</MLink>
-          {libraryName && (
-            <MLink component={Link} underline="hover" color="inherit" to={libraryListUrl}>{libraryName}</MLink>
-          )}
-          <Typography color="text.primary">
+    <PortfolioDetailWorkspaceShell
+      breadcrumb={(
+        <Breadcrumbs
+          aria-label={t('common:labels.breadcrumb')}
+          sx={{
+            fontSize: 13,
+            color: 'kanap.text.tertiary',
+            // One line: the names are cut before the actions of the bar go to a second one.
+            '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+            '& .MuiBreadcrumbs-li': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+            '& .MuiBreadcrumbs-li:last-of-type': { flexShrink: 0 },
+          }}
+        >
+          {crumb('knowledge', '/knowledge', t('workspace.breadcrumbs.knowledge'))}
+          {libraryName && crumb('library', libraryListUrl, libraryName)}
+          {folders.map((folder) => crumb(folder.id, listUrl(folder.id), knowledgeFolderName(t, folder)))}
+          <Box component="span" sx={{ color: 'kanap.text.primary' }}>
             {isCreate
               ? t('workspace.breadcrumbs.newDocument')
               : (doc?.item_ref || (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id ?? '') ? '' : id))}
-          </Typography>
+          </Box>
         </Breadcrumbs>
-        <Stack direction="row" alignItems="center" spacing={1}>
-          {!isCreate && !!doc?.id && (
+      )}
+      actions={(
+        <>
+          {!!doc?.id && (
             <SendLinkButton
               size="small"
               itemType="document"
               itemId={doc.id}
-              itemName={String(form.title || doc.title || doc.item_ref || '')}
+              itemName={String(doc.title || doc.item_ref || '')}
               itemNumber={doc.item_number ?? null}
               itemRef={doc.item_ref ?? null}
             />
           )}
-          {canRequestReview && (
+          {mayWriteText && (
+            <ImportButton
+              buttonVariant="action"
+              onImportFile={handleDocumentImport}
+              onImported={handleDocumentImported}
+              onError={(e) => { if (!isRefusalShown(e)) setError(saveErrorMessage(e, t('workspace.messages.importFailed'))); }}
+              hasContent={contentHasText}
+              disabled={!!writing}
+            />
+          )}
+          {/* A new document has nothing to export until its template gives it a text. */}
+          {(!isCreate || contentHasText) && (
+            <ExportButton
+              buttonVariant="action"
+              content={form.content_markdown}
+              title={exportTitle}
+              disabled={!contentHasText}
+              getContent={getCurrentContentMarkdown}
+            />
+          )}
+          {offersReview && (
             <Button
               variant="action"
               size="small"
-              disabled={requestReviewMutation.isPending}
-              onClick={() => requestReviewMutation.mutate()}
+              disabled={!!writing}
+              onClick={() => { setReviewRefusal(null); setReviewDialogOpen(true); }}
             >
               {t('workspace.actions.requestReview')}
             </Button>
           )}
-          {!isCreate && !creation.beingCreated && !workflowActive && !editMode && canManageDocument && (
-            <Button variant="action" size="small" startIcon={<EditIcon />} onClick={() => { void startEdit(); }}>
-              {isLockedByAnotherUser ? t('workspace.actions.retryLock') : t('workspace.actions.edit')}
+          {offersPublish && (
+            <Button variant="action-primary" size="small" disabled={!!writing} onClick={() => { void publish(); }}>
+              {t('workspace.actions.publish')}
             </Button>
           )}
           {!isCreate && workflowActive && canManageDocument && (
             <Button
-              variant="action"
+              variant="action-primary"
               size="small"
               onClick={() => cancelWorkflowMutation.mutate()}
               disabled={cancelWorkflowMutation.isPending}
@@ -2021,285 +1371,188 @@ export default function KnowledgeWorkspacePage() {
               {t('workspace.actions.cancelReviewAndEdit')}
             </Button>
           )}
-          {canCreateVersion && (
-            <Button
-              variant="action"
-              size="small"
-              startIcon={createVersionFeedback ? <CheckIcon /> : <HistoryIcon />}
-              onClick={handleCreateVersion}
-              disabled={saveMutation.isPending || createVersionMutation.isPending}
-            >
-              {createVersionActionLabel}
-            </Button>
-          )}
-          {!isCreate && canEditContent && (
-            <ImportButton
-              onImportFile={handleDocumentImport}
-              onImported={handleDocumentImported}
-              onError={handleDocumentImportError}
-              hasContent={contentHasText}
-              size="small"
-              buttonVariant="action"
-            />
-          )}
-          <ExportButton
-            buttonVariant="action"
-            content={form.content_markdown || ''}
-            title={String(form.title || (!isCreate ? doc?.item_ref : '') || 'knowledge-document')}
-            disabled={!contentHasText}
-            getContent={getCurrentContentMarkdown}
-          />
           {(isCreate ? canManageDocumentGlobal : creation.beingCreated) && (
             <CreationActions
               done={!isCreate}
-              busy={creation.cancelling || doneEditingPending}
+              busy={creation.cancelling || !!writing}
               writing={titleCreation.writing}
               onCreate={createAction}
               onCancel={() => { void cancelAction(); }}
             />
           )}
-          {!isCreate && !creation.beingCreated && !workflowActive && editMode && canManageDocument && (
-            <Button
-              variant="action"
-              size="small"
-              startIcon={<CheckIcon />}
-              onClick={() => { void handleDoneEditing(); }}
-              disabled={workspaceSavePending}
-            >
-              {t('workspace.actions.done')}
-            </Button>
-          )}
-          <TextTooltip asChild title={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}>
-            <IconButton
-              size="small"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label={sidebarOpen ? t('workspace.actions.hideSidebar') : t('workspace.actions.showSidebar')}
-            >
-              {sidebarOpen ? <ChevronRightIcon /> : <MenuOpenIcon />}
-            </IconButton>
-          </TextTooltip>
-        </Stack>
-      </Stack>
-
-      {!!error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-      {showReadOnlyAccessNotice && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {/*
-            `can_write` is the capability the backend returns for this document;
-            for a managed integrated document it follows the source item (its
-            status and its own permissions), so the edit actions above stay
-            hidden instead of failing on click.
-          */}
-          {isManagedIntegratedDocument
-            ? t('workspace.messages.managedReadOnly')
-            : t('workspace.messages.readOnlyAccess')}
-        </Alert>
+        </>
       )}
-
-      {workflowActive && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {t('workspace.messages.inReview')}
-        </Alert>
+      backLabel={t('workspace.breadcrumbs.knowledge')}
+      onBack={() => { if (isCreate) void cancelAction(); else leaveTo(listLeftUrl); }}
+      isCreate={isCreate}
+      saveStatus={isCreate ? undefined : saveStatus}
+      onSaveShortcut={isCreate || creation.beingCreated ? undefined : saveNow}
+      readOnly={showReadOnlyAccessNotice && !isManagedIntegratedDocument}
+      title={isCreate ? '' : form.title}
+      titleFallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
+      titleEditor={(
+        <EditableTitle
+          value={isCreate ? '' : form.title}
+          fallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
+          canEdit={isCreate ? canManageDocumentGlobal : canEdit && canEditText && !isManagedIntegratedDocument}
+          autoEdit={isCreate}
+          emphasizeEmpty={isCreate}
+          error={isCreate ? titleCreation.titleError : undefined}
+          focusRequest={titleCreation.focusRequest}
+          onDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
+          onCancel={isCreate ? () => { void cancelAction(); } : undefined}
+          onSave={(value) => {
+            if (isCreate) {
+              titleCreation.commit(value);
+              return;
+            }
+            handleFormChange('title', value);
+          }}
+          // Tab goes on to the text of a document, when it is on screen. In a new one the creation
+          // frame gives the title, and the document created puts the cursor in its text.
+          onTab={!isCreate && activeTab === 'document' ? () => setContentFocusNonce((n) => n + 1) : undefined}
+        />
       )}
-
-      {isLockedByAnotherUser && (
-        <Alert
-          severity="info"
-          sx={{ mb: 2 }}
-          action={canManageDocument && !workflowActive ? (
-            <Button size="small" onClick={() => { void startEdit(); }}>
-              {t('workspace.actions.retryLock')}
-            </Button>
-          ) : undefined}
-        >
-          {t('workspace.messages.lockedByUser', {
-            user: lockHolderLabel,
-            until: lockExpiryLabel ? t('workspace.messages.lockUntil', { value: lockExpiryLabel }) : '',
-          })}
-        </Alert>
-      )}
-
-      <Stack direction="row" spacing={0} sx={{ height: `calc(100vh - 130px - ${STEP_LINE_HEIGHT})` }}>
-        {/* Folder tree */}
-        {!!workspaceLibraryId && (
-          <FolderTreePanel
-            libraryId={workspaceLibraryId}
-            selectedFolderId={form.folder_id || null}
-            onSelectFolder={handleSelectFolder}
-            canManage={false}
-          />
-        )}
-
-        <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', ml: 2 }}>
-          <Box
-            sx={{
-              height: '100%',
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-              <Stack spacing={1} sx={{ mb: 2, flexShrink: 0 }}>
-                <Box data-creation-title="" sx={{ minWidth: 0 }}>
-                  <EditableTitle
-                    value={isCreate ? '' : displayTitle}
-                    fallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
-                    canEdit={isCreate ? canManageDocumentGlobal : canEditContent && !isManagedIntegratedDocument}
-                    autoEdit={isCreate}
-                    emphasizeEmpty={isCreate}
-                    error={isCreate ? titleCreation.titleError : undefined}
-                    focusRequest={titleCreation.focusRequest}
-                    onDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
-                    onCancel={isCreate ? () => { void cancelAction(); } : undefined}
-                    onSave={(value) => {
-                      if (isCreate) {
-                        titleCreation.commit(value);
-                        return;
-                      }
-                      handleTitleSave(value);
-                    }}
-                    onTab={() => {
-                      // Tab goes on to the text: at once on a document; on a new one, Tab gives
-                      // the title, and the document created puts the cursor in its text.
-                      if (!isCreate) setContentFocusNonce((n) => n + 1);
-                    }}
-                    typography={DOCUMENT_TITLE_TYPOGRAPHY}
-                  />
-                </Box>
-                {showTitleMeta && (
-                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                    {!isCreate && doc?.item_number && (
-                      <TextTooltip asChild title={t('workspace.messages.clickToCopyReference')}>
-                        <Box
-                          component="span"
-                          sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '0.8125rem', color: 'text.secondary', cursor: 'pointer' }}
-                          onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
-                        >
-                          DOC-{doc.item_number}
-                        </Box>
-                      </TextTooltip>
-                    )}
-                    {isManagedIntegratedDocument && (
-                      <Typography variant="body2" color="text.secondary">{t('workspace.values.integrated')}</Typography>
-                    )}
-                    {!isCreate && isValidatedCurrentRevision && (
-                      <ValidatedBadge size="small" validatedAtLabel={validatedAtLabel} />
-                    )}
-                    {!isCreate && (
-                      <>
-                        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                          <StatusDot color={getDotColor(currentStatusColor, theme.palette.mode)} />
-                          <Typography variant="body2" sx={{ color: getDotColor(currentStatusColor, theme.palette.mode), fontWeight: 500, fontSize: '0.8125rem' }}>
-                            {currentStatusLabel}
-                          </Typography>
-                        </Box>
-                        <TextTooltip asChild title={currentDocumentTypeLabel}>
-                          <Typography variant="body2" color="text.secondary">
-                            {t('workspace.values.typeLabel', { value: currentDocumentTypeLabel })}
-                          </Typography>
-                        </TextTooltip>
-                        <TextTooltip asChild title={currentOwnerLabel}>
-                          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {t('workspace.values.ownerLabel', { value: currentOwnerLabel })}
-                          </Typography>
-                        </TextTooltip>
-                      </>
-                    )}
-                  </Stack>
-                )}
-              </Stack>
-
-              <Box ref={editorHostRef} data-creation-description={canEditContent ? '' : undefined} sx={{ flex: 1, minHeight: 0 }}>
-                <CreationFrame dimmed={isCreate}>
-                <React.Suspense fallback={<MarkdownEditorLoadingFallback minRows={editorRows} />}>
-                  <MarkdownEditor
-                    key={`${activeEditorDocumentId}:${contentResetNonce}`}
-                    value={displayContentMarkdown}
-                    onChange={handleContentMarkdownChange}
-                    disabled={!canEditContent}
-                    focusNonce={contentFocusNonce}
-                    refreshNonce={contentResetNonce}
-                    onImageUpload={!isCreate ? uploadInlineImage : undefined}
-                    onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
-                    minRows={editorRows}
-                    maxRows={editorRows}
-                    fillHeight
-                    fullToolbar
-                    hideToolbarUntilFocus
-                    surface
-                  />
-                </React.Suspense>
-                </CreationFrame>
+      metadata={!isCreate && doc ? (
+        <Box sx={{ display: 'contents', color: 'kanap.text.tertiary' }}>
+          {doc.item_number && (
+            <TextTooltip asChild title={t('workspace.messages.clickToCopyReference')}>
+              <Box
+                component="span"
+                sx={{ fontFamily: MONO_FONT_FAMILY, cursor: 'pointer', '&:hover': { color: 'kanap.text.primary' } }}
+                onClick={() => navigator.clipboard.writeText(`DOC-${doc.item_number}`)}
+              >
+                DOC-{doc.item_number}
               </Box>
-            </Box>
-          </Box>
+            </TextTooltip>
+          )}
+          {isManagedIntegratedDocument && <span>{t('workspace.values.integrated')}</span>}
+          {isValidatedCurrentRevision && <ValidatedBadge size="small" validatedAtLabel={validatedAtLabel} />}
+          <DocumentStatus status={form.status} inReview={workflowActive} />
+          {Number(doc.current_version_number) > 0 && <span>v{doc.current_version_number}</span>}
+          {!!doc.draft && <Box component="span" sx={{ color: 'kanap.text.primary' }}>{t('workspace.values.unpublishedChanges')}</Box>}
+          {!!doc.draft && offersReview && (
+            <MLink
+              component="button"
+              type="button"
+              underline="hover"
+              disabled={!!writing}
+              onClick={() => { void backToPublished(); }}
+              sx={{ fontSize: 12 }}
+            >
+              {t('workspace.actions.backToPublished')}
+            </MLink>
+          )}
+          {ownerLabel && (
+            <TextTooltip asChild title={t('workspace.values.ownerLabel', { value: ownerLabel })}>
+              <Box component="span" sx={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ownerLabel}</Box>
+            </TextTooltip>
+          )}
+          {doc.updated_at && <span>{t('common:dashboard.tiles.updated', { date: formatShortInstantDate(doc.updated_at, locale) })}</span>}
         </Box>
-
-        {/* Sidebar */}
-        {sidebarOpen && (
-          <Box
-            sx={{
-              width: 340,
-              minWidth: 340,
-              borderLeft: 1,
-              borderColor: 'divider',
-              overflow: 'hidden',
-              ml: 0,
-            }}
-          >
-            <CreationFrame dimmed={isCreate}>
-            <KnowledgeSidebar
-              doc={doc}
-              form={sidebarForm}
-              onChange={handleFormChange}
-              isCreate={isCreate}
-              editMode={canEditContent}
-              canManage={canManageDocumentState && !workspaceReadOnly}
-              canComment={canManageDocument && !workspaceReadOnly}
-              contributorOptions={contributorOptions}
-              contributorAssignments={contributorAssignments}
-              onContributorAssignmentsChange={handleContributorAssignmentsChange}
-              contributorsError={contributorsError}
-              documentTypeOptions={documentTypeOptionsForForm}
-              folderOptions={folderOptions}
-              classificationCategories={classificationCategories}
-              classificationStreams={classificationStreams}
-              classificationRows={classificationRows}
-              onClassificationRowsChange={handleClassificationRowsChange}
-              classificationError={classificationError}
-              relationSelections={relationSelections}
-              relationKeys={readableRelationKeys}
-              onRelationSelectionsChange={handleRelationSelectionsChange}
-              relationSearch={relationSearch}
-              onRelationSearchChange={handleRelationSearchChange}
-              onRelationOpen={handleRelationOpen}
-              relationOptions={allRelationOptions}
-              relationsError={relationsError}
-              versions={versionList}
-              onRevertVersion={handleRevertVersion}
-              revertingVersion={revertMutation.isPending}
-              lockToken={lockToken}
-              workflow={workflow}
-              latestApprovedWorkflow={doc?.latest_approved_workflow || null}
-              currentUserId={profile?.id || null}
-              canApproveWorkflow={canApproveWorkflow}
-              onApproveWorkflow={handleApproveWorkflow}
-              approvingWorkflow={approveWorkflowMutation.isPending}
-              onRequestWorkflowChanges={handleRequestWorkflowChanges}
-              requestingWorkflowChanges={requestChangesWorkflowMutation.isPending}
-              activities={activityList}
-              commentText={commentText}
-              onCommentTextChange={setCommentText}
-              onPostComment={handlePostComment}
-              postingComment={commentMutation.isPending}
+      ) : undefined}
+      notices={notices.length > 0 ? notices : undefined}
+      tabs={tabs}
+      activeTab={activeTab}
+      onTabChange={showTab}
+      drawerStorageKey="kanap.knowledge.drawerOpen"
+      properties={(
+        <CreationFrame dimmed={isCreate}>
+          <KnowledgePropertiesPanel
+            doc={doc}
+            form={propertiesForm}
+            onChange={handlePropertyChange}
+            isCreate={isCreate}
+            canEdit={canEdit}
+            libraryId={workspaceLibraryId}
+            currentUserId={profile?.id || null}
+            contributorAssignments={contributorAssignments}
+            onContributorAssignmentsChange={people.change}
+            classificationRows={classificationRows}
+            onClassificationRowsChange={changeClassification}
+            versions={numberedVersions}
+            onOpenHistory={openHistory}
+            activities={activityList}
+            decision={decision}
+            onFollowLink={followLink}
+          />
+        </CreationFrame>
+      )}
+    >
+      {/* The editor stays mounted behind the other tabs: the cursor and the undo steps are kept. */}
+      <Box
+        ref={textRef}
+        hidden={activeTab !== 'document'}
+        data-creation-description={canEditText ? '' : undefined}
+        // The cursor enters the text, or goes elsewhere in it: it is read again, so that a change made
+        // elsewhere comes before the next word.
+        onClick={refresh}
+        // Its own focus, and the one it moves as a text replaces another, are not the person's.
+        onFocus={(event: React.FocusEvent<HTMLElement>) => {
+          if (event.target !== event.currentTarget && !typing.isReplacing() && !event.currentTarget.contains(event.relatedTarget)) refresh();
+        }}
+        {...(textHeld ? { inert: '' } : {})}
+      >
+        <CreationFrame dimmed={isCreate}>
+          <React.Suspense fallback={<MarkdownEditorLoadingFallback />}>
+            <MarkdownEditor
+              key={contentResetNonce}
+              value={form.content_markdown}
+              onChange={handleContentMarkdownChange}
+              disabled={!canEditText}
+              focusNonce={contentFocusNonce}
+              onImageUpload={!isCreate ? uploadInlineImage : undefined}
+              onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
+              page
+              onLeaveText={focusHeader}
+              onTyping={handleTyping}
+              onModSave={isCreate ? undefined : saveFromText}
+              fullToolbar
+              surface
             />
-            </CreationFrame>
-          </Box>
-        )}
-      </Stack>
-    </Box>
+          </React.Suspense>
+        </CreationFrame>
+      </Box>
+      {changedElsewhere && activeTab === 'document' && <ChangeNotice change={changedElsewhere} onClose={forgetChange} />}
+      {activeTab === 'relations' && (
+        <KnowledgeRelationsTab
+          relationKeys={readableRelationKeysOf(doc?.relations)}
+          relationSelections={relationSelections}
+          onLink={(family, record, linked) => links.change([...(links.value ?? []), { family, record, linked }])}
+          canEdit={canEdit && !isManagedIntegratedDocument}
+          hint={isManagedIntegratedDocument ? t('sidebar.tooltips.managedRelations') : undefined}
+          onFollowLink={followLink}
+        />
+      )}
+      {activeTab === 'comments' && (
+        <KnowledgeCommentsTab
+          activities={activityList}
+          canComment={canManageDocument && !holder}
+          text={commentText}
+          onTextChange={setCommentText}
+          onPost={() => commentMutation.mutate()}
+          posting={commentMutation.isPending}
+        />
+      )}
+      {activeTab === RECORD_HISTORY_TAB_KEY && doc?.id && (
+        <KnowledgeHistoryTab
+          documentId={String(doc.id)}
+          versions={versionList}
+          authorName={versionAuthorName}
+          onRevertVersion={mayWriteText ? (version) => { void revertTo(version); } : undefined}
+          reverting={!!writing}
+        />
+      )}
+      {reviewDialogOpen && (
+        <KnowledgeReviewRequestDialog
+          documentPeople={{ reviewer_ids: contributorAssignments.reviewer_user_ids, approver_ids: contributorAssignments.approver_user_ids }}
+          currentUserId={profile?.id || null}
+          pending={textHeld}
+          refusal={reviewRefusal}
+          onRequest={(asked) => { void requestReview(asked); }}
+          onClose={() => setReviewDialogOpen(false)}
+        />
+      )}
+    </PortfolioDetailWorkspaceShell>
   );
 }

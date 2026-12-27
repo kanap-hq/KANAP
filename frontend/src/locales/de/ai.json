@@ -488,6 +488,8 @@
     "remaining_other": "Noch {{count}} Nachrichten in diesem Monat"
   },
   "workspace": {
+    "showConversations": "Unterhaltungen anzeigen",
+    "hideConversations": "Unterhaltungen ausblenden",
     "empty": {
       "subtitle": "Stellen Sie eine Frage zu Ihren Aufgaben, Projekten, Assets oder Dokumenten.",
       "suggestionsTitle": "Versuchen Sie",

@@ -87,8 +87,14 @@ async function seed(tenantId: string): Promise<Seeded> {
          VALUES ($1, $2, $3, $4, $5, 'draft') RETURNING id`,
         [tenantId, itemNumber, title, libraryId, folderId],
       ))[0].id as string;
+    const managedRequest = await doc(1, 'Alpha managed request', managed, systemRequests);
+    await m.query(
+      `INSERT INTO integrated_document_bindings (tenant_id, source_entity_type, source_entity_id, slot_key, document_id)
+       VALUES ($1, 'requests', $2, 'purpose', $3)`,
+      [tenantId, randomUUID(), managedRequest],
+    );
     return {
-      managedRequest: await doc(1, 'Alpha managed request', managed, systemRequests),
+      managedRequest,
       tenantRequest: await doc(2, 'Beta tenant request', zeta, tenantRequests),
       zetaDoc: await doc(3, 'Gamma unfiled', zeta, null),
     };
@@ -97,7 +103,7 @@ async function seed(tenantId: string): Promise<Seeded> {
 
 async function cleanup(tenantId: string) {
   await inTenant(tenantId, async (m) => {
-    for (const table of ['documents', 'document_folders', 'document_libraries']) {
+    for (const table of ['integrated_document_bindings', 'documents', 'document_folders', 'document_libraries']) {
       await m.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
     }
   });
@@ -119,6 +125,12 @@ async function run(seeded: Seeded, tenantId: string) {
   assert.equal(managedRow?.library_slug, 'managed-docs');
   assert.equal(managedRow?.folder_system_key, 'integrated_requests', 'the system folder key is on the row');
   assert.equal(tenantRow?.folder_system_key, null, 'a tenant folder has no system key');
+  // A document a record manages says so: the list offers neither to drag nor to move it.
+  assert.deepEqual(
+    all.items.map((row: any) => row.is_managed_integrated_document),
+    [true, false, false],
+    'the managed document alone is marked',
+  );
   // The column values are the filter keys.
   assert.equal(managedRow?.library_key, 'managed-docs');
   assert.equal(managedRow?.folder_key, 'integrated_requests');

@@ -82,7 +82,7 @@ Les colonnes :
 |---|---|
 | `email` | Obligatoire. Les majuscules et minuscules sont équivalentes. Si plusieurs personnes ont cette adresse, la ligne est refusée. |
 | `first_name`, `last_name` | Le nom de la personne |
-| `role` | Le rôle à attribuer. Une nouvelle personne sans rôle reçoit le rôle **Contact** |
+| `role` | Le rôle à attribuer. Une nouvelle personne sans rôle reçoit le rôle **Contact**. Pour une personne qui a déjà un rôle, il remplace le rôle principal : l'ancien et ses droits disparaissent, les rôles supplémentaires restent. **Contact** retire tous les rôles |
 | `company_name` | La société, par son nom. Facultatif |
 | `department_name` | Le département, par son nom, dans la société de la ligne. Une ligne qui change la société efface le département, sauf si elle en nomme un |
 | `status` | `contact`, `invited`, `enabled` ou `disabled`. Une nouvelle personne sans statut reçoit `contact` |
@@ -127,7 +127,7 @@ Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-e
 | **Avec Keycloak** (par défaut, avec le nom donné à votre serveur OpenID Connect) | La même chose avec votre propre serveur : la personne choisit son bouton sur la page de connexion. |
 | **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours par défaut, comme dans un espace de travail sans authentification unique. Pour les personnes extérieures à votre annuaire, comme des consultants. |
 
-Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md).
+Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md). Changer l'adresse e-mail de la personne annule les liens envoyés à l'ancienne : envoyez un nouveau lien à la nouvelle adresse.
 
 Un seul accès est valable à la fois : une invitation **Avec Microsoft** ou avec votre propre serveur annule les liens de mot de passe envoyés plus tôt à la personne, aussi bien le lien d'une invitation avec mot de passe qu'un lien de réinitialisation. Un lien annulé est refusé, comme un lien expiré.
 

@@ -128,7 +128,7 @@ Vea las asignaciones de costes entre todas las empresas con KPI resumen y flujos
 
 **Tarjeta de total general**: El total global para la métrica y año seleccionados, más conteos de empresas, líneas detalladas y cobertura de KPI.
 
-**Tabla de totales por empresa** (cuando está habilitada):
+**Tabla de totales por empresa** (cuando está habilitada): toda empresa que consume o que paga. Una empresa que solo paga muestra un importe de 0 y un neto negativo. La tabla de KPI y sus totales conservan las empresas que consumen.
 
 - Nombre de la empresa
 - Importe para la métrica seleccionada
@@ -237,7 +237,7 @@ Identifique sus mayores líneas presupuestarias para un año dado.
 - **Medida**: **Importe** o **ETC** (consulte [Elegir importe o ETC](#elegir-importe-o-etc))
 - **Año**: Año anterior, actual o siguiente
 - **Métrica**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
-- **Cantidad top**: Cuántas líneas mostrar (predeterminado: 10, mínimo: 1)
+- **Líneas mostradas**: Cuántas líneas mostrar (predeterminado: 10, mínimo: 1)
 - **Tipo de gráfico**: Gráfico circular o gráfico de barras horizontales
 - **Excluir líneas**: marque las líneas que quiere dejar fuera
 - **Excluir cuentas**: marque las cuentas que quiere dejar fuera
@@ -278,7 +278,7 @@ Identifique los mayores cambios entre dos columnas presupuestarias (cualquier co
 - **Medida**: **Importe** o **ETC** (consulte [Elegir importe o ETC](#elegir-importe-o-etc))
 - **Año de origen** y **Métrica de origen**: La columna base de comparación
 - **Año de destino** y **Métrica de destino**: La columna objetivo de comparación
-- **Cantidad top**: Cuántas líneas mostrar por dirección (predeterminado: 10)
+- **Líneas mostradas**: Cuántas líneas mostrar por dirección (predeterminado: 10)
 - **Tipo de gráfico**: Gráfico circular (solo una dirección) o gráfico de barras horizontales
 - **Excluir líneas**: marque las líneas que quiere dejar fuera
 - **Excluir cuentas**: marque las cuentas que quiere dejar fuera

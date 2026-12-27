@@ -45,7 +45,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 | Agents IA > **Contexte partagé** | Profils · Description · Nom · Lignes de contexte | Des agents IA proposés par l'installation et Agents IA : Lecteur et (Agents IA : Administrateur ou Paramètres IA : Administrateur) | [Agents IA : Contexte partagé](agents-shared-context.md) |
 | Agents IA > Vue d'ensemble > **Paramètres des agents IA** | Objectif · Ciblage · Capacités · Sources de connaissances et web · Paramètres d'exploitation · Modèle IA | Des agents IA proposés par l'installation et Agents IA : Lecteur et (Agents IA : Administrateur ou Paramètres IA : Administrateur) | [Agents IA : Vue d'ensemble](agents-overview.md) |
 | Connaissances > **Gérer les types** | Nom · Description · Ordre · Ne plus proposer · Par défaut | Connaissances : Administrateur | [Connaissances > Modèles et types de documents](knowledge.md#modeles-et-types-de-documents) |
-| Connaissances > **Gérer la bibliothèque** | Nom de la bibliothèque · Propriétaire · Accès restreint | Connaissances : Lecteur et le droit de gérer la bibliothèque, donné sur chaque bibliothèque | [Connaissances > Bibliothèques](knowledge.md#bibliotheques) |
+| Connaissances > **Gérer la bibliothèque** | Nom de la bibliothèque · Propriétaire · Mode d'accès | Connaissances : Lecteur et le droit de gérer la bibliothèque, donné sur chaque bibliothèque | [Connaissances > Bibliothèques](knowledge.md#bibliotheques) |
 
 ## Administration
 

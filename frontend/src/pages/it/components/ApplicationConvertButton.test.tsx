@@ -81,7 +81,7 @@ describe('ApplicationConvertButton', () => {
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     // The new technology opens by its reference.
-    await waitFor(() => expect(onConverted).toHaveBeenCalledWith('/it/technologies/TEC-9'));
+    await waitFor(() => expect(onConverted).toHaveBeenCalledWith('/it/technologies/TEC-9/overview'));
     expect(post).toHaveBeenCalledWith('/applications/app-1/convert-to-technology', { family: 'hypervisor' });
     const predicate = (invalidate.mock.calls[0][0] as any).predicate;
     expect(predicate({ queryKey: ['application-workspace', 'app-1'] })).toBe(true);
@@ -106,7 +106,7 @@ describe('ApplicationConvertButton', () => {
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Family' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Hypervisor' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Convert' }));
-    await waitFor(() => expect(onConverted).toHaveBeenCalledWith('/it/technologies/TEC-9'));
+    await waitFor(() => expect(onConverted).toHaveBeenCalledWith('/it/technologies/TEC-9/overview'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(reads).toHaveBeenCalledTimes(3);
     // Stale all the same: shown again elsewhere, they are read anew.

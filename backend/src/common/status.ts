@@ -169,6 +169,7 @@ export function disabledAtWhere(scope: LifecycleScope, gridFilter?: unknown): Fi
 }
 
 interface ResolveLifecycleArgs {
+  /** The stored end of validity (null: none). Left out for a record being created. */
   currentDisabledAt?: Date | null;
   nextDisabledAt?: DisabledAtInput;
   nextStatus?: unknown;
@@ -176,7 +177,7 @@ interface ResolveLifecycleArgs {
 }
 
 export function resolveLifecycleState({
-  currentDisabledAt = null,
+  currentDisabledAt,
   nextDisabledAt,
   nextStatus,
   nowFactory,
@@ -184,7 +185,10 @@ export function resolveLifecycleState({
   const now = nowFactory ? nowFactory() : new Date();
   let disabledAt: Date | null;
 
-  if (nextDisabledAt !== undefined) {
+  // A new record has no end of validity to clear: a blank one beside a status is the empty field of
+  // a creation page, and the status decides. On a stored record it clears the date.
+  const blankOfNewRecord = currentDisabledAt === undefined && nextStatus != null && isBlankInput(nextDisabledAt);
+  if (nextDisabledAt !== undefined && !blankOfNewRecord) {
     disabledAt = normalizeDisabledAtInput(nextDisabledAt);
   } else if (nextStatus !== undefined) {
     const normalizedStatus = normalizeStatus(nextStatus);

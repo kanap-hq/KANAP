@@ -125,12 +125,23 @@ export const csvImportMulterOptions: MulterOptions = {
   fileFilter: buildFileFilter('csv-import'),
 };
 
-/** Re-decode multer's latin1-mangled filename back to UTF-8 */
-export function fixMulterFilename(name: string | undefined): string {
-  if (!name) return '';
+/**
+ * The UTF-8 name multer read one character per byte. A name with a character above one byte, or
+ * whose bytes are not UTF-8, already holds its real characters (a `filename*` parameter, an image
+ * imported from an address): it is kept.
+ */
+function decodeMulterFilename(name: string): string {
+  if (/[^\u0000-\u00ff]/.test(name)) return name;
   try {
-    return Buffer.from(name, 'latin1').toString('utf8');
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.from(name, 'latin1'));
   } catch {
     return name;
   }
+}
+
+/** The name of an uploaded file as the person gave it: one file name, without folder nor control character. */
+export function fixMulterFilename(name: string | undefined): string {
+  if (!name) return '';
+  const lastSegment = decodeMulterFilename(name).split(/[/\\]/).pop() ?? '';
+  return lastSegment.replace(/\p{Cc}/gu, '');
 }

@@ -1,7 +1,8 @@
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
+import { useRecordTab } from '../../hooks/useRecordTab';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert, Box, IconButton, LinearProgress, Stack, Typography, useTheme,
@@ -45,7 +46,6 @@ import {
   getProjectStatusOptions,
 } from '../../utils/portfolioI18n';
 import { useTenant } from '../../tenant/TenantContext';
-import { useRecordTitle } from '../../tenant/workspaceTitle';
 import { useLocale } from '../../i18n/useLocale';
 import { getScoreColor } from '../tasks/theme/taskDetailTokens';
 import { fetchProjectTasksCount } from '../../utils/workspaceTabCounts';
@@ -117,7 +117,7 @@ export default function ProjectWorkspacePage() {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams();
+  const { params, rememberTab } = useRecordTab('project');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
@@ -192,7 +192,6 @@ export default function ProjectWorkspacePage() {
   }, [data?.id, data?.name, data?.item_number, addToRecent]);
 
   // Browser tab title
-  useRecordTitle(data?.item_number && data?.name ? `PRJ-${data.item_number} ${data.name}` : null);
 
   const projectMatchesCurrentRoute = React.useMemo(() => {
     const raw = String(idParam || '').trim();
@@ -908,9 +907,10 @@ export default function ProjectWorkspacePage() {
           disabled: isCreate && tab.key !== 'summary',
         }))}
         onTabChange={(nextTab) => onTabChange(null as any, nextTab as TabKey)}
+        onTabClick={rememberTab}
         drawerStorageKey="kanap.project.drawerOpen"
         initialDrawerOpen={initialDrawerOpenRef.current}
-        backLabel={t('portfolio:projects.backToList')}
+        backLabel={t('portfolio:projects.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={projectReference}
         onCopyReference={projectReference ? () => { void navigator.clipboard?.writeText(projectReference); } : undefined}
@@ -1016,7 +1016,7 @@ export default function ProjectWorkspacePage() {
             {originLabel && (
               <PortfolioMetadataItem
                 label={t('portfolio:workspace.project.fields.origin')}
-                onClick={sourceRequest?.id ? () => navigate(`${buildItemPath('request', itemAddress('request', sourceRequest))}/summary`) : undefined}
+                onClick={sourceRequest?.id ? () => navigate(buildItemPath('request', itemAddress('request', sourceRequest))) : undefined}
                 title={sourceRequest?.id ? t('portfolio:workspace.project.origin.viewSourceRequest', { name: sourceRequest.name }) : undefined}
                 mono={!!sourceRequestReference}
               >

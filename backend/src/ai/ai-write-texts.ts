@@ -227,6 +227,18 @@ export function previewSummaryText(
   return `${word}${COLON[language]}${action}.${status === 'executed' ? extra(details.executed) : ''}`;
 }
 
+/** A change of the text of a published document: it waits in the draft for "Publish". */
+const DRAFT_WRITE_NOTICE: Texts = {
+  en: 'The change is saved in the draft: the published text stays as it is until the document is published.',
+  fr: 'La modification est enregistrée dans le brouillon : le texte publié ne change pas avant la publication du document.',
+  de: 'Die Änderung wird im Entwurf gespeichert: Der veröffentlichte Text bleibt unverändert, bis das Dokument veröffentlicht wird.',
+  es: 'El cambio se guarda en el borrador: el texto publicado no cambia hasta que se publique el documento.',
+};
+
+export function draftWriteNoticeText(language: AiWriteLanguage): string {
+  return DRAFT_WRITE_NOTICE[language];
+}
+
 /** The action phrases of the summaries, by operation. */
 export const writeActionText = {
   createTask(language: AiTranslatedWriteLanguage, p: { subject: string; on: string | null; standalone: boolean }): string {
@@ -309,6 +321,13 @@ export const writeActionText = {
       case 'fr': return `modification du contenu de ${ref}`;
       case 'de': return `Inhalt von ${ref} ändern`;
       case 'es': return `modificación del contenido de ${ref}`;
+    }
+  },
+  publishDocument(language: AiTranslatedWriteLanguage, ref: string): string {
+    switch (language) {
+      case 'fr': return `publication de ${ref}`;
+      case 'de': return `${ref} veröffentlichen`;
+      case 'es': return `publicación de ${ref}`;
     }
   },
   updateDocumentLinks(language: AiTranslatedWriteLanguage, ref: string): string {
@@ -1433,6 +1452,7 @@ const DELETE_IMPACT_ROWS: Record<string, ReadonlyArray<DeleteImpactRow>> = {
     { key: 'documents', link: true, labels: { en: 'Links to documents', fr: 'Liens aux documents', de: 'Verknüpfungen mit Dokumenten', es: 'Vínculos con documentos' } },
   ],
   documents: [
+    { key: 'draft', labels: { en: 'Unpublished draft', fr: 'Brouillon non publié', de: 'Nicht veröffentlichter Entwurf', es: 'Borrador no publicado' } },
     { key: 'versions', labels: { en: 'Versions', fr: 'Versions', de: 'Versionen', es: 'Versiones' } },
     { key: 'attachments', labels: { en: 'Attachments', fr: 'Pièces jointes', de: 'Anhänge', es: 'Archivos adjuntos' } },
     { key: 'citing_documents', link: true, labels: { en: 'Documents that cite it', fr: 'Documents qui le citent', de: 'Dokumente, die es zitieren', es: 'Documentos que lo citan' } },

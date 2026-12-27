@@ -203,7 +203,7 @@ export default function RequestsPage() {
 
   const requestScopeToolbar = (
     <Stack direction="row" spacing={0.5} alignItems="center">
-      <Typography variant="body2">{t('common:labels.show')}:</Typography>
+      <Typography variant="body2">{t('common:labels.showColon')}</Typography>
       <RadioGroup
         row
         value={requestScope}
@@ -242,7 +242,7 @@ export default function RequestsPage() {
         if (!data?.id) return null;
         const sp = buildWorkspaceSearch();
         const ref = data.item_number ? `REQ-${data.item_number}` : data.id;
-        return `/portfolio/requests/${ref}/summary?${sp.toString()}`;
+        return `/portfolio/requests/${ref}?${sp.toString()}`;
       }}
       onNavigate={(href) => navigate(href)}
     />
@@ -459,7 +459,7 @@ export default function RequestsPage() {
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
-      hide: true,
+      defaultHidden: true,
     },
   ], [clickableCellRenderer, enabledCriteria.ids, enabledCriteria.pending, enabledCriteria.unavailable, getRequestFilterValues, locale, renderStatusCell, statusLabelMap, t]);
 

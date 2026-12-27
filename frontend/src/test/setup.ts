@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import { configure } from '@testing-library/react';
-import { afterAll, vi } from 'vitest';
+import { afterAll, afterEach, vi } from 'vitest';
 
 // findBy* and waitFor give up after one second by default. A shard of the merge queue runs a part
 // of the suite on a shared runner, where the first render of a page with MUI can take longer than
@@ -11,6 +11,14 @@ configure({ asyncUtilTimeout: 5_000 });
 // Tests keep every language in memory from the first import of `src/i18n`, as before the app
 // downloaded the active language only: specs switch languages synchronously and read other bundles.
 vi.mock('../i18n/localeSource', () => import('../i18n/localeSource.eager'));
+
+// A click in a tab bar is remembered in the browser (`hooks/useRecordTab.ts`): each test starts
+// without a last tab, whatever the one before it clicked.
+afterEach(() => {
+  try {
+    Object.keys(localStorage).filter((key) => key.startsWith('kanap-record-tab:')).forEach((key) => localStorage.removeItem(key));
+  } catch { /* a test without storage */ }
+});
 
 // React 18 uses this flag to decide whether async state updates should be
 // validated under act() in the current test environment.

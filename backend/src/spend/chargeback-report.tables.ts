@@ -186,9 +186,10 @@ export type ChargebackKpiTotals = {
 };
 
 /**
- * The totals row of the global report's indicators, null without a company. Every ratio divides
+ * The totals row of the two reports' indicators, null without a company. Every ratio divides
  * amounts in the reporting currency: the raw amounts and turnovers are in each line's or company's
- * own currency and cannot be added together.
+ * own currency and cannot be added together. The turnover ratio sets the cost of the companies whose
+ * turnover is known against that turnover alone: a company without one is left out of both sides.
  */
 export function chargebackKpiTotals(rows: readonly Omit<GlobalChargebackKpiInput, 'companyId' | 'costPerUser'>[]): ChargebackKpiTotals | null {
   if (rows.length === 0) return null;
@@ -196,18 +197,22 @@ export function chargebackKpiTotals(rows: readonly Omit<GlobalChargebackKpiInput
   let headcount = 0;
   let itUsers = 0;
   let turnover = 0;
+  let amountWithTurnover = 0;
   for (const row of rows) {
     amount += Number(row.amount ?? 0);
     headcount += Number(row.headcount ?? 0);
     itUsers += Number(row.itUsers ?? 0);
-    turnover += Number(row.turnover ?? 0);
+    if (row.turnover != null) {
+      turnover += Number(row.turnover);
+      amountWithTurnover += Number(row.amount ?? 0);
+    }
   }
   return {
     amount: toCurrency(amount),
     headcount,
     itUsers,
     turnover: toCurrency(turnover),
-    costVsTurnoverPct: turnover > 0 ? (amount / turnover) * 100 : null,
+    costVsTurnoverPct: turnover > 0 ? (amountWithTurnover / turnover) * 100 : null,
     costPerUser: headcount > 0 ? amount / headcount : null,
     costPerItUser: itUsers > 0 ? amount / itUsers : null,
   };

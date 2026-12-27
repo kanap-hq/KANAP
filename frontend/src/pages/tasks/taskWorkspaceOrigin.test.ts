@@ -74,7 +74,7 @@ describe('parseTaskOrigin', () => {
     });
     expect(buildOriginPath({ kind: 'incident', id: 'INC-12', tab: 'journal' }, new URLSearchParams()))
       .toBe('/it/incidents/INC-12/journal');
-    expect(buildParentPath('incident', 'INC-12')).toBe('/it/incidents/INC-12/overview');
+    expect(buildParentPath('incident', 'INC-12')).toBe('/it/incidents/INC-12');
   });
 
   it('prefers projectId when multiple origin ids are present', () => {
@@ -180,9 +180,9 @@ describe('buildOriginPath / buildParentPath', () => {
   });
 
   it('jumps parents to the entity home tab', () => {
-    expect(buildParentPath('project', 'prj-1')).toBe('/portfolio/projects/prj-1/summary');
-    expect(buildParentPath('spend_item', 'si-1')).toBe('/ops/budget/si-1/overview');
-    expect(buildParentPath('contract', 'ct-1')).toBe('/ops/contracts/ct-1/overview');
+    expect(buildParentPath('project', 'prj-1')).toBe('/portfolio/projects/prj-1');
+    expect(buildParentPath('spend_item', 'si-1')).toBe('/ops/budget/si-1');
+    expect(buildParentPath('contract', 'ct-1')).toBe('/ops/contracts/ct-1');
   });
 });
 
@@ -265,7 +265,7 @@ describe('buildTaskBreadcrumbs', () => {
     expect(crumbs[1]).toMatchObject({
       key: 'parent',
       label: 'INC-1 · Smoke test: mail outage',
-      href: '/it/incidents/inc-1/overview',
+      href: '/it/incidents/inc-1',
     });
   });
 
@@ -277,7 +277,7 @@ describe('buildTaskBreadcrumbs', () => {
     });
     expect(crumbs).toEqual([
       { key: 'origin', label: 'Tasks', href: '/portfolio/tasks', variant: 'back' },
-      { key: 'parent', label: 'SAP Cheddar Migration', href: '/portfolio/projects/prj-1/summary', variant: 'link' },
+      { key: 'parent', label: 'SAP Cheddar Migration', href: '/portfolio/projects/prj-1', variant: 'link' },
     ]);
   });
 
@@ -290,7 +290,7 @@ describe('buildTaskBreadcrumbs', () => {
     expect(crumbs[1]).toMatchObject({
       key: 'parent',
       label: 'Budget · Microsoft Enterprise',
-      href: '/ops/budget/si-1/overview',
+      href: '/ops/budget/si-1',
     });
   });
 
@@ -367,7 +367,7 @@ describe('buildTaskBreadcrumbs', () => {
     });
     expect(crumbs).toEqual([
       { key: 'origin', label: 'Microsoft Enterprise', href: '/ops/budget/si-1/overview', variant: 'back' },
-      { key: 'parent', label: 'Contract · Azure EA', href: '/ops/contracts/ct-9/overview', variant: 'link' },
+      { key: 'parent', label: 'Contract · Azure EA', href: '/ops/contracts/ct-9', variant: 'link' },
     ]);
   });
 
@@ -381,7 +381,7 @@ describe('buildTaskBreadcrumbs', () => {
     expect(crumbs[0].label).toBe('Microsoft Enterprise');
     expect(crumbs[1]).toMatchObject({
       label: 'Budget · Slack Business+',
-      href: '/ops/budget/si-2/overview',
+      href: '/ops/budget/si-2',
     });
   });
 
@@ -419,8 +419,8 @@ describe('project addresses on the way back', () => {
   it('names the parent project by its reference in the breadcrumb, by its uuid without one', () => {
     const parent = { type: 'project' as const, id: projectUuid, name: 'Cheese cellar' };
     const crumbsOf = (address?: string) => buildTaskBreadcrumbs({ origin: { kind: 'tasks' }, parent: { ...parent, address }, labels });
-    expect(crumbsOf('PRJ-3')[1]).toMatchObject({ key: 'parent', href: '/portfolio/projects/PRJ-3/summary' });
-    expect(crumbsOf()[1]).toMatchObject({ key: 'parent', href: `/portfolio/projects/${projectUuid}/summary` });
+    expect(crumbsOf('PRJ-3')[1]).toMatchObject({ key: 'parent', href: '/portfolio/projects/PRJ-3' });
+    expect(crumbsOf()[1]).toMatchObject({ key: 'parent', href: `/portfolio/projects/${projectUuid}` });
   });
 });
 

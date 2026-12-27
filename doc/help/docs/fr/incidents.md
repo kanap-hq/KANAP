@@ -122,7 +122,7 @@ Le panneau reste visible sur chaque onglet et enregistre au fur et à mesure.
 
 - **Début** : quand l'incident a réellement commencé
 - **Détecté** : quand il a été remarqué (obligatoire)
-- **Résolu** : renseigné automatiquement quand vous passez le statut à Résolu, et modifiable tant que l'incident est ouvert, pour le corriger à l'heure réelle du rétablissement
+- **Résolu** : renseigné automatiquement quand vous passez le statut à Résolu, et modifiable tant que l'incident est ouvert, pour le corriger à l'heure réelle du rétablissement. Il ne peut pas précéder la détection
 - **Clôturé** : en lecture seule, horodaté à la clôture de l'incident
 
 **Personnes** : **Déclarant** (qui l'a enregistré) et **Responsable** (qui le traite).
@@ -155,7 +155,7 @@ Réécrivez-les, retirez celles dont vous n'avez pas besoin, ajoutez les vôtres
 
 Les titres sont dans la langue de la personne qui enregistre l'incident (anglais, français, allemand ou espagnol). Un modèle réécrit par vos administrateurs garde ses propres termes.
 
-Le modèle est un document ordinaire de la base de connaissances, rangé dans la bibliothèque **Modèles** sous le type de document **Incident review**. Toute personne disposant de `knowledge:admin` le modifie comme n'importe quel document de cette bibliothèque, pour coller à votre propre format de post-mortem. Un nouveau modèle s'applique aux incidents enregistrés ensuite et ne réécrit jamais une revue déjà existante.
+Le modèle est un document ordinaire de la base de connaissances, rangé dans la bibliothèque **Modèles** sous le type de document **Incident review**. Toute personne disposant de `knowledge:admin` le modifie comme n'importe quel document de cette bibliothèque, pour coller à votre propre format de post-mortem. Cliquez sur **Publier** quand le nouveau texte est prêt : il s'applique aux incidents enregistrés ensuite. Les revues déjà existantes gardent leur texte.
 
 Chaque enregistrement qui modifie la revue conserve une version : le texte peut donc être relu tel qu'il était à n'importe quel moment, y compris à la clôture de l'incident. Voir [Journal](#journal).
 

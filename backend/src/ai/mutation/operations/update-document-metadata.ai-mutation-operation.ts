@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -25,7 +24,7 @@ import {
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
 import { previewTarget } from '../ai-preview-target';
-import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
+import { AiWriteLanguage, draftWriteNoticeText, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
 type UpdateDocumentMetadataInput = {
   document_id: string;
@@ -148,11 +147,14 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
     const changes: string[] = [];
     const relationMutation = this.support.buildRelationAdditionMutation(document.relations, resolvedRelationTargets);
 
-    if (nextTitle !== undefined && nextTitle !== document.target_title) {
+    // The title and summary the person is writing: those of the draft, when there is one.
+    const currentTitle = document.draft ? document.draft.title : document.target_title;
+    const currentSummary = (document.draft ?? document).summary;
+    if (nextTitle !== undefined && nextTitle !== currentTitle) {
       mutationInput.title = nextTitle;
       changes.push('title');
     }
-    if (nextSummary !== undefined && nextSummary !== document.summary) {
+    if (nextSummary !== undefined && nextSummary !== currentSummary) {
       mutationInput.summary = nextSummary;
       changes.push('summary');
     }
@@ -182,10 +184,11 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
       currentValues: {
         target_ref: document.target_ref,
         target_title: document.target_title,
-        summary: document.summary,
+        ...(document.draft ? { draft_title: currentTitle } : {}),
+        summary: currentSummary,
         review_due_at: document.review_due_at,
         last_reviewed_at: document.last_reviewed_at,
-        revision: document.revision,
+        ...this.support.revisionValues(document),
         is_managed_integrated_document: document.is_managed_integrated_document,
         ...(relationMutation.changedTypes.length > 0
           ? { relation_snapshot: relationMutation.currentRelationSnapshot }
@@ -203,7 +206,7 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
     if (Object.prototype.hasOwnProperty.call(mutation, 'title')) {
       changes.title = {
         label: 'Title',
-        from: textOrNull(current.target_title),
+        from: textOrNull(current.draft_title ?? current.target_title),
         to: textOrNull(mutation.title),
         format: 'text',
       };
@@ -237,13 +240,16 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
       this.support.buildRelationPreviewChanges(current.relation_snapshot, mutation.relation_labels),
     );
 
+    const notices = current.writes_to_draft === true && (changes.title || changes.summary)
+      ? [draftWriteNoticeText(language)]
+      : [];
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending':
-        summary = `Update ${ref}.`;
+        summary = [`Update ${ref}.`, ...notices].join(' ');
         break;
       case 'executed':
-        summary = `${ref} updated.`;
+        summary = [`${ref} updated.`, ...notices].join(' ');
         break;
       case 'rejected':
         summary = `Update for ${ref} was rejected.`;
@@ -259,6 +265,8 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
     if (language !== 'en') {
       summary = previewSummaryText(language, preview.status, writeActionText.updateRecord(language, ref), {
         errorMessage: preview.error_message,
+        pending: notices,
+        executed: notices,
       });
     }
 
@@ -293,9 +301,7 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
 
     try {
       const liveDocument = await this.support.resolveDocumentSnapshot(context, documentId);
-      if (liveDocument.revision !== previewRevision) {
-        throw new ConflictException('Document changed after the preview was created.');
-      }
+      this.support.assertRevisionsUnchanged(liveDocument, current);
       if (
         liveDocument.is_managed_integrated_document
         && Object.prototype.hasOwnProperty.call(mutation, 'title')
@@ -317,6 +323,7 @@ export class UpdateDocumentMetadataAiMutationOperation implements AiMutationOper
           ...(Object.prototype.hasOwnProperty.call(mutation, 'last_reviewed_at') ? { last_reviewed_at: mutation.last_reviewed_at } : {}),
           ...(Object.prototype.hasOwnProperty.call(mutation, 'relations') ? { relations: mutation.relations } : {}),
           revision: previewRevision,
+          ...(current.writes_to_draft === true ? { draft_revision: current.draft_revision } : {}),
           save_mode: 'manual',
         },
         context.userId,

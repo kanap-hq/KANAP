@@ -160,7 +160,7 @@ export default function IncidentsPage() {
   const getIncidentHref = useCallback((row: IncidentRow) => {
     const sp = buildWorkspaceSearch();
     const ref = row.item_number != null ? formatItemRef('incident', row.item_number) : row.id;
-    return `/it/incidents/${ref}/overview?${sp.toString()}`;
+    return `/it/incidents/${ref}?${sp.toString()}`;
   }, [buildWorkspaceSearch]);
 
   const handleInternalNavigate = useCallback((event: React.MouseEvent, href: string) => {
@@ -325,7 +325,7 @@ export default function IncidentsPage() {
       headerName: t('pages.incidents.columns.closed'),
       field: 'closed_at',
       width: 170,
-      hide: true,
+      defaultHidden: true,
       filter: 'agDateColumnFilter',
       valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
@@ -346,7 +346,7 @@ export default function IncidentsPage() {
       headerName: t('pages.incidents.columns.access'),
       field: 'confidential',
       width: 120,
-      hide: true,
+      defaultHidden: true,
       filter: false,
       valueFormatter: (p) => (p.value ? t('workspace.incident.metadata.restricted') : ''),
       cellRenderer: ClickToWorkspace,
@@ -364,7 +364,7 @@ export default function IncidentsPage() {
       headerName: t('pages.incidents.columns.applications'),
       field: 'application_count',
       width: 120,
-      hide: true,
+      defaultHidden: true,
       sortable: false,
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
@@ -383,7 +383,7 @@ export default function IncidentsPage() {
       headerName: t('pages.incidents.columns.created'),
       field: 'created_at',
       width: 170,
-      hide: true,
+      defaultHidden: true,
       filter: 'agDateColumnFilter',
       valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,

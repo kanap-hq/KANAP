@@ -229,6 +229,11 @@ export const en = {
       heading: 'Document published',
       sentence: 'The review of the document {{document}} is complete: it is approved and published.',
     },
+    reviewed: {
+      subject: 'Review completed: {{documentRef}} {{documentTitle}}',
+      heading: 'Review completed',
+      sentence: 'The review of the document {{document}} is complete. Nobody was asked to approve it, so nothing was published: you can publish the document when it is ready.',
+    },
     changesRequested: {
       subject: 'Changes requested: {{documentRef}} {{documentTitle}}',
       heading: 'Changes requested',

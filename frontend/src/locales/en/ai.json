@@ -488,6 +488,8 @@
     "remaining_other": "{{count}} messages remaining this month"
   },
   "workspace": {
+    "showConversations": "Show conversations",
+    "hideConversations": "Hide conversations",
     "empty": {
       "subtitle": "Ask anything about your tasks, projects, assets or documents.",
       "suggestionsTitle": "Try asking",

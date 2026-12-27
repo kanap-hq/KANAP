@@ -24,7 +24,7 @@ async function testListItems() {
     ],
   }, { readableResources: reads('business_processes', 'contracts', 'companies', 'departments', 'accounts', 'applications'), origin: async () => null });
   assert.deepEqual(result.items.map((item: any) => item.page_url), [
-    `/master-data/business-processes/${PROCESS}`,
+    `/master-data/business-processes/${PROCESS}/overview`,
     undefined,
     undefined,
     undefined,
@@ -56,7 +56,7 @@ async function testDetailAndContext() {
     readableResources: reads('business_processes'),
     origin: async () => null,
   });
-  assert.equal((detail.entity as any).page_url, `/master-data/business-processes/${COMPANY}`);
+  assert.equal((detail.entity as any).page_url, `/master-data/business-processes/${COMPANY}/overview`);
   assert.equal((detail.data as any).page_url, undefined, 'the data is left alone');
 
   const context = await withAiPageUrls({
@@ -64,7 +64,7 @@ async function testDetailAndContext() {
     related: [{ relation: 'business_processes', items: [{ type: 'business_processes', id: PROCESS }] }],
   }, { readableResources: reads('business_processes', 'applications'), origin: async () => null });
   assert.equal((context.entity as any).page_url, undefined);
-  assert.equal((context.related[0].items[0] as any).page_url, `/master-data/business-processes/${PROCESS}`, 'a linked record');
+  assert.equal((context.related[0].items[0] as any).page_url, `/master-data/business-processes/${PROCESS}/overview`, 'a linked record');
 }
 
 async function testMcpOrigin() {
@@ -75,7 +75,7 @@ async function testMcpOrigin() {
       { type: 'vulnerabilities', id: APPLICATION, metadata: { page_url: vulnerabilityPage } },
     ],
   }, { readableResources: reads('business_processes'), origin: async () => 'https://fromage.kanap.net' });
-  assert.equal((result.items[0] as any).page_url, `https://fromage.kanap.net/master-data/business-processes/${PROCESS}`);
+  assert.equal((result.items[0] as any).page_url, `https://fromage.kanap.net/master-data/business-processes/${PROCESS}/overview`);
   assert.equal((result.items[1] as any).metadata.page_url, `https://fromage.kanap.net${vulnerabilityPage}`, 'a vulnerability link too');
 
   const detail = await withAiPageUrls({
@@ -107,40 +107,40 @@ async function testSiteByReference() {
     ],
   }, { readableResources: reads('locations', 'infrastructure'), origin: async () => null });
   assert.deepEqual(result.items.map((item: any) => item.page_url), [
-    '/it/locations/LOC-2',
-    `/it/connections/${PROCESS}`,
-    `/it/locations/${APPLICATION}`,
+    '/it/locations/LOC-2/overview',
+    `/it/connections/${PROCESS}/overview`,
+    `/it/locations/${APPLICATION}/overview`,
   ], 'a site by its reference, a record without a reference by its id');
 }
 
 /** The page of a record, as an approved change's summary links it: by its reference when its page opens by it. */
 function testEntityPageUrl() {
   const cases: Array<[string, string, string]> = [
-    ['tasks', 'T-4', '/portfolio/tasks/T-4'],
-    ['projects', 'PRJ-3', '/portfolio/projects/PRJ-3'],
-    ['requests', 'REQ-2', '/portfolio/requests/REQ-2'],
-    ['technologies', 'TEC-7', '/it/technologies/TEC-7'],
+    ['tasks', 'T-4', '/portfolio/tasks/T-4/overview'],
+    ['projects', 'PRJ-3', '/portfolio/projects/PRJ-3/summary'],
+    ['requests', 'REQ-2', '/portfolio/requests/REQ-2/summary'],
+    ['technologies', 'TEC-7', '/it/technologies/TEC-7/overview'],
     ['documents', 'DOC-5', '/knowledge/DOC-5'],
-    ['incidents', 'INC-6', '/it/incidents/INC-6'],
-    ['applications', 'APP-8', '/it/applications/APP-8'],
-    ['assets', 'AST-9', '/it/assets/AST-9'],
-    ['interfaces', 'INT-3', '/it/interfaces/INT-3'],
-    ['locations', 'LOC-2', '/it/locations/LOC-2'],
-    ['budget_lines', 'BL-12', '/ops/budget/BL-12'],
-    ['contracts', 'CTR-2', '/ops/contracts/CTR-2'],
-    ['companies', 'COMP-5', '/master-data/companies/COMP-5'],
+    ['incidents', 'INC-6', '/it/incidents/INC-6/overview'],
+    ['applications', 'APP-8', '/it/applications/APP-8/overview'],
+    ['assets', 'AST-9', '/it/assets/AST-9/overview'],
+    ['interfaces', 'INT-3', '/it/interfaces/INT-3/overview'],
+    ['locations', 'LOC-2', '/it/locations/LOC-2/overview'],
+    ['budget_lines', 'BL-12', '/ops/budget/BL-12/overview'],
+    ['contracts', 'CTR-2', '/ops/contracts/CTR-2/overview'],
+    ['companies', 'COMP-5', '/master-data/companies/COMP-5/overview'],
     ['contacts', 'CTCT-4', '/master-data/contacts/CTCT-4'],
-    ['departments', 'DEPT-5', '/master-data/departments/DEPT-5'],
-    ['suppliers', 'SUP-3', '/master-data/suppliers/SUP-3'],
-    ['contributors', 'MEM-2', '/portfolio/contributors/MEM-2'],
+    ['departments', 'DEPT-5', '/master-data/departments/DEPT-5/overview'],
+    ['suppliers', 'SUP-3', '/master-data/suppliers/SUP-3/overview'],
+    ['contributors', 'MEM-2', '/portfolio/contributors/MEM-2/general'],
   ];
   for (const [type, ref, url] of cases) assert.equal(entityPageUrl(type, COMPANY, ref), url, `${type} by its reference`);
   // A reference of another family, a legacy budget number, a code or a missing one: the id.
-  assert.equal(entityPageUrl('tasks', COMPANY, 'PRJ-3'), `/portfolio/tasks/${COMPANY}`);
-  assert.equal(entityPageUrl('budget_lines', COMPANY, 'CPX-2'), `/ops/budget/${COMPANY}`);
+  assert.equal(entityPageUrl('tasks', COMPANY, 'PRJ-3'), `/portfolio/tasks/${COMPANY}/overview`);
+  assert.equal(entityPageUrl('budget_lines', COMPANY, 'CPX-2'), `/ops/budget/${COMPANY}/overview`);
   assert.equal(entityPageUrl('accounts', COMPANY, '612100'), `/master-data/accounts/${COMPANY}`);
-  assert.equal(entityPageUrl('business_processes', COMPANY, null), `/master-data/business-processes/${COMPANY}`);
-  assert.equal(entityPageUrl('suppliers', COMPANY, 'SUP-013'), `/master-data/suppliers/${COMPANY}`);
+  assert.equal(entityPageUrl('business_processes', COMPANY, null), `/master-data/business-processes/${COMPANY}/overview`);
+  assert.equal(entityPageUrl('suppliers', COMPANY, 'SUP-013'), `/master-data/suppliers/${COMPANY}/overview`);
   assert.equal(entityPageUrl('roles', COMPANY, 'Admin'), null, 'no page builder: no link');
 }
 

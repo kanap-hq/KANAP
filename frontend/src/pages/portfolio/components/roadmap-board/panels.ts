@@ -315,7 +315,7 @@ export function toCompleteLines(roadmap: RoadmapResponse): ToCompleteLine[] {
 export function completionHref(target: CompletionTarget, ref: string | null, canOpenContributors: boolean): string | null {
   if (ref?.startsWith('REQ-')) return `/portfolio/requests/${ref}/scoring`;
   if (!ref || !target) return null;
-  if (target === 'contributor') return canOpenContributors ? `/portfolio/contributors/${ref}` : null;
+  if (target === 'contributor') return canOpenContributors ? `/portfolio/contributors/${ref}/general` : null;
   return `/portfolio/projects/${ref}/${target}`;
 }
 

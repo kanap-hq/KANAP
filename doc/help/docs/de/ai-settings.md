@@ -283,7 +283,7 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `get_entity_comments` | Liest die Kommentare eines Projekts oder einer Aufgabe |
 | `get_record_history` | Liest den Verlauf eines Datensatzes, wie ihn sein Tab Verlauf zeigt |
 | `search_knowledge` | Durchsucht die Wissensdatenbank |
-| `get_document` | Liest ein Dokument der Wissensdatenbank |
+| `get_document` | Liest ein Dokument der Wissensdatenbank, mit seinen nicht veröffentlichten Änderungen für eine Person, die es bearbeiten darf |
 | `list_help_topics` | Listet die Seiten und Abschnitte des Benutzerhandbuchs auf |
 | `read_help_section` | Liest eine Seite oder einen Abschnitt des Benutzerhandbuchs, mit seinem Link |
 | `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |

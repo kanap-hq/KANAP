@@ -12,9 +12,10 @@ import {
   incidentDaySql,
 } from '../incident-sql';
 import { AuditService } from '../../audit/audit.service';
+import { assertDateOrder, INCIDENT_DATES } from '../../common/date-order';
 import { ItemNumberService } from '../../common/item-number.service';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
-import { escapeLikePattern } from '../../common/ag-grid-filtering';
+import { bindPositional, compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { parsePagination, Sort } from '../../common/pagination';
 import { parseCreateIncident, parseListIncidentsQuery, parseUpdateIncident, UpdateIncidentDto } from '../dto';
 import { IncidentsBaseService, ServiceOpts, incidentRef, userNameSql } from './incidents-base.service';
@@ -488,29 +489,11 @@ export class IncidentsService extends IncidentsBaseService {
         where += this.dateClause(model, incidentDaySql(expression), params);
       } else if (NUMBER_FIELDS.has(field) && (model.filterType === 'number' || model.filterType === 'text')) {
         where += this.numberClause(model, expression, params);
-      } else if (model.filterType === 'text' && model.filter) {
-        const filterText = String(model.filter);
-        const type = model.type || 'contains';
-        // A text search reads the typed value as it is: `\`, `%` and `_` are characters of it.
-        // The exact case compares the value as typed.
-        const literal = escapeLikePattern(filterText);
-        if (type === 'contains') {
-          params.push(`%${literal}%`);
-          where += ` AND ${expression}::text ILIKE $${params.length}`;
-        } else if (type === 'equals') {
-          params.push(filterText);
-          where += ` AND ${expression}::text = $${params.length}`;
-        } else if (type === 'startsWith') {
-          params.push(`${literal}%`);
-          where += ` AND ${expression}::text ILIKE $${params.length}`;
-        } else if (type === 'endsWith') {
-          params.push(`%${literal}`);
-          where += ` AND ${expression}::text ILIKE $${params.length}`;
-        } else if (type === 'blank') {
-          where += ` AND (${expression} IS NULL OR ${expression}::text = '')`;
-        } else if (type === 'notBlank') {
-          where += ` AND ${expression} IS NOT NULL AND ${expression}::text != ''`;
-        }
+      } else if (model.filterType === 'text') {
+        // Every text operator through the shared compiler, blank and notBlank included.
+        const nextParam = createParamNameGenerator('incident_text_');
+        const compiled = compileAgFilterCondition(model, { expression, textExpression: `${expression}::text` }, nextParam);
+        if (compiled) where += ` AND (${bindPositional(compiled, params)})`;
       }
     }
 
@@ -865,6 +848,7 @@ export class IncidentsService extends IncidentsBaseService {
       updated_at: now,
     });
     this.applyStatusTimestamps(incident, now);
+    assertDateOrder(INCIDENT_DATES, incident);
     const saved = await repo.save(incident);
 
     // Same transaction as the insert: the review document exists before anything can
@@ -922,6 +906,7 @@ export class IncidentsService extends IncidentsBaseService {
     const now = new Date();
     incident.updated_by = userId;
     this.applyStatusTimestamps(incident, now);
+    assertDateOrder(INCIDENT_DATES, incident, before);
 
     // The review document is titled `INC-N - <title> - Incident review`: a rename
     // has to follow. Done before the status is persisted, so that closing and

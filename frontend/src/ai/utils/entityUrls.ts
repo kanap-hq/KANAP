@@ -1,3 +1,5 @@
+import { withDefaultTab } from '../../lib/recordTabs';
+
 /**
  * Frontend mirror of backend ENTITY_URL_BUILDERS (ai-chat-orchestrator.service.ts).
  * Shared knowledge of which entity types are clickable to a workspace page.
@@ -36,9 +38,16 @@ const ENTITY_URL_BUILDERS: Record<string, (id: string) => string> = {
   contributors: (id) => `/portfolio/contributors/${id}`,
 };
 
+/** The page of a record, without a tab: it opens on the last tab the person used on that type of record. */
 export function buildEntityUrl(entityType: string, id: string): string | null {
   const builder = ENTITY_URL_BUILDERS[entityType];
   return builder ? builder(id) : null;
+}
+
+/** The page of a record in what the assistant shows: on its default tab, the same for every reader. */
+export function buildAssistantEntityUrl(entityType: string, id: string): string | null {
+  const url = buildEntityUrl(entityType, id);
+  return url && withDefaultTab(url);
 }
 
 export function isLinkableEntityType(entityType: string): boolean {

@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { classificationSqlExpressions } from '../../it-ops-settings/classification-sql';
 import { linkedLineOf, linkedLineOfAnyNature } from '../../spend/budget-nature';
@@ -711,14 +712,17 @@ export class ApplicationsListService extends ApplicationsBaseService {
     return { tenantId, include, needsSupplierJoin, filtersOnVulnerabilities, applyTo };
   }
 
-  async list(query: any, opts?: ServiceOpts) {
-    const mg = this.getManager(opts);
-    const repo = mg.getRepository(Application);
-    const { page, limit, skip, sort } = parsePagination(query, { field: 'created_at', direction: 'DESC' });
-    const { tenantId, include, needsSupplierJoin, filtersOnVulnerabilities, applyTo } = this.buildFilteredScope(query, opts, sort.field);
-    const sortsByVulnerabilities = sort.field === VULNERABILITIES_LIST_FIELD && include.has('vulnerabilities') && vulnerabilityCountsEnabled();
-
-    // Sorting
+  /**
+   * The order of the applications list, shared by `list` and `listIds` so the navigation and the
+   * export follow the grid: the supplier name, the derived user total and the count columns sort
+   * on their values whatever `include` says (their expressions are self-contained).
+   */
+  private async applyApplicationSort(
+    qb: SelectQueryBuilder<Application>,
+    mg: EntityManager,
+    sort: { field: string; direction: string },
+    opts: { sortsByVulnerabilities: boolean; needsSupplierJoin: boolean },
+  ) {
     const appFields = new Set([
       ...Object.keys(classificationTargets),
       'id', 'name', 'supplier_id', 'category', 'editor', 'environment', 'lifecycle', 'criticality',
@@ -729,34 +733,44 @@ export class ApplicationsListService extends ApplicationsBaseService {
     ]);
     const direction: 'ASC' | 'DESC' = (String(sort.direction).toUpperCase() === 'ASC' ? 'ASC' : 'DESC');
     const textSort = APPLICATION_TEXT_SORTS.has(sort.field) || sort.field === 'supplier_name' ? await textSortKey(mg) : null;
-    const applySort = (qb: SelectQueryBuilder<Application>) => {
-      if (classificationSort[sort.field]) {
-        qb.addSelect(classificationSort[sort.field], 'classification_sort_value');
-        qb.orderBy('classification_sort_value', direction, 'NULLS LAST');
-      } else if (sort.field === 'supplier_name' && needsSupplierJoin) {
-        qb.addSelect(textSort!('s.name'), 'text_sort_value');
-        qb.orderBy('text_sort_value', direction, 'NULLS LAST');
-      } else if (sort.field === 'sequential_id') {
-        qb.addSelect(SEQUENTIAL_ID_SORT_SQL, 'reference_sort_value');
-        qb.orderBy('reference_sort_value', direction, 'NULLS LAST');
-      } else if (sortsByVulnerabilities) {
-        qb.addSelect(VULNERABILITY_SORT_SQL, 'vulnerability_sort_value');
-        qb.orderBy('vulnerability_sort_value', direction, 'NULLS LAST');
-      } else if (COUNT_SORT_SQL[sort.field] && include.has(COUNT_SORT_SQL[sort.field].include)) {
-        // Through a selected alias: the paginated query cannot order on a raw subquery.
-        qb.addSelect(COUNT_SORT_SQL[sort.field].sql, 'count_sort_value');
-        qb.orderBy('count_sort_value', direction, direction === 'DESC' ? 'NULLS LAST' : 'NULLS FIRST');
-      } else if (APPLICATION_TEXT_SORTS.has(sort.field)) {
-        // Text alphabetically, case and accents ignored, through a selected alias (paged over joins).
-        qb.addSelect(textSort!(`a.${sort.field}`), 'text_sort_value');
-        qb.orderBy('text_sort_value', direction, 'NULLS LAST');
-      } else if (appFields.has(sort.field)) {
-        qb.orderBy(classificationTargets[sort.field]?.expression ?? `a.${sort.field}`, direction, 'NULLS LAST');
-      } else {
-        qb.orderBy('a.created_at', 'DESC');
-      }
-      qb.addOrderBy('a.id', 'ASC');
-    };
+    if (classificationSort[sort.field]) {
+      qb.addSelect(classificationSort[sort.field], 'classification_sort_value');
+      qb.orderBy('classification_sort_value', direction, 'NULLS LAST');
+    } else if (sort.field === 'supplier_name' && opts.needsSupplierJoin) {
+      qb.addSelect(textSort!('s.name'), 'text_sort_value');
+      qb.orderBy('text_sort_value', direction, 'NULLS LAST');
+    } else if (sort.field === 'sequential_id') {
+      qb.addSelect(SEQUENTIAL_ID_SORT_SQL, 'reference_sort_value');
+      qb.orderBy('reference_sort_value', direction, 'NULLS LAST');
+    } else if (opts.sortsByVulnerabilities) {
+      qb.addSelect(VULNERABILITY_SORT_SQL, 'vulnerability_sort_value');
+      qb.orderBy('vulnerability_sort_value', direction, 'NULLS LAST');
+    } else if (COUNT_SORT_SQL[sort.field]) {
+      // Through a selected alias: the paginated query cannot order on a raw subquery.
+      qb.addSelect(COUNT_SORT_SQL[sort.field].sql, 'count_sort_value');
+      qb.orderBy('count_sort_value', direction, direction === 'DESC' ? 'NULLS LAST' : 'NULLS FIRST');
+    } else if (sort.field === 'derived_total_users') {
+      qb.addSelect(derivedTotalUsersSql('a'), 'derived_sort_value');
+      qb.orderBy('derived_sort_value', direction, 'NULLS LAST');
+    } else if (APPLICATION_TEXT_SORTS.has(sort.field)) {
+      // Text alphabetically, case and accents ignored, through a selected alias (paged over joins).
+      qb.addSelect(textSort!(`a.${sort.field}`), 'text_sort_value');
+      qb.orderBy('text_sort_value', direction, 'NULLS LAST');
+    } else if (appFields.has(sort.field)) {
+      qb.orderBy(classificationTargets[sort.field]?.expression ?? `a.${sort.field}`, direction, 'NULLS LAST');
+    } else {
+      qb.orderBy('a.created_at', 'DESC');
+    }
+    qb.addOrderBy('a.id', 'ASC');
+  }
+
+  async list(query: any, opts?: ServiceOpts) {
+    const mg = this.getManager(opts);
+    const repo = mg.getRepository(Application);
+    const { page, limit, skip, sort } = parsePagination(query, { field: 'created_at', direction: 'DESC' });
+    const { tenantId, include, needsSupplierJoin, filtersOnVulnerabilities, applyTo } = this.buildFilteredScope(query, opts, sort.field);
+    const sortsByVulnerabilities = sort.field === VULNERABILITIES_LIST_FIELD && vulnerabilityCountsEnabled();
+    const applySort = (qb: SelectQueryBuilder<Application>) => this.applyApplicationSort(qb, mg, sort, { sortsByVulnerabilities, needsSupplierJoin });
 
     let total: number;
     let entities: Application[];
@@ -770,7 +784,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       // Every join of `applyTo` names at most one row per application: no DISTINCT is needed.
       const pageQb = repo.createQueryBuilder('a').select('a.id', 'page_id');
       applyTo(pageQb, { sortsByVulnerabilities });
-      applySort(pageQb);
+      await applySort(pageQb);
       pageQb
         .addSelect('vc.open', 'vc_open')
         .addSelect('vc.severe', 'vc_severe')
@@ -811,7 +825,7 @@ export class ApplicationsListService extends ApplicationsBaseService {
       // Page query
       const qb = repo.createQueryBuilder('a');
       applyTo(qb, { selectSupplier: true, sortsByVulnerabilities });
-      applySort(qb);
+      await applySort(qb);
       qb.skip(skip).take(limit);
       const result = await qb.getRawAndEntities();
       entities = result.entities;
@@ -904,44 +918,14 @@ export class ApplicationsListService extends ApplicationsBaseService {
     const mg = this.getManager(opts);
     const repo = mg.getRepository(Application);
     const { sort } = parsePagination(query, { field: 'created_at', direction: 'DESC' });
-    const { applyTo } = this.buildFilteredScope(query, opts, sort.field);
+    const { applyTo, needsSupplierJoin } = this.buildFilteredScope(query, opts, sort.field);
 
     // Same filters and scope as the grid, ids only. The record navigation and the export follow the
     // grid's order on the Vulnerabilities column, whatever `include` says.
     const sortsByVulnerabilities = sort.field === VULNERABILITIES_LIST_FIELD && vulnerabilityCountsEnabled();
     const qb = repo.createQueryBuilder('a').select('a.id').addSelect('a.sequential_id', 'ref');
     applyTo(qb, { sortsByVulnerabilities });
-
-    // Sorting
-    const appFields = new Set([
-      ...Object.keys(classificationTargets),
-      'id', 'name', 'supplier_id', 'category', 'editor', 'environment', 'lifecycle', 'criticality',
-      'data_class', 'hosting_model', 'external_facing', 'is_suite', 'sso_enabled', 'mfa_supported',
-      'etl_enabled', 'contains_pii', 'users_mode', 'users_year', 'users_override',
-      'version', 'go_live_date', 'end_of_support_date', 'retired_date', 'status',
-      'created_at', 'updated_at',
-    ]);
-    const direction: 'ASC' | 'DESC' = (String(sort.direction).toUpperCase() === 'ASC' ? 'ASC' : 'DESC');
-    if (classificationSort[sort.field]) {
-      qb.addSelect(classificationSort[sort.field], 'classification_sort_value');
-      qb.orderBy('classification_sort_value', direction, 'NULLS LAST');
-    } else if (sort.field === 'sequential_id') {
-      qb.addSelect(SEQUENTIAL_ID_SORT_SQL, 'reference_sort_value');
-      qb.orderBy('reference_sort_value', direction, 'NULLS LAST');
-    } else if (sortsByVulnerabilities) {
-      qb.addSelect(VULNERABILITY_SORT_SQL, 'vulnerability_sort_value');
-      qb.orderBy('vulnerability_sort_value', direction, 'NULLS LAST');
-    } else if (APPLICATION_TEXT_SORTS.has(sort.field)) {
-      // Text alphabetically, case and accents ignored, through a selected alias (paged over joins).
-      qb.addSelect((await textSortKey(mg))(`a.${sort.field}`), 'text_sort_value');
-      qb.orderBy('text_sort_value', direction, 'NULLS LAST');
-    } else if (appFields.has(sort.field)) {
-      qb.orderBy(classificationTargets[sort.field]?.expression ?? `a.${sort.field}`, direction, 'NULLS LAST');
-    } else {
-      qb.orderBy('a.created_at', 'DESC');
-    }
-
-    qb.addOrderBy('a.id', 'ASC');
+    await this.applyApplicationSort(qb, mg, sort, { sortsByVulnerabilities, needsSupplierJoin });
     // The total in the same statement: the counts (`vc`), when joined, are computed once. Every join
     // of `applyTo` names at most one row per application, so the rows are the distinct ids.
     qb.addSelect('count(*) OVER ()', 'ids_total');

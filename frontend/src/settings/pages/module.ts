@@ -436,7 +436,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     settingKeys: [
       'knowledge:dialogs.editLibrary.fields.libraryName',
       'knowledge:dialogs.editLibrary.fields.owner',
-      'knowledge:libraries.restrictedAccess',
+      'knowledge:dialogs.editLibrary.fields.accessMode',
     ],
     open: level('knowledge', 'reader'),
     change: allOf(level('knowledge', 'reader'), custom('libraryManage')),

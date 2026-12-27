@@ -122,7 +122,7 @@ Der Bereich bleibt in jedem Reiter sichtbar und speichert während der Bearbeitu
 
 - **Begonnen**: wann der Vorfall tatsächlich begann
 - **Erkannt**: wann er bemerkt wurde (Pflichtfeld)
-- **Behoben**: wird automatisch gesetzt, wenn Sie den Status auf Behoben ändern, und bleibt bearbeitbar, solange der Vorfall offen ist, damit Sie den tatsächlichen Zeitpunkt der Wiederherstellung eintragen können
+- **Behoben**: wird automatisch gesetzt, wenn Sie den Status auf Behoben ändern, und bleibt bearbeitbar, solange der Vorfall offen ist, damit Sie den tatsächlichen Zeitpunkt der Wiederherstellung eintragen können. Er darf nicht vor der Erkennung liegen
 - **Geschlossen**: schreibgeschützt, wird beim Schließen des Vorfalls gesetzt
 
 **Personen**: **Melder** (wer ihn erfasst hat) und **Verantwortlicher** (wer ihn bearbeitet).
@@ -155,7 +155,7 @@ Schreiben Sie sie um, entfernen Sie, was Sie nicht brauchen, ergänzen Sie Eigen
 
 Die Überschriften erscheinen in der Sprache der Person, die den Vorfall erfasst (Englisch, Französisch, Deutsch oder Spanisch). Eine von Ihren Administratoren umgeschriebene Vorlage behält ihren eigenen Wortlaut.
 
-Die Vorlage ist ein gewöhnliches Dokument der Wissensdatenbank, gespeichert in der Bibliothek **Vorlagen** unter dem Dokumenttyp **Vorfallanalyse**. Wer `knowledge:admin` hat, bearbeitet sie wie jedes andere Dokument dieser Bibliothek und passt sie so an Ihr eigenes Post-Mortem-Format an. Eine neue Vorlage gilt für die danach erfassten Vorfälle und schreibt eine bereits vorhandene Analyse nie um.
+Die Vorlage ist ein gewöhnliches Dokument der Wissensdatenbank, gespeichert in der Bibliothek **Vorlagen** unter dem Dokumenttyp **Vorfallanalyse**. Wer `knowledge:admin` hat, bearbeitet sie wie jedes andere Dokument dieser Bibliothek und passt sie so an Ihr eigenes Post-Mortem-Format an. Klicken Sie auf **Veröffentlichen**, wenn der neue Text fertig ist: Er gilt für die danach erfassten Vorfälle. Bereits vorhandene Analysen behalten ihren Text.
 
 Jedes Speichern, das die Analyse verändert, hält eine Version fest. Der Text lässt sich damit so nachlesen, wie er zu jedem Zeitpunkt stand, auch beim Schließen des Vorfalls. Siehe [Journal](#journal).
 

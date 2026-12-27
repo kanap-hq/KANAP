@@ -6,6 +6,7 @@ import {
   mapNetboxObject,
   normalizeNetboxDevice,
   normalizeNetboxVirtualMachine,
+  replacePrimaryIpAddress,
   rootNetboxLocation,
 } from '../netbox-mapper';
 import { ExistingAsset, buildMatcherIndex, matchNetboxObject } from '../netbox-matcher';
@@ -16,6 +17,7 @@ import {
   NetboxDecision,
   NetboxPlanRow,
   buildReviewBatch,
+  diffNetboxMapping,
   isWriteDeferred,
   planNetboxSync,
   subLocationUpkeepNotices,
@@ -1523,6 +1525,68 @@ function batchRow(id: number, overrides: Partial<NetboxPlanRow> = {}): NetboxPla
   assert.equal(isWriteDeferred(batchRow(2, { action: 'create' }), null), false);
   // Nothing reviewed at all (an older page, a direct API call): nothing written.
   assert.equal(isWriteDeferred(batchRow(1, { action: 'create' }), new Set()), true);
+}
+
+// --- the primary address replaces only its own type -----------------------
+
+{
+  const incoming = { type: 'host', ip: '10.10.1.99', subnet_cidr: '10.10.0.0/16' };
+  const management = { type: 'management', ip: '10.10.9.5', subnet_cidr: '10.10.0.0/16' };
+  const oldHost = { type: 'host', ip: '10.10.1.5', subnet_cidr: '10.10.0.0/16' };
+
+  // The host address is replaced in place; the management address typed by
+  // hand stays, in its place.
+  assert.deepEqual(
+    replacePrimaryIpAddress([management, oldHost], incoming),
+    { addresses: [management, incoming], replaced: oldHost },
+  );
+
+  // No address of that type yet: the new one goes first, nothing is removed.
+  assert.deepEqual(
+    replacePrimaryIpAddress([management], incoming),
+    { addresses: [incoming, management], replaced: null },
+  );
+
+  // The address is already on the asset: nothing changes.
+  assert.deepEqual(
+    replacePrimaryIpAddress([management, incoming], incoming),
+    { addresses: [management, incoming], replaced: null },
+  );
+
+  assert.deepEqual(
+    replacePrimaryIpAddress(null, incoming),
+    { addresses: [incoming], replaced: null },
+  );
+}
+
+{
+  // The preview names the address actually replaced, not the first one.
+  const mapping = mapNetboxObject(device({ primary_ip4: { address: '10.10.1.99/24' } }), MAP_OPTIONS);
+  const diffs = diffNetboxMapping(
+    mapping,
+    asset({
+      ip_addresses: [
+        { type: 'management', ip: '10.10.9.5', subnet_cidr: '10.10.0.0/16' },
+        { type: 'host', ip: '10.10.1.5', subnet_cidr: '10.10.0.0/16' },
+      ],
+    }),
+    CATALOGS,
+  );
+  assert.deepEqual(
+    diffs.find((diff) => diff.field === 'primary_ip'),
+    { field: 'primary_ip', before: '10.10.1.5', after: '10.10.1.99' },
+  );
+
+  // Nothing of that type: the before value is empty, nothing is said to go.
+  const noHost = diffNetboxMapping(
+    mapping,
+    asset({ ip_addresses: [{ type: 'management', ip: '10.10.9.5', subnet_cidr: '10.10.0.0/16' }] }),
+    CATALOGS,
+  );
+  assert.deepEqual(
+    noHost.find((diff) => diff.field === 'primary_ip'),
+    { field: 'primary_ip', before: null, after: '10.10.1.99' },
+  );
 }
 
 console.log('netbox-planner.spec.ts OK');

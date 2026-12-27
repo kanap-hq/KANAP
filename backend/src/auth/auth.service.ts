@@ -434,6 +434,11 @@ export class AuthService {
     if (!user) {
       throw new BadRequestException('user cannot reset password');
     }
+    // A link opens the account of the address it was sent to: once the account has another address,
+    // the link is refused like an expired one. The case of the address does not count.
+    if (typeof payload.email !== 'string' || payload.email.toLowerCase() !== (user.email ?? '').toLowerCase()) {
+      throw new BadRequestException('invalid or expired token');
+    }
     const roleName = (user.role?.role_name ?? '').toLowerCase();
     const isContactRole = roleName === 'contact' && !(await this.holdsAnotherRole(user, opts?.manager));
     // Accounts managed by an external identity provider (Entra) never hold a local

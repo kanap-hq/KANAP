@@ -23,6 +23,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigateMock,
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.canAdmin : auth.canEdit),
@@ -393,7 +394,7 @@ describe('SupplierWorkspacePage', () => {
   it('opens from the addresses other pages link to', async () => {
     renderAt('/master-data/suppliers/s-1?sort=name%3AASC');
     expect(await screen.findByText('Acme Software')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/master-data/suppliers/s-1/overview?sort=name%3AASC');
+    expect(navigateMock).toHaveBeenCalledWith('/master-data/suppliers/s-1/overview?sort=name%3AASC', expect.objectContaining({ replace: true }));
   });
 
   it('sends an unknown tab to the overview', async () => {

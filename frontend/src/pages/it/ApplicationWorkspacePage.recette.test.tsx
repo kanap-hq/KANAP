@@ -33,6 +33,7 @@ vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({
   ),
 }));
 vi.mock('../ForbiddenPage', () => ({ default: () => <div data-testid="forbidden" /> }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_resource: string, level: string) => auth.rank >= RANKS[level] }) }));
 vi.mock('../../components/IntegratedDocumentEditor', () => ({ default: () => <div data-testid="description-editor" /> }));
 vi.mock('../../components/EntityKnowledgePanel', () => ({ default: () => <div data-testid="knowledge-panel" /> }));
@@ -122,8 +123,8 @@ describe('Application workspace, recette C1a', () => {
     renderPage();
     const previous = await screen.findByRole('link', { name: 'APP-3 Atlas 1' });
     // The versions open by their reference.
-    expect(previous.getAttribute('href')).toBe('/it/applications/APP-3/overview');
-    expect(screen.getByRole('link', { name: 'APP-9 Atlas 3' }).getAttribute('href')).toBe('/it/applications/APP-9/overview');
+    expect(previous.getAttribute('href')).toBe('/it/applications/APP-3');
+    expect(screen.getByRole('link', { name: 'APP-9 Atlas 3' }).getAttribute('href')).toBe('/it/applications/APP-9');
     expect(await screen.findByRole('link', { name: 'Office suite' })).toBeTruthy();
     expect(screen.getByLabelText('workspace.application.overview.includedIn')).toBeTruthy();
   });
@@ -201,7 +202,7 @@ describe('Application workspace, recette C1a', () => {
     expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/companies-and-departments', { all_companies: false, company_ids: ['co-2'], department_ids: [] });
     // The refusal is not shown as an error: the window says what the removal takes along.
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('link', { name: 'Armor feed' })).toHaveAttribute('href', '/it/interfaces/INT-1/overview');
+    expect(within(dialog).getByRole('link', { name: 'Armor feed' })).toHaveAttribute('href', '/it/interfaces/INT-1');
     expect(screen.queryByText(/errors:APPLICATION_COMPANY_REMOVAL_HAS_EFFECTS/)).toBeNull();
     const interfaceReads = () => mocked.get.mock.calls.filter(([url]) => url === '/interfaces/by-application/app-1').length;
     const readsBefore = interfaceReads();

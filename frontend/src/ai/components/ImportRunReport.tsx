@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import ImportMatchesView from '../../components/csv/ImportMatchesView';
 import ImportLookalikesView, { applicationLookalikeReason, applicationUpdateChoice } from '../../components/csv/ImportLookalikesView';
 import type { CsvImportUpdate, ImportLookalike } from '../../components/csv/csv.types';
-import { buildEntityUrl } from '../utils/entityUrls';
+import { buildAssistantEntityUrl } from '../utils/entityUrls';
 
 /** The messages shown of each kind, as the import dialog shows them. */
 const SHOWN_ERRORS = 10;
@@ -279,7 +279,7 @@ function ImportRunReport({ run, titles, onChoices, choicesDisabled }: ImportRunR
               onChoices={choose}
               choicesDisabled={choicesDisabled}
               reasonText={(look) => applicationLookalikeReason(look, t)}
-              targetUrl={(look) => buildEntityUrl('applications', look.target.ref)}
+              targetUrl={(look) => buildAssistantEntityUrl('applications', look.target.ref)}
               fieldName={(field) => titles.get(field) ?? field}
               changedLines={new Set(run.report.errors.filter((error) => error.code === 'CSV_LOOKALIKE_CHANGED').map((error) => error.row))}
               refusedLines={new Set(run.report.errors.map((error) => error.row))}
