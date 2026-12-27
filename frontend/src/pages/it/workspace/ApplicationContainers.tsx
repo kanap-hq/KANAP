@@ -15,8 +15,8 @@ import { containerName, type ApplicationContainer } from '../vulnerabilities/lin
 
 const K = 'pages.vulnerabilities.packages.container';
 
-/** The container a file would replace, as the API names it before it saves anything. */
-type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean };
+/** The container a file would replace, as the API names it before it saves anything. `other_tag`: their tags have nothing in common. */
+type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean; other_tag?: boolean };
 const sameImageOf = (error: unknown): SameImage | null => {
   const data = (error as { response?: { data?: { code?: unknown; params?: SameImage } } } | null)?.response?.data;
   return data?.code === 'CONTAINER_LIST_SAME_IMAGE' && data.params ? data.params : null;
@@ -38,14 +38,18 @@ export default function ApplicationContainers({ applicationId, containers, canEd
   /** Closing the dialog leaves this file out. */
   const choose = async (same: SameImage): Promise<Record<string, string> | null> => {
     const date = formatShortDate(same.date, locale);
+    const [replace, keep] = [{ same_image: 'replace', replaces: same.id }, { same_image: 'keep' }];
+    // With another tag nothing says that one takes the place of the other: both stay, unless the person says so.
+    const other = !!same.other_tag;
     const outcome = await dialogs.confirmOutcome({
       title: t(`${K}.same.title`),
-      message: t(`${K}.same.${same.older ? 'older' : 'replaces'}`, { file: same.file_name, name: same.name, date, fileDate: same.file_date ? formatShortDate(same.file_date, locale) : '' }),
-      confirmLabel: t(`${K}.same.replace`),
-      cancelLabel: t(`${K}.same.keep`),
+      message: t(`${K}.same.${other ? 'otherTag' : same.older ? 'older' : 'replaces'}`, { file: same.file_name, name: same.name, date, fileDate: same.file_date ? formatShortDate(same.file_date, locale) : '' }),
+      confirmLabel: t(`${K}.same.${other ? 'keep' : 'replace'}`),
+      cancelLabel: t(`${K}.same.${other ? 'replace' : 'keep'}`),
       stayLabel: t('common:buttons.cancel'),
     });
-    return outcome === 'confirm' ? { same_image: 'replace', replaces: same.id } : outcome === 'cancel' ? { same_image: 'keep' } : null;
+    if (outcome === 'confirm') return other ? keep : replace;
+    return outcome === 'cancel' ? (other ? replace : keep) : null;
   };
   const upload = useMutation({
     mutationFn: async (files: File[]) => {

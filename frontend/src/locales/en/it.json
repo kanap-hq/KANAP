@@ -913,7 +913,8 @@
           "no_fix": "No fix named",
           "version_unknown": "Version not recorded",
           "reserved": "Fixed by Ubuntu Pro only",
-          "reservedLtss": "Fixed by SUSE LTSS only"
+          "reservedLtss": "Fixed by SUSE LTSS only",
+          "to_confirm": "To confirm"
         },
         "otherVersion": "Another version: the sources name no fix in {{version}}",
         "targetHint": "Vulnerabilities known only in the new version are not counted.",
@@ -969,6 +970,7 @@
           "closed": "update to {{version}}",
           "restart": "restart, {{version}} or a later one is installed",
           "to_confirm": "to confirm, update to {{version}}",
+          "toConfirmOnly": "to confirm",
           "reserved": "fixed by Ubuntu Pro only, in {{version}}",
           "reservedLtss": "fixed by SUSE LTSS only, in {{version}}"
         },
@@ -1007,6 +1009,7 @@
             "title": "Same image",
             "replaces": "{{file}} replaces {{name}}, of {{date}}. You can also keep both.",
             "older": "{{file}}, of {{fileDate}}, is older than {{name}}, of {{date}}, that it replaces. You can also keep both.",
+            "otherTag": "{{file}} has another tag than {{name}}, of {{date}}. Keep both if both are in use, or replace {{name}}.",
             "replace": "Replace",
             "keep": "Keep both"
           },
@@ -1054,9 +1057,9 @@
           "partial_container": "Packages not examined: the file lists only part of the packages of this image.",
           "failed": "Packages not examined: the examination of this container failed. Add a new file of its image.",
           "no_system": "Packages not examined: the file does not name a Linux distribution.",
-          "not_examined": "Packages not examined: the advisories of {{release}} are not read in this version.",
+          "not_examined": "Packages not examined: this version of Kadratis does not cover {{release}}.",
           "incomplete_advisories": "Packages not examined: the public advisories Kadratis reads (OSV) do not have every update published for {{release}}.",
-          "not_read": "Packages not examined yet: the advisories of {{release}} are to be read.",
+          "not_read": "Packages not examined yet: advisories still to be read ({{release}}).",
           "kernelMissing": {
             "foreign": "Kernel not examined: it is not one of the distribution's.",
             "not_listed": "Kernel {{name}} not examined: the inventory does not list its package.",

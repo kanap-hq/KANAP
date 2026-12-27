@@ -47,8 +47,18 @@ const MESSAGES: Record<ContainerListRefusal, string> = {
  * (`SameImage`). `replaces`: its id, so that no other goes if the application changed since.
  */
 export type SameImageChoice = { same_image?: unknown; replaces?: unknown };
-/** The container a file would replace, and whether that file is older. Its date is that of its list, else the day it was put there. */
-export type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean };
+/**
+ * The container a file would replace, and whether that file is older. Its date is that of its list, else the day it was
+ * put there. `other_tag`: their tags have nothing in common (15 and 16), so the two may well run side by side.
+ */
+export type SameImage = { id: string; name: string; date: string; file_name: string; file_date: string | null; older: boolean; other_tag: boolean };
+
+/** How much two tags begin the same: 15 and 15.10 or 15.9 and 15.10 by one word, 1.27-alpine and 1.27-bookworm by two, 15 and 16 by none. */
+const sameStart = (left: string | null, right: string | null): number => {
+  const [a, b] = [left, right].map((tag) => (tag ?? '').toLowerCase().replace(/^v(?=\d)/, '').split(/[.\-_+]/).filter(Boolean));
+  const differs = a.findIndex((word, at) => word !== b[at]);
+  return differs < 0 ? a.length : differs;
+};
 
 const imageName = (name: string, version: string | null) => (version ? `${name}:${version}` : name);
 
@@ -95,12 +105,17 @@ export class ApplicationContainersService {
         ORDER BY (version IS NOT DISTINCT FROM $4) DESC, COALESCE(generated_at, imported_at) DESC, id`,
       [tenantId, applicationId, name, list.version],
     );
-    // The same tag before another, then the latest list.
-    const same = held.find((row) => row.same);
-    if (same && (!choice.same_image || (choice.same_image === 'replace' && choice.replaces && choice.replaces !== same.id))) {
+    // The same tag, else the one whose tag begins the most like it, else the latest list.
+    const image = held.filter((row) => row.same);
+    const alike = Math.max(0, ...image.map((row) => sameStart(row.version, list.version)));
+    const same = image.find((row) => row.version === list.version) ?? image.find((row) => sameStart(row.version, list.version) === alike);
+    const otherTag = !!same && same.version !== list.version && alike === 0;
+    // The one that goes is the one the person was shown; with another tag, it has to be named.
+    if (same && (!choice.same_image || (choice.same_image === 'replace' && (choice.replaces || otherTag) && choice.replaces !== same.id))) {
       const params: SameImage = {
         id: same.id, name: imageName(name, same.version), date: (same.generated_at ?? same.imported_at).toISOString(), file_name: imageName(name, list.version), file_date: list.generated_at,
         older: !!list.generated_at && !!same.generated_at && Date.parse(list.generated_at) < same.generated_at.getTime(),
+        other_tag: otherTag,
       };
       throw new ConflictException({ message: `This application already holds ${params.name}: send \`same_image\` with "replace" or "keep".`, code: 'CONTAINER_LIST_SAME_IMAGE', params });
     }

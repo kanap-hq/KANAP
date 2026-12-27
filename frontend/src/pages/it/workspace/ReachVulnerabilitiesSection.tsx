@@ -1,10 +1,11 @@
+import React from 'react';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { Box, Link, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
-import { containerName, doubtTexts, needsRestart, reservedText, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
+import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
@@ -41,8 +42,9 @@ export type ReachPackageRow = {
   id: string;
   package: LinuxPackage;
   installed_version: string;
-  /** Null: Ubuntu Pro alone fixes it. */
+  /** Null: `reason` says why. */
   target_version: string | null;
+  reason?: 'reserved' | 'to_confirm' | null;
   open: { total: number; exploited: number; severe: number };
   closed: { total: number; exploited: number; severe: number };
   to_confirm: number;
@@ -132,6 +134,9 @@ const viaOf = (row: ReachVulnerabilityRow) => (row.via_assets && row.via_assets.
 
 const rowKey = (row: ReachVulnerabilityRow) => `${row.technology.id}:${row.version_id ?? 'none'}:${viaOf(row).map((asset) => asset.id).join('+')}`;
 
+/** "postgres:15", which goes to a second line before its tag. */
+const brokenAtTag = (name: string) => { const tag = name.lastIndexOf(':') + 1; return tag > 0 ? <>{name.slice(0, tag)}<wbr />{name.slice(tag)}</> : name; };
+
 /** The packages shown before the others fold under one line. */
 const PACKAGES_SHOWN = 15;
 
@@ -143,11 +148,13 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
   const { t, i18n } = useTranslation('it');
   const K = 'pages.vulnerabilities.packages';
   const number = (value: number) => value.toLocaleString(i18n.language);
+  // Two lines rather than a cut one: the longest word of the four languages takes 66 pixels ("Ausgenutzt"), and the cell 8 more.
+  const wrapped = (header: string) => <Box component="span" sx={{ ...wordWrapSx, display: 'block', whiteSpace: 'normal', lineHeight: 1.2 }}>{header}</Box>;
   const count = (key: string, header: string, value: (row: ReachPackageRow) => number, hint?: (row: ReachPackageRow) => string[]): RelationsColumn<ReachPackageRow> => ({
     key,
-    header,
-    width: 66,
-    minWidth: 58,
+    header: wrapped(header),
+    width: 78,
+    minWidth: key === 'closed' ? 56 : 76,
     align: 'right',
     render: (row) => {
       const hints = value(row) > 0 ? hint?.(row) ?? [] : [];
@@ -155,6 +162,8 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
       return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
     },
   });
+  const onServers = rows.some((row) => row.servers?.length);
+  const inContainers = rows.some((row) => row.containers?.length);
   const columns: Array<RelationsColumn<ReachPackageRow>> = [
     {
       key: 'package',
@@ -174,20 +183,29 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
       wrap: true,
       render: (row) => {
         const restart = needsRestart(row.package);
-        const hints = [restart && t(`${K}.restartHint`, { version: row.target_version }), reservedText(row.package, t)].filter(Boolean);
-        const text = restart ? t(`${K}.restart`) : row.target_version ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.updates.reasons.reserved')}</Box>;
+        const hints = [
+          restart && t(`${K}.restartHint`, { version: row.target_version }),
+          ...(row.reason === 'to_confirm' ? doubtTexts(row.package.reasons, t) : []),
+          reservedText(row.package, t),
+        ].filter(Boolean);
+        const text = restart ? t(`${K}.restart`) : row.target_version ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(`pages.vulnerabilities.updates.reasons.${reasonKey(row.reason, row.package)}`)}</Box>;
         return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
       },
     },
-    ...(rows.some((row) => row.servers) ? [{
+    ...(onServers || inContainers ? [{
       key: 'servers',
-      header: t(rows.some((row) => row.containers?.length) ? `${K}.columns.carriers` : 'pages.vulnerabilities.columns.servers'),
+      header: wrapped(t(!inContainers ? 'pages.vulnerabilities.columns.servers' : onServers ? `${K}.columns.carriers` : `${K}.container.title`)),
       width: 110,
-      minWidth: 72,
+      // Holds "Contenedores", 81 pixels.
+      minWidth: inContainers ? 90 : 72,
       wrap: true,
       render: ({ servers = [], containers = [] }: ReachPackageRow) => {
         const names = [...servers.map((server) => server.name), ...containers.map(containerName)];
-        if (names.length <= 2) return names.join(', ');
+        const shown = [...servers.map((server) => server.name), ...containers.map(shortContainerName)];
+        if (names.length <= 2) {
+          const text = shown.map((name, at) => <React.Fragment key={at}>{at > 0 && ', '}{brokenAtTag(name)}</React.Fragment>);
+          return names.every((name, at) => name === shown[at]) ? <>{text}</> : <TextTooltip title={names.join('\n')}><span>{text}</span></TextTooltip>;
+        }
         const counts = [servers.length > 0 && t(`${K}.servers`, { count: servers.length }), containers.length > 0 && t(`${K}.containers`, { count: containers.length })];
         return <TextTooltip title={names.join('\n')}>{counts.filter(Boolean).join(', ')}</TextTooltip>;
       },

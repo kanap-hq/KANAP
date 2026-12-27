@@ -23,8 +23,8 @@ import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
-import { readContainers, type ContainerOf } from './linux-packages/package-counts';
-import { packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
+import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
+import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
 import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
@@ -899,9 +899,13 @@ export class VulnerabilitiesService {
     const { manager: mg, tenantId } = opts;
     const grid = gridModelOf(filters.filters);
     const flaws = ['severity', 'cve_id', 'summary', 'cvss_score', 'epss', 'exploited', 'published_at'];
-    const read = [...flaws, 'asset', 'application', 'state'];
+    const read = [...flaws, 'asset', 'application', 'state', 'technology'];
     if ([filters.technology, filters.editor, filters.source].some((value) => commaList(value).length > 0)) return null;
     if (Object.keys(grid).some((key) => grid[key] != null && !read.includes(key))) return null;
+    // The column holds the technologies and the packages ticked: without a package, no line of theirs.
+    const ticked = grid.technology && (Array.isArray(grid.technology.values) ? grid.technology.values.map((value: unknown) => String(value).trim()) : []);
+    const named: string[] | null = ticked ? ticked.filter((value: string) => value && !UUID_RE.test(value) && !/^TEC-\d+$/i.test(value)) : null;
+    if (named?.length === 0) return null;
     const params: unknown[] = [tenantId];
     const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
     const where = this.cveClauses(filters, push);
@@ -910,13 +914,13 @@ export class VulnerabilitiesService {
     const on: PackageCarriers[] = [];
     for (const kind of ['asset', 'application'] as const) {
       const asked = commaList(filters[kind]);
-      const ticked = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? [grid[kind].values.map(String)] : [];
-      for (const refs of [...(asked.length > 0 ? [asked] : []), ...ticked]) {
+      const chosen = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? [grid[kind].values.map(String)] : [];
+      for (const refs of [...(asked.length > 0 ? [asked] : []), ...chosen]) {
         const { ids } = await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications);
         on.push(await carriersOfSubjects(mg, tenantId, kind, ids));
       }
     }
-    return { where, params, text: String(filters.q ?? '').trim() || null, on };
+    return { where, params, text: String(filters.q ?? '').trim() || null, packages: named, on };
   }
 
   /** Whether the grid's `match` filter ticks the rows that no longer match. */
@@ -932,7 +936,7 @@ export class VulnerabilitiesService {
 
   /**
    * The list grid's filter model (lots T6b, T6c), on rows: set filters on `severity`, `state`,
-   * `editor` (without case), `technology` (id or `TEC-n`; an unknown one matches nothing) and
+   * `editor` (without case), `technology` (id or `TEC-n`; another one, such as a package, matches no row) and
    * `version` (labels, `null` for the rows without version), text filters on `cve_id` and
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
@@ -1383,6 +1387,7 @@ export class VulnerabilitiesService {
   /**
    * The values of the page's filters (`fields`, comma separated). `version`: the labels of the
    * versions the other filters reach, newest number first, `null` last when a row has no version.
+   * `package`: the packages to update, `openssl (Ubuntu 24.04)`, which the technology filter takes beside the technologies.
    * `asset` and `application`: the assets and applications with at least one vulnerability that
    * counts (`vulnerability-reach-counts.ts`: to review, in the alerts, direct links, in service),
    * whatever the other filters, by name (`subjectOptions`).
@@ -1398,6 +1403,12 @@ export class VulnerabilitiesService {
     const fields = commaList(query.fields);
     for (const kind of ['asset', 'application'] as const) {
       if (fields.includes(kind)) out[kind] = await this.subjectOptions(mg, tenantId, kind, applications);
+    }
+    if (fields.includes('package')) {
+      const packages: Array<{ value: string }> = await mg.query(
+        `SELECT DISTINCT ${packageLabelSql('p')} AS value FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))`, [tenantId],
+      );
+      out.package = packages.map(({ value }) => value).sort();
     }
     if (!fields.includes('version')) return out;
     // The column's own filter does not narrow its values.

@@ -57,7 +57,7 @@ A distribution fixes its packages without changing the publisher's number: `open
 - **What SUSE leaves out**: a few fixes come in updates that OSV.dev does not have. A package that lacks only one of them, most often a package left from an older service pack, shows no line. Run `zypper patch-check` on the server to be sure that nothing is missing.
 - **No published fix, or not assessed yet**: the known vulnerabilities for which the distribution has published no fix are a number on the record of the server. It includes those the distribution has not assessed yet. There is nothing to install for them. Red Hat, AlmaLinux, SUSE, Alpine and Debian 11 publish only the vulnerabilities they fixed, so this number is not known there. On AlmaLinux, the number under **Closed** can be a little low, as its advisories name fewer vulnerabilities than Red Hat's. The versions to move to are right. On Alpine, the advisories Kadratis reads lack 0.2% to 0.6% of the fixes the distribution lists itself.
 - **Not recognised**: a package from another repository, such as SUSE Package Hub, or built on site, is not examined. The record of the server gives the number and the names.
-- **To confirm**: Kadratis does not decide when the inventory leaves a doubt, for example when Red Hat publishes the software in several modules, or fixed it for its extended support only. Hover over the number to read the reason.
+- **To confirm**: Kadratis does not decide when the inventory leaves a doubt, for example when Red Hat publishes the software in several modules, or fixed it for its extended support only. Hover over the number to read the reason. When no version to move to is known either, the line says **To confirm** in place of the version.
 
 ### Containers { #containers }
 
@@ -69,7 +69,7 @@ trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
 ```
 
 - **What is examined**: the packages of the Linux distribution of the image. The other components (npm, PyPI, Maven and so on) are not: their number shows on the line of the container. An image without the base library of its distribution, such as one that holds a single program, is not examined, and its line says so. The development branch of Alpine (`edge`) is not examined either.
-- **Two files of one image**: when the application already has a container of the same image, whatever its tag, Kadratis names the one the file would replace, with its date. You choose **Replace** or **Keep both**. Vulnerabilities that the new image fixed leave the application as soon as it is examined.
+- **Two files of one image**: when the application already has a container of the same image, whatever its tag, Kadratis names the one the file would replace, with its date. It is the one with the same tag, or the one whose tag begins the same, such as `15` for `15.10`. You choose **Replace** or **Keep both**. When the tags have nothing in common, such as `15` and `16`, **Keep both** is the proposed answer. Vulnerabilities that the new image fixed leave the application as soon as it is examined.
 - **Every day**: Kadratis keeps the list of packages and compares it with the new advisories, without another file. The file itself is not kept.
 - **Where they count**: on the application, once, even when one of its servers has the same vulnerability. In **To update**, a package names the applications whose containers have it.
 - **Limits**: 20 MB and 50,000 components per file, 200 containers per application. SPDX files and the XML format are refused.
@@ -191,7 +191,7 @@ There is one line per technology, version and exact number installed. Two server
 
 | Column | What it shows |
 |---|---|
-| **Technology** | The technology to update |
+| **Technology or package** | The technology or the [package](#packages-of-linux-servers) to update. The filter of the column lists both |
 | **Installed** | The version in place, with its [exact number](#exact-version) when it is recorded, for example `13.2.1` or `10.0.20348.2000 (2022)`. **Not recorded** when no version is named |
 | **Update to** | The version to move to. `13.2.9` alone stays in the version installed. `8.2 (8.2.37)` names another version, then its number |
 | **Closed** | How many vulnerabilities the update closes |
@@ -234,7 +234,7 @@ Click a line to open its side panel. It lists the servers, the applications, the
 
 The filters follow you from one view to the other, with the search box, **Published** and **Exploited only**. For example, filter **Servers** on one server to see the updates it needs, or **Severity** on **Critical** to count only what closes critical vulnerabilities. A line above the grid, **Also filtered by**, names the filters that have no column in this view, and **remove** clears them. The **State** and **Alerts** filters do not apply here. You change a state in the list or in the panel of a CVE.
 
-**Export** downloads the lines under the filters as a CSV or Excel file, in the same order. The file adds the open vulnerabilities of each line and the later version that would close more. `?view=updates` in the address opens the page on this view.
+**Export** downloads the lines under the filters as a CSV or Excel file, in the same order. The file adds the open vulnerabilities of each line, the later version that would close more and, for a package, why some of them are to confirm. `?view=updates` in the address opens the page on this view.
 
 Once a server is updated, record its new exact version. The vulnerabilities it closed no longer count for this server.
 

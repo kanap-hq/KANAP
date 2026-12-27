@@ -190,6 +190,33 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.getByText('Fixed by Ubuntu Pro only (2)')).toBeInTheDocument();
   });
 
+  it('says that a package is to confirm, and what is missing, when no fix is reserved', async () => {
+    renderPage();
+    const doubt = { ...PACKAGE, target: null, reason: 'to_confirm', closed: { total: 0, exploited: 0, severe: 0 }, to_confirm: 8, left: 0, package: { ...PACKAGE.package, release: 'Debian 12', name: 'bsdutils', reasons: ['source_version'], reserved: null } };
+    expect(cell('target', doubt)).toBe('To confirm');
+    getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/updates/detail'
+      ? { data: { ...doubt, servers_list: [], applications_list: [], cves: { closed: [], to_confirm: [cve(1004)], left: [] } } } : { data: { items: [] } }) as any);
+    act(() => grid.props!.onCellClicked({ data: doubt }));
+    expect(await screen.findByText('The installed version does not say which source version it was built from.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'bsdutils 3.0.13-0ubuntu3.4' }).parentElement).toHaveTextContent('To confirm');
+    expect(screen.queryByText(/Ubuntu Pro/)).toBeNull();
+  });
+
+  it('filters its first column by the technologies and by the packages, as its cells name them', async () => {
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/technologies') return { data: { items: [{ reference: 'TEC-1', name: 'Tomcat' }] } } as any;
+      if (url === '/vulnerabilities/filter-values') return { data: { package: ['openssl (Ubuntu 24.04)'] } } as any;
+      return { data: { items: [] } } as any;
+    });
+    renderPage();
+    const values = async () => (await column('technology').filterParams.getValues({})).map((one: { value: string }) => one.value);
+    expect(await values()).toEqual(['TEC-1', 'openssl (Ubuntu 24.04)']);
+    expect(getMock).toHaveBeenCalledWith('/vulnerabilities/filter-values', { params: { fields: 'package' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Vulnerabilities' }));
+    await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities'));
+    expect(await values()).toEqual(['TEC-1']);
+  });
+
   it('names the subscription of SUSE for what its long term support alone fixes', async () => {
     renderPage();
     const suse = {
@@ -248,6 +275,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
           { id: 'p-2', release: 'Ubuntu 20.04', name: 'openssl', installed_version: '1.1.1f-1ubuntu2.24', target_version: null, reserved_version: '1.1.1f-1ubuntu2.24+esm2', outcome: 'reserved', servers: 1 },
           { id: 'p-4', release: 'SUSE Linux Enterprise Server 15 SP6', name: 'openssl-3', installed_version: '3.1.4-150600.5.24.1', target_version: null, reserved_version: '3.1.4-150600.5.48.1', outcome: 'reserved', servers: 2 },
           { id: 'p-3', release: 'Alpine Linux 3.20', name: 'openssl', installed_version: '3.3.4-r0', target_version: '3.3.6-r0', reserved_version: null, outcome: 'closed', servers: 0, containers: 1 },
+          { id: 'p-5', release: 'Debian 12', name: 'bsdutils', installed_version: '1:2.38.1-5', target_version: null, reserved_version: null, outcome: 'to_confirm', servers: 1 },
         ],
         applications_list: [{ application_id: 'app-1', name: 'Shop', reference: 'APP-1', technology_name: 'openssl', version_label: '3.3.4-r0', server_name: null, kind: 'container', container_name: 'nginx:1.27' }],
         servers_list: [{ asset_id: 'a-1', name: 'SRV-WEB-01', reference: 'AST-1', technology_id: null, technology_name: 'openssl', version_label: '3.0.13-0ubuntu3.4', via_asset_name: null }],
@@ -261,6 +289,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
       'openssl 1.1.1f-1ubuntu2.24 · Ubuntu 20.04 · fixed by Ubuntu Pro only, in 1.1.1f-1ubuntu2.24+esm2 · 1 server',
       'openssl-3 3.1.4-150600.5.24.1 · SUSE Linux Enterprise Server 15 SP6 · fixed by SUSE LTSS only, in 3.1.4-150600.5.48.1 · 2 servers',
       'openssl 3.3.4-r0 · Alpine Linux 3.20 · update to 3.3.6-r0 · 1 container',
+      'bsdutils 1:2.38.1-5 · Debian 12 · to confirm · 1 server',
     ]);
     expect(screen.getByTestId('vulnerability-applications')).toHaveTextContent('Shop · openssl 3.3.4-r0 · nginx:1.27');
     expect(screen.queryByText('Technologies and versions')).toBeNull();

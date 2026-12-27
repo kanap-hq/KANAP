@@ -53,7 +53,7 @@ describe('ApplicationContainers', () => {
   it('never says that nothing is to review while something of the application is not examined', () => {
     const cases: Array<[Partial<ReachVulnerabilities>, RegExp]> = [
       [{ containers: [container({ others: [], check: null })] }, /Packages being examined/],
-      [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: 'Rocky Linux 9' } })] }, /the advisories of Rocky Linux 9 are not read/],
+      [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: 'Rocky Linux 9' } })] }, /this version of Kadratis does not cover Rocky Linux 9/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: null } })] }, /does not name a Linux distribution/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'partial' } })] }, /the file lists only part of the packages of this image/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
@@ -108,6 +108,22 @@ describe('ApplicationContainers', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(fields()).toEqual([['d.json', null, null]]);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('proposes to keep both when the tags have nothing in common, and still names the one it would replace', async () => {
+    const params = { id: 'c-9', name: 'postgres:16', date: '2026-12-03T10:00:00.000Z', file_name: 'postgres:17', file_date: '2026-12-20T10:00:00.000Z', older: false, other_tag: true };
+    const choices = () => post.mock.calls.map(([, form]) => [(form as FormData).get('same_image'), (form as FormData).get('replaces')]);
+    show({ containers: [container()] });
+    for (const [button, choice] of [['Keep both', ['keep', null]], ['Replace', ['replace', 'c-9']]] as const) {
+      post.mockClear().mockRejectedValueOnce({ response: { status: 409, data: { code: 'CONTAINER_LIST_SAME_IMAGE', params } } });
+      choose(new File(['{}'], 'a.json'));
+      const dialog = await screen.findByRole('dialog', { name: 'Same image' });
+      expect(dialog).toHaveTextContent('postgres:17 has another tag than postgres:16, of 3 Dec 26. Keep both if both are in use, or replace postgres:16.');
+      expect(within(dialog).getAllByRole('button').map((one) => one.textContent).filter(Boolean).pop()).toBe('Keep both');
+      fireEvent.click(within(dialog).getByRole('button', { name: button }));
+      await waitFor(() => expect(choices()).toEqual([[null, null], choice]));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 
   it('removes a container after a confirmation', async () => {
