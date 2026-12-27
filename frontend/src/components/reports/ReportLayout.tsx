@@ -163,6 +163,7 @@ export default function ReportLayout({
   onExportChartPng,
   busy = false,
   fxMissing,
+  tableMinWidth,
   children,
 }: {
   title: string;
@@ -181,6 +182,8 @@ export default function ReportLayout({
   busy?: boolean;
   /** The amounts the report's numbers leave out for lack of an exchange rate: one line under the toolbar. */
   fxMissing?: ReadonlyArray<FxMissing> | null;
+  /** The least width of the plain tables placed directly in the report: a narrower screen scrolls them sideways. */
+  tableMinWidth?: number;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation(['ops']);
@@ -280,6 +283,7 @@ export default function ReportLayout({
           aria-busy={busy || undefined}
           sx={{
             [`& > :not(.${REPORT_DATA_STATUS_CLASS})`]: { transition: 'opacity 120ms', opacity: busy ? 0.45 : 1 },
+            ...(tableMinWidth && !printing ? { overflowX: 'auto', '& > table': { minWidth: tableMinWidth } } : {}),
           }}
         >
           {children}

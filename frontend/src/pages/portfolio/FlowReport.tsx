@@ -1,3 +1,4 @@
+import { labelled } from '../../i18n/formatters';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Box, MenuItem, Stack, TextField, Typography, useTheme } from '@mui/material';
 import AllTickedFilter from '../../components/reports/AllTickedFilter';
@@ -519,9 +520,9 @@ export default function FlowReport() {
           return {
             title: t('reports.flow.charts.periodRange', { from: day(row.periodStart), to: day(row.periodEnd) }),
             content: [
-              `${t('reports.flow.charts.created')}: ${row.created}`,
-              `${t('reports.flow.charts.closed')}: ${row.closed}`,
-              `${openLabel}: ${row.openAtEnd}`,
+              labelled(t('reports.flow.charts.created'), row.created, locale),
+              labelled(t('reports.flow.charts.closed'), row.closed, locale),
+              labelled(openLabel, row.openAtEnd, locale),
             ].join('<br/>'),
           };
         },

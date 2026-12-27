@@ -482,7 +482,7 @@ export default function ConnectionPathSection({
                         updateLocal(hop.id, { port_override: next });
                         debouncedPatch(hop.id, { port_override: next });
                       }}
-                      placeholder={suggestedPortFor(hop) || 'e.g., 8443'}
+                      placeholder={suggestedPortFor(hop) || t('workspace.connection.path.portPlaceholder')}
                       sx={{ '& input': { fontSize: 13, padding: '2px 0' } }}
                     />
                   </Box>

@@ -208,7 +208,7 @@
     },
     "comments": {
       "actions": {
-        "post": "Publier"
+        "post": "Commenter"
       },
       "empty": "Aucun commentaire pour le moment.",
       "fields": {

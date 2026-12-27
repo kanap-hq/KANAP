@@ -855,6 +855,10 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
           '.kanap-mdx-root [data-editor-dialog]::placeholder': {
             color: `${theme.palette.text.secondary} !important`,
           },
+          // The library greys its placeholder below the readable contrast.
+          '.kanap-mdx-root .kanap-mdx-content[class*="_placeholder_"], .kanap-mdx-root .kanap-mdx-content[class*="_placeholder_"] p': {
+            color: `${theme.palette.kanap.text.tertiary} !important`,
+          },
           '.kanap-mdx-root .cm-cursor, .kanap-mdx-root .cm-cursor-primary': {
             borderLeftColor: `${theme.palette.text.primary} !important`,
           },

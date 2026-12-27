@@ -173,6 +173,8 @@ export const kanapPalette = {
   teal: { light: '#1A6B7A', dark: '#4DB8C9' },
   tealForeground: { light: '#FFFFFF', dark: '#0F1117' },
   orange: { light: '#E8920F', dark: '#F0A830' },
+  /** Attention written as text: `orange` is a fill or an icon, at 2.4:1 on white. Same value as the warning status dot. */
+  orangeText: { light: '#B45309', dark: '#F0A830' },
   danger: { light: '#DC2626', dark: '#F87171' },
   pill: {
     bg: { light: '#F6F7F9', dark: 'rgba(255,255,255,0.04)' },
@@ -294,6 +296,7 @@ export function resolveKanapPalette(mode: 'light' | 'dark') {
     teal: modeVal(kanapPalette.teal, mode),
     tealForeground: modeVal(kanapPalette.tealForeground, mode),
     orange: modeVal(kanapPalette.orange, mode),
+    orangeText: modeVal(kanapPalette.orangeText, mode),
     danger: modeVal(kanapPalette.danger, mode),
     pill: resolveLeaf(kanapPalette.pill, mode),
     pillDanger: resolveLeaf(kanapPalette.pillDanger, mode),

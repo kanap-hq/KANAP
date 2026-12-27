@@ -455,6 +455,7 @@
   "planned_end_before_start": "Das geplante Ende darf nicht vor dem geplanten Start liegen. Um beide Daten nach hinten zu verschieben, ändern Sie zuerst das Ende.",
   "task_due_before_start": "Das Fälligkeitsdatum darf nicht vor dem Startdatum liegen. Um beide Daten nach hinten zu verschieben, ändern Sie zuerst das Fälligkeitsdatum.",
   "incident_resolved_before_detected": "Die Behebung darf nicht vor der Erkennung liegen.",
+  "incident_resolved_in_future": "Die Behebung darf nicht in der Zukunft liegen.",
   "suite_has_children_one": "Lösen Sie zuerst die zugeordnete Anwendung.",
   "suite_has_children_other": "Lösen Sie zuerst die {{count}} zugeordneten Anwendungen.",
   "suite_cycle": "Diese Anwendung enthält bereits {{name}}: Sie kann nicht dazugehören.",

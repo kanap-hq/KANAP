@@ -1,3 +1,4 @@
+import { labelled } from '../../../i18n/formatters';
 import { Fragment, useCallback, useEffect, useImperativeHandle, type Ref, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gantt, WillowDark } from '@svar-ui/react-gantt';
@@ -618,10 +619,11 @@ export function PortfolioGantt({
       : (isReservationTask ? '#607d8b' : projectStatusHex(status));
     const progress = Math.round((data.progress || 0) * 100);
 
+    const colon = labelled('', '', locale).trimEnd();
     const na = t('planning.gantt.tooltip.na');
 
     if (data.type === 'milestone') {
-      const tooltip = `${data.text}\n${t('planning.gantt.tooltip.project')}: ${data._projectName || na}\n${t('planning.gantt.tooltip.status')}: ${data._statusLabel || data._status}\n${t('planning.gantt.tooltip.date')}: ${data.start ? formatDateShort(new Date(data.start)) : na}`;
+      const tooltip = `${data.text}\n${t('planning.gantt.tooltip.project')}${colon} ${data._projectName || na}\n${t('planning.gantt.tooltip.status')}${colon} ${data._statusLabel || data._status}\n${t('planning.gantt.tooltip.date')}${colon} ${data.start ? formatDateShort(new Date(data.start)) : na}`;
       return (
         <TextTooltip asChild title={tooltip}>
           <div
@@ -653,11 +655,11 @@ export function PortfolioGantt({
       : null;
     const sleepWeeks = hasSleepLead ? Math.max(1, Math.round(sleepLeadDays / 7)) : 0;
     const inactiveSegments: InactiveSegment[] = data._inactiveSegments || [];
-    const inactiveTooltipPart = inactiveSegments.length > 0 ? `\n${formatInactiveTooltip(inactiveSegments)}` : '';
+    const inactiveTooltipPart = inactiveSegments.length > 0 ? `\n${formatInactiveTooltip(inactiveSegments, t, (day) => formatDateShort(new Date(day)), locale)}` : '';
     const fullStartStr = data._fullPlannedStart ? formatDateShort(new Date(data._fullPlannedStart)) : null;
     const fullEndStr = data._fullPlannedEnd ? formatDateShort(new Date(data._fullPlannedEnd)) : null;
     const contributorWindowPart = data._focusContributorName && data._focusContributorActiveStart && data._focusContributorActiveEnd
-      ? `\n${t('planning.gantt.tooltip.contributor')}: ${data._focusContributorName}\n${t('planning.gantt.tooltip.contributorActive')}: ${formatDateShort(new Date(data._focusContributorActiveStart))} - ${formatDateShort(new Date(data._focusContributorActiveEnd))}${fullStartStr && fullEndStr && (fullStartStr !== startStr || fullEndStr !== endStr) ? `\n${t('planning.gantt.tooltip.projectWindow')}: ${fullStartStr} - ${fullEndStr}` : ''}`
+      ? `\n${t('planning.gantt.tooltip.contributor')}${colon} ${data._focusContributorName}\n${t('planning.gantt.tooltip.contributorActive')}${colon} ${formatDateShort(new Date(data._focusContributorActiveStart))} - ${formatDateShort(new Date(data._focusContributorActiveEnd))}${fullStartStr && fullEndStr && (fullStartStr !== startStr || fullEndStr !== endStr) ? `\n${t('planning.gantt.tooltip.projectWindow')}${colon} ${fullStartStr} - ${fullEndStr}` : ''}`
       : '';
     const interactionHint = [
       pinStartMode && !isReservation ? t('planning.gantt.tooltip.dragToPin') : null,
@@ -666,7 +668,7 @@ export function PortfolioGantt({
       .filter((value): value is string => !!value)
       .map((value) => `\n${value}`)
       .join('');
-    const tooltip = `${data.text}\n${t('planning.gantt.tooltip.status')}: ${data._statusLabel || data._status}\n${t('planning.gantt.tooltip.progress')}: ${progress}%\n${t('planning.gantt.tooltip.start')}: ${startStr}\n${t('planning.gantt.tooltip.end')}: ${endStr}${contributorWindowPart}${isReservation ? `\n${t('planning.gantt.tooltip.typeCapacityReservation')}${reservationReason ? `\n${t('planning.gantt.tooltip.reason')}: ${reservationReason}` : ''}` : ''}${hasSleepLead && historicalStartStr ? `\n${t('planning.gantt.tooltip.historicalStart')}: ${historicalStartStr}\n${t('planning.gantt.tooltip.paused', { count: sleepWeeks })}` : ''}${inactiveTooltipPart}${interactionHint}`;
+    const tooltip = `${data.text}\n${t('planning.gantt.tooltip.status')}${colon} ${data._statusLabel || data._status}\n${t('planning.gantt.tooltip.progress')}${colon} ${progress}%\n${t('planning.gantt.tooltip.start')}${colon} ${startStr}\n${t('planning.gantt.tooltip.end')}${colon} ${endStr}${contributorWindowPart}${isReservation ? `\n${t('planning.gantt.tooltip.typeCapacityReservation')}${reservationReason ? `\n${t('planning.gantt.tooltip.reason')}${colon} ${reservationReason}` : ''}` : ''}${hasSleepLead && historicalStartStr ? `\n${t('planning.gantt.tooltip.historicalStart')}${colon} ${historicalStartStr}\n${t('planning.gantt.tooltip.paused', { count: sleepWeeks })}` : ''}${inactiveTooltipPart}${interactionHint}`;
 
     // Compute overlay positions for inactive segments as percentages of the bar
     const barStartMs = data.start ? new Date(data.start).getTime() : 0;

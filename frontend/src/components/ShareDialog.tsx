@@ -351,7 +351,7 @@ export default function ShareDialog({
             noOptionsText={isLoading ? t('selects.loading') : t('share.typeEmailAddress')}
           />
           {tooManyRecipients && (
-            <Typography sx={{ fontSize: 11, color: 'warning.main', mt: 0.75 }}>
+            <Typography sx={{ fontSize: 11, color: 'kanap.orangeText', mt: 0.75 }}>
               {t('errors:SHARE_TOO_MANY_RECIPIENTS')}
             </Typography>
           )}

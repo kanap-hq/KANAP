@@ -3000,6 +3000,7 @@
         "moveHopDown": "Hop nach unten verschieben",
         "moveDown": "Nach unten",
         "removeHop": "Hop entfernen",
+        "portPlaceholder": "z. B. 8443",
         "protocolsOverride": "Protokolle (überschrieben)",
         "notesPlaceholder": "z. B. übernimmt die TLS-Terminierung",
         "destinationPorts": "Ports des Zieldienstes: festgelegt in {{tab}}",

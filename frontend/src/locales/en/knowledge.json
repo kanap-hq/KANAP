@@ -208,7 +208,7 @@
     },
     "comments": {
       "actions": {
-        "post": "Post"
+        "post": "Comment"
       },
       "empty": "No comments yet.",
       "fields": {

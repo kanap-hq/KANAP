@@ -13,7 +13,7 @@ import { drawnSliceTotal, percentPoints, pieSliceLabel } from './pieSliceLabel';
 import { escapeTooltipText, tooltipContent, withTooltipContent } from './tooltipText';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useTranslation } from 'react-i18next';
-import { formatPercentPoints } from '../../i18n/formatters';
+import { formatPercentPoints, labelled } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import ItemScopeTabs from '../operations/ItemScopeTabs';
 import { BudgetReportFilters, useBudgetReportFilters } from '../../components/reports/BudgetReportFilters';
@@ -123,7 +123,7 @@ export default function TopOpexReport() {
           ? t('reports.topOpex.pieShareSubtitle', { count: chartData.length, metric: metricLabel })
           : t('reports.topOpex.shareSubtitle', { metric: metricLabel }),
       },
-      footnote: { text: `${t('reports.topOpex.totalMetric', { metric: metricLabel })}: ${formatNumber(knownTotal)}` },
+      footnote: { text: labelled(t('reports.topOpex.totalMetric', { metric: metricLabel }), formatNumber(knownTotal), locale) },
       data: chartData,
       legend: { enabled: false },
     };

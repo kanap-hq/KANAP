@@ -1,3 +1,4 @@
+import { levelCellSx } from '../../components/grid/renderers';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Link as MLink, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
@@ -350,7 +351,7 @@ function ControlsCell({ data }: ICellRendererParams<AdministrationAssetRow>) {
     const key = data.findings[0];
     return (
       <Tooltip title={controlTooltip(key, data, t, zoneName)}>
-        <Box component="span" data-findings="controls" data-finding={key} sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', minWidth: 0 }}>
+        <Box component="span" data-findings="controls" data-finding={key} sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', minWidth: 0, ...levelCellSx }}>
           <StatusDot color={color} />
           <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {t(`pages.administrationView.controlsList.${CONTROL_LOCALE[key]}.short`)}
@@ -370,7 +371,7 @@ function ControlsCell({ data }: ICellRendererParams<AdministrationAssetRow>) {
         ))}
       </>
     )}>
-      <Box component="span" data-findings="controls" data-finding-count={data.findings.length} sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
+      <Box component="span" data-findings="controls" data-finding-count={data.findings.length} sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', ...levelCellSx }}>
         <StatusDot color={color} />
         {t('pages.administrationView.controlsCount', { count: data.findings.length })}
       </Box>

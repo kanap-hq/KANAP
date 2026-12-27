@@ -299,7 +299,7 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
                   </TableCell>
                 )}
                 <TableCell>
-                  {formatShortDate(task.due_date, locale, { empty: '-' })}
+                  {formatShortDate(task.due_date, locale, { empty: '' })}
                 </TableCell>
                 <TableCell align="right">
                   <TextTooltip asChild title={t('portfolio:shared.entityTasksPanel.actions.openTask')}>

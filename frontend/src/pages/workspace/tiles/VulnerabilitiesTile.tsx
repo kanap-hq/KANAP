@@ -127,7 +127,7 @@ export default function VulnerabilitiesTile() {
       {warnings.length > 0 && (
         <Box data-testid="vulnerabilities-tile-warnings" sx={{ mt: 1.5, pt: 1, borderTop: 1, borderColor: 'kanap.border.soft' }}>
           {warnings.map((item) => (
-            <Typography key={item.key} variant="caption" component="p" sx={{ m: 0, color: 'kanap.orange' }}>
+            <Typography key={item.key} variant="caption" component="p" sx={{ m: 0, color: 'kanap.orangeText' }}>
               {item.label}
             </Typography>
           ))}

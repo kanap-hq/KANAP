@@ -114,7 +114,7 @@ function TermsTimeline({ timeline, urgent }: { timeline: ScheduleTimeline; urgen
   const width = (start: string, end: string) => Math.max(0, at(end) - at(start));
   // The span of a term runs to the day after its end.
   const nextDay = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const deadlineColor = urgent ? k.orange : k.text.secondary;
+  const deadlineColor = urgent ? k.orangeText : k.text.secondary;
 
   const segmentLabel = (number: number, kind: string) => (
     kind === 'current' ? t('contracts.timeline.termCurrent', { number })

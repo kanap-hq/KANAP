@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -342,9 +343,14 @@ export default function AnalyticsWorkspacePage() {
       writing={creation.writing}
       done={!isCreate}
     />
-  ) : canDelete && data ? (
-    <DeleteIconButton onClick={() => { void askDelete(); }} disabled={deleting} />
-  ) : undefined;
+  ) : (
+    <>
+      {canDelete && data && (
+        <DeleteIconButton onClick={() => { void askDelete(); }} disabled={deleting} />
+      )}
+      <CloseRecordButton onClose={handleClose} />
+    </>
+  );
 
   if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${ANALYTICS_LIST_PATH}${listContext ? `?${listContext}` : ''}`} />;
 

@@ -1315,7 +1315,9 @@
         "paused_one": "En pause : ~{{count}} semaine",
         "paused_other": "En pause : ~{{count}} semaines",
         "dragToPin": "Glissez pour fixer la semaine de début",
-        "clickForExplanation": "Cliquez pour obtenir des explications"
+        "clickForExplanation": "Cliquez pour obtenir des explications",
+        "schedulingGap": "Creux de planification",
+        "onHold": "Suspendu"
       }
     },
     "workload": {

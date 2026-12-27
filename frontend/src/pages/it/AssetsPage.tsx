@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import ServerDataGrid, { DATE_COLUMN_FILTER, EnhancedColDef, type ListRequest } from '../../components/ServerDataGrid';
 import { ICellRendererParams } from 'ag-grid-community';
-import { LinkCellRenderer, wholeCellLinkSx } from '../../components/grid/renderers';
+import { LinkCellRenderer, wholeCellLinkSx, levelCellSx } from '../../components/grid/renderers';
 import { getEnvDotColor } from '../../components/grid/renderers/StatusCellRenderer';
 import { StatusDot } from '../../components/design';
 import { useAuth } from '../../auth/AuthContext';
@@ -262,7 +262,7 @@ export default function AssetsPage() {
         <Link
           href={href}
           onClick={(event) => handleInternalNavigate(event, href)}
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', textDecoration: 'none', color: 'text.primary', '&:hover': { textDecoration: 'none' }, ...wholeCellLinkSx }}
+          sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', textDecoration: 'none', color: 'text.primary', '&:hover': { textDecoration: 'none' }, ...wholeCellLinkSx, ...levelCellSx }}
         >
           <StatusDot color={getEnvDotColor(env, mode)} />
           {envLabel(env)}
@@ -288,7 +288,7 @@ export default function AssetsPage() {
           color="inherit"
         >
           {isCluster ? (
-            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}><ClusterMark /></Box>
+            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', ...levelCellSx }}><ClusterMark /></Box>
           ) : (
             value || null
           )}

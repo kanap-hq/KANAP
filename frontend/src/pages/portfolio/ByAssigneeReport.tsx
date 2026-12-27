@@ -127,7 +127,7 @@ const linkSx = {
  * Overdue and still tasks are what needs a decision, so they carry the attention colour.
  */
 function CountCell({ value, to, tone }: { value: number; to: string; tone: 'neutral' | 'attention' }) {
-  const color = value > 0 && tone === 'attention' ? 'warning.main' : value > 0 ? 'kanap.text.primary' : 'kanap.text.secondary';
+  const color = value > 0 && tone === 'attention' ? 'kanap.orangeText' : value > 0 ? 'kanap.text.primary' : 'kanap.text.secondary';
   return (
     <TableCell align="right" sx={{ ...cellSx, width: 128, fontVariantNumeric: 'tabular-nums' }}>
       {value > 0 ? (
@@ -272,7 +272,7 @@ export default function ByAssigneeReport() {
                       ...linkSx,
                       fontSize: 13,
                       fontWeight: 400,
-                      color: figure.tone === 'attention' ? 'warning.main' : 'kanap.text.primary',
+                      color: figure.tone === 'attention' ? 'kanap.orangeText' : 'kanap.text.primary',
                     }}
                   >
                     {figure.label}

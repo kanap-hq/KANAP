@@ -4,6 +4,7 @@ import { ICellRendererParams } from 'ag-grid-community';
 import { useTranslation } from 'react-i18next';
 import { getDotColor } from '../../../utils/statusColors';
 import { StatusDot } from '../../design';
+import { levelCellSx } from './LinkCellRenderer';
 
 /**
  * Status value mapping configuration
@@ -150,6 +151,7 @@ export function StatusCellRenderer<T = unknown>(
         fontWeight: 500,
         color: dotColor,
         lineHeight: 1,
+        ...levelCellSx,
       }}
     >
       <StatusDot color={dotColor} />

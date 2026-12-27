@@ -29,6 +29,7 @@ import { PropertyRow } from '../../components/design';
 import KanapDialog from '../../components/design/KanapDialog';
 import { useFeatures } from '../../config/FeaturesContext';
 import { useLocale } from '../../i18n/useLocale';
+import { formatCount } from '../../i18n/formatters';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { secretAddressKey } from '../../utils/secretAddress';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -499,7 +500,7 @@ export default function AdminAiModelsPage() {
   ];
 
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
       <PageHeader
         title={t('aiModels.title')}
         actions={(
@@ -580,7 +581,7 @@ export default function AdminAiModelsPage() {
                         {builtinUsage ? (
                           <Box sx={{ maxWidth: 190 }}>
                             <Typography variant="caption" color="text.secondary">
-                              {t('aiModels.builtin.quota', { used: builtinUsage.count, limit: builtinUsage.limit })}
+                              {t('aiModels.builtin.quota', { used: formatCount(builtinUsage.count, locale), limit: formatCount(builtinUsage.limit, locale) })}
                             </Typography>
                             <LinearProgress
                               variant="determinate"
@@ -624,7 +625,7 @@ export default function AdminAiModelsPage() {
                             )}
                           </Stack>
                           {modelConfig.validation_errors.length > 0 && !archived && (
-                            <Typography variant="caption" color="warning.main">{t('aiModels.incomplete')}</Typography>
+                            <Typography variant="caption" color="kanap.orangeText">{t('aiModels.incomplete')}</Typography>
                           )}
                         </Box>
                         <Box component="td" sx={cellSx}>

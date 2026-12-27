@@ -231,7 +231,7 @@ function Setting({ label, value, options, onChange, children }: {
   children?: React.ReactNode;
 }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1}>
+    <Stack flexWrap="wrap" useFlexGap direction="row" alignItems="center" spacing={1}>
       <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
       <ToggleButtonGroup size="small" exclusive disabled={!onChange} value={value}
         onChange={(_, next) => { if (next != null) onChange?.(next); }} aria-label={label} sx={segmentSx}>

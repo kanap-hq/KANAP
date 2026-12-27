@@ -411,7 +411,7 @@ export default function ContributorsPage() {
                     sx={(theme) => ({
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '20px',
+                      gap: { xs: '12px', sm: '20px' },
                       minHeight: 36,
                       px: '8px',
                       mx: '-8px',
@@ -424,13 +424,13 @@ export default function ContributorsPage() {
                     <Box component="span" sx={(theme) => ({ flex: 1, minWidth: 0, fontSize: 13, color: theme.palette.kanap.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>
                       {contributor.user_display_name || contributor.user_email}
                     </Box>
-                    <Box component="span" sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.secondary, whiteSpace: 'nowrap' })}>
+                    <Box component="span" sx={(theme) => ({ display: { xs: 'none', sm: 'inline' }, fontSize: 12, color: theme.palette.kanap.text.secondary, whiteSpace: 'nowrap', minWidth: 110, textAlign: 'right' })}>
                       {t('contributors.cards.skillCount', { count: contributor.skills?.length || 0 })}
                     </Box>
-                    <Box component="span" sx={(theme) => ({ ...statSx, color: theme.palette.kanap.text.secondary, minWidth: 64, textAlign: 'right' })}>
+                    <Box component="span" sx={(theme) => ({ ...statSx, color: theme.palette.kanap.text.secondary, minWidth: { xs: 64, sm: 90 }, textAlign: 'right' })}>
                       {t('contributors.cards.daysPerMonth', { count: formatFigure(Number(contributor.project_availability ?? 5), locale, 1) })}
                     </Box>
-                    <Box component="span" sx={(theme) => ({ ...statSx, color: theme.palette.kanap.text.tertiary, minWidth: 90, textAlign: 'right' })}>
+                    <Box component="span" sx={(theme) => ({ ...statSx, display: { xs: 'none', sm: 'inline' }, color: theme.palette.kanap.text.tertiary, minWidth: 130, textAlign: 'right' })}>
                       {timeStatsData?.[contributor.id]
                         ? t('contributors.cards.avgDaysPerMonth', { count: formatFigure(timeStatsData[contributor.id].avgProjectDays, locale, 1) })
                         : ''}

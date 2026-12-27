@@ -302,6 +302,7 @@ export default function UnifiedActivityForm({
                 {t('portfolio:workspace.task.sidebar.sections.time')}
               </Typography>
               <Slider
+                aria-label={t('portfolio:workspace.task.sidebar.sections.time')}
                 min={0}
                 max={8}
                 step={1}

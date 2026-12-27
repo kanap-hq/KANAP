@@ -2601,7 +2601,7 @@
       "deleteMessageWithUsages": "{{name}} se eliminará con {{usages}}. Esta acción no se puede deshacer.",
       "deleteAnyway": "Eliminar de todos modos",
       "tabs": {
-        "overview": "Resumen",
+        "overview": "Vista general",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "operations": "Operaciones",
@@ -3000,6 +3000,7 @@
         "moveHopDown": "Bajar el salto",
         "moveDown": "Bajar",
         "removeHop": "Quitar el salto",
+        "portPlaceholder": "p. ej., 8443",
         "protocolsOverride": "Protocolos (sustitución)",
         "notesPlaceholder": "p. ej., gestiona la terminación TLS",
         "destinationPorts": "Puertos del servicio de destino: definidos en {{tab}}",

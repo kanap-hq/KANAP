@@ -792,7 +792,8 @@ export default function Layout() {
       <Box
         component="main"
         className="kanap-app-main"
-        sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}
+        // Positioned: the helpers a grid or a chart places out of the flow are cut here, never by the window.
+        sx={{ position: 'relative', flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}
       >
         {/* Another page is loading behind this one: a thin bar under the top bar, shown only
             when the wait lasts, so a quick move shows nothing. */}

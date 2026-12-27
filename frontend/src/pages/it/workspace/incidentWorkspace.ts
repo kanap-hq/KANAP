@@ -26,9 +26,10 @@ export function incidentStatusLabel(t: TFunction, status: string | null | undefi
 
 /** Detected → resolved duration as "3d 4h", "2h 15m" or "45m". */
 export function formatIncidentDuration(t: TFunction, from: string, to: string): string {
-  const ms = new Date(to).getTime() - new Date(from).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return '';
-  const totalMinutes = Math.floor(ms / 60000);
+  // Between the two minutes shown: a stamp of the server also holds seconds, which the fields do not.
+  const minute = (value: string) => Math.floor(new Date(value).getTime() / 60000);
+  const totalMinutes = minute(to) - minute(from);
+  if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return '';
   const days = Math.floor(totalMinutes / 1440);
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;

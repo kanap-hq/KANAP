@@ -1,3 +1,4 @@
+import { labelled } from '../../../i18n/formatters';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -174,7 +175,7 @@ export default function MasterDataCopyPage() {
       const key = masterDataCopyStatus(row);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return [...counts.entries()].map(([key, count]) => `${t(`admin.copy.status.${key}`)}: ${count.toLocaleString(locale)}`).join(', ');
+    return [...counts.entries()].map(([key, count]) => labelled(t(`admin.copy.status.${key}`), count.toLocaleString(locale), locale)).join(', ');
   }, [t, locale]);
 
   // The options on screen: an answer to other options (changed before it came back) is not shown.

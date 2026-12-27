@@ -233,7 +233,7 @@ function SnapshotView({
                   </TableCell>
                   <TableCell align="right">{r.count}</TableCell>
                   <TableCell align="right">{r.p50} ms</TableCell>
-                  <TableCell align="right" sx={{ color: r.p95 > 500 ? 'warning.main' : undefined }}>{r.p95} ms</TableCell>
+                  <TableCell align="right" sx={{ color: r.p95 > 500 ? 'kanap.orangeText' : undefined }}>{r.p95} ms</TableCell>
                   <TableCell align="right" sx={{ color: r.p99 > 1000 ? 'error.main' : undefined }}>{r.p99} ms</TableCell>
                   <TableCell align="right">{r.avg} ms</TableCell>
                 </TableRow>
@@ -305,7 +305,7 @@ function SnapshotView({
                   <TableCell align="right">{w.statusClasses['2xx']}</TableCell>
                   <TableCell align="right">{w.statusClasses['4xx']}</TableCell>
                   <TableCell align="right" sx={{ color: w.statusClasses['5xx'] > 0 ? 'error.main' : undefined }}>{w.statusClasses['5xx']}</TableCell>
-                  <TableCell align="right" sx={{ color: w.exact429 > 0 ? 'warning.main' : undefined }}>{w.exact429}</TableCell>
+                  <TableCell align="right" sx={{ color: w.exact429 > 0 ? 'kanap.orangeText' : undefined }}>{w.exact429}</TableCell>
                 </TableRow>
               );
             })}
