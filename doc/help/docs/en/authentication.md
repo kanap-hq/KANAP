@@ -18,7 +18,7 @@ A workspace uses one of them at a time. To change, disconnect the first, then tu
 
 Organization at Reader or Admin level shows the connection, the sync results, the buttons and the switch, inactive. **Disconnect** and **Sync now** appear only to people with `users:admin` and access to all data. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now**, the switch under **Directory sync**, **Disconnect** and every action of the **OpenID Connect** card need Organization at Admin level, `users:admin` and access to all data.
 
-On an on-premise installation, the **Microsoft Entra application** card appears below for the Administrator with access to all data, who runs the installation. Nobody else sees it.
+On an on-premise installation, the **Microsoft Entra application** card appears below for the Administrator with access to all data, who runs the installation. Nobody else sees it. While nothing is set there, the card shows **Not set up** and the **Set up** button.
 
 ## Microsoft Entra ID
 

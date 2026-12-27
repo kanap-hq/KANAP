@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextField } from '@mui/material';
+import { Button, TextField } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
@@ -96,9 +96,10 @@ function cardTestOf(result: TestResult, t: Translate): ConnectionTest {
  * tries the values on screen. When the configuration file sets one of the four variables, the
  * card is locked on the file's values and says which ones the file misses; Test stays. The secret
  * is never read back and goes only to the authority it was saved for: another authority asks for
- * it again.
+ * it again. While nothing is set, here or in the file, the card is its state and "Set up"
+ * (`otherSignIn`: people sign in with another provider, the button steps back).
  */
-export default function EntraApplicationCard() {
+export default function EntraApplicationCard({ otherSignIn = false }: { otherSignIn?: boolean }) {
   const { t } = useTranslation(['admin', 'common', 'errors']);
   const { refresh } = useFeatures();
   const queryClient = useQueryClient();
@@ -112,6 +113,7 @@ export default function EntraApplicationCard() {
   const [sessionTest, setSessionTest] = React.useState<ConnectionTest | null>(null);
   const [errors, setErrors] = React.useState<Partial<Record<SettingKey, string>>>({});
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [settingUp, setSettingUp] = React.useState(false);
 
   const current = form ?? stored;
 
@@ -125,6 +127,7 @@ export default function EntraApplicationCard() {
       queryClient.setQueryData(ENTRA_APPLICATION_QUERY_KEY, next);
       setForm(null);
       setReplacing(false);
+      setSettingUp(false);
       setSecretKey((key) => key + 1);
       // The sign-in page, the menu and the workspace's connection card follow without a reload.
       await refresh();
@@ -188,6 +191,23 @@ export default function EntraApplicationCard() {
   };
   const anySaved = [s.client_id, s.authority, s.redirect_uri].some((setting) => setting.source === 'database')
     || (secret.source === 'database' && secret.has_value) || secret.stored_unreadable;
+  const anySet = locked || anySaved || secret.locked || s.authority.locked || s.redirect_uri.locked;
+
+  if (!anySet && !settingUp) {
+    return (
+      <ConnectionCard
+        title={t('auth.application.title')}
+        tag={t('aiAdmin.installationTag')}
+        configured={false}
+        dirty={false}
+        status={{ tone: 'neutral', text: t('auth.oidc.status.notSetUp') }}
+        actions={<Button variant={otherSignIn ? 'action' : 'action-primary'} onClick={() => setSettingUp(true)}>{t('auth.oidc.setUp')}</Button>}
+      >
+        {null}
+      </ConnectionCard>
+    );
+  }
+
   // Every field emptied: Save removes the application, once confirmed.
   const removing = !locked && anySaved && !current.clientId.trim() && !current.authority.trim() && !current.redirectUri.trim() && !typed;
   // The secret was saved for another authority than the one on screen: the server drops it.
@@ -231,6 +251,7 @@ export default function EntraApplicationCard() {
 
   const cancel = () => {
     setForm(null);
+    setSettingUp(false);
     setReplacing(false);
     setSessionTest(null);
     setErrors({});
@@ -265,6 +286,8 @@ export default function EntraApplicationCard() {
             onChange={(event) => edit(field, event.target.value, key)}
             error={!!errors[key]}
             fullWidth
+            // The person has just opened the form: "Set up" is gone from under the cursor.
+            autoFocus={settingUp && key === 'client_id'}
             InputProps={{ readOnly: readOnly || locked }}
             inputProps={{ 'aria-label': label, maxLength: setting.max_length, ...aria }}
             sx={{ maxWidth: 480 }}
@@ -291,7 +314,7 @@ export default function EntraApplicationCard() {
       onSave={() => void save()}
       saveDisabled={textTooLong || secretTooLong || (!!typed && !state.encryption_available) || (addressChanged && !typed)}
       removable={!locked && secret.stored_unreadable && !typed}
-      onCancel={dirty || replacing ? cancel : undefined}
+      onCancel={dirty || replacing || settingUp ? cancel : undefined}
       source={locked ? 'file' : 'screen'}
       fileHint={t('auth.application.fileHint', { product: PRODUCT_NAME })}
       notice={noticeText ? <ConnectionNotice tone="error">{noticeText}</ConnectionNotice> : undefined}

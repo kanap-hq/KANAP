@@ -95,7 +95,7 @@ Damit entfällt nur der Microsoft-Graph-Aufruf `/me` während der Anmeldung. Nam
 
 1. Melden Sie sich bei Kadratis als Administrator mit Zugriff auf alle Daten an
 2. Gehen Sie zu **Administration → Authentifizierung**
-3. Füllen Sie in der Karte **Microsoft Entra-Anwendung** aus:
+3. Klicken Sie in der Karte **Microsoft Entra-Anwendung** auf **Einrichten** und füllen Sie aus:
    - **Anwendungs-ID (Client-ID)**: den in Schritt 1 notierten Wert
    - **Geheimer Clientschlüssel**: den in Schritt 2 kopierten Wert
    - **Autorität**: `https://login.microsoftonline.com/<tenant-id>`, mit der in Schritt 1 notierten **Verzeichnis-ID (Mandanten-ID)**

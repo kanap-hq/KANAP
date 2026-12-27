@@ -18,7 +18,7 @@ Ein Arbeitsbereich nutzt jeweils einen davon. Um zu wechseln, trennen Sie den er
 
 Organisation auf der Stufe Leser oder Administrator zeigt die Verbindung, die Ergebnisse der Synchronisierung, die Schaltflächen und den Schalter, inaktiv. **Trennen** und **Jetzt synchronisieren** erscheinen nur für Personen mit `users:admin` und Zugriff auf alle Daten. Die Aktionen ändern die Konten des gesamten Arbeitsbereichs oder führen zu einer Synchronisierung, die das tut: Eine Verbindung zu einem anderen Verzeichnis, gefolgt von der Synchronisierung, deaktiviert die verknüpften Konten, die dieses Verzeichnis nicht kennt. **Verbinden**, **Erneut verbinden**, **Anmeldung testen**, **Zugriff in Microsoft Entra gewähren**, **Jetzt synchronisieren**, der Schalter unter **Verzeichnissynchronisierung**, **Trennen** und alle Aktionen der Karte **OpenID Connect** erfordern Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten.
 
-Auf einer On-Premise-Installation erscheint darunter die Karte **Microsoft Entra-Anwendung** für den Administrator mit Zugriff auf alle Daten, der die Installation betreibt. Niemand sonst sieht sie.
+Auf einer On-Premise-Installation erscheint darunter die Karte **Microsoft Entra-Anwendung** für den Administrator mit Zugriff auf alle Daten, der die Installation betreibt. Niemand sonst sieht sie. Solange dort nichts eingetragen ist, zeigt die Karte **Nicht eingerichtet** und die Schaltfläche **Einrichten**.
 
 ## Microsoft Entra ID
 

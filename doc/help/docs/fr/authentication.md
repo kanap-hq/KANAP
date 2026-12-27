@@ -18,7 +18,7 @@ Un espace de travail en utilise un seul à la fois. Pour changer, déconnectez l
 
 Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, l'interrupteur sous **Synchronisation de l'annuaire**, **Déconnecter** et toutes les actions de la carte **OpenID Connect** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
 
-Sur une installation on-premise, la carte **Application Microsoft Entra** apparaît en dessous pour l'Administrateur avec l'accès à toutes les données, qui exploite l'installation. Personne d'autre ne la voit.
+Sur une installation on-premise, la carte **Application Microsoft Entra** apparaît en dessous pour l'Administrateur avec l'accès à toutes les données, qui exploite l'installation. Personne d'autre ne la voit. Tant que rien n'y est saisi, la carte affiche **Non configuré** et le bouton **Configurer**.
 
 ## Microsoft Entra ID
 

@@ -96,7 +96,7 @@ This only skips the Microsoft Graph `/me` call made during sign-in. Names and ot
 
 1. Sign in to Kadratis as an Administrator with access to all data
 2. Go to **Administration → Authentication**
-3. In the **Microsoft Entra application** card, fill in:
+3. In the **Microsoft Entra application** card, click **Set up** and fill in:
    - **Application (client) ID**: the value recorded in Step 1
    - **Client secret**: the value copied in Step 2
    - **Authority**: `https://login.microsoftonline.com/<tenant-id>`, with the **Directory (tenant) ID** recorded in Step 1

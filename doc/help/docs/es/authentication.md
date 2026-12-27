@@ -18,7 +18,7 @@ Un espacio de trabajo usa uno solo a la vez. Para cambiar, desconecte el primero
 
 Organización en el nivel Lector o Administrador muestra la conexión, los resultados de la sincronización, los botones y el interruptor, inactivos. **Desconectar** y **Sincronizar ahora** solo aparecen a las personas con `users:admin` y acceso a todos los datos. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora**, el interruptor bajo **Sincronización del directorio**, **Desconectar** y todas las acciones de la tarjeta **OpenID Connect** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
 
-En una instalación on-premise, la tarjeta **Aplicación de Microsoft Entra** aparece debajo para el Administrador con acceso a todos los datos, que gestiona la instalación. Nadie más la ve.
+En una instalación on-premise, la tarjeta **Aplicación de Microsoft Entra** aparece debajo para el Administrador con acceso a todos los datos, que gestiona la instalación. Nadie más la ve. Mientras no haya nada definido en ella, la tarjeta muestra **Sin configurar** y el botón **Configurar**.
 
 ## Microsoft Entra ID
 

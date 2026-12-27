@@ -95,7 +95,7 @@ Ce paramètre supprime uniquement l'appel Microsoft Graph `/me` effectué pendan
 
 1. Connectez-vous à Kadratis en tant qu'Administrateur avec l'accès à toutes les données
 2. Allez dans **Administration → Authentification**
-3. Dans la carte **Application Microsoft Entra**, renseignez :
+3. Dans la carte **Application Microsoft Entra**, cliquez sur **Configurer** et renseignez :
    - **ID d'application (client)** : la valeur notée à l'étape 1
    - **Secret client** : la valeur copiée à l'étape 2
    - **Autorité** : `https://login.microsoftonline.com/<tenant-id>`, avec l'**ID de l'annuaire (tenant)** noté à l'étape 1

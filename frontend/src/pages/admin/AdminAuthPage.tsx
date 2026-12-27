@@ -435,7 +435,7 @@ export default function AdminAuthPage() {
                 </SettingField>
               )}
             </ConnectionCard>
-            {installationOperator && <EntraApplicationCard />}
+            {installationOperator && <EntraApplicationCard otherSignIn={oidcActive} />}
             <OidcSignInCard canWrite={canWritePersons} microsoftConnected={connected} returnedTest={oidcTest} onDisconnect={openDisconnect} />
           </Stack>
         )}
