@@ -47,6 +47,17 @@ function context(versions: PageContext['versions'] = new Map()): PageContext {
   };
 }
 
+/** A container of an application is named by its image and its tag: two tags of one image are two lines. */
+{
+  const page = { ...context(), entry: recordHistoryEntry('applications')! };
+  const image = { application_id: LINE, name: 'registry.example.test/app/postgres', version: '15' };
+  const shown = (action: AuditRow['action'], before: unknown, after: unknown) => JSON.stringify(presentItem(row({ table_name: 'application_sboms', action, before_json: before, after_json: after } as Partial<AuditRow>), page.entry, page));
+  assert.match(shown('create', null, image), /"registry\.example\.test\/app\/postgres:15"/);
+  assert.match(shown('delete', image, null), /"registry\.example\.test\/app\/postgres:15"/);
+  assert.match(shown('update', image, { ...image, version: '15.10' }), /"registry\.example\.test\/app\/postgres:15\.10"/);
+  assert.match(shown('create', null, { ...image, version: null }), /"registry\.example\.test\/app\/postgres"/);
+}
+
 /** A vulnerability the matching puts back to review says which version did it. */
 function testVulnerabilityBackToReview() {
   const back = (versions: unknown) => presentItem(row({
