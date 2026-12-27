@@ -477,7 +477,7 @@ La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail,
 Remarques :
 
 - L'API a besoin d'un accès HTTPS sortant, port 443, vers `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` et `euvdservices.enisa.europa.eu`, ou vers vos miroirs (voir [Règles de pare-feu](#regles-de-pare-feu)).
-- Pour les serveurs Linux dont l'inventaire liste les paquets, et pour les conteneurs des applications, l'API lit aussi les avis de leurs distributions : accès HTTPS sortant, port 443, vers `security-metadata.canonical.com` et `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) et `dl-cdn.alpinelinux.org` (Alpine). Sans eux ni [miroir](#linux-packages-mirror), les paquets ne sont pas examinés et la fiche de chaque serveur ou application le dit.
+- Pour les serveurs Linux dont l'inventaire liste les paquets, et pour les conteneurs des applications, l'API lit aussi les avis de leurs distributions : accès HTTPS sortant, port 443, vers `security-metadata.canonical.com` et `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) et `dl-cdn.alpinelinux.org` (Alpine). Sans eux ni [miroir](#linux-packages-mirror), les paquets ne sont pas examinés et la fiche de chaque serveur ou application le dit.
 - Lire les avis d'Ubuntu prend de la mémoire pendant moins d'une minute par jour : environ 150 Mo de plus dans l'API, et 65 Mo pour le programme `unxz` qu'elle lance dans le même conteneur.
 - Une adresse qui redirige les avis ou les listes de paquets vers un autre hôte est refusée : `LINUX_PACKAGES_FEED_URL` donne l'adresse finale d'un miroir. Une adresse avec un nom d'utilisateur et un mot de passe (`https://user:password@…`) est refusée aussi, et l'API le dit à son démarrage.
 - Sans miroir, la liste CVE.org vient des releases GitHub : l'export complet à la première lecture (environ 640 Mo, lus en une minute environ), puis les changements du jour, de 0,5 à 13 Mo par jour. L'API a besoin d'un accès HTTPS sortant, port 443, vers `api.github.com`, `github.com` et `release-assets.githubusercontent.com`.
@@ -500,6 +500,7 @@ Remarques :
 | Chaque version de Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` et `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` pour 12) |
 | Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
 | AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, une fois pour toutes les versions |
 | Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, une fois pour toutes les versions |
 | Chaque version d'Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` et le même avec `community` (`v3.22` pour 3.22) |
 
@@ -513,7 +514,7 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 
 Une adresse web est interrogée une fois par jour. Les fichiers d'un dossier sont lus à l'exécution de la tâche `vulnerability-feed` qui suit leur changement, et les données sont aussi fraîches que les derniers fichiers copiés. Un fichier manquant est nommé sur la page [Flux externes](../external-feeds.md).
 
-Kadratis affiche la date des avis copiés (`Last-Modified` sur un serveur web, la date de modification dans un dossier) comme date de la lecture, et avertit quand elle est trop ancienne. `wget -N` garde la date de l'éditeur : quand une distribution ne publie rien pendant quelques jours, comme cela arrive à AlmaLinux et Alpine, l'avertissement s'affiche aussi pour une copie à jour.
+Kadratis affiche la date des avis copiés (`Last-Modified` sur un serveur web, la date de modification dans un dossier) comme date de la lecture, et avertit quand elle a plus de 14 jours. `wget -N` garde la date de l'éditeur, et certaines distributions, comme AlmaLinux et Alpine, peuvent ne rien publier pendant plusieurs jours. Pour une copie de la liste CVE.org, publiée chaque jour, l'avertissement vient après trois jours.
 
 ## Facultatif : catalogue des technologies { #optional-technology-catalog }
 
@@ -882,7 +883,7 @@ Nécessaire uniquement si la fonction correspondante est activée.
 | `epss.empiricalsecurity.com`, ou votre miroir | 443 | Scores EPSS du jour | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, ou votre miroir | 443 | Base européenne des vulnérabilités (ENISA) : catalogue européen et identifiants EUVD | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | La liste CVE.org (fiches rédigées par les éditeurs) | Si `VULNERABILITY_FEED_ENABLED=true`, sauf si `CVE_LIST_FEED_ENABLED=false` ou si `CVE_LIST_EXPORT_URL` désigne un miroir |
-| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avis de sécurité d'Ubuntu, Debian, Red Hat, AlmaLinux et Alpine, et listes de paquets d'Ubuntu, Debian et Alpine | Si `VULNERABILITY_FEED_ENABLED=true` et qu'un inventaire liste les paquets de serveurs Linux, ou qu'une application a des conteneurs, sauf si `LINUX_PACKAGES_FEED_URL` désigne un miroir |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avis de sécurité d'Ubuntu, Debian, Red Hat, AlmaLinux, SUSE et Alpine, et listes de paquets d'Ubuntu, Debian et Alpine | Si `VULNERABILITY_FEED_ENABLED=true` et qu'un inventaire liste les paquets de serveurs Linux, ou qu'une application a des conteneurs, sauf si `LINUX_PACKAGES_FEED_URL` désigne un miroir |
 | `endoflife.date`, ou votre miroir | 443 | Versions et dates de fin de support du catalogue des technologies | Si `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Taux de change annuels | Facultatif |
 | `open.er-api.com` | 443 | Taux de change au comptant | Facultatif |

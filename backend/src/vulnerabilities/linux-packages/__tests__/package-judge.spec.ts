@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { ReleaseJudge, type InstalledPackage, type JudgedPackage } from '../package-judge';
 import type { IndexedSource } from '../package-index';
-import { apk, debian, record, release, rpm, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
+import { apk, debian, record, release, rpm, suse, suseRecord, ubuntu, ubuntuRecord } from './linux-advisories.fixtures';
 
 // What is said of one package of a server. A fix the distribution carried back to its own version counts;
 // what cannot be proven is to be confirmed or not recognised, and never fixed.
@@ -136,6 +136,49 @@ async function main() {
 
   const installed = pkg('kernel-core', '5.14.0-503.11.1.el9_5');
   assert.deepEqual([el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [installed, pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons, el9.judgeKernel('5.14.0-427.13.1.el9_4.x86_64', [pkg('kernel-core', '5.14.0-427.13.1.el9_4')])!.verdict.reasons], [['restart'], []]);
+
+  // ---- SUSE
+  const M = 'SUSE:Linux Enterprise Module for Basesystem 15'; const LTSS = ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'];
+  const [SP7, SP6, SAP6] = ['SUSE Linux Enterprise Server 15 SP7', 'SUSE Linux Enterprise Server 15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6'];
+  const records = [
+    suseRecord('SUSE-SU-1', ['CVE-2026-0040'], [`${M} SP7`], [{ 'openssl-3': '3.5.0-150700.5.45.2' }]),
+    suseRecord('SUSE-SU-2', ['CVE-2026-0040', 'CVE-2026-0041'], [`${M} SP7`], [{ 'openssl-3': '3.5.0-150700.5.56.1' }]),
+    suseRecord('SUSE-SU-3', ['CVE-2026-0042'], [`${M} SP4`], [{ libopenssl1_1: '1.1.1l-150400.7.22.1' }]), suseRecord('SUSE-SU-4', ['CVE-2026-0042'], [`${M} SP2`], [{ libopenssl1_1: '1.1.1d-150200.11.57.1' }]),
+    suseRecord('SUSE-SU-5', ['CVE-2026-0043', 'CVE-2026-0044'], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.28.1', 'kernel-azure': '6.4.0-150700.20.9.1', 'dlm-kmp-default': '6.4.0-150700.53.28.1' }]),
+    suseRecord('SUSE-SU-6', ['CVE-2026-0043'], ['SUSE:Linux Enterprise Live Patching 15 SP7'], [{ 'kernel-livepatch-6_4_0-150700_53_16-default': '4-150700.2.1' }]),
+    suseRecord('SUSE-SU-7', ['CVE-2026-0045'], [`${M} SP6`], [{ python311: '3.11.14-150600.3.38.1' }]), suseRecord('SUSE-SU-8', ['CVE-2026-0045', 'CVE-2026-0046'], LTSS, [{ python311: '3.11.15-150600.3.53.1' }]),
+  ];
+  const packs = await suse([SP7, SP6, SAP6], records);
+  const judgeOf = (label: string) => new ReleaseJudge(release(label), packs.filter((entry) => entry.release === label));
+  const [sp7, sp6, sap6] = [SP7, SP6, SAP6].map(judgeOf);
+  const openssl = (version: string) => said(sp7.judge(pkg('openssl-3', version, 'SUSE LLC <https://www.suse.com/>')));
+  assert.deepEqual([openssl('3.5.0-150700.5.42.1').cves, openssl('3.5.0-150700.5.42.1').target, openssl('3.5.0-150700.5.56.1').cves], [['CVE-2026-0040', 'CVE-2026-0041'], '3.5.0-150700.5.56.1', []]);
+  assert.deepEqual([openssl('3.5.0-150700.5.45.2').cves, openssl('3.5.0-150700.5.45.2').doubtful, openssl('3.5.0-150700.5.45.2').reasons], [['CVE-2026-0041'], ['CVE-2026-0040'], ['several_fixes']], 'a flaw corrected twice');
+  // A package left from an older service pack answers to the fix of that one, and of all of them when it had none.
+  const old11 = (version: string) => { const { cves, doubtful, target } = said(sp7.judge(pkg('libopenssl1_1', version))); return [cves.length, doubtful.length, target]; };
+  assert.deepEqual(['1.1.1l-150400.7.19.1', '1.1.1l-150400.7.22.1', '1.1.1d-150200.11.54.1', '1.1.1d-150200.11.57.1', '1.1.1w-150700.9.37', '1.1.0i-150100.14.42.1', '1.1.1d-150300.1.1'].map(old11),
+    [[1, 0, '1.1.1l-150400.7.22.1'], [0, 0, null], [1, 0, '1.1.1d-150200.11.57.1'], [0, 0, null], [0, 0, null], [1, 0, '1.1.1l-150400.7.22.1'], [0, 1, '1.1.1l-150400.7.22.1']]);
+  // After the general support: for the subscribers of LTSS, even a flaw corrected a second time; for SLES for SAP, for all.
+  const python = (judge: ReleaseJudge, version: string) => { const { cves, doubtful, reserved, reservedTarget } = said(judge.judge(pkg('python311', version))); return [cves, doubtful, reserved, reservedTarget]; };
+  assert.deepEqual(python(sp6, '3.11.14-150600.3.35.1'), [['CVE-2026-0045'], [], ['CVE-2026-0046'], '3.11.15-150600.3.53.1']);
+  assert.deepEqual(python(sp6, '3.11.14-150600.3.38.1'), [[], [], ['CVE-2026-0045', 'CVE-2026-0046'], '3.11.15-150600.3.53.1']);
+  assert.deepEqual([python(sp6, '3.11.15-150600.3.53.1'), python(sap6, '3.11.14-150600.3.38.1')], [[[], [], [], null], [['CVE-2026-0046'], ['CVE-2026-0045'], [], null]]);
+  // Who built it. The publisher may be the one another server gave the same name: SUSE's own mark says more than it.
+  for (const publisher of [null, 'SUSE LLC <https://www.suse.com/>', 'Example Corp', 'openSUSE', 'Red Hat, Inc.']) assert.equal(sp7.judge(pkg('openssl-3', '3.5.0-150700.5.42.1', publisher)).kind, 'judged', String(publisher));
+  for (const [name, version, publisher] of [['openssl-3', '3.5.0-150700.5.42.1', 'obs://build.opensuse.org/security'], ['chromium', '143.0-bp157.2.3.1', 'openSUSE'], ['agent', '1.0-1.2', 'Example Corp'], ['nginx', '1.27.3-1', null], ['postgresql16', '16.4-1PGDG.sles15', null]] as const) {
+    assert.deepEqual(sp7.judge(pkg(name, version, publisher)), { kind: 'unrecognised' }, `${name} ${version} ${publisher}`);
+  }
+  // The kernel that runs, by the number and the flavour `uname -r` gives: the other ones installed say nothing.
+  const [ga7, fixed7, azure] = [pkg('kernel-default', '6.4.0-150700.53.16.1'), pkg('kernel-default', '6.4.0-150700.53.28.1'), pkg('kernel-azure', '6.4.0-150700.20.6.1')];
+  const runs = (running: string | null, installed: InstalledPackage[]) => { const found = sp7.judgeKernel(running, installed); return found && [found.name, found.version, found.verdict.cves.length, found.verdict.doubtful.length, found.verdict.target, found.verdict.reasons]; };
+  assert.deepEqual(runs('6.4.0-150700.53.16-default', [azure, ga7]), ['kernel-default', '6.4.0-150700.53.16.1', 2, 0, '6.4.0-150700.53.28.1', []]);
+  assert.deepEqual(runs('6.4.0-150700.53.16-default', [fixed7, ga7]), ['kernel-default', '6.4.0-150700.53.16.1', 2, 0, '6.4.0-150700.53.28.1', ['restart']], 'the corrected one is installed and does not run');
+  assert.deepEqual([runs('6.4.0-150700.53.28-default', [fixed7, ga7]), runs('6.4.0-150700.20.6-azure', [fixed7, azure])], [['kernel-default', '6.4.0-150700.53.28.1', 0, 0, null, []], ['kernel-azure', '6.4.0-150700.20.6.1', 2, 0, '6.4.0-150700.20.9.1', []]], 'each flavour has its own numbers');
+  assert.deepEqual([runs('6.4.0-150700.53.11-default', [fixed7, ga7]), runs(null, [ga7, pkg('kernel-default', '6.4.0-150700.53.11.1')])], [null, ['kernel-default', '6.4.0-150700.53.16.1', 0, 2, '6.4.0-150700.53.28.1', ['kernel_unknown']]]);
+  // A live patch corrects the kernel that runs, and it alone.
+  const livePatch = (version: string) => pkg('kernel-livepatch-6_4_0-150700_53_16-default', version);
+  assert.deepEqual(['4-150700.2.1', '3-150700.2.1'].map((version) => runs('6.4.0-150700.53.16-default', [ga7, livePatch(version)])!.slice(1, 3)), [['6.4.0-150700.53.16.1 (kernel-livepatch 4-150700.2.1)', 1], ['6.4.0-150700.53.16.1', 2]]);
+  assert.deepEqual(['kernel-default', 'kernel-livepatch-6_4_0-150700_53_16-default', 'dlm-kmp-default', 'kernel-firmware-all', 'gpg-pubkey'].map((name) => sp7.judge(pkg(name, '20250206-150700.1.7')).kind), ['kernel_part', 'kernel_part', 'kernel_part', 'judged', 'kernel_part']);
 
   // ---- Alpine
   const v320 = new ReleaseJudge(release('Alpine Linux 3.20'), await apk(['Alpine Linux 3.20'], [

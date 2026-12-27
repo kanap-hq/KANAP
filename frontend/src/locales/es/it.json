@@ -818,6 +818,10 @@
           "failingAlmaLinux": "La última lectura de los avisos de AlmaLinux falló",
           "staleAlmaLinux_one": "Los avisos de AlmaLinux no se han leído desde hace {{count}} día",
           "staleAlmaLinux_other": "Los avisos de AlmaLinux no se han leído desde hace {{count}} días",
+          "suse": "SUSE",
+          "failingSuse": "La última lectura de los avisos de SUSE falló",
+          "staleSuse_one": "Los avisos de SUSE no se han leído desde hace {{count}} día",
+          "staleSuse_other": "Los avisos de SUSE no se han leído desde hace {{count}} días",
           "alpine": "Alpine",
           "failingAlpine": "La última lectura de los avisos de Alpine falló",
           "staleAlpine_one": "Los avisos de Alpine no se han leído desde hace {{count}} día",
@@ -908,7 +912,8 @@
         "reasons": {
           "no_fix": "Sin corrección indicada",
           "version_unknown": "Versión sin registrar",
-          "reserved": "Corregida solo con Ubuntu Pro"
+          "reserved": "Corregida solo con Ubuntu Pro",
+          "reservedLtss": "Corregida solo con SUSE LTSS"
         },
         "otherVersion": "Otra versión: las fuentes no indican ninguna corrección en {{version}}",
         "targetHint": "Las vulnerabilidades conocidas solo en la nueva versión no se cuentan.",
@@ -964,7 +969,8 @@
           "closed": "actualizar a {{version}}",
           "restart": "reiniciar, la versión {{version}} o una posterior está instalada",
           "to_confirm": "por confirmar, actualizar a {{version}}",
-          "reserved": "corregida solo con Ubuntu Pro, en {{version}}"
+          "reserved": "corregida solo con Ubuntu Pro, en {{version}}",
+          "reservedLtss": "corregida solo con SUSE LTSS, en {{version}}"
         },
         "restart": "Reiniciar",
         "restartHint": "El kernel {{version}}, o uno posterior, está instalado: reinicie para usarlo.",
@@ -973,6 +979,11 @@
         "reservedIn_one": "{{count, count}} vulnerabilidad corregida solo para los suscriptores de Ubuntu Pro, en {{version}}",
         "reservedIn_other": "{{count, count}} vulnerabilidades corregidas solo para los suscriptores de Ubuntu Pro, en {{version}}",
         "reservedList": "Corregidas solo con Ubuntu Pro ({{count, count}})",
+        "reservedLtss_one": "{{count, count}} vulnerabilidad corregida solo para los suscriptores de SUSE LTSS",
+        "reservedLtss_other": "{{count, count}} vulnerabilidades corregidas solo para los suscriptores de SUSE LTSS",
+        "reservedLtssIn_one": "{{count, count}} vulnerabilidad corregida solo para los suscriptores de SUSE LTSS, en {{version}}",
+        "reservedLtssIn_other": "{{count, count}} vulnerabilidades corregidas solo para los suscriptores de SUSE LTSS, en {{version}}",
+        "reservedLtssList": "Corregidas solo con SUSE LTSS ({{count, count}})",
         "inUpdates_one": "{{count, count}} vulnerabilidad más en paquetes Linux, agrupada por paquete por actualizar",
         "inUpdates_other": "{{count, count}} vulnerabilidades más en paquetes Linux, agrupadas por paquete por actualizar",
         "seeUpdates": "Ver las actualizaciones",
@@ -1013,6 +1024,7 @@
           "debian": "Fuente: seguimiento de seguridad de Debian, a través de OSV.dev (CC BY 4.0)",
           "redhat": "Fuente: avisos de seguridad de Red Hat, a través de OSV.dev (CC BY 4.0)",
           "almalinux": "Fuente: erratas de AlmaLinux (MIT)",
+          "suse": "Fuente: actualizaciones de seguridad de SUSE, a través de OSV.dev (CC BY 4.0)",
           "alpine": "Fuente: seguimiento de seguridad de Alpine, a través de OSV.dev (CC BY-SA 4.0)"
         },
         "doubt": {
@@ -1043,6 +1055,7 @@
           "failed": "Paquetes sin examinar: el examen de este contenedor falló. Añada un archivo nuevo de su imagen.",
           "no_system": "Paquetes sin examinar: el archivo no indica ninguna distribución Linux.",
           "not_examined": "Paquetes sin examinar: los avisos de {{release}} no se leen en esta versión.",
+          "incomplete_advisories": "Paquetes sin examinar: los avisos públicos que lee Kadratis (OSV) no tienen todas las actualizaciones publicadas para {{release}}.",
           "not_read": "Paquetes aún sin examinar: los avisos de {{release}} están por leer.",
           "kernelMissing": {
             "foreign": "Kernel sin examinar: no es uno de los de la distribución.",

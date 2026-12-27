@@ -310,8 +310,13 @@ export type FeedSourceStatus = {
 };
 
 const DAY = 24 * 60 * 60 * 1000;
-/** A feed not read for longer than this warns. */
-export const STALE_AFTER_DAYS = 3;
+/**
+ * A feed older than this warns. The advisories of a distribution, read from a copy, have the date of their file: some
+ * publish nothing for days, and a copy that is up to date must not warn. A reading that fails says so at once.
+ */
+const STALE_AFTER_DAYS = 3;
+const DISTRIBUTION_STALE_AFTER_DAYS = 14;
+const DISTRIBUTIONS = new Set<FeedSourceName>(['ubuntu', 'debian', 'redhat', 'almalinux', 'suse', 'alpine'] satisfies Distribution[]);
 
 export type FeedAge = {
   source: FeedSourceName;
@@ -337,7 +342,7 @@ export function feedAges(items: FeedSourceStatus[] | null | undefined, now: Date
       const readAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
       let warning: FeedAge['warning'] = null;
       if (item.failing) warning = { kind: 'failing' };
-      else if (readAt && now.getTime() - readAt.getTime() > STALE_AFTER_DAYS * DAY) {
+      else if (readAt && now.getTime() - readAt.getTime() > (DISTRIBUTIONS.has(item.source) ? DISTRIBUTION_STALE_AFTER_DAYS : STALE_AFTER_DAYS) * DAY) {
         warning = { kind: 'stale', days: Math.floor((now.getTime() - readAt.getTime()) / DAY) };
       }
       return { source: item.source, readAt, scoreDate: scoreDateOf(item), warning };

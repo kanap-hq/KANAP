@@ -477,7 +477,7 @@ La página [Vulnerabilidades](../vulnerabilities.md), sus notificaciones por cor
 Notas:
 
 - La API necesita acceso HTTPS saliente, puerto 443, a `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` y `euvdservices.enisa.europa.eu`, o a sus réplicas (consulte [Reglas de cortafuegos](#reglas-de-cortafuegos)).
-- Para los servidores Linux cuyo inventario incluye sus paquetes, y para los contenedores de las aplicaciones, la API lee también los avisos de sus distribuciones: acceso HTTPS saliente, puerto 443, a `security-metadata.canonical.com` y `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, Alpine), `deb.debian.org` (Debian) y `dl-cdn.alpinelinux.org` (Alpine). Sin ellos ni una [réplica](#linux-packages-mirror), los paquetes no se examinan y la ficha de cada servidor o aplicación lo dice.
+- Para los servidores Linux cuyo inventario incluye sus paquetes, y para los contenedores de las aplicaciones, la API lee también los avisos de sus distribuciones: acceso HTTPS saliente, puerto 443, a `security-metadata.canonical.com` y `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) y `dl-cdn.alpinelinux.org` (Alpine). Sin ellos ni una [réplica](#linux-packages-mirror), los paquetes no se examinan y la ficha de cada servidor o aplicación lo dice.
 - Leer los avisos de Ubuntu ocupa memoria durante menos de un minuto al día: unos 150 MB más en la API, y 65 MB para el programa `unxz` que ejecuta en el mismo contenedor.
 - Una dirección que redirige los avisos o las listas de paquetes a otro host se rechaza: `LINUX_PACKAGES_FEED_URL` indica la dirección final de una réplica. Una dirección con nombre de usuario y contraseña (`https://user:password@…`) también se rechaza, y la API lo indica al arrancar.
 - Sin réplica, la lista CVE.org procede de las releases de GitHub: la exportación completa en la primera lectura (unos 640 MB, leídos en aproximadamente un minuto), y después los cambios diarios, de 0,5 a 13 MB al día. La API necesita acceso HTTPS saliente, puerto 443, a `api.github.com`, `github.com` y `release-assets.githubusercontent.com`.
@@ -500,6 +500,7 @@ Notas:
 | Cada versión de Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` y `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` para 12) |
 | Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
 | AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, una vez para todas las versiones |
 | Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, una vez para todas las versiones |
 | Cada versión de Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` y el mismo con `community` (`v3.22` para 3.22) |
 
@@ -513,7 +514,7 @@ wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
 
 Una dirección web se consulta una vez al día. Los archivos de una carpeta se leen en la siguiente ejecución de la tarea `vulnerability-feed` después de que cambien, y los datos están tan al día como los últimos archivos copiados. Un archivo que falta se nombra en la página [Fuentes externas](../external-feeds.md).
 
-Kadratis muestra la fecha de los avisos copiados (`Last-Modified` en un servidor web, la fecha de modificación en una carpeta) como fecha de la lectura, y avisa cuando es demasiado antigua. `wget -N` conserva la fecha del editor: cuando una distribución no publica nada durante unos días, como puede ocurrir con AlmaLinux y Alpine, el aviso también aparece en una copia al día.
+Kadratis muestra la fecha de los avisos copiados (`Last-Modified` en un servidor web, la fecha de modificación en una carpeta) como fecha de la lectura, y avisa cuando tiene más de 14 días. `wget -N` conserva la fecha del editor, y algunas distribuciones, como AlmaLinux y Alpine, pueden no publicar nada durante varios días. En una copia de la lista CVE.org, que se publica cada día, el aviso llega a los tres días.
 
 ## Opcional: catálogo de tecnologías { #optional-technology-catalog }
 
@@ -882,7 +883,7 @@ Solo es necesario si la función correspondiente está activada.
 | `epss.empiricalsecurity.com`, o su réplica | 443 | Puntuaciones EPSS del día | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, o su réplica | 443 | Base europea de vulnerabilidades (ENISA): catálogo europeo e identificadores EUVD | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | La lista CVE.org (fichas redactadas por los editores) | Si `VULNERABILITY_FEED_ENABLED=true`, salvo con `CVE_LIST_FEED_ENABLED=false` o si `CVE_LIST_EXPORT_URL` designa una réplica |
-| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avisos de seguridad de Ubuntu, Debian, Red Hat, AlmaLinux y Alpine, y listas de paquetes de Ubuntu, Debian y Alpine | Si `VULNERABILITY_FEED_ENABLED=true` y un inventario incluye los paquetes de servidores Linux, o una aplicación tiene contenedores, salvo si `LINUX_PACKAGES_FEED_URL` indica una réplica |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avisos de seguridad de Ubuntu, Debian, Red Hat, AlmaLinux, SUSE y Alpine, y listas de paquetes de Ubuntu, Debian y Alpine | Si `VULNERABILITY_FEED_ENABLED=true` y un inventario incluye los paquetes de servidores Linux, o una aplicación tiene contenedores, salvo si `LINUX_PACKAGES_FEED_URL` indica una réplica |
 | `endoflife.date`, o su réplica | 443 | Versiones y fechas de fin de soporte del catálogo de tecnologías | Si `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Tipos de cambio anuales | Opcional |
 | `open.er-api.com` | 443 | Tipos de cambio al contado | Opcional |

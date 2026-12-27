@@ -4197,6 +4197,7 @@
       "debian": "Debian, a través de OSV.dev (CC BY 4.0)",
       "redhat": "Red Hat, a través de OSV.dev (CC BY 4.0)",
       "almalinux": "AlmaLinux (MIT)",
+      "suse": "SUSE, a través de OSV.dev (CC BY 4.0)",
       "alpine": "Alpine, a través de OSV.dev (CC BY-SA 4.0)"
     },
     "technologyCatalog": "Catálogo de tecnologías (endoflife.date)",
