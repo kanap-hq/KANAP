@@ -148,9 +148,13 @@ describe('OidcSignInCard', () => {
     expect(within(received).getByText('alice@example.test')).toBeTruthy();
     expect(screen.getByText('auth.oidc.testPassed')).toBeTruthy();
     api.post.mockResolvedValue({ data: ON });
+    const reread = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     fireEvent.click(button('auth.oidc.turnOn'));
     expect(await screen.findByText('auth.oidc.status.on')).toBeTruthy();
     expect(api.post).toHaveBeenCalledWith('/admin/auth/oidc/activate', {});
+    // The page reads its settings again: Disconnect and the Microsoft card depend on them.
+    expect(reread).toHaveBeenCalledWith({ queryKey: ['admin-auth-settings'] });
+    reread.mockRestore();
     await waitFor(() => expect(refreshTenantInfo).toHaveBeenCalled());
     expect(refreshMe).toHaveBeenCalled();
   });

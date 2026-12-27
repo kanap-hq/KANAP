@@ -24,7 +24,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useFeatures } from '../../config/FeaturesContext';
 import { KanapDialog, WorkingLabel } from '../../components/design';
 import EntraApplicationCard from '../../components/admin/EntraApplicationCard';
-import OidcSignInCard, { OIDC_QUERY_KEY, returnedOidcTest } from '../../components/admin/OidcSignInCard';
+import OidcSignInCard, { AUTH_SETTINGS_QUERY_KEY, OIDC_QUERY_KEY, returnedOidcTest } from '../../components/admin/OidcSignInCard';
 import { isInstallationOperator } from './adminMenu';
 
 type DirectorySyncInfo = {
@@ -158,7 +158,7 @@ export default function AdminAuthPage() {
 
   // Every hook runs before the refusal below: the rights or the host may change between two renders.
   const { data, isLoading, isError, error, refetch } = useQuery<AuthSettings, any>({
-    queryKey: ['admin-auth-settings'],
+    queryKey: AUTH_SETTINGS_QUERY_KEY,
     queryFn: async () => {
       const res = await api.get('/admin/auth/settings');
       return res.data;
@@ -208,7 +208,7 @@ export default function AdminAuthPage() {
     autosave.choose('directory_sync_enabled', async () => {
       try {
         await api.post('/admin/auth/directory-sync/settings', { enabled: checked });
-        queryClient.setQueryData<AuthSettings>(['admin-auth-settings'], (prev) =>
+        queryClient.setQueryData<AuthSettings>(AUTH_SETTINGS_QUERY_KEY, (prev) =>
           prev?.directory_sync ? { ...prev, directory_sync: { ...prev.directory_sync, enabled: checked } } : prev);
       } catch (failure) {
         if (!isTransientSaveFailure(failure)) setDailyChoice(null);

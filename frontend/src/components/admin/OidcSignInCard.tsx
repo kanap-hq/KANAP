@@ -48,6 +48,8 @@ export type OidcState = {
 export type OidcTestOutcome = { ok: boolean; code?: string; detail?: string | null; claims?: Array<[string, string]> };
 
 export const OIDC_QUERY_KEY = ['admin-auth-oidc'] as const;
+/** What the whole Authentication page reads: the provider in use, and what a disconnect does. */
+export const AUTH_SETTINGS_QUERY_KEY = ['admin-auth-settings'];
 const DOC_PAGE = 'on-premise/sso-openid-connect';
 const DEFAULT_SCOPES = 'openid profile email';
 const DEFAULT_EMAIL_CLAIM = 'email';
@@ -210,8 +212,8 @@ export default function OidcSignInCard({ canWrite, microsoftConnected, returnedT
     const code = getApiErrorCode({ response: (error as NonNullable<Parameters<typeof getApiErrorCode>[0]> | null)?.response });
     setRefusal({ field: FIELD_OF_CODE[code] ?? null, message: getApiErrorMessage(error, t, fallback) });
   };
-  /** The sign-in page and the invitations follow the change without a reload. */
-  const followed = () => Promise.all([refreshMe(), refreshTenantInfo()]);
+  /** The rest of the page (Microsoft card, Disconnect), the sign-in page and the invitations follow the change without a reload. */
+  const followed = () => Promise.all([queryClient.invalidateQueries({ queryKey: AUTH_SETTINGS_QUERY_KEY }), refreshMe(), refreshTenantInfo()]);
 
   const save = async (): Promise<boolean> => {
     setRefusal(null);
