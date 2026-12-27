@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import type { DataSource } from 'typeorm';
 import { application, apply, asset, decideServer, host, read, runInventorySpec, software, technology, type World } from '../../../inventory/__tests__/inventory.fixtures';
-import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
+import { VulnerabilityUpdatesInputSchema, vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
 import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.query';
 import { feedReadStates } from '../../../installation/feeds-installation-status';
 import { takeTenantRunLock } from '../../../common/tenant-run-lock';
@@ -593,6 +593,27 @@ async function testSeverityOfTheKernel(world: World) {
   assert.equal((await feed.followedProducts()).includes('o:linux:linux_kernel'), false, 'a workspace without a kernel examined asks for nothing more');
 }
 
+/** A flaw without a severity is shown as "Not rated": the filter finds it, in both views, in the address and for the assistant. */
+async function testNotRated(world: World) {
+  const s = await estate(world);
+  await world.mg.query(`UPDATE vulnerability_cves SET severity = NULL, cvss_score = NULL WHERE cve_id = $1`, [cve(5)]);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const [system] = await world.mg.query(`SELECT technology_id, technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [world.tenantId, s.servers[0]]);
+  await world.mg.query(`INSERT INTO vulnerability_cves (cve_id, cvss_score, severity, published_at) VALUES ($1, NULL, NULL, now()), ($2, 9, 'critical', now())`, [cve(8), cve(9)]);
+  await world.mg.query(
+    `INSERT INTO technology_vulnerabilities (tenant_id, technology_id, technology_version_id, cve_id, match_basis, state, matching, detected_at)
+     SELECT $1, $2, $3, id, 'version_in_range', 'to_review', true, now() FROM unnest($4::text[]) AS id`, [world.tenantId, system.technology_id, system.technology_version_id, [cve(8), cve(9)]]);
+  const rows = async (filters: object) => (await s.list.list({ alerts: 'all', ...filters }, s.opts, ALL)).items.map((item) => item.cve_id).sort();
+  const updates = async (filters: object) => (await s.updates.list(filters, s.opts, ALL)).items.map((item) => item.package?.name);
+  const model = (...values: string[]) => ({ filters: JSON.stringify({ severity: { filterType: 'set', values } }) });
+  for (const asked of [model('unknown'), { severity: 'unknown' }]) assert.deepEqual([await rows(asked), await updates(asked)], [[cve(8)], ['linux']], JSON.stringify(asked));
+  assert.deepEqual([await rows(model('unknown', 'critical')), await updates(model('unknown', 'critical'))], [[cve(8), cve(9)], ['openssl', 'linux']]);
+  assert.deepEqual([await rows(model('critical')), await updates(model('critical'))], [[cve(9)], ['openssl']]);
+  const input = VulnerabilityUpdatesInputSchema.parse({ severity: ['unknown'] });
+  assert.deepEqual((await vulnerabilityUpdatesAnswer(s.updates, input, s.opts, ALL, null) as any).items.map((item: any) => item.package.name), ['linux']);
+}
+
 /** Red Hat: only what was fixed is published, and the number without a fix is not known. */
 async function testRedHat(world: World) {
   const rpm = (name: string, version: string) => software('Red Hat, Inc.', name, version, { package_format: 'rpm' });
@@ -654,4 +675,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

@@ -199,6 +199,7 @@ describe('VulnerabilitiesPage', () => {
     expect(await column('technology').filterParams.getValues({})).toEqual([{ value: 'TEC-1', label: 'TEC-1 Tomcat' }]);
     expect(column('technology').valueFormatter({ value: ROW.technology })).toBe('TEC-1 Tomcat');
     expect((await column('state').filterParams.getValues({})).map((v: any) => v.label)).toEqual(['To review', 'Handled', 'Not affected']);
+    expect((await column('severity').filterParams.getValues({})).map((v: any) => v.label)).toEqual(['Critical', 'High', 'Medium', 'Low', 'None', 'Not rated']);
     // Critical in orange.
     const Severity = column('severity').cellRenderer;
     render(<ThemeProvider theme={createAppTheme('light')}><Severity data={ROW} /></ThemeProvider>);
@@ -247,6 +248,8 @@ describe('VulnerabilitiesPage', () => {
       severity: { filterType: 'set', values: ['high'] },
     });
     expect(filterModelFromSearch('?version=none').version).toEqual({ filterType: 'set', values: [null] });
+    expect(filterModelFromSearch('?severity=unknown').severity).toEqual({ filterType: 'set', values: ['unknown'] });
+    expect(filterModelFromSearch('?severity=urgent').severity).toBeUndefined();
     // The technology record's link: the row of that CVE for that technology and version, whatever its state.
     expect(filterModelFromSearch('?technology=TEC-4&version=none&state=all&q=CVE-2026-1001')).toEqual({
       technology: { filterType: 'set', values: ['TEC-4'] },
