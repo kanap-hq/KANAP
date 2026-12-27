@@ -50,8 +50,17 @@ export class NameIndex {
 
 /** One word that never says which product it is: `server`, `agent` (`isBareProductName`), a platform, or a short one of those. A short name such as `Git` does. */
 const NO_PRODUCT = new Set(['windows', 'linux', 'unix', 'mac', 'macos', 'android', 'ios', 'sensor', 'api', 'app', 'cms', 'crm', 'erp', 'hub', 'sdk', 'web']);
-const isGeneric = (key: string): boolean => !key.includes(' ') && (NO_PRODUCT.has(key) || (key.length > 3 && isBareProductName(key)));
+export const isGeneric = (key: string): boolean => !key.includes(' ') && (NO_PRODUCT.has(key) || (key.length > 3 && isBareProductName(key)));
 const samePublisher = (a: readonly string[], b: readonly string[]) => starts(a, b) || starts(b, a);
+
+/** Whether a published vendor is the publisher an inventory gives, also written in one word (`RocketChat`) or as an account (`ipavlov`, Igor Pavlov). */
+export function isPublisher(vendor: string, publisher: string | null): boolean {
+  const [a, b] = [vendor, publisher].map((name) => readProductName({ vendor: name, product: '' }).brand);
+  if (a.length === 0 || b.length === 0) return false;
+  const oneWord = (one: readonly string[], other: readonly string[]) => one.length === 1
+    && (other.some((_, index) => other.slice(0, index + 1).join('') === one[0]) || (other.length === 2 && `${other[0][0]}${other[1]}` === one[0]));
+  return samePublisher(a, b) || oneWord(a, b) || oneWord(b, a);
+}
 
 /**
  * Whether a product found by a part of its name may be the software: the same publisher, the whole name

@@ -5,6 +5,7 @@ import {
   software, softwareNamed, technology, withoutCveList,
   type Harness, type World,
 } from './inventory.fixtures';
+import type { InventoryNamesService } from '../inventory-names.service';
 import { inventoryDisagreements } from '../server-disagreements';
 
 // The software inventory from its reading to its links (lot V6a of 26.12.5): nothing reaches the
@@ -377,6 +378,32 @@ async function testDecisions(world: World) {
   await world.mg.query(`DELETE FROM asset_technologies WHERE tenant_id = $1`, [world.tenantId]);
   await world.mg.query(`DELETE FROM technologies WHERE tenant_id = $1 AND name = 'Alpha Pro'`, [world.tenantId]);
   assert.deepEqual([(await softwareNamed(world, 'Alpha Tool')).state, (await softwareNamed(world, 'Alpha Tool')).reason], ['to_decide', 'target_deleted']);
+}
+
+/** A technology created from a published name also follows the product named as its own publisher, when the inventory says that vendor publishes it. */
+async function testOwnName(world: World) {
+  for (const [vendor, product, count] of [
+    ['7-Zip', '7-Zip', 5], ['ipavlov', '7-Zip', 1], ['mcmilk', '7-Zip', 2], ['Mattermost', 'Mattermost', 4], ['jenkins', 'mattermost', 1], ['Notepad++', 'Notepad++', 2], ['cxasm', 'notepad--', 1],
+    ['express', 'express', 1], ['Ubiquiti Inc', 'Express', 2], ['RocketChat', 'Rocket.Chat', 1], ['Rocket.Chat', 'Rocket.Chat', 2], ['agent', 'agent', 3], ['Contoso', 'Agent', 1],
+  ] as const) await published(world.mg, vendor, product, count);
+  await asset(world, 'caen-desk');
+  await read(world, [host('caen-desk', [software('Igor Pavlov', '7-Zip 24.08 (x64)', '24.08')], { kind: 'Desktop' })]);
+  await decide(world, '7-Zip', { action: 'link', target: { kind: 'cve_name', vendor: 'ipavlov', product: '7-Zip' } });
+  await apply(world);
+  const [{ cve_names: written }] = await world.mg.query(`SELECT cve_names FROM technologies WHERE tenant_id = $1 AND name = '7-Zip'`, [world.tenantId]);
+  assert.deepEqual(written.map(({ vendor }: { vendor: string }) => vendor), ['7-Zip', 'ipavlov'], 'its own name, never the fork');
+
+  const service = world.h.get<InventoryNamesService>('inventory/inventory-names.service', 'InventoryNamesService');
+  const vendors = async (vendor: string, product: string, ...publishers: string[]) => (await service.spellings(world.mg, { vendor, product }, publishers)).map((name) => name.vendor);
+  assert.deepEqual(await vendors('RocketChat', 'Rocket.Chat', 'Rocket.Chat Support'), ['RocketChat', 'Rocket.Chat']);
+  assert.deepEqual(await vendors('7-Zip', '7-Zip', 'Igor Pavlov'), ['7-Zip', 'ipavlov'], 'and from it, the publisher the source gives');
+  assert.deepEqual(await vendors('ipavlov', '7-Zip'), ['ipavlov'], 'no publisher given');
+  assert.deepEqual(await vendors('mcmilk', '7-Zip', 'Igor Pavlov'), ['mcmilk']);
+  assert.deepEqual(await vendors('jenkins', 'mattermost', 'Mattermost, Inc.'), ['jenkins']);
+  assert.deepEqual(await vendors('Ubiquiti Inc', 'Express', 'Adobe Inc.'), ['Ubiquiti Inc']);
+  assert.deepEqual(await vendors('cxasm', 'notepad--', 'Don HO'), ['cxasm']);
+  assert.deepEqual(await vendors('cxasm', 'notepad--', 'cxasm'), ['cxasm'], 'the signs of a name count');
+  assert.deepEqual(await vendors('Contoso', 'Agent', 'Contoso'), ['Contoso'], 'a generic name says no product');
 }
 
 /** Which record a machine is, and what a person may answer. */
@@ -836,7 +863,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testOwnName, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];
