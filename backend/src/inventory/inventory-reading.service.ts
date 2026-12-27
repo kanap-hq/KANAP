@@ -6,6 +6,7 @@ import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
+import { writtenOnceSql } from './inventory-plan';
 import { withoutNestedLoops } from './inventory-statement';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
@@ -27,7 +28,7 @@ export type ReadingCounts = {
 export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, installations: 0, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 });
 
 type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
-type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; missing: boolean };
+type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; /** A decision let go of its link, which it still knows (`LET_GO`). */ left: boolean | null; missing: boolean };
 
 /** What becomes of a machine (`asset_external_links.proposal`). Without `action`: to decide. */
 export type Proposal = {
@@ -189,8 +190,8 @@ export class InventoryReadingService {
     const hostIds = await this.storeHosts(mg, tenantId, source, wanted, counts);
 
     const stored: StoredInstallation[] = await mg.query(
-      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_to IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
-         FROM inventory_installations WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
+      `SELECT id, host_id, software_id, version, COALESCE(${writtenOnceSql('i')}, false) AS written, applied_to LIKE 'link:%' AS left, missing_since IS NOT NULL AS missing
+         FROM inventory_installations i WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
       [tenantId, Array.from(hostIds.values())],
     );
     const before = new Map<string, StoredInstallation[]>();
@@ -225,7 +226,7 @@ export class InventoryReadingService {
         const news = Array.from(versions).filter((version) => !rows.some((row) => row.version === version)).sort();
         // An update: the row follows the version, so that its link does too.
         for (const version of news) {
-          const row = left.find((item) => item.written) ?? left[0];
+          const row = left.find((item) => item.written) ?? left.find((item) => item.left) ?? left[0];
           if (!row) { inserted.push({ host_id: hostId, software_id: softwareId, version }); continue; }
           left.splice(left.indexOf(row), 1);
           changed.push({ id: row.id, version });
@@ -447,7 +448,7 @@ export class InventoryReadingService {
   private async kept(mg: EntityManager, tenantId: string, rows: readonly StoredHost[]): Promise<Set<string>> {
     const written: Array<{ id: string }> = rows.length === 0 ? [] : await withoutNestedLoops(mg,
       `SELECT id FROM asset_external_links h WHERE tenant_id = $1 AND id = ANY($2::uuid[])
-          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to IS NOT NULL))`,
+          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to NOT LIKE 'link:%'))`,
       [tenantId, rows.map(({ id }) => id)],
     );
     return new Set([...written.map(({ id }) => id), ...rows.filter((row) => row.asset_id || row.proposal.by === 'person').map(({ id }) => id)]);

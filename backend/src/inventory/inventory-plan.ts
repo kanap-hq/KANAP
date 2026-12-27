@@ -22,6 +22,8 @@ export type PlanInstallation = {
   version: string;
   link_id: string | null;
   applied_version: string | null;
+  /** The link a decision let go of, which the next one of the same technology takes up again (`LET_GO`). */
+  left_link?: string | null;
 };
 export type PlanLink = {
   id: string;
@@ -83,9 +85,16 @@ export function isPending(row: Pick<PlanInstallation, 'version' | 'link_id' | 'a
   return row.applied_version == null ? row.link_id == null : row.link_id != null && row.applied_version !== row.version;
 }
 
-/** Lets go of what was written for a row `i` of `inventory_installations`, in SQL. What a person deleted stays known (`applied_to`). */
+/**
+ * Lets go of what was written for a row `i` of `inventory_installations`, in SQL. `applied_to` keeps what a person
+ * deleted, or the link let go of (`link:<id>`): decided the same again, the installation finds its own link.
+ */
 export const LET_GO = `link_id = NULL, assignment_id = NULL, applied_version = NULL,
-  applied_to = CASE WHEN i.link_id IS NULL AND i.assignment_id IS NULL THEN i.applied_to END`;
+  applied_to = CASE WHEN i.link_id IS NOT NULL THEN 'link:' || i.link_id WHEN i.assignment_id IS NULL THEN i.applied_to END`;
+/** The link let go of, in SQL (`LET_GO`). */
+export const leftLinkSql = (i: string): string => `CASE WHEN ${i}.applied_to LIKE 'link:%' THEN substr(${i}.applied_to, 6)::uuid END`;
+/** Whether something is written for a row, or a person deleted what was, in SQL: a link let go of is neither. */
+export const writtenOnceSql = (i: string): string => `(${i}.link_id IS NOT NULL OR ${i}.assignment_id IS NOT NULL OR ${i}.applied_to NOT LIKE 'link:%')`;
 
 /** `isPending`, in SQL, for a row of `inventory_installations` not missing. */
 export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL
@@ -95,6 +104,7 @@ export function planGroup(group: PlanGroup): GroupPlan {
   const plan: GroupPlan = { writes: [], held: [], fills: [], removed: [], unchanged: 0 };
   const ours = group.links.filter((link) => speaksFor(group.source, link));
   const others = group.links.filter((link) => !ours.includes(link));
+  const linkOf = (item: PlanInstallation) => ours.find(({ id }) => id === (item.link_id ?? item.left_link));
   if (others.length > 0) {
     const read = new Map<string, Array<{ id: string; number: string; own: boolean }>>();
     const speakerOf = (item: PlanInstallation) => {
@@ -132,7 +142,7 @@ export function planGroup(group: PlanGroup): GroupPlan {
   const followed = new Map<string, Branch>();
   for (const item of group.installations) {
     const { number, word } = versionRead(group.versions, item);
-    const own = ours.find(({ id }) => id === item.link_id);
+    const own = linkOf(item);
     // A word says nothing beside a number.
     const heard = own ? !isNumbered(own) : !ours.some(isNumbered);
     const found = branchOf(group.versions, number ?? (heard ? word : null), item.software_name);
@@ -141,12 +151,12 @@ export function planGroup(group: PlanGroup): GroupPlan {
     const branch = branchNamed(found.label, found.id);
     branch.items.push(item);
     if (number && (!branch.number || older(number, branch.number))) branch.number = number;
-    if (item.link_id) followed.set(item.link_id, branch);
+    if (own) followed.set(own.id, branch);
   }
   // Without a version, a software follows the others of its product on the server, and changes nothing of a link it already has.
   const [first] = Array.from(branches.values());
   for (const item of silent) {
-    const link = ours.find(({ id }) => id === item.link_id);
+    const link = linkOf(item);
     const branch = (link && followed.get(link.id)) ?? (link || !first ? branchNamed(link?.label ?? null, link?.technology_version_id ?? null) : first);
     branch.items.push(item);
   }
@@ -158,7 +168,7 @@ export function planGroup(group: PlanGroup): GroupPlan {
   });
   for (const { branch, link: same } of wanted) {
     // The link of an installation that changed branch follows it, and so does the one a file wrote for another version; a link nothing explains is left, and signalled.
-    const link = same ?? branch.items.map((item) => ours.find(({ id }) => id === item.link_id)).find((item) => item && free.has(item))
+    const link = same ?? branch.items.map(linkOf).find((item) => item && free.has(item))
       ?? (group.removed ? null : ours.find((item) => free.has(item) && (branch.label === null || (item.source_ref !== group.source && (branch.number || !item.installed_version))))) ?? null;
     if (link) free.delete(link);
     // What the source does not say never erases what the record has: its version, nor its number while the version stays.
@@ -291,10 +301,11 @@ function mostFrequent(values: readonly number[]): number {
 /** Marks the versions a person renamed with the name their numbers would give them: they are not created again. */
 export function renamedVersions({ versions, installations, links }: Pick<PlanGroup, 'versions' | 'installations' | 'links'>): void {
   for (const item of installations) {
-    const link = item.applied_version ? links.find(({ id, source }) => id === item.link_id && source === INVENTORY_LINK_SOURCE) : null;
+    const link = links.find(({ id, source }) => id === (item.link_id ?? item.left_link) && source === INVENTORY_LINK_SOURCE);
+    const written = item.link_id ? item.applied_version : link?.installed_version;
     const version = link?.technology_version_id ? versions.find(({ id }) => id === link.technology_version_id) : null;
-    if (!version) continue;
-    const { number } = versionRead(versions, { ...item, version: item.applied_version! });
+    if (!version || !written) continue;
+    const { number } = versionRead(versions, { ...item, version: written });
     const branch = number && branchOf(versions, number, item.software_name);
     if (branch && !branch.id) version.called = [...(version.called ?? []), branch.label.toLowerCase()];
   }
