@@ -212,6 +212,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   round_input: 'round_input',
   link: 'link',
   attachment: 'attachment',
+  container: 'container',
   contact: 'contact',
   application: 'application',
   technology: 'technology',
@@ -1359,11 +1360,18 @@ function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   return [];
 }
 
-/** A sub-location: its creation and removal name it, its update reads its fields. */
-function subItemChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
-  const name = labelOf(row, ['name']);
-  if (row.action === 'create') return [{ field: 'sub_item', event: 'added', after: name }];
-  if (row.action === 'delete') return [{ field: 'sub_item', event: 'removed', before: name }];
+/** The image of a container and its tag, `registry.example/app/postgres:15`, as they are after the change. */
+function containerLabel(row: AuditRow): string | null {
+  const image = isPlainObject(row.after_json) ? row.after_json : row.before_json;
+  const [name, tag] = ['name', 'version'].map((field) => (isPlainObject(image) && typeof image[field] === 'string' ? String(image[field]).trim() : ''));
+  return name && tag ? `${name}:${tag}` : name || null;
+}
+
+/** A sub-location, a container of an application: its creation and removal name it, its update reads its fields. */
+function namedChildChanges(kind: 'sub_item' | 'container', row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const name = kind === 'container' ? containerLabel(row) : labelOf(row, ['name']);
+  if (row.action === 'create') return [{ field: kind, event: 'added', after: name }];
+  if (row.action === 'delete') return [{ field: kind, event: 'removed', before: name }];
   return genericChanges(row, ctx, { label: row.table_name });
 }
 
@@ -2627,7 +2635,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
     case 'value':
       return valueChanges(row, ctx);
     case 'sub_item':
-      return subItemChanges(row, ctx);
+    case 'container':
+      return namedChildChanges(kind, row, ctx);
     case 'person':
       return personChanges(row, ctx);
     case 'leg':
@@ -2838,8 +2847,9 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       return null;
     }
     case 'sub_item':
+    case 'container':
       // The event line of a creation or removal carries the name; an update names it in its title.
-      return row.action === 'create' || row.action === 'delete' ? null : labelOf(row, ['name']);
+      return row.action === 'create' || row.action === 'delete' ? null : kind === 'container' ? containerLabel(row) : labelOf(row, ['name']);
     case 'leg': {
       const order = Array.isArray(row.before_json) || Array.isArray(row.after_json)
         ? (legOrderOf(row.after_json, row.record_id ? String(row.record_id).toLowerCase() : null)

@@ -113,7 +113,7 @@ export type InventoryServer = {
   missing_since: string | null;
   /** Whether Netbox has it too; null when Netbox is not there to know. */
   netbox?: 'seen' | 'missing' | 'unknown' | null;
-  /** What Apply changes on its record, beside its software. Asked for with `updates`. */
+  /** What Apply changes on its record, beside its software. Asked for with `updates`, and given for the servers in `ready`. */
   updates?: { operating_system?: { from: string | null; to: string; /** The exact number alone. */ number?: string }; fields?: Array<{ field: string; to: string }> } | null;
 };
 

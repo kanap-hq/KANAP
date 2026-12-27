@@ -26,7 +26,7 @@ Jede Technologie wird so verglichen:
 - **Versionen in Herstellereinträgen**: Dieselben Regeln gelten für die Versionen, die ein CVE.org-Eintrag nennt. Eine Version, die Kadratis nicht mit denen des Herstellers vergleichen kann, gilt als betroffen, und ihre Spalte **Abgleich** zeigt **Zu bestätigen**. Das geschieht, wenn Ihre Version nach einem Jahr benannt ist und der Hersteller seine Komponenten nummeriert, zum Beispiel `2021` gegenüber `106`. Prüfen Sie dann im Eintrag des Herstellers, ob Ihre Version betroffen ist.
 - **Betriebssysteme**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server und CentOS werden über ihre Hauptversion verglichen, Ubuntu über Jahr und Monat, so wie die NVD sie veröffentlicht: `9.4` erhält die Schwachstellen von `9`, und `22.04.3 LTS` die von `22.04`. IBM AIX, IBM i und Oracle Solaris werden über ihre ersten beiden Zahlen verglichen: `7.3.2` erhält die Schwachstellen von `7.3`. Ohne [genaue Version](#exact-version) wird Windows Server nur über sein Jahr verglichen: Eine Version `2019` ist von jeder Schwachstelle von Windows Server 2019 betroffen, auch von denen, die ein Update bereits behoben hat. Mit ihr, etwa `10.0.17763.5329`, berücksichtigt Kadratis die installierten Updates. 2012 und 2012 R2 werden über ihre Bezeichnung unterschieden, ebenso 2008 und 2008 R2.
 - **Unbekannte Version**: Ein Server oder eine Anwendung ohne Version ist potenziell von jeder Schwachstelle des Produkts betroffen. Die Zeile zeigt in der Spalte **Version** **Nicht erfasst**.
-- **Linux-Distributionen**: Eine Distribution veröffentlicht ihre Schwachstellen pro Paket. Kadratis sieht die Schwachstellen, die der Hersteller einer Version der Distribution zuordnet. Kadratis sieht weder die auf einem Server installierten Pakete noch ihren Updatestand. Ob ein Server betroffen ist, prüfen Sie am Paket im Sicherheitstracker des Anbieters: Die Technologie führt dorthin, unter ihrer Versionstabelle (siehe [Technologien](technologies.md#versionen-aus-dem-katalog)).
+- **Linux-Distributionen**: Eine Distribution veröffentlicht ihre Schwachstellen pro Paket. Führt das Inventar eines Servers seine Pakete auf, vergleicht Kadratis jedes mit dem, was die Distribution veröffentlicht (siehe [Linux-Pakete](#linux-packages)). Ohne diese Liste sieht Kadratis nur die Schwachstellen, die der Hersteller einer Version der Distribution zuordnet. Ob ein solcher Server betroffen ist, prüfen Sie am Paket im Sicherheitstracker des Anbieters: Die Technologie führt dorthin, unter ihrer Versionstabelle (siehe [Technologien](technologies.md#versionen-aus-dem-katalog)).
 
 Manche Schwachstellen gelten nur, wenn zwei Produkte zusammen laufen, zum Beispiel Tomcat unter Windows. Kadratis zeigt sie für das verwundbare Produkt allein, sodass eine Schwachstelle bei einer Installation erscheinen kann, die sie nicht betrifft. Markieren Sie sie als **Nicht betroffen**.
 
@@ -40,6 +40,45 @@ Die NVD und CVE.org widersprechen sich manchmal bei einer Version. Kadratis verg
 Die Spalte **Quelle** der Liste zeigt, welche Quellen sie abgeglichen haben. Hat die NVD eine Schwachstelle noch nicht bewertet, zeigt Kadratis den Score und den Schweregrad aus dem Eintrag des Herstellers. Eine Schwachstelle, die CVE.org oder die NVD zurückweist, wird nicht mehr abgeglichen.
 
 Änderungen zählen sofort. Wenn Sie eine Technologie oder eine CPE-Produktkennung hinzufügen, sucht Kadratis dieses Produkt sofort in der NVD; der Abschnitt **Schwachstellen** der Technologie zeigt „Suche nach Schwachstellen läuft…“, bis die Suche endet. Wenn die Suche nicht abgeschlossen werden konnte oder nichts gesucht wurde, nennt der Abschnitt den Grund. Wenn sich ein CVE.org-Name, eine Version, ein Server oder eine Anwendung einer Technologie ändert, gleicht Kadratis die Technologie erneut ab, sobald die Änderung gespeichert ist. **Aktualisieren** im Abschnitt **Schwachstellen** der Technologie tut dasselbe von Hand.
+
+### Linux-Pakete { #linux-packages }
+
+Eine Distribution korrigiert ihre Pakete, ohne die Nummer des Herstellers zu ändern: `openssl 3.0.13-0ubuntu3.18` enthält Korrekturen, die OpenSSL 3.0.13 nicht hat. Wenn ein [Inventar](inventory-import.md) die Pakete eines Servers aufführt, vergleicht Kadratis jede Version mit den Hinweisen der Distribution selbst. Eine Schwachstelle, die das installierte Paket bereits behebt, zählt nicht.
+
+- **Gelesene Distributionen**: Ubuntu 18.04 bis 26.04 (Versionen mit Langzeitsupport), Debian 11 bis 13, Red Hat Enterprise Linux und AlmaLinux 8 bis 10, SUSE Linux Enterprise Server (und SLES for SAP) 15 SP6 und SP7, Alpine Linux 3.18 bis 3.25. Bei einer anderen Distribution werden die Pakete nicht untersucht, und der Datensatz des Servers oder der Anwendung sagt es. Für eine Version nach ihrem Supportende veröffentlicht eine Distribution wenig oder nichts: Eine niedrige Zahl bedeutet dort nicht, dass der Server sicher ist.
+- **SUSE Linux Enterprise Server 16**: nicht untersucht. Die öffentlichen Hinweise, die Kadratis liest (OSV.dev), enthalten nicht jedes Update, das SUSE dafür veröffentlicht, und ein Server würde fälschlich als aktuell gelten. Sein Datensatz nennt diesen Grund.
+- **Was dadurch ersetzt wird**: Auf einem Server, dessen Pakete untersucht werden, treten sie an die Stelle der Schwachstellen seines Betriebssystems und der Technologien, die die Distribution installiert hat. Eine auf beiden Wegen gefundene Schwachstelle zählt einmal. Für einen Server ohne vollständige Paketliste gilt weiterhin der oben beschriebene Vergleich.
+- **Kernel**: Nur der laufende Kernel wird untersucht, ohne die älteren, die noch installiert sind. Sagt das Inventar nicht, welcher läuft, wird der neueste installierte untersucht, und seine Schwachstellen sind **zu bestätigen**. Wird der Kernel nicht untersucht, nennt der Datensatz den Grund. Zum Beispiel führt das Inventar sein Paket nicht auf, oder seine Hinweise sind noch zu lesen.
+- **Neuere Kernel von Ubuntu**: Ubuntu ersetzt seine neueren Kernel (HWE, AWS, Azure und so weiter) Serie um Serie und korrigiert die vorherige nicht mehr. Die Schwachstellen einer ersetzten Serie verlangen dann die neueste Serie derselben Art: `7.0.0-56.56~24.04.1` für einen Kernel `6.14` auf Ubuntu 24.04. Der Kernel, mit dem Ubuntu die Version ausgeliefert hat (`6.8` bei 24.04), behält seine eigenen Korrekturen.
+- **Neustart**: Wenn der korrigierte Kernel oder ein neuerer bereits installiert ist und noch nicht läuft, zeigt die Zeile **Neu starten**.
+- **Ubuntu Pro**: Einige Korrekturen werden nur für Ubuntu-Pro-Abonnenten veröffentlicht. Sie werden getrennt gezählt, mit der Version, die sie bringt.
+- **SUSE LTSS**: Sobald der allgemeine Support eines Service Packs endet (Dezember 2025 für 15 SP6), korrigiert SUSE es nur noch für Abonnenten des Long Term Service Pack Support (LTSS). Diese Korrekturen werden auf dieselbe Weise getrennt gezählt. SLES for SAP erhält sie weiterhin, daher zählen sie dort wie jedes andere Update.
+- **SUSE service packs**: Die Module eines Service Packs werden zusammen gelesen. Ein Paket, das von einem älteren Service Pack übrig ist, wird mit den Korrekturen dieses Service Packs verglichen. Was ein Live Patch am laufenden Kernel behebt, zählt nicht mehr.
+- **Was bei SUSE fehlt**: Einige Korrekturen kommen in Updates, die OSV.dev nicht hat. Ein Paket, dem nur eine davon fehlt, meist ein von einem älteren Service Pack übriges Paket, erhält keine Zeile. Führen Sie `zypper patch-check` auf dem Server aus, um sicher zu sein, dass nichts fehlt.
+- **Ohne veröffentlichte Korrektur oder noch nicht bewertet**: Die bekannten Schwachstellen, für die die Distribution keine Korrektur veröffentlicht hat, stehen als Zahl auf dem Datensatz des Servers. Darin enthalten sind die, die die Distribution noch nicht bewertet hat. Für sie gibt es nichts zu installieren. Red Hat, AlmaLinux, SUSE, Alpine und Debian 11 veröffentlichen nur die Schwachstellen, die sie behoben haben, daher ist diese Zahl dort nicht bekannt. Bei AlmaLinux kann die Zahl unter **Behebt** etwas niedrig sein, da seine Hinweise weniger Schwachstellen nennen als die von Red Hat. Die Zielversionen stimmen. Bei Alpine fehlen in den Hinweisen, die Kadratis liest, 0,2 % bis 0,6 % der Korrekturen, die die Distribution selbst aufführt.
+- **Nicht erkannt**: Ein Paket aus einem anderen Repository, etwa SUSE Package Hub, oder ein selbst gebautes, wird nicht untersucht. Der Datensatz des Servers nennt die Anzahl und die Namen.
+- **Zu bestätigen**: Kadratis entscheidet nicht, wenn das Inventar einen Zweifel lässt, zum Beispiel wenn Red Hat die Software in mehreren Modulen veröffentlicht oder sie nur für seinen erweiterten Support korrigiert hat. Bewegen Sie den Mauszeiger über die Zahl, um den Grund zu lesen. Wenn auch keine Zielversion bekannt ist, zeigt die Zeile **Zu bestätigen** anstelle der Version.
+
+### Container { #containers }
+
+Die Container einer Anwendung werden auf dieselbe Weise untersucht, anhand der Liste ihrer Komponenten. Auf der Registerkarte **Betrieb** der Anwendung, unter **Schwachstellen**, nimmt **CycloneDX-Datei hinzufügen** die Datei eines oder mehrerer Images im Format CycloneDX (JSON) an. Die meisten Image-Scanner erzeugen sie, zum Beispiel:
+
+```bash
+syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
+trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
+```
+
+- **Was untersucht wird**: die Pakete der Linux-Distribution des Images. Die anderen Komponenten (npm, PyPI, Maven und so weiter) werden nicht untersucht: Ihre Anzahl steht in der Zeile des Containers. Ein Image ohne die Basisbibliothek seiner Distribution, etwa eines mit einem einzigen Programm, wird nicht untersucht, und seine Zeile sagt es. Auch der Entwicklungszweig von Alpine (`edge`) wird nicht untersucht.
+- **Zwei Dateien desselben Images**: Wenn die Anwendung bereits einen Container desselben Images hat, unabhängig vom Tag, nennt Kadratis den, den die Datei ersetzen würde, mit seinem Datum. Es ist der mit demselben Tag oder der, dessen Tag gleich beginnt, etwa `15` bei `15.10`. Sie wählen **Ersetzen** oder **Beide behalten**. Wenn die Tags nichts gemeinsam haben, etwa `15` und `16`, ist **Beide behalten** die vorgeschlagene Antwort. Schwachstellen, die das neue Image behoben hat, verschwinden von der Anwendung, sobald es untersucht ist.
+- **Jeden Tag**: Kadratis behält die Liste der Pakete und vergleicht sie mit den neuen Hinweisen, ohne eine weitere Datei. Die Datei selbst wird nicht aufbewahrt.
+- **Wo sie zählen**: auf der Anwendung, einmal, auch wenn einer ihrer Server dieselbe Schwachstelle hat. Unter **Zu aktualisieren** nennt ein Paket die Anwendungen, deren Container es enthalten.
+- **Grenzen**: 20 MB und 50.000 Komponenten pro Datei, 200 Container pro Anwendung. SPDX-Dateien und das XML-Format werden abgelehnt.
+
+### Quellen der Pakete
+
+Der Vergleich läuft auf Ihrem Kadratis-Server: Er lädt herunter, was die Distributionen veröffentlichen, und die Liste Ihrer Pakete wird nirgendwohin gesendet. Zu den Schwachstellen der Pakete versendet Kadratis keine E-Mail.
+
+Quellen: Sicherheitshinweise von Ubuntu, Canonical, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Sicherheitstracker von Debian und Sicherheitshinweise von Red Hat, über [OSV.dev](https://osv.dev), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Errata von AlmaLinux, MIT-Lizenz. Sicherheitsupdates von SUSE, über OSV.dev, CC BY 4.0. Sicherheitstracker von Alpine, über OSV.dev, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Kadratis behält für jedes Paket die Versionen, die die einzelnen Schwachstellen beheben.
 
 ### Genaue Version { #exact-version }
 
@@ -93,6 +132,8 @@ Die Zählungen pro Server und pro Anwendung, in den Listen, auf den Datensätzen
 - **Schweregrad**: der der NVD, oder der des Herstellers (CVE.org), wenn die NVD die Schwachstelle noch nicht bewertet hat. **Schwerwiegend** heißt kritisch oder hoch.
 - **Außer Betrieb**: Ein außer Betrieb genommener Server oder eine deaktivierte Anwendung zählt nichts. Die Zelle bleibt leer.
 
+Auf einem Linux-Server, dessen Pakete untersucht werden, zählen die Schwachstellen seiner Pakete mit den anderen, auf dem Server, seinen Clustern und seinen Anwendungen (siehe [Linux-Pakete](#linux-packages)). Die Pakete eines [Containers](#containers) zählen auf seiner Anwendung.
+
 Eine virtuelle Maschine oder ein Gast zählt die Schwachstellen seines Hosts nicht. Eine Schwachstelle von VMware ESXi zählt nur auf den ESXi-Hosts. Über die Hosts zu zählen, würde eine einzige Schwachstelle eines Hypervisors auf fast alle Server und Anwendungen eines virtualisierten Bestands legen.
 
 Die Reichweite über ein anderes Asset bleibt sichtbar, ohne gezählt zu werden: im Seitenbereich einer Schwachstelle, unter **Über ein anderes Asset**, und auf dem Datensatz eines Assets, unter einer geschlossenen Zeile **Zugrunde liegende Plattform (n)** seines Abschnitts **Schwachstellen**. Diese Zeile enthält, was nur von einem Host kommt, etwa das ESXi des Hosts, auf dem eine virtuelle Maschine läuft. Siehe [Assets](assets.md#operations).
@@ -101,9 +142,11 @@ Die Reichweite über ein anderes Asset bleibt sichtbar, ohne gezählt zu werden:
 
 Zwei Schaltflächen oben auf der Seite wechseln zwischen den einzelnen **Schwachstellen** und den anstehenden Updates, **Zu aktualisieren** (siehe [Was zuerst aktualisieren](#to-update)).
 
+Die Schwachstellen der Linux-Pakete stehen nicht in dieser Liste: Eine Zeile über dem Raster nennt ihre Anzahl, und **Updates ansehen** öffnet sie unter **Zu aktualisieren**, eine Zeile pro Paket.
+
 Die Liste nutzt das Standardraster: eine Zeile pro Technologie, Version und Schwachstelle. Aktiv ausgenutzte Schwachstellen kommen zuerst, danach die schwersten. Eine Schwachstelle, die drei Versionen von SQL Server betrifft, ergibt drei Zeilen, jede mit ihrem eigenen Status. Sie öffnet sich mit den Zeilen **Zu prüfen**, die in den Warnungen sind: Leeren Sie den Filter der Spalte **Status**, um die anderen Status zu sehen.
 
-Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat: **Gelesene Daten**, dann die NVD, die Hersteller (CVE.org) und die Ausnutzungskataloge (CISA KEV, EU KEV, EPSS und EUVD). Die NVD, die Hersteller, CISA KEV, EU KEV und EUVD zeigen Tag und Uhrzeit des letzten Lesens. EPSS zeigt den Tag seiner Scores. Eine abgeschaltete Quelle fehlt dort. Ein Warnhinweis folgt in derselben Zeile, wenn das letzte Lesen einer Quelle fehlgeschlagen ist oder eine Quelle seit mehr als 3 Tagen nicht gelesen wurde. Die Daten dieser Quelle können dann veraltet sein.
+Eine Zeile über dem Raster zeigt, wann Kadratis jede Quelle zuletzt gelesen hat: **Gelesene Daten**, dann die NVD, die Hersteller (CVE.org), die Ausnutzungskataloge (CISA KEV, EU KEV, EPSS und EUVD) und die Linux-Distributionen Ihrer Server. Die NVD, die Hersteller, CISA KEV, EU KEV und EUVD zeigen Tag und Uhrzeit des letzten Lesens. EPSS zeigt den Tag seiner Scores. Eine abgeschaltete Quelle fehlt dort. Ein Warnhinweis folgt in derselben Zeile, wenn das letzte Lesen einer Quelle fehlgeschlagen ist oder eine Quelle seit mehr als 3 Tagen (14 Tagen bei einer Linux-Distribution) nicht gelesen wurde. Die Daten dieser Quelle können dann veraltet sein.
 
 **Warnungen**, **Veröffentlicht** und **Nur ausgenutzte** stehen über dem Raster. **Warnungen** wählt die Zeilen nach ihrer Warnungseinstellung: **Eingeschlossen** (Standard), **Ausgeschlossen** oder **Alle**. Unter **Alle** sind die Zeilen außerhalb der Warnungen ausgegraut. Ist keine Zeile in den Warnungen und sind einige ausgeschlossen, bietet die leere Liste **Ausgeschlossene anzeigen** an. **Veröffentlicht** behält die Schwachstellen nach ihrem Veröffentlichungsdatum: **Alle** (Standard), **Weniger als 7 Tage**, **Weniger als 30 Tage**, **Weniger als 90 Tage**, **Weniger als ein Jahr** oder **Mehr als ein Jahr**. Der Zeitraum zählt ab heute, daher zeigt ein gespeicherter oder geteilter Link weiterhin die neuesten. **Nur ausgenutzte** behält die als aktiv ausgenutzt geführten Schwachstellen. Die Adresse trägt `exploited=1`. **Filter zurücksetzen** bringt die Seite in den Zustand beim Öffnen zurück: die Zeilen **Zu prüfen**, aktiv ausgenutzte Schwachstellen zuerst, **Warnungen** auf **Eingeschlossen**, **Veröffentlicht** auf alle Daten und **Nur ausgenutzte** ausgeschaltet. Der Export und eine Statusänderung für mehrere Zeilen folgen diesen drei Einstellungen.
 
@@ -148,7 +191,7 @@ Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zw
 
 | Spalte | Was sie zeigt |
 |---|---|
-| **Technologie** | Die zu aktualisierende Technologie |
+| **Technologie oder Paket** | Die zu aktualisierende Technologie oder das zu aktualisierende [Paket](#packages-of-linux-servers). Der Filter der Spalte bietet beide an |
 | **Installiert** | Die vorhandene Version, mit ihrer [genauen Nummer](#exact-version), wenn sie erfasst ist, zum Beispiel `13.2.1` oder `10.0.20348.2000 (2022)`. **Nicht erfasst**, wenn keine Version angegeben ist |
 | **Update auf** | Die Version, auf die Sie wechseln. `13.2.9` allein bleibt in der installierten Version. `8.2 (8.2.37)` nennt eine andere Version, dann ihre Nummer |
 | **Behebt** | Wie viele Schwachstellen das Update behebt |
@@ -161,6 +204,10 @@ Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zw
 | **Supportende** | Das Supportende der vorhandenen Version |
 
 Die Zeile ganz unten nennt die Anzahl der Updates und wie viele verschiedene Schwachstellen sie zusammen beheben. Eine Schwachstelle, die in mehreren Zeilen vorkommt, zählt dort einmal.
+
+### Pakete der Linux-Server { #packages-of-linux-servers }
+
+Eine Zeile kann auch ein Paket sein, mit seiner Distribution: `openssl (Ubuntu 24.04)`, installiert in `3.0.13-0ubuntu3.4`, zu aktualisieren auf `3.0.13-0ubuntu3.18`. Sie fasst alle Server und Container zusammen, die diese Version haben. Die Zielversion ist die, die die Distribution veröffentlicht, und sie behebt alle unter **Behebt** gezählten Schwachstellen. **Bleibt offen** enthält die Schwachstellen, die nur für Abonnenten von Ubuntu Pro oder SUSE LTSS behoben sind. Hat ein Paket keine andere Korrektur, zeigt die Zeile **Nur mit Ubuntu Pro behoben** oder **Nur mit SUSE LTSS behoben**. Der Seitenbereich nennt die aus dieser Quelle installierten Pakete. Siehe [Linux-Pakete](#linux-packages).
 
 ### Wie die Version gewählt wird
 
@@ -187,14 +234,15 @@ Klicken Sie auf eine Zeile, um ihren Seitenbereich zu öffnen. Er listet die Ser
 
 Die Filter begleiten Sie von einer Ansicht zur anderen, zusammen mit dem Suchfeld, **Veröffentlicht** und **Nur ausgenutzte**. Filtern Sie zum Beispiel **Server** auf einen Server, um die Updates zu sehen, die er braucht, oder **Schweregrad** auf **Kritisch**, um nur die behobenen kritischen Schwachstellen zu zählen. Eine Zeile über dem Raster, **Auch gefiltert nach**, nennt die Filter, die in dieser Ansicht keine Spalte haben, und **entfernen** hebt sie auf. Die Filter **Status** und **Warnungen** gelten hier nicht. Einen Status ändern Sie in der Liste oder im Seitenbereich einer CVE.
 
-**Exportieren** lädt die Zeilen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, in derselben Reihenfolge. Die Datei ergänzt die offenen Schwachstellen jeder Zeile und die spätere Version, die mehr beheben würde. `?view=updates` in der Adresse öffnet die Seite in dieser Ansicht.
+**Exportieren** lädt die Zeilen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, in derselben Reihenfolge. Die Datei ergänzt die offenen Schwachstellen jeder Zeile, die spätere Version, die mehr beheben würde, und bei einem Paket den Grund, warum einige zu bestätigen sind. `?view=updates` in der Adresse öffnet die Seite in dieser Ansicht.
 
 Sobald ein Server aktualisiert ist, erfassen Sie seine neue genaue Version. Die behobenen Schwachstellen zählen dann für diesen Server nicht mehr.
 
 ### Was Sie beachten sollten
 
 - **Schwachstellen der neuen Version**: Diejenigen, die nur in der neuen Version bekannt sind, werden nicht gezählt. Sobald das Update erfasst ist, listet die Seite sie wie bei jeder Version.
-- **Linux-Pakete**: Ein Debian- oder RPM-Paket enthält die Korrektur möglicherweise bereits unter der eigenen Nummer der Distribution, etwa `2.4.57-2+deb12u1`. Der Seitenbereich weist darauf hin, wenn die installierte Nummer so aussieht. Prüfen Sie vor dem Update den Sicherheits-Tracker der Distribution.
+- **Linux-Pakete**: Auf einem Server, dessen Pakete untersucht werden, berücksichtigen die Zeilen die Korrekturen der Distribution bereits (siehe [Linux-Pakete](#linux-packages)). Auf einem anderen Server enthält ein Debian- oder RPM-Paket die Korrektur möglicherweise bereits unter der eigenen Nummer der Distribution, etwa `2.4.57-2+deb12u1`. Der Seitenbereich weist darauf hin, wenn die installierte Nummer so aussieht. Prüfen Sie vor dem Update den Sicherheits-Tracker der Distribution.
+- **Nicht untersuchte Server und Container**: Eine Zeile über dem Raster nennt die Anzahl der Server und Container, deren Pakete aufgeführt, aber nicht untersucht sind. Der Datensatz des Servers oder der Anwendung nennt den Grund.
 - **Technologien, deren Suche noch läuft**: Wenn nichts angezeigt wird und Technologien noch nicht vollständig durchsucht wurden, sagt die leere Ansicht, wie viele es sind.
 
 ## Den Status mehrerer Zeilen ändern

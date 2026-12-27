@@ -444,17 +444,18 @@ Categorías utilizadas para clasificar las entradas del registro de incidentes.
 
 ## Vulnerabilidades { #vulnerabilities }
 
-La pestaña **Vulnerabilidades** contiene tres opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
+La pestaña **Vulnerabilidades** contiene cuatro opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
 
 | Opción | Qué hace | Por defecto |
 |---|---|---|
 | **Sistemas operativos** | Cuándo se cuentan y se envían por correo las vulnerabilidades del sistema operativo de un servidor. **Cuando se conoce la versión exacta**: para los servidores cuya versión exacta está registrada y es comparable, como Windows Server. **Siempre**: para todos los servidores, incluidos los de Linux. **Nunca**: para ningún servidor | **Cuando se conoce la versión exacta** |
 | **Gravedad** | La gravedad más baja que se envía por correo: **Crítica**, **Alta**, **Media** o **Baja** | **Alta** |
 | **Vulnerabilidades por confirmar** | Si los correos incluyen las vulnerabilidades que la versión conocida o las fuentes no permiten resolver. Su columna **Coincidencia** empieza por «Por confirmar» | Activado |
+| **Kad comprueba cada importación** | Si Kad resuelve lo que puede del software y los servidores por decidir después de cada [importación de inventario](inventory-import.md#kad). Desactivada, comprueba cuando usted lo pide. La opción aparece cuando su espacio de trabajo tiene el asistente | Activado |
 
 **Sistemas operativos** se aplica a los sistemas operativos cuyas alertas nadie ha ajustado. Cuando alguien ha incluido o excluido un sistema operativo o una de sus versiones, esa elección se mantiene. Consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers).
 
-Las dos últimas opciones, bajo **Notificaciones por correo electrónico**, solo cambian los correos. La página Vulnerabilidades y los recuentos siguen igual. Una vulnerabilidad con explotación conocida se envía siempre. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
+**Gravedad** y **Vulnerabilidades por confirmar**, bajo **Notificaciones por correo electrónico**, solo cambian los correos. La página Vulnerabilidades y los recuentos siguen igual. Una vulnerabilidad con explotación conocida se envía siempre. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
 
 ---
 

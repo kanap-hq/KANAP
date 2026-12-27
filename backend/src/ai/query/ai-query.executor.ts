@@ -117,6 +117,7 @@ import {
   AiVulnerabilityRow,
   listAiVulnerabilities,
   readAiTechnologySearches,
+  readAiLinuxPackagesNote,
   readAiVulnerabilityFeeds,
 } from './ai-vulnerabilities.query';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
@@ -3240,6 +3241,7 @@ export class AiQueryExecutor {
         distinct_total: result.distinct_total,
         distinct_label: 'cve',
         feeds: await readAiVulnerabilityFeeds(context.manager),
+        ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
         page: result.page,
         limit: result.limit,
         returned,

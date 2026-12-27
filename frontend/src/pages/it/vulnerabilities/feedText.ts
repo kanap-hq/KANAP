@@ -10,6 +10,8 @@ import { formatShortDate } from '../../../lib/dateFormat';
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 export type MatchSource = 'nvd' | 'cve_org' | 'kadratis';
+/** A Linux distribution whose advisories say which packages to update. */
+export type Distribution = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine';
 export type AffectedStatus = 'affected' | 'unaffected' | 'unknown';
 
 /** One NVD bound: an exact version, or a range with optional ends. */
@@ -275,9 +277,7 @@ export function nvdState(status: string | null | undefined): NvdState {
 }
 
 /** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
-export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd';
-
-const FEED_SOURCES = new Set<string>(['nvd', 'cve_org', 'kadratis', 'cisa_kev', 'eu_kev', 'epss', 'euvd']);
+export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd' | Distribution;
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The locale suffix of a feed's warning (`failingNvd`, `staleCisaKev`). */
@@ -289,7 +289,14 @@ const AGE_SUFFIX: Record<FeedSourceName, string> = {
   eu_kev: 'EuKev',
   epss: 'Epss',
   euvd: 'Euvd',
+  ubuntu: 'Ubuntu',
+  debian: 'Debian',
+  redhat: 'RedHat',
+  almalinux: 'AlmaLinux',
+  suse: 'Suse',
+  alpine: 'Alpine',
 };
+const FEED_SOURCES = new Set<string>(Object.keys(AGE_SUFFIX));
 
 /** One feed or catalogue of `GET /vulnerabilities/sources`. */
 export type FeedSourceStatus = {
@@ -303,8 +310,13 @@ export type FeedSourceStatus = {
 };
 
 const DAY = 24 * 60 * 60 * 1000;
-/** A feed not read for longer than this warns. */
-export const STALE_AFTER_DAYS = 3;
+/**
+ * A feed older than this warns. The advisories of a distribution, read from a copy, have the date of their file: some
+ * publish nothing for days, and a copy that is up to date must not warn. A reading that fails says so at once.
+ */
+const STALE_AFTER_DAYS = 3;
+const DISTRIBUTION_STALE_AFTER_DAYS = 14;
+const DISTRIBUTIONS = new Set<FeedSourceName>(['ubuntu', 'debian', 'redhat', 'almalinux', 'suse', 'alpine'] satisfies Distribution[]);
 
 export type FeedAge = {
   source: FeedSourceName;
@@ -330,7 +342,7 @@ export function feedAges(items: FeedSourceStatus[] | null | undefined, now: Date
       const readAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
       let warning: FeedAge['warning'] = null;
       if (item.failing) warning = { kind: 'failing' };
-      else if (readAt && now.getTime() - readAt.getTime() > STALE_AFTER_DAYS * DAY) {
+      else if (readAt && now.getTime() - readAt.getTime() > (DISTRIBUTIONS.has(item.source) ? DISTRIBUTION_STALE_AFTER_DAYS : STALE_AFTER_DAYS) * DAY) {
         warning = { kind: 'stale', days: Math.floor((now.getTime() - readAt.getTime()) / DAY) };
       }
       return { source: item.source, readAt, scoreDate: scoreDateOf(item), warning };

@@ -42,9 +42,9 @@ Un fichier contient au plus 20 Mo et 200 000 lignes. Quand une ligne comporte un
 | **Nom complet (FQDN)** | Par exemple `srv-app-01.example.com`. Il permet de reconnaître le serveur quand il n'y a pas d'identifiant. |
 | **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
 | **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
-| **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. |
+| **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. Pour Linux, le build est le noyau qui tourne, tel que `uname -r` le donne. |
 | **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. Un texte comme `latest` ou `installed` n'est pas un numéro de version : voir [Versions sans numéro](#versions-sans-numero). |
-| **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. |
+| **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. Avec lui, et si le fichier contient tous les paquets du serveur, les [paquets Linux](vulnerabilities.md#linux-packages) sont examinés un par un. |
 | **Composant** | `système`, `intégrée` ou `mise à jour` pour une partie du système d'exploitation. Laissez la cellule vide pour un programme. |
 
 Les titres sont acceptés en anglais, en français, en allemand et en espagnol, avec ou sans majuscules, accents et espaces. Ce qui décrit le serveur peut figurer sur n'importe laquelle de ses lignes.
@@ -126,6 +126,29 @@ Reprendre, écarter ou modifier une ligne déjà appliquée ne retire aucun lien
 
 Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la page et revenir plus tard. **Annuler** fonctionne tant que vous n'avez pas appliqué, chargé un fichier ou quitté la page. Ensuite, utilisez **Reprendre**.
 
+### La vérification de Kad { #kad }
+
+Quand votre espace de travail a l'assistant, Kad parcourt **À décider** après chaque import. Vous pouvez continuer à travailler pendant ce temps : la page dit combien de lignes il reste. Ce qu'il tranche va dans **Prêt** ou **Écarté**, avec la mention « Kad » et sa raison. Rien n'est écrit sur une fiche avant **Appliquer**, et **Reprendre** annule n'importe laquelle de ses décisions.
+
+Kad choisit parmi les propositions d'une ligne, ou écarte un composant dont le nom dit ce que c'est, comme un pilote, une mise à jour ou une bibliothèque. Il vérifie chaque choix deux fois. Quand il ne peut pas trancher une ligne, il vous la laisse et dit ce qui manque.
+
+Quand il a une réponse mais qu'un doute reste, par exemple un autre éditeur ou une machine qui est peut-être une machine de test, il la suggère. La ligne reste dans **À décider**, avec sa suggestion en premier et une raison qui commence par « Suggéré, à confirmer ». **Accepter** prend la suggestion, et la décision est la vôtre. Quand il suggère d'écarter un logiciel, la proposition affiche **Écarter**, et **Accepter** l'écarte. Cochez **Suggéré par Kad seulement** pour voir ces lignes ensemble, puis sélectionnez celles qui vous conviennent et acceptez-les en une fois. Une suggestion disparaît quand un import ultérieur change ce que la ligne peut être.
+
+Certaines décisions vous reviennent toujours :
+
+- créer un serveur ;
+- un lien qui pourrait fusionner deux serveurs ;
+- un environnement d'exécution comme Java, qui a ses propres vulnérabilités ;
+- ce qu'une personne a déjà décidé ou repris.
+
+Un composant que Kad a écarté est examiné de nouveau quand un import trouve un produit auquel il pourrait correspondre.
+
+Dans **Prêt**, cochez **Décisions de Kad seulement** pour relire ses choix.
+
+Si Kad s'arrête avant la fin, la page dit pourquoi, et **Laisser Kad vérifier** le relance. Quand il a atteint sa limite du jour, il reprend de lui-même le lendemain ; quand les messages inclus du mois sont épuisés, il reprend quand il y a de nouveau des messages. Avec le modèle d'IA inclus, ses vérifications utilisent les [messages inclus](ai-models.md) de l'espace de travail, partagés avec l'assistant. Pour qu'il ne vérifie que sur votre demande, désactivez **Kad vérifie chaque import** dans les [Paramètres de la cartographie](it-ops-settings.md#vulnerabilities). Une vérification en cours que personne n'a demandée s'arrête alors.
+
+Le modèle d'IA reçoit l'éditeur, le nom, les versions et les systèmes d'un logiciel, ainsi que ses propositions. Pour un serveur, il reçoit le nom complet de la machine, domaine compris, son système, et le nom et le système des fiches auxquelles elle peut correspondre. Il ne reçoit jamais d'adresse ni de numéro de série.
+
 ### Serveurs
 
 Kadratis cherche chaque serveur parmi vos actifs par son numéro de série, puis son nom complet, puis son nom. S'il en trouve un sans contradiction, le serveur est prêt. En cas de doute, par exemple un autre numéro de série ou une fiche retirée, il vous pose la question.
@@ -140,7 +163,7 @@ Les postes de travail ne sont pas importés. Seuls sont lus ceux qui ont déjà 
 
 La colonne **Vulnérabilités** vous aide à commencer par le plus important. Elle compte les vulnérabilités publiées pour le produit, toutes versions confondues, et dit combien sont connues comme exploitées. Après **Appliquer**, la page [Vulnérabilités](vulnerabilities.md) compare la version exacte de chaque serveur et garde celles qui le concernent.
 
-- **À confirmer** : le logiciel est un paquet d'une distribution Linux. La distribution ajoute des correctifs à ses paquets sans changer le numéro de l'éditeur, donc la version seule ne suffit pas à trancher.
+- **À confirmer** : le logiciel est un paquet d'une distribution Linux. La distribution ajoute des correctifs à ses paquets sans changer le numéro de l'éditeur, donc la version seule ne suffit pas à trancher. Après **Appliquer**, un serveur qui liste tous ses paquets est comparé aux avis de la distribution elle-même : voir [Paquets Linux](vulnerabilities.md#linux-packages).
 - **Non comptées** : il n'y a pas encore de produit pour lequel les compter.
 
 La colonne s'affiche quand votre espace de travail suit la liste CVE.org.

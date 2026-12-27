@@ -8,6 +8,9 @@ import type { EntityManager } from 'typeorm';
  */
 export type CpeProductsAdded = { manager: EntityManager; tenantId: string; technologyId: string; products: string[] };
 
+/** The packages of the servers or of the containers of a workspace were read, in this transaction. */
+export type PackagesRead = Pick<CpeProductsAdded, 'manager' | 'tenantId'>;
+
 /**
  * The bridge from the technologies to the vulnerability feed, which imports this module (so the
  * technologies cannot import it back): the feed subscribes at start, the technologies emit when a
@@ -18,9 +21,19 @@ export type CpeProductsAdded = { manager: EntityManager; tenantId: string; techn
 @Injectable()
 export class TechnologyCpeEvents {
   private readonly listeners: Array<(event: CpeProductsAdded) => Promise<void>> = [];
+  private readonly packageListeners: Array<(event: PackagesRead) => Promise<void>> = [];
 
   subscribe(listener: (event: CpeProductsAdded) => Promise<void>) {
     this.listeners.push(listener);
+  }
+
+  subscribePackages(listener: (event: PackagesRead) => Promise<void>) {
+    this.packageListeners.push(listener);
+  }
+
+  /** An inventory was read, or applied on the servers, or a container was put on an application: what the packages say is to be judged again. */
+  async emitPackages(event: PackagesRead) {
+    for (const listener of this.packageListeners) await listener(event);
   }
 
   async emit(event: CpeProductsAdded) {
@@ -34,6 +47,16 @@ export class TechnologyCpeEvents {
    */
   async emitForSubjects(mg: EntityManager, tenantId: string, side: 'asset' | 'application', ids: string[]) {
     if (ids.length === 0 || this.listeners.length === 0) return;
+    // The packages of a server out of service, or of a container of an application out of service, are not judged: they are again once it is back.
+    const [packaged]: Array<{ found: boolean }> = await mg.query(
+      side === 'asset'
+        ? `SELECT EXISTS (SELECT 1 FROM asset_external_links h JOIN inventory_installations i ON i.tenant_id = $1 AND i.host_id = h.id AND i.missing_since IS NULL
+                           JOIN inventory_software s ON s.tenant_id = $1 AND s.id = i.software_id AND s.package_format IS NOT NULL
+                          WHERE h.tenant_id = $1 AND h.asset_id = ANY($2::uuid[])) AS found`
+        : `SELECT EXISTS (SELECT 1 FROM application_sboms WHERE tenant_id = $1 AND application_id = ANY($2::uuid[])) AS found`,
+      [tenantId, ids],
+    );
+    if (packaged?.found) await this.emitPackages({ manager: mg, tenantId });
     const table = side === 'asset' ? 'asset_technologies' : 'application_technologies';
     const rows: Array<{ technology_id: string }> = await mg.query(
       `SELECT DISTINCT technology_id FROM ${table} WHERE tenant_id = $1 AND ${side}_id = ANY($2::uuid[]) ORDER BY technology_id`,

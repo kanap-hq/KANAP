@@ -198,6 +198,31 @@ describe('InstallationFeedsPage', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { nvd_api_key: null }));
   }
 
+  it('shows each Linux distribution read, with its licence and its failure, while the vulnerabilities are on', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
+    status = {
+      ...status,
+      distributions: [
+        { source: 'ubuntu', last_success_at: '2026-12-26T06:00:00.000Z', last_failure_at: null, last_error: null },
+        { source: 'redhat', last_success_at: null, last_failure_at: '2026-12-26T06:10:00.000Z', last_error: 'HTTP 503' },
+      ],
+    };
+    renderPage();
+    const block = await screen.findByTestId('distribution-readings');
+    for (const text of ['Ubuntu, by Canonical (CC BY-SA 4.0)', 'Red Hat, through OSV.dev (CC BY 4.0)', 'Not read yet']) expect(within(block).getByText(text)).toBeInTheDocument();
+    expect(block).toHaveTextContent(/Last read on/);
+    expect(block).toHaveTextContent(/Failed on .*: HTTP 503/);
+    expect(block).not.toHaveTextContent('Debian,');
+  });
+
+  it('shows nothing of the Linux distributions when none was read', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
+    status = { ...status, distributions: [] };
+    renderPage();
+    await vulnerabilities();
+    expect(screen.queryByTestId('distribution-readings')).toBeNull();
+  });
+
   it('says the NVD key is removed when Replace then an empty field removes it', async () => {
     state = stateWith({}, [], true);
     renderPage();

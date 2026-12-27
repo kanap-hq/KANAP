@@ -1,0 +1,599 @@
+// @database-spec
+import * as assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import type { DataSource } from 'typeorm';
+import { application, apply, asset, decideServer, host, read, runInventorySpec, software, technology, type World } from '../../../inventory/__tests__/inventory.fixtures';
+import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
+import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.query';
+import { feedReadStates } from '../../../installation/feeds-installation-status';
+import { takeTenantRunLock } from '../../../common/tenant-run-lock';
+import { ADVISORY_FILES, indexAddress, LinuxAdvisoriesFeedService, type LinuxFeedRuntime } from '../linux-advisories-feed.service';
+import { packageList, record, release as releaseOf, suseRecord, tarXz, ubuntuRecord, zip } from './linux-advisories.fixtures';
+import { DEFAULT_FILE_LIMITS } from '../public-files';
+import { vulnerabilityHomeSummary } from '../../vulnerability-home-summary';
+
+// The packages of the Linux servers (lot V7a of 26.12.5) against a real database, in transactions rolled
+// back: what the distributions publish is read once a day and never lost to a failure; a server with a list
+// has the flaws of its packages in the place of its system's, each once, in every count and on every screen.
+
+const DAY = 24 * 60 * 60_000;
+const U = 'Ubuntu:24.04:LTS'; const PRO = 'Ubuntu:Pro:24.04:LTS';
+const NOBLE = { name: 'Ubuntu 24.04.1 LTS', version: '24.04', build: '6.8.0-31-generic' };
+const cve = (n: number) => `CVE-2097-${71000 + n}`;
+const ALL = { scope: undefined };
+
+/** What Canonical and Ubuntu publish, for the few packages of these tests. */
+function published(): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  for (const index of releaseOf('Ubuntu 24.04').indexes) files.set(indexAddress(index), packageList([['nothing', '1-1ubuntu1']]));
+  files.set(indexAddress(releaseOf('Ubuntu 24.04').indexes[0]), packageList([
+    ['openssl', '3.0.13-0ubuntu3'], ['libssl3t64', '3.0.13-0ubuntu3', 'openssl'], ['libc6', '2.39-0ubuntu8', 'glibc'], ['curl', '8.5.0-2ubuntu10'], ['tomcat9', '9.0.70-2ubuntu0.1'],
+  ]));
+  files.set(ADVISORY_FILES.ubuntu, tarXz([
+    ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.4'] }]),
+    ubuntuRecord(cve(2), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.18', versions: ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.4'] }]),
+    ubuntuRecord(cve(3), [{ name: 'openssl', ecosystem: U, versions: ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.4'] }]),
+    ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }]),
+    ubuntuRecord(cve(5), [{ name: 'linux', ecosystem: U, fixed: '6.8.0-90.91', binaries: ['linux-image-6.8.0-90-generic'] }]),
+  ]));
+  return files;
+}
+
+type Host = { files: Map<string, Buffer>; asked: string[]; etag: string };
+const runtimeOf = (from: Host, now = Date.now()): LinuxFeedRuntime => ({
+  now: () => now, tmpDir: tmpdir(), userAgent: 'spec', limits: DEFAULT_FILE_LIMITS, mirror: null,
+  fetch: (async (url: string, init?: RequestInit) => {
+    from.asked.push(String(url));
+    const bytes = from.files.get(String(url));
+    if (!bytes) return new Response('gone', { status: 503 });
+    if ((init?.headers as Record<string, string>)['If-None-Match'] === from.etag) return new Response(null, { status: 304 });
+    return new Response(new Uint8Array(bytes), { headers: { etag: from.etag } });
+  }) as unknown as typeof fetch,
+});
+/** The services on the transaction of the test. */
+function services(world: World) {
+  const source = { createQueryRunner: () => world.h.dataSource.createQueryRunner(), query: (sql: string, params?: unknown[]) => world.mg.query(sql, params), transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
+  const { LinuxPackagesService } = require('../linux-packages.service');
+  const packages = new LinuxPackagesService(source, null, world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService')) as import('../linux-packages.service').LinuxPackagesService;
+  packages.minimumPackages = 1;
+  return {
+    feed: new LinuxAdvisoriesFeedService(source),
+    packages,
+    updates: world.h.get('vulnerabilities/vulnerability-updates.service', 'VulnerabilityUpdatesService') as import('../../vulnerability-updates.service').VulnerabilityUpdatesService,
+    list: world.h.get('vulnerabilities/vulnerabilities.service', 'VulnerabilitiesService') as import('../../vulnerabilities.service').VulnerabilitiesService,
+    reach: world.h.get('vulnerabilities/vulnerability-reach.service', 'VulnerabilityReachService') as import('../../vulnerability-reach.service').VulnerabilityReachService,
+    opts: { manager: world.mg, tenantId: world.tenantId, userId: world.userId },
+  };
+}
+const flaw = (world: World, id: string, severity: string, score: number, exploited = false) => world.mg.query(
+  `INSERT INTO vulnerability_cves (cve_id, summary, cvss_score, severity, cvss_version, published_at, nvd_status, cisa_kev) VALUES ($1, 'Spec flaw', $2, $3, '3.1', now(), 'Analyzed', $4)`, [id, score, severity, exploited]);
+
+const deb = (name: string, version: string) => software('Ubuntu Developers', name, version, { package_format: 'deb' });
+const LIST = [
+  deb('libc6', '2.39-0ubuntu8'), deb('openssl', '3.0.13-0ubuntu3.4'), deb('libssl3t64:amd64', '3.0.13-0ubuntu3.4'), deb('curl', '8.5.0-2ubuntu10'), deb('tomcat9', '9.0.70-2ubuntu0.1'),
+  deb('linux-image-6.8.0-31-generic', '6.8.0-31.31'), deb('nginx', '1.26.2-1~noble'),
+];
+
+/** Two servers alike, one of them in the cluster of an application, and what is published read. */
+async function estate(world: World, os = NOBLE, list = LIST) {
+  await flaw(world, cve(1), 'critical', 9.8, true);
+  await flaw(world, cve(2), 'high', 7.5);
+  await flaw(world, cve(4), 'medium', 5);
+  await flaw(world, cve(5), 'high', 7.8);
+  const servers = [await asset(world, 'SRV-1'), await asset(world, 'SRV-2')];
+  await read(world, [host('SRV-1', list, {}, os), host('SRV-2', list, {}, os)]);
+  for (const [at, name] of ['SRV-1', 'SRV-2'].entries()) await decideServer(world, name, { action: 'link', asset_id: servers[at] });
+  await apply(world);
+  const s = services(world);
+  return { ...s, servers, host: { files: published(), asked: [], etag: '"1"' } as Host };
+}
+const estateOf = async (world: World, s: ReturnType<typeof services>) => s.packages.estate(world.mg, world.tenantId);
+
+async function testReadingOnceADay(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  assert.deepEqual([[...used.releases], [...used.kernels]], [['Ubuntu 24.04'], ['6.8.0-generic']], 'nothing more is asked for, and nothing of a server is said');
+  const now = Date.now();
+  const rows = async () => (await world.mg.query(`SELECT count(*)::int AS n FROM distribution_packages WHERE release = 'Ubuntu 24.04'`))[0].n;
+  assert.deepEqual(await feedReadStates(world.mg).then((states) => states.distributions), [], 'a distribution never read is not there');
+
+  assert.deepEqual((await s.feed.collect(used, runtimeOf(s.host, now))).map(({ source, status }) => [source, status]), [['ubuntu', 'updated']]);
+  assert.equal(s.host.asked.length, 9, 'the lists of packages of the release in use and the advisories, and no other distribution');
+  const held = await rows();
+  assert.ok(held > 5);
+
+  await s.feed.collect(used, runtimeOf(s.host, now + DAY / 2));
+  assert.equal(s.host.asked.length, 9, 'once a day at most');
+  assert.deepEqual((await s.feed.collect(used, runtimeOf(s.host, now + DAY))).map(({ status }) => status), ['not_modified']);
+  assert.equal(await rows(), held);
+
+  // A file that is cut, then a host that fails: what was read stays, and the page says why.
+  const advisories = s.host.files.get(ADVISORY_FILES.ubuntu)!;
+  s.host.etag = '"2"';
+  s.host.files.set(ADVISORY_FILES.ubuntu, advisories.subarray(0, advisories.length - 40));
+  const [cut] = await s.feed.collect(used, runtimeOf(s.host, now + 2 * DAY));
+  assert.deepEqual([cut.status, /archive is incomplete|cannot be unpacked/.test(cut.error!)], ['updated', true], 'the lists of packages, changed too, were read');
+  s.host.files.delete(ADVISORY_FILES.ubuntu);
+  const [failed] = await s.feed.collect(used, runtimeOf(s.host, now + 3 * DAY));
+  assert.match(failed.error!, /HTTP 503/);
+  assert.equal(await rows(), held);
+  const [state] = (await feedReadStates(world.mg)).distributions;
+  assert.deepEqual([state.source, !!state.last_success_at], ['ubuntu', true]);
+  assert.match(String((await world.mg.query(`SELECT last_error FROM vulnerability_feed_sources WHERE source = 'ubuntu'`))[0].last_error), /HTTP 503/);
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 3, 'the servers are still judged');
+
+  // An empty archive is no news that everything was fixed.
+  s.host.etag = '"3"';
+  s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([]));
+  assert.match((await s.feed.collect(used, runtimeOf(s.host, now + 4 * DAY)))[0].error!, /names 0 packages of Ubuntu 24.04/);
+  assert.equal(await rows(), held);
+
+  // Nor is a file that no longer names the release in use, or hardly: the last reading stays, and the page says so. The rest is read.
+  const other = [6, 7].map((n) => ubuntuRecord(cve(n), [{ name: `package-${n}`, ecosystem: 'Ubuntu:22.04:LTS', fixed: '2-1ubuntu1' }]));
+  for (const [etag, still] of [['"4"', []], ['"5"', [ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5' }])]]] as const) {
+    s.host.etag = etag;
+    s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([...other, ...still]));
+    const [collapsed] = await s.feed.collect(used, runtimeOf(s.host, now + (4 + Number(etag[1])) * DAY));
+    assert.match(collapsed.error!, new RegExp(`names ${still.length} packages of Ubuntu 24.04, and 3 the last time: refused`));
+    assert.deepEqual([await rows(), (await s.packages.judge(world.mg, world.tenantId)).updates], [held, 3]);
+  }
+  assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM distribution_packages WHERE release = 'Ubuntu 22.04'`))[0].n, 2);
+  assert.match(String((await world.mg.query(`SELECT last_error FROM vulnerability_feed_sources WHERE source = 'ubuntu'`))[0].last_error), /the last time: refused/);
+  s.host.files.set(ADVISORY_FILES.ubuntu, advisories);
+  assert.deepEqual((await s.feed.collect(used, runtimeOf(s.host, now + 10 * DAY))).map(({ status, error }) => [status, error]), [['updated', undefined]], 'the same address is read again, whatever it said the last time');
+}
+
+/** One list that fails concerns its release alone; a release the advisories never named is not examined. */
+async function testOneReleaseFails(world: World) {
+  const s = await estate(world);
+  await read(world, [host('SRV-1', LIST, {}, NOBLE), host('SRV-2', LIST, {}, { name: 'Ubuntu 22.04.4 LTS', version: '22.04', build: null })]);
+  for (const index of releaseOf('Ubuntu 22.04').indexes.slice(1)) s.host.files.set(indexAddress(index), packageList([['nothing', '1-1ubuntu1']]));
+  const used = await estateOf(world, s);
+  const checks = async () => Object.fromEntries((await world.mg.query(`SELECT a.name, h.package_check->>'state' AS state FROM asset_external_links h JOIN assets a ON a.id = h.asset_id WHERE h.tenant_id = $1`, [world.tenantId])).map((row: any) => [row.name, row.state]));
+  const [partly] = await s.feed.collect(used, runtimeOf(s.host));
+  assert.deepEqual([partly.status, /HTTP 503/.test(partly.error!)], ['updated', true]);
+  assert.deepEqual([(await s.packages.judge(world.mg, world.tenantId)).waiting, await checks()], [true, { 'SRV-1': 'examined', 'SRV-2': 'not_read' }]);
+  s.host.files.set(indexAddress(releaseOf('Ubuntu 22.04').indexes[0]), packageList([['openssl', '3.0.2-0ubuntu1']]));
+  assert.match((await s.feed.collect(used, { ...runtimeOf(s.host), now: () => Date.now() + 2 * DAY }))[0].error!, /^\S*osv-all\.tar\.xz says nothing of Ubuntu 22\.04$/, 'the list is read, and the advisories do not name it');
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.equal((await checks())['SRV-2'], 'not_read', 'nothing was published of it: never "no flaw"');
+}
+
+/** A kernel nobody ran at the last reading: the file is read again at once, and until then the record says that it waits. */
+async function testNewKernel(world: World) {
+  const s = await estate(world);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  s.host.files.set(ADVISORY_FILES.ubuntu, tarXz([
+    ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5' }]), ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1' }]),
+    ubuntuRecord(cve(5), [{ name: 'linux', ecosystem: U, fixed: '6.8.0-90.91', binaries: ['linux-image-6.8.0-90-generic'] }, { name: 'linux-hwe-6.14', ecosystem: U, binaries: ['linux-image-6.14.0-37-generic'] }, { name: 'linux-hwe-7.0', ecosystem: U, fixed: '7.0.0-34.34~24.04.1', binaries: ['linux-image-7.0.0-34-generic'] }]),
+  ]));
+  const moved = LIST.map((item) => (item.name.startsWith('linux-image') ? deb('linux-image-6.14.0-24-generic', '6.14.0-24.24~24.04.3') : item));
+  const os = { ...NOBLE, build: '6.14.0-24-generic' };
+  await read(world, [host('SRV-1', moved, {}, os), host('SRV-2', [...moved, deb('linux-image-7.0.0-35-generic', '7.0.0-35.35~24.04.1')], {}, os)]);
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).waiting, true);
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).package_check!.kernel, { known: true, name: '6.14.0-24-generic', version: null, missing: 'not_read' });
+  const asked = s.host.asked.length;
+  s.host.etag = '"2"';
+  assert.equal((await s.feed.collect(await estateOf(world, s), runtimeOf(s.host)))[0].status, 'updated');
+  assert.deepEqual(s.host.asked.slice(asked), [ADVISORY_FILES.ubuntu], 'the same day, and that file alone');
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).waiting, false);
+  // The series was replaced: what corrects it is the next one, and one of the servers has only to restart.
+  const kernels = (await s.updates.list({}, s.opts, ALL)).items.filter((item) => item.package!.kernel).map((item) => [item.package!.name, item.target!.number, item.closed.total, item.servers, item.package!.reasons]);
+  assert.deepEqual(kernels.sort((a, b) => (a[4] as string[]).length - (b[4] as string[]).length), [['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, []], ['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, ['restart']]]);
+  assert.deepEqual((await s.list.detail(cve(5), s.opts, ALL)).packages.map((line) => line.outcome).sort(), ['closed', 'restart']);
+  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /linux-hwe-6\.14[^\n]*Installed, restart needed/);
+}
+
+/** Two processes read the same files: the second waits for the first, and judges what it brought. */
+async function testTwoProcesses(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const other = await takeTenantRunLock(world.h.dataSource, 'linux-advisories', 'ubuntu');
+  let done = false;
+  const reading = s.feed.collect(used, runtimeOf(s.host)).then((result) => { done = true; return result; });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual([done, s.host.asked.length], [false, 0]);
+    // What the other process did meanwhile.
+    await world.mg.query(`INSERT INTO vulnerability_feed_sources (source, cursor) VALUES ('ubuntu', $1)`, [JSON.stringify({
+      kernels: [...used.kernels], files: Object.fromEntries([ADVISORY_FILES.ubuntu, ...releaseOf('Ubuntu 24.04').indexes.map(indexAddress)].map((address) => [address, { read_at: new Date().toISOString() }])),
+    })]);
+  } finally {
+    await other!.release();
+  }
+  assert.deepEqual([(await reading).map(({ status }) => status), s.host.asked], [['updated'], []]);
+  assert.equal((await s.feed.collect(used, runtimeOf(s.host)))[0].status, 'not_modified', 'the lock is given back');
+}
+
+/** The feed turned off while the packages were judged: nothing is asked for any more. */
+async function testTurnedOff(world: World) {
+  const service = world.h.get('vulnerabilities/nvd-feed.service', 'NvdFeedService') as any;
+  const { linuxPackages } = service;
+  let on = false; let asked = 0;
+  try {
+    service.linuxPackages = { collect: async () => { asked += 1; return []; } };
+    service.feedOn = async () => on;
+    await service.readDistributions(world.tenantId);
+    assert.equal(asked, 0);
+    on = true;
+    await service.readDistributions(world.tenantId);
+    assert.equal(asked, 1);
+  } finally {
+    service.linuxPackages = linuxPackages;
+    delete service.feedOn;
+  }
+}
+
+/** A Rocky server and a Red Hat one list packages of the same names: whichever is read first, Red Hat's says the same. */
+async function testReadingOrder(world: World) {
+  const s = await estate(world);
+  const E = 'Red Hat:enterprise_linux:9::baseos';
+  s.host.files.set(ADVISORY_FILES.redhat, zip([record('RHSA-1', [cve(1)], [{ name: 'openssl', ecosystem: E, fixed: '1:3.0.7-28.el9_4' }])]));
+  const list = (publisher: string) => [['glibc', '2.34-100.el9_4.2'], ['openssl', '3.0.7-27.el9'], ['filesystem', '3.16-2.el9'], ['agent', '1.0-1.el9']].map(([name, version]) => software(name === 'agent' && publisher.startsWith('Red') ? 'Example Corp' : publisher, name, version, { package_format: 'rpm' }));
+  const rhel = (name: string) => host(name, list('Red Hat, Inc.'), {}, { name: 'Red Hat Enterprise Linux 9.4 (Plow)', version: '9.4', build: null });
+  const others = ['Rocky Enterprise Software Foundation', 'CentOS', 'Oracle America', 'SUSE LLC <https://www.suse.com/>'];
+  const seen: unknown[] = [];
+  for (const [at, publisher] of others.entries()) for (const first of ['red hat', 'other']) {
+    await world.mg.query(`DELETE FROM inventory_installations WHERE tenant_id = $1`, [world.tenantId]);
+    await world.mg.query(`DELETE FROM inventory_software WHERE tenant_id = $1`, [world.tenantId]);
+    const other = host('SRV-2', list(publisher), {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null });
+    for (const one of first === 'other' ? [other, rhel('SRV-1')] : [rhel('SRV-1'), other]) await read(world, [one], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    const { packages, package_check } = await s.reach.ofAsset(s.servers[0], s.opts);
+    seen.push([packages.map((line) => [line.package.name, line.target_version, line.closed.total]), package_check!.unrecognised_names, package_check!.packages]);
+    assert.deepEqual(seen[seen.length - 1], [[['openssl', '3.0.7-28.el9_4', 1]], ['agent'], 4], `${others[at]}, ${first} first`);
+  }
+}
+
+/** A mirror gives the date of its copy; the publisher's own file, unchanged for days, was still read today. */
+async function testMirrorDate(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const modified = 'Tue, 01 Dec 2026 08:00:00 GMT';
+  const readOn = async () => (await feedReadStates(world.mg)).distributions[0].last_success_at!.toISOString();
+  const dated = (runtime: LinuxFeedRuntime): LinuxFeedRuntime => ({
+    ...runtime, fetch: (async (url: string, init?: RequestInit) => {
+      const answer = await runtime.fetch(String(url).replace('https://mirror.example/linux/', 'https://'), init);
+      return new Response(answer.status === 304 ? null : answer.body, { status: answer.status, headers: { etag: s.host.etag, ...(String(url).endsWith('osv-all.tar.xz') && answer.status === 200 ? { 'last-modified': modified } : {}) } });
+    }) as unknown as typeof fetch,
+  });
+  const now = Date.now();
+  const started = new Date(now - 5000).toISOString();
+  await s.feed.collect(used, dated(runtimeOf(s.host, now)));
+  assert.ok(await readOn() > started, 'the publisher itself');
+  const mirror = (at: number) => ({ ...dated(runtimeOf(s.host, at)), mirror: 'https://mirror.example/linux' });
+  s.host.etag = '"2"';
+  assert.deepEqual([(await s.feed.collect(used, mirror(now + DAY)))[0].status, await readOn()], ['updated', '2026-12-01T08:00:00.000Z']);
+  assert.deepEqual([(await s.feed.collect(used, mirror(now + 2 * DAY)))[0].status, await readOn()], ['not_modified', '2026-12-01T08:00:00.000Z']);
+}
+
+/** A list cut before its end, a kernel no package answers for, and a server taken out of service. */
+async function testWhatIsLeftOut(world: World) {
+  const s = await estate(world, { ...NOBLE, build: '6.8.0-31-generic' }, LIST.filter((item) => !item.name.startsWith('linux-image')));
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const check = async () => (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
+  assert.deepEqual((await check()).kernel, { known: true, name: '6.8.0-31-generic', version: null, missing: 'not_listed' });
+  s.packages.minimumPackages = 80;
+  assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 0);
+  assert.equal((await check()).state, 'partial', 'six packages, the C library among them, are not a system');
+  s.packages.minimumPackages = 1;
+  await s.packages.judge(world.mg, world.tenantId);
+
+  const home = async () => (await vulnerabilityHomeSummary(s.opts, null, async () => ({ items: [] }))).critical_published.last_7_days;
+  const figures = async () => { const list = await s.updates.list({}, s.opts, ALL); return [list.items.length, list.cves, list.cves_closed, (await s.list.list({}, s.opts, ALL)).packages_cves, await home()]; };
+  assert.deepEqual(await figures(), [2, 3, 2, 3, 1]);
+  await world.mg.query(`UPDATE assets SET status = 'retired' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [world.tenantId, s.servers]);
+  assert.deepEqual(await figures(), [0, 0, 0, 0, 0], 'at once, before the next judgement');
+  assert.deepEqual(await readAiLinuxPackagesNote(world.mg, world.tenantId), {});
+}
+
+/** A server without internet: the files copied to a folder are read there, as soon as they change. */
+async function testReadingFromAFolder(world: World) {
+  const s = await estate(world);
+  const used = await estateOf(world, s);
+  const folder = mkdtempSync(path.join(tmpdir(), 'linux-packages-mirror-'));
+  const place = (address: string) => path.join(folder, decodeURIComponent(address.replace('https://', '')));
+  const copy = (address: string, bytes: Buffer) => { mkdirSync(path.dirname(place(address)), { recursive: true }); writeFileSync(place(address), bytes); };
+  const run = async () => (await s.feed.collect(used, { ...runtimeOf(s.host), mirror: folder }))[0];
+  try {
+    for (const [address, bytes] of s.host.files) if (address !== ADVISORY_FILES.ubuntu) copy(address, bytes);
+    assert.match((await run()).error!, /osv-all\.tar\.xz \(LINUX_PACKAGES_FEED_URL\) is not in the folder/, 'a missing file is named');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 0, 'and the packages are not examined');
+    copy(ADVISORY_FILES.ubuntu, s.host.files.get(ADVISORY_FILES.ubuntu)!);
+    assert.equal((await run()).status, 'updated');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 3);
+    assert.equal((await run()).status, 'not_modified');
+    copy(ADVISORY_FILES.ubuntu, tarXz([ubuntuRecord(cve(1), [{ name: 'openssl', ecosystem: U, fixed: '3.0.13-0ubuntu3.5', versions: ['3.0.13-0ubuntu3.4'] }]), ubuntuRecord(cve(2), [{ name: 'curl', ecosystem: U, fixed: '8.5.0-2ubuntu1' }])]));
+    assert.equal((await run()).status, 'updated', 'without waiting for the next day');
+    assert.equal((await s.packages.judge(world.mg, world.tenantId)).updates, 1);
+    // A folder nobody fills any more: the reading has the date of the advisories it holds, and the screens warn.
+    const readOn = async () => (await feedReadStates(world.mg)).distributions[0].last_success_at!.toISOString();
+    const old = new Date('2026-12-01T08:00:00.000Z');
+    utimesSync(place(ADVISORY_FILES.ubuntu), old, old);
+    assert.deepEqual([(await run()).status, await readOn()], ['updated', old.toISOString()]);
+    assert.deepEqual([(await run()).status, await readOn()], ['not_modified', old.toISOString()], 'read again and unchanged, it is no younger');
+    utimesSync(place(ADVISORY_FILES.ubuntu), new Date('2099-01-01'), new Date('2099-01-01'));
+    await run();
+    assert.ok(Date.parse(await readOn()) <= Date.now(), 'a clock ahead dates nothing in the future');
+    assert.ok(existsSync(place(ADVISORY_FILES.ubuntu)), 'the file of the person stays');
+    assert.deepEqual(s.host.asked, [], 'no publisher was asked');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function testServer(world: World) {
+  const s = await estate(world);
+  const [one] = s.servers;
+  // The system as the inventory tied it, with a flaw the NVD gives to all of Ubuntu 24.04.
+  const [system] = await world.mg.query(`SELECT id, technology_id, technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [world.tenantId, one]);
+  assert.ok(system, 'the inventory tied the system');
+  await world.mg.query(`INSERT INTO vulnerability_cves (cve_id, cvss_score, severity, published_at) VALUES ($1, 9, 'critical', now())`, [cve(9)]);
+  const row = (technologyId: string, versionId: string | null, id: string) => world.mg.query(
+    `INSERT INTO technology_vulnerabilities (tenant_id, technology_id, technology_version_id, cve_id, match_basis, state, matching, detected_at) VALUES ($1, $2, $3, $4, 'version_in_range', 'to_review', true, now())`,
+    [world.tenantId, technologyId, versionId, id]);
+  await row(system.technology_id, system.technology_version_id, cve(9));
+
+  await world.mg.query(`UPDATE technologies SET vulnerability_alerts = true, vulnerability_alerts_chosen = true WHERE id = $1`, [system.technology_id]);
+  assert.equal((await s.reach.ofAsset(one, s.opts)).totals!.open, 1, 'before its packages are judged, a server counts by its system');
+
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  const judged = await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual([judged.servers, judged.updates, judged.waiting, judged.technologies.includes(system.technology_id)], [2, 3, false, true], 'the matching reads the system again');
+
+  const lines = (await s.updates.list({}, s.opts, ALL)).items.map((item) => [
+    item.package?.name, item.installed_version, item.target?.number ?? item.reason, item.servers, item.closed.total, item.closed.exploited, item.to_confirm, item.left,
+  ]);
+  assert.deepEqual(lines, [
+    ['openssl', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18', 2, 2, 1, 0, 0],
+    ['linux', '6.8.0-31.31', '6.8.0-90.91', 2, 1, 0, 0, 0],
+    ['tomcat9', '9.0.70-2ubuntu0.1', 'reserved', 2, 0, 0, 0, 1],
+  ]);
+
+  const record = await s.reach.ofAsset(one, s.opts);
+  assert.deepEqual([record.rows, record.totals], [[], { open: 4, severe: 3, exploited_severe: 1 }], 'the system says nothing more: its packages do');
+  assert.deepEqual(record.package_check, {
+    state: 'examined', release: 'Ubuntu 24.04', packages: 7, unrecognised: 1, unrecognised_names: ['nginx'], unfixed: 1, unfixed_kernel: 0,
+    kernel: { known: true, name: 'linux-image-6.8.0-31-generic', version: '6.8.0-31.31' },
+  });
+  assert.deepEqual(record.packages.map((line) => line.reason), [null, null, 'reserved']);
+  assert.deepEqual(record.packages.map((line) => [line.package.name, line.package.packages]), [['openssl', ['libssl3t64', 'openssl']], ['linux', ['linux-image-6.8.0-31-generic']], ['tomcat9', ['tomcat9']]]);
+
+  // The page of the vulnerabilities leaves them to the other view, and says how many.
+  const page = await s.list.list({}, s.opts, ALL);
+  assert.deepEqual([page.items.filter((item) => [1, 2, 4, 5].map(cve).includes(item.cve_id)), page.packages_cves], [[], 4]);
+  // The panel of a flaw that packages alone have.
+  const detail = await s.list.detail(cve(1), s.opts, ALL);
+  assert.deepEqual([detail.technologies, detail.servers, detail.packages.map((line) => [line.name, line.target_version, line.outcome, line.servers])], [[], 2, [['openssl', '3.0.13-0ubuntu3.18', 'closed', 2]]]);
+  assert.deepEqual(detail.servers_list.map((server) => [s.servers.includes(server.asset_id), server.technology_name, server.version_label, server.direct]), Array(2).fill([true, 'openssl', '3.0.13-0ubuntu3.4', true]));
+
+  // The figures are the same in a second pass, and nothing is written again.
+  const marks = async () => (await world.mg.query(`SELECT string_agg(ctid::text, ',' ORDER BY id) AS m FROM package_updates WHERE tenant_id = $1`, [world.tenantId]))[0].m;
+  const before = await marks();
+  assert.deepEqual([(await s.packages.judge(world.mg, world.tenantId)).technologies, await marks()], [[], before]);
+
+  // One of them updated openssl: it leaves the line, the other stays.
+  const updated = LIST.map((item) => (/ssl/.test(item.name) ? { ...item, version: '3.0.13-0ubuntu3.18' } : item));
+  await read(world, [host('SRV-1', updated, {}, NOBLE), host('SRV-2', LIST, {}, NOBLE)]);
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual((await s.reach.ofAsset(one, s.opts)).totals, { open: 2, severe: 1, exploited_severe: 0 });
+  assert.equal((await s.updates.list({}, s.opts, ALL)).items[0].servers, 1);
+
+  // The list is gone: the server counts by its system again.
+  await read(world, [host('SRV-1', [], {}, NOBLE), host('SRV-2', LIST, {}, NOBLE)]);
+  const back = await s.packages.judge(world.mg, world.tenantId);
+  assert.ok(back.technologies.includes(system.technology_id));
+  const again = await s.reach.ofAsset(one, s.opts);
+  assert.deepEqual([again.package_check, again.packages, again.rows.length], [null, [], 1]);
+}
+
+/** Nothing to install is known, and the fixes are for everybody: the line is to be confirmed, and every reader says what is missing. */
+async function testToConfirmAlone(world: World) {
+  const s = await estate(world, NOBLE, [...LIST, deb('bsdutils', '1:2.39.3-9ubuntu6')]);
+  s.host.files.set(indexAddress(releaseOf('Ubuntu 24.04').indexes[1]), packageList([['bsdutils', '1:2.39.3-9ubuntu6.6', 'util-linux (2.39.3-9ubuntu6.6)']]));
+  const advisories = tarXz([1, 2].map((n) => ubuntuRecord(cve(n), [{ name: 'util-linux', ecosystem: U, fixed: '2.39.3-9ubuntu6.1' }])).concat(ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }])));
+  s.host.files.set(ADVISORY_FILES.ubuntu, advisories);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const { items } = await s.updates.list({}, s.opts, ALL);
+  assert.deepEqual(items.map((item) => [item.package!.name, item.target, item.reason, item.to_confirm, item.package!.reasons]), [['bsdutils', null, 'to_confirm', 2, ['source_version']], ['tomcat9', null, 'reserved', 0, []]]);
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).packages.map((line) => [line.package.name, line.reason]), [['bsdutils', 'to_confirm'], ['tomcat9', 'reserved']]);
+  const file = (await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString();
+  assert.match(file, /bsdutils[^\n]*To confirm[^\n]*Source version of the installed package not known/);
+  assert.match(file, /tomcat9[^\n]*Fixed by Ubuntu Pro only/);
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, { limit: 5 }, s.opts, ALL, null) as any;
+  assert.deepEqual(answer.items.map((item: any) => item.reason), ['to_confirm', 'reserved']);
+}
+
+/** The column "Technology or package" filters by both, as the cells name them. */
+async function testPackagesOfTheColumn(world: World) {
+  const s = await estate(world);
+  const { id: product } = await technology(world, 'Appliance', 'Kanapspec');
+  const [{ item_number: number }] = await world.mg.query(`SELECT item_number FROM technologies WHERE id = $1`, [product]);
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, source) VALUES ($1, $2, $3, 'manual')`, [world.tenantId, s.servers[0], product]);
+  await world.mg.query(`INSERT INTO technology_vulnerabilities (tenant_id, technology_id, cve_id, match_basis, state, matching, detected_at) VALUES ($1, $2, $3, 'version_unknown', 'to_review', true, now())`, [world.tenantId, product, cve(2)]);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual((await s.list.filterValues({ fields: 'package' }, s.opts, ALL) as any).package, ['linux (Ubuntu 24.04)', 'openssl (Ubuntu 24.04)', 'tomcat9 (Ubuntu 24.04)']);
+  const under = async (values: Array<string | null>) => {
+    const { items } = await s.updates.list({ filters: JSON.stringify({ technology: { filterType: 'set', values } }) }, s.opts, ALL);
+    return items.map((item) => item.package?.name ?? item.technology!.name).sort();
+  };
+  assert.deepEqual(await under(['openssl (Ubuntu 24.04)']), ['openssl']);
+  assert.deepEqual(await under(['openssl (Ubuntu 22.04)']), []);
+  assert.deepEqual(await under([product, 'linux (Ubuntu 24.04)']), ['Appliance', 'linux']);
+  assert.deepEqual([await under([product]), await under([`TEC-${number}`]), await under([])], [['Appliance'], ['Appliance'], []]);
+  // The assistant: a package by its name alone, or with its distribution.
+  const asked = async (name: string) => (await vulnerabilityUpdatesAnswer(s.updates, { package: name }, s.opts, ALL, null) as any).items.map((item: any) => item.package?.name ?? item.technology.name);
+  assert.deepEqual([await asked('openssl'), await asked('tomcat9 (Ubuntu 24.04)'), await asked('absent')], [['openssl'], ['tomcat9'], []]);
+  // Of this workspace alone.
+  await world.mg.query(`UPDATE assets SET status = 'retired' WHERE tenant_id = $1`, [world.tenantId]);
+  assert.deepEqual((await s.list.filterValues({ fields: 'package' }, s.opts, ALL) as any).package, [], 'those of the servers in service');
+}
+
+/** A flaw a server has by a package and by a product tied by hand counts once; so do two servers of one application. */
+async function testOneCount(world: World) {
+  const s = await estate(world);
+  const [one, two] = s.servers;
+  const { id: product } = await technology(world, 'Appliance', 'Kanapspec');
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, source) VALUES ($1, $2, $3, 'manual')`, [world.tenantId, one, product]);
+  await flaw(world, cve(8), 'low', 2);
+  for (const id of [cve(1), cve(8)]) {
+    await world.mg.query(
+      `INSERT INTO technology_vulnerabilities (tenant_id, technology_id, cve_id, match_basis, state, matching, detected_at) VALUES ($1, $2, $3, 'version_unknown', 'to_review', true, now())`, [world.tenantId, product, id]);
+  }
+  const cluster = await asset(world, 'CLUSTER', { cluster: true });
+  for (const server of s.servers) await world.mg.query(`INSERT INTO asset_cluster_members (tenant_id, cluster_id, asset_id) VALUES ($1, $2, $3)`, [world.tenantId, cluster, server]);
+  const shop = await application(world, 'Shop');
+  await world.mg.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) SELECT $1, i.id, $3, 'web' FROM app_instances i WHERE i.tenant_id = $1 AND i.application_id = $2`, [world.tenantId, shop, two]);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+
+  const { assetVulnerabilityCounts, applicationVulnerabilityCounts } = require('../../vulnerability-reach-counts');
+  const assets = await assetVulnerabilityCounts(world.mg, world.tenantId, [one, two, cluster]);
+  assert.deepEqual([one, two, cluster].map((id) => assets.get(id).open), [5, 4, 5], 'the flaw of both counts once, on the server and on its cluster');
+  const record = await s.reach.ofAsset(one, s.opts);
+  assert.deepEqual([record.rows.map((row) => row.total), record.totals!.open], [[2], 5]);
+  const members = await s.reach.ofAsset(cluster, s.opts);
+  assert.deepEqual([members.member_totals!.open, members.packages[0].servers?.map(({ name }) => name)], [5, ['SRV-1', 'SRV-2']]);
+  assert.equal((await applicationVulnerabilityCounts(world.mg, world.tenantId, [shop])).get(shop).open, 4);
+  const app = await s.reach.ofApplication(shop, s.opts, ALL);
+  assert.deepEqual([app.rows, app.totals!.open, app.packages[0].servers], [[], 4, [{ id: two, name: 'SRV-2' }]]);
+
+  // The assistant reads the same lines, says what was read of a server, and where the packages are.
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, { asset: one, limit: 1 }, s.opts, ALL, null) as any;
+  assert.deepEqual([answer.items[0].package.name, answer.items[0].technology, answer.items[0].target.number, answer.package_check.state], ['openssl', null, '3.0.13-0ubuntu3.18', 'examined']);
+  assert.match((await readAiLinuxPackagesNote(world.mg, world.tenantId)).linux_packages!, /3 packages to update.*get_vulnerability_updates/);
+
+  const list = await s.updates.list({}, s.opts, ALL);
+  assert.deepEqual([list.cves, list.cves_closed], [5, 3], 'the totals of the view, too');
+  // The filters of the page, on the packages.
+  const packagesUnder = async (filters: Record<string, unknown>) => (await s.updates.list(filters, s.opts, ALL)).items.flatMap((item) => (item.package ? [[item.package.name, item.open.total]] : []));
+  assert.deepEqual(await packagesUnder({ exploited: 'yes' }), [['openssl', 1]]);
+  assert.deepEqual(await packagesUnder({ severity: 'high' }), [['linux', 1], ['openssl', 1]].sort());
+  assert.deepEqual(await packagesUnder({ q: 'SSL' }), [['openssl', 2]]);
+  assert.deepEqual(await packagesUnder({ q: cve(5) }), [['linux', 1]]);
+  assert.deepEqual(await packagesUnder({ technology: product }), [], 'a package is no technology');
+  assert.deepEqual((await packagesUnder({ application: shop })).length, 3);
+  assert.deepEqual(await packagesUnder({ filters: JSON.stringify({ asset: { filterType: 'set', values: [one] }, severity: { filterType: 'set', values: ['critical'] } }) }), [['openssl', 1]]);
+
+  const line = list.items.find((item) => item.package?.name === 'openssl')!;
+  const detail = await s.updates.detail({ update: line.id }, s.opts, ALL);
+  assert.deepEqual([detail.servers_list.length, detail.applications_list!.map((app: any) => app.name), detail.cves.closed.map((c) => c.cve_id)], [2, ['Shop'], [cve(1), cve(2)]]);
+  const reserved = await s.updates.detail({ update: list.items.find((item) => item.package?.name === 'tomcat9')!.id }, s.opts, null);
+  assert.deepEqual([reserved.package!.reserved, reserved.cves.left.length, reserved.applications_list, reserved.applications_hidden], [{ total: 1, exploited: 0, severe: 0, version: '9.0.70-2ubuntu0.1+esm1' }, 1, null, 1]);
+  const file = await s.updates.exportCsv({}, 'en', s.opts, ALL);
+  assert.match(file.content.toString(), /openssl[^\n]*3\.0\.13-0ubuntu3\.18[^\n]*Ubuntu 24\.04/);
+}
+
+async function testWhatIsNotExamined(world: World) {
+  const s = await estate(world);
+  const state = async (name: string) => {
+    const [row] = await world.mg.query(`SELECT h.package_check->>'state' AS state FROM asset_external_links h JOIN assets a ON a.id = h.asset_id WHERE h.tenant_id = $1 AND a.name = $2`, [world.tenantId, name]);
+    return row?.state ?? null;
+  };
+  const before = await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual([before.waiting, before.updates, await state('SRV-1')], [true, 0, 'not_read'], 'nothing published was read yet');
+  assert.deepEqual([(await s.updates.list({}, s.opts, ALL)).servers_not_examined, (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!.state], [2, 'not_read']);
+
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  // A few packages of a server, and a distribution whose advisories are not read.
+  await read(world, [host('SRV-1', LIST.filter((item) => item.name !== 'libc6'), {}, NOBLE), host('SRV-2', LIST, {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null })]);
+  const judged = await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual([judged.updates, judged.technologies, await state('SRV-1'), await state('SRV-2')], [0, [], 'partial', 'not_examined'], 'their system still answers for them');
+  const rocky = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
+  assert.deepEqual([rocky.release, rocky.unfixed], ['Rocky Linux 9', null]);
+  assert.deepEqual(await s.updates.packageCheck(s.servers[1], s.opts), rocky);
+
+  // SUSE 16: its advisories exist, and lack updates. The record and the assistant say it is why.
+  await read(world, [host('SRV-1', LIST, {}, NOBLE), host('SRV-2', LIST, {}, { name: 'SUSE Linux Enterprise Server 16.0', version: '16.0', build: null })]);
+  await s.packages.judge(world.mg, world.tenantId);
+  const sixteen = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
+  assert.deepEqual([rocky.reason, sixteen.state, sixteen.reason, sixteen.release], [undefined, 'not_examined', 'incomplete_advisories', 'SUSE Linux Enterprise Server 16']);
+}
+
+async function testTwoWorkspaces(world: World) {
+  const s = await estate(world);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const [other] = await world.mg.query(`INSERT INTO tenants (id, slug, name, status, metadata, branding) VALUES (gen_random_uuid(), $1, 'Other', 'active', '{}', '{}') RETURNING id`, [`other-${world.tenantId.slice(0, 8)}`]);
+  await world.mg.query(`SELECT set_config('app.current_tenant', $1, true)`, [other.id]);
+  assert.deepEqual([(await s.packages.judge(world.mg, other.id)).updates, (await s.updates.list({}, { ...s.opts, tenantId: other.id }, ALL)).total], [0, 0]);
+  await world.mg.query(`SELECT set_config('app.current_tenant', $1, true)`, [world.tenantId]);
+  assert.equal((await s.updates.list({}, s.opts, ALL)).total, 3, 'the judgement of a workspace writes nothing in another');
+}
+
+async function testWhenItIsJudged(world: World) {
+  const seen: string[] = [];
+  world.h.get('technologies/technology-cpe-events', 'TechnologyCpeEvents').subscribePackages(async ({ tenantId }: { tenantId: string }) => { if (tenantId === world.tenantId) seen.push(tenantId); });
+  await asset(world, 'SRV-1');
+  await read(world, [host('SRV-1', LIST, {}, NOBLE)]);
+  assert.equal(seen.length, 1, 'after a reading');
+  await apply(world);
+  assert.equal(seen.length, 2, 'and after its application');
+}
+
+/** Red Hat: only what was fixed is published, and the number without a fix is not known. */
+async function testRedHat(world: World) {
+  const rpm = (name: string, version: string) => software('Red Hat, Inc.', name, version, { package_format: 'rpm' });
+  const s = await estate(world, { name: 'Red Hat Enterprise Linux 9.4 (Plow)', version: '9.4', build: null as unknown as string }, [
+    rpm('glibc', '2.34-100.el9_4.2'), rpm('openssl', '3.0.7-27.el9'), rpm('openssl-libs', '3.0.7-27.el9'), rpm('kernel-core', '5.14.0-427.13.1.el9_4'),
+  ]);
+  const E = 'Red Hat:enterprise_linux:9::baseos';
+  s.host.files.set(ADVISORY_FILES.redhat, zip([
+    // An old flaw of `openssl-libs` alone: the advisories hold two groups, and an update is still one line.
+    record('RHSA-0', [cve(2)], [{ name: 'openssl-libs', ecosystem: E, fixed: '1:3.0.1-1.el9' }]),
+    record('RHSA-1', [cve(1)], [{ name: 'openssl', ecosystem: E, fixed: '1:3.0.7-28.el9_4' }, { name: 'openssl-libs', ecosystem: E, fixed: '1:3.0.7-28.el9_4' }]), record('RHSA-2', [cve(5)], [{ name: 'kernel-core', ecosystem: E, fixed: '5.14.0-503.11.1.el9_5' }, { name: 'perf', ecosystem: E, fixed: '5.14.0-503.11.1.el9_5' }]),
+  ]));
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const check = (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
+  assert.deepEqual([check.state, check.unfixed, check.unfixed_kernel, check.kernel], ['examined', null, null, { known: false, name: 'kernel-core', version: '5.14.0-427.13.1.el9_4' }]);
+  assert.deepEqual((await s.updates.list({}, s.opts, ALL)).items.map((item) => [item.package!.name, item.package!.packages, item.target!.number, item.closed.total, item.to_confirm, item.package!.reasons]), [
+    ['openssl', ['openssl', 'openssl-libs'], '3.0.7-28.el9_4', 1, 0, []], ['kernel', ['kernel-core'], '5.14.0-503.11.1.el9_5', 0, 1, ['kernel_unknown']],
+  ], 'the kernel that runs is not known: the newest installed, to be confirmed');
+}
+
+/** SUSE: the modules of a service pack, the kernel that runs, LTSS, and who built a package, whichever server is read first. */
+async function testSuse(world: World) {
+  const s = await estate(world);
+  const M = 'SUSE:Linux Enterprise Module for Basesystem 15';
+  s.host.files.set(ADVISORY_FILES.suse, zip([
+    suseRecord('SUSE-SU-1', [cve(1)], [`${M} SP7`], [{ 'openssl-3': '3.5.0-150700.5.56.1', libopenssl3: '3.5.0-150700.5.56.1' }]),
+    suseRecord('SUSE-SU-2', [cve(5)], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.28.1' }]),
+    suseRecord('SUSE-SU-3', [cve(2)], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ sudo: '1.9.15p5-150600.3.15.1' }]),
+  ]));
+  const SUSE = 'SUSE LLC <https://www.suse.com/>';
+  const list = (publisher: string, ...more: Array<[string, string]>) => [['glibc', '2.38-150600.14.32.1'], ...more].map(([name, version]) => software(publisher, name, version, { package_format: 'rpm' }));
+  const sles = (name: string, publisher = SUSE) => host(name, list(publisher, ['openssl-3', '3.5.0-150700.5.45.2'], ['libopenssl3', '3.5.0-150700.5.45.2'], ['kernel-default', '6.4.0-150700.53.28.1'], ['kernel-default', '6.4.0-150700.53.16.1'], ['chromium', '143.0-bp157.2.3.1']), {},
+    { name: 'SUSE Linux Enterprise Server 15 SP7', version: '15.7', build: '6.4.0-150700.53.16-default' });
+  const sixth = (system: string) => host('SRV-2', list(SUSE, ['sudo', '1.9.15p5-150600.3.9.1']), {}, { name: system, version: '15.6', build: null });
+  const linesOf = async (at: number) => (await s.reach.ofAsset(s.servers[at], s.opts)).packages.map((line) => [line.package.name, line.target_version, line.closed.total, line.package.reasons, line.package.reserved && [line.package.reserved.total, line.package.reserved.version]]);
+  for (const first of [SUSE, 'Example Corp']) {
+    await world.mg.query(`DELETE FROM inventory_installations WHERE tenant_id = $1`, [world.tenantId]);
+    await world.mg.query(`DELETE FROM inventory_software WHERE tenant_id = $1`, [world.tenantId]);
+    await read(world, [host('SRV-2', list(first, ['openssl-3', '1.0-1']), {}, { name: 'Rocky Linux 9.4 (Blue Onyx)', version: '9.4', build: null })], false);
+    await read(world, [sles('SRV-1')], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    assert.deepEqual(await linesOf(0), [['openssl-3', '3.5.0-150700.5.56.1', 1, [], null], ['kernel-default', '6.4.0-150700.53.28.1', 1, ['restart'], null]], `${first} first`);
+    const check = (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!;
+    assert.deepEqual([check.state, check.release, check.unrecognised_names, check.unfixed, check.kernel], ['examined', 'SUSE Linux Enterprise Server 15 SP7', ['chromium'], null, { known: true, name: 'kernel-default', version: '6.4.0-150700.53.16.1' }]);
+  }
+  // 15 SP6 after its general support: for the subscribers of LTSS, and an update like the others on SLES for SAP.
+  const said: unknown[] = [];
+  for (const system of ['SUSE Linux Enterprise Server 15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6']) {
+    await read(world, [sixth(system)], false);
+    await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+    await s.packages.judge(world.mg, world.tenantId);
+    said.push(await linesOf(1));
+  }
+  assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
+}
+
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

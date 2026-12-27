@@ -26,6 +26,30 @@ const DISTRIBUTIONS: Record<string, string> = {
 /** `Red Hat, Inc.`, `SUSE LLC <https://www.suse.com/>`: the distribution its first words name. */
 const distributionFormat = (brand: string): string | null =>
   Object.entries(DISTRIBUTIONS).find(([name]) => brand === name || brand.startsWith(`${name} `))?.[1] ?? null;
+
+/**
+ * Who a package says it comes from: from Red Hat or AlmaLinux, from a vendor, from SUSE, or from another distribution,
+ * which is unknown. One publisher is kept for all the servers that have a package of that name: a distribution that is
+ * not the server's own says nothing of its package.
+ */
+const BUILDERS = ['red_hat', 'vendor', 'suse', 'unknown'] as const;
+export function packageBuilder(publisher: string | null): (typeof BUILDERS)[number] {
+  if (!publisher) return 'unknown';
+  if (/red ?hat|almalinux/i.test(publisher)) return 'red_hat';
+  if (/^(?:open)?suse\b/i.test(publisher)) return 'suse';
+  return distributionFormat(readProductName({ vendor: publisher, product: 'x' }).brand.join(' ')) ? 'unknown' : 'vendor';
+}
+/** Of the publishers two servers give a package, the one that says most of it, in the order above: whichever server was read first. */
+export const surerPublisher = (kept: string | null, seen: string | null): string | null => (
+  BUILDERS.indexOf(packageBuilder(seen)) < BUILDERS.indexOf(packageBuilder(kept)) ? seen : kept);
+
+/**
+ * The publisher a screen shows for a package: a vendor's, or none. A distribution's would be that of one of the
+ * servers which have a package of that name, whose versions already tell theirs.
+ */
+export const shownPublisher = (publisher: string | null, packageFormat: string | null): string | null => (
+  publisher && packageFormat && distributionFormat(readProductName({ vendor: publisher, product: 'x' }).brand.join(' ')) ? null : publisher);
+
 const PACKAGE_NAME = /^[a-z0-9][a-z0-9+._-]*$/i;
 
 /**
@@ -34,10 +58,11 @@ const PACKAGE_NAME = /^[a-z0-9][a-z0-9+._-]*$/i;
  * the tools it writes itself: a plain number under another name is somebody else's product.
  */
 const PLAIN_NUMBER = /^\d+(?:\.\d+)+$/;
-const OWN_TOOLS = new RegExp('^(?:adduser|apport|apt|autotools-|base-|build-essential|ca-certificates|cloud-|command-not-found|dbconfig-|deb|default-|dh-|dictionaries-|discover'
-  + '|distro-info|dpkg|emacsen-|fakeroot|finalrd|firmware|fonts-|friendly-recovery|grub-|ieee-data|ifupdown|init|installation-report|intel-microcode|java-common|kernel|keyboard-'
-  + '|laptop-detect|lib|linux-|locales|lsb|media-types|mime-support|mysql-common|needrestart|netbase|netplan|os-prober|overlayroot|perl-|popularity-contest|postgresql-(?:client-)?common|python3?-'
-  + '|reportbug|secureboot-db|sensible-utils|sgml-|shim|snapd|software-properties|ssl-cert|systemd|task|tzdata|ubuntu|ucf|unattended|update-|usb-|usrmerge|vim-|x11-|xfonts-|xkb|xml-core)'
+const OWN_TOOLS = new RegExp('^(?:adduser|apport|apt|autotools-|base-|build-essential|ca-certificates|cloud-|command-not-found|console-setup|cron-apt|db-util|dbconfig-|deb|default-|dh-|dictionaries-|discover'
+  + '|distro-info|doc-base|dpkg|dselect|emacsen-|fake-hwclock|fakeroot|finalrd|firmware|fonts-|friendly-recovery|grub-|hostname|ieee-data|ifupdown|init|installation-report|intel-microcode|java-common|kernel|keyboard-'
+  + '|krb5-config|laptop-detect|lib|linux-|locales|logcheck|logtail|lsb|lxd-agent-loader|media-types|mime-support|mysql-common|needrestart|netbase|netplan|os-prober|overlayroot|perl-|popularity-contest'
+  + '|postgresql-(?:client-)?common|powermgmt-base|pppconfig|python3?-|reportbug|rubygems-integration|secureboot-db|sensible-utils|sgml-|shim|show-motd|snapd|software-properties|ssl-cert|systemd|task|tpm-udev|tzdata'
+  + '|ubuntu|ucf|unattended|unminimize|update-|usb-|usrmerge|vim-|whois|wsl-|x11-|xfonts-|xkb|xml-core)'
   + '|-(?:common|data|dev|doc|keyring)$', 'i');
 
 const LANGUAGES = 'ar|bg|cs|da|de|el|en|es|et|fi|fr|he|hr|hu|it|ja|ko|lt|lv|nb|nl|no|pl|pt|ro|ru|sk|sl|sr|sv|th|tr|uk|zh';

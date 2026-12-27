@@ -1,4 +1,5 @@
-import { Body, CanActivate, Controller, Get, Injectable, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, CanActivate, Controller, Delete, Get, Injectable, Param, Patch, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
@@ -7,10 +8,12 @@ import { resolveBusinessContributorScopeForUser } from '../auth/business-contrib
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseExportFormat } from '../common/xlsx/format';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
+import { ATTACHMENT_MAX_BYTES, multipartLimits } from '../common/upload';
 import { throwFeatureDisabled } from '../common/feature-gates';
 import { Features } from '../config/features';
 import { hasLevel } from '../technologies/technologies.controller';
 import { requireManager } from '../technologies/technology-rows';
+import { ApplicationContainersService, type SameImageChoice } from './application-containers.service';
 import { CveNamesService } from './cve-names.service';
 import { vulnerabilityHomeSummary } from './vulnerability-home-summary';
 import { VulnerabilitiesService, type ApplicationsAccess, type VulnerabilityFilters, type VulnOpts } from './vulnerabilities.service';
@@ -204,5 +207,30 @@ export class ApplicationVulnerabilitiesController {
   @Get()
   async list(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
     return this.svc.ofApplication(id, opts(ctx), await applicationsAccess(ctx));
+  }
+}
+
+/**
+ * The containers of an application, from the CycloneDX files a person puts on it (lot V7b), under
+ * `applications`, among those the user reads. They are listed with its vulnerabilities.
+ */
+@UseGuards(JwtAuthGuard, VulnerabilityFeedGuard, PermissionGuard)
+@Controller('applications/:id/containers')
+export class ApplicationContainersController {
+  constructor(private readonly svc: ApplicationContainersService, private readonly reach: VulnerabilityReachService) {}
+
+  @RequireLevel('applications', 'member')
+  @Post()
+  @UseInterceptors(FileInterceptor('file', { limits: multipartLimits(ATTACHMENT_MAX_BYTES) }))
+  async put(@Param('id') id: string, @UploadedFile() file: Express.Multer.File | undefined, @Tenant() ctx: TenantRequest, @Body() choice?: SameImageChoice) {
+    const application = await this.reach.readApplication(requireManager(ctx.manager), ctx.tenantId, id, await applicationsAccess(ctx));
+    return this.svc.put(application.id, file, opts(ctx), choice);
+  }
+
+  @RequireLevel('applications', 'member')
+  @Delete(':containerId')
+  async remove(@Param('id') id: string, @Param('containerId') containerId: string, @Tenant() ctx: TenantRequest) {
+    const application = await this.reach.readApplication(requireManager(ctx.manager), ctx.tenantId, id, await applicationsAccess(ctx));
+    return this.svc.remove(application.id, containerId, opts(ctx));
   }
 }

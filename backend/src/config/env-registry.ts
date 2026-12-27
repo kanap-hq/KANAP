@@ -444,6 +444,7 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('EPSS_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz', example: commented('vulnerabilities', '') }),
   entry('EUVD_BASE_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://euvdservices.enisa.europa.eu', example: commented('vulnerabilities', '') }),
   entry('KADRATIS_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed', example: commented('vulnerabilities', '') }),
+  entry('LINUX_PACKAGES_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', example: commented('vulnerabilities', '') }),
   entry('CVE_LIST_FEED_ENABLED', {
     domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else that of the vulnerabilities',
     screen: 'ops.feeds', example: commented('vulnerabilities', ''),
@@ -644,6 +645,9 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
     'An EPSS mirror may serve the file gzip or as plain CSV. An EUVD mirror serves both files under',
     'EUVD_BASE_URL: /api/kev/dump and /api/dump/cve-euvd-mapping.',
     'KADRATIS_FEED_URL: reserved for a vulnerability source that this version does not read. Leave it unset.',
+    'LINUX_PACKAGES_FEED_URL: optional mirror of what the Linux distributions publish of their',
+    'packages (an http(s) address or the path of a folder in the api container). It keeps each',
+    'file under its host and its path, as wget -x does.',
     'See EPSS at https://www.first.org/epss',
     'CVE_LIST_FEED_ENABLED: the CVE.org list, on with VULNERABILITY_FEED_ENABLED unless set to false.',
     'Without a mirror it needs outbound HTTPS to api.github.com, github.com and',

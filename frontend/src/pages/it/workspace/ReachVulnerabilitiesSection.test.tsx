@@ -1,6 +1,6 @@
 import '../../../i18n';
 import i18n from '../../../i18n';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,9 +10,11 @@ import ReachVulnerabilitiesSection, {
   REACH_VULNERABILITIES_ANCHOR,
   REACH_VULNERABILITIES_POLL_MS,
   reachVulnerabilitiesRefetchMs,
+  type ReachPackageRow,
   type ReachVulnerabilities,
   type ReachVulnerabilityRow,
 } from './ReachVulnerabilitiesSection';
+import type { PackageCheck } from '../vulnerabilities/linuxPackages';
 
 vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal<any>()), useNavigate: () => vi.fn() }));
 
@@ -346,6 +348,114 @@ describe('ReachVulnerabilitiesSection', () => {
       await i18n.changeLanguage('en');
       width.mockRestore();
     }
+  });
+
+  const pack = (name: string, over: Partial<ReachPackageRow> = {}): ReachPackageRow => ({
+    id: name, package: { release: 'Ubuntu 24.04', name, packages: [name], kernel: false, reasons: [], reserved: null },
+    installed_version: '1.0-1', target_version: '1.0-3', open: { total: 6, exploited: 1, severe: 4 }, closed: { total: 6, exploited: 1, severe: 4 }, to_confirm: 0, ...over,
+  });
+  const CHECK: PackageCheck = {
+    state: 'examined', release: 'Ubuntu 24.04', packages: 712, unrecognised: 12, unrecognised_names: ['docker-ce', 'grafana'], unfixed: 57, unfixed_kernel: 41,
+    kernel: { known: false, name: 'linux-image-6.8.0-31-generic', version: '6.8.0-31.31' },
+  };
+
+  it('lists the packages of a server to update, the first ones before a fold, and what was examined', () => {
+    const rows = [
+      pack('openssl', { package: { ...pack('openssl').package, reasons: ['several_fixes'], reserved: { total: 2, exploited: 0, severe: 1, version: '1.0-3+esm1' } }, to_confirm: 3 }),
+      ...Array.from({ length: 17 }, (_, index) => pack(`package-${index}`)),
+    ];
+    renderSection({ data: { rows: [], packages: rows, package_check: CHECK, totals: { open: 90, severe: 40, exploited_severe: 2 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Package', 'Installed', 'Update to', 'Exploited', 'Crit. or high', 'Closed', 'To confirm']);
+    expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => td.textContent)).toEqual(['openssl', '1.0-1', '1.0-3', '1', '4', '6', '3']);
+    expect(within(table).getByRole('link', { name: 'openssl' })).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12&q=openssl');
+    expect(within(table).queryByText('package-16')).toBeNull();
+    fireEvent.click(within(table).getByText('3 more packages'));
+    expect(within(table).getByText('package-16')).toBeInTheDocument();
+    // The count leads where the packages are.
+    expect(screen.getByTestId('reach-vulnerabilities-count')).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12');
+    const check = screen.getByTestId('reach-package-check');
+    for (const text of ['Ubuntu 24.04 · 700 packages examined', '12 not recognised', '98 known vulnerabilities with no published fix, or not assessed yet, of which 41 in the kernel', 'the newest one installed is examined (6.8.0-31.31)']) expect(check).toHaveTextContent(text);
+    expect(within(check).getByRole('img', { name: /docker-ce, grafana and 10 more/ })).toBeInTheDocument();
+    expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
+  });
+
+  it('asks for a restart when the kernel that corrects it is installed, and says why a kernel is not examined', () => {
+    const kernel = pack('linux-hwe-6.14', { target_version: '7.0.0-34.34~24.04.1', package: { ...pack('linux-hwe-6.14').package, kernel: true, reasons: ['restart'] } });
+    renderSection({ data: { rows: [], packages: [kernel], package_check: CHECK, totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const cells = within(within(screen.getByRole('table', { name: 'Linux packages to update' })).getAllByRole('row')[1]).getAllByRole('cell');
+    expect(cells[2]).toHaveTextContent(/^Restart$/);
+    expect(cells[2].querySelector('[aria-description]')).toHaveAttribute('aria-description', 'Kernel 7.0.0-34.34~24.04.1, or a later one, is installed: restart to run it.');
+    cleanup();
+    for (const [missing, text] of [['not_listed', /6\.8\.0-31-generic not examined: the inventory does not list its package/], ['not_read', /its advisories are to be read/], ['not_published', /publishes almost nothing about its kernel/], ['foreign', /not one of the distribution's/]] as const) {
+      const { unmount } = renderSection({ data: { rows: [], packages: [], totals: null, package_check: { ...CHECK, kernel: { known: true, name: '6.8.0-31-generic', version: null, missing } } } });
+      expect(screen.getByTestId('reach-package-check')).toHaveTextContent(text);
+      unmount();
+    }
+  });
+
+  it('never says that nothing is to review on a server whose packages are not examined', () => {
+    const none = { rows: [], packages: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
+    const NOTHING = 'No vulnerability to review on this asset.';
+    for (const [state, text] of [['not_examined', /this version of Kadratis does not cover SUSE 15/], ['partial', /only part of the packages/], ['not_read', /advisories still to be read \(SUSE 15\)/]] as const) {
+      const { unmount } = renderSection({ data: { ...none, package_check: { ...CHECK, state, release: 'SUSE 15' } } });
+      expect(screen.getByRole('status')).toHaveTextContent(text);
+      expect(screen.queryByText(NOTHING)).toBeNull();
+      unmount();
+    }
+    const { unmount } = renderSection({ data: { ...none, package_check: { ...CHECK, state: 'not_examined', reason: 'incomplete_advisories', release: 'SUSE Linux Enterprise Server 16' } } });
+    expect(screen.getByRole('status')).toHaveTextContent('(OSV) do not have every update published for SUSE Linux Enterprise Server 16.');
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    unmount();
+    // Examined, and up to date: Red Hat publishes only what it fixed, which the line says.
+    renderSection({ data: { ...none, package_check: { ...CHECK, release: 'Red Hat Enterprise Linux 9', unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: { known: true, name: 'kernel', version: null } } } });
+    expect(screen.getByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByTestId('reach-package-check')).toHaveTextContent('only fixed vulnerabilities are published by this distribution');
+    expect(screen.getByTestId('reach-package-check')).toHaveTextContent('Kernel not examined');
+  });
+
+  it('names the servers of a package on an application, and counts them beyond two', () => {
+    const servers = ['web-01', 'web-02', 'web-03'].map((name) => ({ id: name, name }));
+    renderSection({ kind: 'application', subjectReference: 'APP-2', data: { rows: [], packages: [pack('curl', { servers: servers.slice(0, 2) }), pack('openssl', { servers })], package_check: null, totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const cells = within(screen.getByRole('table', { name: 'Linux packages to update' })).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent);
+    expect(cells).toEqual(['web-01, web-02', '3 servers']);
+  });
+
+  it('counts the vulnerabilities without a fix that the kernel alone has', () => {
+    renderSection({ data: { rows: [], packages: [], package_check: { ...CHECK, unfixed: 0, unfixed_kernel: 41 }, totals: { open: 0, severe: 0, exploited_severe: 0 } } });
+    expect(screen.getByTestId('reach-package-check')).toHaveTextContent('41 known vulnerabilities with no published fix, or not assessed yet, of which 41 in the kernel');
+  });
+
+  it('says why a package has no version to install: to confirm, or a subscription', () => {
+    const none = (name: string, release: string, reason: 'reserved' | 'to_confirm', reasons: string[] = []) => pack(name, { target_version: null, reason, to_confirm: reasons.length, package: { ...pack(name).package, release, reasons } });
+    renderSection({ data: { rows: [], packages: [none('bsdutils', 'Debian 12', 'to_confirm', ['source_version']), none('tomcat9', 'Ubuntu 24.04', 'reserved'), none('openssl-3', 'SUSE Linux Enterprise Server 15 SP6', 'reserved')], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const targets = within(screen.getByRole('table', { name: 'Linux packages to update' })).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[2]);
+    expect(targets.map((one) => one.textContent)).toEqual(['To confirm', 'Fixed by Ubuntu Pro only', 'Fixed by SUSE LTSS only']);
+    fireEvent.mouseOver(within(targets[0]).getByText('To confirm'));
+    return expect(screen.findByRole('tooltip')).resolves.toHaveTextContent('The installed version does not say which source version it was built from.');
+  });
+
+  it('names the images of a package on an application without servers, with their tags', () => {
+    const image = (id: string, version: string) => ({ id, name: 'registry.example.com/app/postgres', version });
+    renderSection({ kind: 'application', subjectReference: 'APP-2', data: { rows: [], packages: [pack('openssl', { id: 'p-1', servers: [], containers: [image('c-1', '15')] }), pack('openssl', { id: 'p-2', servers: [], containers: [image('c-2', '16')] })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    expect(within(table).getByRole('columnheader', { name: 'Containers' })).toBeInTheDocument();
+    expect(within(table).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent)).toEqual(['postgres:15', 'postgres:16']);
+  });
+
+  it('wraps the headers of the packages on two lines rather than cutting them', () => {
+    renderSection({ data: { rows: [], packages: [pack('bsdutils', { to_confirm: 1 })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    for (const name of ['Exploited', 'Crit. or high', 'To confirm']) expect(within(table).getByText(name)).toHaveStyle({ whiteSpace: 'normal' });
+  });
+
+  it('names the containers of a package beside its servers', () => {
+    const containers = [{ id: 'c-1', name: 'nginx', version: '1.27' }, { id: 'c-2', name: 'worker', version: null }];
+    const servers = [{ id: 'web-01', name: 'web-01' }];
+    renderSection({ kind: 'application', subjectReference: 'APP-2', data: { rows: [], packages: [pack('curl', { servers: [], containers }), pack('openssl', { servers, containers })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
+    const table = screen.getByRole('table', { name: 'Linux packages to update' });
+    expect(within(table).getByRole('columnheader', { name: 'Servers and containers' })).toBeInTheDocument();
+    expect(within(table).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent)).toEqual(['nginx:1.27, worker', '1 server, 2 containers']);
   });
 
   it('says in one line that nothing is to review', () => {

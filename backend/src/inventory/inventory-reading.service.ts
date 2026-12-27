@@ -3,13 +3,15 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { InventoryKadService } from './inventory-kad.service';
+import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
+import { writtenOnceSql } from './inventory-plan';
 import { withoutNestedLoops } from './inventory-statement';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
-import { softwareIdentity, softwareVersion, type SoftwareIdentity } from './software-name';
+import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
 
 /** What a reading found and changed, as its report says it. */
@@ -28,7 +30,7 @@ export type ReadingCounts = {
 export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, installations: 0, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 });
 
 type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
-type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; missing: boolean };
+type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; /** A decision let go of its link, which it still knows (`LET_GO`). */ left: boolean | null; missing: boolean };
 
 /**
  * What Kad would answer to a question he may not settle (`choice`, of its closed list) and why he may not
@@ -88,7 +90,11 @@ const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
  */
 @Injectable()
 export class InventoryReadingService {
-  constructor(private readonly names: InventoryNamesService, private readonly kad: InventoryKadService) {}
+  constructor(
+    private readonly names: InventoryNamesService,
+    private readonly kad: InventoryKadService,
+    private readonly cpeEvents: TechnologyCpeEvents,
+  ) {}
 
   /** The whole reading of a source at once. */
   async read(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts, reading: { complete: boolean; filename?: string | null }): Promise<ReadingCounts> {
@@ -183,7 +189,10 @@ export class InventoryReadingService {
         const known = identities.get(identity.key);
         // A part of the system for one machine and a program for another: it is a program.
         if (!known) identities.set(identity.key, identity);
-        else if (known.component && !identity.component) known.component = null;
+        else {
+          if (known.component && !identity.component) known.component = null;
+          if (isPackage(known)) known.publisher = surerPublisher(known.publisher, identity.publisher);
+        }
         const entry = seen.get(identity.key) ?? { identity, versions: new Set<string>() };
         entry.versions.add(softwareVersion(item) ?? '');
         seen.set(identity.key, entry);
@@ -199,8 +208,8 @@ export class InventoryReadingService {
     const hostIds = await this.storeHosts(mg, tenantId, source, wanted, counts);
 
     const stored: StoredInstallation[] = await mg.query(
-      `SELECT id, host_id, software_id, version, (link_id IS NOT NULL OR assignment_id IS NOT NULL OR applied_to IS NOT NULL) AS written, missing_since IS NOT NULL AS missing
-         FROM inventory_installations WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
+      `SELECT id, host_id, software_id, version, COALESCE(${writtenOnceSql('i')}, false) AS written, applied_to LIKE 'link:%' AS left, missing_since IS NOT NULL AS missing
+         FROM inventory_installations i WHERE tenant_id = $1 AND host_id = ANY($2::uuid[]) ORDER BY host_id, software_id, version`,
       [tenantId, Array.from(hostIds.values())],
     );
     const before = new Map<string, StoredInstallation[]>();
@@ -235,7 +244,7 @@ export class InventoryReadingService {
         const news = Array.from(versions).filter((version) => !rows.some((row) => row.version === version)).sort();
         // An update: the row follows the version, so that its link does too.
         for (const version of news) {
-          const row = left.find((item) => item.written) ?? left[0];
+          const row = left.find((item) => item.written) ?? left.find((item) => item.left) ?? left[0];
           if (!row) { inserted.push({ host_id: hostId, software_id: softwareId, version }); continue; }
           left.splice(left.indexOf(row), 1);
           changed.push({ id: row.id, version });
@@ -294,6 +303,7 @@ export class InventoryReadingService {
     const counts = { ...reading.counts, software };
     if (reading.complete && reading.read.length > 0) counts.servers_missing += await this.missingHosts(mg, tenantId, source, reading.read);
     await this.recognizeAgain(mg, tenantId);
+    await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     await writeAuditLog(mg, {
       table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
       after: { source, filename: reading.filename ?? null, complete: reading.complete, counts }, userId: opts.userId ?? null, ...opts.audit,
@@ -319,8 +329,8 @@ export class InventoryReadingService {
   private async storeSoftware(mg: EntityManager, tenantId: string, identities: readonly SoftwareIdentity[]): Promise<Map<string, string>> {
     const keys = identities.map((item) => item.key);
     const read = async () => (await mg.query(
-      `SELECT id, software_key, component FROM inventory_software WHERE tenant_id = $1 AND software_key = ANY($2::text[])`, [tenantId, keys],
-    )) as Array<{ id: string; software_key: string; component: string | null }>;
+      `SELECT id, software_key, component, publisher FROM inventory_software WHERE tenant_id = $1 AND software_key = ANY($2::text[])`, [tenantId, keys],
+    )) as Array<{ id: string; software_key: string; component: string | null; publisher: string | null }>;
     let rows = await read();
     const known = new Set(rows.map((row) => row.software_key));
     const added = identities.filter((item) => !known.has(item.key));
@@ -340,6 +350,14 @@ export class InventoryReadingService {
     const programs = new Set(identities.filter((item) => !item.component).map((item) => item.key));
     const unmarked = rows.filter((row) => row.component && programs.has(row.software_key)).map((row) => row.id);
     if (unmarked.length > 0) await mg.query(`UPDATE inventory_software SET component = NULL WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, unmarked]);
+    // A package keeps the publisher that says most of it: a Rocky server read first says nothing of Red Hat's.
+    const seen = new Map(identities.filter(isPackage).map((item) => [item.key, item.publisher]));
+    const published = rows.flatMap((row) => {
+      const publisher = seen.has(row.software_key) ? surerPublisher(row.publisher, seen.get(row.software_key)!) : row.publisher;
+      return publisher === row.publisher ? [] : [{ id: row.id, publisher }];
+    });
+    if (published.length > 0) await mg.query(
+      `UPDATE inventory_software s SET publisher = i.publisher FROM jsonb_to_recordset($2::jsonb) AS i(id uuid, publisher text) WHERE s.tenant_id = $1 AND s.id = i.id`, [tenantId, JSON.stringify(published)]);
     return new Map(rows.map((row) => [row.software_key, row.id]));
   }
 
@@ -459,7 +477,7 @@ export class InventoryReadingService {
   private async kept(mg: EntityManager, tenantId: string, rows: readonly StoredHost[]): Promise<Set<string>> {
     const written: Array<{ id: string }> = rows.length === 0 ? [] : await withoutNestedLoops(mg,
       `SELECT id FROM asset_external_links h WHERE tenant_id = $1 AND id = ANY($2::uuid[])
-          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to IS NOT NULL))`,
+          AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to NOT LIKE 'link:%'))`,
       [tenantId, rows.map(({ id }) => id)],
     );
     return new Set([...written.map(({ id }) => id), ...rows.filter((row) => row.asset_id || row.proposal.by === 'person' || row.proposal.for_person).map(({ id }) => id)]);

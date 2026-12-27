@@ -41,6 +41,9 @@ export async function createHarness(): Promise<Harness> {
   const app = await NestFactory.createApplicationContext(require('../../app.module').AppModule, { logger: false, abortOnError: false });
   // The surface (the assistant on, its model set up) is the AI specs' business.
   app.get(require('../../ai/ai-policy.service').AiPolicyService).assertSurfaceAccess = async () => undefined;
+  // The feeds are on: what a spec applies for good would have the NVD and the distributions read from the network, in the background.
+  app.get(require('../../vulnerabilities/nvd-feed.service').NvdFeedService).collectNew = async () => undefined;
+  app.get(require('../../vulnerabilities/linux-packages/linux-advisories-feed.service').LinuxAdvisoriesFeedService).collect = async () => [];
   return {
     get: (file, name) => app.get(require(`../../${file}`)[name]),
     tools: app.get(require('../../ai/ai-tool.registry').AiToolRegistry),

@@ -65,8 +65,9 @@ import {
 import {
   DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
 } from './vulnerabilities/detailParts';
-import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
+import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
+import { reservedKey } from './vulnerabilities/linuxPackages';
 
 const ENDPOINT = '/vulnerabilities';
 
@@ -550,12 +551,15 @@ function FeedSourcesBlock({ detail }: { detail: VulnerabilityDetail }) {
   );
 }
 
+type FeedSources = Partial<Record<'items' | 'signals' | 'distributions', FeedSourceStatus[]>>;
+
 /**
- * The NVD, CVE.org and the exploitation catalogues, in that order. A missing answer shows no line.
+ * The NVD, CVE.org, the exploitation catalogues and the Linux distributions read, in that order. A
+ * missing answer shows no line.
  */
-function feedAgeItems(data: { items?: FeedSourceStatus[]; signals?: FeedSourceStatus[] } | undefined): FeedSourceStatus[] | null {
+function feedAgeItems(data: FeedSources | undefined): FeedSourceStatus[] | null {
   if (!data || !Array.isArray(data.items)) return null;
-  return [...data.items, ...(Array.isArray(data.signals) ? data.signals : [])];
+  return [...data.items, ...(Array.isArray(data.signals) ? data.signals : []), ...(Array.isArray(data.distributions) ? data.distributions : [])];
 }
 
 /**
@@ -742,6 +746,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
   const applicationsLine = !d || d.applications == null
     ? null
     : inAlertsLine(d.applications, d.alerting?.applications, t, 'pages.vulnerabilities.detail.applicationsInAlerts');
+  const packages = d?.packages ?? [];
   const indirectServers = d ? d.servers_list.filter((server) => !isDirectServer(server)) : [];
   // One line per application and technology version, whatever the number of servers that bring it.
   const applicationGroups = d?.applications_list ? groupApplications(d.applications_list) : null;
@@ -760,6 +765,26 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
           <ReportDataStatus loading={detail.isLoading} error={detail.isError} onRetry={() => void detail.refetch()} />
         ) : (
     <Box data-testid="vulnerability-detail">
+      {packages.length > 0 && (
+        <DetailBlock title={t('pages.vulnerabilities.packages.title')}>
+          <Box component="ul" sx={{ ...listSx, gap: '6px', mb: d.technologies.length > 0 ? 2 : 0 }} data-testid="vulnerability-packages">
+            {packages.map((line) => (
+              <li key={line.id}>
+                {`${line.name} ${line.installed_version}`}
+                <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
+                  {[
+                    line.release,
+                    t(`pages.vulnerabilities.packages.outcome.${line.outcome === 'reserved' ? reservedKey(line.release) : line.outcome === 'to_confirm' && !line.target_version ? 'toConfirmOnly' : line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
+                    line.servers > 0 || !line.containers ? t('pages.vulnerabilities.packages.servers', { count: line.servers }) : null,
+                    line.containers ? t('pages.vulnerabilities.packages.containers', { count: line.containers }) : null,
+                  ].filter(Boolean).map((text) => ` · ${text}`).join('')}
+                </Box>
+              </li>
+            ))}
+          </Box>
+        </DetailBlock>
+      )}
+      {(d.technologies.length > 0 || packages.length === 0) && (
       <DetailBlock title={t('pages.vulnerabilities.detail.versions')}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {d.technologies.map((tech) => (
@@ -786,6 +811,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
           ))}
         </Box>
       </DetailBlock>
+      )}
       {showDescription && (
         <DetailBlock divided>
           <Box sx={detailDescriptionSx}>
@@ -1193,6 +1219,9 @@ export default function VulnerabilitiesPage() {
   const [openUpdate, setOpenUpdate] = useState<VulnerabilityUpdate | null>(null);
   // How many technologies still wait to be looked up, when no update is listed.
   const [notSearched, setNotSearched] = useState(0);
+  // What the view leaves to another place: the vulnerabilities of Linux packages, or the servers and containers whose packages are not examined.
+  const [aside, setAside] = useState(0);
+  const [asideContainers, setAsideContainers] = useState(0);
   const gridApiRef = useRef<any>(null);
   // The column filters taken from one view to the other: each has its own grid.
   const viewFiltersRef = useRef<Record<string, unknown> | null>(null);
@@ -1251,7 +1280,7 @@ export default function VulnerabilitiesPage() {
   // How fresh each feed is, for the line above the grid. A failed read shows no line.
   const feedSources = useQuery({
     queryKey: ['vulnerabilities', 'sources'],
-    queryFn: async () => (await api.get<{ items: FeedSourceStatus[]; signals?: FeedSourceStatus[] }>(`${ENDPOINT}/sources`)).data,
+    queryFn: async () => (await api.get<FeedSources>(`${ENDPOINT}/sources`)).data,
     enabled: enabled && allowed,
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -1276,8 +1305,12 @@ export default function VulnerabilitiesPage() {
   }, []);
   const technologyValues = useCallback(async () => {
     const res = await api.get<{ items: Array<{ reference: string; name: string }> }>('/technologies', { params: { limit: 500, sort: 'name:ASC' } });
-    return (res.data?.items || []).map((tech) => ({ value: tech.reference, label: `${tech.reference} ${tech.name}` }));
-  }, []);
+    const technologies = (res.data?.items || []).map((tech) => ({ value: tech.reference, label: `${tech.reference} ${tech.name}` }));
+    if (!updates) return technologies;
+    // The updates have the packages in the same column, and its cells name them as the server does.
+    const { data } = await api.get<{ package?: string[] }>(`${ENDPOINT}/filter-values`, { params: { fields: 'package' } });
+    return [...technologies, ...(data?.package ?? []).map((value) => ({ value, label: value }))];
+  }, [updates]);
   // The labels of the versions the other filters reach, then "Not recorded".
   const versionValues = useCallback(async ({ context }: { context?: any }) => {
     const state = context?.getQueryState?.() ?? {};
@@ -1507,6 +1540,7 @@ export default function VulnerabilitiesPage() {
     setRequest(null);
     requestRef.current = null;
     setOpenUpdate(null);
+    setAside(0);
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
   };
 
@@ -1675,6 +1709,21 @@ export default function VulnerabilitiesPage() {
         columns={otherFilters.map(({ name }) => name)}
         onRemoveColumns={removeOtherFilters}
       />
+      {(aside > 0 || (updates && asideContainers > 0)) && (
+        <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
+          {updates
+            ? [aside > 0 && t('pages.vulnerabilities.packages.notExamined', { count: aside }), asideContainers > 0 && t('pages.vulnerabilities.packages.containersNotExamined', { count: asideContainers })].filter(Boolean).join(' ')
+            : t('pages.vulnerabilities.packages.inUpdates', { count: aside })}
+          {!updates && (
+            <>
+              {' · '}
+              <MLink component="button" type="button" underline="hover" onClick={() => openView('updates')} sx={mentionRemoveSx}>
+                {t('pages.vulnerabilities.packages.seeUpdates')}
+              </MLink>
+            </>
+          )}
+        </Typography>
+      )}
       {/* The header of the box column: the box alone, centred, without the cell's padding. */}
       <Box sx={{
         '& .ag-header-cell[col-id="select"]': { px: 0 },
@@ -1706,7 +1755,7 @@ export default function VulnerabilitiesPage() {
         onGridApiReady={onGridApiReady}
         onCellClicked={(event: any) => { if (event?.data?.id) setOpenUpdate(event.data); }}
         onListRequestChange={(next) => { requestRef.current = next; setRequest(next); }}
-        onListAnswer={(answer) => setNotSearched(Number(answer.not_searched ?? 0))}
+        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); setAsideContainers(Number(answer.containers_not_examined ?? 0)); }}
         emptyState={(
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
             {notSearched > 0
@@ -1759,6 +1808,7 @@ export default function VulnerabilitiesPage() {
           if (scopeKeyRef.current !== null && scopeKeyRef.current !== key) setSelection(NO_SELECTION);
           scopeKeyRef.current = key;
         }}
+        onListAnswer={(answer) => setAside(Number(answer.packages_cves ?? 0))}
         emptyState={(
           excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
             <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
@@ -1769,7 +1819,7 @@ export default function VulnerabilitiesPage() {
             <Typography sx={quietSx} data-testid="vulnerabilities-empty">
               {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || estate
                 ? t('pages.vulnerabilities.empty.filtered')
-                : t('pages.vulnerabilities.empty.none')}
+                : t(aside > 0 ? 'pages.vulnerabilities.packages.noneElse' : 'pages.vulnerabilities.empty.none')}
             </Typography>
           )
         )}
@@ -1794,7 +1844,7 @@ export default function VulnerabilitiesPage() {
           </Box>
         )}
         {!openCve && openUpdate && (
-          <Box sx={detailDrawerShellSx} role="region" aria-label={openUpdate.technology.name}>
+          <Box sx={detailDrawerShellSx} role="region" aria-label={updateName(openUpdate)}>
             <UpdateDetailPanel update={openUpdate} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>
         )}

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
-import { branchOf, filledNumber, filledNumbers, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion, withoutNumber } from '../inventory-plan';
+import { branchOf, filledNumber, filledNumbers, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion, saysMore, withoutNumber } from '../inventory-plan';
 import { isWorkstation, recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
 
 // What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
@@ -112,6 +112,12 @@ const glpi = { source: 'glpi' };
 assert.deepEqual([number(null, null, null, ['13.2.9']), number(null, null, null, ['13.2']), number(null, null, null, ['latest']), number(null, null, null, ['12.4.1'])], ['13.2.9', null, null, 'differs']);
 assert.deepEqual(['import', 'ai', 'netbox', 'agent'].map((author) => number(null, null, author === 'agent' ? 'glpi' : 'servers.csv', ['13.2.9'], {}, author)), ['13.2.9', '13.2.9', '13.2.9', null], 'another inventory keeps its own link');
 assert.equal(number(null, null, null, ['13.2.9'], { decided: true }), null, 'a person applies the first one');
+// A last part at zero is a part.
+assert.deepEqual([number(null, null, null, ['13.2.0']), number('13.2.0', '13.2.0', 'file', ['13.2.0']), number('13.2.0', '13.2.0', 'file', ['13.2.1'])], ['13.2.0', null, '13.2.1']);
+for (const [read, label, more] of [
+  ['13.2.0', '13.2', true], ['1.0.0', '1.0', true], ['1.0', '1', true], ['22.04.0', '22.04 LTS', true], ['8.0.0', '8.0', true], ['10.0.20348', '2022', true], ['9.6p1', '9.6', true], ['1:13.2.0-1ubuntu1', '13.2', true],
+  ['13.2', '13.2', false], ['22.04', '22.04 LTS', false], ['23.01', '23.1', false], ['13.2', '13.2.0', false], ['13.2-1ubuntu1', '13.2', false], ['13.2 (deb)', '13.2', false],
+] as const) assert.equal(saysMore(read, label), more, `${read} on ${label}`);
 // Filled, it follows its inventory, and a connection when a file filled it.
 assert.deepEqual([number('13.2.9', '13.2.9', 'file', ['13.2.10']), number('13.2.9', '13.2.9', 'file', ['13.2.9']), number('13.2.9', '13.2.9', 'file', ['12.4.1']), number('13.2.9', '13.2.9', 'file', ['13.2'])], ['13.2.10', null, 'differs', null]);
 assert.deepEqual([number('13.2.9', '13.2.9', 'glpi', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'file', ['13.2.10'], glpi), number('13.2.9', '13.2.9', 'file', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'glpi', ['13.2.10'])], ['13.2.10', '13.2.10', null, 'differs']);
@@ -131,6 +137,7 @@ assert.deepEqual(os('Microsoft® Windows Server® 2012 R2 Datacenter', '6.3.9600
 assert.deepEqual(os('Ubuntu 24.04.4 LTS', '24.04.4 LTS (Noble Numbat)'), ['Ubuntu 24.04', '24.04.4']);
 assert.deepEqual(os('Debian GNU/Linux 12 (bookworm)', '12.5'), ['Debian 12', '12.5']);
 assert.deepEqual(os('Red Hat Enterprise Linux', '9.4 (Plow)'), ['Red Hat Enterprise Linux 9', '9.4']);
+assert.deepEqual([os('Alpine Linux v3.20', '3.20.3'), os('Alpine Linux edge', '3.21.0_alpha20240807')], [['Alpine Linux 3.20', '3.20.3'], ['Alpine Linux edge', null]], 'what is being prepared is no version yet');
 assert.equal(os(''), null);
 // The service pack, the update and the half year are where each publisher writes them.
 for (const [name, number] of [['SUSE Linux Enterprise Server 15 SP5', '15.5'], ['SUSE Linux Enterprise Server', '15-SP5'], ['SLES', '15.5'], ['SUSE Linux Enterprise Server 15 SP5', '15'], ['SUSE Linux Enterprise Server 15 SP5', null]] as const) {

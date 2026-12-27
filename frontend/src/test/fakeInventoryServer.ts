@@ -44,6 +44,8 @@ export class FakeInventory {
     connected: false, enabled: false, auto_sync: false, read_once: false,
     last: { status: 'never', trigger: null, started_at: null, finished_at: null, applied: null, notices: [], error_code: null },
   };
+  /** The links the next answers to a decision say are left on the records. */
+  leftLinks = 0;
   /** Every request, in order: `POST /inventory/software/decide`, its parameters or its body. */
   calls: Array<{ route: string; sent: Params }> = [];
   /** The next answer to a route, once, in place of the usual one. */
@@ -161,7 +163,7 @@ export class FakeInventory {
       }
       items.push(row);
     });
-    return { updated: items.length, skipped, items, left_links: 0 };
+    return { updated: items.length, skipped, items, left_links: this.leftLinks };
   }
 
   private plan(): InventoryApplication {

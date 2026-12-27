@@ -25,6 +25,7 @@ import {
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { usableSerial, type ObservedHost } from './server-recognition';
+import { shownPublisher } from './software-name';
 import { factsOf, targetKey, type CandidateFacts } from './software-recognition';
 
 const LIMIT = 50;
@@ -223,7 +224,8 @@ export class InventoryListsService {
   }
 
   async listServers(query: Record<string, unknown>, opts: InventoryOpts) {
-    const updates = oneOf(query.updates == null ? null : String(query.updates), ['true', 'false'], 'updates') === 'true' ? await this.applying.updates(opts, { source: oneOf(query.source, INVENTORY_SOURCES, 'source') }) : null;
+    const source = oneOf(query.source, INVENTORY_SOURCES, 'source');
+    const updates = oneOf(query.updates == null ? null : String(query.updates), ['true', 'false'], 'updates') === 'true' ? await this.applying.updates(opts, { source }) : null;
     const state = oneOf(query.state, [...INVENTORY_STATES, 'missing'] as const, 'state') ?? (updates ? 'applied' : 'to_decide');
     const sort = oneOf(query.sort, ['name', 'software'], 'sort') ?? 'name';
     const direction = oneOf(query.direction, ['asc', 'desc'], 'direction') ?? (sort === 'name' ? 'asc' : 'desc');
@@ -233,7 +235,7 @@ export class InventoryListsService {
       `${this.serversSql()} AND ($3::text IS NULL OR ${SERVER_STATE} = $3) AND ($4::text IS NULL OR h.external_name ILIKE $4 OR h.observed->>'fqdn' ILIKE $4) AND ($5::text IS NULL OR h.proposal->>'by' = $5)
           AND ($6::text IS NULL OR ${SERVER_REASON} = $6) AND ($7::uuid[] IS NULL OR h.id = ANY($7::uuid[]))
         ORDER BY lower(h.external_name) ${sort === 'name' && direction === 'desc' ? 'DESC' : 'ASC'}, h.id`,
-      [opts.tenantId, oneOf(query.source, INVENTORY_SOURCES, 'source'), state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys())],
+      [opts.tenantId, source, state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys())],
     );
     if (suggestedWanted(query)) {
       const records = await this.recordFacts(rows.filter((row) => row.proposal.suggested), opts);
@@ -243,7 +245,7 @@ export class InventoryListsService {
       const installed = await this.installedOn(rows, opts);
       rows.sort((a, b) => (installed(a.id).software - installed(b.id).software) * (direction === 'desc' ? -1 : 1));
     }
-    return { items: await this.showServers(rows.slice((page - 1) * limit, page * limit), opts, updates), total: rows.length, page, limit };
+    return { items: await this.showServers(rows.slice((page - 1) * limit, page * limit), opts, updates ?? (state === 'ready' && rows.length > 0 ? await this.applying.updates(opts, { source, ready: true }) : null)), total: rows.length, page, limit };
   }
 
   async serverDetail(id: string, opts: InventoryOpts, rights: ApplicationRights) {
@@ -641,7 +643,7 @@ export class InventoryListsService {
       // Why is free text: it may name the application the reader does not see.
       const hidden = [target, ...candidates.map((item) => item.shown)].some((item) => !!item && 'withheld' in item);
       return {
-        id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
+        id: row.id, publisher: shownPublisher(row.publisher, row.package_format), name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden || (row.suggested && !suggested) ? null : row.decision_note, for_person: row.for_person, target, suggested,
         candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         fills: numbersOf(row.fills), pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,

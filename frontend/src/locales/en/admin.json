@@ -722,6 +722,9 @@
       "mime_type": "File type",
       "origin": "Origin",
       "original_filename": "File name",
+      "generated_at": "Generated on",
+      "packages": "Packages",
+      "others": "Other components",
       "period": "Period",
       "planned": "Budget",
       "ppe_type": "PPE type",
@@ -1537,6 +1540,10 @@
           "added": "Sub-location added: {{label}}",
           "removed": "Sub-location removed: {{label}}"
         },
+        "container": {
+          "added": "Container added: {{label}}",
+          "removed": "Container removed: {{label}}"
+        },
         "person": {
           "added": "Person added: {{label}}",
           "removed": "Person removed: {{label}}"
@@ -1701,6 +1708,7 @@
         "owner": "an owner",
         "vulnerability": "a vulnerability",
         "sub_item": "a sub-location",
+        "container": "a container",
         "leg": "a flow",
         "set": "a set",
         "binding": "a flow",
@@ -1769,6 +1777,7 @@
         "owner": "a deleted owner",
         "vulnerability": "a deleted vulnerability",
         "sub_item": "a deleted sub-location",
+        "container": "a deleted container",
         "leg": "a deleted flow",
         "set": "a deleted set",
         "binding": "a deleted flow",
@@ -1803,6 +1812,7 @@
       "hopCreated": "Hop {{index}} added",
       "hopDeleted": "Hop {{index}} removed",
       "subItem": "Sub-location {{name}}",
+      "container": "Container {{name}}",
       "binding": "Flow {{environment}}",
       "legCreated": "Flow {{index}} added",
       "legDeleted": "Flow {{index}} removed",
@@ -1946,6 +1956,7 @@
       "app_instances": "Deployments",
       "app_instance_companies": "Deployment companies",
       "application_attachments": "Application attachments",
+      "application_sboms": "Containers of an application",
       "application_business_processes": "Application business processes",
       "application_capex_items": "Application CAPEX lines",
       "application_companies": "Application companies",
@@ -2092,6 +2103,8 @@
       "onboarding": "Getting started",
       "onboarding_dismissals": "Dismissed first steps",
       "onboarding_steps": "First steps",
+      "package_updates": "Packages to update",
+      "package_update_counts": "Counts of the packages to update",
       "password_reset_tokens": "Password reset links",
       "platform_ai_config": "Platform AI settings",
       "platform_ai_plan_limits": "Included AI messages",
@@ -4179,6 +4192,16 @@
     "vulnerabilities": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
     "cveList": "Published CVE list (CVE.org)",
     "kadratis": "Fixes announced by vendors (Kadratis)",
+    "distributions": {
+      "title": "Linux packages",
+      "hint": "Read for the distributions of the servers whose inventory lists their packages, and of the containers of the applications. These lists of packages stay on this installation.",
+      "ubuntu": "Ubuntu, by Canonical (CC BY-SA 4.0)",
+      "debian": "Debian, through OSV.dev (CC BY 4.0)",
+      "redhat": "Red Hat, through OSV.dev (CC BY 4.0)",
+      "almalinux": "AlmaLinux (MIT)",
+      "suse": "SUSE, through OSV.dev (CC BY 4.0)",
+      "alpine": "Alpine, through OSV.dev (CC BY-SA 4.0)"
+    },
     "technologyCatalog": "Technology catalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "The CVE.org list is read with the vulnerabilities: turn them on first.",
     "firstReadingStarted": "The first reading has started. It can take several minutes.",

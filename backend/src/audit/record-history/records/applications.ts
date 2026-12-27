@@ -49,6 +49,7 @@ export const applicationsRecord = {
     app_instances: 'instance',
     application_links: 'link',
     application_attachments: 'attachment',
+    application_sboms: 'container',
     app_asset_assignments: 'assignment',
     // The companies of a deployment: `record_id` is the deployment, the writer names the application.
     app_instance_companies: 'set',
@@ -314,6 +315,18 @@ const APPLICATION_ATTACHMENT_FIELDS: HistoryFields = {
   uploaded_at: hidden('timestamp'),
 };
 
+/** A container, from the list of its components: what the file said of it. */
+const APPLICATION_SBOM_FIELDS: HistoryFields = {
+  name: shown(),
+  version: shown(),
+  original_filename: shown(),
+  operating_system: shown(),
+  packages: hidden('a number, on the record'),
+  others: hidden('counts by kind, on the record'),
+  generated_at: hidden('timestamp'),
+  application_id: hidden('the application, the record itself', 'application'),
+};
+
 /**
  * The allow-lists of the application's audit labels: the record, then its children. The process
  * and technology links keep theirs in `business_processes.ts` and `technologies.ts`.
@@ -335,6 +348,7 @@ export const applicationsFields: Readonly<Record<string, HistoryFields>> = {
   app_asset_assignments: APP_ASSET_ASSIGNMENT_FIELDS,
   application_links: APPLICATION_LINK_FIELDS,
   application_attachments: APPLICATION_ATTACHMENT_FIELDS,
+  application_sboms: APPLICATION_SBOM_FIELDS,
 };
 
 /**
@@ -349,5 +363,6 @@ export const applicationsParentRules: Readonly<Record<string, AuditParentRule>> 
   app_instances: { parentTable: 'applications', from: 'payload', keys: ['application_id'] },
   application_links: { parentTable: 'applications', from: 'payload', keys: ['application_id'] },
   application_attachments: { parentTable: 'applications', from: 'payload', keys: ['application_id'] },
+  application_sboms: { parentTable: 'applications', from: 'payload', keys: ['application_id'] },
   app_asset_assignments: { parentTable: 'applications', from: 'instance', keys: ['app_instance_id'] },
 };

@@ -468,6 +468,7 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 | `KEV_FEED_URL` | Address of a mirror of the CISA catalog of known exploited vulnerabilities. The default is CISA's GitHub mirror, because `www.cisa.gov` refuses data-centre addresses. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Address of a mirror of the daily EPSS scores. EPSS is described at [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Address of a mirror of ENISA's European vulnerability database (the European catalog and the EUVD mapping). | `https://euvdservices.enisa.europa.eu` |
+| `LINUX_PACKAGES_FEED_URL` | A mirror of the advisories and package lists of the Linux distributions: an http(s) address or the absolute path of a folder mounted in the `api` container. See [Linux packages from a mirror](#linux-packages-mirror). | *unset* |
 | `CVE_LIST_FEED_ENABLED` | Turns the CVE.org list off on its own (`false`), while the other sources keep running. | The value of `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | A mirror of the CVE.org list: an http(s) address or the absolute path of a file mounted in the `api` container. It names the zip of the full export of cvelistV5: the `*_all_CVEs_at_midnight.zip.zip` file of the GitHub releases, or the zip it contains. Kadratis reads the whole file again each time it changes, without daily changes in between. | *unset* |
 | `CVE_LIST_RELEASES_URL` | Address of the GitHub releases API of the CVE.org list. Change it only behind a proxy that rewrites it. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -476,13 +477,44 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 Notes:
 
 - The API needs outbound HTTPS, port 443, to `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` and `euvdservices.enisa.europa.eu`, or to your mirrors (see [Firewall rules](#firewall-rules)).
+- For Linux servers whose inventory lists their packages, and for the containers of the applications, the API also reads the advisories of their distributions: outbound HTTPS, port 443, to `security-metadata.canonical.com` and `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) and `dl-cdn.alpinelinux.org` (Alpine). Without them or a [mirror](#linux-packages-mirror), the packages are not examined and the record of each server or application says so.
+- Reading the advisories of Ubuntu takes memory for less than a minute a day: about 150 MB more in the API, and 65 MB for the `unxz` program it runs in the same container.
+- An address that redirects the advisories or the package lists to another host is refused: `LINUX_PACKAGES_FEED_URL` names the final address of a mirror. An address with a user name and a password (`https://user:password@…`) is refused too, and the API says so when it starts.
 - Without a mirror, the CVE.org list comes from the GitHub releases: the full export at the first reading (about 640 MB, read in about a minute), then the daily changes, from 0.5 to 13 MB a day. The API needs outbound HTTPS, port 443, to `api.github.com`, `github.com` and `release-assets.githubusercontent.com`.
 - The CVE.org list takes about 700 MB more in the database. During the first reading, the `api` container needs about 1.4 GB of temporary disk space.
-- A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped.
+- A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped, and Kadratis shows the date of that file as the date of the reading.
 - An empty mirror address keeps the default one. A source the server cannot reach leaves its columns as they are and is named in the summary of the task. The other sources continue.
 - The email notifications also need email to be configured (Resend or SMTP).
 - `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` and `NVD_API_KEY` can also be set on the [External feeds](../external-feeds.md) page, which applies them at once. A value set in this file wins and is shown locked there.
 - Restart the API after changing these values in the file.
+
+### Linux packages from a mirror { #linux-packages-mirror }
+
+`LINUX_PACKAGES_FEED_URL` names a web server or a folder that holds the files below, each one under its host and its path. Copy only the files of the distributions and versions your servers and containers run.
+
+| Distribution | Files |
+|--------------|-------|
+| Ubuntu | `security-metadata.canonical.com/osv/osv-all.tar.xz`, once for all versions |
+| Each version of Ubuntu | `archive.ubuntu.com/ubuntu/dists/<name>/<part>/binary-amd64/Packages.xz`, eight files: `<name>` is the version (`noble` for 24.04), then the same with `-updates` (`noble-updates`), and `<part>` is `main`, `universe`, `restricted` and `multiverse` |
+| Debian | `osv-vulnerabilities.storage.googleapis.com/Debian/all.zip`, once for all versions |
+| Each version of Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` and `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` for 12) |
+| Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
+| AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, once for all versions |
+| Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, once for all versions |
+| Each version of Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` and the same with `community` (`v3.22` for 3.22) |
+
+On a computer with internet access, `wget -x -N` lays the files out this way and downloads again only those that changed:
+
+```bash
+wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
+  https://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
+  https://deb.debian.org/debian-security/dists/bookworm-security/main/binary-amd64/Packages.xz
+```
+
+A web address is asked once a day. The files of a folder are read at the next run of the `vulnerability-feed` task after they change, and the data are as fresh as the last files copied. A missing file is named on the [External feeds](../external-feeds.md) page.
+
+Kadratis shows the date of the copied advisories (`Last-Modified` on a web server, the modification time in a folder) as the date of the reading, and warns when it is more than 14 days old. `wget -N` keeps the publisher's date, and some distributions, such as AlmaLinux and Alpine, can publish nothing for several days. A copy of the CVE.org list, which is published every day, warns after three days.
 
 ## Optional: technology catalog { #optional-technology-catalog }
 
@@ -686,6 +718,7 @@ S3_FORCE_PATH_STYLE=false
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
 # KADRATIS_FEED_URL=
+# LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=
 # CVE_LIST_EXPORT_URL=
 # CVE_LIST_RELEASES_URL=
@@ -849,6 +882,7 @@ Only required if the corresponding feature is enabled.
 | `raw.githubusercontent.com`, or your mirror | 443 | CISA catalog of known exploited vulnerabilities (CISA GitHub mirror) | If `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com`, or your mirror | 443 | Daily EPSS scores | If `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, or your mirror | 443 | European vulnerability database (ENISA): European catalog and EUVD identifiers | If `VULNERABILITY_FEED_ENABLED=true` |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Security advisories of Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine, and the package lists of Ubuntu, Debian and Alpine | If `VULNERABILITY_FEED_ENABLED=true` and an inventory lists the packages of Linux servers, or an application has containers, unless `LINUX_PACKAGES_FEED_URL` names a mirror |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | The CVE.org list (records written by the publishers) | If `VULNERABILITY_FEED_ENABLED=true`, unless `CVE_LIST_FEED_ENABLED=false` or `CVE_LIST_EXPORT_URL` names a mirror |
 | `endoflife.date`, or your mirror | 443 | Versions and end of support dates of the technology catalog | If `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Annual FX rates | Optional |

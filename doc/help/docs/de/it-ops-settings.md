@@ -444,17 +444,18 @@ Kategorien zur Einordnung der Einträge im Vorfallsregister.
 
 ## Schwachstellen { #vulnerabilities }
 
-Der Tab **Schwachstellen** enthält drei Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
+Der Tab **Schwachstellen** enthält vier Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
 
 | Einstellung | Was sie bewirkt | Standard |
 |---|---|---|
 | **Betriebssysteme** | Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden. **Wenn die genaue Version bekannt ist**: für die Server, deren genaue Version erfasst und vergleichbar ist, etwa bei Windows Server. **Immer**: für alle Server, auch mit Linux. **Nie**: für keinen Server | **Wenn die genaue Version bekannt ist** |
 | **Schweregrad** | Der niedrigste Schweregrad, der per E-Mail gesendet wird: **Kritisch**, **Hoch**, **Mittel** oder **Niedrig** | **Hoch** |
 | **Zu bestätigende Schwachstellen** | Ob die E-Mails die Schwachstellen umfassen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Ihre Spalte **Abgleich** beginnt mit „Zu bestätigen“ | Ein |
+| **Kad prüft jeden Import** | Ob Kad nach jedem [Inventarimport](inventory-import.md#kad) klärt, was er bei der Software und den Servern unter „Zu entscheiden“ klären kann. Ist die Einstellung aus, prüft er auf Ihre Anfrage. Sie erscheint, wenn Ihr Arbeitsbereich den Assistenten hat | Ein |
 
 **Betriebssysteme** gilt für die Betriebssysteme, deren Warnungen niemand eingestellt hat. Hat jemand ein Betriebssystem oder eine seiner Versionen aufgenommen oder ausgeschlossen, bleibt diese Wahl bestehen. Siehe [Server, deren genaue Version bekannt ist](vulnerabilities.md#known-servers).
 
-Die beiden letzten Einstellungen, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
+**Schweregrad** und **Zu bestätigende Schwachstellen**, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
 
 ---
 

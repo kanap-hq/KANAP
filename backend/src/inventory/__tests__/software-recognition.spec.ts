@@ -7,7 +7,7 @@ import { readProductName } from '../../vulnerabilities/cve-product-name';
 import { catalogSuggester } from '../inventory-names.service';
 import type { InventorySoftware, SoftwareTarget } from '../inventory.types';
 import { boundedText } from '../inventory.types';
-import { nameWithoutVariant, softwareIdentity, softwareVersion } from '../software-name';
+import { nameWithoutVariant, shownPublisher, softwareIdentity, softwareVersion } from '../software-name';
 import { factsOf, NameIndex, recognize, type Named, type RecognitionNames } from '../software-recognition';
 import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from '../software-rules';
 
@@ -48,10 +48,17 @@ assert.equal(identity({ publisher: 'Vendor', name: 'tool', version: '1.2-1', pac
 // The distribution is written as the publisher of what it did not build: a plain number says so, except on its own tools.
 assert.deepEqual([identity({ publisher: 'Ubuntu', name: 'semaphore', version: '2.10.22' })].map(({ publisher, package_format }) => [publisher, package_format]), [[null, null]]);
 assert.deepEqual([identity({ publisher: 'Ubuntu', name: 'netbase', version: '6.4' })].map(({ publisher, package_format }) => [publisher, package_format]), [['Ubuntu', 'deb']]);
+for (const [name, version] of [['unminimize', '0.2.1'], ['whois', '5.5.22'], ['hostname', '3.25'], ['logcheck-database', '1.4.3']] as const) {
+  assert.equal(identity({ publisher: 'Ubuntu Developers', name, version }).package_format, 'deb', `${name}: the distribution's own tool, whose version has no revision`);
+}
+// The publisher of a package is that of one of the servers which have its name: a distribution's is not shown.
+for (const publisher of ['Red Hat, Inc.', 'Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>', 'Debian OpenSSL Team', 'SUSE LLC <https://www.suse.com/>']) assert.equal(shownPublisher(publisher, 'rpm'), null, publisher);
+assert.deepEqual([shownPublisher('Docker Inc.', 'deb'), shownPublisher('Red Hat, Inc.', null), shownPublisher(null, 'deb')], ['Docker Inc.', 'Red Hat, Inc.', null]);
 assert.equal(identity({ publisher: 'Ubuntu', name: 'semaphore', version: '2.10.22' }).key, identity({ publisher: 'Debian', name: 'semaphore', version: '2.10.22-1' }).key);
 
 // Names come from outside: bounded, without control characters, kept as text.
 assert.equal(boundedText('  a\u0000b\u202e c ', 10), 'a b c');
+assert.equal(boundedText('a\ud800b', 10), 'a\ufffdb', 'half a character, which PostgreSQL refuses');
 assert.equal(identity({ name: 'x'.repeat(5000) }).name.length, 300);
 assert.equal(identity({ name: "<img src=x onerror=alert(1)>'; DROP TABLE x" }).name, "<img src=x onerror=alert(1)>'; DROP TABLE x");
 assert.equal(softwareIdentity({ name: ' \t ' }), null);

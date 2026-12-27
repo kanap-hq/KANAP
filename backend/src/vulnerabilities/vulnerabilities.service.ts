@@ -22,7 +22,10 @@ import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
-import { alertedLink, applicationCountsForTenantSql, applicationLinksSql, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type RowKey } from './vulnerability-reach-counts';
+import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
+import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
+import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
+import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
@@ -781,7 +784,7 @@ export async function vulnerabilitySubjectIds(
  * reaches the servers and applications whose link names that version; a row without version,
  * those whose link names none. Every count of servers and applications is of direct links
  * (`vulnerability-reach-counts.ts`), the servers as the technology list counts them (clusters
- * excluded, `TechnologyReachService.serversOfTechnologies`); the panel also lists what the deductions of the technology
+ * excluded, `directReachOfTechnologies`); the panel also lists what the deductions of the technology
  * layer reach through another asset (`TechnologyReachService`), marked and not counted.
  */
 @Injectable()
@@ -818,12 +821,7 @@ export class VulnerabilitiesService {
     // alerts of a system whose other servers are in. The rows' own setting then adds nothing.
     const mode = alertMode(filters);
     const link = linkTestOf(mode);
-    const severities = commaList(filters.severity);
-    if (severities.length) {
-      const valid = severities.map(severityOf);
-      if (valid.some((s) => !s)) throw new BadRequestException('severity must be critical, high, medium, low or none.');
-      where.push(`${EFFECTIVE_SEVERITY} = ANY(${push(valid)}::text[])`);
-    }
+    where.push(...this.cveClauses(filters, push));
     const states = commaList(filters.state);
     if (states.length) {
       if (states.some((s) => !(VULNERABILITY_STATES as readonly string[]).includes(s))) {
@@ -852,6 +850,30 @@ export class VulnerabilitiesService {
     const apps = commaList(filters.application);
     if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }, 'tv', link));
     if (estateChoice(filters.estate)) where.push(technologyInEstateSql('tv'));
+    const q = String(filters.q ?? '').trim();
+    if (q) {
+      const like = push(`%${escapeLikePattern(q)}%`);
+      where.push(`(tv.cve_id ILIKE ${like} OR t.name ILIKE ${like} OR ${EFFECTIVE_SUMMARY} ILIKE ${like})`);
+    }
+    const source = sourceChoice(filters.source);
+    if (source) where.push(SOURCE_SQL[source]);
+    const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
+    where.push(...grid.clauses);
+    if (mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects) where.push(mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`);
+    // A row ruled out since an e-mail announced it shows under the Match filter only.
+    if (!this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
+    return where.length ? `AND ${where.join(' AND ')}` : '';
+  }
+
+  /** The filters that read the CVE alone (`c`, `r`): severity, publication, exploitation and EPSS. */
+  private cveClauses(filters: VulnerabilityFilters, push: (value: unknown) => string): string[] {
+    const where: string[] = [];
+    const severities = commaList(filters.severity);
+    if (severities.length) {
+      const valid = severities.map(severityOf);
+      if (valid.some((s) => !s)) throw new BadRequestException('severity must be critical, high, medium, low or none.');
+      where.push(`${EFFECTIVE_SEVERITY} = ANY(${push(valid)}::text[])`);
+    }
     for (const [key, op] of [['from', '>='], ['to', '<']] as const) {
       const value = String(filters[key] ?? '').trim();
       if (!value) continue;
@@ -860,23 +882,45 @@ export class VulnerabilitiesService {
       // `to` is inclusive: before the next day.
       where.push(key === 'from' ? `c.published_at ${op} ${push(value)}::date` : `c.published_at ${op} (${push(value)}::date + 1)`);
     }
-    const q = String(filters.q ?? '').trim();
-    if (q) {
-      const like = push(`%${escapeLikePattern(q)}%`);
-      where.push(`(tv.cve_id ILIKE ${like} OR t.name ILIKE ${like} OR ${EFFECTIVE_SUMMARY} ILIKE ${like})`);
-    }
     const exploited = exploitedChoice(filters.exploited);
     if (exploited !== null) where.push(exploited ? EXPLOITED_SQL : `NOT ${EXPLOITED_SQL}`);
-    const source = sourceChoice(filters.source);
-    if (source) where.push(SOURCE_SQL[source]);
     const epssMin = epssMinimum(filters.epss);
     if (epssMin !== null) where.push(`c.epss >= ${push(epssMin)}::numeric`);
-    const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
-    where.push(...grid.clauses);
-    if (mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects) where.push(mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`);
-    // A row ruled out since an e-mail announced it shows under the Match filter only.
-    if (!this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
-    return where.length ? `AND ${where.join(' AND ')}` : '';
+    return where;
+  }
+
+  /**
+   * The filters of the page on the packages to update of the Linux servers (`package-updates.ts`): the
+   * conditions on their flaws, the text looked for, and the servers and containers of each filter on assets or
+   * applications. Null under a filter on what a package does not have (a technology, its editor, its
+   * version, the source of a row): no package meets it.
+   */
+  async packageFilters(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<PackageFilters | null> {
+    const { manager: mg, tenantId } = opts;
+    const grid = gridModelOf(filters.filters);
+    const flaws = ['severity', 'cve_id', 'summary', 'cvss_score', 'epss', 'exploited', 'published_at'];
+    const read = [...flaws, 'asset', 'application', 'state', 'technology'];
+    if ([filters.technology, filters.editor, filters.source].some((value) => commaList(value).length > 0)) return null;
+    if (Object.keys(grid).some((key) => grid[key] != null && !read.includes(key))) return null;
+    // The column holds the technologies and the packages ticked: without a package, no line of theirs.
+    const ticked = grid.technology && (Array.isArray(grid.technology.values) ? grid.technology.values.map((value: unknown) => String(value).trim()) : []);
+    const named: string[] | null = ticked ? ticked.filter((value: string) => value && !UUID_RE.test(value) && !/^TEC-\d+$/i.test(value)) : null;
+    if (named?.length === 0) return null;
+    const params: unknown[] = [tenantId];
+    const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
+    const where = this.cveClauses(filters, push);
+    const model = Object.fromEntries(flaws.filter((key) => grid[key] != null).map((key) => [key, grid[key]]));
+    where.push(...(await this.gridClauses(mg, tenantId, model, push, applications, linkTestOf('all'))).clauses);
+    const on: PackageCarriers[] = [];
+    for (const kind of ['asset', 'application'] as const) {
+      const asked = commaList(filters[kind]);
+      const chosen = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? [grid[kind].values.map(String)] : [];
+      for (const refs of [...(asked.length > 0 ? [asked] : []), ...chosen]) {
+        const { ids } = await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications);
+        on.push(await carriersOfSubjects(mg, tenantId, kind, ids));
+      }
+    }
+    return { where, params, text: String(filters.q ?? '').trim() || null, packages: named, on };
   }
 
   /** Whether the grid's `match` filter ticks the rows that no longer match. */
@@ -892,7 +936,7 @@ export class VulnerabilitiesService {
 
   /**
    * The list grid's filter model (lots T6b, T6c), on rows: set filters on `severity`, `state`,
-   * `editor` (without case), `technology` (id or `TEC-n`; an unknown one matches nothing) and
+   * `editor` (without case), `technology` (id or `TEC-n`; another one, such as a package, matches no row) and
    * `version` (labels, `null` for the rows without version), text filters on `cve_id` and
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
@@ -1150,7 +1194,10 @@ export class VulnerabilitiesService {
    */
   private async graphReach(mg: EntityManager, tenantId: string, rows: Row[], applications: ApplicationsAccess) {
     const techIds = Array.from(new Set(rows.map((r) => r.technology_id)));
-    const assets = await this.reach.assetsOfTechnologies(mg, tenantId, techIds);
+    // What the packages of a server answer for reaches nothing, from it or through it.
+    const answered = await answeredLinks(mg, tenantId, techIds);
+    const concerned = (a: RowKey & { asset_id: string | null; via_asset_id: string | null }) => !answered.has(answeredLinkKey(a.via_asset_id ?? a.asset_id, a));
+    const assets = (await this.reach.assetsOfTechnologies(mg, tenantId, techIds)).filter(concerned);
     const servers = new Map<string, typeof assets>();
     for (const a of assets) {
       const key = rowKey(a.technology_id, a.technology_version_id);
@@ -1159,7 +1206,7 @@ export class VulnerabilitiesService {
       else servers.set(key, [a]);
     }
     if (!applications) return { servers, apps: null };
-    const reached = await this.reach.applicationsOfTechnologies(mg, tenantId, techIds);
+    const reached = (await this.reach.applicationsOfTechnologies(mg, tenantId, techIds)).filter((a) => a.kind === 'declared' || concerned(a));
     const visible = await this.visibleApplicationIds(mg, tenantId, reached.map((r) => r.application_id), applications.scope);
     const apps = new Map<string, typeof reached>();
     for (const a of reached) {
@@ -1174,8 +1221,8 @@ export class VulnerabilitiesService {
 
   /**
    * The direct reach of the rows (`vulnerability-reach-counts.ts`), what every count reads: per
-   * (technology, version) key, the links that name it, with their exact number: the servers it is installed on as the technology list counts them
-   * (`TechnologyReachService.serversOfTechnologies`: in service, clusters excluded), the assets in
+   * (technology, version) key, the links that name it, with their exact number: the servers it is installed on (in service,
+   * clusters excluded, those whose packages answer for it left out), the assets in
    * service whose direct links name it (`installed`, clusters included: the panel's direct marks),
    * and the visible applications that declare it or whose server has it in a direct link.
    * Applications are null without the read right.
@@ -1190,7 +1237,7 @@ export class VulnerabilitiesService {
       else map.set(key, [{ id, number: link.installed_version }]);
     };
     const servers: LinksByKey = new Map();
-    for (const a of await this.reach.serversOfTechnologies(mg, tenantId, techIds)) add(servers, a, a.asset_id);
+    for (const a of direct.assets) if (!a.is_cluster) add(servers, a, a.asset_id);
     const installed: LinksByKey = new Map();
     for (const a of direct.assets) add(installed, a, a.asset_id);
     if (!applications) return { servers, installed, apps: null };
@@ -1202,10 +1249,26 @@ export class VulnerabilitiesService {
     return { servers, installed, apps };
   }
 
-  /** Counts of distinct servers and applications a set of rows reaches by the direct links that meet `link`. */
-  private counts(rows: Row[], reach: Awaited<ReturnType<VulnerabilitiesService['reachOf']>>, link: (row: Row, number: string | null) => boolean) {
-    const servers = new Set<string>();
-    const apps = new Set<string>();
+  /** The servers of packages, and their applications the user reads. */
+  private async packagedReach(mg: EntityManager, tenantId: string, assetIds: string[], sbomIds: string[], applications: ApplicationsAccess): Promise<{ servers: string[]; apps: string[]; hosted: Map<string, string[]>; containers: Map<string, ContainerOf> }> {
+    const servers = Array.from(new Set(assetIds));
+    if (!applications) return { servers, apps: [], hosted: new Map(), containers: new Map() };
+    const hosted = await applicationsOfServers(mg, tenantId, servers);
+    const containers = await readContainers(mg, tenantId, Array.from(new Set(sbomIds)));
+    const seen = await this.visibleApplicationIds(mg, tenantId, Array.from(new Set([...Array.from(hosted.values()).flat(), ...Array.from(containers.values(), (one) => one.application_id)])), applications.scope);
+    return {
+      servers, apps: Array.from(seen), hosted: new Map(Array.from(hosted, ([server, ids]) => [server, ids.filter((id) => seen.has(id))])),
+      containers: new Map(Array.from(containers).filter(([, one]) => seen.has(one.application_id))),
+    };
+  }
+
+  /**
+   * Counts of distinct servers and applications a set of rows reaches by the direct links that meet
+   * `link`, with those of the packages (`packaged`).
+   */
+  private counts(rows: Row[], reach: Awaited<ReturnType<VulnerabilitiesService['reachOf']>>, link: (row: Row, number: string | null) => boolean, packaged?: { servers: string[]; apps: string[] }) {
+    const servers = new Set<string>(packaged?.servers);
+    const apps = new Set<string>(packaged?.apps);
     for (const r of rows) {
       const key = rowKey(r.technology_id, r.technology_version_id);
       for (const { id, number } of reach.servers.get(key) ?? []) if (link(r, number)) servers.add(id);
@@ -1214,11 +1277,14 @@ export class VulnerabilitiesService {
     return { servers: servers.size, applications: reach.apps ? apps.size : null };
   }
 
-  /** How fresh each feed is (`vulnerabilityFeedSources`) and each exploitation catalogue (`vulnerabilitySignalSources`). */
+  /** How fresh each feed is (`vulnerabilityFeedSources`), each exploitation catalogue (`vulnerabilitySignalSources`) and each Linux distribution read. */
   async sources(opts: VulnOpts) {
     return {
       items: await vulnerabilityFeedSources(opts.manager),
       signals: await vulnerabilitySignalSources(opts.manager),
+      distributions: Features.VULNERABILITY_FEED_ENABLED
+        ? (await distributionReadings(opts.manager)).map(({ source, last_success_at, last_attempt_at, failing }) => ({ source, last_success_at, last_attempt_at, failing, enabled: true }))
+        : [],
     };
   }
 
@@ -1228,7 +1294,9 @@ export class VulnerabilitiesService {
    */
   async list(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess) {
     const { items, total, cves, limit, offset } = await this.listRows(filters, opts, applications, true);
-    return { items, total, cves, limit, offset };
+    // The packages are to read with the updates to make, never line by line here: the page says how many it leaves out.
+    const packages = alertMode(filters) === 'excluded' ? null : await this.packageFilters(filters, opts, applications);
+    return { items, total, cves, limit, offset, packages_cves: packages ? (await readPackageCves(opts.manager, opts.tenantId, packages)).open.length : 0 };
   }
 
   private async listRows(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, paging: boolean) {
@@ -1319,6 +1387,7 @@ export class VulnerabilitiesService {
   /**
    * The values of the page's filters (`fields`, comma separated). `version`: the labels of the
    * versions the other filters reach, newest number first, `null` last when a row has no version.
+   * `package`: the packages to update, `openssl (Ubuntu 24.04)`, which the technology filter takes beside the technologies.
    * `asset` and `application`: the assets and applications with at least one vulnerability that
    * counts (`vulnerability-reach-counts.ts`: to review, in the alerts, direct links, in service),
    * whatever the other filters, by name (`subjectOptions`).
@@ -1334,6 +1403,12 @@ export class VulnerabilitiesService {
     const fields = commaList(query.fields);
     for (const kind of ['asset', 'application'] as const) {
       if (fields.includes(kind)) out[kind] = await this.subjectOptions(mg, tenantId, kind, applications);
+    }
+    if (fields.includes('package')) {
+      const packages: Array<{ value: string }> = await mg.query(
+        `SELECT DISTINCT ${packageLabelSql('p')} AS value FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))`, [tenantId],
+      );
+      out.package = packages.map(({ value }) => value).sort();
     }
     if (!fields.includes('version')) return out;
     // The column's own filter does not narrow its values.
@@ -1402,9 +1477,11 @@ export class VulnerabilitiesService {
     const cveId = cveIdOrThrow(cveIdRaw);
     const rows = await this.rowsOf(mg, tenantId, `AND tv.cve_id = $2`, [tenantId, cveId]);
     const cve = (await this.cves(mg, [cveId])).get(cveId);
-    if (!cve || rows.length === 0) throw new NotFoundException('Vulnerability not found');
+    const packages = await packagesWithCve(mg, tenantId, cveId);
+    if (!cve || (rows.length === 0 && packages.length === 0)) throw new NotFoundException('Vulnerability not found');
     const concerned = rows.filter((r) => !isRuledOut(r));
     const direct = await this.reachOf(mg, tenantId, concerned, applications);
+    const packaged = await this.packagedReach(mg, tenantId, packages.flatMap(({ asset_ids }) => asset_ids), packages.flatMap(({ sbom_ids }) => sbom_ids), applications);
     const reach = await this.graphReach(mg, tenantId, concerned, applications);
     const versionOf = new Map(concerned.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
     const concerns = (row: Row, number: string | null) => !row.cleared_versions.includes(number ?? '');
@@ -1416,19 +1493,23 @@ export class VulnerabilitiesService {
     const directIds = (links: LinksByKey | null) => new Map(Array.from(links ?? [], ([key, list]) => [key, new Set(list.map(({ id }) => id))]));
     const [installedOn, declaredBy] = [directIds(direct.installed), directIds(direct.apps)];
     // The names of the servers, of the carriers they are reached through, and of the applications' servers, in one query.
-    const assetIds = Array.from(new Set([...reachedAssets, ...reachedApps].flatMap((a) => [a.asset_id, a.via_asset_id]).filter((id): id is string => !!id)));
+    const assetIds = Array.from(new Set([...[...reachedAssets, ...reachedApps].flatMap((a) => [a.asset_id, a.via_asset_id]), ...packaged.servers].filter((id): id is string => !!id)));
     const assetRows: Array<{ id: string; name: string; asset_reference: string | null; environment: string | null }> = assetIds.length
       ? await mg.query(`SELECT id, name, asset_reference, environment FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, assetIds])
       : [];
     const assetsById = new Map(assetRows.map((a) => [a.id, a]));
-    const servers = reachedAssets.map((a) => {
+    const serverOf = (id: string) => {
+      const asset = assetsById.get(id);
+      return { asset_id: id, name: asset?.name ?? null, reference: asset?.asset_reference ?? null, environment: asset?.environment ?? null };
+    };
+    // A package takes the place of the technology and its version: the server has it installed.
+    const packageLink = (line: (typeof packages)[number]) => ({
+      technology_id: null, technology_name: line.name, version_label: line.installed_version, match_basis: line.outcome === 'to_confirm' ? 'version_not_comparable' : null, via_asset_name: null, direct: true, alerts: true,
+    });
+    const servers = [...reachedAssets.map((a) => {
       const row = versionOf.get(rowKey(a.technology_id, a.technology_version_id))!;
-      const asset = assetsById.get(a.asset_id);
       return {
-        asset_id: a.asset_id,
-        name: asset?.name ?? null,
-        reference: asset?.asset_reference ?? null,
-        environment: asset?.environment ?? null,
+        ...serverOf(a.asset_id),
         technology_id: a.technology_id,
         technology_name: row.technology_name,
         version_label: row.version_label,
@@ -1439,23 +1520,24 @@ export class VulnerabilitiesService {
         direct: a.via_asset_id == null && installedOn.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
         alerts: alertedLink(row, a.installed_version),
       };
-    }).sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
+    }), ...packages.flatMap((line) => line.asset_ids.map((id) => ({ ...serverOf(id), ...packageLink(line) })))]
+      .sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
 
     let apps: Array<Record<string, unknown>> | null = null;
     if (reach.apps) {
-      const appIds = Array.from(new Set(reachedApps.map((a) => a.application_id)));
+      const appIds = Array.from(new Set([...reachedApps.map((a) => a.application_id), ...packaged.apps]));
       const appRows: Array<{ id: string; name: string; sequential_id: string | null; criticality: string | null }> = appIds.length
         ? await mg.query(`SELECT id, name, sequential_id, criticality FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, appIds])
         : [];
       const appsById = new Map(appRows.map((a) => [a.id, a]));
-      apps = reachedApps.map((a) => {
+      const appOf = (id: string) => {
+        const app = appsById.get(id);
+        return { application_id: id, name: app?.name ?? null, reference: app?.sequential_id ?? null, criticality: app?.criticality ?? null };
+      };
+      apps = [...reachedApps.map((a) => {
         const row = versionOf.get(rowKey(a.technology_id, a.technology_version_id))!;
-        const app = appsById.get(a.application_id);
         return {
-          application_id: a.application_id,
-          name: app?.name ?? null,
-          reference: app?.sequential_id ?? null,
-          criticality: app?.criticality ?? null,
+          ...appOf(a.application_id),
           kind: a.kind,
           environment: a.environment,
           // Hosted: the deployment and its label's pieces (an environment may hold several).
@@ -1473,7 +1555,13 @@ export class VulnerabilitiesService {
             : a.via_asset_id == null && !!a.asset_id && installedOn.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.asset_id) === true,
           alerts: alertedLink(row, a.installed_version),
         };
-      }).sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
+      }), ...packages.flatMap((line) => line.asset_ids.flatMap((server) => (packaged.hosted.get(server) ?? []).map((id) => ({
+        ...appOf(id), kind: 'hosted', environment: null, app_instance_id: null, deployment: null, server_name: assetsById.get(server)?.name ?? null, ...packageLink(line),
+      })))), ...packages.flatMap((line) => line.sbom_ids.flatMap((id) => packaged.containers.get(id) ?? []).map((container) => ({
+        ...appOf(container.application_id), kind: 'container', environment: null, app_instance_id: null, deployment: null, server_name: null,
+        /** The image that has the package, with its tag. */
+        container_name: container.version ? `${container.name}:${container.version}` : container.name, ...packageLink(line),
+      })))].sort((x, y) => String(x.name ?? '').localeCompare(String(y.name ?? ''), 'en', { sensitivity: 'base' }));
     }
     const presented = presentCve(cve);
     const kevSources: Array<'cisa' | 'eu'> = [];
@@ -1490,8 +1578,10 @@ export class VulnerabilitiesService {
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
       technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds)),
-      ...this.counts(concerned, direct, concerns),
-      alerting: this.counts(concerned, direct, alertedLink),
+      /** The packages to update that have it, of the Linux servers and of the containers of the applications the user reads. */
+      packages: packages.map(({ asset_ids, sbom_ids, ...line }) => ({ ...line, servers: asset_ids.length, containers: applications ? sbom_ids.filter((id) => packaged.containers.has(id)).length : null })),
+      ...this.counts(concerned, direct, concerns, packaged),
+      alerting: this.counts(concerned, direct, alertedLink, packaged),
       servers_list: servers,
       applications_list: apps,
     };

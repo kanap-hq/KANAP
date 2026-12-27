@@ -78,7 +78,9 @@ function quotedLabels(name: string): string[] {
 async function testApplicationRulesAndMigration() {
   const payload = Object.entries(applicationsParentRules).filter(([, rule]) => rule.from === 'payload');
   const instance = Object.entries(applicationsParentRules).filter(([, rule]) => rule.from === 'instance');
-  assert.deepEqual(payload.map(([label]) => label).sort(), quotedLabels('PAYLOAD_LABELS'), 'the payload rules and the migration agree');
+  // The containers came after the migration: each of their rows is written with its application.
+  const later = ['application_sboms'];
+  assert.deepEqual(payload.map(([label]) => label).filter((label) => !later.includes(label)).sort(), quotedLabels('PAYLOAD_LABELS'), 'the payload rules and the migration agree');
   assert.deepEqual(instance.map(([label]) => label).sort(), quotedLabels('INSTANCE_LABELS'), 'the deployment rules and the migration agree');
   assert.deepEqual(instance.map(([label]) => label), ['app_asset_assignments']);
   for (const [label, rule] of Object.entries(applicationsParentRules)) {

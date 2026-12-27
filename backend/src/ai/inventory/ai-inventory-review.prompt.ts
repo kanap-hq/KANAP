@@ -75,11 +75,11 @@ const DOUBTS = {
   kind: { en: 'its name does not say that it is a component', fr: 'son nom ne dit pas que c’est un composant', de: 'der Name sagt nicht, dass es eine Komponente ist', es: 'su nombre no dice que sea un componente' },
   edition: { en: 'may be an edition of a known product', fr: 'peut être une édition d’un produit connu', de: 'möglicherweise eine Edition eines bekannten Produkts', es: 'puede ser una edición de un producto conocido' },
   other_name: { en: 'the names differ', fr: 'les noms diffèrent', de: 'die Namen unterscheiden sich', es: 'los nombres son distintos' },
-  several_records: { en: 'several records have this name', fr: 'plusieurs fiches portent ce nom', de: 'mehrere Einträge tragen diesen Namen', es: 'varias fichas tienen este nombre' },
+  several_records: { en: 'several records have this name', fr: 'plusieurs fiches portent ce nom', de: 'mehrere Datensätze tragen diesen Namen', es: 'varias fichas tienen este nombre' },
   environment: { en: 'may be a test machine', fr: 'peut être une machine de test', de: 'möglicherweise eine Testmaschine', es: 'puede ser una máquina de prueba' },
   system: { en: 'another operating system', fr: 'un autre système d’exploitation', de: 'ein anderes Betriebssystem', es: 'otro sistema operativo' },
-  same_record: { en: 'another machine could be this record too', fr: 'une autre machine pourrait aussi être cette fiche', de: 'eine andere Maschine könnte ebenfalls dieser Eintrag sein', es: 'otra máquina también podría ser esta ficha' },
-  second_reading: { en: 'a second check was not sure', fr: 'une seconde vérification n’en était pas sûre', de: 'eine zweite Prüfung war nicht sicher', es: 'una segunda comprobación no estaba segura' },
+  same_record: { en: 'another machine could be this record too', fr: 'une autre machine pourrait aussi être cette fiche', de: 'dieser Datensatz könnte auch zu einer anderen Maschine gehören', es: 'otra máquina también podría ser esta ficha' },
+  second_reading: { en: 'a second check was not sure', fr: 'une seconde vérification n’en était pas sûre', de: 'eine zweite Prüfung war nicht eindeutig', es: 'una segunda comprobación no ha sido concluyente' },
 } satisfies Record<string, Record<SeedLanguage, string>>;
 export type Doubt = keyof typeof DOUBTS;
 

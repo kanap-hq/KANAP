@@ -1,9 +1,13 @@
+import React from 'react';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { Box, Link, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
+import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
+import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
+import ApplicationContainers from './ApplicationContainers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
@@ -33,10 +37,35 @@ export type ReachVulnerabilityRow = {
   through_host?: boolean;
 };
 
+/** A package of a Linux distribution to update, at one version. */
+export type ReachPackageRow = {
+  id: string;
+  package: LinuxPackage;
+  installed_version: string;
+  /** Null: `reason` says why. */
+  target_version: string | null;
+  reason?: 'reserved' | 'to_confirm' | null;
+  open: { total: number; exploited: number; severe: number };
+  closed: { total: number; exploited: number; severe: number };
+  to_confirm: number;
+  /** The servers that have it; absent on the record of the only one. */
+  servers?: Array<{ id: string; name: string }>;
+  /** Application: its containers that have it. */
+  containers?: Array<{ id: string; name: string; version: string | null }>;
+};
+
 /** The answer of the vulnerabilities route of an asset or an application. */
 export type ReachVulnerabilities = {
   /** Direct links, one line per technology and version with CVE that count. */
   rows: ReachVulnerabilityRow[];
+  /** The packages to update of its Linux servers, the first to update first. Counted in the totals. */
+  packages?: ReachPackageRow[];
+  /** A server whose inventory lists its packages: what was examined, and what was not. */
+  package_check?: PackageCheck | null;
+  /** Application only: its containers, from the files put on it. */
+  containers?: ApplicationContainer[];
+  /** Application only: its servers whose packages were not examined. */
+  servers_not_examined?: Array<{ id: string; name: string }>;
   /** Asset only: carried by another asset (a host, a cluster). Not counted. */
   indirect?: ReachVulnerabilityRow[];
   /** Distinct CVE over the direct lines; null when the asset or application is out of service. */
@@ -91,6 +120,10 @@ type Props = {
    * Without it, a declared line shows "Declared" alone.
    */
   onRecordOnServer?: (row: ReachVulnerabilityRow, anchor: HTMLElement) => void;
+  /** Application: puts the file of a container on it, or removes one. */
+  editContainers?: boolean;
+  /** Application: its id, for the files of its containers. */
+  applicationId?: string;
 };
 
 /** Wraps on the spaces only: a word is never cut in two. */
@@ -101,6 +134,112 @@ const viaOf = (row: ReachVulnerabilityRow) => (row.via_assets && row.via_assets.
 
 const rowKey = (row: ReachVulnerabilityRow) => `${row.technology.id}:${row.version_id ?? 'none'}:${viaOf(row).map((asset) => asset.id).join('+')}`;
 
+/** "postgres:15", which goes to a second line before its tag. */
+const brokenAtTag = (name: string) => { const tag = name.lastIndexOf(':') + 1; return tag > 0 ? <>{name.slice(0, tag)}<wbr />{name.slice(tag)}</> : name; };
+
+/** The packages shown before the others fold under one line. */
+const PACKAGES_SHOWN = 15;
+
+/**
+ * The Linux packages to update of a record, the first to update first, and for a server what was
+ * examined. A package opens the updates of the Vulnerabilities page, on it and on the record.
+ */
+function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[]; check: PackageCheck | null; subjectParam: string }) {
+  const { t, i18n } = useTranslation('it');
+  const K = 'pages.vulnerabilities.packages';
+  const number = (value: number) => value.toLocaleString(i18n.language);
+  // Two lines rather than a cut one: the longest word of the four languages takes 66 pixels ("Ausgenutzt"), and the cell 8 more.
+  const wrapped = (header: string) => <Box component="span" sx={{ ...wordWrapSx, display: 'block', whiteSpace: 'normal', lineHeight: 1.2 }}>{header}</Box>;
+  const count = (key: string, header: string, value: (row: ReachPackageRow) => number, hint?: (row: ReachPackageRow) => string[]): RelationsColumn<ReachPackageRow> => ({
+    key,
+    header: wrapped(header),
+    width: 78,
+    minWidth: key === 'closed' ? 56 : 76,
+    align: 'right',
+    render: (row) => {
+      const hints = value(row) > 0 ? hint?.(row) ?? [] : [];
+      const text = <Box component="span" sx={numberSx}>{number(value(row))}</Box>;
+      return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
+    },
+  });
+  const onServers = rows.some((row) => row.servers?.length);
+  const inContainers = rows.some((row) => row.containers?.length);
+  const columns: Array<RelationsColumn<ReachPackageRow>> = [
+    {
+      key: 'package',
+      header: t(`${K}.columns.package`),
+      wrap: true,
+      render: (row) => (
+        <Link component={RouterLink} to={`/it/vulnerabilities?view=updates&${subjectParam}&q=${encodeURIComponent(row.package.name)}`} underline="hover" sx={seeLinkSx}>
+          {row.package.name}
+        </Link>
+      ),
+    },
+    { key: 'installed', header: t('pages.vulnerabilities.updates.columns.installed'), width: 132, wrap: true, render: (row) => row.installed_version },
+    {
+      key: 'target',
+      header: t('pages.vulnerabilities.updates.columns.target'),
+      width: 132,
+      wrap: true,
+      render: (row) => {
+        const restart = needsRestart(row.package);
+        const hints = [
+          restart && t(`${K}.restartHint`, { version: row.target_version }),
+          ...(row.reason === 'to_confirm' ? doubtTexts(row.package.reasons, t) : []),
+          reservedText(row.package, t),
+        ].filter(Boolean);
+        const text = restart ? t(`${K}.restart`) : row.target_version ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(`pages.vulnerabilities.updates.reasons.${reasonKey(row.reason, row.package)}`)}</Box>;
+        return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
+      },
+    },
+    ...(onServers || inContainers ? [{
+      key: 'servers',
+      header: wrapped(t(!inContainers ? 'pages.vulnerabilities.columns.servers' : onServers ? `${K}.columns.carriers` : `${K}.container.title`)),
+      width: 110,
+      // Holds "Contenedores", 81 pixels.
+      minWidth: inContainers ? 90 : 72,
+      wrap: true,
+      render: ({ servers = [], containers = [] }: ReachPackageRow) => {
+        const names = [...servers.map((server) => server.name), ...containers.map(containerName)];
+        const shown = [...servers.map((server) => server.name), ...containers.map(shortContainerName)];
+        if (names.length <= 2) {
+          const text = shown.map((name, at) => <React.Fragment key={at}>{at > 0 && ', '}{brokenAtTag(name)}</React.Fragment>);
+          return names.every((name, at) => name === shown[at]) ? <>{text}</> : <TextTooltip title={names.join('\n')}><span>{text}</span></TextTooltip>;
+        }
+        const counts = [servers.length > 0 && t(`${K}.servers`, { count: servers.length }), containers.length > 0 && t(`${K}.containers`, { count: containers.length })];
+        return <TextTooltip title={names.join('\n')}>{counts.filter(Boolean).join(', ')}</TextTooltip>;
+      },
+    }] : []),
+    count('exploited', t('pages.vulnerabilities.columns.exploited'), (row) => row.closed.exploited),
+    count('severe', t(`${K}.columns.severe`), (row) => row.closed.severe),
+    count('closed', t('pages.vulnerabilities.updates.columns.closed'), (row) => row.closed.total),
+    ...(rows.some((row) => row.to_confirm > 0)
+      ? [count('toConfirm', t(`${K}.columns.toConfirm`), (row) => row.to_confirm, (row) => doubtTexts(row.package.reasons, t))]
+      : []),
+  ];
+  const rest = rows.slice(PACKAGES_SHOWN);
+  const title = t(`${K}.toUpdate`);
+  return (
+    <Box data-testid="reach-packages">
+      {rows.length > 0 && (
+        <>
+          <Typography component="h3" sx={{ m: 0, mb: 0.5, fontSize: 13, fontWeight: 500, color: 'kanap.text.secondary' }}>
+            {`${title} (${number(rows.length)})`}
+          </Typography>
+          <RelationsTable
+            columns={columns}
+            rows={rows.slice(0, PACKAGES_SHOWN)}
+            rowKey={(row) => row.id}
+            folded={rest.length > 0 ? { label: t(`${K}.more`, { count: rest.length }), rows: rest } : undefined}
+            ariaLabel={title}
+          />
+        </>
+      )}
+      {check && <PackageCheckLines check={check} />}
+    </Box>
+  );
+}
+
 /**
  * The vulnerabilities of an asset or an application: one line per technology and version in a
  * direct link, with the CVE to review in one column per severity (None counted with Low), the total,
@@ -109,11 +248,13 @@ const rowKey = (row: ReachVulnerabilityRow) => `${row.technology.id}:${row.versi
  * technologies its cluster's members carry: they are not counted. What only the host it runs on
  * carries (the platform underneath) waits under one folded line, not counted either.
  * Pure: the caller fetches the data, and hides the section while the vulnerability feed is off.
+ * The packages of its Linux servers follow, one line per package to update; an application's containers
+ * are listed under them, each with what was examined of it.
  * While `pending` is set and no line is ready, the empty line says the search is in progress.
  * The CVE kept out of the alerts are counted on one line under the table, which opens the page on them.
  * The caller refetches on `reachVulnerabilitiesRefetchMs` until `pending` is no longer set.
  */
-export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer }: Props) {
+export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, editContainers = false, applicationId }: Props) {
   const { t } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const subjectParam = `${kind}=${encodeURIComponent(subjectReference)}`;
@@ -224,8 +365,16 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const platform = carried.filter((row) => row.through_host);
   // A search still running, and nothing to show yet: say so, instead of the empty line.
   // A failed collection says the search could not be completed, and only while that line would be empty.
-  const showPending = data.pending === true && data.rows.length === 0 && indirect.length === 0;
-  const showFailed = !showPending && data.search_failed === true && data.rows.length === 0 && indirect.length === 0;
+  const packages = data.packages ?? [];
+  const check = data.package_check ?? null;
+  const nothing = data.rows.length === 0 && indirect.length === 0 && packages.length === 0;
+  const showPending = data.pending === true && nothing;
+  const showFailed = !showPending && data.search_failed === true && nothing;
+  // Packages nobody examined: their line says it, and "nothing to review" would not be true.
+  const containers = data.containers ?? [];
+  const notExamined = data.servers_not_examined ?? [];
+  const unread = nothing && !showPending && !showFailed
+    && ((!!check && check.state !== 'examined') || notExamined.length > 0 || containers.some((one) => one.check?.state !== 'examined' || one.others.length > 0));
   const platformFold = platform.length > 0
     ? { label: t('pages.vulnerabilities.reach.platform', { count: platform.length }), rows: platform }
     : undefined;
@@ -237,7 +386,8 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const count = open == null ? undefined : (
     <Link
       component={RouterLink}
-      to={`/it/vulnerabilities?${subjectParam}`}
+      // The vulnerabilities of packages are in the updates to make only.
+      to={`/it/vulnerabilities?${packages.length > 0 ? 'view=updates&' : ''}${subjectParam}`}
       underline="hover"
       aria-label={t('pages.vulnerabilities.reach.countLink', { count: open })}
       data-testid="reach-vulnerabilities-count"
@@ -249,7 +399,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
 
   return (
     <RelationsSection id={REACH_VULNERABILITIES_ANCHOR} scrollMarginTop={16} title={title} heading={heading} count={count}>
-      {data.rows.length === 0 ? (indirect.length === 0 && (
+      {data.rows.length === 0 ? (nothing && !unread && (
         <RelationsEmpty>
           {showPending
             ? <span role="status" data-testid="reach-vulnerabilities-pending">{t('pages.vulnerabilities.section.searching')}</span>
@@ -259,6 +409,17 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
         </RelationsEmpty>
       )) : (
         <RelationsTable columns={directColumns} rows={data.rows} rowKey={rowKey} ariaLabel={title} />
+      )}
+      {(packages.length > 0 || check) && (
+        <Box sx={{ mt: data.rows.length > 0 ? 2 : 0 }}><LinuxPackages rows={packages} check={check} subjectParam={subjectParam} /></Box>
+      )}
+      {notExamined.length > 0 && (
+        <Typography component="div" data-testid="reach-servers-not-examined" sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: nothing ? 0 : 0.5 }}>
+          {t('pages.vulnerabilities.packages.serversNotExamined', { count: notExamined.length, names: notExamined.map(({ name }) => name).join(', ') })}
+        </Typography>
+      )}
+      {applicationId && (containers.length > 0 || editContainers) && (
+        <ApplicationContainers applicationId={applicationId} containers={containers} canEdit={editContainers} />
       )}
       {/* What the lines and the count leave out: the page lists them under Excluded. Not while the search runs. */}
       {!showPending && !!data.excluded && data.excluded > 0 && (
