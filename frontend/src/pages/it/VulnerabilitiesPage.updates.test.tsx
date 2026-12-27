@@ -136,6 +136,8 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
     expect(shown.map((col) => col.colId)).toEqual(expect.arrayContaining(['left', 'support_end']));
     expect(shown.reduce((total, col) => total + (col.width ?? col.minWidth), 0)).toBeLessThanOrEqual(1180);
+    // Five digits and their separator: 46 pixels, and 24 of margins.
+    for (const col of shown.filter(({ type }) => type === 'rightAligned')) expect(col.width, col.colId).toBeGreaterThanOrEqual(72);
   });
 
   it('says what the figures leave out: the vulnerabilities of the new version, and the fix of a distribution', async () => {
