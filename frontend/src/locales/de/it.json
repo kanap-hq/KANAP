@@ -818,6 +818,10 @@
           "failingAlmaLinux": "Das letzte Lesen der AlmaLinux-Hinweise ist fehlgeschlagen",
           "staleAlmaLinux_one": "Die AlmaLinux-Hinweise wurden seit {{count}} Tag nicht gelesen",
           "staleAlmaLinux_other": "Die AlmaLinux-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "suse": "SUSE",
+          "failingSuse": "Das letzte Lesen der SUSE-Hinweise ist fehlgeschlagen",
+          "staleSuse_one": "Die SUSE-Hinweise wurden seit {{count}} Tag nicht gelesen",
+          "staleSuse_other": "Die SUSE-Hinweise wurden seit {{count}} Tagen nicht gelesen",
           "alpine": "Alpine",
           "failingAlpine": "Das letzte Lesen der Alpine-Hinweise ist fehlgeschlagen",
           "staleAlpine_one": "Die Alpine-Hinweise wurden seit {{count}} Tag nicht gelesen",
@@ -908,7 +912,8 @@
         "reasons": {
           "no_fix": "Keine Korrektur genannt",
           "version_unknown": "Version nicht erfasst",
-          "reserved": "Nur mit Ubuntu Pro behoben"
+          "reserved": "Nur mit Ubuntu Pro behoben",
+          "reservedLtss": "Nur mit SUSE LTSS behoben"
         },
         "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
         "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
@@ -964,7 +969,8 @@
           "closed": "Update auf {{version}}",
           "restart": "neu starten, {{version}} oder eine neuere Version ist installiert",
           "to_confirm": "zu bestätigen, Update auf {{version}}",
-          "reserved": "nur mit Ubuntu Pro behoben, in {{version}}"
+          "reserved": "nur mit Ubuntu Pro behoben, in {{version}}",
+          "reservedLtss": "nur mit SUSE LTSS behoben, in {{version}}"
         },
         "restart": "Neu starten",
         "restartHint": "Der Kernel {{version}} oder ein neuerer ist installiert: Starten Sie neu, um ihn zu verwenden.",
@@ -973,6 +979,11 @@
         "reservedIn_one": "{{count, count}} Schwachstelle nur für Ubuntu-Pro-Abonnenten behoben, in {{version}}",
         "reservedIn_other": "{{count, count}} Schwachstellen nur für Ubuntu-Pro-Abonnenten behoben, in {{version}}",
         "reservedList": "Nur mit Ubuntu Pro behoben ({{count, count}})",
+        "reservedLtss_one": "{{count, count}} Schwachstelle nur für SUSE-LTSS-Abonnenten behoben",
+        "reservedLtss_other": "{{count, count}} Schwachstellen nur für SUSE-LTSS-Abonnenten behoben",
+        "reservedLtssIn_one": "{{count, count}} Schwachstelle nur für SUSE-LTSS-Abonnenten behoben, in {{version}}",
+        "reservedLtssIn_other": "{{count, count}} Schwachstellen nur für SUSE-LTSS-Abonnenten behoben, in {{version}}",
+        "reservedLtssList": "Nur mit SUSE LTSS behoben ({{count, count}})",
         "inUpdates_one": "{{count, count}} weitere Schwachstelle in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
         "inUpdates_other": "{{count, count}} weitere Schwachstellen in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
         "seeUpdates": "Updates ansehen",
@@ -1013,6 +1024,7 @@
           "debian": "Quelle: Sicherheitstracker von Debian, über OSV.dev (CC BY 4.0)",
           "redhat": "Quelle: Sicherheitshinweise von Red Hat, über OSV.dev (CC BY 4.0)",
           "almalinux": "Quelle: Errata von AlmaLinux (MIT)",
+          "suse": "Quelle: Sicherheitsupdates von SUSE, über OSV.dev (CC BY 4.0)",
           "alpine": "Quelle: Sicherheitstracker von Alpine, über OSV.dev (CC BY-SA 4.0)"
         },
         "doubt": {
@@ -1043,6 +1055,7 @@
           "failed": "Pakete nicht untersucht: Die Untersuchung dieses Containers ist fehlgeschlagen. Fügen Sie eine neue Datei seines Images hinzu.",
           "no_system": "Pakete nicht untersucht: Die Datei nennt keine Linux-Distribution.",
           "not_examined": "Pakete nicht untersucht: Die Hinweise zu {{release}} werden in dieser Version nicht gelesen.",
+          "incomplete_advisories": "Pakete nicht untersucht: Die öffentlichen Hinweise, die Kadratis liest (OSV), enthalten nicht jedes für {{release}} veröffentlichte Update.",
           "not_read": "Pakete noch nicht untersucht: Die Hinweise zu {{release}} sind noch zu lesen.",
           "kernelMissing": {
             "foreign": "Kernel nicht untersucht: Er stammt nicht von der Distribution.",

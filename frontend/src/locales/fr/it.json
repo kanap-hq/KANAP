@@ -818,6 +818,10 @@
           "failingAlmaLinux": "La dernière lecture des avis d'AlmaLinux a échoué",
           "staleAlmaLinux_one": "Les avis d'AlmaLinux n'ont pas été lus depuis {{count}} jour",
           "staleAlmaLinux_other": "Les avis d'AlmaLinux n'ont pas été lus depuis {{count}} jours",
+          "suse": "SUSE",
+          "failingSuse": "La dernière lecture des avis de SUSE a échoué",
+          "staleSuse_one": "Les avis de SUSE n'ont pas été lus depuis {{count}} jour",
+          "staleSuse_other": "Les avis de SUSE n'ont pas été lus depuis {{count}} jours",
           "alpine": "Alpine",
           "failingAlpine": "La dernière lecture des avis d'Alpine a échoué",
           "staleAlpine_one": "Les avis d'Alpine n'ont pas été lus depuis {{count}} jour",
@@ -908,7 +912,8 @@
         "reasons": {
           "no_fix": "Aucun correctif indiqué",
           "version_unknown": "Version non renseignée",
-          "reserved": "Corrigée par Ubuntu Pro seulement"
+          "reserved": "Corrigée par Ubuntu Pro seulement",
+          "reservedLtss": "Corrigée par SUSE LTSS seulement"
         },
         "otherVersion": "Autre version : les sources n'indiquent aucun correctif dans la version {{version}}",
         "targetHint": "Les vulnérabilités connues seulement dans la nouvelle version ne sont pas comptées.",
@@ -964,7 +969,8 @@
           "closed": "mettre à jour vers {{version}}",
           "restart": "redémarrer, la version {{version}} ou une plus récente est installée",
           "to_confirm": "à confirmer, mettre à jour vers {{version}}",
-          "reserved": "corrigée par Ubuntu Pro seulement, dans {{version}}"
+          "reserved": "corrigée par Ubuntu Pro seulement, dans {{version}}",
+          "reservedLtss": "corrigée par SUSE LTSS seulement, dans {{version}}"
         },
         "restart": "Redémarrer",
         "restartHint": "Le noyau {{version}}, ou un plus récent, est installé : redémarrez pour l'utiliser.",
@@ -973,6 +979,11 @@
         "reservedIn_one": "{{count, count}} vulnérabilité corrigée pour les seuls abonnés Ubuntu Pro, dans {{version}}",
         "reservedIn_other": "{{count, count}} vulnérabilités corrigées pour les seuls abonnés Ubuntu Pro, dans {{version}}",
         "reservedList": "Corrigées par Ubuntu Pro seulement ({{count, count}})",
+        "reservedLtss_one": "{{count, count}} vulnérabilité corrigée pour les seuls abonnés SUSE LTSS",
+        "reservedLtss_other": "{{count, count}} vulnérabilités corrigées pour les seuls abonnés SUSE LTSS",
+        "reservedLtssIn_one": "{{count, count}} vulnérabilité corrigée pour les seuls abonnés SUSE LTSS, dans {{version}}",
+        "reservedLtssIn_other": "{{count, count}} vulnérabilités corrigées pour les seuls abonnés SUSE LTSS, dans {{version}}",
+        "reservedLtssList": "Corrigées par SUSE LTSS seulement ({{count, count}})",
         "inUpdates_one": "{{count, count}} autre vulnérabilité sur les paquets Linux, présentée par paquet à mettre à jour",
         "inUpdates_other": "{{count, count}} autres vulnérabilités sur les paquets Linux, présentées par paquet à mettre à jour",
         "seeUpdates": "Voir les mises à jour",
@@ -1013,6 +1024,7 @@
           "debian": "Source : suivi de sécurité de Debian, par OSV.dev (CC BY 4.0)",
           "redhat": "Source : avis de sécurité de Red Hat, par OSV.dev (CC BY 4.0)",
           "almalinux": "Source : errata d'AlmaLinux (MIT)",
+          "suse": "Source : mises à jour de sécurité de SUSE, par OSV.dev (CC BY 4.0)",
           "alpine": "Source : suivi de sécurité d'Alpine, par OSV.dev (CC BY-SA 4.0)"
         },
         "doubt": {
@@ -1043,6 +1055,7 @@
           "failed": "Paquets non examinés : l'examen de ce conteneur a échoué. Ajoutez un nouveau fichier de son image.",
           "no_system": "Paquets non examinés : le fichier ne nomme pas de distribution Linux.",
           "not_examined": "Paquets non examinés : les avis de {{release}} ne sont pas lus dans cette version.",
+          "incomplete_advisories": "Paquets non examinés : les avis publics que Kadratis lit (OSV) n'ont pas toutes les mises à jour publiées pour {{release}}.",
           "not_read": "Paquets pas encore examinés : les avis de {{release}} restent à lire.",
           "kernelMissing": {
             "foreign": "Noyau non examiné : ce n'est pas l'un de ceux de la distribution.",

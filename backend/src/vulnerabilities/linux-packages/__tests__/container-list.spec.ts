@@ -40,6 +40,12 @@ async function main() {
   const many = await readContainerList(fileOf(bom(Array.from({ length: 1000 }, (_, n) => component(`pkg:deb/debian/openssl@3.0.${n}-1?distro=debian-12`)))));
   assert.deepEqual([many.packages.length, many.others], [20, { deb: 980 }]);
 
+  // SUSE writes its service pack as a number, in its system as in its packages.
+  const sles = (more: unknown[]) => readContainerList(fileOf(bom([...more, component('pkg:rpm/suse/glibc@2.38-150600.14.32.1?distro=sles-15.7', { publisher: 'SUSE LLC <https://www.suse.com/>' })])));
+  for (const list of [await sles([]), await sles([{ type: 'operating-system', name: 'sles', version: '15.7' }])]) {
+    assert.deepEqual([list.system, linuxReleaseOf(list.system)?.source, list.packages], ['SUSE Linux Enterprise Server 15 SP7', 'suse', [['glibc', '2.38-150600.14.32.1', 'SUSE LLC <https://www.suse.com/>']]]);
+  }
+
   // Edge is no release: what 3.20 fixed says nothing of it, whether the system or the packages name it.
   const edge = await readContainerList(fileOf(bom([component('pkg:apk/alpine/musl@1.2.5-r1?distro=alpine-3.20.0_alpha20240329')])));
   assert.deepEqual([edge.system, linuxReleaseOf(edge.system)], ['Alpine Linux edge', null]);

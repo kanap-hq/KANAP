@@ -205,6 +205,9 @@ describe('feedAges', () => {
     expect(feedAges([item({ last_success_at: '2026-10-18T09:00:00.000Z' })], now)[0].warning).toBeNull();
     expect(feedAges([item({ last_success_at: '2026-10-16T07:00:00.000Z' })], now)[0].warning).toEqual({ kind: 'stale', days: 5 });
     expect(feedAges([item({ last_success_at: '2026-10-21T02:00:00.000Z', failing: true })], now)[0].warning).toEqual({ kind: 'failing' });
+    // CVE.org is published every day. A distribution can publish nothing for a week, and a copy has the date of its file.
+    const warningOf = (source: 'cve_org' | 'almalinux' | 'suse', day: string) => feedAges([item({ source, last_success_at: `2026-10-${day}T07:00:00.000Z` })], now)[0].warning;
+    expect([warningOf('cve_org', '16'), warningOf('almalinux', '16'), warningOf('suse', '08'), warningOf('suse', '06')]).toEqual([{ kind: 'stale', days: 5 }, null, null, { kind: 'stale', days: 15 }]);
     // Never read: no date, and no warning unless the read failed.
     expect(feedAges([item({})], now)[0]).toEqual({ source: 'nvd', readAt: null, scoreDate: null, warning: null });
     expect(feedAges(undefined, now)).toEqual([]);

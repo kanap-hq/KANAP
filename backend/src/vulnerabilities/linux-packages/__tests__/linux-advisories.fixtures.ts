@@ -1,5 +1,6 @@
 import { crc32, gzipSync } from 'node:zlib';
 import { ApkAdvisoryCollector, DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from '../advisory-collector';
+import { SuseAdvisoryCollector } from '../suse-collector';
 import { linuxReleaseOf, type LinuxRelease } from '../linux-releases';
 
 /** Records written as the distributions write theirs, for the specs of the reading and of the judgement. */
@@ -47,8 +48,8 @@ export const suseRecord = (id: string, cves: string[], ecosystems: string[], pac
   })),
 }));
 export async function suse(labels: string[], records: Buffer[]) {
-  const collector = new RpmAdvisoryCollector(labels.map(release));
-  for (const one of records) collector.readSuse(one);
+  const collector = new SuseAdvisoryCollector(labels.map(release));
+  for (const one of records) collector.read(one);
   return collected(collector.results());
 }
 export async function apk(labels: string[], records: Buffer[]) {

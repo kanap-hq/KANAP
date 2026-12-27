@@ -9,6 +9,7 @@ import { PRODUCT_NAME } from '../../config/product';
 import { APP_VERSION } from '../../config/version';
 import { ApkAdvisoryCollector, DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from './advisory-collector';
 import { LINUX_RELEASES, linuxReleaseOf, type AdvisorySource, type LinuxRelease } from './linux-releases';
+import { SuseAdvisoryCollector } from './suse-collector';
 import { readPackageIndex, type IndexedSource } from './package-index';
 import { checkFile, DEFAULT_FILE_LIMITS, downloadFile, placeOf, readTar, readZip, unpackGzip, unpackXz, type FileLimits, type FileMark } from './public-files';
 
@@ -289,9 +290,8 @@ export class LinuxAdvisoriesFeedService {
   private async advisories(source: AdvisorySource, releases: LinuxRelease[], kernels: ReadonlySet<string>, file: string, limits: FileLimits): Promise<{ sizes: Map<string, number>; rows: AsyncIterable<PublishedRow> }> {
     const read = (collector: { sizes(): Map<string, number>; results(): AsyncIterable<PackageAdvisories> }) => ({ sizes: collector.sizes(), rows: advisoryRows(collector.results()) });
     if (NAMES_PACKAGES.has(source)) {
-      const collector = new RpmAdvisoryCollector(releases);
-      if (source === 'suse') await readZip(file, isJson, (_, content) => collector.readSuse(content), limits, MAX_SUSE_ENTRY);
-      else await readZip(file, isJson, (_, content) => collector.read(content), limits);
+      const collector = source === 'suse' ? new SuseAdvisoryCollector(releases) : new RpmAdvisoryCollector(releases);
+      await readZip(file, isJson, (_, content) => collector.read(content), limits, source === 'suse' ? MAX_SUSE_ENTRY : undefined);
       return read(collector);
     }
     if (source === 'alpine') {
