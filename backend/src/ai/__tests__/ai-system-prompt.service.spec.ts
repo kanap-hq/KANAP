@@ -198,14 +198,11 @@ async function testPromptIncludesTodaysDate() {
     timeZone: 'UTC',
   });
 
-  const today = new Date().toISOString().slice(0, 10);
-  assert.match(prompt, new RegExp(today));
   assert.match(prompt, /"time_zone": "UTC"/);
-  assert.match(prompt, /"local_time": "\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+00:00"/, 'the clock is given to the minute');
   assert.doesNotMatch(prompt, /Tool result categories and the `complete` field/i);
 }
 
-async function testPromptCarriesTheUserTimeZoneAndLocalTime() {
+async function testPromptCarriesTheUserTimeZoneWithoutAClock() {
   const service = new AiSystemPromptService();
 
   const prompt = service.build({
@@ -214,20 +211,10 @@ async function testPromptCarriesTheUserTimeZoneAndLocalTime() {
     timeZone: 'Europe/Paris',
   });
 
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Europe/Paris',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-      .formatToParts(new Date())
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, part.value]),
-  );
-  assert.match(prompt, new RegExp(`"today": "${parts.year}-${parts.month}-${parts.day}"`));
   assert.match(prompt, /"time_zone": "Europe\/Paris"/);
-  assert.match(prompt, /"local_time": "\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+0[12]:00"/);
+  // The date is on each message of the person: a clock here would change the prompt at each question.
+  assert.doesNotMatch(prompt, /"local_time"|"today":/);
+  assert.match(prompt, /opens each message of the user with the date and time it was sent, in that zone, in square brackets\. The latest one is now/);
   assert.match(prompt, /Date-time values in tool results are written in `time_zone` with an explicit UTC offset/);
   assert.match(prompt, /quote them as given/);
   assert.match(prompt, /If a value carries another offset \(including `Z`\), convert it to `time_zone` before quoting/);
@@ -790,8 +777,8 @@ async function testPromptSaysWhatItDoesWithAccessAndHistory() {
 
 // The prompt caches (Anthropic's breakpoint, the automatic prefix cache of the OpenAI-compatible
 // providers) reuse the fixed sections only when nothing that moves comes before them: the person
-// and the clock close the prompt, after the cacheable prefix.
-async function testPersonAndClockCloseThePromptAfterTheCacheablePrefix() {
+// closes the prompt, after the cacheable prefix.
+async function testPersonClosesThePromptAfterTheCacheablePrefix() {
   const service = new AiSystemPromptService();
   const tools: AiToolListItemDto[] = [
     {
@@ -809,14 +796,14 @@ async function testPersonAndClockCloseThePromptAfterTheCacheablePrefix() {
     assert.ok(built.text.startsWith(`${built.cacheablePrefix}\n\n`), `${contextProfile.name}: the prefix starts the prompt`);
     const context = built.text.slice(built.cacheablePrefix.length + 2);
     assert.match(context, /^Tenant and current user context/);
-    assert.match(context, /"local_time"/);
+    assert.match(context, /"time_zone"/);
     assert.match(context, /Alex Operator/);
     assert.equal(built.sections.at(-1)!.key, 'current_user', `${contextProfile.name}: the context is the last section`);
     assert.doesNotMatch(built.cacheablePrefix, /local_time|"today"|Alex Operator|alex@example\.com|Test Tenant/);
     assert.equal(built.sections.filter((section) => section.key === 'current_user').length, 1);
   }
 
-  // Another person with the same rights, at another time: the same prefix.
+  // Another person with the same rights: the same prefix.
   const profile = selectAiContextProfile('liste les projets');
   const first = service.buildWithMetadata({ ...baseParams, availableTools: tools, contextProfile: profile, timeZone: 'Europe/Paris' });
   const second = service.buildWithMetadata({
@@ -864,8 +851,8 @@ async function run() {
   await testWebSearchGuidanceAbsentWhenToolNotAvailable();
   await testToolResultContentIsDataNotInstructions();
   await testPromptIncludesTodaysDate();
-  await testPromptCarriesTheUserTimeZoneAndLocalTime();
-  await testPersonAndClockCloseThePromptAfterTheCacheablePrefix();
+  await testPromptCarriesTheUserTimeZoneWithoutAClock();
+  await testPersonClosesThePromptAfterTheCacheablePrefix();
   await testPromptRendersUserControlledFieldsAsJson();
   await testMinimalProfileSkipsToolsAndLongGuidance();
   await testPromptBuildsWriteGuidanceFromToolMetadata();
