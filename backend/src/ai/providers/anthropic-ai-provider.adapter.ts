@@ -33,7 +33,7 @@ export const ANTHROPIC_CACHE_COST_FACTORS: LlmCacheCostFactors = { read: 0.1, wr
  * The system prompt as Anthropic text blocks. The request renders tools, then system, then
  * messages; an explicit breakpoint at the end of the cacheable prefix caches the tools and the
  * fixed part of the prompt, which the next turn and the next conversation read even though the
- * rest (the person, the clock) differs. A breakpoint on the last tool keeps the definitions when
+ * rest (the person) differs. A breakpoint on the last tool keeps the definitions when
  * the fixed part changes with the kind of request. With the automatic breakpoint on the last
  * message, a request uses three of the four breakpoints Anthropic allows.
  */
