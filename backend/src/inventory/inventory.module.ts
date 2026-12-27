@@ -13,6 +13,7 @@ import { GlpiScheduledReadService } from './glpi/glpi-scheduled-read.service';
 import { InventoryApplyService } from './inventory-apply.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryFileService } from './inventory-file.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { InventoryListsService } from './inventory-lists.service';
 import { InventoryNamesService } from './inventory-names.service';
 import { InventoryReadingService } from './inventory-reading.service';
@@ -25,7 +26,7 @@ import { InventoryReadingService } from './inventory-reading.service';
 @Module({
   imports: [AppAssetAssignmentsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
-  providers: [InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
-  exports: [InventoryReadingService, InventoryListsService, InventoryApplyService],
+  providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
+  exports: [InventoryKadService, InventoryReadingService, InventoryListsService, InventoryApplyService],
 })
 export class InventoryModule {}

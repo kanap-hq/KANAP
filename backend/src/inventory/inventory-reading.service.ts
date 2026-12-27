@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
+import { InventoryKadService } from './inventory-kad.service';
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { InventoryNamesService } from './inventory-names.service';
 import {
@@ -31,6 +32,13 @@ export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, instal
 type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
 type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; /** A decision let go of its link, which it still knows (`LET_GO`). */ left: boolean | null; missing: boolean };
 
+/**
+ * What Kad would answer to a question he may not settle (`choice`, of its closed list) and why he may not
+ * (`doubt`). Nobody has decided: the row stays to decide. A software keeps it in `target`, which means what
+ * it becomes only with its `target_kind`.
+ */
+export type Suggestion = { choice: string; doubt: string };
+
 /** What becomes of a machine (`asset_external_links.proposal`). Without `action`: to decide. */
 export type Proposal = {
   by: InventoryDecider;
@@ -41,6 +49,8 @@ export type Proposal = {
   /** When and why a person or Kad decided, and since when a complete reading leaves the machine out. */
   at?: string;
   note?: string;
+  /** On a question: what Kad would answer, for a person to confirm. */
+  suggested?: Suggestion;
   /** A person took a decision back: Kad does not answer in their place. */
   for_person?: true;
   missing_since?: string;
@@ -82,6 +92,7 @@ const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
 export class InventoryReadingService {
   constructor(
     private readonly names: InventoryNamesService,
+    private readonly kad: InventoryKadService,
     private readonly cpeEvents: TechnologyCpeEvents,
   ) {}
 
@@ -272,7 +283,8 @@ export class InventoryReadingService {
 
   /**
    * Ends a reading: the machines a complete one no longer lists are missing, the software nobody
-   * decided on is recognised with what the workspace holds now, and the report is written.
+   * decided on is recognised with what the workspace holds now, the report is written, and Kad is
+   * asked to look at what is left once the reading has committed.
    */
   async finish(
     source: InventorySource,
@@ -296,6 +308,7 @@ export class InventoryReadingService {
       table: INVENTORY_REPORT_TABLE, recordId: randomUUID(), action: 'read', before: null,
       after: { source, filename: reading.filename ?? null, complete: reading.complete, counts }, userId: opts.userId ?? null, ...opts.audit,
     });
+    await this.kad.afterReading(opts);
     return counts;
   }
 
@@ -386,7 +399,7 @@ export class InventoryReadingService {
         const found = recognizeServer(observed, index, assets, (assetId) => holders.has(assetId) && holders.get(assetId) !== externalId);
         // The record it had, or that was chosen for it, was deleted: whatever the rules find now, a person says.
         const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted' || (!!row && row.proposal.by !== 'rule');
-        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row) }, candidates: found.candidates, asset_id: null };
+        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row), ...stillInDoubt(row, observed, found) }, candidates: found.candidates, asset_id: null };
         if (lost) Object.assign(reading, { state: 'ambiguous', proposal: { by: 'rule', reason: 'asset_deleted', ...leftToPerson(row) } });
         // The record refused what was asked for it: the question and its reason stay, unless the rules now find the record.
         else if (row?.proposal.reason === 'refused' && found.state !== 'ready') Object.assign(reading, { state: 'ambiguous', proposal: withoutMissing(row.proposal) });
@@ -453,7 +466,7 @@ export class InventoryReadingService {
     );
   }
 
-  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it, or something was written for it once. */
+  /** A machine linked to a record is signalled; one nobody applied leaves, unless a person decided on it or took it back, or something was written for it once. */
   private async missingHosts(mg: EntityManager, tenantId: string, source: InventorySource, read: readonly string[]): Promise<number> {
     const listed = new Set(read);
     const absent = (await this.hosts(mg, tenantId, source)).filter((row) => !listed.has(row.external_id));
@@ -467,7 +480,7 @@ export class InventoryReadingService {
           AND (system_asset_id IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.applied_to NOT LIKE 'link:%'))`,
       [tenantId, rows.map(({ id }) => id)],
     );
-    return new Set([...written.map(({ id }) => id), ...rows.filter((row) => row.asset_id || row.proposal.by === 'person').map(({ id }) => id)]);
+    return new Set([...written.map(({ id }) => id), ...rows.filter((row) => row.asset_id || row.proposal.by === 'person' || row.proposal.for_person).map(({ id }) => id)]);
   }
 
   private async leave(mg: EntityManager, tenantId: string, rows: readonly StoredHost[], kept: ReadonlySet<string>): Promise<number> {
@@ -487,30 +500,43 @@ export class InventoryReadingService {
   /**
    * What the software nobody decided on is, with the rules, the catalog and the workspace of today.
    * One already tied to a technology or an application keeps it: the past decision comes first. A
-   * target deleted since is a question again, until a person answers it.
+   * target deleted since is a question again, until a person answers it. So is one Kad set aside, once the
+   * products it may be are no longer those he saw: a name published since may carry vulnerabilities.
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
-    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
-      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target,
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
+      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, CASE WHEN target_kind IS NOT NULL THEN target END AS target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad,
               CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
           AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
-            OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted')
+            OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted'
+            OR (decided_as = 'kad' AND state = 'set_aside'))
         ORDER BY id`,
       [tenantId, ids ?? null],
     );
     if (rows.length === 0) return;
     const names = await this.names.load(mg, tenantId, rows);
+    const reopened: SoftwareChange[] = [];
     const changed = rows.flatMap((row) => {
       const found = recognize(row, names);
       // What was deleted, or refused by its record, is a person's to say, whatever the rules find.
       const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
+      const facts = (candidates: readonly SoftwareTarget[]) => candidates.map((item) => stable(item)).sort().join();
+      const sameCandidates = facts(row.candidates) === facts(next.candidates);
+      if (row.by_kad && row.state === 'set_aside') {
+        if (!sameCandidates) reopened.push({ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) });
+        return [];
+      }
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
-      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) }];
+      // Other facts: what Kad said he missed no longer holds, and he is asked again. A refusal keeps its reason.
+      if (same) return [];
+      const sameFacts = !row.asked && sameCandidates && row.state === next.state && row.reason === next.reason;
+      return [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked && !sameFacts, keep_suggestion: sameFacts && next.state === 'to_decide', ...targetColumns(next.target) }];
     });
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
+    if (reopened.length > 0) await writeSoftware(mg, tenantId, reopened, 'rules');
   }
 }
 
@@ -542,6 +568,13 @@ const stateOf = ({ asset_id, proposal }: StoredHost): string => (asset_id ? 'app
 
 const leftToPerson = (row?: StoredHost): Pick<Proposal, 'for_person'> => (row?.proposal.for_person ? { for_person: true } : {});
 
+/** What Kad said he misses, or suggested, as long as the machine and the records it may be are the same. */
+function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found: ServerRecognition): Pick<Proposal, 'note' | 'suggested'> {
+  if (row?.proposal.by !== 'rule' || !row.proposal.note || row.proposal.reason !== found.reason) return {};
+  const facts = (host: ObservedHost, candidates: readonly string[]) => stable([host.name, host.fqdn, host.serial, host.kind, host.os.name, candidates]);
+  return facts(row.observed, row.candidate_asset_ids) === facts(observed, found.candidates) ? { note: row.proposal.note, ...(row.proposal.suggested ? { suggested: row.proposal.suggested } : {}) } : {};
+}
+
 /** The record the rules or Kad give a machine, or gave it before another one asked for the same. */
 const claimOf = ({ asset_id, proposal, candidate_asset_ids }: StoredHost): string | null =>
   (asset_id || proposal.by === 'person' ? null : proposal.asset_id ?? (proposal.reason === 'record_taken' ? candidate_asset_ids[0] ?? null : null));
@@ -562,21 +595,22 @@ export function targetColumns(target: SoftwareTarget | null) {
   };
 }
 
-type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null } & ReturnType<typeof targetColumns>;
+type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null; forget_note?: boolean; keep_suggestion?: boolean } & ReturnType<typeof targetColumns>;
 
-/** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is. */
-export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | null): Promise<void> {
+/** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is; `rules` when they take back what Kad decided. */
+export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | 'rules' | null): Promise<void> {
+  const mode = decided === undefined ? 'keep' : decided === 'rules' ? 'rules' : decided?.as ?? 'back';
   await mg.query(
     `UPDATE inventory_software s
         SET state = c.state, reason = c.reason, candidates = COALESCE(c.candidates, s.candidates), target_kind = c.target_kind,
-            target = NULLIF(c.target, 'null'::jsonb), technology_id = c.technology_id, application_id = c.application_id,
-            decided_as = CASE $3 WHEN 'keep' THEN s.decided_as WHEN 'back' THEN NULL ELSE $3 END,
+            target = CASE WHEN c.keep_suggestion THEN s.target ELSE NULLIF(c.target, 'null'::jsonb) END, technology_id = c.technology_id, application_id = c.application_id,
+            decided_as = CASE WHEN $3 = 'keep' THEN s.decided_as WHEN $3 IN ('back', 'rules') THEN NULL ELSE $3 END,
             decided_by = CASE $3 WHEN 'keep' THEN s.decided_by ELSE $4::uuid END,
-            decided_at = CASE $3 WHEN 'keep' THEN s.decided_at WHEN 'back' THEN NULL ELSE now() END,
-            decision_note = CASE $3 WHEN 'keep' THEN s.decision_note ELSE c.note END,
+            decided_at = CASE WHEN $3 = 'keep' THEN s.decided_at WHEN $3 IN ('back', 'rules') THEN NULL ELSE now() END,
+            decision_note = CASE WHEN $3 <> 'keep' THEN c.note WHEN c.forget_note AND s.decided_at IS NULL THEN NULL ELSE s.decision_note END,
             for_person = s.for_person OR $3 = 'back'
-       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text)
+       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text, forget_note boolean, keep_suggestion boolean)
       WHERE s.tenant_id = $1 AND s.id = c.id`,
-    [tenantId, JSON.stringify(changes), decided === undefined ? 'keep' : decided?.as ?? 'back', decided?.userId ?? null],
+    [tenantId, JSON.stringify(changes), mode, typeof decided === 'object' ? decided?.userId ?? null : null],
   );
 }

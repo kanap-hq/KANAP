@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   inventoryApi,
+  type InventoryChoices,
   type InventoryDecisionAnswer,
   type InventoryServer,
   type InventoryServerDecision,
@@ -12,7 +13,7 @@ import {
 } from '../../../api/endpoints/inventory';
 import { useNotify } from '../../../components/notify/NotifyProvider';
 import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { isWithheld, K, skippedText, targetRef } from './inventoryText';
+import { isWithheld, K, proposedChoice, skippedText, targetRef } from './inventoryText';
 
 export const INVENTORY_KEY = ['inventory'] as const;
 /** The rows a decision route takes at once. */
@@ -26,11 +27,18 @@ export const rowKeyOf = (kind: DecisionStep['kind'], id: string) => `${kind}:${i
 
 type Done = { software: InventorySoftware[]; servers: InventoryServer[]; /** It let go of links already written. */ leftLinks?: boolean; /** Takes its notice away. */ dismiss?: () => void };
 
+/** What Accept takes for these rows, as the page shows it: Kad's suggestion, else the first proposal. */
+function acceptedOf(step: DecisionStep, ids: string[]): InventoryChoices | undefined {
+  if (step.decision === 'undo' || step.decision.action !== 'accept') return undefined;
+  const rows: Array<InventorySoftware | InventoryServer> = step.rows;
+  return Object.fromEntries(rows.flatMap((row) => { const choice = proposedChoice(row); return choice && ids.includes(row.id) ? [[row.id, choice]] : []; }));
+}
+
 function send(step: DecisionStep, ids: string[]): Promise<InventoryDecisionAnswer<unknown>> {
   if (step.kind === 'software') {
-    return step.decision === 'undo' ? inventoryApi.undoSoftware(ids) : inventoryApi.decideSoftware(ids, step.decision, step.note);
+    return step.decision === 'undo' ? inventoryApi.undoSoftware(ids) : inventoryApi.decideSoftware(ids, step.decision, step.note, acceptedOf(step, ids));
   }
-  return step.decision === 'undo' ? inventoryApi.undoServers(ids) : inventoryApi.decideServers(ids, step.decision, step.note);
+  return step.decision === 'undo' ? inventoryApi.undoServers(ids) : inventoryApi.decideServers(ids, step.decision, step.note, acceptedOf(step, ids));
 }
 
 /** Rows that go back with the same call, together. */

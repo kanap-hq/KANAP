@@ -33,6 +33,11 @@ export function targetKind(t: TFunction, target: InventoryTarget): string {
   return [reference, t(`${K}proposal.${target.kind}`)].filter(Boolean).join(' · ');
 }
 
+/** What Kad suggests to set aside; the same word as the server's. */
+export const SET_ASIDE = 'set_aside';
+/** What Accept takes: Kad's suggestion, else the first proposal. */
+export const proposedChoice = (row: InventorySoftware | InventoryServer): string | null => row.suggested ?? row.candidates[0]?.choice ?? null;
+
 export function targetRef(target: InventoryNamedTarget): InventoryTargetRef {
   switch (target.kind) {
     case 'catalog': return { kind: 'catalog', key: target.key };

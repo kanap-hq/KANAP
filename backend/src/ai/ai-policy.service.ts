@@ -377,6 +377,24 @@ export class AiPolicyService {
     }
   }
 
+  /**
+   * Work of the assistant that nobody asked for (Kad after a scheduled inventory reading): the
+   * assistant is on, its model is set up, the included one confirmed, and the subscription allows it.
+   * No person, so no right to check here: the caller gives the work the narrowest ones.
+   */
+  async assertAssistantReady(tenantId: string, manager: EntityManager): Promise<void> {
+    if (!this.getSurfaceFeature('chat')) throwFeatureDisabled(SURFACE_RESOURCE.chat);
+    await this.assertTenantAvailable(tenantId, manager);
+    await this.assertSubscriptionAllowsAi(tenantId, manager);
+    const settings = await this.aiSettings.get(tenantId, { manager });
+    if (!settings.chat_enabled) {
+      throw codedForbidden('AI_CHAT_DISABLED', 'AI chat is disabled for this tenant.');
+    }
+    if ((await this.aiSettings.getProviderValidationErrors(settings, manager)).length > 0) {
+      throw codedForbidden('AI_NOT_CONFIGURED', 'AI chat is not fully configured for this tenant.');
+    }
+  }
+
   private async assertTenantAvailable(tenantId: string, manager: EntityManager): Promise<void> {
     const tenant = await manager.getRepository(Tenant).findOne({
       where: { id: tenantId },

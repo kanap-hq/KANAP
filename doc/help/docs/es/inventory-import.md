@@ -126,6 +126,29 @@ Retomar, descartar o cambiar una fila ya aplicada no quita ningún vínculo de s
 
 Sus decisiones se guardan a medida que las toma. Puede salir de la página y volver más tarde. **Deshacer** funciona hasta que aplica, carga un archivo o sale de la página. Después, use **Retomar**.
 
+### La comprobación de Kad { #kad }
+
+Cuando su espacio de trabajo tiene el asistente, Kad recorre **Por decidir** después de cada importación. Mientras tanto puede seguir trabajando: la página indica cuántas filas quedan. Lo que resuelve pasa a **Listo** o a **Descartado**, con la indicación «Kad» y su motivo. No se escribe nada en una ficha antes de **Aplicar**, y **Retomar** anula cualquiera de sus decisiones.
+
+Kad elige entre las propuestas de una fila, o descarta un componente cuyo nombre dice lo que es, como un controlador, una actualización o una biblioteca. Comprueba cada elección dos veces. Cuando no puede resolver una fila, se la deja a usted e indica qué falta.
+
+Cuando tiene una respuesta pero queda una duda, como otro editor o una máquina que puede ser de prueba, la sugiere. La fila se queda en **Por decidir**, con su sugerencia en primer lugar y un motivo que empieza por «Sugerido, por confirmar». **Aceptar** toma la sugerencia, como decisión de usted. Cuando sugiere descartar un software, la propuesta muestra **Descartar**, y **Aceptar** lo descarta. Marque **Solo las sugerencias de Kad** para verlas juntas, seleccione después las que le convengan y acéptelas de una vez. Una sugerencia desaparece cuando una importación posterior cambia lo que la fila puede ser.
+
+Algunas decisiones son siempre de usted:
+
+- crear un servidor;
+- un vínculo que podría fusionar dos servidores;
+- un entorno de ejecución como Java, que tiene sus propias vulnerabilidades;
+- lo que una persona ya ha decidido o retomado.
+
+Un componente que Kad ha descartado se vuelve a examinar cuando una importación encuentra un producto que podría ser.
+
+En **Listo**, marque **Solo las decisiones de Kad** para revisar sus elecciones.
+
+Si Kad se para antes de terminar, la página indica por qué, y **Dejar que Kad compruebe** lo pone de nuevo en marcha. Cuando ha alcanzado su límite del día, sigue por sí solo al día siguiente; cuando se agotan los mensajes incluidos del mes, sigue cuando vuelve a haber mensajes. Con el modelo de IA incluido, sus comprobaciones usan los [mensajes incluidos](ai-models.md) del espacio de trabajo, compartidos con el asistente. Para que solo compruebe cuando usted lo pida, desactive **Kad comprueba cada importación** en la [Configuración del panorama IT](it-ops-settings.md#vulnerabilities). Una comprobación en curso que nadie ha pedido se detiene entonces.
+
+El modelo de IA recibe el editor, el nombre, las versiones y los sistemas de un software, así como sus propuestas. Para un servidor, recibe el nombre completo de la máquina, dominio incluido, su sistema, y el nombre y el sistema de las fichas a las que puede corresponder. Nunca recibe una dirección ni un número de serie.
+
 ### Servidores
 
 Kadratis busca cada servidor entre sus activos por el número de serie, después por el nombre completo y después por el nombre. Si encuentra uno sin contradicción, el servidor está listo. En caso de duda, como otro número de serie o una ficha retirada, le pregunta.

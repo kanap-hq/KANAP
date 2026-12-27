@@ -33,7 +33,7 @@ import DetailDialog, { type DetailOf } from './inventory/DetailDialog';
 import DifferencesList from './inventory/DifferencesList';
 import { GlpiOff, GlpiReadButton, GlpiSourceLine, useGlpiInventory } from './inventory/GlpiSource';
 import { createsOnAccept, serverRow, softwareRow, type RowWords } from './inventory/inventoryRows';
-import { K, osText, sourceName, targetName, targetRef } from './inventory/inventoryText';
+import { K, osText, proposedChoice, SET_ASIDE, sourceName, targetName, targetRef } from './inventory/inventoryText';
 import NewServersDialog, { ENVIRONMENTS } from './inventory/NewServersDialog';
 import ReportsDialog from './inventory/ReportsDialog';
 import ReviewTable, { type ReviewAction, type ReviewColumn, type ReviewSection, type ReviewSort } from './inventory/ReviewTable';
@@ -145,6 +145,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const source = only ?? picked;
   const [sort, setSort] = React.useState<{ by: ReviewSort; direction: 'asc' | 'desc' }>({ by: countsCves ? 'vulnerabilities' : 'servers', direction: 'desc' });
   const [kadOnly, setKadOnly] = React.useState(false);
+  const [suggestedOnly, setSuggestedOnly] = React.useState(false);
   const [reason, setReason] = React.useState<string | null>(null);
   const [turned, setTurned] = React.useState({ q: '', software: 1, servers: 1, waiting: 1, updates: 1 });
   // Another search starts at its first page, from its first request.
@@ -191,6 +192,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     ...(q ? { q } : {}),
     ...(source ? { source } : {}),
     ...(tab === 'ready' && kadOnly ? { decided_by: 'kad' as const } : {}),
+    ...(tab === 'to_decide' && suggestedOnly ? { suggested: true } : {}),
     ...(inGroups && reason ? { reason } : {}),
   };
   const listed = tab !== 'differences' && !!summary && (!inGroups || reason !== null);
@@ -198,7 +200,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const serverParams: InventoryListParams = { ...common, sort: 'name', direction: sort.by === 'name' ? sort.direction : 'asc', page: pages.servers };
   const holds = (kind: 'software' | 'servers') => !inGroups || !reason || (summary?.set_aside_reasons?.[kind]?.[reason] ?? 0) > 0;
   // A page keeps the former one on screen while it loads, within the same list only.
-  const view = [tab, reason, kadOnly].join('|');
+  const view = [tab, reason, kadOnly, suggestedOnly].join('|');
   const softwareQuery = useQuery({
     queryKey: [...LIST_KEY, 'software', view, softwareParams],
     queryFn: () => inventoryApi.listSoftware(softwareParams),
@@ -346,8 +348,8 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
 
   const accept = (chosen: Item[]) => {
     const rows = softwareOf(chosen);
-    const known = rows.filter((row) => row.candidates.length > 0);
-    const notSent = rows.filter((row) => row.candidates.length === 0)
+    const known = rows.filter(proposedChoice);
+    const notSent = rows.filter((row) => !proposedChoice(row))
       .map((row) => ({ id: row.id, reason: row.candidates_withheld > 0 ? 'withheld' : 'no_candidate' }));
     const machines = serversOf(chosen);
     const created = machines.filter(createsOnAccept);
@@ -356,7 +358,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
       { kind: 'software', rows: known, decision: { action: 'accept' } },
     ];
     if (created.length > 0) setAsking({ ask: 'create', rows: created, steps, notSent });
-    else send(steps, said('accepted', chosen), notSent);
+    else send(steps, said(chosen.length === 1 && chosen[0].row.suggested === SET_ASIDE ? 'setAside' : 'accepted', chosen), notSent);
   };
   const setAside = (chosen: Item[]) => send([
     { kind: 'servers', rows: serversOf(chosen), decision: { action: 'set_aside' } },
@@ -474,7 +476,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   ];
   const loaded = (!holds('software') || !!softwareQuery.data) && (!holds('servers') || !!serversQuery.data) && (!holdsWaiting || !!waiting) && (!holdsUpdates || !!updates);
   const rowsShown = sections.some((section) => section.rows.length > 0);
-  const filtered = !!q || !!picked || (tab === 'ready' && kadOnly);
+  const filtered = !!q || !!picked || (tab === 'ready' && kadOnly) || (tab === 'to_decide' && suggestedOnly);
   // The rows are memoized on it.
   const columns = React.useMemo<ReviewColumn[]>(() => {
     // A group says the reason once, unless the reason is somebody's.
@@ -501,7 +503,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
       columns={columns}
     />
   );
-  const noMatch = <Empty>{t(`${K}empty.${tab === 'ready' && kadOnly && !q ? 'noKad' : 'noMatch'}`)}</Empty>;
+  const noMatch = <Empty>{t(`${K}empty.${tab === 'ready' && kadOnly && !q ? 'noKad' : tab === 'to_decide' && suggestedOnly && !q ? 'noSuggestion' : 'noMatch'}`)}</Empty>;
   const listFailed = softwareQuery.isError || serversQuery.isError || updatesQuery.isError || waitingQuery.isError;
 
   const read = summary?.sources.filter((one) => !only || one.source === only) ?? [];
@@ -532,9 +534,14 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
 
   const bulk = (action: ReviewAction, label: string) => <Button variant="action" size="small" onClick={() => act(action, chosen)}>{t(`${K}actions.${label}`)}</Button>;
   const searches = tab !== 'differences' && (!inGroups || reason !== null) && (rowsShown || filtered);
-  const offersKad = tab === 'to_decide' && kad?.state === 'off' && count('to_decide') > 0;
+  // He goes by himself after a reading: a pass that stopped before the end can be started again.
+  const kadStopped = kad?.state === 'idle' && kad.remaining > 0;
+  const offersKad = tab === 'to_decide' && ((kad?.state === 'off' && count('to_decide') > 0) || kadStopped);
+  // Without a model there is nothing to start, and the reason stays.
+  const kadProblem = (offersKad && kad && kad.remaining > 0) || (tab === 'to_decide' && kad?.problem === 'setup' && count('to_decide') > 0) ? kad?.problem : null;
   // An open group moves nothing: its search has its place from the start.
-  const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || chosen.length > 0);
+  const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || (tab === 'to_decide' && suggestedOnly) || chosen.length > 0);
+  const suggestedByKad = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
   const decidedByKad = (summary?.decided_by_kad.software ?? 0) + (summary?.decided_by_kad.servers ?? 0);
 
   return (
@@ -599,6 +606,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
                       <WorkingLabel working={startingKad}>{t(`${K}kad.run`)}</WorkingLabel>
                     </Button>
                   )}
+                  {kadProblem && <Box component="span" role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}kad.problem.${kadProblem}`)}</Box>}
                   {searches && (
                     <TextField
                       variant="standard"
@@ -621,6 +629,13 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
                       <MenuItem value="" sx={drawerMenuItemSx}>{t(`${K}source.all`)}</MenuItem>
                       {summary.sources.map((read) => <MenuItem key={read.source} value={read.source} sx={drawerMenuItemSx}>{sourceName(t, read.source)}</MenuItem>)}
                     </Select>
+                  )}
+                  {tab === 'to_decide' && (suggestedByKad > 0 || suggestedOnly) && (
+                    <FormControlLabel
+                      control={<Checkbox size="small" checked={suggestedOnly} onChange={(event) => { setSuggestedOnly(event.target.checked); firstPages(); }} />}
+                      label={t(`${K}kad.suggestedOnly`)}
+                      slotProps={{ typography: { sx: { fontSize: 13 } } }}
+                    />
                   )}
                   {tab === 'ready' && (decidedByKad > 0 || kadOnly) && (
                     <FormControlLabel

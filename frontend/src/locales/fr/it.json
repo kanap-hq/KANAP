@@ -1157,7 +1157,8 @@
         "ready": "Rien à appliquer pour l’instant.",
         "setAside": "Rien n’est écarté.",
         "noMatch": "Rien ne correspond à cette recherche.",
-        "noKad": "{{agent}} n’en a décidé aucun."
+        "noKad": "{{agent}} n’en a décidé aucun.",
+        "noSuggestion": "{{agent}} ne suggère rien ici."
       },
       "loadFailed": "L’inventaire n’a pas pu être chargé.",
       "kad": {
@@ -1167,6 +1168,7 @@
         "remaining_one": "{{agent}} vérifie… reste {{count, count}}",
         "remaining_other": "{{agent}} vérifie… reste {{count, count}}",
         "only": "Décisions de {{agent}} seulement",
+        "suggestedOnly": "Suggéré par {{agent}} seulement",
         "settled": "Réglé",
         "nothing": "{{agent}} n’a rien à vérifier ici.",
         "runFailed": "{{agent}} n’a pas pu démarrer.",
@@ -1176,10 +1178,19 @@
           "refused": "À vous de décider : sa fiche l’a refusé.",
           "deleted": "À vous de décider : ce à quoi il était lié a été supprimé.",
           "person": "À vous de décider : une personne s’est déjà prononcée."
+        },
+        "problem": {
+          "model": "{{agent}} a dû s’arrêter : le modèle d’IA ne répond pas. À vous de décider des lignes restantes.",
+          "quota": "{{agent}} attend : l’espace de travail a utilisé ses messages inclus du mois. La vérification reprendra d’elle-même quand il y aura de nouveau des messages.",
+          "budget": "{{agent}} attend : la limite du jour est atteinte. La vérification reprendra d’elle-même demain.",
+          "stopped": "{{agent}} n’a pas pu finir : la vérification a été interrompue.",
+          "access": "{{agent}} a dû s’arrêter : l’assistant n’était plus disponible. À vous de décider des lignes restantes.",
+          "setup": "{{agent}} a dû s’arrêter : le modèle d’IA n’est plus configuré. À vous de décider des lignes restantes."
         }
       },
       "proposal": {
         "none": "Aucune proposition",
+        "setAside": "Écarter",
         "withheld": "Une application que vous ne pouvez pas voir",
         "others_one": "{{count, count}} autre possible",
         "others_other": "{{count, count}} autres possibles",
@@ -1285,6 +1296,7 @@
         "reasons": {
           "not_found": "absent de l’inventaire désormais",
           "no_candidate": "aucune proposition",
+          "changed": "la proposition a changé depuis, regardez-la de nouveau",
           "withheld": "la première proposition est une application que vous ne pouvez pas voir",
           "not_decided": "rien à reprendre",
           "unchanged": "rien à reprendre",
@@ -1853,7 +1865,9 @@
         },
         "mailMinSeverityHint": "La sévérité la plus basse envoyée. Une vulnérabilité connue comme exploitée est toujours envoyée",
         "mailToConfirm": "Vulnérabilités à confirmer",
-        "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée"
+        "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée",
+        "kadChecksImports": "{{agent}} vérifie chaque import",
+        "kadChecksImportsHint": "Après chaque import, {{agent}} tranche ce qui peut l'être parmi les logiciels et les serveurs à décider. Rien n'est écrit sur une fiche avant Appliquer. Avec le modèle d'IA inclus, ces vérifications utilisent les messages inclus de l'espace de travail"
       },
       "loadFailed": "Échec du chargement des paramètres de la cartographie.",
       "updateFailed": "Échec de la mise à jour des paramètres",

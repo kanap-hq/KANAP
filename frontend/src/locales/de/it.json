@@ -1157,7 +1157,8 @@
         "ready": "Im Moment ist nichts anzuwenden.",
         "setAside": "Nichts ist aussortiert.",
         "noMatch": "Nichts entspricht dieser Suche.",
-        "noKad": "{{agent}} hat hiervon nichts entschieden."
+        "noKad": "{{agent}} hat hiervon nichts entschieden.",
+        "noSuggestion": "{{agent}} schlägt hier nichts vor."
       },
       "loadFailed": "Das Inventar konnte nicht geladen werden.",
       "kad": {
@@ -1167,6 +1168,7 @@
         "remaining_one": "{{agent}} prüft… noch {{count, count}}",
         "remaining_other": "{{agent}} prüft… noch {{count, count}}",
         "only": "Nur Entscheidungen von {{agent}}",
+        "suggestedOnly": "Nur Vorschläge von {{agent}}",
         "settled": "Geklärt",
         "nothing": "{{agent}} hat hier nichts zu prüfen.",
         "runFailed": "{{agent}} konnte nicht starten.",
@@ -1176,10 +1178,19 @@
           "refused": "Ihre Entscheidung: Der Datensatz hat es abgelehnt.",
           "deleted": "Ihre Entscheidung: Das verknüpfte Element wurde gelöscht.",
           "person": "Ihre Entscheidung: Eine Person hat bereits darüber entschieden."
+        },
+        "problem": {
+          "model": "{{agent}} musste aufhören: Das KI-Modell antwortet nicht. Über die übrigen Zeilen entscheiden Sie.",
+          "quota": "{{agent}} wartet: Der Arbeitsbereich hat seine enthaltenen Nachrichten des Monats verbraucht. Die Prüfung geht von selbst weiter, sobald es wieder Nachrichten gibt.",
+          "budget": "{{agent}} wartet: Das Tageslimit ist erreicht. Die Prüfung geht morgen von selbst weiter.",
+          "stopped": "{{agent}} konnte nicht fertig werden: Die Prüfung wurde unterbrochen.",
+          "access": "{{agent}} musste aufhören: Der Assistent war nicht mehr verfügbar. Über die übrigen Zeilen entscheiden Sie.",
+          "setup": "{{agent}} musste aufhören: Das KI-Modell ist nicht mehr eingerichtet. Über die übrigen Zeilen entscheiden Sie."
         }
       },
       "proposal": {
         "none": "Kein Vorschlag",
+        "setAside": "Aussortieren",
         "withheld": "Eine Anwendung, die Sie nicht sehen können",
         "others_one": "{{count, count}} weiterer möglich",
         "others_other": "{{count, count}} weitere möglich",
@@ -1285,6 +1296,7 @@
         "reasons": {
           "not_found": "nicht mehr im Inventar",
           "no_candidate": "kein Vorschlag",
+          "changed": "der Vorschlag hat sich inzwischen geändert, sehen Sie ihn erneut an",
           "withheld": "der erste Vorschlag ist eine Anwendung, die Sie nicht sehen können",
           "not_decided": "nichts aufzuheben",
           "unchanged": "nichts aufzuheben",
@@ -1853,7 +1865,9 @@
         },
         "mailMinSeverityHint": "Der niedrigste Schweregrad, der gesendet wird. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
         "mailToConfirm": "Zu bestätigende Schwachstellen",
-        "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet"
+        "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
+        "kadChecksImports": "{{agent}} prüft jeden Import",
+        "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben. Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs"
       },
       "loadFailed": "Fehler beim Laden der IT-Landschaft-Einstellungen.",
       "updateFailed": "Fehler beim Aktualisieren der Einstellungen",

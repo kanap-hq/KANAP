@@ -11,6 +11,7 @@ import ItOperationsSettingsPage from './ItOperationsSettingsPage';
 const rights = vi.hoisted(() => ({ settings: true, infrastructureAdmin: false }));
 
 const features = vi.hoisted(() => ({ vulnerabilityFeed: false }));
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
 
 vi.mock('../../auth/AuthContext', () => ({

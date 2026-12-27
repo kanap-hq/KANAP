@@ -924,6 +924,7 @@ The API runs the scheduled jobs below. The times below are the defaults, in UTC 
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Every 5 minutes | Reads new GLPI tickets for the helpdesk agent. |
 | `ai-sre-monitoring-alert-ingestion` | Every 5 minutes | Reads new alerts of the connected monitoring tool for the SRE agent. |
 | `glpi-inventory-read` | Every 6 hours | Reads the software inventory of the connected GLPI and updates the servers already decided. |
+| `kad-inventory-review` | Every 5 minutes, and at start | Goes on with the inventory checks of Kad that a stop or a limit interrupted. |
 | `netbox-inventory-sync` | Hourly | Keeps assets in step with the connected Netbox inventory. |
 
 The jobs of the Entra, Netbox, GLPI, monitoring and AI features find nothing to do until that feature is set up.

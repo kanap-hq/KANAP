@@ -2438,6 +2438,30 @@
             "de": "Zu bestätigende Schwachstellen",
             "es": "Vulnerabilidades por confirmar"
           }
+        },
+        {
+          "key": "it:pages.inventory.title",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Inventory import",
+            "fr": "Import de l’inventaire",
+            "de": "Inventarimport",
+            "es": "Importación del inventario"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.kadChecksImports",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Kad checks each import",
+            "fr": "Kad vérifie chaque import",
+            "de": "Kad prüft jeden Import",
+            "es": "Kad comprueba cada importación"
+          }
         }
       ]
     },

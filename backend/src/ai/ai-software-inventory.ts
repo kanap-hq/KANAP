@@ -27,6 +27,7 @@ export const SoftwareInventoryInput = z.object({
   q: z.string().trim().min(1).max(100).optional().describe('For software and servers, words of the name (or of the publisher).'),
   reason: z.enum(Array.from(new Set([...SOFTWARE_REASONS, ...SERVER_REASONS])) as [string, ...string[]]).optional().describe('For software and servers, one reason, as their items give it.'),
   decided_by: z.enum(INVENTORY_DECIDERS).optional().describe('For software and servers, who decided: rule (the shipped rules), kad (the assistant, after a reading) or person.'),
+  suggested: z.boolean().optional().describe('For software and servers to decide, true: only those Kad suggests an answer for, which a person has to confirm (`suggested_by_kad` in summary).'),
   source: z.enum(INVENTORY_SOURCES).optional().describe('One source of the inventory: file (an imported file) or glpi.'),
   id: z.string().uuid().optional().describe('For software, servers and reports: the id one of their items gave, for its detail (where a software is installed, its past decisions, a whole report).'),
   page: z.number().int().positive().max(10_000).optional().describe('The page of the list, 1 by default.'),
@@ -37,6 +38,7 @@ export type SoftwareInventoryQuestion = z.output<typeof SoftwareInventoryInput>;
 
 export const SOFTWARE_INVENTORY_DESCRIPTION = 'Reads the software inventory: the software an imported file or GLPI found on the servers, what each one was recognised as, and what waits for a person. '
   + 'Reserved to the people who administer the infrastructure. A software is `to_decide` (a question, with its `reason` and `candidates`), `ready` (Apply would write something for it now), `applied` (recognised, and nothing Apply could write now: `written` installations are on the server records, `pending` ones wait for the decision on their server) or `set_aside` (system components, libraries and packages, with the reason). `decided_by` says who decided: the shipped rules, Kad after a reading, or a person, with `decision_note` for why. '
+  + 'On a row `to_decide`, `suggested` is what Kad suggests: the `choice` of the first candidate, or `set_aside`. It is suggested, not decided: nobody has decided on this row until a person confirms it on the screen. '
   + 'What is not applied is on no server record: query_entities and get_entity_context do not have it. '
   + 'On a server also in Netbox, Netbox says its name, its place, its serial number and its address, and GLPI its operating system and its software; on another, GLPI only fills what the record leaves empty. `netbox` on a server says whether Netbox knows it (`unknown`: it does not; null: Netbox is not connected). '
   + 'A link a person entered stays theirs. When its exact number is empty and its version is the one read, the software is `ready` and `fills` gives the number: Apply writes the number alone, and later readings follow it until a person changes it. '
@@ -63,7 +65,7 @@ export async function softwareInventoryAnswer({ lists, applying }: SoftwareInven
   const opts = { manager, tenantId, userId };
   const query = { limit: 25, ...list, state };
   switch (section) {
-    case 'summary': return { ...await lists.summary(opts, input.source), glpi: await glpiReading.view(manager, tenantId) };
+    case 'summary': return { ...await lists.summary(opts, rights, input.source), glpi: await glpiReading.view(manager, tenantId) };
     case 'software': return id ? lists.softwareDetail(id, query, opts, rights) : lists.listSoftware(query, opts, rights);
     case 'servers': return id ? lists.serverDetail(id, opts, rights) : lists.listServers(query, opts);
     case 'differences': return showDifferences(await applying.differences(opts, rights, input.source), { ...query, source: undefined }, rights);

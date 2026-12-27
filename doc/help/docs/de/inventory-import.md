@@ -126,6 +126,29 @@ Wenn Sie eine bereits angewendete Zeile aufheben, aussortieren oder ändern, wir
 
 Ihre Entscheidungen werden sofort gespeichert. Sie können die Seite verlassen und später zurückkommen. **Rückgängig** funktioniert, bis Sie anwenden, eine Datei laden oder die Seite verlassen. Danach verwenden Sie **Aufheben**.
 
+### Die Prüfung durch Kad { #kad }
+
+Wenn Ihr Arbeitsbereich den Assistenten hat, geht Kad nach jedem Import **Zu entscheiden** durch. Sie können währenddessen weiterarbeiten: Die Seite zeigt, wie viele Zeilen noch übrig sind. Was er klärt, kommt unter **Bereit** oder **Aussortiert**, mit dem Vermerk „Kad“ und seiner Begründung. Vor dem **Anwenden** wird nichts in einen Datensatz geschrieben, und **Aufheben** nimmt jede seiner Entscheidungen zurück.
+
+Kad wählt unter den Vorschlägen einer Zeile oder sortiert eine Komponente aus, deren Name sagt, was sie ist, etwa einen Treiber, ein Update oder eine Bibliothek. Er prüft jede Wahl zweimal. Wenn er eine Zeile nicht klären kann, überlässt er sie Ihnen und sagt, was fehlt.
+
+Wenn er eine Antwort hat, aber ein Zweifel bleibt, etwa bei einem anderen Hersteller oder einer möglichen Testmaschine, schlägt er sie vor. Die Zeile bleibt unter **Zu entscheiden**, mit seinem Vorschlag an erster Stelle und einer Begründung, die mit „Vorschlag, zu bestätigen“ beginnt. **Annehmen** übernimmt den Vorschlag als Ihre Entscheidung. Wenn er vorschlägt, eine Software auszusortieren, steht als Vorschlag **Aussortieren**, und **Annehmen** sortiert sie aus. Aktivieren Sie **Nur Vorschläge von Kad**, um sie zusammen zu sehen, wählen Sie dann die passenden aus und nehmen Sie sie in einem Schritt an. Ein Vorschlag verschwindet, wenn ein späterer Import ändert, was die Zeile sein kann.
+
+Einige Entscheidungen treffen immer Sie:
+
+- einen Server anlegen;
+- eine Verknüpfung, die zwei Server zusammenführen könnte;
+- eine Laufzeitumgebung wie Java, die eigene Schwachstellen hat;
+- was eine Person bereits entschieden oder aufgehoben hat.
+
+Eine Komponente, die Kad aussortiert hat, wird erneut geprüft, wenn ein Import ein Produkt findet, das sie sein könnte.
+
+Aktivieren Sie unter **Bereit** die Option **Nur Entscheidungen von Kad**, um seine Wahl durchzusehen.
+
+Wenn Kad vor dem Ende aufhört, sagt die Seite, warum, und **Kad prüfen lassen** startet ihn erneut. Wenn er sein Tageslimit erreicht hat, macht er am nächsten Tag von selbst weiter. Wenn die enthaltenen Nachrichten des Monats aufgebraucht sind, macht er weiter, sobald es wieder Nachrichten gibt. Mit dem enthaltenen KI-Modell verbrauchen seine Prüfungen die [enthaltenen Nachrichten](ai-models.md) des Arbeitsbereichs, die er sich mit dem Assistenten teilt. Damit er nur auf Ihre Anfrage prüft, schalten Sie **Kad prüft jeden Import** in den [IT-Landschaft Einstellungen](it-ops-settings.md#vulnerabilities) aus. Eine laufende Prüfung, die niemand angefordert hat, endet dann.
+
+Das KI-Modell erhält Hersteller, Name, Versionen und Systeme einer Software sowie ihre Vorschläge. Bei einem Server erhält es den vollständigen Namen der Maschine samt Domäne, ihr System sowie Name und System der Datensätze, zu denen sie gehören kann. Es erhält nie eine Adresse oder eine Seriennummer.
+
 ### Server
 
 Kadratis sucht jeden Server unter Ihren Assets nach der Seriennummer, dann nach dem vollständigen Namen, dann nach dem Namen. Findet es einen ohne Widerspruch, ist der Server bereit. Bei einem Zweifel, etwa einer anderen Seriennummer oder einem Datensatz außer Betrieb, fragt es Sie.

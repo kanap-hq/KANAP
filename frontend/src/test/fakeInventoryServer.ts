@@ -107,6 +107,7 @@ export class FakeInventory {
       software: count(software, states),
       servers: count(servers, [...states, 'missing']),
       decided_by_kad: { software: this.software.filter(({ decided_by }) => decided_by === 'kad').length, servers: this.servers.filter(({ decided_by }) => decided_by === 'kad').length },
+      suggested_by_kad: { software: this.software.filter(({ state, suggested }) => state === 'to_decide' && suggested).length, servers: this.servers.filter(({ state, suggested }) => state === 'to_decide' && suggested).length },
       set_aside_reasons: { software: { ...zero, ...reasons(this.software) }, servers: reasons(this.servers) },
       ...(this.kad ? { kad: this.kad } : {}),
     };
@@ -120,10 +121,10 @@ export class FakeInventory {
           : sign * ((a.known_cves ?? -1) - (b.known_cves ?? -1)) || a.name.localeCompare(b.name));
   }
 
-  private filtered<T extends { source?: string; sources?: string[]; state: string; reason: string; name: string; decided_by: string }>(rows: T[], params: Params, order: (a: T, b: T) => number): T[] {
+  private filtered<T extends { source?: string; sources?: string[]; state: string; reason: string; name: string; decided_by: string; suggested?: string | null }>(rows: T[], params: Params, order: (a: T, b: T) => number): T[] {
     const q = String(params.q ?? '').toLowerCase();
     return rows.filter((row) => row.state === (params.state ?? 'to_decide') && (!params.source || (row.sources ?? [row.source]).includes(String(params.source))) && (!params.reason || row.reason === params.reason)
-      && (!params.decided_by || row.decided_by === params.decided_by) && row.name.toLowerCase().includes(q)).sort(order);
+      && (!params.decided_by || row.decided_by === params.decided_by) && (!params.suggested || !!row.suggested) && row.name.toLowerCase().includes(q)).sort(order);
   }
 
   private page<T>(rows: T[], params: Params) {
@@ -138,11 +139,19 @@ export class FakeInventory {
     const skipped: Array<{ id: string; reason: string }> = [];
     const items: unknown[] = [];
     this.version += 1;
+    const asked = decision;
     ids.forEach((id) => {
+      const decision = { ...asked };
       const row = (kind === 'software' ? this.software : this.servers).find((item) => item.id === id);
       if (!row) { skipped.push({ id, reason: 'not_found' }); return; }
       if (undo) { Object.assign(row, row.ruled); items.push(row); return; }
-      const by = { decided_by: 'person', decided_by_name: 'Ada Example', reason: 'person', decision_note: body.note ?? null };
+      if (decision.action === 'accept') {
+        const proposed = row.suggested ?? row.candidates[0]?.choice;
+        const seen = (body.choices as Record<string, string> | undefined)?.[id];
+        if (proposed && seen && seen !== proposed) { skipped.push({ id, reason: 'changed' }); return; }
+        if (proposed === 'set_aside') decision.action = 'set_aside';
+      }
+      const by = { decided_by: 'person', decided_by_name: 'Ada Example', reason: 'person', decision_note: body.note ?? null, suggested: null };
       if (decision.action === 'set_aside') Object.assign(row, by, { state: 'set_aside', target: null, proposal: null, asset: null });
       else if (decision.action === 'create') Object.assign(row, by, { state: 'ready', proposal: { action: 'create', asset: decision.asset } });
       else {
