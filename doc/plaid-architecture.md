@@ -97,9 +97,11 @@ The orchestrator:
 - injects tool results, preview events, context items, activity events, and final
   assistant text back into the stream
 
-The loop is bounded by `MAX_TOOL_ITERATIONS = 20`. Tool schemas are filtered by
-the context profile so the model sees the smallest useful tool surface for the
-turn.
+The loop is bounded by `MAX_TOOL_ITERATIONS = 20`. Every turn but a
+greeting or a web lookup offers all the tools the person may use, so that a request
+the context profile misreads can still be carried out. The definitions keep one order
+whatever the profile, which lets the providers reuse them from their prompt cache; the
+system prompt lists the tool names alone, the profile's own first.
 
 MCP reads the dispatcher output directly, so it keeps the ISO UTC values
 (`2026-06-02T05:50:00.000Z`): an external client gets an unambiguous instant.

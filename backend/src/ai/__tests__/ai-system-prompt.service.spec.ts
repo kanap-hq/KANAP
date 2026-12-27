@@ -79,9 +79,12 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   assert.match(prompt, /\baggregate_entities\b/);
   assert.match(prompt, /\bget_filter_values\b/);
   assert.match(prompt, /\bget_entity_comments\b/);
-  assert.match(prompt, /\*\*query_entities\*\* \[authoritative\]/);
-  assert.match(prompt, /\*\*search_all\*\* \[discovery\]/);
-  assert.match(prompt, /\*\*get_entity_comments\*\* \[inspection\]/);
+  assert.match(prompt, /- query_entities \[authoritative\]/);
+  assert.match(prompt, /- search_all \[discovery\]/);
+  assert.match(prompt, /- get_entity_comments \[inspection\]/);
+  // The descriptions travel in the tool definitions only: a second copy cost 12,000 tokens a call.
+  const list = prompt.slice(prompt.indexOf('Available tools,'), prompt.indexOf('Formatting:'));
+  assert.ok(list.split('\n').filter(Boolean).slice(1).every((line) => /^- [a-z_]+ \[[a-z_]+\]$/.test(line)), list);
   assert.match(prompt, /Tool result categories and the `complete` field/i);
   assert.match(prompt, /For aggregate tools, that means the counts or metrics cover the whole matching set/i);
   assert.match(prompt, /Alex Operator/);
