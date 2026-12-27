@@ -706,6 +706,7 @@ La nueva solicitud hereda lo siguiente de la tarea original:
 | Fecha de vencimiento | Fecha de entrega objetivo |
 | Origen, Categoría, Flujo, Empresa | Origen, Categoría, Flujo, Empresa |
 | Adjuntos | Adjuntos (copiados) |
+| Aplicaciones, Activos | Aplicaciones, Activos (vinculados a ambas desde entonces) |
 
 La solicitud se crea con estado **Pendiente de revisión** y queda vinculada a la tarea de origen. Se registra una entrada en el historial tanto en la tarea ("Convertida a solicitud") como en la solicitud ("Creada desde tarea" con un enlace a la tarea original).
 

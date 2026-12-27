@@ -17,6 +17,9 @@ import { taskIncidentVisibilitySql, type IncidentViewer } from '../../incidents/
  * They say nothing of the deadline: a link names no version and no reason. Those of an application
  * the deadline only touches take no part, nor those of an asset a piece of hardware carries.
  *
+ * For a technology or an operating system, the servers of the row that nothing attached is linked to
+ * (`uncovered_servers`): a request or a project converted from one brings its links with it.
+ *
  * What the caller may not read is counted (`hidden_actions`), never named, and never becomes "none".
  *
  * One query per family, on a batch of ids, never one per row.
@@ -32,8 +35,9 @@ export type ActionType = (typeof ACTION_TYPES)[number];
  */
 export const ACTION_STATES = ['none', 'requested', 'late', 'planned', 'hidden'] as const;
 export type ActionState = (typeof ACTION_STATES)[number];
-/** The states the `handling` filter takes: those that call for something. */
-export const ACTION_FILTER_STATES = ['none', 'requested', 'late'] as const;
+/** What the `handling` filter takes: the states that call for something, and `uncovered`, a deadline dealt with that leaves servers out. */
+export const ACTION_FILTER_STATES = ['none', 'requested', 'late', 'uncovered'] as const;
+export type ActionFilter = (typeof ACTION_FILTER_STATES)[number];
 
 export type DeadlineAction = {
   type: ActionType;
@@ -46,10 +50,12 @@ export type DeadlineAction = {
   end: string | null;
   /** The request or the task attached to the deadline, when this one came out of it: null when it is attached itself. Its id and reference are null for a caller who may not read it. */
   source: { type: ActionType; id: string | null; reference: string | null } | null;
+  /** How many of the row's servers it is linked to; null for an application or a piece of hardware, dealt with as a whole. */
+  server_count: number | null;
 };
 
 /** An open project or request linked to the item or its servers, not attached to the deadline. */
-export type OtherAction = Omit<DeadlineAction, 'source'> & {
+export type OtherAction = Omit<DeadlineAction, 'source' | 'server_count'> & {
   /** How many of the row's servers it is linked to, when it comes from them only; null when it is linked to the item itself. */
   server_count: number | null;
 };
@@ -60,15 +66,17 @@ export type ActionReach = { reads: Record<ActionType, boolean>; viewer: Incident
 /** The report shows the actions to a caller who reads one family at least. */
 export const readsSomeAction = (reach: ActionReach | null | undefined): reach is ActionReach => !!reach && ACTION_TYPES.some((type) => reach.reads[type]);
 
+export type ServerRef = { id: string; name: string; reference: string | null };
+
 type ActionOwner = {
   key: string;
   type: 'technology' | 'operating_system' | 'application' | 'hardware';
   item_id: string | null;
-  servers: Array<{ id: string }>;
+  servers: ReadonlyArray<ServerRef>;
 };
 
 /** `handling`: one of `ACTION_FILTER_STATES`, or several comma separated; nothing: every deadline. Refused to a caller who reads no family of actions. */
-export function actionStatesOf(value: unknown, actionsVisible: boolean): ActionState[] {
+export function actionFiltersOf(value: unknown, actionsVisible: boolean): ActionFilter[] {
   if (value === undefined || value === null || value === '') return [];
   if (typeof value !== 'string') throw new BadRequestException('handling must be given once.');
   if (!actionsVisible) throw new BadRequestException('handling needs the right to read every project, request or task.');
@@ -77,7 +85,14 @@ export function actionStatesOf(value: unknown, actionsVisible: boolean): ActionS
     throw new BadRequestException(`handling must be one of ${ACTION_FILTER_STATES.join(', ')}.`);
   }
   if (new Set(states).size !== states.length) throw new BadRequestException('handling names a value twice.');
-  return states as ActionState[];
+  return states as ActionFilter[];
+}
+
+/** Whether a deadline is one of those `filters` names; none named: every one. */
+export function matchesActionFilters(row: { action_state: ActionState | null; uncovered_servers: ReadonlyArray<unknown> | null }, filters: readonly ActionFilter[]): boolean {
+  return filters.length === 0 || filters.some((filter) => (filter === 'uncovered'
+    ? row.action_state !== 'none' && (row.uncovered_servers?.length ?? 0) > 0
+    : row.action_state === filter));
 }
 
 /**
@@ -128,7 +143,7 @@ export function actionColumns(type: ActionType): string {
   return `r.id, '${type}' AS type, ${name} AS name, r.item_number, '${prefix}' || r.item_number AS reference, r.status, to_char(${end}, 'YYYY-MM-DD') AS "end", ${open} AS open`;
 }
 
-type RecordRow = Omit<DeadlineAction, 'source'> & { item_number: number; open: boolean };
+type RecordRow = Omit<DeadlineAction, 'source' | 'server_count'> & { item_number: number; open: boolean };
 type Found = Map<string, RecordRow & { readable: boolean }>;
 
 const unique = (ids: ReadonlyArray<string | null>) => Array.from(new Set(ids.filter((id): id is string => !!id)));
@@ -148,7 +163,12 @@ async function recordsOf(mg: EntityManager, tenantId: string, type: ActionType, 
   return new Map(rows.map(({ visible: seen, ...row }) => [row.id, { ...row, readable: seen && reach.reads[type] }]));
 }
 
-type Attached = { actions: DeadlineAction[]; hidden: number };
+type Attached = {
+  actions: Array<Omit<DeadlineAction, 'server_count'>>;
+  hidden: number;
+  /** Every one of them, read or not (`type:id`); null when one is kept from this caller altogether: its links are too. */
+  all: Array<{ type: ActionType; id: string }> | null;
+};
 
 /** What deals with each deadline, by `targetKey`: the records attached to it, followed to what they became. */
 async function attachedActions(mg: EntityManager, tenantId: string, targets: DeadlineTarget[], reach: ActionReach): Promise<Map<string, Attached>> {
@@ -214,6 +234,7 @@ async function attachedActions(mg: EntityManager, tenantId: string, targets: Dea
     return [target, {
       actions: readable.sort((a, b) => byEnd(a.record, b.record)).map(({ record, source }) => ({ ...shown(record), source })),
       hidden: all.length - readable.length,
+      all: all.every((one) => found[one.type].has(one.id)) ? all : null,
     }];
   }));
 }
@@ -222,7 +243,7 @@ async function attachedActions(mg: EntityManager, tenantId: string, targets: Dea
 const byEnd = (a: RecordRow, b: RecordRow) =>
   (a.end ?? '9999').localeCompare(b.end ?? '9999') || ACTION_TYPES.indexOf(a.type) - ACTION_TYPES.indexOf(b.type) || a.item_number - b.item_number;
 
-const shown = ({ id, type, name, reference, status, end }: RecordRow): Omit<DeadlineAction, 'source'> => ({ type, id, name, reference, status, end });
+const shown = ({ id, type, name, reference, status, end }: RecordRow): Omit<DeadlineAction, 'source' | 'server_count'> => ({ type, id, name, reference, status, end });
 
 /** The links of each family to the item of a deadline. A request names no technology. */
 const LINKS = {
@@ -252,7 +273,33 @@ async function linkedActions(mg: EntityManager, tenantId: string, family: keyof 
   return out;
 }
 
-export type DeadlineActions = { actions: DeadlineAction[]; hidden_actions: number; other_actions: OtherAction[] };
+const ASSET_LINKS = { project: 'asset_projects', request: 'portfolio_request_assets', task: 'task_assets' } as const satisfies Record<ActionType, string>;
+
+/** The servers each attached record is linked to, by `type:id`. */
+async function serversOfActions(mg: EntityManager, tenantId: string, actions: ReadonlyArray<{ type: ActionType; id: string }>, serverIds: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (serverIds.length === 0) return out;
+  for (const type of ACTION_TYPES) {
+    const ids = unique(actions.filter((action) => action.type === type).map((action) => action.id));
+    if (ids.length === 0) continue;
+    const { column } = ACTION_RECORDS[type];
+    const rows: Array<{ id: string; asset_id: string }> = await mg.query(
+      `SELECT ${column} AS id, asset_id FROM ${ASSET_LINKS[type]} WHERE tenant_id = $1 AND ${column} = ANY($2::uuid[]) AND asset_id = ANY($3::uuid[])`, [tenantId, ids, serverIds]);
+    for (const { id, asset_id } of rows) out.set(`${type}:${id}`, (out.get(`${type}:${id}`) ?? new Set()).add(asset_id));
+  }
+  return out;
+}
+
+export type DeadlineActions = {
+  actions: DeadlineAction[];
+  hidden_actions: number;
+  other_actions: OtherAction[];
+  /**
+   * The row's servers that nothing attached is linked to, read or not: all of them when nothing is
+   * attached. Null for an application or a piece of hardware, and when it cannot be known.
+   */
+  uncovered_servers: ServerRef[] | null;
+};
 
 /** What deals with each row, by its key, and the other open projects and requests linked to its item or its servers. */
 export async function deadlineActionsOf(mg: EntityManager, tenantId: string, rows: ReadonlyArray<ActionOwner>, reach: ActionReach): Promise<Map<string, DeadlineActions>> {
@@ -269,8 +316,15 @@ export async function deadlineActionsOf(mg: EntityManager, tenantId: string, row
       ...rows.filter(onServers).flatMap((row) => row.servers.map((server) => server.id)),
     ], reach),
   };
+  const nothing: Attached = { actions: [], hidden: 0, all: [] };
+  const attachedTo = (row: ActionOwner) => attached.get(targetKey(targets.get(row.key)!)) ?? nothing;
+  const dealt = rows.filter((row) => onServers(row) && attachedTo(row) !== nothing);
+  const covered = await serversOfActions(
+    mg, tenantId, dealt.flatMap((row) => attachedTo(row).all ?? attachedTo(row).actions), unique(dealt.flatMap((row) => row.servers.map((server) => server.id))));
   return new Map(rows.map((row) => {
-    const { actions, hidden } = attached.get(targetKey(targets.get(row.key)!)) ?? { actions: [], hidden: 0 };
+    const { actions, hidden, all } = attachedTo(row);
+    const serversOf = ({ type, id }: { type: ActionType; id: string }) => row.servers.filter((server) => covered.get(`${type}:${id}`)?.has(server.id));
+    const reached = new Set((all ?? []).flatMap(serversOf).map((server) => server.id));
     const ownIds = new Set(actions.map((action) => action.id));
     const found = new Map<string, { record: RecordRow; servers: number | null }>();
     for (const record of (row.item_id && links[familyOf(row)].get(row.item_id)) || []) found.set(record.id, { record, servers: null });
@@ -282,7 +336,8 @@ export async function deadlineActionsOf(mg: EntityManager, tenantId: string, row
       }
     }
     return [row.key, {
-      actions,
+      actions: actions.map((action) => ({ ...action, server_count: onServers(row) ? serversOf(action).length : null })),
+      uncovered_servers: onServers(row) && all ? row.servers.filter((server) => !reached.has(server.id)) : null,
       hidden_actions: hidden,
       other_actions: Array.from(found.values())
         .filter(({ record }) => !ownIds.has(record.id))

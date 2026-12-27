@@ -424,7 +424,8 @@
         "due": "Vence el {{date}}",
         "noDue": "Sin fecha de vencimiento",
         "target": "Deseado para el {{date}}",
-        "noTarget": "Sin fecha deseada"
+        "noTarget": "Sin fecha deseada",
+        "uncovered": "No cubierto"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -456,7 +457,10 @@
         "search": "Buscar por nombre o referencia",
         "attachFailed": "No se ha podido asignar.",
         "detachFailed": "No se ha podido quitar.",
-        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar."
+        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar.",
+        "linkFailed": "No se han podido vincular los servidores y las aplicaciones.",
+        "createdNotLinked": "{{name}} se ha creado y asignado, pero no se han podido vincular sus servidores y aplicaciones.",
+        "createFailed": "No se ha podido crear."
       },
       "actionCount": {
         "project_one": "{{count}} proyecto",
@@ -467,7 +471,20 @@
         "task_other": "{{count}} tareas"
       },
       "hiddenCount_one": "{{count}} elemento al que no tiene acceso",
-      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso"
+      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso",
+      "uncovered": "Servidores no cubiertos",
+      "uncoveredCount_one": "{{count}} servidor no cubierto",
+      "uncoveredCount_other": "{{count}} servidores no cubiertos",
+      "dialog": {
+        "name": "Nombre",
+        "ticked": "{{ticked}} de {{total}}",
+        "dates": {
+          "task": "Fecha de vencimiento",
+          "request": "Fecha de entrega objetivo",
+          "project": "Fecha límite"
+        },
+        "linkTitle": "Vincular servidores y aplicaciones a {{name}}"
+      }
     },
     "vulnerabilities": {
       "title": "Vulnerabilidades",

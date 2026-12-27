@@ -297,6 +297,55 @@ async function testFilter() {
   });
 }
 
+/** The servers of a version that nothing attached is linked to, whatever the family, followed to the project a request became. */
+async function testUncovered() {
+  await inRolledBackTransaction(async (runner) => {
+    const g = await seed(runner, 'eosa-uncovered');
+    const { s1, s2 } = g.assets;
+    const row = async (key = g.keys.db1, reach: ActionReach = REACH) => (await g.read({}, reach)).get(key)!;
+    const left = async () => (await row()).uncovered_servers!.map((server) => server.id).sort();
+    const cover = (table: string, column: string, id: string, asset: string) => runner.query(`INSERT INTO ${table} (tenant_id, ${column}, asset_id) VALUES ($1, $2, $3)`, [g.tenantId, id, asset]);
+    const filtered = async (handling: string) => Array.from((await g.read({ handling })).keys()).sort();
+    assert.deepEqual(await left(), [s1, s2].sort(), 'nothing attached: every server');
+    assert.deepEqual(await filtered('uncovered'), [], 'the filter wants something attached');
+
+    const task = await g.task('First server', g.before);
+    await g.setAny(g.keys.db1, 'task', task, true);
+    assert.deepEqual(await left(), [s1, s2].sort(), 'attached, and linked to no server');
+    await cover('task_assets', 'task_id', task, s1);
+    await cover('task_assets', 'task_id', task, g.assets.s3);
+    assert.deepEqual([await left(), (await row()).actions![0].server_count], [[s2], 1], 'a server of another version does not count');
+    assert.deepEqual(await filtered('uncovered'), [g.keys.db1]);
+    assert.deepEqual(await filtered('none,uncovered'), [g.keys.db1, g.keys.db2, g.keys.os, g.keys.app, g.keys.host].sort());
+
+    const request = await g.request('Second server', g.before);
+    await cover('portfolio_request_assets', 'request_id', request, s2);
+    await g.setAny(g.keys.db1, 'request', request, true);
+    assert.deepEqual([await left(), await filtered('uncovered')], [[], []], 'between them, every server');
+    const project = await g.project('Second server', g.before);
+    await g.convert(request, project);
+    assert.deepEqual(await left(), [s2], 'the project counts for its own links');
+    await g.link('asset_projects', s2, project);
+    assert.deepEqual(await left(), []);
+    await runner.query(`UPDATE tasks SET status = 'done' WHERE id = $1`, [task]);
+    assert.deepEqual(await left(), [s1], 'closed, it covers nothing');
+
+    // What covers a server counts, read or not; the row says no more than that.
+    const hidden = await row(g.keys.db1, reading('task'));
+    assert.deepEqual([hidden.actions, hidden.hidden_actions, hidden.uncovered_servers!.map((server) => server.id)], [[], 1, [s1]]);
+    // An application and a piece of hardware are dealt with as a whole.
+    await g.attach(g.keys.host, project);
+    const host = await row(g.keys.host);
+    assert.deepEqual([host.uncovered_servers, host.actions![0].server_count, (await row(g.keys.app)).uncovered_servers], [null, null, null]);
+
+    // Another workspace: its links say nothing here.
+    const other = await seed(runner, 'eosa-uncovered-b');
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [g.tenantId]);
+    assert.deepEqual(await left(), [s1]);
+    assert.ok(!(await g.read()).has(other.keys.db1));
+  });
+}
+
 /** Without the read of every project, nothing says "no project": null, and no filter. */
 async function testRights() {
   await inRolledBackTransaction(async (runner) => {
@@ -326,7 +375,7 @@ async function testRights() {
     ] as const) {
       const report = await hidden();
       assert.deepEqual(report.action_types, [], label);
-      assert.ok(report.items.length > 0 && report.items.every((row) => row.actions === null && row.hidden_actions === null && row.other_actions === null && row.action_state === null), `${label}: null, never "none"`);
+      assert.ok(report.items.length > 0 && report.items.every((row) => row.actions === null && row.hidden_actions === null && row.other_actions === null && row.action_state === null && row.uncovered_servers === null), `${label}: null, never "none"`);
     }
     // Reads every project by another role, and edits the applications they take part in only: none attached here.
     const role = await one(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Projects reader') RETURNING id`, [g.tenantId]);
@@ -360,16 +409,17 @@ async function testExport() {
     const opts = { manager: runner.manager, tenantId: g.tenantId };
     const exp = await service().exportTable({ list: 'deadlines' }, 'en', opts, ALL, REACH);
     const [table] = exp.tables;
-    assert.deepEqual(table.columns.slice(-5).map((column) => [column.header, column.kind]), [
-      ['Handled by: references', 'text'], ['Handled by: names', 'text'], ['Not visible to you', 'number'], ['Latest planned end', 'date'], ['Handling', 'text'],
+    assert.deepEqual(table.columns.slice(-6).map((column) => [column.header, column.kind]), [
+      ['Handled by: references', 'text'], ['Handled by: names', 'text'], ['Not visible to you', 'number'], ['Latest planned end', 'date'], ['Handling', 'text'], ['Servers not covered', 'text'],
     ]);
-    const cells = (type: string) => table.rows.find((row) => row[0] === type)!.slice(-5);
-    assert.deepEqual(cells('Application'), ['PRJ-2, PRJ-1', 'First, Second', null, { kind: 'date', iso: g.before }, 'Planned']);
-    assert.deepEqual(cells('Hardware'), ['PRJ-3', 'Late', null, { kind: 'date', iso: g.after }, 'Ends too late']);
-    assert.deepEqual(cells('Technology'), ['', '', null, null, 'Nothing planned']);
+    const cells = (type: string) => table.rows.find((row) => row[0] === type)!.slice(-6);
+    assert.deepEqual(cells('Application'), ['PRJ-2, PRJ-1', 'First, Second', null, { kind: 'date', iso: g.before }, 'Planned', '']);
+    assert.deepEqual(cells('Hardware'), ['PRJ-3', 'Late', null, { kind: 'date', iso: g.after }, 'Ends too late', '']);
+    assert.deepEqual(cells('Technology').slice(0, 5), ['', '', null, null, 'Nothing planned']);
+    assert.match(String(cells('Technology')[5]), /^S\d eosa-export/, 'the servers nothing is linked to, by name');
     assert.deepEqual(exp.parameters[3], ['Handled by', 'All']);
     const file = writeReportExport(exp, { format: 'csv', language: 'en', timeZone: 'UTC', generatedAt: new Date('2026-12-25T10:00:00Z'), generatedBy: 'Probe' });
-    assert.match(file.body.toString('utf8'), /Handled by: references,Handled by: names,Not visible to you,Latest planned end,Handling/);
+    assert.match(file.body.toString('utf8'), /Handled by: references,Handled by: names,Not visible to you,Latest planned end,Handling,Servers not covered/);
 
     const both = await service().exportTable({ list: 'deadlines', handling: 'none,late' }, 'fr', opts, ALL, REACH);
     assert.deepEqual(both.parameters[3], ['Traité par', 'Rien de prévu, Finit trop tard']);
@@ -570,6 +620,7 @@ runSpecs('end-of-support-actions.integration.spec', [
   ['what the caller may not read', testHidden],
   ['a task deleted with its record', testTaskDeletedWithItsRecord],
   ['handling filter', testFilter],
+  ['servers left out', testUncovered],
   ['who reads what', testRights],
   ['export', testExport],
 ]).catch((err) => {

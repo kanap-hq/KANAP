@@ -226,6 +226,10 @@ async function testAttachmentsCopiedFromTask() {
         [data.tenantId, task, name, `files/${name}`],
       );
     }
+    const app = await one(runner, `INSERT INTO applications (tenant_id, name) VALUES ($1, 'Files') RETURNING id`, [data.tenantId]);
+    const asset = await one(runner, `INSERT INTO assets (tenant_id, name, kind, environment, is_cluster) VALUES ($1, 'SRV-FILES', 'vm', 'prod', false) RETURNING id`, [data.tenantId]);
+    await runner.query(`INSERT INTO task_applications (tenant_id, task_id, application_id) VALUES ($1, $2, $3)`, [data.tenantId, task, app]);
+    await runner.query(`INSERT INTO task_assets (tenant_id, task_id, asset_id) VALUES ($1, $2, $3)`, [data.tenantId, task, asset]);
     const audit = captureAudit();
     const stub = () => ({}) as any;
     const requests = new PortfolioRequestsService(
@@ -248,6 +252,13 @@ async function testAttachmentsCopiedFromTask() {
       assert.equal(row.after.request_id, request.id, 'the payload names the request, its parent');
     }
     assert.deepEqual(rows.map((row) => row.after.original_filename).sort(), ['brief.pdf', 'notes.txt']);
+    // Its applications and assets follow too, one row each.
+    for (const [table, column, id] of [['portfolio_request_applications', 'application_id', app], ['portfolio_request_assets', 'asset_id', asset]]) {
+      const linked = await runner.query(`SELECT ${column} AS id FROM ${table} WHERE request_id = $1`, [request.id]);
+      assert.deepEqual(linked, [{ id }], table);
+      const written = rowsOf(audit, table).filter((row) => row.recordId === request.id);
+      assert.deepEqual(written.map((row) => [row.before, row.after]), [[{ ids: [] }, { ids: [id] }]], `${table}: one row`);
+    }
   });
 }
 

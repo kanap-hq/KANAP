@@ -121,7 +121,8 @@ export class UpdateEndOfSupportActionsAiMutationOperation implements AiMutationO
     prompt_hint: 'Use `update_end_of_support_actions` to say that a project, a request or a task deals with a deadline of the End of support report ("attach PRJ-12 to the end of support of PostgreSQL 14"), or to detach it: one item and one deadline per call. '
       + 'Read the deadline first (query_entities on support_deadlines): its `subject_type`, `subject`, `version` and `milestone` name it. A deadline takes several items. '
       + 'A task converted into a request and a request converted into projects are followed on their own: attach nothing again after a conversion. '
-      + 'A link with the technology, the application or the asset (`update_entity_relations`) does not attach to the deadline; attaching also makes that link when it is missing (a request and a task have none with a technology), and detaching or undoing leaves it.',
+      + 'A link with the technology, the application or the asset (`update_entity_relations`) does not attach to the deadline; attaching also makes that link when it is missing (a request and a task have none with a technology), and detaching or undoing leaves it. '
+      + 'It links none of the servers of a technology or an operating system: `uncovered_servers` names those that nothing attached is linked to. When the person says which servers or applications the item deals with, link them to it: `update_entity_relations` (relations `assets` and `applications`) for a project or a request, the `assets` and `applications` of `create_task` for a new task; an existing task takes them on its page.',
   };
 
   constructor(

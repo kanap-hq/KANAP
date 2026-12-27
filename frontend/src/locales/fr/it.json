@@ -424,7 +424,8 @@
         "due": "Échéance le {{date}}",
         "noDue": "Pas d'échéance",
         "target": "Souhaité pour le {{date}}",
-        "noTarget": "Pas de date souhaitée"
+        "noTarget": "Pas de date souhaitée",
+        "uncovered": "Non couvert"
       },
       "gaps": {
         "application_without_server": "Application hébergée sans serveur",
@@ -456,7 +457,10 @@
         "search": "Rechercher par nom ou référence",
         "attachFailed": "Le rattachement n'a pas pu être fait.",
         "detachFailed": "Le rattachement n'a pas pu être retiré.",
-        "createdNotAttached": "{{name}} a été créé, mais n'a pas pu être rattaché."
+        "createdNotAttached": "{{name}} a été créé, mais n'a pas pu être rattaché.",
+        "linkFailed": "Les serveurs et les applications n'ont pas pu être liés.",
+        "createdNotLinked": "{{name}} a été créé et rattaché, mais ses serveurs et ses applications n'ont pas pu être liés.",
+        "createFailed": "La création a échoué."
       },
       "actionCount": {
         "project_one": "{{count}} projet",
@@ -467,7 +471,20 @@
         "task_other": "{{count}} tâches"
       },
       "hiddenCount_one": "{{count}} élément auquel vous n'avez pas accès",
-      "hiddenCount_other": "{{count}} éléments auxquels vous n'avez pas accès"
+      "hiddenCount_other": "{{count}} éléments auxquels vous n'avez pas accès",
+      "uncovered": "Serveurs non couverts",
+      "uncoveredCount_one": "{{count}} serveur non couvert",
+      "uncoveredCount_other": "{{count}} serveurs non couverts",
+      "dialog": {
+        "name": "Nom",
+        "ticked": "{{ticked}} sur {{total}}",
+        "dates": {
+          "task": "Échéance",
+          "request": "Date de livraison cible",
+          "project": "Échéance"
+        },
+        "linkTitle": "Lier des serveurs et des applications à {{name}}"
+      }
     },
     "vulnerabilities": {
       "title": "Vulnérabilités",

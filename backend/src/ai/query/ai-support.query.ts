@@ -50,7 +50,7 @@ export const APPLICATIONS_UNREAD_NOTE =
  * project, nor every request, nor every task: the action fields are null, which is not "none".
  */
 export const ACTIONS_UNREAD_NOTE =
-  'Action fields (action_state, actions, action_count, hidden_action_count, other_actions) are null because you read neither every project, nor every request, nor every task: this is not "none", and a filter or a group on them tells nothing about the deadlines that nothing deals with.';
+  'Action fields (action_state, actions, action_count, hidden_action_count, other_actions, uncovered_servers, uncovered_server_count) are null because you read neither every project, nor every request, nor every task: this is not "none", and a filter or a group on them tells nothing about the deadlines that nothing deals with.';
 
 /** What a deadlines result says of the families of actions the caller does not read whole; null when they read the three. */
 export function actionsUnreadNote(read: readonly ActionType[]): string | null {
@@ -70,6 +70,7 @@ export const DEADLINE_FILTER_FIELDS = [
   'subject_type', 'subject', 'subject_name', 'version', 'date', 'state', 'end_of_support_year',
   'horizon_months', 'server_count', 'servers', 'application_count', 'applications', 'milestone',
   'standard_support_end', 'extended_support_end', 'action_state', 'actions', 'action_count', 'hidden_action_count', 'other_actions',
+  'uncovered_servers', 'uncovered_server_count',
 ] as const;
 
 const isDeadline = (row: SupportRow): row is DeadlineRow => 'type' in row && 'date' in row;
@@ -215,7 +216,9 @@ function deadlineFiltered(rows: DeadlineRow[], filters: Record<string, any> | un
     && actionsMatch(row.actions, filters?.actions)
     && actionsMatch(row.other_actions, filters?.other_actions)
     && numberMatch(row.actions ? row.actions.length : null, filters?.action_count)
-    && numberMatch(row.hidden_actions, filters?.hidden_action_count));
+    && numberMatch(row.hidden_actions, filters?.hidden_action_count)
+    && textMatch((row.uncovered_servers ?? []).map((server) => server.name).join(', '), filters?.uncovered_servers)
+    && numberMatch(row.uncovered_servers ? row.uncovered_servers.length : null, filters?.uncovered_server_count));
 }
 
 export function compareText(a: string | null, b: string | null): number {

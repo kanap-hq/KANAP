@@ -23,7 +23,7 @@ Les actifs retirés, les applications désactivées et les versions que personne
 
 - **Type** : cochez un ou plusieurs des quatre types. **Tous les types** retire le filtre.
 - **Horizon** : 6, 12, 24 ou 36 mois. 12 mois par défaut.
-- **Traité par** : cochez une ou plusieurs des valeurs **Rien de prévu**, **Demande en cours** et **Finit trop tard**. **Tous** retire le filtre.
+- **Traité par** : cochez une ou plusieurs des valeurs **Rien de prévu**, **Demande en cours**, **Finit trop tard** et **Serveurs non couverts**. **Tous** retire le filtre.
 
 **Colonnes** : **Type**, **Élément** (ouvre la fiche), **Version**, **Date de fin**, **État**, **Traité par**, **Serveurs** et **Applications** (combien chaque élément en touche).
 
@@ -57,7 +57,14 @@ Que choisir :
 - cherchez parmi les projets, demandes et tâches ouverts, par nom ou par référence, et choisissez-en un ;
 - ou choisissez **Nouvelle tâche**, **Nouvelle demande** ou **Nouveau projet** sous la liste. Le nom est par exemple « Fin de support : PostgreSQL 14 », ou le texte que vous avez saisi.
 
-Ce que vous créez reprend la date de l'échéance quand elle est encore à venir : l'échéance d'une tâche, la date de livraison cible d'une demande, l'échéance d'un projet. Pendant le support étendu, c'est la fin du support étendu.
+**Créer** : une fenêtre s'ouvre, déjà remplie, et un clic sur **Créer** suffit :
+
+- Le nom et la date. Modifiez-les au besoin.
+- **Serveurs** et **Applications** : ce que l'élément touche, tout étant coché. Décochez ce que ce projet, cette demande ou cette tâche ne traite pas. La case au-dessus de chaque liste coche ou décoche toute la liste.
+
+Ce que vous créez est lié aux serveurs et aux applications restés cochés, et rattaché à l'échéance.
+
+La date proposée est celle de l'échéance quand elle est encore à venir : l'échéance d'une tâche, la date de livraison cible d'une demande, l'échéance d'un projet. Pendant le support étendu, c'est la fin du support étendu.
 
 Rattachez-en autant que nécessaire, de tout type : par exemple un projet pour les serveurs de production et une tâche pour le dernier serveur de test. Le rattachement vaut pour cette seule échéance : une autre version de la même technologie, ou l'autre date du même matériel, garde les siens.
 
@@ -72,12 +79,18 @@ Rattachez-en autant que nécessaire, de tout type : par exemple un projet pour l
 
 Un projet ou une tâche au statut **Terminé** ou **Annulé** ne compte plus, pas plus qu'une demande au statut **Rejeté**. Si cette demande venait d'une tâche encore ouverte, la tâche compte de nouveau. Quand rien d'autre n'est ouvert, la ligne revient à **Rien de prévu** tant que l'élément est encore en service.
 
-Kadratis ne sait pas quels serveurs couvre chaque projet, demande ou tâche. Pour une technologie ou un système d'exploitation, la colonne **Serveurs** donne l'avancement : elle baisse à mesure que les serveurs quittent la version.
+**Serveurs non couverts** : pour une technologie ou un système d'exploitation, Kadratis compare les serveurs de la ligne avec ceux qui sont liés aux projets, demandes et tâches qui la traitent. Quand des serveurs ne sont liés à aucun d'eux, la colonne dit combien, par exemple « 2 serveurs non couverts ». Pour les couvrir :
+
+- liez-les à l'un des projets, demandes ou tâches déjà rattachés : dépliez la ligne et cliquez sur l'icône de lien au bout de sa ligne. Les serveurs et les applications qui manquent encore sont cochés dans la fenêtre, ceux déjà liés restent tels quels ;
+- ou rattachez ou créez pour eux un autre projet, une autre demande ou une autre tâche.
+
+Les liens ajoutés ou retirés sur la page du projet, de la demande ou de la tâche comptent aussi. Ce que vous ne pouvez pas lire compte également. Une application et un matériel se traitent d'un seul tenant : aucun serveur n'est compté pour eux.
 
 **Dépliez la ligne** pour voir :
 
-- **Traité par** : chaque projet, demande ou tâche avec son statut et sa date. La croix au bout de la ligne le détache. Pour un projet issu d'une demande, la croix détache la demande.
-- **Autres projets et demandes liés** : ceux qui sont liés à l'élément, ou aux serveurs comptés sur la ligne, pour une autre raison. Pour les serveurs, la ligne dit à combien, par exemple « 4 sur 6 serveurs ». Ils ne comptent pas dans la colonne. Si l'un d'eux traite l'échéance, cliquez sur **Rattacher** sur sa ligne.
+- **Traité par** : chaque projet, demande ou tâche avec son statut, sa date et, pour une technologie ou un système d'exploitation, à combien des serveurs il est lié, par exemple « 3 sur 8 serveurs ». L'icône de lien lui lie d'autres serveurs et applications. La croix au bout de la ligne le détache. Pour un projet issu d'une demande, la croix détache la demande.
+- **Autres projets et demandes liés** : ceux qui sont liés à l'élément, ou aux serveurs comptés sur la ligne, pour une autre raison. Pour les serveurs, la ligne dit à combien. Ils ne comptent pas dans la colonne. Si l'un d'eux traite l'échéance, cliquez sur **Rattacher** sur sa ligne.
+- **Serveurs** : ceux que rien ne couvre portent la mention **Non couvert**.
 
 **Liens avec l'élément** : rattacher lie aussi le projet, la demande ou la tâche à l'application ou à l'actif. Pour une technologie ou un système d'exploitation, seul un projet est lié à la technologie. Détacher laisse ce lien en place. Retirer le lien dans l'onglet **Relations** ne détache rien de l'échéance.
 
@@ -86,7 +99,7 @@ Kadratis ne sait pas quels serveurs couvre chaque projet, demande ou tâche. Pou
 - Pour voir ici les projets, les demandes ou les tâches, il faut le droit de les lire tous, chaque type à part : `portfolio_projects:reader`, `portfolio_requests:reader` ou `tasks:reader`. Un Business Contributor, qui ne lit que ce à quoi il participe, ne l'a pas.
 - Ce que vous ne pouvez pas lire est compté sans être nommé, par exemple « 2 éléments auxquels vous n'avez pas accès ». L'état de la ligne repose alors sur ce que vous pouvez lire. Si vous ne pouvez rien lire de ce qui est rattaché, il est **Non visible pour vous**.
 - Si vous ne pouvez lire aucun des trois types, la colonne et son filtre n'apparaissent pas.
-- Pour rattacher ou détacher, il faut aussi `infrastructure:member`, ou `applications:member` pour une application. Pour créer depuis la ligne, il faut en plus le droit de créer ce type de fiche.
+- Pour rattacher ou détacher, il faut aussi `infrastructure:member`, ou `applications:member` pour une application. Pour créer depuis la ligne, il faut en plus le droit de créer ce type de fiche. Pour lier d'autres serveurs, il faut le droit de modifier ce projet, cette demande ou cette tâche.
 
 Rattacher et détacher apparaissent dans l'historique de l'élément et dans celui du projet, de la demande ou de la tâche.
 
@@ -109,19 +122,19 @@ Les lignes qui concernent des applications demandent le droit de lire les applic
 
 ## Export et impression
 
-**Exporter le tableau** télécharge la liste à l'écran dans un fichier CSV ou Excel : les échéances avec l'horizon et les filtres **Type** et **Traité par** en cours, ou les données manquantes. Les en-têtes suivent la langue de votre écran, et les dates sont de vraies dates dans le fichier Excel, qui ajoute une feuille **Paramètres**. Si vous voyez la colonne **Traité par**, les échéances se terminent par cinq colonnes de plus : **Traité par : références**, **Traité par : noms**, **Non visible pour vous** (combien d'autres vous ne pouvez pas lire), **Dernière fin prévue** (la date la plus tardive) et **Prise en charge** (l'état). Voir [Rapports](reports.md#export-options). **Imprimer / Enregistrer en PDF** imprime le rapport.
+**Exporter le tableau** télécharge la liste à l'écran dans un fichier CSV ou Excel : les échéances avec l'horizon et les filtres **Type** et **Traité par** en cours, ou les données manquantes. Les en-têtes suivent la langue de votre écran, et les dates sont de vraies dates dans le fichier Excel, qui ajoute une feuille **Paramètres**. Si vous voyez la colonne **Traité par**, les échéances se terminent par six colonnes de plus : **Traité par : références**, **Traité par : noms**, **Non visible pour vous** (combien d'autres vous ne pouvez pas lire), **Dernière fin prévue** (la date la plus tardive), **Prise en charge** (l'état) et **Serveurs non couverts** (leurs noms). Voir [Rapports](reports.md#export-options). **Imprimer / Enregistrer en PDF** imprime le rapport.
 
 ## Demander à l'assistant
 
 [Kad](ai-assistant.md) lit les deux vues, **Échéances** et **Données manquantes**, avec les mêmes droits que le rapport. Il nomme chaque élément par sa référence (`APP-4`, `AST-12`, `TEC-3`) et lit un horizon à la fois : 6, 12, 24 ou 36 mois. Kad liste les échéances 30 à la fois et peut lire les pages suivantes ; ses décomptes et ses totaux couvrent toutes les échéances. Quand vous ne pouvez pas lire les applications, Kad dit qu'il a laissé de côté les lignes des applications.
 
-Kad lit aussi ce qui traite chaque échéance : les projets, les demandes et les tâches, leurs références et leurs noms, et l'état de l'échéance. Il nomme à part les autres projets et demandes liés. Il peut filtrer et compter les échéances sur ce critère. Il signale ceux que vos droits ne couvrent pas.
+Kad lit aussi ce qui traite chaque échéance : les projets, les demandes et les tâches, leurs références et leurs noms, l'état de l'échéance et les serveurs non couverts. Il nomme à part les autres projets et demandes liés. Il peut filtrer et compter les échéances sur ce critère. Il signale ceux que vos droits ne couvrent pas.
 
 Avec votre approbation, Kad rattache un projet, une demande ou une tâche à une échéance ou l'en détache, avec les mêmes droits que sur la page.
 
 Kad peut aussi ajouter des versions de technologie et corriger leurs dates de support, avec votre approbation. La fin de support d'une application est un champ de l'application : Kad la modifie comme il modifie l'application, avec les droits de la page [Applications](applications.md).
 
-Demandez par exemple : « Quelles applications arrivent en fin de support dans les six mois ? », « Échéances de fin de support des douze prochains mois par type », « Quelles fins de support n'ont rien de prévu ? », « Rattache PRJ-12 à la fin de support de PostgreSQL 14 », « Quelles fiches faut-il compléter pour le rapport de fin de support ? », « La version 16 de PostgreSQL finit son support le 31/12/2028 » ou « Efface la date de fin de support étendu de la version 14 de TEC-3 ».
+Demandez par exemple : « Quelles applications arrivent en fin de support dans les six mois ? », « Échéances de fin de support des douze prochains mois par type », « Quelles fins de support n'ont rien de prévu ? », « Quels serveurs ne sont couverts par aucun projet ni aucune tâche ? », « Rattache PRJ-12 à la fin de support de PostgreSQL 14 », « Quelles fiches faut-il compléter pour le rapport de fin de support ? », « La version 16 de PostgreSQL finit son support le 31/12/2028 » ou « Efface la date de fin de support étendu de la version 14 de TEC-3 ».
 
 ## Conseils
 

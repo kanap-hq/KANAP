@@ -2,6 +2,7 @@ import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { useMemo, useState } from 'react';
 import { Box, Button, IconButton, Link as MLink, MenuItem, Tab, Tabs, TextField, Tooltip, Typography, useTheme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import AddLinkIcon from '@mui/icons-material/AddLink';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
@@ -26,6 +27,7 @@ import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import { getDotColor, PROJECT_STATUS_COLORS, REQUEST_STATUS_COLORS, TASK_STATUS_COLORS } from '../../utils/statusColors';
 import { type SupportState, supportStateColor } from '../../utils/supportState';
 import ForbiddenPage from '../ForbiddenPage';
+import DeadlineRecordDialog, { type DeadlineLinks } from './components/DeadlineRecordDialog';
 
 export const HORIZONS = [6, 12, 24, 36] as const;
 
@@ -51,10 +53,10 @@ export function typesFromSearch(params: URLSearchParams): DeadlineType[] {
   return DEADLINE_TYPES.filter((option) => named.has(option));
 }
 
-/** What deals with a deadline, and its states that call for something (the filter). */
+/** What deals with a deadline, and what of it calls for something (the filter): its states, and the servers left out. */
 const ACTION_TYPES = ['task', 'request', 'project'] as const;
 type ActionType = (typeof ACTION_TYPES)[number];
-export const HANDLING_STATES = ['none', 'requested', 'late'] as const;
+export const HANDLING_STATES = ['none', 'requested', 'late', 'uncovered'] as const;
 type HandlingFilter = (typeof HANDLING_STATES)[number];
 
 /** The states of `?handling=` (one, or several comma separated), in the order of the list. */
@@ -79,12 +81,11 @@ export type ActionRef = {
   end: string | null;
   /** The request or the task attached to the deadline, when this one came out of it. No id: the person may not read it. */
   source?: { type: ActionType; id: string | null; reference: string | null } | null;
-};
-/** An open project or request linked to the item or its servers, not attached to the deadline. */
-export type OtherActionRef = Omit<ActionRef, 'source'> & {
-  /** How many of the row's servers it is linked to, when it comes from them only. */
+  /** How many of the row's servers it is linked to; null for an application or a piece of hardware. */
   server_count: number | null;
 };
+/** An open project or request linked to the item or its servers, not attached to the deadline. */
+export type OtherActionRef = Omit<ActionRef, 'source'>;
 
 export type DeadlineRow = {
   key: string;
@@ -108,8 +109,13 @@ export type DeadlineRow = {
   hidden_actions: number | null;
   /** The other open projects and requests linked to the item or its servers: they do not count. */
   other_actions: OtherActionRef[] | null;
-  action_state: HandlingFilter | 'planned' | 'hidden' | null;
+  action_state: Exclude<HandlingFilter, 'uncovered'> | 'planned' | 'hidden' | null;
+  /** The servers of a version that nothing attached is linked to; null for an application or a piece of hardware, or when it cannot be known. */
+  uncovered_servers: ServerRef[] | null;
 };
+
+/** The servers left out of what is planned: with nothing planned, the row says so already. */
+const leftOut = (row: DeadlineRow) => (row.action_state === 'none' ? [] : row.uncovered_servers ?? []);
 
 export type GapRow = {
   key: string;
@@ -234,13 +240,24 @@ type RowActions = {
   pick: (anchor: HTMLElement) => void;
   attach: (action: { type: ActionType; id: string }) => void;
   detach: (action: { type: ActionType; id: string }) => void;
+  /** Links servers and applications of the row to what is attached. */
+  link: (action: ActionRef) => void;
   busy: boolean;
 } | null;
 
+function Mark({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, color }}>
+      <StatusDot color={color} />
+      {children}
+    </Box>
+  );
+}
+
 /**
  * What deals with a deadline: the one record, or how many of each kind (the open row lists them),
- * then what the state adds: a request still to be converted, an end too late, what the person may
- * not read. The "+" attaches one more.
+ * then what the state adds: a request still to be converted, an end too late, servers left out, what
+ * the person may not read. The "+" attaches one more.
  */
 function HandlingCell({ row, rowActions }: { row: DeadlineRow; rowActions: RowActions }) {
   const { t } = useTranslation('it');
@@ -249,6 +266,7 @@ function HandlingCell({ row, rowActions }: { row: DeadlineRow; rowActions: RowAc
   const endText = useEndText();
   const actions = row.actions ?? [];
   const hidden = row.hidden_actions ?? 0;
+  const uncovered = leftOut(row).length;
   const [first] = actions;
   const counts = ACTION_TYPES.flatMap((type) => {
     const count = actions.filter((action) => action.type === type).length;
@@ -275,6 +293,7 @@ function HandlingCell({ row, rowActions }: { row: DeadlineRow; rowActions: RowAc
             {t(`pages.endOfSupport.actionStates.${row.action_state}`)}
           </TextTooltip>
         )}
+        {uncovered > 0 && <Mark color={supportStateColor('ending_soon', theme)}>{t('pages.endOfSupport.uncoveredCount', { count: uncovered })}</Mark>}
         {hidden > 0 && <Box component="span" sx={{ whiteSpace: 'normal', color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.hiddenCount', { count: hidden })}</Box>}
       </Box>
       {rowActions && (
@@ -312,6 +331,16 @@ function RecordLink({ to, children }: { to: string; children: React.ReactNode })
   );
 }
 
+function LineButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <TextTooltip asChild title={label}>
+      <IconButton size="small" disabled={disabled} aria-label={label} onClick={onClick} sx={{ p: '2px', my: '-2px', color: 'kanap.text.tertiary' }}>
+        {children}
+      </IconButton>
+    </TextTooltip>
+  );
+}
+
 function DetailTitle({ children }: { children: string }) {
   return <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 0.5 }}>{children}</Typography>;
 }
@@ -330,22 +359,22 @@ function DetailList({ title, children }: { title: string; children: React.ReactN
 /** Projects, requests and tasks of an open row, one per line: name, status, end, where it comes from, and its action. */
 function ActionList({ title, actions, serverCount, control }: {
   title: string;
-  actions: Array<ActionRef & { server_count?: number | null }>;
+  actions: ActionRef[];
   serverCount: number;
   control?: (action: ActionRef) => React.ReactNode;
 }) {
   const { t } = useTranslation(['it', 'portfolio']);
   const { palette } = useTheme();
   const endText = useEndText();
-  const origin = ({ source, server_count: linked }: ActionRef & { server_count?: number | null }) => {
+  const origin = ({ source }: ActionRef) => {
     if (source?.reference) return t('pages.endOfSupport.detail.from', { reference: source.reference });
     if (source) return t(`pages.endOfSupport.detail.${source.type === 'task' ? 'fromTask' : 'fromRequest'}`);
-    return linked != null ? t('pages.endOfSupport.detail.linkedServers', { linked, count: serverCount }) : null;
+    return null;
   };
   return (
     <Box sx={{ minWidth: 0, gridColumn: '1 / -1' }}>
       <DetailTitle>{title}</DetailTitle>
-      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: 'fit-content(420px) max-content max-content max-content 1fr', columnGap: 3, rowGap: '2px' }}>
+      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: 'fit-content(420px) repeat(4, max-content) 1fr', columnGap: 3, rowGap: '2px' }}>
         {actions.map((action) => {
           const color = getDotColor(STATUS_COLORS[action.type][action.status], palette.mode);
           return (
@@ -356,6 +385,9 @@ function ActionList({ title, actions, serverCount, control }: {
                 {t(`portfolio:statuses.${action.type}.${action.status}`, { defaultValue: action.status })}
               </Box>
               <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{endText(action)}</Box>
+              <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
+                {action.server_count != null && serverCount > 0 && t('pages.endOfSupport.detail.linkedServers', { linked: action.server_count, count: serverCount })}
+              </Box>
               <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{origin(action)}</Box>
               <Box component="span" sx={{ '@media print': { display: 'none' } }}>{control?.(action)}</Box>
             </Box>
@@ -378,13 +410,17 @@ function touchedBy(row: DeadlineRow): { servers: ServerRef[]; applications: Appl
   };
 }
 
-function DeadlineDetail({ servers, applications, actions, otherActions, serverCount, rowActions }: ReturnType<typeof touchedBy> & {
+function DeadlineDetail({ servers, applications, uncovered, actions, otherActions, serverCount, rowActions }: ReturnType<typeof touchedBy> & {
+  uncovered: ServerRef[];
   actions: ActionRef[];
   otherActions: OtherActionRef[];
   serverCount: number;
   rowActions: RowActions;
 }) {
   const { t } = useTranslation('it');
+  const theme = useTheme();
+  const { hasLevel } = useAuth();
+  const left = new Set(uncovered.map((server) => server.id));
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
       {actions.length > 0 && (
@@ -394,21 +430,21 @@ function DeadlineDetail({ servers, applications, actions, otherActions, serverCo
           serverCount={serverCount}
           control={rowActions ? (action) => {
             const { type, id, reference } = attachedOf(action);
-            // Came out of a request or a task the person may not read: not theirs to detach.
-            if (!id) return null;
-            const label = t('pages.endOfSupport.actions.detach', { name: reference });
+            const short = action.server_count !== null && action.server_count < serverCount && hasLevel(FAMILIES[action.type].resource, FAMILIES[action.type].edit);
             return (
-              <TextTooltip asChild title={label}>
-                <IconButton
-                  size="small"
-                  disabled={rowActions.busy}
-                  aria-label={label}
-                  onClick={() => rowActions.detach({ type, id })}
-                  sx={{ p: '2px', my: '-2px', color: 'kanap.text.tertiary' }}
-                >
-                  <CloseIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </TextTooltip>
+              <Box component="span" sx={{ display: 'inline-flex', gap: '4px' }}>
+                {short && (
+                  <LineButton label={t('pages.endOfSupport.dialog.linkTitle', { name: action.reference })} disabled={rowActions.busy} onClick={() => rowActions.link(action)}>
+                    <AddLinkIcon sx={{ fontSize: 16 }} />
+                  </LineButton>
+                )}
+                {/* Came out of a request or a task the person may not read: not theirs to detach. */}
+                {id && (
+                  <LineButton label={t('pages.endOfSupport.actions.detach', { name: reference })} disabled={rowActions.busy} onClick={() => rowActions.detach({ type, id })}>
+                    <CloseIcon sx={{ fontSize: 16 }} />
+                  </LineButton>
+                )}
+              </Box>
             );
           } : undefined}
         />
@@ -433,7 +469,12 @@ function DeadlineDetail({ servers, applications, actions, otherActions, serverCo
       )}
       {servers.length > 0 && (
         <DetailList title={t('pages.endOfSupport.detail.servers')}>
-          {servers.map((server) => <RecordLink key={server.id} to={recordPath('asset', server.id, server.reference)!}>{server.name}</RecordLink>)}
+          {servers.map((server) => (
+            <Box component="span" key={server.id} sx={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1.5 }}>
+              <RecordLink to={recordPath('asset', server.id, server.reference)!}>{server.name}</RecordLink>
+              {left.has(server.id) && <Mark color={supportStateColor('ending_soon', theme)}>{t('pages.endOfSupport.detail.uncovered')}</Mark>}
+            </Box>
+          ))}
         </DetailList>
       )}
       {applications.length > 0 && (
@@ -458,11 +499,11 @@ function DeadlineDetail({ servers, applications, actions, otherActions, serverCo
 const WIDTHS = { type: 140, version: 140, date: 110, state: 260, servers: 80, applications: 100 } as const;
 const WIDTHS_WITH_HANDLING = { type: 100, version: 120, date: 84, state: 'clamp(150px, 34vw - 285px, 260px)', servers: 72, applications: 88 } as const;
 
-/** How each family is searched and created from the report. `dated`: the field that takes the date of the deadline. */
+/** How each family is searched, created and linked from the report. `dated`: the field that takes the date of the deadline; `edit`: the level its links ask for. */
 const FAMILIES = {
-  project: { list: '/portfolio/projects', create: '/portfolio/projects', name: 'name', dated: 'deadline', resource: 'portfolio_projects', closed: ['done', 'cancelled'] },
-  request: { list: '/portfolio/requests', create: '/portfolio/requests', name: 'name', dated: 'target_delivery_date', resource: 'portfolio_requests', closed: ['rejected', 'converted'] },
-  task: { list: '/tasks', create: '/tasks/standalone', name: 'title', dated: 'due_date', resource: 'tasks', closed: ['done', 'cancelled'] },
+  project: { list: '/portfolio/projects', create: '/portfolio/projects', name: 'name', dated: 'deadline', resource: 'portfolio_projects', edit: 'contributor', closed: ['done', 'cancelled'] },
+  request: { list: '/portfolio/requests', create: '/portfolio/requests', name: 'name', dated: 'target_delivery_date', resource: 'portfolio_requests', edit: 'member', closed: ['rejected', 'converted'] },
+  task: { list: '/tasks', create: '/tasks/standalone', name: 'title', dated: 'due_date', resource: 'tasks', edit: 'member', closed: ['done', 'cancelled'] },
 } as const satisfies Record<ActionType, unknown>;
 
 /** Offered at once for each family: few enough for the creation rows to stay in sight under them. */
@@ -496,10 +537,34 @@ async function creationDefaults(type: ActionType, userId: string | null): Promis
   return { ...classification, assignee_user_id: userId, task_type_id: types.find((one) => one.code === 'task' && one.is_active)?.id ?? null };
 }
 
+type RecordIds = { type: ActionType; id: string };
+
+/** The servers and the applications a record is linked to. */
+async function linksOf({ type, id }: RecordIds): Promise<DeadlineLinks> {
+  if (type === 'task') {
+    const { data } = await api.get<{ asset_ids: string[] | null; application_ids: string[] | null }>(`/tasks/${id}`);
+    return { serverIds: data.asset_ids ?? [], applicationIds: data.application_ids ?? [] };
+  }
+  const { data } = await api.get<{ assets: Array<{ id: string }> | null; applications: Array<{ id: string }> | null }>(`${FAMILIES[type].list}/${id}/relations`);
+  return { serverIds: (data.assets ?? []).map(({ id: asset }) => asset), applicationIds: (data.applications ?? []).map(({ id: application }) => application) };
+}
+
+/** Links more servers and applications to a record, as its own page does: each set whole, with what it holds already. */
+async function addLinks({ type, id }: RecordIds, links: DeadlineLinks, held: DeadlineLinks = { serverIds: [], applicationIds: [] }): Promise<void> {
+  const sets = [
+    { field: 'asset_ids', path: 'assets', added: links.serverIds, ids: [...held.serverIds, ...links.serverIds] },
+    { field: 'application_ids', path: 'applications', added: links.applicationIds, ids: [...held.applicationIds, ...links.applicationIds] },
+  ].filter(({ added }) => added.length > 0);
+  if (type === 'task') {
+    if (sets.length > 0) await api.patch(`/tasks/${id}`, Object.fromEntries(sets.map(({ field, ids }) => [field, ids])));
+    return;
+  }
+  for (const { field, path, ids } of sets) await api.post(`${FAMILIES[type].list}/${id}/${path}/bulk-replace`, { [field]: ids });
+}
+
 /**
- * Attaching a project, a request or a task to a row, or detaching it: one of the list, or a new one,
- * named after the item and due on the date of the deadline when it is still to come. Each change is
- * saved at once.
+ * Attaching a project, a request or a task to a row, or detaching it: one of the list, or a new one
+ * with the servers and the applications of the row it deals with. Each change is saved at once.
  */
 function useDeadlineActions() {
   const { t } = useTranslation(['it', 'errors']);
@@ -507,38 +572,64 @@ function useDeadlineActions() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (write: () => Promise<unknown>, failed: string) => {
+  /** Whether the write was made. A refusal goes to the page, or to `refused` (the window it was asked from). */
+  const run = async (write: () => Promise<unknown>, failed: string, refused: (message: string) => void = setError): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    let done = true;
     try {
       await write();
     } catch (err) {
-      setError(getApiErrorMessage(err, t, t(failed)));
+      done = false;
+      refused(getApiErrorMessage(err, t, t(failed)));
     }
     // The next search leaves out what was attached, and offers what was created: another row may need it.
     void queryClient.invalidateQueries({ queryKey: ['relation-add'] });
     await queryClient.invalidateQueries({ queryKey: ['technologies', 'end-of-support'] });
     setBusy(false);
+    return done;
   };
   const address = (row: DeadlineRow) => `${ENDPOINT}/${encodeURIComponent(row.key)}/actions`;
-  const post = (row: DeadlineRow, { type, id }: { type: ActionType; id: string }) => api.post(address(row), { type, id });
+  const post = (row: DeadlineRow, { type, id }: RecordIds) => api.post(address(row), { type, id });
   return {
     busy,
     error,
-    attach: (row: DeadlineRow, action: { type: ActionType; id: string }) => run(() => post(row, action), 'pages.endOfSupport.actions.attachFailed'),
-    detach: (row: DeadlineRow, { type, id }: { type: ActionType; id: string }) => run(() => api.delete(`${address(row)}/${type}/${id}`), 'pages.endOfSupport.actions.detachFailed'),
-    create: (row: DeadlineRow, type: ActionType, name: string) => run(async () => {
+    attach: (row: DeadlineRow, action: RecordIds) => run(() => post(row, action), 'pages.endOfSupport.actions.attachFailed'),
+    detach: (row: DeadlineRow, { type, id }: RecordIds) => run(() => api.delete(`${address(row)}/${type}/${id}`), 'pages.endOfSupport.actions.detachFailed'),
+    /** Refused before the record exists, the window keeps what was typed; after, the page says what is missing. */
+    create: (row: DeadlineRow, type: ActionType, record: { name: string; date: string } & DeadlineLinks, refused: (message: string) => void) => run(async () => {
       const family = FAMILIES[type];
       const { data: created } = await api.post<{ id: string }>(family.create, {
-        ...(await creationDefaults(type, profile?.id ?? null)), [family.name]: name, ...(row.state === 'out_of_support' ? {} : { [family.dated]: row.date }),
+        ...(await creationDefaults(type, profile?.id ?? null)), [family.name]: record.name, ...(record.date ? { [family.dated]: record.date } : {}),
+        // A task takes its links with it; a project and a request once they exist.
+        ...(type === 'task' && record.serverIds.length > 0 ? { asset_ids: record.serverIds } : {}),
+        ...(type === 'task' && record.applicationIds.length > 0 ? { application_ids: record.applicationIds } : {}),
       });
       if (type === 'project') void queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
+      // The links first: each set is written whole, and attaching adds the item's own.
+      let linked = true;
+      if (type !== 'task') await addLinks({ type, id: created.id }, record).catch(() => { linked = false; });
       try {
         await post(row, { type, id: created.id });
+        if (!linked) setError(t('pages.endOfSupport.actions.createdNotLinked', { name: record.name }));
       } catch {
-        setError(t('pages.endOfSupport.actions.createdNotAttached', { name }));
+        setError(t('pages.endOfSupport.actions.createdNotAttached', { name: record.name }));
       }
-    }, 'pages.endOfSupport.actions.attachFailed'),
+    }, 'pages.endOfSupport.actions.createFailed', refused),
+    /** What a record is linked to already, or null: the page says that it could not be read. */
+    held: async (action: RecordIds) => {
+      setError(null);
+      try {
+        const { serverIds, applicationIds } = await linksOf(action);
+        return new Set([...serverIds, ...applicationIds]);
+      } catch (err) {
+        setError(getApiErrorMessage(err, t, t('pages.endOfSupport.actions.linkFailed')));
+        return null;
+      }
+    },
+    /** Read again just before: another person may have linked something meanwhile. */
+    link: (action: RecordIds, links: DeadlineLinks, refused: (message: string) => void) => run(
+      async () => addLinks(action, links, await linksOf(action)), 'pages.endOfSupport.actions.linkFailed', refused),
   };
 }
 
@@ -549,10 +640,18 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
   actionTypes: readonly ActionType[];
   links: ReturnType<typeof useDeadlineActions>;
 }) {
-  const { t } = useTranslation('it');
+  const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
   const { hasLevel } = useAuth();
   const [picking, setPicking] = useState<{ row: DeadlineRow; anchor: HTMLElement } | null>(null);
+  // The window: a record to create, or servers and applications to link to one already attached.
+  const [asked, setAsked] = useState<{ row: DeadlineRow } & ({ create: ActionType; name: string } | { link: ActionRef; held: ReadonlySet<string> }) | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const ask = (next: NonNullable<typeof asked>) => { setRefusal(null); setAsked(next); };
+  const openLinks = async (row: DeadlineRow, action: ActionRef) => {
+    const held = await links.held(action);
+    if (held) ask({ row, link: action, held });
+  };
   const handlingVisible = actionTypes.length > 0;
   const actionsOf = (row: DeadlineRow): RowActions => (
     handlingVisible && hasLevel(row.type === 'application' ? 'applications' : 'infrastructure', 'member')
@@ -560,6 +659,7 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
         pick: (anchor) => setPicking({ row, anchor }),
         attach: (action) => void links.attach(row, action),
         detach: (action) => void links.detach(row, action),
+        link: (action) => void openLinks(row, action),
         busy: links.busy,
       }
       : null
@@ -641,7 +741,7 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
               </tr>
               {expanded && (
                 <tr className="detail">
-                  <td colSpan={columns}><DeadlineDetail {...touched} actions={actions} otherActions={otherActions} serverCount={row.server_count} rowActions={rowActions} /></td>
+                  <td colSpan={columns}><DeadlineDetail {...touched} uncovered={leftOut(row)} actions={actions} otherActions={otherActions} serverCount={row.server_count} rowActions={rowActions} /></td>
                 </tr>
               )}
             </React.Fragment>
@@ -664,11 +764,35 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
           items: ACTION_TYPES.filter((type) => actionTypes.includes(type) && hasLevel(FAMILIES[type].resource, 'member')).map((type) => ({
             key: type,
             label: t(`pages.endOfSupport.actions.create.${type}`),
-            onChoose: (text) => { setPicking(null); void links.create(picking.row, type, text || newName(picking.row)); },
+            onChoose: (text) => { setPicking(null); ask({ row: picking.row, create: type, name: text || newName(picking.row) }); },
           })),
         }}
       />
     )}
+    {asked && ('create' in asked ? (
+      <DeadlineRecordDialog
+        title={t(`pages.endOfSupport.actions.create.${asked.create}`)}
+        saveLabel={t('common:buttons.create')}
+        dateLabel={t(`pages.endOfSupport.dialog.dates.${asked.create}`)}
+        draft={{ name: asked.name, date: asked.row.state === 'out_of_support' ? '' : asked.row.date }}
+        {...touchedBy(asked.row)}
+        busy={links.busy}
+        error={refusal}
+        onSave={async (record) => { if (await links.create(asked.row, asked.create, record, setRefusal)) setAsked(null); }}
+        onClose={() => setAsked(null)}
+      />
+    ) : (
+      <DeadlineRecordDialog
+        title={t('pages.endOfSupport.dialog.linkTitle', { name: asked.link.reference })}
+        saveLabel={t('common:buttons.link')}
+        {...touchedBy(asked.row)}
+        linked={asked.held}
+        busy={links.busy}
+        error={refusal}
+        onSave={async (record) => { if (await links.link(asked.link, record, setRefusal)) setAsked(null); }}
+        onClose={() => setAsked(null)}
+      />
+    ))}
     </>
   );
 }
@@ -734,7 +858,7 @@ export default function EndOfSupportReportPage() {
   const horizon = horizonFromSearch(params);
   // `?type=hardware,application`: the types ticked, in the order of the list; none: every type.
   const types = useMemo(() => typesFromSearch(params), [params]);
-  // `?handling=none,requested,late`: the states ticked; none: every deadline.
+  // `?handling=none,requested,late,uncovered`: those ticked; none: every deadline.
   const askedStates = useMemo(() => handlingFromSearch(params), [params]);
 
   const setParam = (key: string, value: string | null) => {
@@ -771,7 +895,7 @@ export default function EndOfSupportReportPage() {
   );
   const rows = useMemo(
     () => (handlingVisible && askedStates.length > 0
-      ? ofTypes.filter((row) => (askedStates as readonly unknown[]).includes(row.action_state))
+      ? ofTypes.filter((row) => askedStates.some((state) => (state === 'uncovered' ? leftOut(row).length > 0 : row.action_state === state)))
       : ofTypes),
     [ofTypes, handlingVisible, askedStates],
   );
@@ -841,7 +965,7 @@ export default function EndOfSupportReportPage() {
                     options={HANDLING_STATES}
                     value={askedStates}
                     onChange={(next) => setParam('handling', next.length > 0 ? HANDLING_STATES.filter((option) => next.includes(option)).join(',') : null)}
-                    getOptionLabel={(option) => t(`pages.endOfSupport.actionStates.${option}`)}
+                    getOptionLabel={(option) => t(option === 'uncovered' ? 'pages.endOfSupport.uncovered' : `pages.endOfSupport.actionStates.${option}`)}
                     allLabel={t('pages.endOfSupport.filters.allHandling')}
                     ariaLabel={t('pages.endOfSupport.filters.handling')}
                     sx={reportFilterSelectSx}

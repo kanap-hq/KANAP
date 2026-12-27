@@ -35,7 +35,7 @@ import { auditedLinkSet, hiddenLineCount } from '../../data-access/hidden-links'
 import { singleChangedId } from '../../audit/audit-parent-rules';
 import { budgetLineIdsOfKind, CAPEX_ITEMS_NOT_FOUND, insertProjectBudgetLinks, lockProject, OPEX_ITEMS_NOT_FOUND } from '../project-budget-links.util';
 import { givenMembership, membershipReadLock, PORTFOLIO_PAIRS, settleRecordMembership } from '../../common/record-membership';
-import { appliedLinks, wroteLinks } from '../portfolio-link-writes.util';
+import { appliedLinks, copyConvertedLinks, wroteLinks } from '../portfolio-link-writes.util';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
 import { assertDateOrder, PLANNED_DATES } from '../../common/date-order';
 import { assertProjectScheduleDates, projectDayOf, type ProjectDayField } from '../project-schedule-rules';
@@ -577,6 +577,7 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
     await this.copyCostsFromRequest(requestId, savedProject.id, tenantId, mg, userId);
     await this.copyDependenciesFromRequest(requestId, savedProject.id, tenantId, mg);
     await this.copyBusinessProcessesFromRequest(requestId, savedProject.id, tenantId, mg);
+    await copyConvertedLinks({ manager: mg, audit: this.audit, tenantId, userId, from: { type: 'request', id: requestId }, to: savedProject.id });
 
     // The new project's activity starts with a single entry: where it came from. Its History also
     // lists the budget lines copied, and each line's History the project (`auditBudgetLines`).

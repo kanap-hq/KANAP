@@ -10,7 +10,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 import { downloadBlob } from '../../utils/downloadBlob';
 import EndOfSupportReportPage, { type DeadlineRow, type GapRow, type ActionRef } from './EndOfSupportReportPage';
 
-vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
 const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
@@ -24,9 +24,10 @@ vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
 
 const getMock = vi.mocked(api.get);
 const postMock = vi.mocked(api.post);
+const patchMock = vi.mocked(api.patch);
 const deleteMock = vi.mocked(api.delete);
 
-const UNREAD = { actions: null, hidden_actions: null, other_actions: null, action_state: null };
+const UNREAD = { actions: null, hidden_actions: null, other_actions: null, action_state: null, uncovered_servers: null };
 const SQL: DeadlineRow = {
   ...UNREAD,
   key: 'technology:v16',
@@ -125,24 +126,25 @@ const GAP: GapRow = {
 };
 
 const project = (number: number, name: string, over: Partial<ActionRef> = {}): ActionRef => ({
-  type: 'project', id: `project-${number}`, name, reference: `PRJ-${number}`, status: 'in_progress', end: '2027-06-30', source: null, ...over,
+  type: 'project', id: `project-${number}`, name, reference: `PRJ-${number}`, status: 'in_progress', end: '2027-06-30', source: null, server_count: null, ...over,
 });
 /** The rows as a reader of every project, request and task gets them. */
 const WITH_ACTIONS: DeadlineRow[] = [
   {
-    ...SQL, server_count: 6, action_state: 'planned', hidden_actions: 0,
+    ...SQL, server_count: 2, servers: [...SQL.servers, { id: 'asset-2', name: 'SRV-SQL-02', reference: 'AST-5' }], uncovered_servers: [{ id: 'asset-2', name: 'SRV-SQL-02', reference: 'AST-5' }],
+    action_state: 'planned', hidden_actions: 0,
     actions: [
-      project(4, 'Database upgrade', { status: 'on_hold', end: null }),
-      project(5, 'Data move', { source: { type: 'request', id: 'request-2', reference: 'REQ-2' } }),
-      { type: 'task', id: 'task-3', name: 'Check backups', reference: 'T-3', status: 'open', end: '2027-03-31', source: null },
+      project(4, 'Database upgrade', { status: 'on_hold', end: null, server_count: 0 }),
+      project(5, 'Data move', { source: { type: 'request', id: 'request-2', reference: 'REQ-2' }, server_count: 1 }),
+      { type: 'task', id: 'task-3', name: 'Check backups', reference: 'T-3', status: 'open', end: '2027-03-31', source: null, server_count: 1 },
     ],
-    other_actions: [{ ...project(6, 'Server renewal'), server_count: 4 }, { ...project(7, 'Audit'), type: 'request', reference: 'REQ-7', status: 'candidate', server_count: null }],
+    other_actions: [{ ...project(6, 'Server renewal'), server_count: 1 }, { ...project(7, 'Audit'), type: 'request', reference: 'REQ-7', status: 'candidate', server_count: null }],
   },
   { ...HARDWARE, action_state: 'late', hidden_actions: 0, actions: [project(8, 'Host replacement')], other_actions: [] },
-  { ...OS, action_state: 'none', hidden_actions: 0, actions: [], other_actions: [] },
+  { ...OS, action_state: 'none', uncovered_servers: OS.servers, hidden_actions: 0, actions: [], other_actions: [] },
   {
     ...APPLICATION, action_state: 'requested', hidden_actions: 1, other_actions: [],
-    actions: [{ type: 'request', id: 'request-9', name: 'HR rewrite', reference: 'REQ-9', status: 'approved', end: '2027-02-28', source: null }],
+    actions: [{ type: 'request', id: 'request-9', name: 'HR rewrite', reference: 'REQ-9', status: 'approved', end: '2027-02-28', source: null, server_count: null }],
   },
 ];
 
@@ -206,6 +208,7 @@ describe('EndOfSupportReportPage', () => {
     getMock.mockReset();
     vi.mocked(downloadBlob).mockReset();
     postMock.mockReset().mockResolvedValue({ data: { id: 'new' } } as any);
+    patchMock.mockReset().mockResolvedValue({ data: {} } as any);
     deleteMock.mockReset().mockResolvedValue({ data: {} } as any);
     auth.allowed = true;
     auth.denied = [];
@@ -426,7 +429,7 @@ describe('EndOfSupportReportPage', () => {
     const hardware = cell(await row(/ESX-09/));
     expect(within(hardware).getByRole('link', { name: /Host replacement/ }).getAttribute('href')).toBe('/portfolio/projects/PRJ-8');
     expect(within(hardware).getByText('Ends too late').getAttribute('aria-description')).toBe('Planned end 30 Jun 27');
-    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects, 1 task');
+    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects, 1 task1 server not covered');
     expect(cell(await row(/Windows Server/)).textContent).toBe('Nothing planned');
     const application = cell(await row(/Legacy HR/));
     expect(within(application).getByRole('link', { name: /HR rewrite/ }).getAttribute('href')).toBe('/portfolio/requests/REQ-9');
@@ -442,11 +445,13 @@ describe('EndOfSupportReportPage', () => {
     const detail = sql.nextElementSibling as HTMLElement;
     const linesUnder = (title: string) => within(within(detail).getByText(title).parentElement!).getAllByRole('listitem').map((line) => line.textContent);
     expect(linesUnder('Handled by')).toEqual([
-      'PRJ-4 Database upgradeOn holdNo planned end', 'PRJ-5 Data moveIn progressPlanned end 30 Jun 27From REQ-2', 'T-3 Check backupsOpenDue 31 Mar 27',
+      'PRJ-4 Database upgradeOn holdNo planned end0 of 2 servers', 'PRJ-5 Data moveIn progressPlanned end 30 Jun 271 of 2 serversFrom REQ-2', 'T-3 Check backupsOpenDue 31 Mar 271 of 2 servers',
     ]);
     expect(linesUnder('Other linked projects and requests')).toEqual([
-      'PRJ-6 Server renewalIn progressPlanned end 30 Jun 274 of 6 serversAttach', 'REQ-7 AuditCandidateWanted by 30 Jun 27Attach',
+      'PRJ-6 Server renewalIn progressPlanned end 30 Jun 271 of 2 serversAttach', 'REQ-7 AuditCandidateWanted by 30 Jun 27Attach',
     ]);
+    expect(within(detail).getByRole('link', { name: 'SRV-SQL-02' }).parentElement!.textContent).toBe('SRV-SQL-02Not covered');
+    expect(within(detail).getByRole('link', { name: 'SRV-SQL-01' }).parentElement!.textContent).toBe('SRV-SQL-01');
     // Neither a server nor another application, but a request: the row opens too.
     const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
     expect(application.getAttribute('aria-expanded')).toBe('false');
@@ -497,29 +502,125 @@ describe('EndOfSupportReportPage', () => {
     expect(screen.queryByRole('button', { name: 'Detach PRJ-5' })).toBeNull();
   });
 
-  it('creates a task, a request or a project named after the item and due on its date, unless the date is past', async () => {
+  const open = async (row: RegExp, kind: string) => {
+    const listbox = await pick(row);
+    fireEvent.click(await within(listbox).findByRole('option', { name: kind }));
+    return screen.findByRole('dialog', { name: kind });
+  };
+  const box = (dialog: HTMLElement, name: string) => within(dialog).getByRole('checkbox', { name }) as HTMLInputElement;
+  const free = () => waitFor(() => expect(screen.getAllByRole('button', { name: ATTACH }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true));
+  const sent = (url: string) => postMock.mock.calls.filter(([to]) => to === url).map(([, body]) => body);
+
+  it('creates in one click a project, a request or a task linked to every server and application of the row', async () => {
     respondWithActions();
     renderPage();
-    const create = async (row: RegExp, kind: string) => {
-      const listbox = await pick(row);
-      const option = await within(listbox).findByRole('option', { name: kind });
-      expect(within(listbox).getByText(/^Create "End of support: /)).toBeTruthy();
-      fireEvent.click(option);
-    };
-    const free = () => waitFor(() => expect(screen.getAllByRole('button', { name: ATTACH }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true));
-    await create(/ESX-09/, 'New project');
-    await waitFor(() => expect(postMock).toHaveBeenCalledWith(HOST_ACTIONS, { type: 'project', id: 'new' }));
-    expect(postMock).toHaveBeenCalledWith('/portfolio/projects', expect.objectContaining({ origin: 'fast_track', name: 'End of support: ESX-09', deadline: '2027-01-31', category_id: 'category-1' }));
+    let dialog = await open(/ESX-09/, 'New project');
+    expect(postMock).not.toHaveBeenCalled();
+    // The item itself is not one of the choices: attaching links it.
+    expect(within(dialog).queryByRole('checkbox', { name: 'ESX-09' })).toBeNull();
+    for (const name of ['VM-APP-10', 'APP-5 CRM']) expect(box(dialog, name).checked).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(sent(HOST_ACTIONS)).toEqual([{ type: 'project', id: 'new' }]));
+    expect(sent('/portfolio/projects')).toEqual([expect.objectContaining({ origin: 'fast_track', name: 'End of support: ESX-09', deadline: '2027-01-31', category_id: 'category-1' })]);
+    expect(sent('/portfolio/projects/new/assets/bulk-replace')).toEqual([{ asset_ids: ['asset-10'] }]);
+    expect(sent('/portfolio/projects/new/applications/bulk-replace')).toEqual([{ application_ids: ['app-2'] }]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await free();
-    await create(/ESX-09/, 'New request');
-    await waitFor(() => expect(postMock).toHaveBeenCalledWith(HOST_ACTIONS, { type: 'request', id: 'new' }));
-    expect(postMock).toHaveBeenCalledWith('/portfolio/requests', expect.objectContaining({ name: 'End of support: ESX-09', target_delivery_date: '2027-01-31', category_id: 'category-1' }));
+
+    dialog = await open(/ESX-09/, 'New request');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(sent(HOST_ACTIONS)).toHaveLength(2));
+    expect(sent('/portfolio/requests')).toEqual([expect.objectContaining({ name: 'End of support: ESX-09', target_delivery_date: '2027-01-31', category_id: 'category-1' })]);
+    expect(sent('/portfolio/requests/new/assets/bulk-replace')).toEqual([{ asset_ids: ['asset-10'] }]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await free();
-    await create(/SQL Server/, 'New task');
-    await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'task', id: 'new' }));
-    const [, body] = postMock.mock.calls.find(([url]) => url === '/tasks/standalone')!;
-    expect(body).toMatchObject({ title: 'End of support: SQL Server 2016', assignee_user_id: 'me', task_type_id: 'type-task', category_id: 'category-1' });
+
+    // A task takes its links with it; the date is past: none.
+    dialog = await open(/SQL Server/, 'New task');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(sent(SQL_ACTIONS)).toEqual([{ type: 'task', id: 'new' }]));
+    const [body] = sent('/tasks/standalone');
+    expect(body).toMatchObject({
+      title: 'End of support: SQL Server 2016', assignee_user_id: 'me', task_type_id: 'type-task', category_id: 'category-1', asset_ids: ['asset-1', 'asset-2'], application_ids: ['app-1'],
+    });
     expect(body).not.toHaveProperty('due_date');
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it('links only what stays ticked, under the name given', async () => {
+    respondWithActions();
+    renderPage();
+    const dialog = await open(/SQL Server/, 'New project');
+    fireEvent.click(box(dialog, 'SRV-SQL-01'));
+    expect([box(dialog, 'Servers').checked, box(dialog, 'Servers').dataset.indeterminate]).toEqual([false, 'true']);
+    // The title of a list ticks the whole list, then clears it.
+    fireEvent.click(box(dialog, 'Applications'));
+    expect(box(dialog, 'APP-3 ERP').checked).toBe(false);
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: '  ' } });
+    expect((within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: 'Move the virtual machine' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(sent(SQL_ACTIONS)).toHaveLength(1));
+    expect(sent('/portfolio/projects')).toEqual([expect.objectContaining({ name: 'Move the virtual machine' })]);
+    expect(sent('/portfolio/projects/new/assets/bulk-replace')).toEqual([{ asset_ids: ['asset-2'] }]);
+    expect(postMock.mock.calls.some(([url]) => url.includes('/applications/'))).toBe(false);
+  });
+
+  it('keeps the window and what was typed when the creation is refused, and creates nothing when it is closed', async () => {
+    respondWithActions();
+    postMock.mockRejectedValueOnce(new Error('refused'));
+    renderPage();
+    const dialog = await open(/ESX-09/, 'New task');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Mine' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('The creation failed.');
+    expect((within(dialog).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Mine');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(postMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that the servers and applications could not be linked, and attaches all the same', async () => {
+    respondWithActions();
+    postMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/bulk-replace')) throw new Error('refused');
+      return { data: { id: 'new' } } as any;
+    });
+    renderPage();
+    const dialog = await open(/ESX-09/, 'New project');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('End of support: ESX-09 was created and attached, but its servers and applications could not be linked.');
+    expect(sent(HOST_ACTIONS)).toHaveLength(1);
+    expect(sent('/portfolio/projects')).toHaveLength(1);
+  });
+
+  it('links the servers left out to a project or a task already attached, and keeps the links it has', async () => {
+    respondWithActions();
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      if (url === '/portfolio/projects/project-5/relations') return { data: { assets: [{ id: 'asset-1' }, { id: 'asset-77' }], applications: [{ id: 'app-1' }] } } as any;
+      if (url === '/tasks/task-3') return { data: { asset_ids: ['asset-1'], application_ids: null } } as any;
+      return base(url, config);
+    });
+    renderPage();
+    fireEvent.click((await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Link servers and applications to PRJ-5' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Link servers and applications to PRJ-5' });
+    expect([box(dialog, 'SRV-SQL-01').disabled, box(dialog, 'SRV-SQL-02').disabled, box(dialog, 'SRV-SQL-02').checked, box(dialog, 'APP-3 ERP').disabled]).toEqual([true, false, true, true]);
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(sent('/portfolio/projects/project-5/assets/bulk-replace')).toEqual([{ asset_ids: ['asset-1', 'asset-77', 'asset-2'] }]));
+    expect(postMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const taskButton = () => screen.getByRole('button', { name: 'Link servers and applications to T-3' }) as HTMLButtonElement;
+    await waitFor(() => expect(taskButton().disabled).toBe(false));
+    fireEvent.click(taskButton());
+    dialog = await screen.findByRole('dialog', { name: 'Link servers and applications to T-3' });
+    fireEvent.click(box(dialog, 'APP-3 ERP'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/tasks/task-3', { asset_ids: ['asset-1', 'asset-2'] }));
   });
 
   it('waits for a creation before another, then searches again', async () => {
@@ -530,13 +631,14 @@ describe('EndOfSupportReportPage', () => {
       : Promise.resolve({ data: {} } as any)));
     renderPage();
     const searches = () => getMock.mock.calls.filter(([url]) => url === '/portfolio/projects').length;
-    const listbox = await pick(/ESX-09/);
-    fireEvent.click(await within(listbox).findByRole('option', { name: 'New project' }));
-    const buttons = () => screen.getAllByRole('button', { name: ATTACH }) as HTMLButtonElement[];
-    await waitFor(() => expect(buttons().every((button) => button.disabled)).toBe(true));
+    const dialog = await open(/ESX-09/, 'New project');
+    const save = within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement;
+    fireEvent.click(save);
     await waitFor(() => expect(created).toBeTruthy());
+    expect(save.disabled).toBe(true);
     created();
-    await waitFor(() => expect(buttons().every((button) => !button.disabled)).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await free();
     const before = searches();
     await pick(/SQL Server/);
     await waitFor(() => expect(searches()).toBe(before + 1));
@@ -565,8 +667,7 @@ describe('EndOfSupportReportPage', () => {
       throw new Error('refused');
     });
     renderPage();
-    const listbox = await pick(/ESX-09/);
-    fireEvent.click(await within(listbox).findByRole('option', { name: 'New task' }));
+    fireEvent.click(within(await open(/ESX-09/, 'New task')).getByRole('button', { name: 'Create' }));
     expect((await screen.findByRole('alert')).textContent).toBe('End of support: ESX-09 was created but could not be attached.');
   });
 
@@ -577,7 +678,7 @@ describe('EndOfSupportReportPage', () => {
     const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
     expect(within(sql).queryByRole('button', { name: ATTACH })).toBeNull();
     fireEvent.click(sql);
-    expect(screen.queryByRole('button', { name: /^(Attach PRJ|Detach)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Attach PRJ|Detach|Link servers)/ })).toBeNull();
     // An application follows its own right. The families read are searched, those edited are created.
     const listbox = await pick(/Legacy HR/);
     expect(await within(listbox).findByRole('option', { name: /Other work/ })).toBeTruthy();
@@ -611,6 +712,15 @@ describe('EndOfSupportReportPage', () => {
       params: { list: 'deadlines', horizon_months: 12, handling: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
       responseType: 'blob',
     }));
+  });
+
+  it('filters the deadlines that leave servers out', async () => {
+    respondWithActions();
+    renderPage('/it/technologies/end-of-support?handling=uncovered');
+    expect(await screen.findByText('SQL Server')).toBeTruthy();
+    // Nothing planned at all is another filter.
+    expect(screen.queryByText('Windows Server')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Handled by' }).textContent).toContain('Servers not covered');
   });
 
   it('says that no deadline matches the filter', async () => {
