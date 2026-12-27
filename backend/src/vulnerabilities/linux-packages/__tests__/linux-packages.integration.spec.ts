@@ -9,6 +9,7 @@ import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates
 import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.query';
 import { feedReadStates } from '../../../installation/feeds-installation-status';
 import { takeTenantRunLock } from '../../../common/tenant-run-lock';
+import { NvdFeedService, type FeedRuntime } from '../../nvd-feed.service';
 import { ADVISORY_FILES, indexAddress, LinuxAdvisoriesFeedService, type LinuxFeedRuntime } from '../linux-advisories-feed.service';
 import { packageList, record, release as releaseOf, suseRecord, tarXz, ubuntuRecord, zip } from './linux-advisories.fixtures';
 import { DEFAULT_FILE_LIMITS } from '../public-files';
@@ -550,6 +551,48 @@ async function testWhenItIsJudged(world: World) {
   assert.equal(seen.length, 2, 'and after its application');
 }
 
+/** Nobody publishes a severity with most flaws of the kernel: the NVD is asked for them once a server has one that is examined. */
+async function testSeverityOfTheKernel(world: World) {
+  const s = await estate(world);
+  await world.mg.query(`UPDATE vulnerability_cves SET severity = NULL, cvss_score = NULL, nvd_status = NULL WHERE cve_id = $1`, [cve(5)]);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  const asked: string[] = [];
+  const item = {
+    id: cve(5), published: '2024-05-01T00:00:00.000', lastModified: '2026-10-01T00:00:00.000', vulnStatus: 'Analyzed', descriptions: [{ lang: 'en', value: 'Flaw of the kernel' }],
+    metrics: { cvssMetricV31: [{ type: 'Primary', cvssData: { baseScore: 7.8, baseSeverity: 'HIGH' } }] },
+    configurations: [{ nodes: [{ cpeMatch: [{ vulnerable: true, criteria: 'cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*', versionEndExcluding: '6.9' }] }] }],
+  };
+  const runtime: FeedRuntime = {
+    baseUrl: 'https://nvd.example/cves', apiKey: null, sleep: async () => undefined, now: () => Date.now(), spacingMs: 0, retryDelayMs: 0,
+    fetch: (async (url: string) => {
+      const product = new URL(url).searchParams.get('virtualMatchString')!.replace(/^cpe:2\.3:|(?::\*)+$/g, '');
+      asked.push(product);
+      const items = product === 'o:linux:linux_kernel' ? [{ cve: item }] : [];
+      return new Response(JSON.stringify({ totalResults: items.length, vulnerabilities: items }));
+    }) as unknown as typeof fetch,
+  };
+  // The feed on the transaction of the test, with the servers of this workspace alone.
+  const runner = { connect: async () => undefined, release: async () => undefined, startTransaction: async () => undefined, commitTransaction: async () => undefined, rollbackTransaction: async () => undefined, manager: world.mg, query: (sql: string, params?: unknown[]) => world.mg.query(sql, params) };
+  const source = { createQueryRunner: () => runner, query: runner.query, transaction: (run: any) => world.mg.transaction(run) } as unknown as DataSource;
+  const matcher = world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService');
+  const packages = { collect: async () => [], judge: s.packages.judge.bind(s.packages), writeCounts: s.packages.writeCounts.bind(s.packages) } as any;
+  const feed = new NvdFeedService(source, { register: () => false } as any, matcher, { claim: async () => [], send: async () => undefined } as any, undefined, undefined, undefined, undefined, undefined, packages);
+  (feed as any).tenantIds = async () => [world.tenantId];
+  const kernel = async () => (await s.updates.list({}, s.opts, ALL)).items.filter((line) => line.package!.kernel).map((line) => [line.closed.total, line.closed.severe]);
+  const technologies = async () => (await world.mg.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1`, [world.tenantId]))[0].n;
+  const before = await technologies();
+
+  await feed.run(runtime);
+  assert.deepEqual([asked.includes('o:linux:linux_kernel'), await kernel()], [false, [[1, 0]]], 'no server is examined yet: the run ends with their judgement');
+  await feed.run(runtime);
+  assert.deepEqual([asked.filter((product) => product === 'o:linux:linux_kernel').length, await kernel()], [1, [[1, 1]]], 'the severity and the counts, in the same run');
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).totals, { open: 4, severe: 3, exploited_severe: 1 });
+  assert.equal(await technologies(), before, 'and no technology is created for it');
+
+  await world.mg.query(`UPDATE asset_external_links SET package_check = NULL WHERE tenant_id = $1`, [world.tenantId]);
+  assert.equal((await feed.followedProducts()).includes('o:linux:linux_kernel'), false, 'a workspace without a kernel examined asks for nothing more');
+}
+
 /** Red Hat: only what was fixed is published, and the number without a fix is not known. */
 async function testRedHat(world: World) {
   const rpm = (name: string, version: string) => software('Red Hat, Inc.', name, version, { package_format: 'rpm' });
@@ -611,4 +654,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
