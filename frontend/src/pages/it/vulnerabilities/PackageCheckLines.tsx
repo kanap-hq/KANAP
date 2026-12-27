@@ -12,6 +12,8 @@ export default function PackageCheckLines({ check, of = 'server' }: { check: Pac
     return <Typography component="div" role="status" data-testid="reach-package-check" sx={{ ...lineSx, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}.${!check.release ? 'no_system' : check.state === 'partial' && of === 'container' ? 'partial_container' : check.reason ?? check.state}`, { release: check.release })}</Typography>;
   }
   const more = check.unrecognised - check.unrecognised_names.length;
+  // The kernel is counted apart: the line says the total, and its part.
+  const unfixed = (check.unfixed ?? 0) + (check.unfixed_kernel ?? 0);
   const names = [check.unrecognised_names.join(', '), more > 0 ? t(`${K}.moreNames`, { count: more }) : null].filter(Boolean).join(' ');
   return (
     <Box data-testid="reach-package-check">
@@ -23,7 +25,7 @@ export default function PackageCheckLines({ check, of = 'server' }: { check: Pac
             <InfoHint text={t(`${K}.unrecognisedHint`, { names })} />
           </Box>
         )}
-        {!!check.unfixed && <span>{`· ${t(`${K}.unfixed${check.unfixed_kernel ? 'Kernel' : ''}`, { count: check.unfixed, kernel: check.unfixed_kernel })}`}</span>}
+        {unfixed > 0 && <span>{`· ${t(`${K}.unfixed${check.unfixed_kernel ? 'Kernel' : ''}`, { count: unfixed, kernel: check.unfixed_kernel })}`}</span>}
         {check.unfixed === null && <span>{`· ${t(`${K}.fixedOnly`)}`}</span>}
       </Typography>
       {check.kernel?.version === null && <Typography component="div" sx={lineSx}>{t(`${K}.kernelMissing.${check.kernel.missing ?? 'foreign'}`, { name: check.kernel.name })}</Typography>}

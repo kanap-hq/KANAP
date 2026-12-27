@@ -913,7 +913,8 @@
           "no_fix": "Aucun correctif indiqué",
           "version_unknown": "Version non renseignée",
           "reserved": "Corrigée par Ubuntu Pro seulement",
-          "reservedLtss": "Corrigée par SUSE LTSS seulement"
+          "reservedLtss": "Corrigée par SUSE LTSS seulement",
+          "to_confirm": "À confirmer"
         },
         "otherVersion": "Autre version : les sources n'indiquent aucun correctif dans la version {{version}}",
         "targetHint": "Les vulnérabilités connues seulement dans la nouvelle version ne sont pas comptées.",
@@ -969,6 +970,7 @@
           "closed": "mettre à jour vers {{version}}",
           "restart": "redémarrer, la version {{version}} ou une plus récente est installée",
           "to_confirm": "à confirmer, mettre à jour vers {{version}}",
+          "toConfirmOnly": "à confirmer",
           "reserved": "corrigée par Ubuntu Pro seulement, dans {{version}}",
           "reservedLtss": "corrigée par SUSE LTSS seulement, dans {{version}}"
         },
@@ -1007,6 +1009,7 @@
             "title": "Même image",
             "replaces": "{{file}} remplace {{name}}, du {{date}}. Vous pouvez aussi garder les deux.",
             "older": "{{file}}, du {{fileDate}}, est plus ancien que {{name}}, du {{date}}, qu'il remplace. Vous pouvez aussi garder les deux.",
+            "otherTag": "{{file}} n'a pas la même étiquette que {{name}}, du {{date}}. Gardez les deux s'ils sont tous les deux utilisés, ou remplacez {{name}}.",
             "replace": "Remplacer",
             "keep": "Garder les deux"
           },
@@ -1054,9 +1057,9 @@
           "partial_container": "Paquets non examinés : le fichier ne liste qu'une partie des paquets de cette image.",
           "failed": "Paquets non examinés : l'examen de ce conteneur a échoué. Ajoutez un nouveau fichier de son image.",
           "no_system": "Paquets non examinés : le fichier ne nomme pas de distribution Linux.",
-          "not_examined": "Paquets non examinés : les avis de {{release}} ne sont pas lus dans cette version.",
+          "not_examined": "Paquets non examinés : cette version de Kadratis ne couvre pas {{release}}.",
           "incomplete_advisories": "Paquets non examinés : les avis publics que Kadratis lit (OSV) n'ont pas toutes les mises à jour publiées pour {{release}}.",
-          "not_read": "Paquets pas encore examinés : les avis de {{release}} restent à lire.",
+          "not_read": "Paquets pas encore examinés : avis encore à lire ({{release}}).",
           "kernelMissing": {
             "foreign": "Noyau non examiné : ce n'est pas l'un de ceux de la distribution.",
             "not_listed": "Noyau {{name}} non examiné : l'inventaire ne liste pas son paquet.",

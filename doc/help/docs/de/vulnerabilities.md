@@ -57,7 +57,7 @@ Eine Distribution korrigiert ihre Pakete, ohne die Nummer des Herstellers zu än
 - **Was bei SUSE fehlt**: Einige Korrekturen kommen in Updates, die OSV.dev nicht hat. Ein Paket, dem nur eine davon fehlt, meist ein von einem älteren Service Pack übriges Paket, erhält keine Zeile. Führen Sie `zypper patch-check` auf dem Server aus, um sicher zu sein, dass nichts fehlt.
 - **Ohne veröffentlichte Korrektur oder noch nicht bewertet**: Die bekannten Schwachstellen, für die die Distribution keine Korrektur veröffentlicht hat, stehen als Zahl auf dem Datensatz des Servers. Darin enthalten sind die, die die Distribution noch nicht bewertet hat. Für sie gibt es nichts zu installieren. Red Hat, AlmaLinux, SUSE, Alpine und Debian 11 veröffentlichen nur die Schwachstellen, die sie behoben haben, daher ist diese Zahl dort nicht bekannt. Bei AlmaLinux kann die Zahl unter **Behebt** etwas niedrig sein, da seine Hinweise weniger Schwachstellen nennen als die von Red Hat. Die Zielversionen stimmen. Bei Alpine fehlen in den Hinweisen, die Kadratis liest, 0,2 % bis 0,6 % der Korrekturen, die die Distribution selbst aufführt.
 - **Nicht erkannt**: Ein Paket aus einem anderen Repository, etwa SUSE Package Hub, oder ein selbst gebautes, wird nicht untersucht. Der Datensatz des Servers nennt die Anzahl und die Namen.
-- **Zu bestätigen**: Kadratis entscheidet nicht, wenn das Inventar einen Zweifel lässt, zum Beispiel wenn Red Hat die Software in mehreren Modulen veröffentlicht oder sie nur für seinen erweiterten Support korrigiert hat. Bewegen Sie den Mauszeiger über die Zahl, um den Grund zu lesen.
+- **Zu bestätigen**: Kadratis entscheidet nicht, wenn das Inventar einen Zweifel lässt, zum Beispiel wenn Red Hat die Software in mehreren Modulen veröffentlicht oder sie nur für seinen erweiterten Support korrigiert hat. Bewegen Sie den Mauszeiger über die Zahl, um den Grund zu lesen. Wenn auch keine Zielversion bekannt ist, zeigt die Zeile **Zu bestätigen** anstelle der Version.
 
 ### Container { #containers }
 
@@ -69,7 +69,7 @@ trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
 ```
 
 - **Was untersucht wird**: die Pakete der Linux-Distribution des Images. Die anderen Komponenten (npm, PyPI, Maven und so weiter) werden nicht untersucht: Ihre Anzahl steht in der Zeile des Containers. Ein Image ohne die Basisbibliothek seiner Distribution, etwa eines mit einem einzigen Programm, wird nicht untersucht, und seine Zeile sagt es. Auch der Entwicklungszweig von Alpine (`edge`) wird nicht untersucht.
-- **Zwei Dateien desselben Images**: Wenn die Anwendung bereits einen Container desselben Images hat, unabhängig vom Tag, nennt Kadratis den, den die Datei ersetzen würde, mit seinem Datum. Sie wählen **Ersetzen** oder **Beide behalten**. Schwachstellen, die das neue Image behoben hat, verschwinden von der Anwendung, sobald es untersucht ist.
+- **Zwei Dateien desselben Images**: Wenn die Anwendung bereits einen Container desselben Images hat, unabhängig vom Tag, nennt Kadratis den, den die Datei ersetzen würde, mit seinem Datum. Es ist der mit demselben Tag oder der, dessen Tag gleich beginnt, etwa `15` bei `15.10`. Sie wählen **Ersetzen** oder **Beide behalten**. Wenn die Tags nichts gemeinsam haben, etwa `15` und `16`, ist **Beide behalten** die vorgeschlagene Antwort. Schwachstellen, die das neue Image behoben hat, verschwinden von der Anwendung, sobald es untersucht ist.
 - **Jeden Tag**: Kadratis behält die Liste der Pakete und vergleicht sie mit den neuen Hinweisen, ohne eine weitere Datei. Die Datei selbst wird nicht aufbewahrt.
 - **Wo sie zählen**: auf der Anwendung, einmal, auch wenn einer ihrer Server dieselbe Schwachstelle hat. Unter **Zu aktualisieren** nennt ein Paket die Anwendungen, deren Container es enthalten.
 - **Grenzen**: 20 MB und 50.000 Komponenten pro Datei, 200 Container pro Anwendung. SPDX-Dateien und das XML-Format werden abgelehnt.
@@ -191,7 +191,7 @@ Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zw
 
 | Spalte | Was sie zeigt |
 |---|---|
-| **Technologie** | Die zu aktualisierende Technologie |
+| **Technologie oder Paket** | Die zu aktualisierende Technologie oder das zu aktualisierende [Paket](#packages-of-linux-servers). Der Filter der Spalte bietet beide an |
 | **Installiert** | Die vorhandene Version, mit ihrer [genauen Nummer](#exact-version), wenn sie erfasst ist, zum Beispiel `13.2.1` oder `10.0.20348.2000 (2022)`. **Nicht erfasst**, wenn keine Version angegeben ist |
 | **Update auf** | Die Version, auf die Sie wechseln. `13.2.9` allein bleibt in der installierten Version. `8.2 (8.2.37)` nennt eine andere Version, dann ihre Nummer |
 | **Behebt** | Wie viele Schwachstellen das Update behebt |
@@ -205,7 +205,7 @@ Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zw
 
 Die Zeile ganz unten nennt die Anzahl der Updates und wie viele verschiedene Schwachstellen sie zusammen beheben. Eine Schwachstelle, die in mehreren Zeilen vorkommt, zählt dort einmal.
 
-### Pakete der Linux-Server
+### Pakete der Linux-Server { #packages-of-linux-servers }
 
 Eine Zeile kann auch ein Paket sein, mit seiner Distribution: `openssl (Ubuntu 24.04)`, installiert in `3.0.13-0ubuntu3.4`, zu aktualisieren auf `3.0.13-0ubuntu3.18`. Sie fasst alle Server und Container zusammen, die diese Version haben. Die Zielversion ist die, die die Distribution veröffentlicht, und sie behebt alle unter **Behebt** gezählten Schwachstellen. **Bleibt offen** enthält die Schwachstellen, die nur für Abonnenten von Ubuntu Pro oder SUSE LTSS behoben sind. Hat ein Paket keine andere Korrektur, zeigt die Zeile **Nur mit Ubuntu Pro behoben** oder **Nur mit SUSE LTSS behoben**. Der Seitenbereich nennt die aus dieser Quelle installierten Pakete. Siehe [Linux-Pakete](#linux-packages).
 
@@ -234,7 +234,7 @@ Klicken Sie auf eine Zeile, um ihren Seitenbereich zu öffnen. Er listet die Ser
 
 Die Filter begleiten Sie von einer Ansicht zur anderen, zusammen mit dem Suchfeld, **Veröffentlicht** und **Nur ausgenutzte**. Filtern Sie zum Beispiel **Server** auf einen Server, um die Updates zu sehen, die er braucht, oder **Schweregrad** auf **Kritisch**, um nur die behobenen kritischen Schwachstellen zu zählen. Eine Zeile über dem Raster, **Auch gefiltert nach**, nennt die Filter, die in dieser Ansicht keine Spalte haben, und **entfernen** hebt sie auf. Die Filter **Status** und **Warnungen** gelten hier nicht. Einen Status ändern Sie in der Liste oder im Seitenbereich einer CVE.
 
-**Exportieren** lädt die Zeilen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, in derselben Reihenfolge. Die Datei ergänzt die offenen Schwachstellen jeder Zeile und die spätere Version, die mehr beheben würde. `?view=updates` in der Adresse öffnet die Seite in dieser Ansicht.
+**Exportieren** lädt die Zeilen, die den Filtern entsprechen, als CSV- oder Excel-Datei herunter, in derselben Reihenfolge. Die Datei ergänzt die offenen Schwachstellen jeder Zeile, die spätere Version, die mehr beheben würde, und bei einem Paket den Grund, warum einige zu bestätigen sind. `?view=updates` in der Adresse öffnet die Seite in dieser Ansicht.
 
 Sobald ein Server aktualisiert ist, erfassen Sie seine neue genaue Version. Die behobenen Schwachstellen zählen dann für diesen Server nicht mehr.
 

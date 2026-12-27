@@ -1,6 +1,6 @@
 import { packageBuilder } from '../../inventory/software-name';
 import type { PackageAdvisories } from './advisory-collector';
-import { debKernelKey, hasDebForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, suseStreamOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, hasDebForm, hasSourceForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, suseStreamOf, type LinuxRelease } from './linux-releases';
 import { withoutRebuild, type IndexedSource } from './package-index';
 import { comparePackageVersions, parseRpmVersion } from './package-version-order';
 
@@ -167,9 +167,10 @@ export class ReleaseJudge {
       return { kind: 'judged', source: name, version, verdict: { ...nothing(), doubtful: cves, reasons: cves.length ? ['source_version'] : [] } };
     }
     const listed = known.has(built);
-    if (!listed && !hasDebForm(built, this.release)) return { kind: 'unrecognised' };
+    if (!listed && !hasSourceForm(built, this.release, known)) return { kind: 'unrecognised' };
     const verdict = this.verdictOf(advisories, built);
-    if (listed) return { kind: 'judged', source, version: built, verdict };
+    // An earlier version of a source without an advisory (`tzdata`, `base-files`) has nothing, as the one listed.
+    if (listed || !advisories) return { kind: 'judged', source, version: built, verdict };
     // Written like the distribution's, and never listed: under a fix it is to be confirmed, above it nothing is proven.
     const cves = [...verdict.cves, ...verdict.doubtful];
     if (cves.length === 0) return { kind: 'unrecognised' };
