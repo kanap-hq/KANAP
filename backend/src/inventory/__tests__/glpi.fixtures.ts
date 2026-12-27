@@ -54,6 +54,8 @@ export async function runGlpiSpec(label: string, tests: ReadonlyArray<(world: Gl
     try { await test(world); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 30).join('\n')}`); } finally {
       // The scheduled run goes through every tenant: the next test has its own alone.
       await world.runner.query(`UPDATE ai_adapter_configs SET enabled = false WHERE tenant_id = $1`, [world.tenantId]);
+      // Other specs count the entries of the whole table.
+      await world.runner.query(`DELETE FROM audit_log WHERE tenant_id = $1`, [world.tenantId]);
       await world.runner.release();
     }
   }
