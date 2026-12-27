@@ -112,7 +112,7 @@ function SortableCriterionCard({
                 {t('settings.scoring.chips.weight', { value: formatDecimal(criterion.weight, locale, 2) })}
               </Typography>
               {!criterion.enabled && (
-                <Typography variant="body2" color="warning.main" sx={{ fontSize: '0.8125rem' }}>
+                <Typography variant="body2" color="kanap.orangeText" sx={{ fontSize: '0.8125rem' }}>
                   {t('common:statuses.disabled')}
                 </Typography>
               )}

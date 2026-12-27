@@ -4,7 +4,7 @@ import ServerDataGrid, { EnhancedColDef, type ListRequest } from '../components/
 import { ICellRendererParams } from 'ag-grid-community';
 import { Button, Stack, Box, IconButton, Menu, MenuItem, useTheme } from '@mui/material';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import { wholeCellLinkSx } from '../components/grid/renderers';
+import { levelCellSx, wholeCellLinkSx } from '../components/grid/renderers';
 import CsvExportDialog from '../components/csv/CsvExportDialog';
 import CsvImportDialog from '../components/csv/CsvImportDialog';
 import api from '../api';
@@ -73,7 +73,7 @@ function UserStatusCell(params: UserStatusParams) {
   const key = row.pending_access ? 'pending_access' : row.status;
   const color = getDotColor(USER_ACCOUNT_STATUS_COLORS[key] ?? 'default', params.mode ?? 'light');
   return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '100%' }}>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', ...levelCellSx }}>
       <StatusDot color={color} />
       <Box component="span" sx={{ color, fontSize: 12.5, fontWeight: 500 }}>
         {params.statusLabel?.(`users.status.${key}`) ?? ''}

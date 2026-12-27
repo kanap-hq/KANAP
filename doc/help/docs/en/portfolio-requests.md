@@ -374,6 +374,7 @@ After conversion:
 - the request becomes a durable intake and decision record
 - the resulting project appears in the request's **Resulting Projects** group
 - the project starts with the request's business processes; a process removed from one of them stays on the other
+- the applications and the assets linked to the request are linked to the project as well; from then on, each keeps its own links
 - scoring is frozen on the request
 - the request can still be opened for audit, context, and knowledge tracing
 
@@ -396,4 +397,4 @@ Use export when you need portfolio reporting or offline enrichment. Use import w
 - **Use DOCX import for existing content**: If you already have a purpose statement or risk register in a Word document, use the **Import** button on the Purpose or Risks & Mitigations editor instead of copying and pasting. The import converts the document to markdown and warns you if any content could not be carried over.
 - **Scope filters stick**: The list opens on **All requests**. Kadratis remembers your last scope choice, so you do not need to re-select it every session.
 - **Converted requests are hidden by default**: If you are looking for a request that was already converted to a project, add **Converted** to the Status filter on the list.
-- **From task to request**: When a task reveals a larger initiative, use **Convert to Request** from the task workspace. The new request inherits the task's title, description (as Purpose), classification, and attachments, and shows the **Source Task** in its header.
+- **From task to request**: When a task reveals a larger initiative, use **Convert to Request** from the task workspace. The new request inherits the task's title, description (as Purpose), classification, attachments, applications and assets, and shows the **Source Task** in its header.

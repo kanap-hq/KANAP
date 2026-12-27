@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { Autocomplete, Checkbox, MenuItem, Select, Switch, TextField } from '@mui/material';
 import { describe, expect, it } from 'vitest';
@@ -181,5 +181,13 @@ describe('PropertyRow names its field', () => {
     expect(screen.getByRole('button', { name: 'Run' })).not.toHaveAttribute('aria-labelledby');
     screen.getAllByRole('checkbox').forEach((box) => expect(box).not.toHaveAttribute('aria-labelledby'));
     expect(screen.getByTestId('field')).toHaveAccessibleName('Server');
+  });
+
+  it('names the switch of a row that holds nothing else to fill, and leaves a check box alone', () => {
+    renderRow(<PropertyRow label="Enabled"><Switch /></PropertyRow>);
+    expect(screen.getByRole('checkbox')).toHaveAccessibleName('Enabled');
+    cleanup();
+    renderRow(<PropertyRow label="Enabled"><Checkbox /></PropertyRow>);
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-labelledby');
   });
 });

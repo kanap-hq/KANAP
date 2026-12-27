@@ -33,8 +33,9 @@ export const ANTHROPIC_CACHE_COST_FACTORS: LlmCacheCostFactors = { read: 0.1, wr
  * The system prompt as Anthropic text blocks. The request renders tools, then system, then
  * messages; an explicit breakpoint at the end of the cacheable prefix caches the tools and the
  * fixed part of the prompt, which the next turn and the next conversation read even though the
- * rest (the person, the clock) differs. With the automatic breakpoint on the last message, a
- * request uses two of the four breakpoints Anthropic allows.
+ * rest (the person) differs. A breakpoint on the last tool keeps the definitions when
+ * the fixed part changes with the kind of request. With the automatic breakpoint on the last
+ * message, a request uses three of the four breakpoints Anthropic allows.
  */
 export function anthropicSystemBlocks(
   systemPrompt: string,
@@ -141,10 +142,11 @@ export class AnthropicAiProviderAdapter implements AiProviderAdapter {
       }
     }
 
-    const tools: Anthropic.Tool[] = params.tools.map((t) => ({
+    const tools: Anthropic.Tool[] = params.tools.map((t, index) => ({
       name: t.name,
       description: t.description,
       input_schema: t.parameters as Anthropic.Tool.InputSchema,
+      ...(index === params.tools.length - 1 ? { cache_control: { type: 'ephemeral' as const } } : {}),
     }));
 
     const stream = client.messages.stream({

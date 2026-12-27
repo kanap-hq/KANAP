@@ -869,7 +869,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
           <Box component="tr">
             <Box component="td" sx={{ fontSize: 12, fontWeight: 500, px: 1, py: 0.75 }}>{t(`${config.i18nPrefix}.allocations.total`)}</Box>
             {!isManualPct && <Box component="td" />}
-            <Box component="td" sx={{ ...numCellSx, fontWeight: 500, color: totalValid ? 'kanap.text.primary' : 'warning.main' }}>{sharePercent(totalPct)}</Box>
+            <Box component="td" sx={{ ...numCellSx, fontWeight: 500, color: totalValid ? 'kanap.text.primary' : 'kanap.orangeText' }}>{sharePercent(totalPct)}</Box>
             <Box component="td" sx={{ ...numCellSx, fontWeight: 500 }}>{formatAmount((totalPct / 100) * budgetTotal, locale)}</Box>
             {!isAuto && !readOnly && <Box component="td" />}
           </Box>
@@ -882,7 +882,7 @@ export default forwardRef<AllocationsTabHandle, Props>(function AllocationsTab({
         </Box>
       )}
       {isManualPct && !totalValid && (
-        <Typography sx={{ fontSize: 12, color: 'warning.main' }}>{t(`${config.i18nPrefix}.allocations.mustSum100`)}</Typography>
+        <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>{t(`${config.i18nPrefix}.allocations.mustSum100`)}</Typography>
       )}
     </Stack>
   );

@@ -4,10 +4,10 @@ import {
   estimateTokenCount,
   type AiContextBudgetSectionBreakdown,
 } from './ai-context-budget.helper';
-import type { AiContextProfile } from './ai-context-profile';
+import { rankToolsForProfile, type AiContextProfile } from './ai-context-profile';
 import type { LocalizedBudgetColumnAiContext } from '../budget-columns/budget-column-labels';
 import type { AnalyticsDimensionsPromptContext } from './ai-analytics-dimensions-context';
-import { isoDateTimeInTimeZone, knownTimeZone } from '../common/csv-sheet';
+import { knownTimeZone } from '../common/csv-sheet';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { bulkEditToolRule } from './mutation/ai-bulk-edit';
 import { AGENT_NAME, PRODUCT_NAME, workspaceDisplayName } from '../config/product';
@@ -119,7 +119,7 @@ function compactDomainVocabulary(mode: AiContextProfile['promptMode']): string {
     `- Applications/assets/projects/requests/contracts/suppliers/users/companies/departments/locations/incidents are standard ${PRODUCT_NAME} families. Company/department year-backed metrics use headcount_year, it_users_year, turnover_year, and metrics_frozen; pass \`year\` on query_entities or get_entity_detail when the user names a year.`,
     '- Technology versions: every version of a technology, with its support dates and state and whether it is in use, is a row of the family `technology_versions`. A question about versions no longer used filters `in_use` false; one about versions ending in a year filters or groups `end_of_support_year`.',
     `- Technologies: \`catalog_entry\` names the ${PRODUCT_NAME} catalog entry a technology was adopted from, even after a rename. A technology whose \`catalog_entry\` is the entry the person asks for is that technology: name it by its reference and current name, and prepare no creation and no second adoption.`,
-    '- End of support report: the records to complete and the deadlines are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`.',
+    '- End of support report: the records to complete and the deadlines are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`. The `actions` of a deadline are the projects, requests and tasks a person attached to it (once converted, what they became); its `other_actions` are only linked to the record: never say they deal with the deadline.',
     '- "me/my/mine" means the current user scope. "my team" means the current user team scope.',
   ];
 
@@ -353,8 +353,9 @@ export class AiSystemPromptService {
     const addSection = (key: string, label: string, text: string) => {
       sections.push({ key, label, text });
     };
-    // The person and the clock come last, after every fixed section, so that the prompt
-    // caches of the providers reuse the fixed part across turns, conversations and people.
+    // The person comes last, after every fixed section, so that the prompt caches of the providers
+    // reuse the fixed part across conversations and people. No clock here: each message of the person
+    // carries its own date (`withSentAt`), so the prompt is the same at the next question.
     let contextSection: PromptSection | null = null;
     const finish = (): BuiltSystemPrompt => {
       const cacheablePrefix = sections.map((section) => section.text).join('\n\n');
@@ -372,9 +373,6 @@ export class AiSystemPromptService {
     const tenantName = workspaceDisplayName(normalizePromptValue(params.tenantName));
     const profile = params.contextProfile ?? defaultContextProfile();
     const timeZone = knownTimeZone(params.timeZone) ?? 'UTC';
-    // To the minute: a clock to the second would make the prompt different on every call.
-    const now = new Date(Math.floor(Date.now() / 60_000) * 60_000);
-    const localTime = isoDateTimeInTimeZone(now, timeZone) ?? now.toISOString();
     const availableToolNames = new Set(params.availableTools.map((tool) => tool.name));
     const writePreviewTools = params.availableTools.filter(
       (tool): tool is AiToolListItemDto & { write_preview: NonNullable<AiToolListItemDto['write_preview']> } =>
@@ -402,9 +400,7 @@ export class AiSystemPromptService {
         .map((role) => normalizePromptValue(role))
         .filter((role): role is string => typeof role === 'string' && role.length > 0),
       team: normalizePromptValue(params.currentUser.teamName),
-      today: localTime.slice(0, 10),
       time_zone: timeZone,
-      local_time: localTime,
       ...(params.budgetColumns?.length
         ? {
           budget_columns: params.budgetColumns.map(budgetColumnPromptEntry),
@@ -444,7 +440,10 @@ export class AiSystemPromptService {
           : params.analyticsDimensions
             ? `\nThis workspace has no enabled analytics dimensions. An administrator can add one under ${aiScreenName(['masterData', 'analyticsDimensions'], params.currentUser.screenLanguage ?? null)}.`
             : '') +
-        '\n`time_zone` is the user time zone; `today` and `local_time` are the current date and time there. ' +
+        '\n`time_zone` is the user time zone. ' +
+        `${PRODUCT_NAME} opens each message of the user with the date and time it was sent, in that zone, in square brackets. ` +
+        'The latest one is now: "today", "this week", "overdue" and every relative date are counted from it, never from an earlier message. ' +
+        'The user does not see these brackets: never write one and never mention them. ' +
         'Date-time values in tool results are written in `time_zone` with an explicit UTC offset ' +
         '(for example 2026-06-02T07:50:00+02:00): quote them as given. ' +
         'If a value carries another offset (including `Z`), convert it to `time_zone` before quoting. ' +
@@ -512,14 +511,6 @@ export class AiSystemPromptService {
     addSection('write_rights', 'Rights for refusals', writeRightsText(params.writeRights));
 
     if (params.availableTools.length > 0) {
-      const toolLines = params.availableTools.map(
-        (t) => `- **${t.name}** [${t.category}]: ${t.description}`,
-      );
-      addSection(
-        'available_tools',
-        'Available tools',
-        'Available tools:\n' + toolLines.join('\n'),
-      );
       addSection(
         'tool_result_contract',
         'Tool result contract',
@@ -620,6 +611,17 @@ export class AiSystemPromptService {
         `- Use web_search when the user asks about current facts, software versions, EOL dates, vendor information, or anything that requires up-to-date knowledge beyond the ${PRODUCT_NAME} database.\n` +
         '- **Privacy rule for web_search**: NEVER include internal identifiers in web search queries — no internal hostnames, project names, asset names, team names, UUIDs, or other confidential data. ' +
         'Formulate queries using only generic, publicly meaningful terms (e.g., search for "Windows Server 2019 end of life" not "SRV-PROD-042 end of life").',
+      );
+    }
+
+    // Names only: each definition, sent beside the prompt, carries its description. The list changes
+    // with the profile, so it follows the rules the profiles share and leaves them cached.
+    if (params.availableTools.length > 0) {
+      addSection(
+        'available_tools',
+        'Available tools',
+        'Available tools, the most useful for this request first (each tool definition says what it does):\n'
+        + rankToolsForProfile(params.availableTools, profile).map((tool) => `- ${tool.name} [${tool.category}]`).join('\n'),
       );
     }
 

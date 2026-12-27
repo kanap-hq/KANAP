@@ -706,6 +706,7 @@ The new request inherits the following from the original task:
 | Due Date | Target Delivery Date |
 | Source, Category, Stream, Company | Source, Category, Stream, Company |
 | Attachments | Attachments (copied) |
+| Applications, Assets | Applications, Assets (linked to both from then on) |
 
 The request is created with a status of **Pending Review** and is linked back to the originating task. A history entry is recorded on both the task ("Converted To Request") and the request ("Created from Task" with a link to the original task).
 

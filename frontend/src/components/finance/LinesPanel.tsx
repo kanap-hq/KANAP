@@ -1069,12 +1069,12 @@ export default function LinesPanel({
             )}
           </Typography>
         )}
-        {beyondItem && <Typography sx={{ ...captionSx, color: 'warning.main' }}>{t('budgetTab.beyondItemDates')}</Typography>}
+        {beyondItem && <Typography sx={{ ...captionSx, color: 'kanap.orangeText' }}>{t('budgetTab.beyondItemDates')}</Typography>}
         {disabledInUse.map((name) => (
-          <Typography key={name} sx={{ ...captionSx, color: 'warning.main' }}>{t('budgetTab.lines.calendarDisabledNote', { name })}</Typography>
+          <Typography key={name} sx={{ ...captionSx, color: 'kanap.orangeText' }}>{t('budgetTab.lines.calendarDisabledNote', { name })}</Typography>
         ))}
         {dayChanges.length > 0 && (
-          <Typography data-testid="lines-days-changed" sx={{ ...captionSx, color: 'warning.main' }}>
+          <Typography data-testid="lines-days-changed" sx={{ ...captionSx, color: 'kanap.orangeText' }}>
             {`${t('budgetTab.lines.changedDays')} ${dayChanges.join(' · ')}.`}
             {offerAgain && <> {againLink}</>}
           </Typography>

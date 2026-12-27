@@ -214,7 +214,7 @@ function FallbackNote({ label, detail }: { label: string; detail: string | null 
   const { t } = useTranslation(['agents']);
   const [open, setOpen] = React.useState(false);
   return (
-    <Typography sx={(theme) => ({ color: theme.palette.kanap.orange, fontSize: 12, fontWeight: 400, lineHeight: 1.45, mt: 0.75 })}>
+    <Typography sx={(theme) => ({ color: theme.palette.kanap.orangeText, fontSize: 12, fontWeight: 400, lineHeight: 1.45, mt: 0.75 })}>
       {t('approvals.fallbackNote')}
       {(label || detail) && (
         <>

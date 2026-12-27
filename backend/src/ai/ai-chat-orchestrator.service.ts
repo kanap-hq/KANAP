@@ -93,6 +93,7 @@ import {
   type AiWriteLanguage,
 } from './ai-write-texts';
 import { AGENT_NAME, workspaceDisplayName } from '../config/product';
+import { withSentAt } from './ai-message-date.util';
 import { replayLatestBulkCard } from './mutation/ai-bulk-edit';
 import { aiChatMaxTokens, aiReasoningMaxTokens } from '../installation/ai-installation-settings';
 
@@ -746,6 +747,10 @@ function extractQueryBulkTargetSet(toolName: string, args: Record<string, unknow
   const entityType = typeof args.entity_type === 'string' && args.entity_type.trim()
     ? args.entity_type.trim()
     : null;
+  // The rows of a report, read to name one of them: a technology comes back once per version.
+  if (entityType === 'support_deadlines') {
+    return null;
+  }
   return {
     source: 'query_entities',
     label: entityType ? `${entityType} query result` : 'query result',
@@ -2334,7 +2339,7 @@ export class AiChatOrchestratorService {
                 msgs.push({
                   role: 'user',
                   content: withTableSummaries(
-                    this.toProviderUserContent(msg.content),
+                    withSentAt(this.toProviderUserContent(msg.content), msg.created_at, timeZone),
                     tableSummariesAfterApproval.get(msg.id),
                   ),
                 });
@@ -2565,7 +2570,7 @@ export class AiChatOrchestratorService {
               : this.toProviderUserContent(msg.content);
             msgs.push({
               role: 'user',
-              content: withTableSummaries(content, tableSummariesByMessage.get(msg.id)),
+              content: withTableSummaries(withSentAt(content, msg.created_at, timeZone), tableSummariesByMessage.get(msg.id)),
               ...(images && images.length > 0 ? { images } : {}),
             });
             replayableToolCallIds = new Set<string>();

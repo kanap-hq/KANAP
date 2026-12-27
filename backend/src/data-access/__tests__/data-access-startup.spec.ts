@@ -9,6 +9,7 @@ import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000
 import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
 import { PortfolioCosts1856500000000 } from '../../migrations/1856500000000-portfolio-costs';
 import { PortfolioCostLines1856510000000 } from '../../migrations/1856510000000-portfolio-cost-lines';
+import { EndOfSupportActions1856820000000 } from '../../migrations/1856820000000-end-of-support-actions';
 import { PortfolioProjectCostBaselines1856520000000 } from '../../migrations/1856520000000-portfolio-project-cost-baselines';
 import { dropUpdatedAtTriggers } from '../../common/updated-at-trigger';
 import {
@@ -247,6 +248,8 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     const portfolioCosts = new PortfolioCosts1856500000000();
     const costLines = new PortfolioCostLines1856510000000();
     const costBaselines = new PortfolioProjectCostBaselines1856520000000();
+    // The actions on an end of support (2026-12-26) key on requests (tenant_id, id): first back, last again.
+    const endOfSupport = new EndOfSupportActions1856820000000();
     // The modification date triggers (1856270000000) came later: their WHEN clause names
     // contracts.cost_center_id, which lot 1's down() drops. The database of these migrations' time.
     await dropUpdatedAtTriggers(queryRunner);
@@ -254,6 +257,7 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await admin.query('ALTER TABLE application_companies DROP CONSTRAINT fk_application_companies_company_id');
     await admin.query('ALTER TABLE interface_companies DROP CONSTRAINT fk_interface_companies_company_id');
     await admin.query('ALTER TABLE interface_instance_companies DROP CONSTRAINT fk_interface_instance_companies_company');
+    await endOfSupport.down(queryRunner);
     await costBaselines.down(queryRunner);
     await costLines.down(queryRunner);
     await portfolioCosts.down(queryRunner);
@@ -276,6 +280,7 @@ async function testForeignRelations(admin: PgClient): Promise<void> {
     await portfolioCosts.up(queryRunner);
     await costLines.up(queryRunner);
     await costBaselines.up(queryRunner);
+    await endOfSupport.up(queryRunner);
     await admin.query(`ALTER TABLE interface_instance_companies ADD CONSTRAINT fk_interface_instance_companies_company
       FOREIGN KEY (tenant_id, company_id) REFERENCES companies (tenant_id, id) ON DELETE RESTRICT`);
     assert.equal(await granted(admin, 'companies'), true, 'up() granted again');

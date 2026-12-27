@@ -13,7 +13,7 @@ Die Seite Alle Einstellungen listet auf einem einzigen Bildschirm jede Einstellu
 Die Seiten sind in dieser Reihenfolge gruppiert:
 
 - **Mein Konto**: Ihr Profil, die Benachrichtigungen, die Darstellung, die verbundenen Apps und die Anordnung Ihrer Startseite.
-- **Eine Gruppe pro Modul**: KI-Agenten, Portfolio, IT-Landschaft, Wissen und Budget, in der Reihenfolge der oberen Leiste.
+- **Eine Gruppe pro Modul**: KI-Agenten, IT-Landschaft, Portfolio, Wissen und Budget, in der Reihenfolge der oberen Leiste.
 - **Administration**: Benutzer, Rollen, Datenzugriff, Audit-Protokoll, Abrechnung, Authentifizierung, Branding, KI und Integrationen.
 - **Installation**: die Seiten, die die Installation selbst einrichten, zum Beispiel die geplanten Aufgaben. Bei einer Installation auf Ihren eigenen Servern erscheinen sie für die Rolle Administrator, im Cloud-Dienst für den Plattformadministrator auf dem Plattform-Host.
 - **Plattform**: auf dem Plattform-Host des Cloud-Dienstes die Seiten der Plattformverwaltung.

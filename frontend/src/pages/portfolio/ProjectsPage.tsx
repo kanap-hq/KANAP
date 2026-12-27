@@ -2,7 +2,7 @@ import React, { useMemo, useState, useCallback, useRef } from 'react';
 import { Button, Stack, Box, LinearProgress, Typography, RadioGroup, FormControlLabel, Radio, Tooltip } from '@mui/material';
 import type { EnhancedColDef, ListRequest } from '../../components/ServerDataGrid';
 import ServerDataGrid from '../../components/ServerDataGrid';
-import { LinkCellRenderer } from '../../components/grid/renderers';
+import { LinkCellRenderer, levelCellSx } from '../../components/grid/renderers';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
 import type { ICellRendererParams } from 'ag-grid-community';
@@ -121,7 +121,7 @@ export default function ProjectsPage() {
     return (
       <Box component="span" sx={(theme) => {
         const color = getDotColor(PROJECT_STATUS_COLORS[status], theme.palette.mode);
-        return { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', fontWeight: 500, color, lineHeight: 1 };
+        return { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', fontWeight: 500, color, lineHeight: 1, ...levelCellSx };
       }}>
         <StatusDot color={getDotColor(PROJECT_STATUS_COLORS[status], theme.palette.mode)} />
         {label}

@@ -13,7 +13,7 @@ The All settings page lists, on one screen, every settings page you can open: yo
 The pages are grouped in this order:
 
 - **My account**: your profile, notifications, appearance, connected apps and the arrangement of your home page.
-- **One group per module**: AI agents, Portfolio, IT landscape, Knowledge and Budget, in the order of the top bar.
+- **One group per module**: AI agents, IT landscape, Portfolio, Knowledge and Budget, in the order of the top bar.
 - **Administration**: users, roles, data access, audit log, billing, authentication, branding, AI and integrations.
 - **Installation**: the pages that set up the installation itself, such as scheduled tasks. On an installation on your own servers, they show to the Administrator role; on the cloud service, to the platform administrator, on the platform host.
 - **Platform**: on the platform host of the cloud service, the platform administration pages.

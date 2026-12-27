@@ -13,7 +13,7 @@ La page Tous les paramètres liste, sur un seul écran, chaque page de paramètr
 Les pages sont regroupées dans cet ordre :
 
 - **Mon compte** : votre profil, les notifications, l'apparence, les applications connectées et la disposition de votre page d'accueil.
-- **Un groupe par module** : Agents IA, Portefeuille, Cartographie, Connaissances et Budget, dans l'ordre de la barre du haut.
+- **Un groupe par module** : Agents IA, Cartographie, Portefeuille, Connaissances et Budget, dans l'ordre de la barre du haut.
 - **Administration** : utilisateurs, rôles, accès aux données, journal d'audit, facturation, authentification, personnalisation, IA et intégrations.
 - **Installation** : les pages qui configurent l'installation elle-même, comme les tâches planifiées. Sur une installation sur vos propres serveurs, elles s'affichent pour le rôle Administrateur ; sur le service cloud, pour l'administrateur de la plateforme, sur l'hôte de la plateforme.
 - **Plateforme** : sur l'hôte de la plateforme du service cloud, les pages d'administration de la plateforme.

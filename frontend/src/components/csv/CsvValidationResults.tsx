@@ -146,7 +146,7 @@ export function CsvValidationResults({
       {/* Warnings */}
       {hasWarnings && (
         <Box>
-          <Typography variant="subtitle2" color="warning.main" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
+          <Typography variant="subtitle2" color="kanap.orangeText" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
             <WarningIcon fontSize="small" />
             {t('csv.warnings', { count: result.warnings.length })}
           </Typography>

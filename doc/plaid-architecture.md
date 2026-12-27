@@ -89,14 +89,19 @@ The orchestrator:
 - executes each tool call through `AiCapabilityDispatcherService`
 - writes every date-time value in a tool result in the user's time zone with an
   explicit offset (`2026-06-02T07:50:00+02:00`); date-only values keep their
-  calendar day, and the system prompt gives the zone, the local date, and the
-  local time
+  calendar day
+- opens each message of the person with the date and time it was sent, in their
+  zone (`ai-message-date.util.ts`). The system prompt gives the zone and no clock,
+  so it and the earlier messages stay the same at the next question and the
+  providers reuse them from their prompt cache
 - injects tool results, preview events, context items, activity events, and final
   assistant text back into the stream
 
-The loop is bounded by `MAX_TOOL_ITERATIONS = 20`. Tool schemas are filtered by
-the context profile so the model sees the smallest useful tool surface for the
-turn.
+The loop is bounded by `MAX_TOOL_ITERATIONS = 20`. Every turn but a
+greeting or a web lookup offers all the tools the person may use, so that a request
+the context profile misreads can still be carried out. The definitions keep one order
+whatever the profile, which lets the providers reuse them from their prompt cache; the
+system prompt lists the tool names alone, the profile's own first.
 
 MCP reads the dispatcher output directly, so it keeps the ISO UTC values
 (`2026-06-02T05:50:00.000Z`): an external client gets an unambiguous instant.
@@ -414,6 +419,26 @@ families filter, group, sort and page them in memory; `support_deadlines` keeps
 30 items at most. An item names a subject, never an identifier (`subject_id`
 stays in the item's `id`). There is no record detail: read the subject's own
 family by `subject`.
+
+`actions` lists the open projects, requests and tasks a person attached to the
+deadline (ten at most: `type`, `reference`, `name`, `status`, `end`). A task
+converted into a request and a request converted into projects are replaced by
+what they became, and `from_type` and `from_reference` name the one attached.
+`action_state` (none, requested, late, planned, hidden) and `action_count` read
+them alone; `other_actions` names the other open projects and requests linked to
+the subject or its servers, which do not count. `resolveAiActionReach` gives the
+families the caller reads whole (not one for a Business Contributor):
+`action_types_read` lists them, and `action_types_note` says what is missing. An
+action the caller may not read, a task of a confidential incident included, is
+counted in `hidden_action_count`, never named; without any of the three families
+the five fields are null.
+
+`update_end_of_support_actions` attaches or detaches one project, request or task
+under approval, through `DeadlineActionLinksService` (the page's write), with the
+rights of the page: member on the subject's module and the read of every record
+of the item's family. `item` takes a reference, a UUID or an exact name, with
+`item_type` when the name fits several. A closed item is refused, and a converted
+one with what it became.
 
 On applications (right `applications`), `version` (text), `go_live_date`,
 `end_of_support_date` and `retired_date` (dates, blank, ranges) filter and sort;

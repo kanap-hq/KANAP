@@ -133,6 +133,7 @@ const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'update_technology_people',
   'update_technology_web_links',
   'set_technology_vulnerability_alerts',
+  'update_end_of_support_actions',
   'change_vulnerability_state',
   'change_interface_instances',
   'change_interface_jobs',
@@ -194,6 +195,7 @@ const RELATION_WRITE_TOOLS: AiToolName[] = [
   'update_incident_links',
   'update_technology_links',
   'update_technology_web_links',
+  'update_end_of_support_actions',
   'undo_preview',
 ];
 
@@ -445,9 +447,24 @@ const HOW_TO_RE = /\b(?:comment|how|wie|como)\b/;
 /** "N'importe quel", "peu importe", "no importa": the idioms import nothing. */
 const IMPORT_IDIOM_RE = /\bn['’]\s*importe\b|\bpeu importe\b|\bno importa\b/g;
 
-/** An import request in one of the four languages; a question on how to import is not one. */
-function asksToImport(text: string): boolean {
-  return FILE_IMPORT_RE.test(text.replace(IMPORT_IDIOM_RE, ' ')) && !HOW_TO_RE.test(text);
+/** "import" as an English verb ("Import these servers", "can you import"); after any other word it is the noun. */
+const IMPORT_BARE_VERB_RE = /(?:^|[,;:.!?]\s*|\b(?:to|you|please|pls|and|then|or|we|i|lets|let['’]s|hello|hi|hey|stp|svp)\s+)imports?\b/;
+const IMPORT_CONJUGATED_RE = /\b(?:importe|importes|importer|importez|importons|importing|importiere|importieren|importa|importar)\b/;
+/** What asks to run an import named by the noun: "Fais l'import", "Can you run the import?", a file given. */
+const IMPORT_RUN_RE = /\b(?:fais|faites|faire|fait[- ]moi|(?:re)?lance[rz]?|refais|refaire|prepare[rz]?|demarre[rz]?|commence[rz]?|recommence[rz]?|continue[rz]?|termine[rz]?|do|run|rerun|start|restart|make|launch|perform|finish|redo|mach|mache|machen|starte|starten|fuhre|durchfuhren|vorbereiten|bereite|haz|hacer|hazme|lanza|lanzar|prepara|preparar|empieza|inicia|iniciar|fichiers?|files?|dateien?|archivos?|pieces? jointes?|attached|attachments?|anhang|adjuntos?|csv|xlsx|excel)\b/;
+/** A turn that asks to be shown or told something. */
+const IMPORT_READING_RE = /^(?:(?:bonjour|bonsoir|salut|hello|hi|hey|hallo|hola)[\s,!.]+)*(?:montre|montrez|affiche|affichez|liste|listez|donne|donnez|resume|resumez|explique|expliquez|dis|show|list|give|tell|summari[sz]e|explain|display|zeig|zeige|liste|erklare|muestra|muestrame|lista|resume|explica|dime)\b/;
+
+/** The import named as a thing in a question or a reading: "Qu'a fait Kad dans l'import de l'inventaire ?". */
+function readsAnImport(rawText: string, text: string): boolean {
+  return !IMPORT_BARE_VERB_RE.test(text) && !IMPORT_CONJUGATED_RE.test(text) && !IMPORT_RUN_RE.test(text)
+    && (isQuestion(rawText, text) || IMPORT_READING_RE.test(text));
+}
+
+/** An import request in one of the four languages; a question on how to import, or on an import made, is not one. */
+function asksToImport(rawText: string, text: string): boolean {
+  const spoken = text.replace(IMPORT_IDIOM_RE, ' ');
+  return FILE_IMPORT_RE.test(spoken) && !HOW_TO_RE.test(text) && !readsAnImport(rawText, spoken);
 }
 
 const SOCIAL_MESSAGE_RE = /^(hi|hello|hey|bonjour|bonsoir|salut|merci|thanks|thank you|ca va|ça va|help|aide)[\s!.?]*$/i;
@@ -958,6 +975,32 @@ function hasMainContactRelationWrite(rawText: string, text: string): boolean {
   return /^(?!a\b|an\b|the\b|me\b|us\b)\S[\s\S]*?\bthe\s+main\s+contacts?\s+of\b/.test(rest);
 }
 
+/** What a deadline of the End of support report is called, accents removed; "échéance" and "deadline" alone are also a task's. */
+const END_OF_SUPPORT_WORDS = String.raw`(?:fins? de (?:support|vie)|end[- ]of[- ](?:support|life)|contrats? de support|support contracts?)`;
+/** "à la fin de support", "to the end of support": the item is put on the deadline itself, or taken off it. */
+const ON_END_OF_SUPPORT_RE = new RegExp(String.raw`\b(?:(?:a|de|to|from) (?:la |l['’]|cette |the |this )|(?:to|from|du|au) )(?:(?:echeances?|deadlines?) (?:de |of )?(?:la |the )?)?${END_OF_SUPPORT_WORDS}\b`);
+
+/**
+ * "Rattache PRJ-12 à l'échéance de fin de support de TEC-3", "Detach the Slow move project from the end
+ * of support of APP-3": a project, a request or a task and a deadline of the End of support report. The
+ * verb comes first, after a polite turn: "Peux-tu détacher ... ?" writes, "Comment détacher ... ?" reads.
+ *
+ * "Échéance" is also a date of a task or a request, and "Ajoute une tâche pour la fin de support de ..."
+ * creates one: a sentence that names either says "à la fin de support", and with "ajoute" or "affecte"
+ * gives the reference of the item right after the verb.
+ */
+function hasEndOfSupportActionWrite(rawText: string, text: string): boolean {
+  const verb = /^(rattache|detache|associe|retire|enleve|attach|detach|link|unlink|remove|(affecte|assigne|ajoute|assign|add))(?:r|z)?$/
+    .exec(normalizeText(directiveFirstWord(rawText) ?? ''));
+  if (!verb) return false;
+  if (/\b(?:demandes?|requests?|req-\d+|taches?|tasks?|t-\d+)\b/.test(text)) {
+    return ON_END_OF_SUPPORT_RE.test(text)
+      && (!verb[2] || /\b(?:affecte|assigne|ajoute|assign|add)[rz]?\s+(?:(?:la|the)\s+)?(?:(?:demande|request|tache|task)\s+)?(?:req|t)-\d+\b/.test(text));
+  }
+  return /\b(?:prj-\d+|projets?|projects?)\b/.test(text)
+    && (new RegExp(String.raw`\b${END_OF_SUPPORT_WORDS}\b`).test(text) || /\b(?:echeances?|deadlines?)\b/.test(text));
+}
+
 /**
  * The states of a vulnerability row as the person says them, accents removed. "Résolue" and
  * "resolved" are task and incident words: they never name a vulnerability state.
@@ -1179,7 +1222,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   // A spreadsheet import: "Importe ce fichier", "Import these servers", "Importiere die Datei",
   // "Importa el archivo". A ticket import is a task write below ("Importe le ticket GLPI 4512"),
   // and "how do I import" a question.
-  const importRequest = asksToImport(text);
+  const importRequest = asksToImport(raw, text);
   const isTicketImport = importRequest && TICKET_IMPORT_RE.test(text);
   if (importRequest && !isTicketImport) {
     return { profile: withWebCapability(PROFILES.write_general, needsWeb), explicitIntent: true };
@@ -1276,11 +1319,12 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const hasBudgetLineCancellationIntent = hasBudgetLineCancellation(raw, text, referencedTypes);
   const hasInstalledDeclaration = declaresTechnologyInstalled(raw, text);
   const hasMainContactRelation = hasMainContactRelationWrite(raw, text);
+  const hasEndOfSupportActionIntent = hasEndOfSupportActionWrite(raw, text);
   const isWrite = hasTechnologyPeopleIntent || hasTechnologyWebLinkIntent || hasTaskFieldStateWriteIntent
     || hasUserAdministrationIntent || hasAccessAdministrationIntent || hasVulnerabilityStateIntent || hasBudgetLineBulkEditIntent
     || hasApplicationBulkEditIntent || hasRecordCostWriteIntent
     || hasApplicationRetirement || hasContractCancellationIntent || hasBudgetLineCancellationIntent
-    || hasInstalledDeclaration || hasMainContactRelation || isTicketImport
+    || hasInstalledDeclaration || hasMainContactRelation || hasEndOfSupportActionIntent || isTicketImport
     || containsAny(writeText, [
     // "Set up :" names the subject of the question that follows. "Set" and "Set up Redis" still write.
     /\b(create|creer|cree|add|ajoute|ajouter|change|changer|update|mets? a jour|mettre a jour|modifie|modifier|delete|supprime|(?:re)?assign(?:e|er|es|ez|ed|ing|s)?|link|lier|lie|lies|relie|relier|unlink|delier|delie|delies|delier|detache|detaches|detacher|retire|retires|retirer|enleve|enleves|enlever|associe|associes|rattache|rattaches|convert|convertir|passe|passer|publish|publier|mark|set(?!\s+up\s*:))\b/,
@@ -1339,6 +1383,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     // The state of vulnerability rows: "Traite toutes les failles critiques de TEC-3".
     if (hasVulnerabilityStateIntent) {
       return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
+    }
+    // An item and a deadline of the End of support report, before "échéance" reads as a task's.
+    if (hasEndOfSupportActionIntent) {
+      return { profile: withWebCapability(PROFILES.write_relation, needsWeb), explicitIntent: true };
     }
     // One field on many budget lines: "Passe les lignes du fournisseur X sur le centre de coûts Y".
     if (hasBudgetLineBulkEditIntent) {
@@ -1613,17 +1661,25 @@ export function filterProviderToolsForProfile<TTool extends Pick<AiProviderToolD
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
-  return orderToolsForProfile(tools, profile);
+  return toolsForProfile(tools, profile);
 }
 
 export function filterToolListForProfile<TTool extends Pick<AiToolListItemDto, 'name'>>(
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
-  return orderToolsForProfile(tools, profile);
+  return toolsForProfile(tools, profile);
 }
 
-function orderToolsForProfile<TTool extends { name: string }>(
+/** The tools whose presence changes from one turn to the next: sent last, so that the others keep their place. */
+const OCCASIONAL_TOOLS: readonly string[] = ['undo_preview', 'web_search'];
+
+/**
+ * The tools of a turn, in the registry's order whatever the profile. The definitions open the request:
+ * the providers reuse them from their cache only when they are the same, in the same order. The prompt's
+ * list names them in the profile's order (`rankToolsForProfile`).
+ */
+function toolsForProfile<TTool extends { name: string }>(
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
@@ -1631,16 +1687,22 @@ function orderToolsForProfile<TTool extends { name: string }>(
     return [];
   }
 
-  const preferredOrder = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
   const exposeWebSearch = profile.toolNames.includes('web_search') || profile.includeWebGuidelines;
   // The web profile offers its own tools alone: web search, and where a setting is set.
-  return tools
-    .filter((tool) => (profile.promptMode === 'web' ? preferredOrder.has(tool.name) : tool.name !== 'web_search' || exposeWebSearch))
-    .sort((left, right) => {
-      const leftRank = preferredOrder.get(left.name) ?? Number.MAX_SAFE_INTEGER;
-      const rightRank = preferredOrder.get(right.name) ?? Number.MAX_SAFE_INTEGER;
-      return leftRank - rightRank;
-    });
+  const offered = tools.filter((tool) => (profile.promptMode === 'web'
+    ? (profile.toolNames as string[]).includes(tool.name)
+    : tool.name !== 'web_search' || exposeWebSearch));
+  return [
+    ...offered.filter((tool) => !OCCASIONAL_TOOLS.includes(tool.name)),
+    ...offered.filter((tool) => OCCASIONAL_TOOLS.includes(tool.name)),
+  ];
+}
+
+/** The same tools, the profile's own first: the ones most useful for the request. */
+export function rankToolsForProfile<TTool extends { name: string }>(tools: TTool[], profile: AiContextProfile): TTool[] {
+  const rank = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
+  const rankOf = (tool: TTool) => rank.get(tool.name) ?? Number.MAX_SAFE_INTEGER;
+  return [...tools].sort((left, right) => rankOf(left) - rankOf(right));
 }
 
 /** Legacy paths keep their numbering; the neutral path resolves the stored nature. */

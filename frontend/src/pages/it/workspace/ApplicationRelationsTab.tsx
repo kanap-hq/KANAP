@@ -177,7 +177,7 @@ export default function ApplicationRelationsTab({ id, onRelationsChange, onOpenK
           key: 'due', header: t('workspace.application.relations.columns.due'), width: 110, hideOrder: 2,
           render: (row: TaskRow) => {
             const late = !!row.due_date && row.due_date < today && !DONE_TASK.has(row.status ?? '');
-            return <Box component="span" sx={late ? { color: 'kanap.orange' } : undefined}>{relationDate(row.due_date, lang)}</Box>;
+            return <Box component="span" sx={late ? { color: 'kanap.orangeText' } : undefined}>{relationDate(row.due_date, lang)}</Box>;
           },
         },
       ],

@@ -363,7 +363,9 @@
         "allTypes": "Todos los tipos",
         "horizon": "Horizonte",
         "months_one": "{{count}} mes",
-        "months_other": "{{count}} meses"
+        "months_other": "{{count}} meses",
+        "handling": "Gestionado por",
+        "allHandling": "Todos"
       },
       "types": {
         "technology": "Tecnología",
@@ -373,7 +375,7 @@
       },
       "typesShort": {
         "technology": "Tecnología",
-        "operating_system": "Sistema operativo",
+        "operating_system": "SO",
         "application": "Aplicación",
         "hardware": "Hardware"
       },
@@ -381,6 +383,13 @@
         "out_of_support": "Sin soporte",
         "extended_support": "Soporte extendido",
         "upcoming": "Termina pronto"
+      },
+      "actionStates": {
+        "none": "Nada previsto",
+        "requested": "Solicitud en curso",
+        "late": "Termina demasiado tarde",
+        "planned": "Previsto",
+        "hidden": "No visible para usted"
       },
       "extendedUntil": "hasta el {{date}}",
       "milestones": {
@@ -393,6 +402,7 @@
         "version": "Versión",
         "date": "Fecha de fin",
         "state": "Estado",
+        "handling": "Gestionado por",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "missing": "Dato que falta",
@@ -401,7 +411,21 @@
       },
       "detail": {
         "servers": "Servidores",
-        "applications": "Aplicaciones"
+        "applications": "Aplicaciones",
+        "actions": "Gestionado por",
+        "linkedServers_one": "{{linked}} de {{count}} servidor",
+        "linkedServers_other": "{{linked}} de {{count}} servidores",
+        "plannedEnd": "Fin planificado {{date}}",
+        "noPlannedEnd": "Sin fin planificado",
+        "otherActions": "Otros proyectos y solicitudes vinculados",
+        "from": "Procede de {{reference}}",
+        "fromRequest": "Procede de una solicitud",
+        "fromTask": "Procede de una tarea",
+        "due": "Vence el {{date}}",
+        "noDue": "Sin fecha de vencimiento",
+        "target": "Deseado para el {{date}}",
+        "noTarget": "Sin fecha deseada",
+        "uncovered": "No cubierto"
       },
       "gaps": {
         "application_without_server": "Aplicación alojada sin servidor",
@@ -415,7 +439,51 @@
       },
       "empty": {
         "deadlines": "Nada llega al fin de soporte en este horizonte.",
-        "gaps": "No faltan datos."
+        "gaps": "No faltan datos.",
+        "filtered": "Ningún vencimiento coincide con este filtro."
+      },
+      "actions": {
+        "attach": "Asignar un proyecto, una solicitud o una tarea",
+        "attachThis": "Asignar",
+        "attachNamed": "Asignar {{name}} a este vencimiento",
+        "detach": "Quitar {{name}}",
+        "createTitle": "Crear «{{name}}»",
+        "create": {
+          "task": "Nueva tarea",
+          "request": "Nueva solicitud",
+          "project": "Nuevo proyecto"
+        },
+        "newName": "Fin de soporte: {{name}}",
+        "search": "Buscar por nombre o referencia",
+        "attachFailed": "No se ha podido asignar.",
+        "detachFailed": "No se ha podido quitar.",
+        "createdNotAttached": "{{name}} se ha creado, pero no se ha podido asignar.",
+        "linkFailed": "No se han podido vincular los servidores y las aplicaciones.",
+        "createdNotLinked": "{{name}} se ha creado y asignado, pero no se han podido vincular sus servidores y aplicaciones.",
+        "createFailed": "No se ha podido crear."
+      },
+      "actionCount": {
+        "project_one": "{{count}} proyecto",
+        "project_other": "{{count}} proyectos",
+        "request_one": "{{count}} solicitud",
+        "request_other": "{{count}} solicitudes",
+        "task_one": "{{count}} tarea",
+        "task_other": "{{count}} tareas"
+      },
+      "hiddenCount_one": "{{count}} elemento al que no tiene acceso",
+      "hiddenCount_other": "{{count}} elementos a los que no tiene acceso",
+      "uncovered": "Servidores no cubiertos",
+      "uncoveredCount_one": "{{count}} servidor no cubierto",
+      "uncoveredCount_other": "{{count}} servidores no cubiertos",
+      "dialog": {
+        "name": "Nombre",
+        "ticked": "{{ticked}} de {{total}}",
+        "dates": {
+          "task": "Fecha de vencimiento",
+          "request": "Fecha de entrega objetivo",
+          "project": "Fecha límite"
+        },
+        "linkTitle": "Vincular servidores y aplicaciones a {{name}}"
       }
     },
     "vulnerabilities": {
@@ -2601,7 +2669,7 @@
       "deleteMessageWithUsages": "{{name}} se eliminará con {{usages}}. Esta acción no se puede deshacer.",
       "deleteAnyway": "Eliminar de todos modos",
       "tabs": {
-        "overview": "Resumen",
+        "overview": "Vista general",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "operations": "Operaciones",
@@ -3000,6 +3068,7 @@
         "moveHopDown": "Bajar el salto",
         "moveDown": "Bajar",
         "removeHop": "Quitar el salto",
+        "portPlaceholder": "p. ej., 8443",
         "protocolsOverride": "Protocolos (sustitución)",
         "notesPlaceholder": "p. ej., gestiona la terminación TLS",
         "destinationPorts": "Puertos del servicio de destino: definidos en {{tab}}",

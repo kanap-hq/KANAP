@@ -1114,6 +1114,32 @@ async function testTableAttachmentsReachTheModelAsTheirSummary() {
   assert.equal(context.history.attachment_count, 3);
 }
 
+// The next question sends the instructions and the earlier messages unchanged, so that the providers
+// reuse them: only the new messages are added.
+async function testTheNextQuestionKeepsTheEarlierMessagesUnchanged() {
+  const first = { id: 'msg-1', role: 'user', content: 'Combien de tâches en retard ?', created_at: '2026-12-27T23:30:00.000Z' };
+  const ask = async (historyMessages: any[]) => {
+    const { orchestrator, recordedRequests } = createOrchestrator({ historyMessages });
+    await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      conversationId: 'conv-1',
+      userMessage: historyMessages.at(-1).content,
+      timeZone: 'Europe/Paris',
+    }));
+    return recordedRequests[0];
+  };
+  const one = await ask([first]);
+  const two = await ask([
+    first,
+    { id: 'msg-2', role: 'assistant', content: 'Trois.', created_at: '2026-12-27T23:30:09.000Z' },
+    { id: 'msg-3', role: 'user', content: 'Et cette semaine ?', created_at: '2026-12-28T08:05:00.000Z' },
+  ]);
+  const users = (request: any) => request.messages.filter((message: any) => message.role === 'user').map((message: any) => message.content);
+  assert.deepEqual(users(one), ['[Monday 2026-12-28T00:30+01:00] Combien de tâches en retard ?']);
+  assert.deepEqual(users(two), [...users(one), '[Monday 2026-12-28T09:05+01:00] Et cette semaine ?']);
+  assert.equal(two.systemPrompt, one.systemPrompt);
+}
+
 async function testPersistedDeepSeekReasoningContentIsReplayedOnSecondTurn() {
   const { orchestrator, recordedRequests } = createOrchestrator({
     providerId: 'custom',
@@ -3791,6 +3817,54 @@ async function testIncompleteBulkWriteStaysBlockedInThePersonsLanguage() {
   assert.match(bulkPreviewsIncompleteText('fr'), /préparer un aperçu/);
 }
 
+/** The deadlines are read to name one of them: the others are no records left without a preview. */
+async function testDeadlineReadIsNoBulkTargetSet() {
+  const preview = {
+    preview_id: 'deadline-preview', tool_name: 'update_end_of_support_actions', status: 'pending',
+    target: { entity_type: 'technologies', entity_id: 'tech-15', ref: 'TEC-15', title: 'TEC-15 - PostgreSQL 13' },
+    changes: { end_of_support_actions: { from: null, to: 'REQ-4' } },
+    requires_confirmation: true, actions: ['approve', 'reject'], summary: 'Attach REQ-4.', error_message: null, conversation_id: 'conv-1',
+    created_at: '2026-03-24T10:00:00.000Z', expires_at: '2026-03-24T10:10:00.000Z', approved_at: null, rejected_at: null, executed_at: null,
+  };
+  const { orchestrator, providerCallCount } = createOrchestrator({
+    historyMessages: [{ role: 'user', content: 'Attach REQ-4 to the end of support of PostgreSQL 13' }],
+    availableTools: [
+      { name: 'query_entities', category: 'authoritative', description: 'Query entities', input_summary: {}, read_only: true, surfaces: ['chat'] },
+      {
+        name: 'update_end_of_support_actions', category: 'mutation', description: 'Attach to a deadline.', input_summary: {}, read_only: false, surfaces: ['chat'],
+        write_preview: { entity_type: 'support_deadlines', fields: ['actions'], reversible: true, prompt_hint: 'Use update_end_of_support_actions.' },
+      },
+    ],
+    providerEventBatches: [
+      [
+        { type: 'tool_call_start', id: 'tc-query', name: 'query_entities' },
+        { type: 'tool_call_delta', id: 'tc-query', arguments: '{"entity_type":"support_deadlines","limit":50}' },
+        { type: 'tool_call_end', id: 'tc-query' },
+        { type: 'done', usage: { input_tokens: 100, output_tokens: 30 } },
+      ],
+      [
+        { type: 'tool_call_start', id: 'tc-attach', name: 'update_end_of_support_actions' },
+        { type: 'tool_call_delta', id: 'tc-attach', arguments: '{"action":"attach","item":"REQ-4","subject_type":"technology","subject":"TEC-15","version":"13"}' },
+        { type: 'tool_call_end', id: 'tc-attach' },
+        { type: 'done', usage: { input_tokens: 120, output_tokens: 40 } },
+      ],
+      [{ type: 'text_delta', text: 'The preview is ready.' }, { type: 'done', usage: { input_tokens: 140, output_tokens: 20 } }],
+    ],
+    toolResultsByName: {
+      query_entities: {
+        items: ['APP-7', 'TEC-13', 'TEC-15'].map((ref) => ({ id: `deadline-${ref}`, type: 'support_deadlines', ref, label: ref })),
+        total: 3, returned: 3, truncated: false, complete: true,
+      },
+      update_end_of_support_actions: preview,
+    },
+  });
+  const events = await collectEvents(orchestrator.stream({
+    context: STREAM_CONTEXT, conversationId: 'conv-1', userMessage: 'Attach REQ-4 to the end of support of PostgreSQL 13',
+  }));
+  assert.equal(providerCallCount.value, 3, 'no repair');
+  assert.equal(streamedText(events), 'The preview is ready.');
+}
+
 /** A write still asked about without a preview after two repairs ends with a stop in the person's language. */
 async function testMissingWritePreviewStopIsInThePersonsLanguage() {
   for (const language of ['en', 'fr', 'de', 'es'] as const) {
@@ -5350,6 +5424,7 @@ async function run() {
   await testDeepSeekReasoningContentIsReplayedForToolContinuation();
   await testDeepSeekReasoningContentIsReplayedForEverySplitToolCall();
   await testReasoningContentIsNotReplayedForNonDeepSeekEndpoint();
+  await testTheNextQuestionKeepsTheEarlierMessagesUnchanged();
   await testPersistedDeepSeekReasoningContentIsReplayedOnSecondTurn();
   await testTableAttachmentsReachTheModelAsTheirSummary();
   await testPersistedDeepSeekToolCallWithoutReasoningIsSkippedOnReplay();
@@ -5381,6 +5456,7 @@ async function run() {
   await testAcceptedVulnerabilityIsNotTurnedIntoAWrite();
   await testFailedPlanStepsCountAsHandledTargets();
   await testIncompleteBulkWriteStaysBlockedInThePersonsLanguage();
+  await testDeadlineReadIsNoBulkTargetSet();
   await testMissingWritePreviewStopIsInThePersonsLanguage();
   await testRefusalWithAnOfferIsShownAsIs();
   await testRejectedPreviewEndsUnlessThePersonAskedForMore();

@@ -100,7 +100,7 @@ export default function SharedContextProfilesPage() {
   const profiles = profilesQuery.data?.items ?? [];
 
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
       <PageHeader
         title={t('sharedContext.title')}
         actions={(

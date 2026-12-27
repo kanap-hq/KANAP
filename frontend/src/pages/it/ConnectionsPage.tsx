@@ -7,7 +7,7 @@ import PageHeader from '../../components/PageHeader';
 import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
-import { LinkCellRenderer } from '../../components/grid/renderers';
+import { LinkCellRenderer, levelCellSx } from '../../components/grid/renderers';
 import { StatusDot } from '../../components/design';
 import { useAuth } from '../../auth/AuthContext';
 import ForbiddenPage from '../ForbiddenPage';
@@ -216,7 +216,7 @@ export default function ConnectionsPage() {
         const isDerived = row?.risk_mode === 'derived';
         const color = CRIT_DOT_COLORS[value] || '#9CA3AF';
         return (
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: '100%' }}>
+          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, ...levelCellSx }}>
             <StatusDot color={color} />
             <Box component="span" sx={{ fontSize: 13 }}>
               {classificationCatalog?.businessCriticalityLevels.find((item) => item.code === value)?.label || value || classificationText('Not set')}
@@ -295,7 +295,7 @@ export default function ConnectionsPage() {
         const color = DOT_COLORS[value] || '#9CA3AF';
         const label = labelFor('lifecycleStatus', value) || value;
         return (
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: '100%' }}>
+          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, ...levelCellSx }}>
             <StatusDot color={color} />
             <Box component="span" sx={{ fontSize: 13 }}>{label}</Box>
           </Box>

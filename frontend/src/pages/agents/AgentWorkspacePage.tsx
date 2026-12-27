@@ -748,7 +748,7 @@ function TargetingPreviewSummary({
       {overlap > 0 && matches > 0 ? (
         <>
           {' '}
-          <Box component="span" sx={{ color: 'warning.main' }}>
+          <Box component="span" sx={{ color: 'kanap.orangeText' }}>
             {t('settings.preview.overlap', { count: overlap })}
           </Box>
         </>
@@ -1320,7 +1320,7 @@ function AgentAutonomySection({ definition }: { definition: AiAgentControlAgentD
                     <Typography variant="body2" fontWeight={500}>{t(`settings.actionClasses.${item.actionClass}`, { defaultValue: humanize(item.actionClass) })}</Typography>
                   </Stack>
                   {highRisk && (
-                    <Typography variant="caption" sx={{ color: 'warning.main', display: 'block' }}>
+                    <Typography variant="caption" sx={{ color: 'kanap.orangeText', display: 'block' }}>
                       {t(`settings.autonomyHighRiskNote.${item.actionClass}`, { defaultValue: t('settings.autonomyHighRisk') })}
                     </Typography>
                   )}
@@ -2436,19 +2436,19 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
           {(droppedSharedContextLines > 0 || droppedInstructionLines > 0 || truncatedSharedContextLines > 0 || guidanceCostVisible) && (
             <Stack spacing={0.25}>
               {droppedSharedContextLines > 0 && (
-                <Typography sx={{ fontSize: 12, color: 'warning.main', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Typography sx={{ fontSize: 12, color: 'kanap.orangeText', display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   <WarningAmberOutlinedIcon sx={{ fontSize: 14 }} />
                   {t('settings.sharedContextClamped', { count: droppedSharedContextLines })}
                 </Typography>
               )}
               {truncatedSharedContextLines > 0 && (
-                <Typography sx={{ fontSize: 12, color: 'warning.main', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Typography sx={{ fontSize: 12, color: 'kanap.orangeText', display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   <WarningAmberOutlinedIcon sx={{ fontSize: 14 }} />
                   {t('settings.sharedContextTruncated', { count: truncatedSharedContextLines })}
                 </Typography>
               )}
               {droppedInstructionLines > 0 && (
-                <Typography sx={{ fontSize: 12, color: 'warning.main', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Typography sx={{ fontSize: 12, color: 'kanap.orangeText', display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   <WarningAmberOutlinedIcon sx={{ fontSize: 14 }} />
                   {t('settings.instructionsClamped', { count: droppedInstructionLines })}
                 </Typography>
@@ -2478,17 +2478,17 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                 {(droppedSharedContextLines > 0 || droppedInstructionLines > 0 || truncatedSharedContextLines > 0) && (
                   <Stack spacing={0.25}>
                     {droppedSharedContextLines > 0 && (
-                      <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
+                      <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
                         {t('settings.sharedContextClamped', { count: droppedSharedContextLines })}
                       </Typography>
                     )}
                     {truncatedSharedContextLines > 0 && (
-                      <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
+                      <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
                         {t('settings.sharedContextTruncated', { count: truncatedSharedContextLines })}
                       </Typography>
                     )}
                     {droppedInstructionLines > 0 && (
-                      <Typography sx={{ fontSize: 12, color: 'warning.main' }}>
+                      <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
                         {t('settings.instructionsClamped', { count: droppedInstructionLines })}
                       </Typography>
                     )}

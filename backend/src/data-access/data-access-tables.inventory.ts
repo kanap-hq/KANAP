@@ -102,6 +102,7 @@ export const DATA_ACCESS_TABLES: DataAccessTableEntry[] = [
   { table: 'asset_support_info', cls: 'excluded', policies: null, reason: 'support_contract_id is an attribute of an asset (assets are not scoped); an invisible support contract shows as a mention (spec §5.4), run 5C' },
   { table: 'portfolio_activities', cls: 'excluded', policies: null, reason: 'activity feed of every task (task_id, whatever its object, a budget line included) and of portfolio requests and projects (not scoped); a task\'s activities are read and written through the task, whose row is read first under the task policies (404 when hidden)' },
   { table: 'portfolio_requests', cls: 'excluded', policies: null, reason: 'origin_task_id points to the task a request came from; requests are not scoped' },
+  { table: 'end_of_support_actions', cls: 'excluded', policies: null, reason: 'what deals with an end of support (task_id among them); the report reads the task itself under the task policies, and a hidden one is counted, never named, so that its deadline does not pass for forgotten' },
   { table: 'ai_action_requests', cls: 'excluded', policies: null, reason: 'polymorphic target; agent screens are reserved to unscoped persons (spec §10.3)' },
   { table: 'ai_agent_target_states', cls: 'excluded', policies: null, reason: 'polymorphic target_type/target_ref name objects of external providers; agent screens reserved' },
   { table: 'ai_agent_work_items', cls: 'excluded', policies: null, reason: 'polymorphic source object; agent screens reserved (spec §10.3)' },

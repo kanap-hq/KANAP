@@ -25,7 +25,7 @@ import {
 const NAMESPACES = ['admin', 'nav', 'settings', 'common', 'ops', 'master-data', 'it', 'portfolio', 'agents', 'knowledge'];
 
 /** Module groups in the order of the top bar. */
-const MODULE_ORDER: SettingsModule[] = ['agents', 'portfolio', 'it', 'knowledge', 'budget'];
+const MODULE_ORDER: SettingsModule[] = ['agents', 'it', 'portfolio', 'knowledge', 'budget'];
 const MODULE_LABEL_KEYS: Record<SettingsModule, string> = {
   agents: 'nav:workspaces.agents',
   portfolio: 'nav:workspaces.portfolio',

@@ -116,7 +116,7 @@ export default function EffortAllocationTable({
       {hasOrphans && (
         <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
           <WarningIcon fontSize="small" color="warning" />
-          <Typography variant="caption" color="warning.main">
+          <Typography variant="caption" color="kanap.orangeText">
             {t('portfolio:dialogs.effortAllocation.messages.orphanedUsers')}
           </Typography>
         </Box>
@@ -155,7 +155,7 @@ export default function EffortAllocationTable({
                       </Typography>
                     )}
                     {alloc.is_orphaned && (
-                      <Typography variant="body2" color="warning.main">
+                      <Typography variant="body2" color="kanap.orangeText">
                         {t('portfolio:dialogs.effortAllocation.chips.orphaned')}
                       </Typography>
                     )}

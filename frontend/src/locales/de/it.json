@@ -363,7 +363,9 @@
         "allTypes": "Alle Typen",
         "horizon": "Zeitraum",
         "months_one": "{{count}} Monat",
-        "months_other": "{{count}} Monate"
+        "months_other": "{{count}} Monate",
+        "handling": "Bearbeitet durch",
+        "allHandling": "Alle"
       },
       "types": {
         "technology": "Technologie",
@@ -373,7 +375,7 @@
       },
       "typesShort": {
         "technology": "Technologie",
-        "operating_system": "Betriebssystem",
+        "operating_system": "OS",
         "application": "Anwendung",
         "hardware": "Hardware"
       },
@@ -381,6 +383,13 @@
         "out_of_support": "Ohne Support",
         "extended_support": "Erweiterter Support",
         "upcoming": "Endet bald"
+      },
+      "actionStates": {
+        "none": "Nichts geplant",
+        "requested": "Anfrage offen",
+        "late": "Endet zu spät",
+        "planned": "Geplant",
+        "hidden": "Für Sie nicht sichtbar"
       },
       "extendedUntil": "bis {{date}}",
       "milestones": {
@@ -393,6 +402,7 @@
         "version": "Version",
         "date": "Enddatum",
         "state": "Status",
+        "handling": "Bearbeitet durch",
         "servers": "Server",
         "applications": "Anwendungen",
         "missing": "Fehlende Daten",
@@ -401,7 +411,21 @@
       },
       "detail": {
         "servers": "Server",
-        "applications": "Anwendungen"
+        "applications": "Anwendungen",
+        "actions": "Bearbeitet durch",
+        "linkedServers_one": "{{linked}} von {{count}} Server",
+        "linkedServers_other": "{{linked}} von {{count}} Servern",
+        "plannedEnd": "Geplantes Ende {{date}}",
+        "noPlannedEnd": "Kein geplantes Ende",
+        "otherActions": "Weitere verknüpfte Projekte und Anfragen",
+        "from": "Aus {{reference}}",
+        "fromRequest": "Aus einer Anfrage",
+        "fromTask": "Aus einer Aufgabe",
+        "due": "Fällig am {{date}}",
+        "noDue": "Kein Fälligkeitsdatum",
+        "target": "Gewünscht bis {{date}}",
+        "noTarget": "Kein Wunschtermin",
+        "uncovered": "Nicht abgedeckt"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -415,7 +439,51 @@
       },
       "empty": {
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
-        "gaps": "Keine fehlenden Daten."
+        "gaps": "Keine fehlenden Daten.",
+        "filtered": "Keine Frist entspricht diesem Filter."
+      },
+      "actions": {
+        "attach": "Projekt, Anfrage oder Aufgabe zuordnen",
+        "attachThis": "Zuordnen",
+        "attachNamed": "{{name}} dieser Frist zuordnen",
+        "detach": "Zuordnung von {{name}} aufheben",
+        "createTitle": "„{{name}}“ erstellen",
+        "create": {
+          "task": "Neue Aufgabe",
+          "request": "Neue Anfrage",
+          "project": "Neues Projekt"
+        },
+        "newName": "Supportende: {{name}}",
+        "search": "Nach Name oder Referenz suchen",
+        "attachFailed": "Die Zuordnung konnte nicht erstellt werden.",
+        "detachFailed": "Die Zuordnung konnte nicht aufgehoben werden.",
+        "createdNotAttached": "{{name}} wurde erstellt, konnte aber nicht zugeordnet werden.",
+        "linkFailed": "Die Server und Anwendungen konnten nicht verknüpft werden.",
+        "createdNotLinked": "{{name}} wurde erstellt und zugeordnet, aber die Server und Anwendungen konnten nicht verknüpft werden.",
+        "createFailed": "Das Erstellen ist fehlgeschlagen."
+      },
+      "actionCount": {
+        "project_one": "{{count}} Projekt",
+        "project_other": "{{count}} Projekte",
+        "request_one": "{{count}} Anfrage",
+        "request_other": "{{count}} Anfragen",
+        "task_one": "{{count}} Aufgabe",
+        "task_other": "{{count}} Aufgaben"
+      },
+      "hiddenCount_one": "{{count}} Element, auf das Sie keinen Zugriff haben",
+      "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben",
+      "uncovered": "Nicht abgedeckte Server",
+      "uncoveredCount_one": "{{count}} Server nicht abgedeckt",
+      "uncoveredCount_other": "{{count}} Server nicht abgedeckt",
+      "dialog": {
+        "name": "Name",
+        "ticked": "{{ticked}} von {{total}}",
+        "dates": {
+          "task": "Fälligkeitsdatum",
+          "request": "Ziellieferdatum",
+          "project": "Frist"
+        },
+        "linkTitle": "Server und Anwendungen mit {{name}} verknüpfen"
       }
     },
     "vulnerabilities": {
@@ -3000,6 +3068,7 @@
         "moveHopDown": "Hop nach unten verschieben",
         "moveDown": "Nach unten",
         "removeHop": "Hop entfernen",
+        "portPlaceholder": "z. B. 8443",
         "protocolsOverride": "Protokolle (überschrieben)",
         "notesPlaceholder": "z. B. übernimmt die TLS-Terminierung",
         "destinationPorts": "Ports des Zieldienstes: festgelegt in {{tab}}",

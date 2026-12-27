@@ -23,6 +23,7 @@ import { TechnologyLinksCsvService } from './technology-links-csv.service';
 import { TechnologyLinksService } from './technology-links.service';
 import { TechnologyReachService } from './technology-reach.service';
 import { EndOfSupportController } from './reports/end-of-support.controller';
+import { DeadlineActionLinksService } from './reports/deadline-action-links.service';
 import { EndOfSupportService } from './reports/end-of-support.service';
 
 /**
@@ -52,8 +53,9 @@ import { EndOfSupportService } from './reports/end-of-support.service';
     CveNamesService,
     TechnologyCatalogSyncService,
     EndOfSupportService,
+    DeadlineActionLinksService,
     ApplicationConversionService,
   ],
-  exports: [TechnologiesService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, EndOfSupportService],
+  exports: [TechnologiesService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, EndOfSupportService, DeadlineActionLinksService],
 })
 export class TechnologiesModule {}

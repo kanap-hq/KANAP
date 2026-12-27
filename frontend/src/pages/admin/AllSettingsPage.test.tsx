@@ -99,7 +99,7 @@ describe('AllSettingsPage', () => {
     renderPage();
     // The title of an Administration page, without the grey mention beside it.
     expect(screen.getByRole('heading', { name: 'All settings' }).parentElement).toHaveTextContent(/^All settings$/);
-    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget', 'Administration']);
+    expect(groupNames()).toEqual(['My account', 'AI agents', 'IT landscape', 'Portfolio', 'Knowledge', 'Budget', 'Administration']);
     expect(linksOf('My account')).toEqual(['Profile', 'Security', 'Notifications', 'Appearance', 'Connected apps', 'Customize the home page']);
     // Every page says where it lives, the home page included.
     expect(screen.getByRole('link', { name: 'Customize the home page' }).parentElement).toHaveTextContent('My account');
@@ -123,7 +123,7 @@ describe('AllSettingsPage', () => {
   it('shows the installation pages to the Administrator on site, Authentication, and neither billing nor sample data', () => {
     as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
     renderPage();
-    expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget', 'Administration', 'Installation']);
+    expect(groupNames()).toEqual(['My account', 'AI agents', 'IT landscape', 'Portfolio', 'Knowledge', 'Budget', 'Administration', 'Installation']);
     expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks', 'Configuration file']);
     const administration = linksOf('Administration');
     expect(administration).not.toContain('Billing');

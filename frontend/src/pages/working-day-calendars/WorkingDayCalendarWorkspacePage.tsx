@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -353,9 +354,14 @@ export default function WorkingDayCalendarWorkspacePage() {
       writing={creation.writing}
       done={!isCreate}
     />
-  ) : canDelete && data ? (
-    <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
-  ) : undefined;
+  ) : (
+    <>
+      {canDelete && data && (
+        <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
+      )}
+      <CloseRecordButton onClose={handleClose} />
+    </>
+  );
 
   if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${WORKING_DAY_CALENDARS_PATH}${listContext ? `?${listContext}` : ''}`} />;
 

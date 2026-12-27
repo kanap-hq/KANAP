@@ -138,12 +138,13 @@ async function main() {
     // No cacheable prefix: the system prompt as it is, cached by the automatic breakpoint only.
     assert.equal(bodies.at(-1)!.system, 'You are a test.');
 
-    // Tools, then the fixed part of the system prompt with its own breakpoint, then the person
-    // and the clock, then the history under the automatic breakpoint: two breakpoints of four.
+    // Tools, then the fixed part of the system prompt with its own breakpoint, then the person,
+    // then the history under the automatic breakpoint: three breakpoints of four.
+    // The one on the last tool keeps the definitions when the fixed part changes with the request.
     await run({
       systemPrompt: 'Fixed rules.\n\nTenant and current user context: Alex, 20:41.',
       systemPromptCacheablePrefix: 'Fixed rules.',
-      tools: [{ name: 'query_entities', description: 'Query.', parameters: { type: 'object', properties: {} } }],
+      tools: ['query_entities', 'search_all'].map((name) => ({ name, description: 'Query.', parameters: { type: 'object', properties: {} } })),
     });
     const cached = bodies.at(-1)!;
     assert.deepEqual(cached.system, [
@@ -151,8 +152,8 @@ async function main() {
       { type: 'text', text: 'Tenant and current user context: Alex, 20:41.' },
     ]);
     assert.deepEqual(cached.cache_control, { type: 'ephemeral' });
-    assert.deepEqual((cached.tools as any[]).map((tool) => tool.name), ['query_entities']);
-    assert.equal(JSON.stringify(cached.tools).includes('cache_control'), false, 'the system breakpoint covers the tools');
+    assert.deepEqual((cached.tools as any[]).map((tool) => tool.name), ['query_entities', 'search_all']);
+    assert.deepEqual((cached.tools as any[]).map((tool) => tool.cache_control), [undefined, { type: 'ephemeral' }], 'one breakpoint, on the last tool');
     assert.equal(JSON.stringify(cached.messages).includes('cache_control'), false, 'the automatic breakpoint places itself');
 
     // A prefix the prompt does not start with is ignored, never sent as a second copy.

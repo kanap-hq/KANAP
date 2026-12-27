@@ -29,6 +29,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
 import { useTenant } from '../../tenant/TenantContext';
 import { useLocale } from '../../i18n/useLocale';
+import { formatCount } from '../../i18n/formatters';
 import { formatShortInstantDate } from '../../lib/dateFormat';
 import {
   aiAdminApi,
@@ -538,8 +539,8 @@ export default function AdminAiPage() {
                     <Stack spacing={0.75} sx={{ mt: 0.5 }}>
                       <Typography sx={{ fontSize: 13 }}>
                         {t('aiAdmin.provider.builtinUsage.summary', {
-                          count: builtinUsageQuery.data.count,
-                          limit: builtinUsageQuery.data.limit,
+                          count: formatCount(builtinUsageQuery.data.count, locale),
+                          limit: formatCount(builtinUsageQuery.data.limit, locale),
                         })}
                       </Typography>
                       <LinearProgress variant="determinate" value={Math.round(builtinUsageRatio * 100)} color={builtinUsageColor} />

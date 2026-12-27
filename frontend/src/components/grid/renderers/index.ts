@@ -56,6 +56,7 @@ export {
   createLinkCellRenderer,
   wholeCellLinkSx,
   aboveCellLinkSx,
+  levelCellSx,
   ExternalLinkRenderer,
   EmailLinkRenderer,
   PhoneLinkRenderer,

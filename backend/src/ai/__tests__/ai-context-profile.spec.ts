@@ -5,6 +5,7 @@ import {
   budgetLineRefFromUrl,
   filterProviderToolsForProfile,
   listAiContextProfiles,
+  rankToolsForProfile,
   selectAiContextProfile,
   selectAiContextProfileForTurn,
 } from '../ai-context-profile';
@@ -97,7 +98,7 @@ async function testFiltersProviderToolsForProfile() {
   assert.deepEqual(selected.map((item) => item.name), ['web_search']);
 }
 
-async function testNonWebProfilesExposeAllKanapToolsButPrioritizeProfileTools() {
+async function testNonWebProfilesOfferEveryToolInOneOrder() {
   const profile = selectAiContextProfile('Show me overdue tasks');
   const selected = filterProviderToolsForProfile(
     [
@@ -111,8 +112,20 @@ async function testNonWebProfilesExposeAllKanapToolsButPrioritizeProfileTools() 
 
   assert.deepEqual(
     selected.map((item) => item.name),
-    ['search_all', 'query_entities', 'create_task'],
+    ['create_task', 'query_entities', 'search_all'],
   );
+  // The prompt's list puts the profile's own tools first.
+  assert.deepEqual(rankToolsForProfile(selected, profile).map((item) => item.name), ['search_all', 'query_entities', 'create_task']);
+
+  // The definitions open the request: one order in every profile keeps them in the providers' caches,
+  // and a tool that comes and goes (web search, undo) moves none of the others.
+  const registry = ['undo_preview', 'web_search', 'create_task', 'query_entities', 'search_all'].map(tool);
+  for (const candidate of listAiContextProfiles()) {
+    if (candidate.promptMode === 'minimal' || candidate.promptMode === 'web') continue;
+    const names = filterProviderToolsForProfile(registry, candidate).map((item) => item.name);
+    assert.deepEqual(names.slice(0, 3), ['create_task', 'query_entities', 'search_all'], candidate.name);
+    assert.equal(names[3], 'undo_preview', candidate.name);
+  }
 }
 
 function testIncidentWritesChooseTheBusinessRecordTools() {
@@ -800,7 +813,7 @@ function testFindSettingIsOfferedInEveryProfileWithTools() {
     const offered = filterProviderToolsForProfile(TOOLS, profile).map((item) => item.name);
     // The greeting profile offers no tool, the web profile web search and find_setting.
     if (name === 'minimal') assert.deepEqual(offered, [], name);
-    else if (name === 'web') assert.deepEqual(offered, ['web_search', 'find_setting'], name);
+    else if (name === 'web') assert.deepEqual(offered, ['find_setting', 'web_search'], name);
     else assert.ok(offered.includes('find_setting'), `${name} offers find_setting`);
   }
 }
@@ -819,7 +832,7 @@ async function run() {
   await testTaskWriteProfileIncludesBulkAssigneePreviewTool();
   await testSelectsExpectedProfilesForObservedWorkflows();
   await testFiltersProviderToolsForProfile();
-  await testNonWebProfilesExposeAllKanapToolsButPrioritizeProfileTools();
+  await testNonWebProfilesOfferEveryToolInOneOrder();
   testDeleteRecordFollowsTheFamilyWriteProfiles();
   testBlReferenceNeedsABudgetWord();
   testIncidentWritesChooseTheBusinessRecordTools();

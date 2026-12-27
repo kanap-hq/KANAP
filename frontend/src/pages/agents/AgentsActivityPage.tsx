@@ -1,3 +1,4 @@
+import { labelled } from '../../i18n/formatters';
 import React from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
@@ -53,7 +54,7 @@ function hasInlineDetail(detail: AiAgentControlActivityDetail | null | undefined
 // One-line at-a-glance summary so the timeline shows what happened without expanding.
 // Checks carry their summary in the row title already, so they get no preview line.
 function DetailPreview({ detail }: { detail: AiAgentControlActivityDetail }) {
-  const { t } = useTranslation(['agents']);
+  const { t, i18n } = useTranslation(['agents']);
   let text: string | null = null;
   if (detail.check) {
     return null;
@@ -61,7 +62,7 @@ function DetailPreview({ detail }: { detail: AiAgentControlActivityDetail }) {
   if (detail.changes && detail.changes.length > 0) {
     const change = detail.changes[0];
     const field = t(`activity.fields.${change.field}`, { defaultValue: humanize(change.field) });
-    text = `${field}: ${change.from ? `${humanize(change.from)} → ` : ''}${humanize(change.to ?? '')}`;
+    text = labelled(field, `${change.from ? `${humanize(change.from)} → ` : ''}${humanize(change.to ?? '')}`, i18n.language);
     if (detail.changes.length > 1) text += ` (+${detail.changes.length - 1})`;
   } else if (detail.body) {
     text = detail.body.split('\n')[0];
@@ -99,7 +100,7 @@ function useCheckSummary() {
 }
 
 function CheckDetail({ check }: { check: AiAgentControlActivityCheck }) {
-  const { t } = useTranslation(['agents']);
+  const { t, i18n } = useTranslation(['agents']);
   return (
     <Stack spacing={0.5}>
       <Typography variant="body2">
@@ -111,7 +112,7 @@ function CheckDetail({ check }: { check: AiAgentControlActivityCheck }) {
       </Typography>
       {check.reason && (
         <Typography variant="body2">
-          <Box component="span" sx={{ color: 'text.secondary' }}>{t('activity.reason')}: </Box>
+          <Box component="span" sx={{ color: 'text.secondary' }}>{labelled(t('activity.reason'), '', i18n.language)}</Box>
           {check.reason}
         </Typography>
       )}
@@ -125,7 +126,7 @@ function CheckDetail({ check }: { check: AiAgentControlActivityCheck }) {
 // Full plain-language detail of a single timeline entry (proposed message, field
 // changes, the reason and the reviewer's note, sources cited).
 function ActivityDetail({ detail }: { detail: AiAgentControlActivityDetail }) {
-  const { t } = useTranslation(['agents']);
+  const { t, i18n } = useTranslation(['agents']);
   return (
     <Stack spacing={1} sx={{ mt: 1, p: 1.25, borderRadius: 1, bgcolor: 'kanap.bg.composer', border: '1px solid', borderColor: 'divider' }}>
       {detail.check && <CheckDetail check={detail.check} />}
@@ -150,7 +151,7 @@ function ActivityDetail({ detail }: { detail: AiAgentControlActivityDetail }) {
       )}
       {detail.reason && (
         <Typography variant="body2">
-          <Box component="span" sx={{ color: 'text.secondary' }}>{t('activity.reason')}: </Box>
+          <Box component="span" sx={{ color: 'text.secondary' }}>{labelled(t('activity.reason'), '', i18n.language)}</Box>
           {detail.reason}
         </Typography>
       )}
