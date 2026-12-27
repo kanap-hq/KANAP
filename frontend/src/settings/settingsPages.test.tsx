@@ -230,7 +230,7 @@ function menuContextFor(grant: Grant, mode: DeploymentMode, host: SettingsHost):
     claims: { isGlobalAdmin: grant.administrator, isPlatformAdmin: grant.platformAdmin },
     hasLevel,
     dataAccessLimited: grant.limited,
-    features: { billing: true, sso: true, sampleData: true },
+    features: { billing: true, sampleData: true },
     aiSettingsAvailable,
     canShowIntegrations: aiSettingsAvailable || hasLevel('infrastructure', 'admin'),
   };
@@ -276,7 +276,7 @@ vi.mock('../config/FeaturesContext', () => ({
   useFeatures: () => ({
     config: {
       deploymentMode: identity.mode === 'onprem' ? 'single-tenant' : 'multi-tenant',
-      features: { billing: true, sso: true, aiChat: true, aiSettings: true, aiMcp: true, sampleData: true },
+      features: { billing: true, aiChat: true, aiSettings: true, aiMcp: true, sampleData: true },
     },
     isSingleTenant: identity.mode === 'onprem',
   }),

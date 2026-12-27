@@ -2,6 +2,7 @@
 
 Esta guía explica cómo activar el SSO con Microsoft Entra (Azure AD) en un despliegue on-premise de Kadratis.
 El SSO con Entra es opcional; si no lo configura, la autenticación local con correo y contraseña sigue disponible.
+Para otro proveedor, por ejemplo Keycloak, consulte [SSO con OpenID Connect](sso-openid-connect.md). Un espacio de trabajo usa un solo proveedor a la vez.
 
 ## Descripción general
 
@@ -94,7 +95,7 @@ Esto solo omite la llamada `/me` a Microsoft Graph durante el inicio de sesión.
 
 1. Inicie sesión en Kadratis como Administrador con acceso a todos los datos
 2. Vaya a **Administración → Autenticación**
-3. En la tarjeta **Aplicación de Microsoft Entra**, rellene:
+3. En la tarjeta **Aplicación de Microsoft Entra**, haga clic en **Configurar** y rellene:
    - **Id. de aplicación (cliente)**: el valor anotado en el paso 1
    - **Secreto de cliente**: el valor copiado en el paso 2
    - **Autoridad**: `https://login.microsoftonline.com/<tenant-id>`, con el **Id. de directorio (inquilino)** anotado en el paso 1

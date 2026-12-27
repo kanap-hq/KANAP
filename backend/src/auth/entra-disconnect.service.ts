@@ -4,14 +4,15 @@ import type { EntityManager } from 'typeorm';
 import { UsersService } from '../users/users.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { writeAuditLog } from '../audit/audit.service';
+import { deleteOidcSettings } from './oidc/oidc-settings.service';
 import { LINK_CONFIRMATION_HASH_PREFIX, lockTenantConnectionForChange } from './entra-link-confirmation';
 
 /** The shortest password, as for a password reset (`CompletePasswordResetDto`). */
 export const LOCAL_PASSWORD_MIN_LENGTH = 8;
 
 /**
- * What removing the workspace's Microsoft connection does to its accounts, for the confirmation:
- * among the linked accounts that may sign in with a password (enabled or invited, main role other
+ * What removing the workspace's sign-in connection does to its accounts, for the confirmation:
+ * among the linked accounts that may sign in with a password (enabled or invited, a role other
  * than Contact), how many keep a password and how many have none and set one with "Forgot
  * password". The administrator who disconnects counts with those who keep one: without a password,
  * they set it in the same confirmation (`password_required`).
@@ -26,7 +27,8 @@ export type DisconnectSummary = {
 const LINKED = `(u.external_auth_provider IS NOT NULL OR u.external_subject IS NOT NULL)`;
 
 /**
- * Removing the workspace's Microsoft connection (Administration > Authentication, Disconnect).
+ * Removing the workspace's sign-in connection, Microsoft or OpenID Connect (Administration >
+ * Authentication, Disconnect).
  * Every linked account of the workspace becomes local in the same transaction: its link is
  * removed, a password it holds stays, and "Forgot password" works for it again. No e-mail is sent.
  */
@@ -47,7 +49,10 @@ export class EntraDisconnectService {
          SELECT u.id = $2::uuid AS is_actor,
                 ${LINKED} AS linked,
                 COALESCE(u.password_hash, '') <> '' AS has_password,
-                u.status IN ('enabled', 'invited') AND lower(trim(COALESCE(r.role_name, ''))) <> 'contact' AS can_sign_in
+                u.status IN ('enabled', 'invited') AND (
+                  lower(trim(COALESCE(r.role_name, ''))) <> 'contact'
+                  OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND ur.role_id <> u.role_id)
+                ) AS can_sign_in
            FROM users u
            LEFT JOIN roles r ON r.tenant_id = u.tenant_id AND r.id = u.role_id
           WHERE u.tenant_id = $1 AND (${LINKED} OR u.id = $2::uuid)
@@ -63,7 +68,7 @@ export class EntraDisconnectService {
 
   /**
    * Removes the connection in the caller's transaction (the request's). Locks, in this order: the
-   * workspace's Microsoft connection, alone (`lockTenantConnectionForChange`), which a Microsoft
+   * workspace's sign-in connection, alone (`lockTenantConnectionForChange`), which a
    * sign-in that links an account holds shared while it does (`lockTenantConnection`), then the
    * accounts' rows by id (`lockPeople` order). It is an advisory lock: the workspace's row is
    * read without a lock and updated at the end like any write of the workspace, so the
@@ -77,7 +82,7 @@ export class EntraDisconnectService {
   async disconnect(
     manager: EntityManager,
     input: { tenantId: string; actorId: string | null; password?: unknown },
-  ): Promise<{ unlinked: number; entraTenantId: string }> {
+  ): Promise<{ unlinked: number; entraTenantId: string | null }> {
     const { tenantId, actorId } = input;
     await lockTenantConnectionForChange(manager, tenantId);
     const [tenant] = await manager.query(
@@ -86,11 +91,12 @@ export class EntraDisconnectService {
          FROM tenants WHERE id = $1`,
       [tenantId],
     );
-    if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
+    const provider = tenant?.sso_provider;
+    if (provider !== 'oidc' && !(provider === 'entra' && tenant.entra_tenant_id)) {
       throw new ConflictException({
         statusCode: 409,
         code: 'SSO_NOT_CONNECTED',
-        message: 'Microsoft sign-in is not connected for this workspace.',
+        message: 'Single sign-on is not connected for this workspace.',
       });
     }
 
@@ -110,7 +116,7 @@ export class EntraDisconnectService {
         throw new BadRequestException({
           statusCode: 400,
           code: 'LOCAL_PASSWORD_REQUIRED',
-          message: `Set a password of at least ${LOCAL_PASSWORD_MIN_LENGTH} characters for your own account to disconnect Microsoft sign-in.`,
+          message: `Set a password of at least ${LOCAL_PASSWORD_MIN_LENGTH} characters for your own account to disconnect single sign-on.`,
         });
       }
       const hash = await argon2.hash(password, { type: argon2.argon2id });
@@ -120,7 +126,7 @@ export class EntraDisconnectService {
     const unlinked = await this.users.unlinkExternalSignIns(
       accounts.filter((account) => account.linked).map((account) => account.id),
       actorId,
-      { manager, sourceRef: 'entra-disconnect' },
+      { manager, sourceRef: `${provider}-disconnect` },
     );
     await manager.query(
       `UPDATE password_reset_tokens SET used_at = now()
@@ -132,6 +138,7 @@ export class EntraDisconnectService {
       { sso_provider: 'none' as any, sso_enabled: false as any, entra_tenant_id: null as any, entra_metadata: null as any },
       { manager },
     );
+    if (provider === 'oidc') await deleteOidcSettings(manager, tenantId, actorId);
     await writeAuditLog(manager, {
       table: 'tenants',
       recordId: tenantId,
@@ -152,8 +159,8 @@ export class EntraDisconnectService {
         ...(tenant.sync_off === true ? { directory_sync_enabled: true } : {}),
       },
       userId: actorId,
-      sourceRef: 'entra-disconnect',
+      sourceRef: `${provider}-disconnect`,
     });
-    return { unlinked: unlinked.length, entraTenantId: tenant.entra_tenant_id };
+    return { unlinked: unlinked.length, entraTenantId: tenant.entra_tenant_id ?? null };
   }
 }

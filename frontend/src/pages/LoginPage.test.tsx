@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(),
   sso: false,
   microsoftSignIn: true,
+  oidcSignIn: null as string | null,
 }));
 
 vi.mock('../api', () => ({
@@ -27,6 +28,7 @@ vi.mock('../tenant/TenantContext', () => ({
   useTenant: () => ({
     isPlatformHost: false,
     microsoftSignIn: mocks.microsoftSignIn,
+    oidcSignIn: mocks.oidcSignIn,
   }),
 }));
 
@@ -53,9 +55,9 @@ const i18n = vi.hoisted(() => {
     'auth:login.ssoMicrosoft': 'Sign in with Microsoft',
   };
   // A stable t: a new function on each render would loop effects.
-  const t = (key: string, options?: { count?: number; email?: string }) =>
+  const t = (key: string, options?: { count?: number; email?: string; provider?: string }) =>
     labels[key]
-    ?? (options?.count !== undefined ? `${key}:${options.count}` : options?.email !== undefined ? `${key}:${options.email}` : key);
+    ?? (options?.count !== undefined ? `${key}:${options.count}` : options?.email !== undefined ? `${key}:${options.email}` : options?.provider !== undefined ? `${key}:${options.provider}` : key);
   return { t };
 });
 
@@ -216,6 +218,25 @@ describe('LoginPage', () => {
     expect(screen.getByRole('alert').textContent).toBe(message);
   });
 
+  it.each([
+    ['SSO_ACCOUNT_LINKED', 'auth:login.externalAccountLinked'],
+    ['oidc_email_unverified', 'auth:login.externalEmailUnverified'],
+    ['oidc_timeout', 'auth:login.externalUnreachable'],
+    ['SSO_SIGN_IN_NOT_SET_UP', 'auth:login.externalNotSetUp'],
+    ['SSO_FAILED', 'auth:login.externalFailed'],
+  ])('explains an OpenID Connect sign-in refused with %s', (code, message) => {
+    renderLogin(`/login?ssoError=${code}`);
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('names the address an OpenID Connect link confirmation went to, and the link once made', () => {
+    const { unmount } = renderLogin({ pathname: '/login', search: '?ssoNotice=SSO_LINK_SENT', hash: '#to=julie%40example.com' });
+    expect(screen.getByRole('status').textContent).toBe('auth:login.externalLinkSent:julie@example.com');
+    unmount();
+    renderLogin({ pathname: '/login', state: { accountLinked: true } });
+    expect(screen.getByRole('status').textContent).toBe('auth:login.externalLinked');
+  });
+
   it('names the address a Microsoft link confirmation went to', () => {
     renderLogin({ pathname: '/login', search: '?ssoNotice=ENTRA_LINK_SENT', hash: '#to=julie%40example.com' });
     expect(screen.getByRole('status').textContent).toBe('auth:login.ssoLinkSent:julie@example.com');
@@ -305,6 +326,19 @@ describe('LoginPage', () => {
       mocks.sso = false;
       renderLogin('/login');
       expect(screen.queryByRole('button', { name: 'Sign in with Microsoft' })).toBeNull();
+    });
+
+    it('offers the workspace server in place of Microsoft', () => {
+      mocks.oidcSignIn = 'Keycloak';
+      try {
+        renderLogin(`/login?returnTo=${encodeURIComponent(consentPath)}`);
+        expect(screen.queryByRole('button', { name: 'Sign in with Microsoft' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'auth:login.signInWith:Keycloak' }));
+        expect(assigned).toContain('/auth/oidc/login?');
+        expect(redirectToOf(assigned)).toBe(consentPath);
+      } finally {
+        mocks.oidcSignIn = null;
+      }
     });
 
     it('passes the home page for any other return path', () => {

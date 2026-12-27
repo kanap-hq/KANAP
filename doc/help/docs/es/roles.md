@@ -152,7 +152,7 @@ El rol de **Contacto** es un rol especial del sistema para usuarios que aparecen
 
 Si alguien con el rol de Contacto necesita usar activamente Kadratis, cambie su rol a un rol regular (p. ej., Lector, Miembro) e invítelo.
 
-Hay una excepción: la persona creada automáticamente en su primer inicio de sesión con Microsoft también tiene el rol de Contacto. Puede iniciar sesión, pero solo llega a la página de acceso pendiente hasta que le asigne un rol. La cuadrícula la muestra como **Acceso pendiente**.
+Hay una excepción: la persona creada automáticamente en su primer inicio de sesión con Microsoft u OpenID Connect también tiene el rol de Contacto. Puede iniciar sesión, pero solo llega a la página de acceso pendiente hasta que le asigne un rol. La cuadrícula la muestra como **Acceso pendiente**.
 
 ## Gestión de roles
 

@@ -248,7 +248,7 @@ export const en = {
   auth: {
     ssoUserProvisioned: {
       subject: '{{userName}} is waiting for access',
-      sentence: '{{userName}} ({{userEmail}}) has just signed in with Microsoft Entra. Their account was created without any access, until you assign them a role.',
+      sentence: '{{userName}} ({{userEmail}}) has just signed in with {{provider}}. Their account was created without any access, until you assign them a role.',
       cta: 'Open the users',
     },
     activation: {
@@ -269,6 +269,13 @@ export const en = {
       requestedBy: 'Microsoft account: {{account}}, {{date}}',
       button: 'Link my Microsoft account',
     },
+    ssoLinkConfirmation: {
+      subject: 'Confirm your {{provider}} sign-in on {{organisation}}',
+      intro: 'A sign-in with {{provider}} used your address. The button below links this {{provider}} account to your account; it remains valid for {{duration}}.',
+      ignore: 'If you did not sign in with {{provider}}, ignore this message: nothing changes on your account.',
+      requestedBy: '{{provider}} account: {{account}}, {{date}}',
+      button: 'Link my {{provider}} account',
+    },
     userInvite: {
       subject: 'Invitation to join {{organisation}}',
       intro: '{{inviterName}} invites you to join {{place}}.',
@@ -285,6 +292,7 @@ export const en = {
       placeWorkspace: `the {{organisation}} workspace on ${PRODUCT_NAME}`,
       placeProduct: PRODUCT_NAME,
       signIn: 'Sign in with your Microsoft account: on the sign-in page, choose "Sign in with Microsoft".',
+      signInWithProvider: 'Sign in with your {{provider}} account: on the sign-in page, choose "Sign in with {{provider}}".',
       address: 'Workspace address:',
       textAction: 'Open {{organisation}}: {{url}}',
     },

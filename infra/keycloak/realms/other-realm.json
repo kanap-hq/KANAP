@@ -1,0 +1,74 @@
+{
+  "realm": "other",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"username\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"email\", \"displayName\": \"email\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"firstName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"lastName\", \"displayName\": \"lastName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}], \"unmanagedAttributePolicy\": \"ENABLED\"}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kadratis",
+      "name": "Kadratis",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kadratis-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://fromage.lvh.me/api/auth/oidc/callback",
+        "http://oidc-a.lvh.me/api/auth/oidc/callback",
+        "http://oidc-b.lvh.me/api/auth/oidc/callback",
+        "http://127.0.0.1:8091/api/auth/oidc/callback",
+        "http://localhost:8091/api/auth/oidc/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Keycloak",
+      "email": "alice@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "mallory",
+      "enabled": true,
+      "firstName": "Mallory",
+      "lastName": "Keycloak",
+      "email": "bob@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

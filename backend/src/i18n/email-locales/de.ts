@@ -241,7 +241,7 @@ export const de: EmailStrings = {
   auth: {
     ssoUserProvisioned: {
       subject: '{{userName}} wartet auf Zugriff',
-      sentence: '{{userName}} ({{userEmail}}) hat sich gerade mit Microsoft Entra angemeldet. Das Konto wurde ohne jeden Zugriff angelegt, bis Sie ihm eine Rolle zuweisen.',
+      sentence: '{{userName}} ({{userEmail}}) hat sich gerade mit {{provider}} angemeldet. Das Konto wurde ohne jeden Zugriff angelegt, bis Sie ihm eine Rolle zuweisen.',
       cta: 'Benutzer öffnen',
     },
     activation: {
@@ -262,6 +262,13 @@ export const de: EmailStrings = {
       requestedBy: 'Microsoft-Konto: {{account}}, {{date}}',
       button: 'Mein Microsoft-Konto verknüpfen',
     },
+    ssoLinkConfirmation: {
+      subject: 'Anmeldung mit {{provider}} für {{organisation}} bestätigen',
+      intro: 'Bei einer Anmeldung mit {{provider}} wurde Ihre Adresse verwendet. Mit der Schaltfläche unten verknüpfen Sie dieses Konto bei {{provider}} mit Ihrem Konto. Sie bleibt {{duration}} gültig.',
+      ignore: 'Wenn Sie sich nicht mit {{provider}} angemeldet haben, ignorieren Sie diese Nachricht: An Ihrem Konto ändert sich nichts.',
+      requestedBy: 'Konto bei {{provider}}: {{account}}, {{date}}',
+      button: 'Mein Konto bei {{provider}} verknüpfen',
+    },
     userInvite: {
       subject: 'Einladung zu {{organisation}}',
       intro: '{{inviterName}} lädt Sie ein, {{place}} beizutreten.',
@@ -278,6 +285,7 @@ export const de: EmailStrings = {
       placeWorkspace: `dem Arbeitsbereich {{organisation}} auf ${PRODUCT_NAME}`,
       placeProduct: PRODUCT_NAME,
       signIn: 'Melden Sie sich mit Ihrem Microsoft-Konto an: Wählen Sie auf der Anmeldeseite „Mit Microsoft anmelden“.',
+      signInWithProvider: 'Melden Sie sich mit Ihrem Konto bei {{provider}} an: Wählen Sie auf der Anmeldeseite „Mit {{provider}} anmelden“.',
       address: 'Adresse des Arbeitsbereichs:',
       textAction: '{{organisation}} öffnen: {{url}}',
     },

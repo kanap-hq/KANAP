@@ -1821,7 +1821,7 @@
           "title": "Eine Kollegin, ein Kollege",
           "portfolioTitle": "Ihr Mitwirkendenprofil",
           "hint": {
-            "budget": "Laden Sie Ihre Kolleginnen und Kollegen ein, indem Sie ihre Benutzerkonten anlegen. Über das Menü Authentifizierung richten Sie SSO mit Entra ID ein.",
+            "budget": "Laden Sie Ihre Kolleginnen und Kollegen ein, indem Sie ihre Benutzerkonten anlegen. Über das Menü Authentifizierung richten Sie SSO mit Entra ID oder OpenID Connect ein.",
             "cartography": "Laden Sie eine verantwortliche Person für eine Anwendung oder ein Asset ein.",
             "portfolio": "Hier ist Ihr Mitwirkendenprofil. Geben Sie Ihre Projektverfügbarkeit an."
           }

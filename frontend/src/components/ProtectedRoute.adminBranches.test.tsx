@@ -82,7 +82,7 @@ function menuContext(): AdminMenuContext {
     claims: { isGlobalAdmin: state.isGlobalAdmin, isPlatformAdmin: false },
     hasLevel,
     dataAccessLimited: false,
-    features: { billing: true, sso: true, sampleData: false },
+    features: { billing: true, sampleData: false },
     aiSettingsAvailable,
     canShowIntegrations: aiSettingsAvailable || hasLevel('infrastructure', 'admin'),
   };

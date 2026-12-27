@@ -95,7 +95,7 @@ Una vez borrado, el espacio de trabajo queda vacío y la página ofrece **Cargar
 - las cuentas de usuario reales y sus roles
 - la suscripción
 - el nombre, la dirección y el logotipo del espacio de trabajo
-- la conexión con Microsoft
+- la conexión de inicio de sesión único
 - la configuración de IA
 - el registro de auditoría
 

@@ -4,8 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useSearchParams } from 'react-router-dom';
-import { useSettingsPageFeatures } from '../../settings/useSettingsPageFeatures';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
@@ -14,7 +13,6 @@ import {
   ConnectionNotice,
   SettingField,
   SettingsPage,
-  SettingsSection,
   type ConnectionStatus,
 } from '../../components/settings';
 import api from '../../api';
@@ -26,6 +24,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useFeatures } from '../../config/FeaturesContext';
 import { KanapDialog, WorkingLabel } from '../../components/design';
 import EntraApplicationCard from '../../components/admin/EntraApplicationCard';
+import OidcSignInCard, { AUTH_SETTINGS_QUERY_KEY, OIDC_QUERY_KEY, returnedOidcTest } from '../../components/admin/OidcSignInCard';
 import { isInstallationOperator } from './adminMenu';
 
 type DirectorySyncInfo = {
@@ -54,7 +53,7 @@ type DisconnectSummary = {
 };
 
 type AuthSettings = {
-  sso_provider: 'none' | 'entra' | string;
+  sso_provider: 'none' | 'entra' | 'oidc' | string;
   entra_tenant_id: string | null;
   sso_enabled: boolean;
   /**
@@ -81,13 +80,19 @@ function metadataText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** Connected to Microsoft or to an OpenID Connect server: something to disconnect. */
+function hasProvider(settings: AuthSettings | undefined | null): boolean {
+  return isConnected(settings) || settings?.sso_provider === 'oidc';
+}
+
 /**
- * The card's status line. The installation without its Microsoft application wins; a connection
+ * The card's status line. The installation without its Microsoft application wins, an error only
+ * for a workspace that signs in with it; a connection
  * names the directory ("Contoso (contoso.com)", its name or its domain alone) and the day it was
  * made, each only when the server kept it.
  */
 function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translate, locale: string): ConnectionStatus {
-  if (!appConfigured) return { tone: 'danger', text: t('auth.entra.appMissing') };
+  if (!appConfigured) return { tone: isConnected(settings) ? 'danger' : 'neutral', text: t('auth.entra.appMissing') };
   if (!isConnected(settings)) return { tone: 'neutral', text: t('auth.entra.notConnected') };
   const metadata = settings.entra_metadata ?? {};
   const name = metadataText(metadata.directory_name);
@@ -102,8 +107,8 @@ function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translat
 
 export default function AdminAuthPage() {
   const { t } = useTranslation(['admin', 'common', 'validation']);
-  const { hasLevel, claims } = useAuth();
-  const { isPlatformHost } = useTenant();
+  const { hasLevel, claims, refreshMe } = useAuth();
+  const { isPlatformHost, oidcSignIn, refreshTenantInfo } = useTenant();
   const canRead = !isPlatformHost && hasLevel('organization', 'reader');
   // The actions lead to writing the persons of the whole workspace: Disconnect and Sync now write
   // them, Connect, Reconnect and the consent lead to a sync (which disables the linked accounts the
@@ -117,7 +122,6 @@ export default function AdminAuthPage() {
   // On site the operator of the installation sets its Microsoft application here.
   const dataAccessLimited = useDataAccessLimited();
   const installationOperator = isSingleTenant && isInstallationOperator({ singleTenant: true, platformHost: isPlatformHost, claims, dataAccessLimited });
-  const pageExists = useSettingsPageFeatures().sso;
 
   const [cardError, setCardError] = React.useState<string | null>(null);
   const [syncError, setSyncError] = React.useState<string | null>(null);
@@ -132,41 +136,36 @@ export default function AdminAuthPage() {
   const [dailyChoice, setDailyChoice] = React.useState<boolean | null>(null);
   const autosave = useSettingsAutosave();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const searchParams = React.useMemo(() => new URLSearchParams(location.search), [location.search]);
   const locale = useLocale();
   // Landing back from the Microsoft admin-consent screen (?consent=success|error)
   const [consentOutcome] = React.useState<string | null>(() => searchParams.get('consent'));
   // Landing back from the Microsoft connect handshake (?setup=success|error&reason=…)
   const [setupOutcome] = React.useState<string | null>(() => searchParams.get('setup'));
   const [setupReason] = React.useState<string | null>(() => searchParams.get('reason'));
+  // Landing back from a test of the OpenID Connect server (#oidcTest=…)
+  const [oidcTest] = React.useState(() => returnedOidcTest(location.hash));
   React.useEffect(() => {
-    if (searchParams.has('consent') || searchParams.has('setup') || searchParams.has('reason')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('consent');
-      next.delete('setup');
-      next.delete('reason');
-      setSearchParams(next, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
+    const returned = ['consent', 'setup', 'reason'].filter((name) => searchParams.has(name));
+    const test = location.hash.startsWith('#oidcTest=');
+    if (returned.length === 0 && !test) return;
+    const next = new URLSearchParams(searchParams);
+    for (const name of returned) next.delete(name);
+    navigate({ pathname: location.pathname, search: next.toString(), hash: test ? '' : location.hash }, { replace: true });
+  }, [location.hash, location.pathname, navigate, searchParams]);
 
   // Every hook runs before the refusal below: the rights or the host may change between two renders.
   const { data, isLoading, isError, error, refetch } = useQuery<AuthSettings, any>({
-    queryKey: ['admin-auth-settings'],
+    queryKey: AUTH_SETTINGS_QUERY_KEY,
     queryFn: async () => {
       const res = await api.get('/admin/auth/settings');
       return res.data;
     },
-    enabled: canRead && pageExists,
+    enabled: canRead,
   });
 
-  // The page exists with the installation's Microsoft application, or for a workspace connected to
-  // Microsoft (it then says the application is missing), and always on site, where the operator of
-  // the installation sets the application on it. Its route is always registered: the
-  // connection is known only once the session is read, which the protected routes wait for.
-  // Elsewhere it goes home, as an unknown address does.
-  if (!pageExists) {
-    return <Navigate to="/" replace />;
-  }
   if (!canRead) {
     return <ForbiddenPage />;
   }
@@ -197,6 +196,10 @@ export default function AdminAuthPage() {
   };
 
   const connected = isConnected(data);
+  const oidcActive = data?.sso_provider === 'oidc';
+  const oidcName = oidcSignIn ?? t('auth.oidc.title');
+  /** The sign-in page and the invitations follow a disconnect without a reload. */
+  const followed = () => Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: OIDC_QUERY_KEY }), refreshMe(), refreshTenantInfo()]);
   const sync = data?.directory_sync ?? null;
   const dailyOn = dailyChoice ?? sync?.enabled !== false;
 
@@ -205,7 +208,7 @@ export default function AdminAuthPage() {
     autosave.choose('directory_sync_enabled', async () => {
       try {
         await api.post('/admin/auth/directory-sync/settings', { enabled: checked });
-        queryClient.setQueryData<AuthSettings>(['admin-auth-settings'], (prev) =>
+        queryClient.setQueryData<AuthSettings>(AUTH_SETTINGS_QUERY_KEY, (prev) =>
           prev?.directory_sync ? { ...prev, directory_sync: { ...prev.directory_sync, enabled: checked } } : prev);
       } catch (failure) {
         if (!isTransientSaveFailure(failure)) setDailyChoice(null);
@@ -247,20 +250,20 @@ export default function AdminAuthPage() {
   };
 
   const handleDisconnect = async () => {
-    if (!connected || passwordTooShort) return;
+    if (!hasProvider(data) || passwordTooShort) return;
     setDisconnectError(null);
     setDisconnecting(true);
     try {
       await api.post('/admin/auth/disconnect', passwordRequired ? { password: ownPassword } : {});
       setDisconnectOpen(false);
-      await refetch();
+      await followed();
     } catch (e: any) {
       const message = getApiErrorMessage(e, t, t('auth.messages.disconnectFailed'));
       setDisconnectError(message);
       // The refusal may come from a state the page did not show (disconnected meanwhile, a password
       // removed): read it again, and close the confirmation when there is nothing left to disconnect.
       const fresh = await refetch();
-      if (fresh.data && !isConnected(fresh.data)) {
+      if (fresh.data && !hasProvider(fresh.data)) {
         setDisconnectOpen(false);
         setCardError(message);
       }
@@ -278,10 +281,10 @@ export default function AdminAuthPage() {
         ? <ConnectionNotice tone="success">{t('auth.messages.setupSuccess')}</ConnectionNotice>
         : undefined;
 
-  const cardActions = (
+  const cardActions = (appConfigured || (connected && unscopedUsersAdmin)) ? (
     <>
       {appConfigured && (
-        <Button variant="action-primary" onClick={handleConnect} disabled={!canWritePersons || busy}>
+        <Button variant="action-primary" onClick={handleConnect} disabled={!canWritePersons || busy || oidcActive}>
           {connecting
             ? t('auth.actions.connecting')
             : connected
@@ -300,7 +303,7 @@ export default function AdminAuthPage() {
         </Button>
       )}
     </>
-  );
+  ) : undefined;
 
   // The two counts of a sync, each with its own plural.
   const syncCounts = (refreshed: number, disabled: number) => ({
@@ -351,6 +354,50 @@ export default function AdminAuthPage() {
           ? <ConnectionNotice tone="error">{t('auth.sync.consentError')}</ConnectionNotice>
           : null;
 
+  // The sync is Microsoft's: it stays inside its card.
+  const syncPart = connected && appConfigured && sync ? {
+    title: t('auth.sync.title'),
+    hint: t('auth.sync.description'),
+    content: (
+      <Stack spacing={1}>
+        {/* The switch alone under the title: its name is read by assistive technology only. */}
+        <div>
+          <Switch
+            size="small"
+            checked={dailyOn}
+            disabled={!canWritePersons}
+            onChange={(event) => onDailySync(event.target.checked)}
+            inputProps={{
+              'aria-label': t('auth.sync.daily'),
+              ...(dailyError ? { 'aria-describedby': 'auth-daily-sync-error', 'aria-invalid': true } : {}),
+            }}
+          />
+          {dailyError && (
+            <Typography id="auth-daily-sync-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>{dailyError}</Typography>
+          )}
+        </div>
+        {syncState}
+        {syncNotice}
+        <Stack direction="row" spacing={1}>
+          {sync.status !== 'ok' && (
+            <Button
+              variant="action-primary"
+              href={canWritePersons && sync.consent_url ? sync.consent_url : undefined}
+              disabled={!canWritePersons || !sync.consent_url || syncing}
+            >
+              {t('auth.sync.grantAccess')}
+            </Button>
+          )}
+          {unscopedUsersAdmin && (
+            <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting} aria-busy={syncing || undefined}>
+              <WorkingLabel working={syncing}>{t('auth.sync.syncNow')}</WorkingLabel>
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    ),
+  } : undefined;
+
   return (
     <>
       <SettingsPage
@@ -367,9 +414,12 @@ export default function AdminAuthPage() {
               title={t('auth.entra.title')}
               configured={connected}
               dirty={false}
-              status={entraStatus(data, appConfigured, t, locale)}
+              status={oidcActive && appConfigured
+                ? { tone: 'neutral', text: t('auth.entra.otherProvider', { provider: oidcName }) }
+                : entraStatus(data, appConfigured, t, locale)}
               actions={cardActions}
               notice={cardNotice}
+              part={syncPart}
             >
               {connected && (
                 <SettingField label={t('auth.entra.tenantId')}>
@@ -385,54 +435,15 @@ export default function AdminAuthPage() {
                 </SettingField>
               )}
             </ConnectionCard>
-            {installationOperator && <EntraApplicationCard />}
-            {connected && appConfigured && sync && (
-              <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
-                <Stack spacing={1}>
-                  {/* The switch alone under the title: its name is read by assistive technology only. */}
-                  <div>
-                    <Switch
-                      size="small"
-                      checked={dailyOn}
-                      disabled={!canWritePersons}
-                      onChange={(event) => onDailySync(event.target.checked)}
-                      inputProps={{
-                        'aria-label': t('auth.sync.daily'),
-                        ...(dailyError ? { 'aria-describedby': 'auth-daily-sync-error', 'aria-invalid': true } : {}),
-                      }}
-                    />
-                    {dailyError && (
-                      <Typography id="auth-daily-sync-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>{dailyError}</Typography>
-                    )}
-                  </div>
-                  {syncState}
-                  {syncNotice}
-                  <Stack direction="row" spacing={1}>
-                    {sync.status !== 'ok' && (
-                      <Button
-                        variant="action-primary"
-                        href={canWritePersons && sync.consent_url ? sync.consent_url : undefined}
-                        disabled={!canWritePersons || !sync.consent_url || syncing}
-                      >
-                        {t('auth.sync.grantAccess')}
-                      </Button>
-                    )}
-                    {unscopedUsersAdmin && (
-                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting} aria-busy={syncing || undefined}>
-                        <WorkingLabel working={syncing}>{t('auth.sync.syncNow')}</WorkingLabel>
-                      </Button>
-                    )}
-                  </Stack>
-                </Stack>
-              </SettingsSection>
-            )}
+            {installationOperator && <EntraApplicationCard otherSignIn={oidcActive} />}
+            <OidcSignInCard canWrite={canWritePersons} microsoftConnected={connected} returnedTest={oidcTest} onDisconnect={openDisconnect} />
           </Stack>
         )}
       </SettingsPage>
       {summary && (
         <KanapDialog
           open={disconnectOpen}
-          title={t('auth.disconnect.title')}
+          title={oidcActive ? t('auth.disconnect.titleOther', { provider: oidcName }) : t('auth.disconnect.title')}
           onClose={() => { if (!disconnecting) setDisconnectOpen(false); }}
           onSave={handleDisconnect}
           saveLabel={t('auth.actions.disconnect')}

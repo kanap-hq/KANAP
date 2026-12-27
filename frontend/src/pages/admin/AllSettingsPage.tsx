@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
 import { useFeatures } from '../../config/FeaturesContext';
-import { useSettingsPageFeatures } from '../../settings/useSettingsPageFeatures';
 import { useTenant } from '../../tenant/TenantContext';
 import { useAiCapabilities } from '../../ai/useAiCapabilities';
 import PageHeader from '../../components/PageHeader';
@@ -45,8 +44,7 @@ export function normalizeSearchText(text: string): string {
 export function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode; context: AccessContext } {
   const { hasLevel, claims, profile } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
-  const { isSingleTenant } = useFeatures();
-  const features = useSettingsPageFeatures();
+  const { config: { features }, isSingleTenant } = useFeatures();
   const { isPlatformHost } = useTenant();
   const aiCapabilities = useAiCapabilities();
   const mode: DeploymentMode = isSingleTenant ? 'onprem' : 'cloud';
@@ -68,7 +66,6 @@ export function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: 
       host: isPlatformHost ? ('platform' as const) : ('organization' as const),
       features: {
         billing: features.billing,
-        sso: features.sso,
         aiSettings: features.aiSettings,
         aiMcp: features.aiMcp,
         sampleData: features.sampleData,

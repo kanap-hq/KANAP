@@ -74,13 +74,17 @@ function testAccountTypeLocalAndEntra() {
 
   const entra = compileAccountTypeFilter({ filterType: 'set', values: ['entra'] }, next());
   assert.ok(entra);
-  assert.match(entra.sql, /u\.external_auth_provider = :t0/);
-  assert.deepEqual(entra.params, { t0: 'entra' });
+  assert.equal(entra.sql, 'u.external_auth_provider IN (:...t0)');
+  assert.deepEqual(entra.params, { t0: ['entra'] });
 
   const both = compileAccountTypeFilter({ filterType: 'set', values: ['local', 'entra'] }, next());
   assert.ok(both);
-  assert.match(both.sql, /IS NULL/);
-  assert.match(both.sql, /'entra'/);
+  assert.equal(both.sql, '(u.external_auth_provider IS NULL OR u.external_auth_provider IN (:...t0))');
+  assert.deepEqual(both.params, { t0: ['entra'] });
+
+  const external = compileAccountTypeFilter({ filterType: 'set', values: ['oidc', 'entra'] }, next());
+  assert.deepEqual(external, { sql: 'u.external_auth_provider IN (:...t0)', params: { t0: ['entra', 'oidc'] } });
+  assert.deepEqual(compileAccountTypeFilter({ filterType: 'set', values: ['other'] }, next()), { sql: '1=0', params: {} });
 }
 
 function testDateBlankOnLastLogin() {

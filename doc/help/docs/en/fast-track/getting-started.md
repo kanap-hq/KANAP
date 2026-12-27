@@ -87,7 +87,7 @@ Update your personal information:
 If your account has no name yet, Kadratis asks for your first and last name after you sign in. **Later** hides the question in this browser.
 
 !!! info "SSO users"
-    If your organization uses Microsoft Entra ID (SSO), some fields are synced automatically and can't be edited in Kadratis.
+    If your organization uses Microsoft Entra ID, some fields are synced automatically and can't be edited in Kadratis.
 
 ### Notifications tab
 

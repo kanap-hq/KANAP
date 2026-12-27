@@ -25,7 +25,7 @@ Le module **Administration** regroupe les pages qui font fonctionner votre organ
 
 Le droit Utilisateurs couvre les personnes et les rôles. Authentification, Personnalisation et Journal d'audit suivent le droit Organisation : un rôle qui a `users:admin` sans le droit Organisation ne les voit pas dans le menu **Administration** et ne peut pas les ouvrir. Le niveau Lecteur d'Organisation suffit à lui seul pour afficher le menu **Administration** avec ces pages. Avec l'accès à toutes les données, il ouvre aussi Rôles, en lecture seule.
 
-**Cloud et on-premise** : Facturation et Données d'exemple n'existent que sur le service cloud. Authentification s'affiche quand votre installation propose la connexion avec Microsoft. La section Installation s'affiche sur une installation on-premise ; sur le service cloud, elle se trouve sur l'hôte de la plateforme.
+**Cloud et on-premise** : Facturation et Données d'exemple n'existent que sur le service cloud. La section Installation s'affiche sur une installation on-premise ; sur le service cloud, elle se trouve sur l'hôte de la plateforme.
 
 ---
 
@@ -51,7 +51,7 @@ Suivez votre abonnement, choisissez ou changez votre offre, tenez à jour vos in
 
 ## Authentification
 
-Connectez Microsoft Entra ID pour le single sign-on et suivez la synchronisation quotidienne de l'annuaire. Voir [Authentification](authentication.md).
+Configurez l'authentification unique avec Microsoft Entra ID ou votre propre serveur OpenID Connect, et suivez la synchronisation quotidienne de l'annuaire Microsoft. Voir [Authentification](authentication.md).
 
 ---
 
@@ -118,6 +118,6 @@ Vos propres paramètres (profil, mot de passe, notifications, apparence, applica
 
   - **Dupliquez les rôles intégrés** : Au lieu de créer des rôles de zéro, dupliquez un rôle intégré et ajustez les autorisations. Cela fait gagner du temps et vous assure de ne pas oublier de ressources importantes.
   - **Utilisez le multi-rôle pour la flexibilité** : Assignez aux utilisateurs plusieurs rôles pour combiner les autorisations, par exemple un rôle « Lecteur finance » plus un rôle « Chef de projet ».
-  - **Utilisez le SSO** : Si vous avez Microsoft 365, connectez Entra ID pour une gestion plus facile des utilisateurs et une synchronisation automatique des profils.
+  - **Utilisez le SSO** : Si vous avez Microsoft 365, connectez Entra ID pour une gestion plus facile des utilisateurs et une synchronisation automatique des profils. Avec votre propre serveur OpenID Connect, par exemple Keycloak, les personnes se connectent avec leur compte d'entreprise.
   - **Désactivez, ne supprimez pas** : Lorsque quelqu'un part, désactivez son compte pour préserver l'historique d'audit.
   - **Revoyez les autorisations régulièrement** : Auditez les autorisations des rôles périodiquement pour maintenir le principe du moindre privilège.

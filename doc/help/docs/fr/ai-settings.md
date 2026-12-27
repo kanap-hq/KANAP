@@ -193,7 +193,7 @@ Chaque clé ou application connectée accepte jusqu'à 60 requêtes par minute. 
 
 1. Ajoutez Kadratis comme connecteur personnalisé : dans Claude, ouvrez **Settings > Connectors** et cliquez sur **Add custom connector**.
 2. Collez l'adresse du serveur. Si Claude demande comment se connecter, choisissez **Sign in now** et **Use Claude's published identity**. **Register automatically** ne fonctionne pas avec Kadratis, et aucun identifiant client ni secret n'est nécessaire.
-3. Validez. Claude ouvre la page de connexion Kadratis. Connectez-vous avec votre mot de passe ou avec Microsoft.
+3. Validez. Claude ouvre la page de connexion Kadratis. Connectez-vous avec votre mot de passe ou par authentification unique.
 4. Kadratis affiche *Claude demande à lire vos données Kadratis*. L'écran indique ce que Claude peut faire (lire ce que vous voyez, dans la limite de vos droits d'accès), l'hôte vers lequel il revient, ainsi que le compte et l'espace de travail avec lesquels vous êtes connecté. Si le compte n'est pas le vôtre, cliquez sur **Ce n'est pas vous ?** pour vous connecter avec un autre.
 5. Cliquez sur **Autoriser**. Claude est connecté. **Refuser** ferme la demande et rien n'est connecté.
 
@@ -226,7 +226,7 @@ ChatGPT et Grok se connectent de la même façon que Claude.
 1. Ajoutez Kadratis comme serveur MCP personnalisé, avec l'adresse du serveur :
     - **ChatGPT** : ajoutez un serveur MCP personnalisé ou une application personnalisée. Le menu dépend de votre offre et de votre espace de travail, et un administrateur de l'espace de travail doit parfois l'autoriser d'abord. Voir [Developer mode and MCP apps in ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt).
     - **Grok** : ouvrez `grok.com/connectors`, cliquez sur **New Connector**, puis sur **Custom**. Sur Grok Business et Enterprise, un administrateur de l'équipe ajoute d'abord le connecteur dans la console xAI. Voir [Grok connectors](https://docs.x.ai/grok/connectors).
-2. Connectez-vous à Kadratis avec votre mot de passe ou avec Microsoft.
+2. Connectez-vous à Kadratis avec votre mot de passe ou par authentification unique.
 3. Kadratis affiche le même écran que pour Claude, avec le nom de l'application et l'hôte vers lequel elle revient (`chatgpt.com`, `grok.com` ou `console.x.ai`).
 4. Cliquez sur **Autoriser**.
 

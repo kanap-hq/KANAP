@@ -72,12 +72,15 @@ export default function LoginPage() {
     if (state?.microsoftLinked) {
       return 'ssoLinked';
     }
+    if (state?.accountLinked) {
+      return 'externalLinked';
+    }
     return null;
   });
-  // After a Microsoft sign-in with the address of an existing account: the address the
-  // confirmation link went to, carried in the fragment.
+  // After a sign-in with Microsoft or the workspace's own server and the address of an existing
+  // account: the address the confirmation link went to, carried in the fragment.
   const [linkSentTo] = useState<string | null>(() => {
-    if (searchParams.get('ssoNotice') !== 'ENTRA_LINK_SENT') return null;
+    if (!['ENTRA_LINK_SENT', 'SSO_LINK_SENT'].includes(searchParams.get('ssoNotice') ?? '')) return null;
     return new URLSearchParams(location.hash.replace(/^#/, '')).get('to') || '';
   });
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(() =>
@@ -93,16 +96,30 @@ export default function LoginPage() {
       ENTRA_ACCOUNT_LINKED: 'ssoAccountLinked',
       ENTRA_LINK_NEEDS_EMAIL: 'ssoLinkNeedsEmail',
       ENTRA_LINK_INVALID: 'ssoLinkInvalid',
+      SSO_NOT_ALLOWED: 'externalNotAllowed',
+      SSO_ACCOUNT_LINKED: 'externalAccountLinked',
+      SSO_LINK_NEEDS_EMAIL: 'externalLinkNeedsEmail',
+      SSO_LINK_INVALID: 'externalLinkInvalid',
+      SSO_SIGN_IN_NOT_SET_UP: 'externalNotSetUp',
+      SSO_FAILED: 'externalFailed',
+      oidc_email_missing: 'externalEmailMissing',
+      oidc_email_invalid: 'externalEmailMissing',
+      oidc_email_unverified: 'externalEmailUnverified',
+      oidc_state_invalid: 'externalStateInvalid',
+      oidc_settings_changed: 'externalStateInvalid',
+      oidc_unreachable: 'externalUnreachable',
+      oidc_timeout: 'externalUnreachable',
+      oidc_name_unresolved: 'externalUnreachable',
     };
     return map[code] ?? 'ssoFailed';
   });
   const { login } = useAuth();
-  const { isPlatformHost, microsoftSignIn } = useTenant();
+  const { isPlatformHost, microsoftSignIn, oidcSignIn } = useTenant();
   const { config } = useFeatures();
 
   useEffect(() => {
     const state = location.state as any;
-    if (state?.passwordResetSuccess || state?.passwordResetEmailSent || state?.inviteAccepted || state?.microsoftLinked) {
+    if (state?.passwordResetSuccess || state?.passwordResetEmailSent || state?.inviteAccepted || state?.microsoftLinked || state?.accountLinked) {
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location, navigate]);
@@ -122,10 +139,10 @@ export default function LoginPage() {
     }
   };
 
-  const onMicrosoftSignIn = () => {
+  const signInWith = (provider: 'entra' | 'oidc') => {
     const apiBase = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
     const base = apiBase.replace(/\/$/, '');
-    const url = `${base}/auth/entra/login?redirectTo=${encodeURIComponent(postLoginPath)}`;
+    const url = `${base}/auth/${provider}/login?redirectTo=${encodeURIComponent(postLoginPath)}`;
     window.location.href = url;
   };
 
@@ -156,7 +173,12 @@ export default function LoginPage() {
           </Box>
 
           <Stack spacing={3}>
-            {!isPlatformHost && config.features.sso && (
+            {!isPlatformHost && oidcSignIn && (
+              <Button type="button" variant="contained" color="primary" fullWidth onClick={() => signInWith('oidc')}>
+                {t('auth:login.signInWith', { provider: oidcSignIn })}
+              </Button>
+            )}
+            {!isPlatformHost && !oidcSignIn && config.features.sso && (
               // Greyed out, with the reason on hover, while the workspace is not connected to a directory.
               <Tooltip title={microsoftSignIn ? '' : t('auth:login.ssoNotConfigured')}>
                 <Box component="span" sx={{ display: 'block' }}>
@@ -166,7 +188,7 @@ export default function LoginPage() {
                     color="primary"
                     fullWidth
                     disabled={!microsoftSignIn}
-                    onClick={onMicrosoftSignIn}
+                    onClick={() => signInWith('entra')}
                   >
                     {t('auth:login.ssoMicrosoft')}
                   </Button>
@@ -212,7 +234,7 @@ export default function LoginPage() {
             )}
             {linkSentTo !== null && !infoMessage && (
               <Alert severity="info" role="status">
-                {t('auth:login.ssoLinkSent', { email: linkSentTo })}
+                {t(searchParams.get('ssoNotice') === 'SSO_LINK_SENT' ? 'auth:login.externalLinkSent' : 'auth:login.ssoLinkSent', { email: linkSentTo })}
               </Alert>
             )}
 

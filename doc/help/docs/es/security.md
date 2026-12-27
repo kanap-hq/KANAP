@@ -18,7 +18,7 @@ Cada duración es un número entero y una unidad: minutos, horas o días. Un cam
 | Ajuste | Qué define | Predeterminado | Permitido |
 |--------|------------|----------------|-----------|
 | **Inactividad antes del cierre de sesión** | Cuánto tiempo sigue abierta una sesión sin actividad. Pasado ese tiempo, la persona vuelve a iniciar sesión. | 4 horas | De 15 minutos a 30 días |
-| **Enlace de restablecimiento de contraseña** | Cuánto tiempo sigue siendo válido un enlace para elegir una nueva contraseña. La misma duración se aplica al enlace que confirma la vinculación de una cuenta de Microsoft a una cuenta existente. | 1 hora | De 5 minutos a 7 días |
+| **Enlace de restablecimiento de contraseña** | Cuánto tiempo sigue siendo válido un enlace para elegir una nueva contraseña. La misma duración se aplica al enlace que confirma la vinculación de una cuenta de inicio de sesión único a una cuenta existente. | 1 hora | De 5 minutos a 7 días |
 | **Enlace de invitación** | Cuánto tiempo sigue siendo válido el enlace para definir una contraseña en una invitación. | 7 días | De 1 hora a 30 días |
 
 Un valor fuera de estos límites se rechaza bajo el campo y no se guarda.

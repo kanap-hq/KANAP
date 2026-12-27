@@ -18,7 +18,7 @@ Each duration is a whole number and a unit: minutes, hours or days. An empty fie
 | Setting | What it sets | Default | Allowed |
 |---------|--------------|---------|---------|
 | **Inactivity before sign-out** | How long a session stays open without activity. Past it, the person signs in again. | 4 hours | 15 minutes to 30 days |
-| **Password reset link** | How long a link to choose a new password stays valid. The same duration applies to the link that confirms the link of a Microsoft account to an existing account. | 1 hour | 5 minutes to 7 days |
+| **Password reset link** | How long a link to choose a new password stays valid. The same duration applies to the link that confirms the link of a single sign-on account to an existing account. | 1 hour | 5 minutes to 7 days |
 | **Invitation link** | How long the link to set a password in an invitation stays valid. | 7 days | 1 hour to 30 days |
 
 A value outside these bounds is refused under the field and not saved.

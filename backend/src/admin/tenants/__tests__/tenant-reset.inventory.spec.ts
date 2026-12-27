@@ -15,6 +15,7 @@ const EXPECTED_KEEP = [
   'roles',
   'role_permissions',
   'users',
+  'tenant_oidc_settings',
   'user_roles',
   'user_page_roles',
   'refresh_tokens',

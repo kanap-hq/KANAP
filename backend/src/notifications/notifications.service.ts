@@ -1052,6 +1052,8 @@ export class NotificationsService {
     userName: string;
     userEmail: string;
     tenantId: string;
+    /** What the person signed in with, by the name they know. */
+    provider: string;
   }): Promise<void> {
     if (!Features.EMAIL_ENABLED) return;
 
@@ -1105,6 +1107,7 @@ export class NotificationsService {
       const content = buildSsoUserProvisionedEmail({
         userName: params.userName,
         userEmail: params.userEmail,
+        provider: params.provider,
         usersUrl,
         branding,
         locale,

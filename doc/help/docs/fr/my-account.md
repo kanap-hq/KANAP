@@ -32,7 +32,7 @@ Si votre compte n'a ni prénom ni nom, une petite fenêtre vous les demande apr�
 
 ## Sécurité
 
-Changez le mot de passe avec lequel vous vous connectez. L'onglet s'affiche quand votre compte a son propre mot de passe, y compris un compte lié à Microsoft. Il fonctionne que l'envoi d'e-mails soit configuré ou non sur votre installation.
+Changez le mot de passe avec lequel vous vous connectez. L'onglet s'affiche quand votre compte a son propre mot de passe, y compris un compte lié à Microsoft ou à OpenID Connect. Il fonctionne que l'envoi d'e-mails soit configuré ou non sur votre installation.
 
 1. Saisissez votre **Mot de passe actuel**
 2. Saisissez le **Nouveau mot de passe**, de 8 caractères au moins, puis saisissez-le à nouveau dans **Confirmer le nouveau mot de passe**

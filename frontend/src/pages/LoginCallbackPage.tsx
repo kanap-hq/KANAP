@@ -24,10 +24,11 @@ export default function LoginCallbackPage() {
 
       if (handoff) {
         try {
-          const res = await api.post('/auth/entra/session', { handoff });
+          const provider = hashParams.get('provider') === 'oidc' ? 'oidc' : 'entra';
+          const res = await api.post(`/auth/${provider}/session`, { handoff });
           const data = res.data || {};
           if (!data.access_token || !Number.isFinite(Number(data.expires_in))) {
-            throw new Error('Invalid Entra session response');
+            throw new Error('Invalid session response');
           }
           redirectTo = sanitizeLoginRedirect(data.redirectTo);
           if (location.hash || location.search) {

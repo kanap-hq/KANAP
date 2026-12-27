@@ -11,7 +11,6 @@ import {
   settingsAccessAnswer,
   settingsAccessContext,
   settingsFeatureFlags,
-  workspaceSettingsFeatureFlags,
   type SettingsAccessContext,
   type SettingsAccessRule,
   type SettingsPageMirror,
@@ -91,16 +90,11 @@ function project(side: unknown, keys: readonly string[]): Record<string, unknown
   return out;
 }
 
-/**
- * The mode, host and flags the request runs on, for the availability of a page. On the
- * organisation's route, the workspace's flags (a workspace connected to Microsoft keeps its
- * Authentication page).
- */
-async function environment(route: SettingsHistoryRoute, manager: EntityManager, tenantId: string) {
+/** The mode, host and flags the request runs on, for the availability of a page. */
+function environment(route: SettingsHistoryRoute) {
   const mode = Features.SINGLE_TENANT ? 'onprem' as const : 'cloud' as const;
   const host = route === 'installation' && mode === 'cloud' ? 'platform' as const : 'organization' as const;
-  const features = route === 'organization' ? await workspaceSettingsFeatureFlags(manager, tenantId) : settingsFeatureFlags();
-  return { mode, host, features };
+  return { mode, host, features: settingsFeatureFlags() };
 }
 
 /** A page whose scope is the installation or the platform, in this mode, is read under the installation guard. */
@@ -148,7 +142,7 @@ export class SettingsHistoryService {
   ): Promise<{ sources: SettingsHistorySource[]; access: { isAdmin: boolean; permissions: Record<string, string> } }> {
     const sources = settingsHistorySources(pageId);
     const page = SETTINGS_PAGES_MIRROR.pages.find((entry) => entry.id === pageId);
-    const env = await environment(route, manager, ctx.tenantId);
+    const env = environment(route);
     if (!sources || !page || !isSettingsPageAvailable(page, env) || isInstallationPage(page, env.mode) !== (route === 'installation')) {
       throw new NotFoundException('Settings page not found');
     }

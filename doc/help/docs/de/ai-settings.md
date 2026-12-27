@@ -193,7 +193,7 @@ Jeder Schlüssel und jede verbundene Anwendung akzeptiert bis zu 60 Anfragen pro
 
 1. Fügen Sie Kadratis als benutzerdefinierten Konnektor hinzu: Öffnen Sie in Claude **Settings > Connectors** und klicken Sie auf **Add custom connector**.
 2. Fügen Sie die Serveradresse ein. Wenn Claude fragt, wie die Anmeldung erfolgen soll, wählen Sie **Sign in now** und **Use Claude's published identity**. **Register automatically** funktioniert mit Kadratis nicht, und es werden weder Client-ID noch Client-Geheimnis benötigt.
-3. Bestätigen Sie. Claude öffnet die Kadratis-Anmeldeseite. Melden Sie sich mit Ihrem Passwort oder mit Microsoft an.
+3. Bestätigen Sie. Claude öffnet die Kadratis-Anmeldeseite. Melden Sie sich mit Ihrem Passwort oder per Single Sign-On an.
 4. Kadratis zeigt *Claude möchte Ihre Kadratis-Daten lesen*. Der Bildschirm nennt, was Claude tun kann (lesen, was Sie sehen, im Rahmen Ihrer eigenen Zugriffsrechte), den Host, zu dem Claude zurückkehrt, sowie das Konto und den Arbeitsbereich, mit denen Sie angemeldet sind. Wenn das Konto nicht Ihres ist, klicken Sie auf **Nicht Sie?**, um sich mit einem anderen anzumelden.
 5. Klicken Sie auf **Zulassen**. Claude ist verbunden. **Ablehnen** schließt die Anfrage, und es wird nichts verbunden.
 
@@ -226,7 +226,7 @@ ChatGPT und Grok verbinden sich auf dieselbe Weise wie Claude.
 1. Fügen Sie Kadratis als benutzerdefinierten MCP-Server mit der Serveradresse hinzu:
     - **ChatGPT**: Fügen Sie einen benutzerdefinierten MCP-Server oder eine benutzerdefinierte App hinzu. Das Menü hängt von Ihrem Tarif und Ihrem Arbeitsbereich ab, und ein Administrator des Arbeitsbereichs muss es unter Umständen zuerst erlauben. Siehe [Developer mode and MCP apps in ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt).
     - **Grok**: Öffnen Sie `grok.com/connectors`, klicken Sie auf **New Connector** und dann auf **Custom**. Bei Grok Business und Enterprise fügt zuerst ein Teamadministrator den Konnektor in der xAI-Konsole hinzu. Siehe [Grok connectors](https://docs.x.ai/grok/connectors).
-2. Melden Sie sich mit Ihrem Passwort oder mit Microsoft bei Kadratis an.
+2. Melden Sie sich mit Ihrem Passwort oder per Single Sign-On bei Kadratis an.
 3. Kadratis zeigt denselben Bildschirm wie für Claude, mit dem Namen der Anwendung und dem Host, zu dem sie zurückkehrt (`chatgpt.com`, `grok.com` oder `console.x.ai`).
 4. Klicken Sie auf **Zulassen**.
 

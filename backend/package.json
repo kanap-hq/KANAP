@@ -89,6 +89,7 @@
     "nestjs-zod": "^5.6.0",
     "nodemailer": "^10.6.7",
     "openai": "^6.49.0",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "pino": "^9.14.0",
     "pino-http": "^9.0.0",

@@ -71,6 +71,7 @@ export class AdminAuthController {
       throw new BadRequestException('Tenant not found');
     }
     const connected = tenant.sso_provider === 'entra' && !!tenant.entra_tenant_id;
+    const canDisconnect = connected || tenant.sso_provider === 'oidc';
     const manager = req?.queryRunner?.manager;
     const directorySync = ((tenant.entra_metadata as any)?.directory_sync ?? null) as Record<string, any> | null;
     return {
@@ -97,7 +98,7 @@ export class AdminAuthController {
           }
         : null,
       // What a disconnect would do to the accounts, for its confirmation.
-      disconnect: connected && manager ? await this.disconnection.summary(manager, tenant.id, req?.user?.sub ?? null) : null,
+      disconnect: canDisconnect && manager ? await this.disconnection.summary(manager, tenant.id, req?.user?.sub ?? null) : null,
     };
   }
 
@@ -176,7 +177,7 @@ export class AdminAuthController {
   }
 
   /**
-   * Removes the workspace's Microsoft connection and makes every linked account local, in the
+   * Removes the workspace's sign-in connection (Microsoft or OpenID Connect) and makes every linked account local, in the
    * request's transaction (see EntraDisconnectService). 409 `SSO_NOT_CONNECTED` when it is not
    * connected; 400 `LOCAL_PASSWORD_REQUIRED` when the administrator has no password and gives none.
    * The waits of the bulk writes: one statement writes every linked account, and the search index
@@ -207,7 +208,7 @@ export class AdminAuthController {
       password: body?.password,
     });
     // A token cached for the directory serves no one any more.
-    this.entra.invalidateAppToken(result.entraTenantId);
+    if (result.entraTenantId) this.entra.invalidateAppToken(result.entraTenantId);
     return { ok: true, accounts_made_local: result.unlinked };
   }
 }

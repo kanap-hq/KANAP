@@ -50,8 +50,8 @@ vi.mock('../../config/FeaturesContext', () => ({
     config: {
       deploymentMode: state.mode,
       features: state.mode === 'single-tenant'
-        ? { billing: false, sso: false, aiSettings: true, aiChat: true, aiMcp: true, sampleData: false }
-        : { billing: true, sso: true, aiSettings: true, aiChat: true, aiMcp: true, sampleData: true },
+        ? { billing: false, aiSettings: true, aiChat: true, aiMcp: true, sampleData: false }
+        : { billing: true, aiSettings: true, aiChat: true, aiMcp: true, sampleData: true },
     },
     isSingleTenant: state.mode === 'single-tenant',
   }),

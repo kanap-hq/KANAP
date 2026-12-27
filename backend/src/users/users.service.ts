@@ -241,6 +241,16 @@ function microsoftSignInNotSetUp(): BadRequestException {
   });
 }
 
+/** 400 `SSO_SIGN_IN_NOT_SET_UP`: the same for a workspace without an OpenID Connect sign-in. */
+function ssoNotSetUp(): BadRequestException {
+  return new BadRequestException({
+    statusCode: 400,
+    error: 'Bad Request',
+    code: 'SSO_SIGN_IN_NOT_SET_UP',
+    message: 'Single sign-on is not set up for this workspace.',
+  });
+}
+
 /** The fields of one's own profile that Microsoft Entra writes (entra-directory-sync.util.ts); the language is not one. */
 const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'] as const;
 
@@ -1859,10 +1869,10 @@ export class UsersService {
 
   /**
    * Invites a user by e-mail: a link that sets the password (`signIn` 'password', the default,
-   * valid `INVITE_LINK_TTL`), or, in a workspace with Microsoft Entra sign-in, an e-mail that
-   * asks the person to sign in with Microsoft (`signIn` 'microsoft': no link, no password; the
-   * first Microsoft sign-in links the account and enables it; the person's pending password links
-   * are cancelled). The token, the status change and
+   * valid `INVITE_LINK_TTL`), or, in a workspace with Microsoft Entra or OpenID Connect sign-in,
+   * an e-mail that asks the person to sign in with it (`signIn` 'microsoft' or 'oidc': no link, no
+   * password; the first such sign-in links the account and enables it; the person's pending
+   * password links are cancelled). The token, the status change and
    * the audit row are written first, the e-mail goes last.
    *
    * With `commitThenRun` (the HTTP route) those writes are committed and the
@@ -1890,10 +1900,20 @@ export class UsersService {
     if (!user.email) throw new BadRequestException('User email is missing');
     if (user.external_auth_provider) {
       throw new BadRequestException(
-        'This user signs in with Microsoft Entra. Invitations and passwords are managed by the identity provider.',
+        `This user signs in with ${user.external_auth_provider === 'entra' ? 'Microsoft Entra' : 'single sign-on'}. Invitations and passwords are managed by the identity provider.`,
       );
     }
     const signIn: InviteSignIn = opts?.signIn ?? 'password';
+    let provider: string | undefined;
+    if (signIn === 'oidc') {
+      const [server] = await repo.manager.query(
+        `SELECT s.display_name FROM tenant_oidc_settings s JOIN tenants t ON t.id = s.tenant_id
+          WHERE s.tenant_id = $1 AND t.sso_provider = 'oidc' AND t.sso_enabled`,
+        [user.tenant_id],
+      );
+      if (!server) throw ssoNotSetUp();
+      provider = server.display_name;
+    }
     if (signIn === 'microsoft') {
       const tenant = await repo.manager.getRepository(Tenant).findOne({ where: { id: user.tenant_id } });
       if (!tenantSignsInWithEntra(tenant)) {
@@ -1911,10 +1931,11 @@ export class UsersService {
     const normalizedBase = resolvedBaseUrl.replace(/\/$/, '');
 
     let sendEmail: () => Promise<void>;
-    if (signIn === 'microsoft') {
+    if (signIn !== 'password') {
       const email = {
         to: user.email,
         signInUrl: normalizedBase,
+        ...(provider ? { provider } : {}),
         firstName: user.first_name ?? null,
         inviterName: await this.inviterName(repo, actorId),
         tenantId: user.tenant_id ?? null,
@@ -1945,7 +1966,12 @@ export class UsersService {
     }
 
     let result: any;
-    if (user.status === 'invited' || user.status === 'enabled') {
+    // Invited to sign in with the provider, and no way in was ever used: the account has no password
+    // and never signed in. It waits for its first sign-in as an invited one, which links it at once
+    // (`linksWithoutConfirmation`), without a second e-mail.
+    const awaitsFirstSignIn = signIn !== 'password' && !user.last_login_at
+      && !(await this.hasPassword(id, { manager: opts?.manager ?? repo.manager }));
+    if (user.status === 'invited' || (user.status === 'enabled' && !awaitsFirstSignIn)) {
       // Never demote an active account: for an enabled user the invite email is
       // just a "set your password" onboarding mail. Flipping them to 'invited'
       // would block their existing password login and hide them from the

@@ -50,7 +50,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Administration > Utilisateurs**
 
-**Le geste.** Cliquez sur **Nouveau**, saisissez l'**E-mail** de votre collègue, choisissez un rôle dans **Rôles**, par exemple **Lecteur budget**, puis **Enregistrer et inviter**. Pour que vos collègues se connectent avec Microsoft Entra ID, configurez le SSO dans **Administration > Authentification**.
+**Le geste.** Cliquez sur **Nouveau**, saisissez l'**E-mail** de votre collègue, choisissez un rôle dans **Rôles**, par exemple **Lecteur budget**, puis **Enregistrer et inviter**. Pour que vos collègues se connectent avec leur compte d'entreprise (Microsoft Entra ID ou OpenID Connect), configurez le SSO dans **Administration > Authentification**.
 
 **Ce que vous lisez.** Votre collègue apparaît avec le statut **Invité** et reçoit un e-mail avec un lien pour choisir son mot de passe. **Lecteur budget** lit les lignes, les contrats et les rapports sans les modifier.
 

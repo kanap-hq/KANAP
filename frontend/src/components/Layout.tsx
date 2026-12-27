@@ -61,7 +61,6 @@ import { useTenant } from '../tenant/TenantContext';
 import { headerLogo } from '../tenant/headerLogo';
 import { PRODUCT_LOGO_RATIO, PRODUCT_NAME } from '../config/product';
 import { useFeatures } from '../config/FeaturesContext';
-import { useSettingsPageFeatures } from '../settings/useSettingsPageFeatures';
 import { useThemeMode } from '../config/ThemeContext';
 import { getDocUrl } from '../utils/docUrls';
 import AboutDialog from './about/AboutDialog';
@@ -178,7 +177,6 @@ export default function Layout() {
   const tenant = useTenant();
   const { isPlatformHost, organisationName } = tenant;
   const { config, isSingleTenant } = useFeatures();
-  const pageFeatures = useSettingsPageFeatures();
   const { mode, resolvedMode, setMode } = useThemeMode();
   const aiCapabilities = useAiCapabilities();
   const canShowAgents = config.features.aiSettings
@@ -303,10 +301,10 @@ export default function Layout() {
     claims,
     hasLevel,
     dataAccessLimited,
-    features: pageFeatures,
+    features: config.features,
     aiSettingsAvailable,
     canShowIntegrations,
-  }), [isSingleTenant, isPlatformHost, claims, hasLevel, dataAccessLimited, pageFeatures, aiSettingsAvailable, canShowIntegrations]);
+  }), [isSingleTenant, isPlatformHost, claims, hasLevel, dataAccessLimited, config.features, aiSettingsAvailable, canShowIntegrations]);
   const adminNav: NavEntry[] = [];
   let adminGroup: string | null = null;
   for (const entry of adminMenuEntries(adminMenuContext)) {

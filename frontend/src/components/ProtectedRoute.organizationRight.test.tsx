@@ -82,7 +82,7 @@ function menuContext(): AdminMenuContext {
     claims: { isGlobalAdmin: state.isGlobalAdmin, isPlatformAdmin: false },
     hasLevel,
     dataAccessLimited: state.limited,
-    features: { billing: !state.singleTenant, sso: true, sampleData: false },
+    features: { billing: !state.singleTenant, sampleData: false },
     aiSettingsAvailable: false,
     canShowIntegrations: false,
   };

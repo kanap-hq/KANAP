@@ -32,7 +32,7 @@ Si su cuenta no tiene nombre ni apellido, una pequeña ventana se los pide tras 
 
 ## Seguridad
 
-Cambie la contraseña con la que inicia sesión. La pestaña aparece cuando su cuenta tiene una contraseña propia, también en una cuenta vinculada a Microsoft. Funciona tanto si el envío de correo está configurado en su instalación como si no.
+Cambie la contraseña con la que inicia sesión. La pestaña aparece cuando su cuenta tiene una contraseña propia, también en una cuenta vinculada a Microsoft o a OpenID Connect. Funciona tanto si el envío de correo está configurado en su instalación como si no.
 
 1. Escriba su **Contraseña actual**
 2. Escriba la **Nueva contraseña**, de al menos 8 caracteres, y vuelva a escribirla en **Confirmar la nueva contraseña**

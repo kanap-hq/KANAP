@@ -193,7 +193,7 @@ Cada clave o aplicación conectada acepta hasta 60 solicitudes por minuto. Por e
 
 1. Añada Kadratis como conector personalizado: en Claude, abra **Settings > Connectors** y haga clic en **Add custom connector**.
 2. Pegue la dirección del servidor. Si Claude pregunta cómo iniciar sesión, elija **Sign in now** y **Use Claude's published identity**. **Register automatically** no funciona con Kadratis, y no se necesita ningún ID ni secreto de cliente.
-3. Confirme. Claude abre la página de inicio de sesión de Kadratis. Inicie sesión con su contraseña o con Microsoft.
+3. Confirme. Claude abre la página de inicio de sesión de Kadratis. Inicie sesión con su contraseña o con el inicio de sesión único.
 4. Kadratis muestra *Claude solicita leer sus datos de Kadratis*. La pantalla indica lo que Claude puede hacer (leer lo que usted ve, dentro de sus propios derechos de acceso), el host al que vuelve, y la cuenta y el espacio de trabajo con los que ha iniciado sesión. Si la cuenta no es la suya, haga clic en **¿No es usted?** para iniciar sesión con otra.
 5. Haga clic en **Autorizar**. Claude queda conectado. **Rechazar** cierra la solicitud y no se conecta nada.
 
@@ -226,7 +226,7 @@ ChatGPT y Grok se conectan de la misma forma que Claude.
 1. Añada Kadratis como servidor MCP personalizado con la dirección del servidor:
     - **ChatGPT**: añada un servidor MCP personalizado o una aplicación personalizada. El menú depende de su plan y de su espacio de trabajo, y es posible que un administrador del espacio de trabajo tenga que permitirlo antes. Consulte [Developer mode and MCP apps in ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt).
     - **Grok**: abra `grok.com/connectors`, haga clic en **New Connector** y luego en **Custom**. En Grok Business y Enterprise, un administrador del equipo añade primero el conector en la consola de xAI. Consulte [Grok connectors](https://docs.x.ai/grok/connectors).
-2. Inicie sesión en Kadratis con su contraseña o con Microsoft.
+2. Inicie sesión en Kadratis con su contraseña o con el inicio de sesión único.
 3. Kadratis muestra la misma pantalla que para Claude, con el nombre de la aplicación y el host al que vuelve (`chatgpt.com`, `grok.com` o `console.x.ai`).
 4. Haga clic en **Autorizar**.
 

@@ -13,6 +13,7 @@ Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben, mit Docker
 - **[Konfigurationsreferenz](configuration-reference.md):** Jede Variable der Datei `.env`, mit ihrem Standardwert und dem Zeitpunkt, zu dem eine Änderung wirkt
 - **[Betrieb](operations.md):** Versionen und Upgrades, Sicherung und Wiederherstellung, Monitoring, Fehlerbehebung
 - **[Microsoft Entra SSO](sso-entra.md):** Optionales Single Sign-On mit Microsoft Entra ID
+- **[OpenID Connect-SSO](sso-openid-connect.md):** Optionales Single Sign-On mit Ihrem eigenen Server, zum Beispiel Keycloak
 
 ## Was enthalten ist
 
@@ -21,7 +22,7 @@ Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben, mit Docker
 - Einrichtung beim ersten Start (Mandant, Admin-Benutzer, Abonnement)
 - Lokale Anmeldung mit Benutzername und Passwort (ohne externe Abhängigkeiten)
 - Optionaler E-Mail-Versand über die Resend-API oder einen eigenen SMTP-Server
-- Optionales Microsoft Entra SSO
+- Optionales Single Sign-On: Microsoft Entra ID oder OpenID Connect
 - Optionale KI-Funktionen mit Ihrem eigenen Anbieter
 
 ## Was deaktiviert ist

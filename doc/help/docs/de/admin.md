@@ -25,7 +25,7 @@ Das Modul **Administration** enthält die Seiten, mit denen Sie Ihre Organisatio
 
 Das Recht Benutzer umfasst Personen und Rollen. Authentifizierung, Branding und das Audit-Protokoll folgen dem Recht Organisation: Eine Rolle mit `users:admin` ohne das Recht Organisation sieht sie nicht im Menü **Administration** und kann sie nicht öffnen. Organisation auf der Stufe Leser genügt allein, um das Menü **Administration** mit diesen Seiten anzuzeigen. Mit Zugriff auf alle Daten öffnet sie auch Rollen, schreibgeschützt.
 
-**Cloud und On-Premise**: Abrechnung und Beispieldaten gibt es nur im Cloud-Dienst. Authentifizierung erscheint, wenn Ihre Installation die Anmeldung mit Microsoft anbietet. Der Abschnitt Installation erscheint auf einer On-Premise-Installation; im Cloud-Dienst befindet er sich auf dem Plattform-Host.
+**Cloud und On-Premise**: Abrechnung und Beispieldaten gibt es nur im Cloud-Dienst. Der Abschnitt Installation erscheint auf einer On-Premise-Installation; im Cloud-Dienst befindet er sich auf dem Plattform-Host.
 
 ---
 
@@ -51,7 +51,7 @@ Verfolgen Sie Ihr Abonnement, wählen oder wechseln Sie Ihren Tarif, pflegen Sie
 
 ## Authentifizierung
 
-Verbinden Sie Microsoft Entra ID für Single Sign-On und verfolgen Sie die tägliche Synchronisierung des Verzeichnisses. Siehe [Authentifizierung](authentication.md).
+Richten Sie Single Sign-On mit Microsoft Entra ID oder Ihrem eigenen OpenID Connect-Server ein und verfolgen Sie die tägliche Synchronisierung des Microsoft-Verzeichnisses. Siehe [Authentifizierung](authentication.md).
 
 ---
 
@@ -118,6 +118,6 @@ Ihre eigenen Einstellungen (Profil, Passwort, Benachrichtigungen, Darstellung, v
 
   - **Integrierte Rollen duplizieren**: Anstatt Rollen von Grund auf zu erstellen, duplizieren Sie eine integrierte Rolle und passen Sie die Berechtigungen an. Das spart Zeit und stellt sicher, dass Sie keine wichtigen Ressourcen übersehen.
   - **Mehrfach-Rollen für Flexibilität**: Weisen Sie Benutzern mehrere Rollen zu, um Berechtigungen zu kombinieren: z. B. eine Rolle „Finanz-Leser" plus eine Rolle „Projektmanager".
-  - **SSO verwenden**: Wenn Sie Microsoft 365 haben, verbinden Sie Entra ID für einfachere Benutzerverwaltung und automatische Profilsynchronisation.
+  - **SSO verwenden**: Wenn Sie Microsoft 365 haben, verbinden Sie Entra ID für einfachere Benutzerverwaltung und automatische Profilsynchronisation. Mit Ihrem eigenen OpenID Connect-Server, zum Beispiel Keycloak, melden sich Personen mit ihrem Firmenkonto an.
   - **Deaktivieren statt löschen**: Wenn jemand das Unternehmen verlässt, deaktivieren Sie das Konto, um die Audit-Historie zu bewahren.
   - **Berechtigungen regelmäßig überprüfen**: Prüfen Sie die Rollenberechtigungen regelmäßig, um das Prinzip der minimalen Rechte einzuhalten.

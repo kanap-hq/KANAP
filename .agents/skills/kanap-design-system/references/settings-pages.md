@@ -205,6 +205,10 @@ audit it.
   every field read-only (`locked`), no Save and no Replace; Test stays.
 - `actions`: the card's own buttons in place of Save (connect, disconnect an account).
 - `status`: a state the card cannot derive (an account disconnected), shown as given.
+- `part`: what only exists through the connection (the directory sync of Microsoft Entra ID), under
+  a divider at the bottom of its card, with its own title. Never a bare section between two cards.
+- Several providers offered side by side (Authentication): one that holds no settings shows its
+  state and one button ("Connect", "Set up"), its form opens from there.
 - `notice`: one line under the fields (`ConnectionNotice`): what a save did, or why it was refused.
 - A failed test says its cause from the server's code (`connectionTestCause`, `errors:<code>`).
 

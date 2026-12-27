@@ -385,6 +385,26 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     },
   },
   {
+    // The workspace's OpenID Connect server decides who signs in as whom: as the Microsoft connection.
+    file: 'auth/oidc/admin-oidc.controller.ts',
+    controller: 'AdminOidcController',
+    reserved: ['activate', 'discard', 'save', 'test'],
+    allowed: {
+      get: 'the workspace\'s sign-in settings, without their secret (no budget data); its writes are reserved', // GET (root)
+    },
+  },
+  {
+    file: 'auth/oidc/oidc.controller.ts',
+    controller: 'OidcController',
+    reserved: [],
+    allowed: {
+      callback: 'the return from the OpenID Connect server, checked by the cookie of its start; no person is signed in yet', // GET callback
+      completeLoginSession: 'the end of an OpenID Connect sign-in, by its hand-off: the person\'s own session', // POST session
+      confirmLink: 'the confirmation of the person\'s own link, by the token mailed to them', // POST link
+      startLogin: 'the start of an OpenID Connect sign-in (public)', // GET login
+    },
+  },
+  {
     // The Microsoft connection: Connect and Reconnect lead to the directory sync, which writes the
     // persons of the whole workspace (as `AdminAuthController.runDirectorySync`).
     file: 'auth/entra.controller.ts',

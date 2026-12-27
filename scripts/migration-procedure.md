@@ -300,7 +300,7 @@ Required changes:
 |---|---|---|
 | `ADMIN_EMAIL` | Email of an existing imported **local** user | While an active administrator exists, this account stays as it is. If none remains, the next start restores it as an enabled administrator and keeps its password. If the account does not exist, it is created with `ADMIN_PASSWORD`. It must be a local account that can sign in with email and password. If the tenant uses Entra ID, domain users sign in only after the on-prem Entra app registration is configured (see the SSO / Entra ID section below). Pick a local account (for example a platform admin or a service account) so you can sign in right after the migration and finish the setup. |
 | `ADMIN_PASSWORD` | A value of your own, 12 characters or more | Stored only when the workspace has no active administrator, and only for a new account or a local account that has no password. An existing password stays. An empty value skips account creation, and the log says nothing about it. |
-| `SETTINGS_ENCRYPTION_SECRET` (formerly `AI_SETTINGS_ENCRYPTION_SECRET`) | Any new value | The cloud encryption secret is not transferred. The values encrypted with it are cleared during import: AI API key, model connection keys, GLPI tokens, PRTG and Netbox credentials. Re-enter them in the admin pages after first login. |
+| `SETTINGS_ENCRYPTION_SECRET` (formerly `AI_SETTINGS_ENCRYPTION_SECRET`) | Any new value | The cloud encryption secret is not transferred. The values encrypted with it are cleared during import: AI API key, model connection keys, GLPI tokens, PRTG and Netbox credentials, OpenID Connect client secret. Re-enter them in the admin pages after first login. |
 | `DEFAULT_TENANT_SLUG` | `default` | Should already be set. Must match the `destination_slug` used in Phase 4. |
 
 > **Tip:** Run this query against the export to list candidate admin accounts — look
@@ -425,6 +425,14 @@ will need its own Entra app registration with the correct redirect URI pointing
 to the on-prem URL. Configure `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and
 `ENTRA_REDIRECT_URI` in `.env`.
 
+### OpenID Connect (Keycloak)
+
+The settings and the links of the accounts are kept, the client secret is not.
+The sign-in stays closed until an administrator signs in with a local password,
+registers the new return address on the server (Administration >
+Authentication, Return address), enters the client secret again and passes the
+test. Set a local password for one administrator before the move.
+
 ### What is NOT migrated
 
 | Data | Reason |
@@ -438,6 +446,6 @@ to the on-prem URL. Configure `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and
 | `audit_log` | Excluded by default (use `--include-audit` on export to include). |
 | AI tables | Exported by default; `--exclude-ai` leaves out every `ai_*` table. |
 | Stripe billing data | Subscription is reset to On-Prem with no Stripe link. |
-| Encrypted keys and credentials | Cleared during import (tied to the source encryption secret): AI API key, model connection keys, GLPI tokens, PRTG and Netbox credentials. Must be re-entered in the admin pages. |
+| Encrypted keys and credentials | Cleared during import (tied to the source encryption secret): AI API key, model connection keys, GLPI tokens, PRTG and Netbox credentials, OpenID Connect client secret. Must be re-entered in the admin pages. |
 | Stored files | Not copied by the scripts: copy them as in Phase 3, using `storage-keys.csv`. |
 | Email configuration | Cloud email API key is not transferred. Configure separately in `.env` if email is needed on-prem. |

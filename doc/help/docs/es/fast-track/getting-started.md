@@ -87,7 +87,7 @@ Actualice su información personal:
 Si su cuenta aún no tiene nombre, Kadratis le pide su nombre y apellido tras iniciar sesión. **Más tarde** oculta la pregunta en este navegador.
 
 !!! info "Información"
-    Si su organización usa Microsoft Entra ID (SSO), algunos campos se sincronizan automáticamente y no pueden editarse en Kadratis.
+    Si su organización usa Microsoft Entra ID, algunos campos se sincronizan automáticamente y no pueden editarse en Kadratis.
 
 ### Pestaña Notificaciones
 

@@ -18,7 +18,7 @@ Gérez qui peut accéder à Kadratis et ce qu'ils peuvent faire.
 - **Statut** : Une pastille colorée indiquant l'état du compte. Voir ci-dessous.
 - **Dernière connexion** : Quand la personne s'est connectée pour la dernière fois, ou **Jamais**
 - **Rôles** : tous les rôles assignés à l'utilisateur
-- **Type de compte** : **Local** pour les comptes qui se connectent avec une adresse e-mail et un mot de passe, **Microsoft Entra** pour les comptes qui se connectent avec Microsoft
+- **Type de compte** : **Local** pour les comptes qui se connectent avec une adresse e-mail et un mot de passe, **Microsoft Entra** pour les comptes qui se connectent avec Microsoft, **OpenID Connect** pour les comptes qui se connectent avec votre propre serveur
 - **Société** / **Département** : Affectation organisationnelle de l'utilisateur
 
 **Colonnes supplémentaires** (via le sélecteur de colonnes) :
@@ -61,9 +61,10 @@ Actions de ligne, depuis le menu au bout de chaque ligne :
 |--------|-------------|
 | **Modifier** | Ouvrir l'utilisateur pour le modifier. Cliquer sur la ligne fait la même chose. |
 | **Activer** / **Désactiver** | Activer ou désactiver le compte. La désactivation déconnecte la personne immédiatement. |
-| **Envoyer une invitation** | Envoyer une invitation par e-mail. Voir [Invitations](#invitations). Masqué pour les comptes Microsoft Entra. |
+| **Envoyer une invitation** | Envoyer une invitation par e-mail. Voir [Invitations](#invitations). Masqué pour les comptes reliés à Microsoft ou à OpenID Connect. |
 | **Envoyer une réinitialisation de mot de passe** | Envoyer un lien de réinitialisation de mot de passe par e-mail. Affiché uniquement pour les comptes locaux activés. |
 | **Délier de Microsoft** | Rend un compte Microsoft Entra local, après une confirmation : il se connecte avec son mot de passe, ou en crée un avec **Mot de passe oublié**. Pour un compte relié au mauvais compte Microsoft. Affiché pour les comptes Microsoft Entra. |
+| **Délier de l'authentification unique** | La même chose pour un compte relié à OpenID Connect. |
 | **Accès aux données** | Ouvre l'utilisateur sur l'onglet **Accès aux données**. Affiché aux personnes qui ont accès à toutes les données, sur les lignes des autres personnes. |
 | **Supprimer** | Supprimer définitivement l'utilisateur. Les enregistrements sur lesquels il a travaillé restent, sans lui. Vous ne pouvez pas supprimer votre propre compte. Pour bloquer l'accès d'une personne en gardant son compte, désactivez-le plutôt. |
 
@@ -116,18 +117,19 @@ Quand vous modifiez un utilisateur, la fenêtre a deux onglets : **Identité**, 
 
 **Envoyer une invitation**, **Inviter** et **Enregistrer et inviter** envoient une invitation par e-mail à la personne, après une confirmation.
 
-Dans un espace de travail sans connexion Microsoft, l'invitation contient un lien pour définir un mot de passe. Le lien est valable 7 jours par défaut ; une nouvelle invitation envoie un nouveau lien.
+Dans un espace de travail sans authentification unique, l'invitation contient un lien pour définir un mot de passe. Le lien est valable 7 jours par défaut ; une nouvelle invitation envoie un nouveau lien.
 
-Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-entra-id) est connecté, la confirmation demande aussi comment la personne se connectera :
+Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-entra-id) est connecté, ou [OpenID Connect](authentication.md#openid-connect) activé, la confirmation demande aussi comment la personne se connectera :
 
 | Choix | L'invitation |
 |--------|----------------|
 | **Avec Microsoft** (par défaut) | Demande à la personne d'ouvrir l'espace de travail et de choisir **Se connecter avec Microsoft**. Elle ne contient aucun lien de mot de passe. Sa première connexion avec Microsoft lie le compte à son identité Microsoft et l'active. |
-| **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours par défaut, comme dans un espace de travail sans connexion Microsoft. Pour les personnes extérieures à votre annuaire, comme des consultants. |
+| **Avec Keycloak** (par défaut, avec le nom donné à votre serveur OpenID Connect) | La même chose avec votre propre serveur : la personne choisit son bouton sur la page de connexion. |
+| **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours par défaut, comme dans un espace de travail sans authentification unique. Pour les personnes extérieures à votre annuaire, comme des consultants. |
 
-Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md). Changer l'adresse e-mail de la personne annule les liens envoyés à l'ancienne : envoyez un nouveau lien à la nouvelle adresse.
+Le compte affiche **Invité** jusqu'à la première connexion de la personne. C'est aussi le cas d'un compte créé **Activé**, quand la personne est invitée à utiliser l'authentification unique, n'a pas de mot de passe et ne s'est jamais connectée. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md). Changer l'adresse e-mail de la personne annule les liens envoyés à l'ancienne : envoyez un nouveau lien à la nouvelle adresse.
 
-Un seul accès est valable à la fois : une invitation **Avec Microsoft** annule les liens de mot de passe envoyés plus tôt à la personne, aussi bien le lien d'une invitation avec mot de passe qu'un lien de réinitialisation. Un lien annulé est refusé, comme un lien expiré.
+Un seul accès est valable à la fois : une invitation **Avec Microsoft** ou avec votre propre serveur annule les liens de mot de passe envoyés plus tôt à la personne, aussi bien le lien d'une invitation avec mot de passe qu'un lien de réinitialisation. Un lien annulé est refusé, comme un lien expiré.
 
 ## Assignation multi-rôles
 
@@ -172,3 +174,14 @@ Un nouveau compte démarre avec le rôle système **Contact** et aucune autorisa
 > Votre compte n'a pas encore d'accès. Demandez à votre administrateur de vous accorder l'accès.
 
 Les administrateurs reçoivent un e-mail lorsque cela se produit. Pour donner l'accès à la personne, ouvrez **Administration → Utilisateurs**, repérez-la à son statut **Accès en attente**, puis assignez-lui un rôle.
+## Connexion avec OpenID Connect
+
+Quand [OpenID Connect](authentication.md#openid-connect) est activé, les premières connexions suivent les mêmes règles : une nouvelle personne reçoit un compte avec le rôle **Contact**, un compte existant est relié après une confirmation par e-mail, et un compte **Invité** sans mot de passe est relié aussitôt.
+
+Trois points diffèrent de Microsoft Entra :
+
+- Kadratis reprend du serveur seulement le prénom et le nom, quand le compte n'en a pas. Tous les champs restent modifiables ici.
+- Aucune synchronisation ne tourne la nuit. Quand quelqu'un part, désactivez son compte dans Kadratis.
+- Un compte relié à la mauvaise personne, ou à un compte recréé sur le serveur, se libère avec **Délier de l'authentification unique**.
+
+Un compte relié ne peut recevoir ni invitation ni réinitialisation de mot de passe. Un mot de passe qu'il avait avant sa liaison reste valable. Voir [Ce que deviennent les comptes](on-premise/sso-openid-connect.md#accounts).

@@ -241,7 +241,7 @@ export const es: EmailStrings = {
   auth: {
     ssoUserProvisioned: {
       subject: '{{userName}} espera acceso',
-      sentence: '{{userName}} ({{userEmail}}) acaba de iniciar sesión con Microsoft Entra. Su cuenta se creó sin ningún acceso, a la espera de que usted le asigne un rol.',
+      sentence: '{{userName}} ({{userEmail}}) acaba de iniciar sesión con {{provider}}. Su cuenta se creó sin ningún acceso, a la espera de que usted le asigne un rol.',
       cta: 'Abrir los usuarios',
     },
     activation: {
@@ -262,6 +262,13 @@ export const es: EmailStrings = {
       requestedBy: 'Cuenta de Microsoft: {{account}}, {{date}}',
       button: 'Vincular mi cuenta de Microsoft',
     },
+    ssoLinkConfirmation: {
+      subject: 'Confirme su inicio de sesión con {{provider}} en {{organisation}}',
+      intro: 'Un inicio de sesión con {{provider}} ha usado su dirección. El botón de abajo vincula esta cuenta de {{provider}} a su cuenta; es válido durante {{duration}}.',
+      ignore: 'Si usted no inició sesión con {{provider}}, ignore este mensaje: su cuenta no cambia.',
+      requestedBy: 'Cuenta de {{provider}}: {{account}}, {{date}}',
+      button: 'Vincular mi cuenta de {{provider}}',
+    },
     userInvite: {
       subject: 'Invitación para unirse a {{organisation}}',
       intro: '{{inviterName}} le invita a unirse {{place}}.',
@@ -278,6 +285,7 @@ export const es: EmailStrings = {
       placeWorkspace: `al espacio de trabajo {{organisation}} en ${PRODUCT_NAME}`,
       placeProduct: `a ${PRODUCT_NAME}`,
       signIn: 'Inicie sesión con su cuenta de Microsoft: en la página de inicio de sesión, elija «Iniciar sesión con Microsoft».',
+      signInWithProvider: 'Inicie sesión con su cuenta de {{provider}}: en la página de inicio de sesión, elija «Iniciar sesión con {{provider}}».',
       address: 'Dirección del espacio de trabajo:',
       textAction: 'Abrir {{organisation}}: {{url}}',
     },
