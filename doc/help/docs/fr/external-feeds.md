@@ -17,7 +17,7 @@ Chaque source a un interrupteur. Un interrupteur s'enregistre dès que vous le b
 
 | Interrupteur | Ce qu'il lit | Par défaut |
 |--------------|--------------|------------|
-| **Vulnérabilités (NVD, CISA, EPSS, ENISA)** | Les vulnérabilités publiées par la NVD pour les produits CPE que nomment vos technologies, toutes les 6 heures, et les signaux d'exploitation : le catalogue de la CISA des vulnérabilités exploitées, la base européenne des vulnérabilités de l'ENISA et les scores EPSS du jour. Voir [Vulnérabilités](vulnerabilities.md). | Activé dans le cloud, désactivé sur site |
+| **Vulnérabilités (NVD, CISA, EPSS, ENISA)** | Les vulnérabilités publiées par la NVD, toutes les 6 heures, pour les produits CPE que nomment vos technologies, et pour le noyau Linux quand un serveur a un noyau examiné. Aussi les signaux d'exploitation : le catalogue de la CISA des vulnérabilités exploitées, la base européenne des vulnérabilités de l'ENISA et les scores EPSS du jour. Voir [Vulnérabilités](vulnerabilities.md). | Activé dans le cloud, désactivé sur site |
 | **Liste publiée des CVE (CVE.org)** | Les fiches que les éditeurs écrivent sur leurs propres produits, lues avec les vulnérabilités. Disponible seulement quand les vulnérabilités sont activées. | Suit les vulnérabilités |
 | **Catalogue des technologies (endoflife.date)** | Les nouvelles versions et dates de fin de support des produits du catalogue dont viennent vos technologies, chaque jour. Désactivé, chaque version de Kadratis apporte son propre catalogue au démarrage. Voir [Versions issues du catalogue](technologies.md#versions-issues-du-catalogue). | Activé dans le cloud, désactivé sur site |
 

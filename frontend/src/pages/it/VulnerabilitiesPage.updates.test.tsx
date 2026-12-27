@@ -320,7 +320,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.getByRole('heading', { name: 'Tomcat 9.0.80' })).toBeInTheDocument();
     const summary = screen.getByTestId('update-summary');
     for (const text of ['Closes 3 vulnerabilities: 1 exploited, 2 critical or high', '11.0 (11.0.23) would close 2 more', 'End of support of 9.0:']) expect(summary).toHaveTextContent(text);
-    for (const text of ['Closed (3)', 'To confirm (1)', 'Left open (2)', '1 more application you cannot view']) expect(screen.getByText(text)).toBeInTheDocument();
+    for (const text of ['Closed (3)', 'To confirm (1)', 'Left open (2)', '1 application you cannot view']) expect(screen.getByText(text)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: CVE }));
     fireEvent.keyDown(await screen.findByRole('heading', { name: CVE }), { key: 'Escape' });
     expect(await screen.findByRole('heading', { name: 'Tomcat 9.0.80' })).toBeInTheDocument();

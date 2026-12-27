@@ -17,7 +17,7 @@ Jede Quelle hat einen Schalter. Ein Schalter wird gespeichert, sobald Sie ihn um
 
 | Schalter | Was er abruft | Standard |
 |----------|---------------|----------|
-| **Schwachstellen (NVD, CISA, EPSS, ENISA)** | Die von der NVD veröffentlichten Schwachstellen für die CPE-Produkte, die Ihre Technologien nennen, alle 6 Stunden, und die Signale zur Ausnutzung: den Katalog der CISA der ausgenutzten Schwachstellen, die europäische Schwachstellendatenbank der ENISA und die täglichen EPSS-Werte. Siehe [Schwachstellen](vulnerabilities.md). | In der Cloud ein, On-Premise aus |
+| **Schwachstellen (NVD, CISA, EPSS, ENISA)** | Alle 6 Stunden die von der NVD veröffentlichten Schwachstellen für die CPE-Produkte, die Ihre Technologien nennen, und für den Linux-Kernel, wenn ein Server einen untersuchten Kernel hat. Außerdem die Signale zur Ausnutzung: den Katalog der CISA der ausgenutzten Schwachstellen, die europäische Schwachstellendatenbank der ENISA und die täglichen EPSS-Werte. Siehe [Schwachstellen](vulnerabilities.md). | In der Cloud ein, On-Premise aus |
 | **Veröffentlichte CVE-Liste (CVE.org)** | Die Datensätze, die Hersteller über ihre eigenen Produkte schreiben, mit den Schwachstellen abgerufen. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. | Folgt den Schwachstellen |
 | **Technologiekatalog (endoflife.date)** | Die neuen Versionen und Supportende-Daten der Katalogprodukte, aus denen Ihre Technologien stammen, jeden Tag. Ausgeschaltet bringt jede Kadratis-Version beim Start ihren eigenen Katalog mit. Siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog). | In der Cloud ein, On-Premise aus |
 
