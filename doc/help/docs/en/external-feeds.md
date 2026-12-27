@@ -17,7 +17,7 @@ Each source has a switch. A switch is saved as soon as you flip it and applies a
 
 | Switch | What it reads | Default |
 |--------|---------------|---------|
-| **Vulnerabilities (NVD, CISA, EPSS, ENISA)** | The vulnerabilities published by the NVD for the CPE products your technologies name, every 6 hours, and the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database and the daily EPSS scores. See [Vulnerabilities](vulnerabilities.md). | On in the cloud, off on-premise |
+| **Vulnerabilities (NVD, CISA, EPSS, ENISA)** | The vulnerabilities published by the NVD for the CPE products your technologies name, and for the Linux kernel when a Linux server has one that is examined, every 6 hours, and the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database and the daily EPSS scores. See [Vulnerabilities](vulnerabilities.md). | On in the cloud, off on-premise |
 | **Published CVE list (CVE.org)** | The records publishers write about their own products, read with the vulnerabilities. Available only while the vulnerabilities are on. | Follows the vulnerabilities |
 | **Technology catalog (endoflife.date)** | The new versions and end of support dates of the catalog products your technologies come from, every day. Off, each Kadratis version brings its own catalog at start. See [Versions from the catalog](technologies.md#versions-from-the-catalog). | On in the cloud, off on-premise |
 
