@@ -41,7 +41,7 @@ async function applicationsAccess(ctx: TenantRequest): Promise<ApplicationsAcces
   return { scope };
 }
 
-/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources`, `home-summary` and `updates` before `:cveId`. */
+/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources`, `searching`, `home-summary` and `updates` before `:cveId`. */
 @UseGuards(JwtAuthGuard, VulnerabilityFeedGuard, PermissionGuard)
 @Controller('vulnerabilities')
 export class VulnerabilitiesController {
@@ -49,12 +49,14 @@ export class VulnerabilitiesController {
     private readonly svc: VulnerabilitiesService,
     private readonly cveNames: CveNamesService,
     private readonly toUpdate: VulnerabilityUpdatesService,
+    private readonly reach: VulnerabilityReachService,
   ) {}
 
   @RequireLevel('infrastructure', 'reader')
   @Get()
   async list(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {
-    return this.svc.list(query ?? {}, opts(ctx), await applicationsAccess(ctx));
+    const searching = await this.reach.searching(opts(ctx));
+    return { ...(await this.svc.list(query ?? {}, opts(ctx), await applicationsAccess(ctx))), searching };
   }
 
   /** The list as a CSV file or a workbook (`format`); a path ending with /export: recorded as an export in the audit log. */
@@ -98,6 +100,13 @@ export class VulnerabilitiesController {
     return this.svc.sources(opts(ctx));
   }
 
+  /** What the lists still wait for, as in their answers: the page reads it until nothing waits. A static path, declared before `:cveId`. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('searching')
+  searching(@Tenant() ctx: TenantRequest) {
+    return this.reach.searching(opts(ctx));
+  }
+
   /** The home tile's figures (lot 6). A static path, declared before `:cveId`. */
   @RequireLevel('infrastructure', 'reader')
   @Get('home-summary')
@@ -109,7 +118,8 @@ export class VulnerabilitiesController {
   @RequireLevel('infrastructure', 'reader')
   @Get('updates')
   async updates(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {
-    return this.toUpdate.list(query ?? {}, opts(ctx), await applicationsAccess(ctx));
+    const searching = await this.reach.searching(opts(ctx));
+    return { ...(await this.toUpdate.list(query ?? {}, opts(ctx), await applicationsAccess(ctx))), searching };
   }
 
   /** The updates to make as a CSV file or a workbook (`format`), recorded as an export in the audit log. */

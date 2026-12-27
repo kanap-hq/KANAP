@@ -195,7 +195,7 @@ Une fois un serveur mis à jour, renseignez sa nouvelle version exacte. Les vuln
 
 - **Vulnérabilités de la nouvelle version** : celles qui ne sont connues que dans la nouvelle version ne sont pas comptées. Une fois la mise à jour renseignée, la page les liste comme pour toute version.
 - **Paquets Linux** : un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Le panneau latéral le signale quand le numéro installé y ressemble. Consultez le suivi de sécurité de la distribution avant de mettre à jour.
-- **Technologies en cours de recherche** : quand rien ne s'affiche et que des technologies n'ont pas encore été entièrement recherchées, la vue vide dit combien.
+- **Technologies en cours de recherche** : quand rien ne s'affiche et que des technologies n'ont pas encore été entièrement recherchées, la vue vide dit combien. Tant qu'une recherche est en cours, la ligne du bas des deux vues dit pour combien de technologies : jusqu'à la fin, la liste et son export sont incomplets.
 
 ## Changer l'état de plusieurs lignes
 

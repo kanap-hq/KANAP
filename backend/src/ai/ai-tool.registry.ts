@@ -12,6 +12,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
+import { VulnerabilityReachService } from '../vulnerabilities/vulnerability-reach.service';
 import { VulnerabilityUpdatesService } from '../vulnerabilities/vulnerability-updates.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
@@ -459,6 +460,7 @@ export class AiToolRegistry {
     @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
     @Optional() private readonly cveNames?: CveNamesService,
     @Optional() private readonly vulnerabilityUpdates?: VulnerabilityUpdatesService,
+    @Optional() private readonly vulnerabilityReach?: VulnerabilityReachService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
       [
@@ -901,7 +903,7 @@ export class AiToolRegistry {
             assertAiVulnerabilitiesAvailable();
             const { manager, tenantId, userId } = context;
             return vulnerabilityUpdatesAnswer(
-              this.vulnerabilityUpdates!, input, { manager, tenantId, userId }, await resolveAiApplicationsReach(context, this.policy), await this.mcpOrigin(context),
+              this.vulnerabilityUpdates!, this.vulnerabilityReach!, input, { manager, tenantId, userId }, await resolveAiApplicationsReach(context, this.policy), await this.mcpOrigin(context),
             );
           },
         },
@@ -1160,7 +1162,7 @@ export class AiToolRegistry {
       case 'search_cve_names':
         return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
       case 'get_vulnerability_updates':
-        return !!this.vulnerabilityUpdates && avail.readableEntityTypes.includes('vulnerabilities');
+        return !!this.vulnerabilityUpdates && !!this.vulnerabilityReach && avail.readableEntityTypes.includes('vulnerabilities');
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':

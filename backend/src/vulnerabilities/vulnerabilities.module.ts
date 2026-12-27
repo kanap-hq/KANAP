@@ -34,6 +34,6 @@ import { VulnerabilitySettingsService } from './vulnerability-settings.service';
   imports: [TypeOrmModule.forFeature([Tenant]), AuditModule, NotificationsModule, PermissionsModule, forwardRef(() => UsersModule), ScheduledTasksModule, TechnologiesModule],
   controllers: [VulnerabilitiesController, TechnologyVulnerabilitiesController, AssetVulnerabilitiesController, ApplicationVulnerabilitiesController, VulnerabilitySettingsController],
   providers: [VulnerabilitySignalsService, CveListFeedService, NvdFeedService, VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService, VulnerabilityNotificationsService, VulnerabilitySettingsService, VulnerabilityFeedGuard],
-  exports: [VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityUpdatesService],
+  exports: [VulnerabilitiesService, VulnerabilityMatchService, VulnerabilityReachService, VulnerabilityUpdatesService],
 })
 export class VulnerabilitiesModule {}

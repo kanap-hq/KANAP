@@ -514,15 +514,15 @@ export class NvdFeedService implements OnModuleInit {
   /**
    * Technology ids of this tenant whose match is queued or running. The record's vulnerabilities
    * route uses it to say the search is in progress (`VulnerabilityReachService`). Empty almost
-   * always: the queue only holds a technology between a change and the match that follows it.
+   * always: the queue only holds a technology between a change and the match that follows it. One
+   * whose match failed three times is tried again, and no longer said to be in progress.
    */
   pendingTechnologyIds(tenantId: string): string[] {
     const ids = new Set<string>();
     for (const item of this.afterCommit) {
       if (item.tenantId === tenantId) ids.add(item.technologyId);
     }
-    for (const item of this.due.values()) if (item.tenantId === tenantId) ids.add(item.technologyId);
-    if (this.matchingNow?.tenantId === tenantId) ids.add(this.matchingNow.technologyId);
+    for (const item of [...this.due.values(), this.matchingNow]) if (item?.tenantId === tenantId && item.failures < 3) ids.add(item.technologyId);
     return Array.from(ids);
   }
 
@@ -911,12 +911,15 @@ export class NvdFeedService implements OnModuleInit {
       return a.localeCompare(b);
     });
     summary.products = products.length;
+    // Never tried: in progress until its turn, whatever the previous run left.
+    for (const product of products) if (!lastAttempt.has(product)) this.scheduledOpen.add(product);
     let failedInARow = 0;
     for (const product of products) {
       if (failedInARow >= 2) {
         // The NVD (or the mirror) is down: the remaining products wait for the next run instead of
         // spending their retries one after the other. Only failures of the service count here.
         summary.failed_products.push(product);
+        this.scheduledOpen.delete(product);
         continue;
       }
       // Read before each product: a feed turned off during the pass asks the NVD nothing more.

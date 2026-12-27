@@ -479,6 +479,8 @@
       "subtitle": "Published vulnerabilities (NVD) that concern the technologies in use, and the servers and applications they reach.",
       "total_one": "Total: {{count, count}} row ({{cves, count}} CVE)",
       "total_other": "Total: {{count, count}} rows ({{cves, count}} CVE)",
+      "searching_one": "Search in progress for {{count, count}} technology: the list is incomplete.",
+      "searching_other": "Search in progress for {{count, count}} technologies: the list is incomplete.",
       "actions": {
         "changeState": "Change state",
         "changeStateSelected_one": "Change state ({{count}})",
