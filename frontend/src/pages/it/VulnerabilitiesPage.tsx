@@ -85,7 +85,7 @@ export type VulnerabilityRow = VulnerabilityGridRow;
  * The grid's filter model from the address: "to review" unless `state` says otherwise (`all`: every
  * state); `editor`, `technology` (`TEC-n`), `version` (a label, `none`: not recorded) and `severity`
  * as set filters, as `match` (`MATCH_VALUES`: `ruled_out` and `no_longer_matches` for a row that no
- * longer matches, which the assistant links to); `q` on the CVE id; `period` (days) on the publication date; `asset` (`AST-n` or id)
+ * longer matches, which the assistant links to); `q` on the CVE id when it is a whole one; `period` (days) on the publication date; `asset` (`AST-n` or id)
  * and `application` (`APP-n` or id) on the Servers and Applications columns. These are the entries
  * from the technologies, assets and applications lists, the records, the home tile and the emails.
  */
@@ -109,8 +109,9 @@ export function filterModelFromSearch(search: string): Record<string, unknown> {
     const subject = subjectValue(params.get(kind));
     if (subject) model[kind] = set([subject]);
   }
-  const q = params.get('q');
-  if (q) model.cve_id = { filterType: 'text', type: 'contains', filter: q };
+  // Any other text is the quick filter's own, which the grid reads from the address: on the CVE id it finds nothing.
+  const q = params.get('q')?.trim();
+  if (q && /^CVE-\d{4}-\d{4,}$/i.test(q)) model.cve_id = { filterType: 'text', type: 'contains', filter: q };
   // `period=<days>` (the emails' link): as the email, from now less that many days, in UTC. The
   // filter takes days: "after" the day before that instant's day, so every CVE of the email shows.
   const period = Number(params.get('period'));
