@@ -447,9 +447,24 @@ const HOW_TO_RE = /\b(?:comment|how|wie|como)\b/;
 /** "N'importe quel", "peu importe", "no importa": the idioms import nothing. */
 const IMPORT_IDIOM_RE = /\bn['’]\s*importe\b|\bpeu importe\b|\bno importa\b/g;
 
-/** An import request in one of the four languages; a question on how to import is not one. */
-function asksToImport(text: string): boolean {
-  return FILE_IMPORT_RE.test(text.replace(IMPORT_IDIOM_RE, ' ')) && !HOW_TO_RE.test(text);
+/** "import" as an English verb ("Import these servers", "can you import"); after any other word it is the noun. */
+const IMPORT_BARE_VERB_RE = /(?:^|[,;:.!?]\s*|\b(?:to|you|please|pls|and|then|or|we|i|lets|let['’]s|hello|hi|hey|stp|svp)\s+)imports?\b/;
+const IMPORT_CONJUGATED_RE = /\b(?:importe|importes|importer|importez|importons|importing|importiere|importieren|importa|importar)\b/;
+/** What asks to run an import named by the noun: "Fais l'import", "Can you run the import?", a file given. */
+const IMPORT_RUN_RE = /\b(?:fais|faites|faire|fait[- ]moi|(?:re)?lance[rz]?|refais|refaire|prepare[rz]?|demarre[rz]?|commence[rz]?|recommence[rz]?|continue[rz]?|termine[rz]?|do|run|rerun|start|restart|make|launch|perform|finish|redo|mach|mache|machen|starte|starten|fuhre|durchfuhren|vorbereiten|bereite|haz|hacer|hazme|lanza|lanzar|prepara|preparar|empieza|inicia|iniciar|fichiers?|files?|dateien?|archivos?|pieces? jointes?|attached|attachments?|anhang|adjuntos?|csv|xlsx|excel)\b/;
+/** A turn that asks to be shown or told something. */
+const IMPORT_READING_RE = /^(?:(?:bonjour|bonsoir|salut|hello|hi|hey|hallo|hola)[\s,!.]+)*(?:montre|montrez|affiche|affichez|liste|listez|donne|donnez|resume|resumez|explique|expliquez|dis|show|list|give|tell|summari[sz]e|explain|display|zeig|zeige|liste|erklare|muestra|muestrame|lista|resume|explica|dime)\b/;
+
+/** The import named as a thing in a question or a reading: "Qu'a fait Kad dans l'import de l'inventaire ?". */
+function readsAnImport(rawText: string, text: string): boolean {
+  return !IMPORT_BARE_VERB_RE.test(text) && !IMPORT_CONJUGATED_RE.test(text) && !IMPORT_RUN_RE.test(text)
+    && (isQuestion(rawText, text) || IMPORT_READING_RE.test(text));
+}
+
+/** An import request in one of the four languages; a question on how to import, or on an import made, is not one. */
+function asksToImport(rawText: string, text: string): boolean {
+  const spoken = text.replace(IMPORT_IDIOM_RE, ' ');
+  return FILE_IMPORT_RE.test(spoken) && !HOW_TO_RE.test(text) && !readsAnImport(rawText, spoken);
 }
 
 const SOCIAL_MESSAGE_RE = /^(hi|hello|hey|bonjour|bonsoir|salut|merci|thanks|thank you|ca va|ça va|help|aide)[\s!.?]*$/i;
@@ -1207,7 +1222,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   // A spreadsheet import: "Importe ce fichier", "Import these servers", "Importiere die Datei",
   // "Importa el archivo". A ticket import is a task write below ("Importe le ticket GLPI 4512"),
   // and "how do I import" a question.
-  const importRequest = asksToImport(text);
+  const importRequest = asksToImport(raw, text);
   const isTicketImport = importRequest && TICKET_IMPORT_RE.test(text);
   if (importRequest && !isTicketImport) {
     return { profile: withWebCapability(PROFILES.write_general, needsWeb), explicitIntent: true };
@@ -1646,17 +1661,25 @@ export function filterProviderToolsForProfile<TTool extends Pick<AiProviderToolD
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
-  return orderToolsForProfile(tools, profile);
+  return toolsForProfile(tools, profile);
 }
 
 export function filterToolListForProfile<TTool extends Pick<AiToolListItemDto, 'name'>>(
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
-  return orderToolsForProfile(tools, profile);
+  return toolsForProfile(tools, profile);
 }
 
-function orderToolsForProfile<TTool extends { name: string }>(
+/** The tools whose presence changes from one turn to the next: sent last, so that the others keep their place. */
+const OCCASIONAL_TOOLS: readonly string[] = ['undo_preview', 'web_search'];
+
+/**
+ * The tools of a turn, in the registry's order whatever the profile. The definitions open the request:
+ * the providers reuse them from their cache only when they are the same, in the same order. The prompt's
+ * list names them in the profile's order (`rankToolsForProfile`).
+ */
+function toolsForProfile<TTool extends { name: string }>(
   tools: TTool[],
   profile: AiContextProfile,
 ): TTool[] {
@@ -1664,16 +1687,22 @@ function orderToolsForProfile<TTool extends { name: string }>(
     return [];
   }
 
-  const preferredOrder = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
   const exposeWebSearch = profile.toolNames.includes('web_search') || profile.includeWebGuidelines;
   // The web profile offers its own tools alone: web search, and where a setting is set.
-  return tools
-    .filter((tool) => (profile.promptMode === 'web' ? preferredOrder.has(tool.name) : tool.name !== 'web_search' || exposeWebSearch))
-    .sort((left, right) => {
-      const leftRank = preferredOrder.get(left.name) ?? Number.MAX_SAFE_INTEGER;
-      const rightRank = preferredOrder.get(right.name) ?? Number.MAX_SAFE_INTEGER;
-      return leftRank - rightRank;
-    });
+  const offered = tools.filter((tool) => (profile.promptMode === 'web'
+    ? (profile.toolNames as string[]).includes(tool.name)
+    : tool.name !== 'web_search' || exposeWebSearch));
+  return [
+    ...offered.filter((tool) => !OCCASIONAL_TOOLS.includes(tool.name)),
+    ...offered.filter((tool) => OCCASIONAL_TOOLS.includes(tool.name)),
+  ];
+}
+
+/** The same tools, the profile's own first: the ones most useful for the request. */
+export function rankToolsForProfile<TTool extends { name: string }>(tools: TTool[], profile: AiContextProfile): TTool[] {
+  const rank = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
+  const rankOf = (tool: TTool) => rank.get(tool.name) ?? Number.MAX_SAFE_INTEGER;
+  return [...tools].sort((left, right) => rankOf(left) - rankOf(right));
 }
 
 /** Legacy paths keep their numbering; the neutral path resolves the stored nature. */
