@@ -66,6 +66,7 @@ import {
   DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
 } from './vulnerabilities/detailParts';
 import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
+import { useSearching } from './vulnerabilities/useSearching';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
 import { reservedKey } from './vulnerabilities/linuxPackages';
 
@@ -1263,14 +1264,21 @@ export default function VulnerabilitiesPage() {
     [selection, selectedCount, toggleRow, toggleAll],
   );
 
+  // A search ended: the list has its lines now. The selection stays, as the rows asked for are the same.
+  const { searching, noteAnswer } = useSearching(() => setRefreshKey((k) => k + 1));
+  // Beside the total, while technologies wait for their vulnerabilities: the figures lack them.
+  const withSearching = useCallback(
+    (total: string) => [total, searching && t('pages.vulnerabilities.searching', { count: searching.technologies })].filter(Boolean).join(' · '),
+    [searching, t],
+  );
   // The grid's total in rows, and in CVE as the counters of the technologies list and record.
   const rowCountText = useCallback(
-    (answer: { total: number } & Record<string, unknown>) => t('pages.vulnerabilities.total', { count: answer.total, cves: Number(answer.cves ?? 0) }),
-    [t],
+    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.total', { count: answer.total, cves: Number(answer.cves ?? 0) })),
+    [t, withSearching],
   );
   const updateCountText = useCallback(
-    (answer: { total: number } & Record<string, unknown>) => t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), cves: Number(answer.cves ?? 0) }),
-    [t],
+    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), cves: Number(answer.cves ?? 0) })),
+    [t, withSearching],
   );
   const severityValues = useCallback(async () => SEVERITY_FILTER_VALUES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.severities.${s}`) })), [t]);
   const exploitedValues = useCallback(async () => [
@@ -1755,7 +1763,7 @@ export default function VulnerabilitiesPage() {
         onGridApiReady={onGridApiReady}
         onCellClicked={(event: any) => { if (event?.data?.id) setOpenUpdate(event.data); }}
         onListRequestChange={(next) => { requestRef.current = next; setRequest(next); }}
-        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); setAsideContainers(Number(answer.containers_not_examined ?? 0)); }}
+        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); setAsideContainers(Number(answer.containers_not_examined ?? 0)); noteAnswer(answer); }}
         emptyState={(
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
             {notSearched > 0
@@ -1808,7 +1816,7 @@ export default function VulnerabilitiesPage() {
           if (scopeKeyRef.current !== null && scopeKeyRef.current !== key) setSelection(NO_SELECTION);
           scopeKeyRef.current = key;
         }}
-        onListAnswer={(answer) => setAside(Number(answer.packages_cves ?? 0))}
+        onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); noteAnswer(answer); }}
         emptyState={(
           excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
             <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">

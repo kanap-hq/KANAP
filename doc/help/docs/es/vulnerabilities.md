@@ -195,7 +195,7 @@ Una vez actualizado un servidor, registre su nueva versión exacta. Las vulnerab
 
 - **Vulnerabilidades de la nueva versión**: las que solo se conocen en la nueva versión no se cuentan. Una vez registrada la actualización, la página las muestra como para cualquier versión.
 - **Paquetes Linux**: un paquete Debian o RPM puede incluir ya la corrección con el número propio de la distribución, como `2.4.57-2+deb12u1`. El panel lateral lo indica cuando el número instalado tiene ese aspecto. Consulte el seguimiento de seguridad de la distribución antes de actualizar.
-- **Tecnologías con la búsqueda en curso**: cuando no se muestra nada y hay tecnologías que aún no se han buscado por completo, la vista vacía dice cuántas.
+- **Tecnologías con la búsqueda en curso**: cuando no se muestra nada y hay tecnologías que aún no se han buscado por completo, la vista vacía dice cuántas. Mientras hay una búsqueda en curso, la línea inferior de las dos vistas dice para cuántas tecnologías: hasta que termina, la lista y su exportación están incompletas.
 
 ## Cambiar el estado de varias filas
 

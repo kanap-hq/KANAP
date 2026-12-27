@@ -102,7 +102,7 @@ async function testAnApplication(world: World) {
   const { applicationVulnerabilityCounts } = require('../../vulnerability-reach-counts');
   assert.deepEqual([(await applicationVulnerabilityCounts(world.mg, world.tenantId, [shop])).get(shop).open], [2], 'the number of the list of applications');
   assert.deepEqual([(await s.updates.list({ application: shop }, s.opts, ALL)).total, (await s.updates.list({ q: 'libssl' }, s.opts, ALL)).total], [1, 1]);
-  const answer = await vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, ALL, null) as any;
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, ALL, null) as any;
   assert.deepEqual([answer.items[0].containers, answer.containers_not_examined, answer.application_containers.map((one: any) => [one.name, one.check.state, one.others])], [1, 0, [['nginx', 'examined', { npm: 2 }]]]);
 
   // Who does not read the application learns that there is one, and neither its name nor its container's.
@@ -111,7 +111,7 @@ async function testAnApplication(world: World) {
   assert.deepEqual((await s.updates.list({}, s.opts, narrow)).items.map((item) => [item.containers, item.applications, item.applications_hidden]), [[0, 0, 1]]);
   assert.deepEqual([(await s.updates.detail({ update: list.items[0].id }, s.opts, narrow)).containers_list, (await s.updates.detail({ update: list.items[0].id }, s.opts, null)).containers_list], [[], null]);
   assert.deepEqual((await s.list.detail(cve(1), s.opts, narrow)).applications_list, []);
-  await assert.rejects(vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, narrow, null), /is not an application of this workspace/, 'the assistant says no more');
+  await assert.rejects(vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, narrow, null), /is not an application of this workspace/, 'the assistant says no more');
   await assert.rejects(s.reach.ofApplication(shop, s.opts, narrow), /not found/);
 }
 
@@ -207,7 +207,7 @@ async function testNotASystem(world: World) {
   await s.controller.put(shop, upload(syftFile(WEB)), world.ctx);
   await s.publish();
   assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state, one.check!.reason]), [['busybox', 'partial', undefined], ['nginx', 'examined', undefined], ['no-address', 'partial', undefined], ['npm-alone', 'partial', undefined], ['versions', 'partial', 'many_versions']]);
-  const answer = await vulnerabilityUpdatesAnswer(s.updates, { application: shop }, s.opts, ALL, null) as any;
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, ALL, null) as any;
   assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [4, ['examined', 'partial', 'partial', 'partial', 'partial']], 'the assistant says the same');
 }
 
