@@ -194,13 +194,16 @@ async function testTwoProcesses(world: World) {
   const other = await takeTenantRunLock(world.h.dataSource, 'linux-advisories', 'ubuntu');
   let done = false;
   const reading = s.feed.collect(used, runtimeOf(s.host)).then((result) => { done = true; return result; });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  assert.deepEqual([done, s.host.asked.length], [false, 0]);
-  // What the other process did meanwhile.
-  await world.mg.query(`INSERT INTO vulnerability_feed_sources (source, cursor) VALUES ('ubuntu', $1)`, [JSON.stringify({
-    kernels: [...used.kernels], files: Object.fromEntries([ADVISORY_FILES.ubuntu, ...releaseOf('Ubuntu 24.04').indexes.map(indexAddress)].map((address) => [address, { read_at: new Date().toISOString() }])),
-  })]);
-  await other!.release();
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual([done, s.host.asked.length], [false, 0]);
+    // What the other process did meanwhile.
+    await world.mg.query(`INSERT INTO vulnerability_feed_sources (source, cursor) VALUES ('ubuntu', $1)`, [JSON.stringify({
+      kernels: [...used.kernels], files: Object.fromEntries([ADVISORY_FILES.ubuntu, ...releaseOf('Ubuntu 24.04').indexes.map(indexAddress)].map((address) => [address, { read_at: new Date().toISOString() }])),
+    })]);
+  } finally {
+    await other!.release();
+  }
   assert.deepEqual([(await reading).map(({ status }) => status), s.host.asked], [['updated'], []]);
   assert.equal((await s.feed.collect(used, runtimeOf(s.host)))[0].status, 'not_modified', 'the lock is given back');
 }
