@@ -2118,6 +2118,7 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     none: 'it:pages.endOfSupport.actionStates.none',
     requested: 'it:pages.endOfSupport.actionStates.requested',
     late: 'it:pages.endOfSupport.actionStates.late',
+    uncovered: 'it:pages.endOfSupport.uncovered',
   },
   // A portfolio list's status scope: every status.
   status: {
