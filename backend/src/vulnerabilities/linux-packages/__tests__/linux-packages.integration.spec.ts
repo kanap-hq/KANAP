@@ -419,7 +419,7 @@ async function testToConfirmAlone(world: World) {
   const file = (await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString();
   assert.match(file, /bsdutils[^\n]*To confirm[^\n]*Source version of the installed package not known/);
   assert.match(file, /tomcat9[^\n]*Fixed by Ubuntu Pro only/);
-  const answer = await vulnerabilityUpdatesAnswer(s.updates, { limit: 5 }, s.opts, ALL, null) as any;
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { limit: 5 }, s.opts, ALL, null) as any;
   assert.deepEqual(answer.items.map((item: any) => item.reason), ['to_confirm', 'reserved']);
 }
 
@@ -442,7 +442,7 @@ async function testPackagesOfTheColumn(world: World) {
   assert.deepEqual(await under([product, 'linux (Ubuntu 24.04)']), ['Appliance', 'linux']);
   assert.deepEqual([await under([product]), await under([`TEC-${number}`]), await under([])], [['Appliance'], ['Appliance'], []]);
   // The assistant: a package by its name alone, or with its distribution.
-  const asked = async (name: string) => (await vulnerabilityUpdatesAnswer(s.updates, { package: name }, s.opts, ALL, null) as any).items.map((item: any) => item.package?.name ?? item.technology.name);
+  const asked = async (name: string) => (await vulnerabilityUpdatesAnswer(s.updates, s.reach, { package: name }, s.opts, ALL, null) as any).items.map((item: any) => item.package?.name ?? item.technology.name);
   assert.deepEqual([await asked('openssl'), await asked('tomcat9 (Ubuntu 24.04)'), await asked('absent')], [['openssl'], ['tomcat9'], []]);
   // Of this workspace alone.
   await world.mg.query(`UPDATE assets SET status = 'retired' WHERE tenant_id = $1`, [world.tenantId]);
@@ -479,7 +479,7 @@ async function testOneCount(world: World) {
   assert.deepEqual([app.rows, app.totals!.open, app.packages[0].servers], [[], 4, [{ id: two, name: 'SRV-2' }]]);
 
   // The assistant reads the same lines, says what was read of a server, and where the packages are.
-  const answer = await vulnerabilityUpdatesAnswer(s.updates, { asset: one, limit: 1 }, s.opts, ALL, null) as any;
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { asset: one, limit: 1 }, s.opts, ALL, null) as any;
   assert.deepEqual([answer.items[0].package.name, answer.items[0].technology, answer.items[0].target.number, answer.package_check.state], ['openssl', null, '3.0.13-0ubuntu3.18', 'examined']);
   assert.match((await readAiLinuxPackagesNote(world.mg, world.tenantId)).linux_packages!, /3 packages to update.*get_vulnerability_updates/);
 
@@ -502,6 +502,30 @@ async function testOneCount(world: World) {
   assert.deepEqual([reserved.package!.reserved, reserved.cves.left.length, reserved.applications_list, reserved.applications_hidden], [{ total: 1, exploited: 0, severe: 0, version: '9.0.70-2ubuntu0.1+esm1' }, 1, null, 1]);
   const file = await s.updates.exportCsv({}, 'en', s.opts, ALL);
   assert.match(file.content.toString(), /openssl[^\n]*3\.0\.13-0ubuntu3\.18[^\n]*Ubuntu 24\.04/);
+}
+
+/** While the packages wait, the updates say it; an inventory without a Linux server says nothing. */
+async function testSearchingSaid(world: World) {
+  const s = services(world);
+  const nvd = world.h.get('vulnerabilities/nvd-feed.service', 'NvdFeedService') as NvdFeedService;
+  const real = nvd.packagesPending;
+  let waiting = true;
+  nvd.packagesPending = (id: string) => waiting && id === world.tenantId;
+  try {
+    const said = async () => (await s.reach.searching(s.opts)).packages;
+    assert.equal(await said(), false, 'no server');
+    await read(world, [host('WIN-1', [software('Igor Pavlov', '7-Zip', '24.08')], {}, { name: 'Windows Server 2022', version: '21H2', build: '10.0.20348' })]);
+    await decideServer(world, 'WIN-1', { action: 'link', asset_id: await asset(world, 'WIN-1') });
+    await apply(world);
+    assert.equal(await said(), false, 'no list of packages');
+    await estate(world);
+    assert.equal(await said(), true);
+    assert.equal(((await vulnerabilityUpdatesAnswer(s.updates, s.reach, {}, s.opts, ALL, null)) as any).searching.packages, true, 'the assistant says it');
+    waiting = false;
+    assert.equal(await said(), false, 'compared, or its reading failed');
+  } finally {
+    nvd.packagesPending = real;
+  }
 }
 
 async function testWhatIsNotExamined(world: World) {
@@ -611,7 +635,7 @@ async function testNotRated(world: World) {
   assert.deepEqual([await rows(model('unknown', 'critical')), await updates(model('unknown', 'critical'))], [[cve(8), cve(9)], ['openssl', 'linux']]);
   assert.deepEqual([await rows(model('critical')), await updates(model('critical'))], [[cve(9)], ['openssl']]);
   const input = VulnerabilityUpdatesInputSchema.parse({ severity: ['unknown'] });
-  assert.deepEqual((await vulnerabilityUpdatesAnswer(s.updates, input, s.opts, ALL, null) as any).items.map((item: any) => item.package.name), ['linux']);
+  assert.deepEqual((await vulnerabilityUpdatesAnswer(s.updates, s.reach, input, s.opts, ALL, null) as any).items.map((item: any) => item.package.name), ['linux']);
 }
 
 /** Red Hat: only what was fixed is published, and the number without a fix is not known. */
@@ -675,4 +699,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

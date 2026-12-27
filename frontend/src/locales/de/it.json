@@ -479,6 +479,11 @@
       "subtitle": "Veröffentlichte Schwachstellen (NVD), die die eingesetzten Technologien betreffen, und die Server und Anwendungen, die sie erreichen.",
       "total_one": "Gesamt: {{count, count}} Zeile ({{cves, count}} CVE)",
       "total_other": "Gesamt: {{count, count}} Zeilen ({{cves, count}} CVE)",
+      "searching_one": "Suche läuft für {{count, count}} Technologie: Die Liste ist unvollständig.",
+      "searching_other": "Suche läuft für {{count, count}} Technologien: Die Liste ist unvollständig.",
+      "searchingPackages": "Suche läuft für die Linux-Pakete: Die Liste ist unvollständig.",
+      "searchingWithPackages_one": "Suche läuft für {{count, count}} Technologie und die Linux-Pakete: Die Liste ist unvollständig.",
+      "searchingWithPackages_other": "Suche läuft für {{count, count}} Technologien und die Linux-Pakete: Die Liste ist unvollständig.",
       "actions": {
         "changeState": "Status ändern",
         "changeStateSelected_one": "Status ändern ({{count}})",

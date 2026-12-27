@@ -137,11 +137,64 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012 })).toBe('Total: 49 updates (5,012 of 5,376 CVE closed)');
   });
 
+  it('says beside the total that technologies wait for their vulnerabilities, and reads the list again at the end', async () => {
+    vi.useFakeTimers();
+    try {
+      const reads = () => getMock.mock.calls.filter(([url]) => url === '/vulnerabilities/searching').length;
+      let technologies = 12;
+      const answer = getMock.getMockImplementation()!;
+      getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/searching' ? { data: { technologies } } as any : answer(url)));
+      const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      const listAnswer = (searching: object) => act(() => grid.props!.onListAnswer({ total: 49, searching }));
+      for (const [path, said] of [[VIEW, { total: 49, cves: 60, cves_closed: 50 }], ['/it/vulnerabilities', { total: 49, cves: 60 }]] as const) {
+        technologies = 12;
+        const page = renderPage(path);
+        await wait(0);
+        const total = () => grid.props!.rowCountText(said) as string;
+        const alone = total();
+        const before = reads();
+        const { refreshKey } = grid.props!;
+        // Nothing waits: nothing is said, and nothing is asked.
+        listAnswer({ technologies: 0 });
+        await wait(120_000);
+        expect([total(), reads() - before], path).toEqual([alone, 0]);
+
+        listAnswer({ technologies: 12 });
+        expect(total()).toBe(`${alone} · Search in progress for 12 technologies: the list is incomplete.`);
+        technologies = 1;
+        await wait(5_100);
+        expect(total()).toBe(`${alone} · Search in progress for 1 technology: the list is incomplete.`);
+        // A minute later it is read less often.
+        await wait(55_000);
+        expect(reads() - before).toBe(12);
+        await wait(25_000);
+        expect(reads() - before).toBe(12);
+        expect(grid.props!.refreshKey).toBe(refreshKey);
+        technologies = 0;
+        await wait(10_000);
+        expect([total(), reads() - before, grid.props!.refreshKey]).toEqual([alone, 13, refreshKey + 1]);
+        listAnswer({ technologies: 0 });
+        await wait(120_000);
+        expect([total(), reads() - before, grid.props!.refreshKey]).toEqual([alone, 13, refreshKey + 1]);
+        // The Linux packages are in the updates alone.
+        listAnswer({ technologies: 0, packages: true });
+        expect(total()).toBe(path === VIEW ? `${alone} · Search in progress for the Linux packages: the list is incomplete.` : alone);
+        listAnswer({ technologies: 2, packages: true });
+        expect(total()).toBe(`${alone} · Search in progress for 2 technologies${path === VIEW ? ' and the Linux packages' : ''}: the list is incomplete.`);
+        page.unmount();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows every default column beside the open menu on a 1440-pixel screen', () => {
     renderPage();
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
     expect(shown.map((col) => col.colId)).toEqual(expect.arrayContaining(['left', 'support_end']));
     expect(shown.reduce((total, col) => total + (col.width ?? col.minWidth), 0)).toBeLessThanOrEqual(1180);
+    // Five digits and their separator: 46 pixels, and 24 of margins.
+    for (const col of shown.filter(({ type }) => type === 'rightAligned')) expect(col.width, col.colId).toBeGreaterThanOrEqual(72);
   });
 
   it('says what the figures leave out: the vulnerabilities of the new version, and the fix of a distribution', async () => {

@@ -243,7 +243,7 @@ Sobald ein Server aktualisiert ist, erfassen Sie seine neue genaue Version. Die 
 - **Schwachstellen der neuen Version**: Diejenigen, die nur in der neuen Version bekannt sind, werden nicht gezählt. Sobald das Update erfasst ist, listet die Seite sie wie bei jeder Version.
 - **Linux-Pakete**: Auf einem Server, dessen Pakete untersucht werden, berücksichtigen die Zeilen die Korrekturen der Distribution bereits (siehe [Linux-Pakete](#linux-packages)). Auf einem anderen Server enthält ein Debian- oder RPM-Paket die Korrektur möglicherweise bereits unter der eigenen Nummer der Distribution, etwa `2.4.57-2+deb12u1`. Der Seitenbereich weist darauf hin, wenn die installierte Nummer so aussieht. Prüfen Sie vor dem Update den Sicherheits-Tracker der Distribution.
 - **Nicht untersuchte Server und Container**: Eine Zeile über dem Raster nennt die Anzahl der Server und Container, deren Pakete aufgeführt, aber nicht untersucht sind. Der Datensatz des Servers oder der Anwendung nennt den Grund.
-- **Technologien, deren Suche noch läuft**: Wenn nichts angezeigt wird und Technologien noch nicht vollständig durchsucht wurden, sagt die leere Ansicht, wie viele es sind.
+- **Technologien, deren Suche noch läuft**: Wenn nichts angezeigt wird und Technologien noch nicht vollständig durchsucht wurden, sagt die leere Ansicht, wie viele es sind. Solange eine Suche läuft, nennt die unterste Zeile beider Ansichten die Zahl der betroffenen Technologien und sagt, ob sie die Linux-Pakete betrifft: Bis zum Ende sind die Liste und ihr Export unvollständig.
 
 ## Den Status mehrerer Zeilen ändern
 

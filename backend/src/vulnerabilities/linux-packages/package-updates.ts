@@ -203,6 +203,19 @@ export async function carriersNotExamined(mg: EntityManager, tenantId: string, o
   return { servers: Number(row?.servers ?? 0), containers: Number(row?.containers ?? 0) };
 }
 
+/** Whether a server or a container in service has a list of Linux packages. */
+export async function carriesPackages(mg: EntityManager, tenantId: string): Promise<boolean> {
+  const [row]: Array<{ found: boolean }> = await mg.query(
+    `SELECT EXISTS (SELECT 1 FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')} WHERE s.tenant_id = $1)
+         OR EXISTS (SELECT 1 FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id AND ${assetInServiceSql('a')}
+                      JOIN inventory_installations i ON i.tenant_id = h.tenant_id AND i.host_id = h.id AND i.missing_since IS NULL
+                      JOIN inventory_software w ON w.tenant_id = i.tenant_id AND w.id = i.software_id AND w.package_format IS NOT NULL
+                     WHERE h.tenant_id = $1) AS found`,
+    [tenantId],
+  );
+  return row?.found === true;
+}
+
 /** A package to update that has a CVE, for the CVE's own panel. */
 export type PackageWithCve = {
   id: string; release: string; name: string; installed_version: string; target_version: string | null; reserved_version: string | null;
