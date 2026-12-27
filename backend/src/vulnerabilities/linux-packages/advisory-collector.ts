@@ -13,8 +13,10 @@ export type PackageFix = {
   fixed: string[];
   /** Fixes the main repository does not give: Ubuntu Pro, an extended stream of Red Hat, the long term support of SUSE. */
   reserved: string[];
-  /** SUSE: the fixes of the service packs before this one, which names none itself. A package left from one of them needs its fix. */
+  /** SUSE: the fixes of other builds of the package, each needing its own: those of the service packs before this one, which names none itself, and of the tools of SUSE Manager. */
   earlier?: string[];
+  /** The fixes of `earlier` are of products kept side by side, not one after the other: a build without its own says nothing. `reserved` are those of them for subscribers. */
+  apart?: true;
   /** Alpine: the first version the flaw was published for, when it is not every version before the fix. */
   from?: string;
   cves: string[];
@@ -27,7 +29,10 @@ export type PackageAdvisories = {
   kernel: boolean;
   /** Rpm: the packages these fixes are for. Kernel of Ubuntu: the images (`6.8.0-generic`). Else none: the index of the distribution says it. */
   binaries: string[];
-  /** Deb: the versions of the source the distribution published and an advisory lists; none for the kernels of Ubuntu, whose image names tell. */
+  /**
+   * Deb: the versions of the source the distribution published and an advisory lists; none for the kernels of Ubuntu, whose image names tell.
+   * Rpm: none, but for the packages of SUSE that only products which are not read name: the last fix of each of `binaries`.
+   */
   versions: string[];
   fixes: PackageFix[];
 };
@@ -322,10 +327,13 @@ export class ApkAdvisoryCollector {
 
 const REDHAT = /^Red Hat:(enterprise_linux|rhel_eus|rhel_eus_long_life|enterprise_linux_eus|rhel_aus|rhel_tus|rhel_e4s):(\d+)(?:\.\d+)?(?::|$)/;
 export const DEBUG = /-debug(?:info|source)(?:-common)?$/;
-function earlierFixes(versions: ReadonlyMap<string, string[]> | null): PackageFix[] {
-  const fixes = new FixesByFlaw();
-  for (const [cve, fixed] of versions ?? []) fixes.add(cve, fixed, []);
-  return fixes.list().map(({ fixed, cves }) => ({ fixed: [], reserved: [], earlier: fixed, cves }));
+export type BuildFixes = ReadonlyMap<string, { fixed: string[]; reserved: string[]; apart: boolean }>;
+function earlierFixes(flaws: BuildFixes | null): PackageFix[] {
+  return [false, true].flatMap((apart) => {
+    const fixes = new FixesByFlaw();
+    for (const [cve, one] of flaws ?? []) if (one.apart === apart) fixes.add(cve, one.fixed, one.reserved);
+    return fixes.list().map(({ fixed, reserved, cves }): PackageFix => ({ fixed: [], reserved, earlier: fixed, ...(apart ? { apart } : {}), cves }));
+  });
 }
 
 export type RpmEntry = { fixed: Map<string, string[][]>; reserved: Map<string, string[][]> };
@@ -368,8 +376,8 @@ export class RpmAdvisoryCollector {
     return entry;
   }
 
-  /** What the service packs before this release fixed in a package, and it does not name: SUSE alone. */
-  protected earlier(_release: string, _name: string, _entry: RpmEntry): ReadonlyMap<string, string[]> | null {
+  /** The flaws of a package that several builds of it correct, each apart: SUSE alone. */
+  protected earlier(_release: string, _name: string, _entry: RpmEntry): BuildFixes | null {
     return null;
   }
 
@@ -410,9 +418,10 @@ export class RpmAdvisoryCollector {
         names.sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
         const entry = packages.get(names[0])!;
         const fixes = new FixesByFlaw();
-        for (const [version, lists] of entry.fixed) for (const cve of lists.flat()) fixes.add(cve, [version], []);
-        for (const [version, lists] of entry.reserved) for (const cve of lists.flat()) fixes.add(cve, [], [version]);
-        yield { release, source: names[0], kernel: names.includes('kernel-core') || /^kernel(?:-|$)/.test(names[0]), binaries: names, versions: [], fixes: [...fixes.list(), ...earlierFixes(this.earlier(release, names[0], entry))] };
+        const earlier = this.earlier(release, names[0], entry);
+        for (const [version, lists] of entry.fixed) for (const cve of lists.flat()) if (!earlier?.has(cve)) fixes.add(cve, [version], []);
+        for (const [version, lists] of entry.reserved) for (const cve of lists.flat()) if (!earlier?.has(cve)) fixes.add(cve, [], [version]);
+        yield { release, source: names[0], kernel: names.includes('kernel-core') || /^kernel(?:-|$)/.test(names[0]), binaries: names, versions: [], fixes: [...fixes.list(), ...earlierFixes(earlier)] };
       }
       packages.clear();
     }

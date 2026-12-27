@@ -155,6 +155,14 @@ async function main() {
     suseRecord('SUSE-SU-5', ['CVE-2026-0043', 'CVE-2026-0044'], [`${M} SP7`], [{ 'kernel-default': '6.4.0-150700.53.28.1', 'kernel-azure': '6.4.0-150700.20.9.1', 'dlm-kmp-default': '6.4.0-150700.53.28.1' }]),
     suseRecord('SUSE-SU-6', ['CVE-2026-0043'], ['SUSE:Linux Enterprise Live Patching 15 SP7'], [{ 'kernel-livepatch-6_4_0-150700_53_16-default': '4-150700.2.1' }]),
     suseRecord('SUSE-SU-7', ['CVE-2026-0045'], [`${M} SP6`], [{ python311: '3.11.14-150600.3.38.1' }]), suseRecord('SUSE-SU-8', ['CVE-2026-0045', 'CVE-2026-0046'], LTSS, [{ python311: '3.11.15-150600.3.53.1' }]),
+    suseRecord('SUSE-SU-9', ['CVE-2026-0047'], ['SUSE:Manager Client Tools 15'], [{ 'venv-salt-minion': '3006.0-150000.3.87.1' }]),
+    suseRecord('SUSE-SU-10', ['CVE-2026-0047', 'CVE-2026-0048'], ['SUSE:Multi Linux Manager Tools SLE-15'], [{ 'venv-salt-minion': '3006.0-150002.5.22.1', 'node_exporter': '1.9.1-150002.3.3.1' }]),
+    suseRecord('SUSE-SU-11', ['CVE-2026-0047'], [`${M} SP7`], [{ 'node_exporter': '1.5.0-150100.3.38.1' }]),
+    suseRecord('SUSE-SU-12', ['CVE-2026-0049'], ['SUSE:Linux Enterprise Server 12 SP5-LTSS'], [{ 'libMagickCore-6_Q16-1': '6.8.8.1-71.200.1', bash: '4.3-83.23.1' }]),
+    suseRecord('SUSE-SU-14', ['CVE-2026-0050'], LTSS, [{ apache_exporter: '1.0.8-150100.3.9.1' }]), suseRecord('SUSE-SU-15', ['CVE-2026-0050'], ['SUSE:Multi Linux Manager Tools SLE-15'], [{ apache_exporter: '1.0.10-150002.3.12.1' }]),
+    suseRecord('SUSE-SU-16', ['CVE-2026-0051'], [`${M} SP2`], [{ apache2: '2.4.43-150200.3.9.1' }]), suseRecord('SUSE-SU-17', ['CVE-2026-0051'], [`${M} SP4`], [{ apache2: '2.4.51-150400.6.3.1' }]),
+    suseRecord('SUSE-SU-18', ['CVE-2026-0051'], ['SUSE:Linux Enterprise Server 15 SP4-LTSS'], [{ apache2: '2.4.66-150400.6.57.1' }]),
+    suseRecord('SUSE-SU-13', ['CVE-2026-0049'], ['SUSE:Tools of Tomorrow SLE-15'], [{ tomorrow: '1.0-150003.2.1' }]),
   ];
   const packs = await suse([SP7, SP6, SAP6], records);
   const judgeOf = (label: string) => new ReleaseJudge(release(label), packs.filter((entry) => entry.release === label));
@@ -171,11 +179,29 @@ async function main() {
   assert.deepEqual(python(sp6, '3.11.14-150600.3.35.1'), [['CVE-2026-0045'], [], ['CVE-2026-0046'], '3.11.15-150600.3.53.1']);
   assert.deepEqual(python(sp6, '3.11.14-150600.3.38.1'), [[], [], ['CVE-2026-0045', 'CVE-2026-0046'], '3.11.15-150600.3.53.1']);
   assert.deepEqual([python(sp6, '3.11.15-150600.3.53.1'), python(sap6, '3.11.14-150600.3.38.1')], [[[], [], [], null], [['CVE-2026-0046'], ['CVE-2026-0045'], [], null]]);
+  // The tools of the two managers of SUSE are built apart: each answers to the fix of its own build, a module's too.
+  const tool = (name: string, version: string) => { const { cves, doubtful, target } = said(sp7.judge(pkg(name, version, 'SUSE LLC <https://www.suse.com/>'))); return [cves, doubtful, target]; };
+  assert.deepEqual(['3006.0-150002.5.9.1', '3006.0-150002.5.22.1', '3006.0-150000.3.80.1'].map((version) => tool('venv-salt-minion', version)),
+    [[['CVE-2026-0047', 'CVE-2026-0048'], [], '3006.0-150002.5.22.1'], [[], [], null], [['CVE-2026-0047'], ['CVE-2026-0048'], '3006.0-150000.3.87.1']]);
+  assert.deepEqual([tool('venv-salt-minion', '3006.0-150000.3.87.1'), said(sp7.judge(pkg('venv-salt-minion', '3006.0-150000.3.87.1'))).reasons], [[[], ['CVE-2026-0048'], '3006.0-150002.5.22.1'], ['other_build']], 'corrected in the tools of the other manager alone');
+  assert.deepEqual(tool('venv-salt-minion', '3002.2-1.6.5')[0], ['CVE-2026-0047', 'CVE-2026-0048'], 'before SUSE marked its builds');
+  assert.deepEqual([tool('node_exporter', '1.9.0-150002.3.1.1')[0], tool('node_exporter', '1.5.0-150100.3.26.2')[0], tool('node_exporter', '1.9.1-150002.3.3.1')[0]], [['CVE-2026-0047', 'CVE-2026-0048'], ['CVE-2026-0047'], []], 'a flaw counts once');
+  const late = (judge: ReleaseJudge, version: string) => { const { cves, doubtful, reserved, reservedTarget } = said(judge.judge(pkg('apache_exporter', version))); return [cves, doubtful, reserved, reservedTarget]; };
+  assert.deepEqual([late(sp6, '1.0.8-150100.3.6.1'), late(sap6, '1.0.8-150100.3.6.1'), late(sp6, '1.0.10-150002.3.9.1')],
+    [[[], [], ['CVE-2026-0050'], '1.0.8-150100.3.9.1'], [['CVE-2026-0050'], [], [], null], [['CVE-2026-0050'], [], [], null]], 'the fix of the module is for the subscribers of LTSS, that of the tools for all');
+  // Born with the service pack, above the first fix of each one before it: what their subscribers receive again says nothing of it.
+  assert.deepEqual(['2.4.62-150700.2.4', '2.4.62-150500.2.4', '2.4.48-150700.2.4', '2.4.40-150700.2.4'].map((version) => tool('apache2', version)), [
+    [[], [], null], [[], ['CVE-2026-0051'], '2.4.66-150400.6.57.1'], [[], ['CVE-2026-0051'], '2.4.66-150400.6.57.1'], [['CVE-2026-0051'], [], '2.4.66-150400.6.57.1'],
+  ], 'of the service pack, left from another, under one of the first fixes, under all of them');
+  // A product that is not read names the package: under its last fix nothing is known of it, and it is never said to have nothing.
+  assert.deepEqual([['tomorrow', '1.0-150003.1.4'], ['libMagickCore-6_Q16-1', '6.8.8.1-19.1'], ['tomorrow', '1.0-150003.2.1'], ['bash', '4.4-150400.27.13.3'], ['libcap2', '2.63-150400.3.3.1']]
+    .map(([name, version]) => sp7.judge(pkg(name, version, 'SUSE LLC <https://www.suse.com/>')).kind), ['unrecognised', 'unrecognised', 'judged', 'judged', 'judged']);
   // Who built it. The publisher may be the one another server gave the same name: SUSE's own mark says more than it.
   for (const publisher of [null, 'SUSE LLC <https://www.suse.com/>', 'Example Corp', 'openSUSE', 'Red Hat, Inc.']) assert.equal(sp7.judge(pkg('openssl-3', '3.5.0-150700.5.42.1', publisher)).kind, 'judged', String(publisher));
-  for (const [name, version, publisher] of [['openssl-3', '3.5.0-150700.5.42.1', 'obs://build.opensuse.org/security'], ['chromium', '143.0-bp157.2.3.1', 'openSUSE'], ['agent', '1.0-1.2', 'Example Corp'], ['nginx', '1.27.3-1', null], ['postgresql16', '16.4-1PGDG.sles15', null]] as const) {
+  for (const [name, version, publisher] of [['openssl-3', '3.5.0-150700.5.42.1', 'obs://build.opensuse.org/security'], ['chromium', '143.0-bp157.2.3.1', 'openSUSE'], ['agent', '1.0-1.2', 'Example Corp'], ['curl', '8.30.0-1.1', 'openSUSE'], ['curl', '8.30.0-1.1', 'Fedora Project'], ['nginx', '1.27.3-1', null], ['postgresql16', '16.4-1PGDG.sles15', null]] as const) {
     assert.deepEqual(sp7.judge(pkg(name, version, publisher)), { kind: 'unrecognised' }, `${name} ${version} ${publisher}`);
   }
+  for (const publisher of [null, 'SUSE LLC <https://www.suse.com/>', 'Red Hat, Inc.']) assert.equal(sp7.judge(pkg('grep', '3.1-4.3.12', publisher)).kind, 'judged', `${publisher}: no package of Red Hat is written so`);
   // The kernel that runs, by the number and the flavour `uname -r` gives: the other ones installed say nothing.
   const [ga7, fixed7, azure] = [pkg('kernel-default', '6.4.0-150700.53.16.1'), pkg('kernel-default', '6.4.0-150700.53.28.1'), pkg('kernel-azure', '6.4.0-150700.20.6.1')];
   const runs = (running: string | null, installed: InstalledPackage[]) => { const found = sp7.judgeKernel(running, installed); return found && [found.name, found.version, found.verdict.cves.length, found.verdict.doubtful.length, found.verdict.target, found.verdict.reasons]; };

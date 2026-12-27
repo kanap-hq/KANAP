@@ -236,8 +236,10 @@ export class LinuxAdvisoriesFeedService {
       const missing: string[] = [];
       const stored = await this.dataSource.transaction(async (mg) => {
         const before: Array<{ release: string; n: number }> = await mg.query(
-          `SELECT release, sum(CASE WHEN $3 THEN GREATEST(cardinality(binaries), 1) ELSE 1 END)::int AS n FROM distribution_packages WHERE origin = $1 AND release = ANY($2::text[]) GROUP BY release`,
-          [origin, [...sizes.keys()], origin !== ADVISORIES || NAMES_PACKAGES.has(p.source)],
+          `SELECT release, sum(CASE WHEN $3 THEN GREATEST(cardinality(binaries), 1) ELSE 1 END)::int AS n FROM distribution_packages
+            WHERE origin = $1 AND release = ANY($2::text[]) AND NOT ($4 AND cardinality(versions) > 0) GROUP BY release`,
+          // The packages which products that are not read name are not the release's (`suse-collector.ts`).
+          [origin, [...sizes.keys()], origin !== ADVISORIES || NAMES_PACKAGES.has(p.source), origin === ADVISORIES && NAMES_PACKAGES.has(p.source)],
         );
         const held = new Map(before.map((row) => [row.release, row.n]));
         const lost = new Set([...sizes].filter(([release, size]) => size < (held.get(release) ?? 0) / 2).map(([release]) => release));
