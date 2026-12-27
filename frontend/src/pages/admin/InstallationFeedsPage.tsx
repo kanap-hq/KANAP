@@ -93,6 +93,7 @@ function DistributionReadings({ readings }: { readings: NonNullable<FeedReadStat
         <Box key={reading.source} sx={{ mb: 0.5 }}>
           <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t(`feedsSettings.distributions.${reading.source}`)}</Typography>
           <ReadingLines reading={{ ...reading, running: false, task_enabled: true }} scheduledTask={false} />
+          {reading.undated ? <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t('feedsSettings.reading.fileUndated')}</Typography> : null}
         </Box>
       ))}
     </Box>

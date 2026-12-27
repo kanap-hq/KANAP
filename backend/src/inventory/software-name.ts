@@ -28,15 +28,15 @@ const distributionFormat = (brand: string): string | null =>
   Object.entries(DISTRIBUTIONS).find(([name]) => brand === name || brand.startsWith(`${name} `))?.[1] ?? null;
 
 /**
- * Who a package says it comes from: from Red Hat or AlmaLinux, from a vendor, from SUSE, or from another distribution,
- * which is unknown. One publisher is kept for all the servers that have a package of that name: a distribution that is
+ * Who a package says it comes from: from Red Hat or AlmaLinux, from a vendor, from SUSE, or from another distribution
+ * (openSUSE is one), which is unknown. One publisher is kept for all the servers that have a package of that name: a distribution that is
  * not the server's own says nothing of its package.
  */
 const BUILDERS = ['red_hat', 'vendor', 'suse', 'unknown'] as const;
 export function packageBuilder(publisher: string | null): (typeof BUILDERS)[number] {
   if (!publisher) return 'unknown';
   if (/red ?hat|almalinux/i.test(publisher)) return 'red_hat';
-  if (/^(?:open)?suse\b/i.test(publisher)) return 'suse';
+  if (/^suse\b/i.test(publisher)) return 'suse';
   return distributionFormat(readProductName({ vendor: publisher, product: 'x' }).brand.join(' ')) ? 'unknown' : 'vendor';
 }
 /** Of the publishers two servers give a package, the one that says most of it, in the order above: whichever server was read first. */

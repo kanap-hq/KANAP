@@ -13,18 +13,19 @@ import { InstalledVersions1856840000000 as Migration } from '../1856840000000-in
 
 const migration = new Migration();
 const LINKS = ['asset_technologies', 'application_technologies'] as const;
+const TABLES = [...LINKS, 'technology_vulnerabilities', 'technologies'];
 
 const shape = async (runner: QueryRunner) => {
   const columns: Array<{ name: string; type: string; nullable: string }> = await runner.query(
     `SELECT table_name || '.' || column_name AS name, udt_name AS type, is_nullable AS nullable FROM information_schema.columns
-      WHERE table_schema = 'public' AND column_name IN ('installed_version', 'cleared_versions', 'alerting_versions', 'vulnerability_alerts_chosen') ORDER BY 1`);
+      WHERE table_schema = 'public' AND table_name = ANY($1) AND column_name IN ('installed_version', 'cleared_versions', 'alerting_versions', 'vulnerability_alerts_chosen') ORDER BY 1`, [TABLES]);
   const checks: Array<{ name: string }> = await runner.query(
-    `SELECT conname AS name FROM pg_constraint WHERE conname LIKE '%_installed_version_check' ORDER BY 1`);
+    `SELECT conname AS name FROM pg_constraint WHERE conrelid = ANY($1::regclass[]) AND conname LIKE '%_installed_version_check' ORDER BY 1`, [TABLES]);
   const triggers: unknown[] = await runner.query(
     `SELECT 1 FROM pg_trigger WHERE tgname IN ('technology_vulnerabilities_updated_at', 'technologies_updated_at')`);
   const security: Array<{ enabled: boolean; forced: boolean }> = await runner.query(
     `SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced FROM pg_class
-      WHERE oid = ANY(ARRAY['asset_technologies', 'application_technologies', 'technology_vulnerabilities', 'technologies']::regclass[])`);
+      WHERE oid = ANY($1::regclass[])`, [TABLES]);
   return {
     columns: columns.map((row) => `${row.name}:${row.type}:${row.nullable}`),
     checks: checks.map((row) => row.name),

@@ -92,10 +92,12 @@ export function rpmMajorOf(version: string): string | null {
  * community maintains, writes `bp157.2.3.1`; a vendor writes one number, or a word.
  */
 export const hasSuseForm = (version: string): boolean => /-\d+(?:\.\d+)+$/.test(version);
-/** The same, with the mark of the service pack it was built for: nobody else's. */
-export const hasSuseMark = (version: string): boolean => /-1[56]0\d00\.\d+(?:\.\d+)*$/.test(version);
-/** The service pack a package was built for: `150600` in `3.1.4-150600.5.24.1`. */
-export const suseStreamOf = (version: string): string | null => /-(1[56]0\d00)\.\d/.exec(version)?.[1] ?? null;
+/** The same, with the mark of the service pack it was built for, or of the tools of a manager (`150002`): nobody else's. */
+export const hasSuseMark = (version: string): boolean => /-1[56]0\d0\d\.\d+(?:\.\d+)*$/.test(version);
+/** What a package was built for: `150600` in `3.1.4-150600.5.24.1`. */
+export const suseStreamOf = (version: string): string | null => /-(1[56]0\d0\d)\.\d/.exec(version)?.[1] ?? null;
+/** The same mark, for what is built for the release itself: `150700` for `15 SP7`. */
+export const ownStreamOf = ({ ecosystem }: LinuxRelease): string | null => (/^15 SP\d$/.test(ecosystem) ? `150${ecosystem.slice(-1)}00` : null);
 
 /** A package of a module: several versions of the same software live side by side in one release. */
 export const isModular = (version: string): boolean => /module[+_]el/.test(version);

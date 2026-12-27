@@ -11,6 +11,7 @@ import { openPromise } from 'yauzl';
 import { EventLoopShare } from '../../common/event-loop-share';
 import { holdsPassword } from '../../common/env';
 import { isRedirectStatus, sameOriginRedirectFetch } from '../../common/outbound-redirects';
+import { TRAILING_SLASHES } from '../../common/text-scan';
 
 /**
  * The public files the distributions publish, read as a stream: downloaded to a temporary file with a
@@ -56,7 +57,7 @@ export function placeOf(address: string, mirror: string | null, variable: string
   if (!mirror) return { name: published, at: { url: address } };
   const name = `${published} (${variable})`;
   if (holdsPassword(mirror)) throw new Error(`${variable} must not hold a user name or a password: give an address that asks for none, or a folder`);
-  if (/^https?:\/\//i.test(mirror)) return { name, at: { url: `${mirror.replace(/\/+$/, '')}/${published}` } };
+  if (/^https?:\/\//i.test(mirror)) return { name, at: { url: `${mirror.replace(TRAILING_SLASHES, '')}/${published}` } };
   const folder = mirror.startsWith('file://') ? fileURLToPath(mirror) : mirror;
   if (!path.isAbsolute(folder)) throw new Error(`${variable} must be an http(s) address or an absolute path`);
   return { name, at: { path: path.join(folder, ...published.split('/').map(decodeURIComponent)) } };

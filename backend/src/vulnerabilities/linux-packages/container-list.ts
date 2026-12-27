@@ -20,7 +20,7 @@ export type ContainerList = {
   system: string | null;
   /** Name, version, publisher (rpm: who built it decides whether it is the distribution's). */
   packages: ContainerPackage[];
-  /** The components not examined, by kind: `npm`, `pypi`, `maven`, or `other` without one. */
+  /** The components not examined, by kind: `npm`, `pypi`, `maven`, or `other` without one; `other_versions`, those past the cap of a package. */
   others: Record<string, number>;
 };
 export type ContainerPackage = [name: string, version: string, publisher?: string];
@@ -35,6 +35,8 @@ export class ContainerListError extends Error {
 }
 
 export const CONTAINER_LIST_LIMITS = { bytes: 20 * 1024 * 1024, components: 50_000, nesting: 20, kinds: 50, versions: 20 } as const;
+/** The versions of a package past the cap: the list is no longer that of a system (`linux-packages.service.ts`). */
+export const OTHER_VERSIONS = 'other_versions';
 /** The length of a value that is read: an address, a name, who published it. */
 const VALUE_BYTES = 16 * 1024;
 
@@ -144,6 +146,7 @@ class Components {
     const read = linuxReleaseOf(system);
     const packages = new Map<string, ContainerPackage>();
     const versions = new Map<string, number>();
+    let left = 0;
     for (const { family, name, version, namespace, release, publisher } of this.found) {
       const built = SYSTEMS.get(namespace);
       // A package of another system, or that no system could have written, is not compared with this one's.
@@ -153,7 +156,7 @@ class Components {
         // A system holds a package once, a kernel a few times: past that, the file is no image's and the rest is not compared.
         const held = (versions.get(name) ?? 0) + 1;
         versions.set(name, held);
-        if (held > CONTAINER_LIST_LIMITS.versions) this.other(family);
+        if (held > CONTAINER_LIST_LIMITS.versions) left += 1;
         else packages.set(`${name}|${version}`, publisher ? [name, version, publisher] : [name, version]);
       }
     }
@@ -161,7 +164,7 @@ class Components {
     return {
       system,
       packages: Array.from(packages.values()).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1)),
-      others: Object.fromEntries(mostFirst(this.others)),
+      others: { ...(left > 0 ? { [OTHER_VERSIONS]: left } : {}), ...Object.fromEntries(mostFirst(this.others)) },
     };
   }
 }

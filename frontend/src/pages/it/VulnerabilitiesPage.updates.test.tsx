@@ -192,12 +192,12 @@ describe('VulnerabilitiesPage, the updates to make', () => {
 
   it('says that a package is to confirm, and what is missing, when no fix is reserved', async () => {
     renderPage();
-    const doubt = { ...PACKAGE, target: null, reason: 'to_confirm', closed: { total: 0, exploited: 0, severe: 0 }, to_confirm: 8, left: 0, package: { ...PACKAGE.package, release: 'Debian 12', name: 'bsdutils', reasons: ['source_version'], reserved: null } };
+    const doubt = { ...PACKAGE, target: null, reason: 'to_confirm', closed: { total: 0, exploited: 0, severe: 0 }, to_confirm: 8, left: 0, package: { ...PACKAGE.package, release: 'Debian 12', name: 'bsdutils', reasons: ['source_version', 'other_build'], reserved: null } };
     expect(cell('target', doubt)).toBe('To confirm');
     getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/updates/detail'
       ? { data: { ...doubt, servers_list: [], applications_list: [], cves: { closed: [], to_confirm: [cve(1004)], left: [] } } } : { data: { items: [] } }) as any);
     act(() => grid.props!.onCellClicked({ data: doubt }));
-    expect(await screen.findByText('The installed version does not say which source version it was built from.')).toBeInTheDocument();
+    expect(await screen.findByText('The installed version does not say which source version it was built from. The fix is published for another build of this package, which the server may not receive.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'bsdutils 3.0.13-0ubuntu3.4' }).parentElement).toHaveTextContent('To confirm');
     expect(screen.queryByText(/Ubuntu Pro/)).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { packageBuilder } from '../../inventory/software-name';
 import type { PackageAdvisories } from './advisory-collector';
-import { debKernelKey, hasDebForm, hasSourceForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, replacesKernel, rpmMajorOf, suseStreamOf, type LinuxRelease } from './linux-releases';
+import { debKernelKey, hasDebForm, hasSourceForm, hasSuseForm, hasSuseMark, isModular, minorStreamOf, ownStreamOf, replacesKernel, rpmMajorOf, suseStreamOf, type LinuxRelease } from './linux-releases';
 import { withoutRebuild, type IndexedSource } from './package-index';
 import { comparePackageVersions, parseRpmVersion } from './package-version-order';
 
@@ -20,6 +20,8 @@ export type DoubtReason =
   | 'epoch'
   /** Several fixes were published for the flaw, and the package is between them. */
   | 'several_fixes'
+  /** SUSE: fixed in another build of the package only, that of the tools of SUSE Manager for one. */
+  | 'other_build'
   /** The distribution never listed this version, though it is written like its own. */
   | 'version_unknown'
   /** The flaw was published for versions after this one: an earlier branch may have it as well. */
@@ -90,11 +92,17 @@ export class ReleaseJudge {
   private readonly versionsOfSource = new Map<string, Set<string>>();
   private readonly bySource = new Map<string, PackageAdvisories>();
   private readonly byPackage = new Map<string, PackageAdvisories>();
+  /** SUSE: the packages that only products which are not read name, and the last fix they give. */
+  private readonly named = new Map<string, string>();
   private readonly verdicts = new Map<string, PackageVerdict>();
   private readonly kernels = new Map<string, { verdict: PackageVerdict; from: PackageAdvisories }>();
 
   constructor(readonly release: LinuxRelease, advisories: Iterable<PackageAdvisories>) {
     for (const entry of advisories) {
+      if (release.family === 'rpm' && entry.versions.length > 0) {
+        entry.binaries.forEach((name, at) => this.named.set(name, entry.versions[at]));
+        continue;
+      }
       this.bySource.set(entry.source, entry);
       if (release.family === 'rpm') for (const name of entry.binaries) this.byPackage.set(name, entry);
       else {
@@ -181,12 +189,14 @@ export class ReleaseJudge {
     if (name === RPM_KEY || KERNEL_PART[namingOf(this.release)].test(name)) return { kind: 'kernel_part' };
     const advisories = this.byPackage.get(name);
     const builder = packageBuilder(publisher);
-    // SUSE's versions tell more than a publisher another server gave: a vendor's never have its mark, but for the
-    // projects of its public build service.
+    // SUSE's versions tell more than a publisher another server gave: nobody else's have its mark, but for the projects
+    // of its public build service, and those of Red Hat never have its form.
     const own = this.release.source === 'suse'
-      ? hasSuseForm(version) && (builder !== 'vendor' || (hasSuseMark(version) && !/^obs:/i.test(publisher!)))
+      ? hasSuseForm(version) && (hasSuseMark(version) ? !/^obs:/i.test(publisher ?? '') : !publisher || builder === 'suse' || builder === 'red_hat')
       : rpmMajorOf(version) === this.release.label.split(' ').pop() && builder !== 'vendor' && (builder === 'red_hat' || !!advisories);
-    if (!own) return { kind: 'unrecognised' };
+    // Named by a product that is not read, alone: under its last fix the package may have a flaw, and nothing would say it.
+    const last = this.named.get(name);
+    if (!own || (last && (this.compare(version, last) ?? -1) < 0)) return { kind: 'unrecognised' };
     return { kind: 'judged', source: advisories?.source ?? name, version, verdict: this.verdictOf(advisories, version) };
   }
 
@@ -326,6 +336,21 @@ export class ReleaseJudge {
     return orders.every((order) => order! < 0) ? 'affected' : 'between';
   }
 
+  /**
+   * SUSE: a package built for this service pack, at or above the first fix of each service pack before it. SUSE names a
+   * flaw again in the later updates of an older one, which say nothing of a package that came with the fix.
+   */
+  private bornFixed(version: string, earlier: readonly string[]): boolean {
+    const own = ownStreamOf(this.release);
+    if (own === null || suseStreamOf(version) !== own) return false;
+    const firsts = new Map<string | null, string>();
+    for (const fix of earlier) {
+      const first = firsts.get(suseStreamOf(fix));
+      if (first === undefined || (this.compare(fix, first) ?? 0) < 0) firsts.set(suseStreamOf(fix), fix);
+    }
+    return this.place(version, [...firsts.values()]) === 'fixed';
+  }
+
   /** The verdict where the advisories name sources: Ubuntu, Debian, Alpine. */
   private sourceVerdict(advisories: PackageAdvisories, version: string): PackageVerdict {
     const verdict = nothing();
@@ -382,18 +407,23 @@ export class ReleaseJudge {
     const build = (one: string) => (modular ? one.replace(/\+[0-9a-f]{8}$/, '') : one);
     const numbered = (fix: string) => build(/^\d+:/.test(fix) ? fix : `0:${fix}`);
     const unsure = epochs.size > 1 && held === version && !/^\d+:/.test(version);
-    for (const fix of advisories.fixes) {
+    for (let fix of advisories.fixes) {
       if (fix.earlier) {
-        // The fix of the service pack the package is from, else those of all of them.
+        // The fix of the build the package is from, else those of all of them.
+        const { earlier, apart, reserved } = fix;
         const pack = suseStreamOf(version);
-        const own = fix.earlier.filter((one) => pack !== null && suseStreamOf(one) === pack);
-        const among = own.length > 0 ? own : fix.earlier;
-        const placed = this.place(version, among);
-        if (placed === 'affected') {
-          add(verdict.cves, fix.cves);
-          targets.push(this.highest(among));
-        } else if (placed !== 'fixed') doubt(fix.cves, placed === 'between' ? 'several_fixes' : 'version_unknown', among);
-        continue;
+        const own = earlier.filter((one) => pack !== null && suseStreamOf(one) === pack);
+        if (apart && own.length > 0) fix = { ...fix, fixed: own.filter((one) => !reserved.includes(one)), reserved: own.filter((one) => reserved.includes(one)) };
+        else {
+          const among = own.length > 0 ? own : earlier;
+          const placed = this.place(version, among);
+          if (apart && pack !== null && placed !== 'fixed') doubt(fix.cves, 'other_build', among);
+          else if (placed === 'affected') {
+            add(verdict.cves, fix.cves);
+            targets.push(this.highest(among));
+          } else if (placed !== 'fixed' && !this.bornFixed(version, among)) doubt(fix.cves, placed === 'between' ? 'several_fixes' : 'version_unknown', among);
+          continue;
+        }
       }
       const same = (one: string) => isModular(one) === modular;
       const fixed = fix.fixed.filter(same).map(numbered);

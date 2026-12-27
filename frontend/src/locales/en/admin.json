@@ -4211,6 +4211,7 @@
       "lastSuccess": "Last read on {{date}} at {{time}}",
       "fileWritten": "File written on {{date}} at {{time}}",
       "fileStale": "File written on {{date}} at {{time}}: over 24 hours old, new fixes no longer arrive",
+      "fileUndated": "Date of the files unknown: the mirror does not give it",
       "lastFailure": "Failed on {{date}} at {{time}}: {{cause}}",
       "taskDisabled": "Scheduled task turned off: readings run on demand only."
     },

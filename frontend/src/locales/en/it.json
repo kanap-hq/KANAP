@@ -1020,7 +1020,8 @@
           },
           "waiting": "Packages being examined.",
           "others": "Not examined: {{list}}",
-          "otherKind": "other components"
+          "otherKind": "other components",
+          "otherVersions": "other versions of a package"
         },
         "source": {
           "ubuntu": "Source: Ubuntu security notices, Canonical (CC BY-SA 4.0)",
@@ -1035,6 +1036,7 @@
           "extended_support": "The fix is published for Red Hat's extended support releases.",
           "epoch": "The numbering of this package changed, and the inventory does not say which one its version follows.",
           "several_fixes": "The distribution published several fixes, and the installed version is between them.",
+          "other_build": "The fix is published for another build of this package, which the server may not receive.",
           "later_versions": "The distribution names this vulnerability for later versions only: whether the installed one has it is not said.",
           "version_unknown": "The distribution never listed the installed version.",
           "source_version": "The installed version does not say which source version it was built from.",

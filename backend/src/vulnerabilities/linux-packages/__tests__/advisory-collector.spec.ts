@@ -69,14 +69,15 @@ async function main() {
   assert.deepEqual(await suse([SP7], [
     suseRecord('SUSE-SU-2026:1-1', ['CVE-2026-0060'], [`${M} Basesystem 15 SP7`, `${M} Basesystem 15 SP6`], ssl('3.5.0-150700.5.56.1')),
     suseRecord('SUSE-SU-2026:2-1', ['CVE-2026-0061'], [`${M} Web and Scripting 15 SP7`, 'SUSE:Real Time Module 15 SP7'], [{ nginx: '1.21.5-150600.10.12.1' }]),
-    suseRecord('SUSE-SU-2026:3-1', ['CVE-2026-0062'], ['SUSE:Package Hub 15 SP7', 'SUSE:Manager Client Tools 15', 'SUSE:Linux Enterprise Server 16.0'], [{ chromium: '143.0-1.2' }]),
+    suseRecord('SUSE-SU-2026:3-1', ['CVE-2026-0062'], ['SUSE:Package Hub 15 SP7', 'SUSE:Linux Enterprise Server 16.0'], [{ chromium: '143.0-1.2', nginx: '1.29.0-1.2' }]),
     suseRecord('SUSE-SU-2026:4-1', [], [`${M} Basesystem 15 SP7`], [{ skopeo: '1.14.4-150300.11.31.1' }]),
     suseRecord('SUSE-SU-2026:5-1', ['CVE-2026-0063'], [`${M} Basesystem 15 SP7`], [{ curl: '8.14.1-150700.7.20.1' }], { withdrawn: '2026-01-01T00:00:00Z' }),
     suseRecord('SUSE-SU-2026:6-1', ['CVE-2026-0064'], [`${M} Basesystem 15 SP7`], [{ odd: '1.0-bp157.2.3.1' }]),
   ]).then((rows) => rows.map(({ source, binaries, fixes }) => [source, binaries, fixes.map(({ fixed, cves }) => [fixed, cves])])), [
     ['openssl-3', ['openssl-3', 'libopenssl3'], [[['3.5.0-150700.5.56.1'], ['CVE-2026-0060']]]],
     ['nginx', ['nginx'], [[['1.21.5-150600.10.12.1'], ['CVE-2026-0061']]]],
-  ], 'the modules of a service pack as one; neither the community\'s packages, nor an update without a flaw, nor one withdrawn');
+    ['products not read', ['chromium'], []],
+  ], 'the modules of a service pack as one; the community\'s packages by their name alone; neither an update without a flaw, nor one withdrawn');
   assert.deepEqual(versionsOf(await suse([SP6, SAP6], [
     suseRecord('SUSE-SU-2025:1-1', ['CVE-2026-0065'], [`${M} Basesystem 15 SP6`], [{ sudo: '1.9.15p5-150600.3.9.1' }]),
     suseRecord('SUSE-SU-2026:7-1', ['CVE-2026-0066'], ['SUSE:Linux Enterprise Server 15 SP6-LTSS', 'SUSE:Linux Enterprise Server for SAP Applications 15 SP6'], [{ sudo: '1.9.15p5-150600.3.15.1' }]),
@@ -84,13 +85,44 @@ async function main() {
     [SP6, 'sudo', ['1.9.15p5-150600.3.9.1'], ['1.9.15p5-150600.3.15.1']],
     [SAP6, 'sudo', ['1.9.15p5-150600.3.9.1', '1.9.15p5-150600.3.15.1'], ['1.9.15p5-150600.3.15.1']],
   ], 'after the general support, for the subscribers of LTSS and for SLES for SAP');
+  assert.deepEqual(versionsOf(await suse([SP6, SAP6, SP7], ['6', '7'].map((pack) => (
+    suseRecord(`SUSE-SU-2026:8-${pack}`, ['CVE-2026-0067'], [`SUSE:Linux Enterprise Installer Updates 15 SP${pack}`], [{ libzypp: `17.38.13-150${pack}00.3.92.1` }]))))).filter(([, source]) => source === 'libzypp'), [
+    [SP6, 'libzypp', [], ['17.38.13-150600.3.92.1']], [SAP6, 'libzypp', ['17.38.13-150600.3.92.1'], []], [SP7, 'libzypp', ['17.38.13-150700.3.92.1'], []],
+  ], 'what the installer receives after the general support is what LTSS gives');
+
+  // The tools of SUSE Manager and of Multi-Linux Manager follow no service pack: they are read for each of 15, and one of them that a module has too is told by its build.
+  const tools = await suse([SP6, SP7], [
+    suseRecord('SUSE-SU-2025:1-1', ['CVE-2026-0070'], ['SUSE:Manager Client Tools 15'], [{ 'venv-salt-minion': '3006.0-150000.3.87.1' }]),
+    suseRecord('SUSE-SU-2025:2-1', ['CVE-2026-0070'], ['SUSE:Multi Linux Manager Tools SLE-15'], [{ 'venv-salt-minion': '3006.0-150002.5.22.1', 'node_exporter': '1.9.1-150002.3.3.1' }]),
+    suseRecord('SUSE-SU-2025:3-1', ['CVE-2026-0070', 'CVE-2026-0071'], [`${M} Basesystem 15 SP7`], [{ 'node_exporter': '1.5.0-150100.3.38.1' }]),
+  ]);
+  const [salt, exporter, base] = [
+    { fixed: [], reserved: [], earlier: ['3006.0-150000.3.87.1', '3006.0-150002.5.22.1'], apart: true, cves: ['CVE-2026-0070'] },
+    { fixed: [], reserved: [], earlier: ['1.5.0-150100.3.38.1', '1.9.1-150002.3.3.1'], apart: true, cves: ['CVE-2026-0070'] },
+    { fixed: ['1.5.0-150100.3.38.1'], reserved: [], cves: ['CVE-2026-0071'] },
+  ];
+  assert.deepEqual(tools.map(({ release: label, source, fixes }) => [label, source, fixes]), [
+    [SP6, 'venv-salt-minion', [salt]], [SP6, 'node_exporter', [{ ...exporter, earlier: ['1.9.1-150002.3.3.1'] }]],
+    [SP7, 'node_exporter', [base, exporter]], [SP7, 'venv-salt-minion', [salt]],
+  ]);
+
+  // What a product that is not read names is kept with its last fix, so that nothing is said of it: SLE 12, Package Hub, a product yet to come. Nothing of 16 or of Red Hat can be on a server of 15.
+  const named = (await suse([SP6, SP7], [
+    suseRecord('SUSE-SU-2025:4-1', ['CVE-2026-0072'], ['SUSE:Linux Enterprise Server 12 SP5-LTSS', 'SUSE:Enterprise Storage 7.1'], [{ libMagickCore: '6.8.8.1-71.10.1', curl: '8.0.1-11.1' }]),
+    suseRecord('SUSE-SU-2025:5-1', ['CVE-2026-0073'], ['SUSE:Tools of Tomorrow SLE-15', 'openSUSE:Leap 15.6'], [{ libMagickCore: '6.8.8.1-71.200.1', tomorrow: '1.0-150003.2.1' }]),
+    suseRecord('SUSE-SU-2025:6-1', ['CVE-2026-0074'], ['SUSE:Linux Micro 6.1', 'SUSE:SLFO:1.2', 'SUSE:Multi Linux Manager Tools EL-9', 'SUSE:Linux Enterprise Server for NVIDIA 16.1'], [{ later: '2.0-160000.1.1' }]),
+    suseRecord('SUSE-SU-2025:7-1', ['CVE-2026-0075'], [`${M} Basesystem 15 SP7`], [{ curl: '8.14.1-150700.7.20.1' }]),
+  ])).filter(({ source }) => source === 'products not read');
+  assert.deepEqual(named.map(({ release: label, binaries, versions }) => [label, binaries, versions]), [
+    [SP6, ['libMagickCore', 'curl', 'tomorrow'], ['6.8.8.1-71.200.1', '8.0.1-11.1', '1.0-150003.2.1']], [SP7, ['libMagickCore', 'tomorrow'], ['6.8.8.1-71.200.1', '1.0-150003.2.1']],
+  ]);
 
   // An upgraded server keeps packages of the service packs before: what they fixed, and this one never names, is kept apart.
   const earlier = await suse([SP7], [
     suseRecord('SUSE-SU-2023:1-1', ['CVE-2026-0068', 'CVE-2026-0060'], [`${M} Basesystem 15 SP4`, 'SUSE:Linux Enterprise Server 15 SP3-LTSS'], [{ libopenssl1_1: '1.1.1l-150400.7.22.1', 'openssl-3': '3.0.8-150400.4.20.1', 'kernel-livepatch-5_14_21-150400_24_33-default': '5-150400.2.2' }]),
     suseRecord('SUSE-SU-2023:2-1', ['CVE-2026-0068'], ['SUSE:Linux Enterprise Server 15 SP2-LTSS'], [{ libopenssl1_1: '1.1.1d-150200.11.57.1' }]),
     suseRecord('SUSE-SU-2026:1-1', ['CVE-2026-0060'], [`${M} Basesystem 15 SP7`], ssl('3.5.0-150700.5.56.1')),
-    suseRecord('SUSE-SU-2026:9-1', ['CVE-2026-0069'], ['SUSE:Linux Enterprise Server 16.0', 'SUSE:Manager Client Tools 15', 'SUSE:Package Hub 15 SP4'], [{ bash: '5.2.37-160000.3.1' }]),
+    suseRecord('SUSE-SU-2026:9-1', ['CVE-2026-0069'], ['SUSE:Linux Enterprise Server 16.0'], [{ bash: '5.2.37-160000.3.1' }]),
   ]);
   assert.deepEqual(earlier.map(({ source, fixes }) => [source, fixes]), [
     ['openssl-3', [{ fixed: ['3.5.0-150700.5.56.1'], reserved: [], cves: ['CVE-2026-0060'] }, { fixed: [], reserved: [], earlier: ['3.0.8-150400.4.20.1'], cves: ['CVE-2026-0068'] }]],
@@ -122,7 +154,7 @@ async function main() {
   assert.deepEqual(['Ubuntu 24.04', 'Debian 12', 'Red Hat Enterprise Linux 9', 'AlmaLinux 10', 'Alpine Linux 3.20'].map((label) => linuxReleaseOf(label)?.source), ['ubuntu', 'debian', 'redhat', 'almalinux', 'alpine']);
   assert.deepEqual([['15 SP7', 'SUSE Linux Enterprise Server 15 SP7'], ['15 SP6', 'SLES'], ['15 SP6', 'SUSE Linux Enterprise Server for SAP Applications 15 SP6'], ['15 SP6', 'SLES_SAP'], ['15 SP7', 'SUSE Linux Enterprise Server for NVIDIA 15 SP7']]
     .map(([number, system]) => linuxReleaseOf(`SUSE Linux Enterprise Server ${number}`, system)?.label ?? null), [SP7, SP6, SAP6, SAP6, null], 'the edition is in the name the inventory gives the system');
-  for (const [version, form, mark] of [['3.5.0-150700.5.56.1', true, true], ['4.4-150400.27.13.3', true, true], ['5.2.37-160000.3.1', true, true], ['2.26-3.14', true, false], ['143.0-bp157.2.3.1', false, false], ['8.17.4-1', false, false], ['16.4-1PGDG.sles15', false, false]] as const) {
+  for (const [version, form, mark] of [['3.5.0-150700.5.56.1', true, true], ['4.4-150400.27.13.3', true, true], ['5.2.37-160000.3.1', true, true], ['3006.0-150002.5.22.1', true, true], ['2.26-3.14', true, false], ['143.0-bp157.2.3.1', false, false], ['8.17.4-1', false, false], ['16.4-1PGDG.sles15', false, false]] as const) {
     assert.deepEqual([hasSuseForm(version), hasSuseMark(version)], [form, mark], version);
   }
   for (const label of ['Ubuntu 23.10', 'Debian 10', 'Rocky Linux 9', 'CentOS 7', 'SUSE Linux Enterprise Server 12', 'SUSE Linux Enterprise Server 15 SP5', 'SUSE Linux Enterprise Server 16', 'SUSE Linux Enterprise Server 16 SP1', 'openSUSE Leap 15.6', '']) assert.equal(linuxReleaseOf(label), null, `${label} is not read`);

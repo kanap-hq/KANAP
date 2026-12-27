@@ -4211,6 +4211,7 @@
       "lastSuccess": "Zuletzt abgerufen am {{date}} um {{time}}",
       "fileWritten": "Datei erstellt am {{date}} um {{time}}",
       "fileStale": "Datei erstellt am {{date}} um {{time}}: über 24 Stunden alt, neue Korrekturen kommen nicht mehr an",
+      "fileUndated": "Datum der Dateien unbekannt: Der Spiegel gibt es nicht an",
       "lastFailure": "Fehlgeschlagen am {{date}} um {{time}}: {{cause}}",
       "taskDisabled": "Geplante Aufgabe ausgeschaltet: Abrufe erfolgen nur auf Anforderung."
     },

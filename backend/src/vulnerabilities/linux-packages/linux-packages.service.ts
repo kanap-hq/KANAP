@@ -9,6 +9,7 @@ import type { ObservedHost } from '../../inventory/server-recognition';
 import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 import { VulnerabilityMatchService, type RaisedCve } from '../vulnerability-match.service';
 import type { PackageAdvisories, PackageFix } from './advisory-collector';
+import { OTHER_VERSIONS } from './container-list';
 import { ADVISORIES, defaultLinuxFeedRuntime, LinuxAdvisoriesFeedService, publishedReadings, type LinuxEstate, type LinuxFeedRuntime, type LinuxFeedSummary } from './linux-advisories-feed.service';
 import { debKernelKey, lacksAdvisories, linuxReleaseOf, type LinuxRelease } from './linux-releases';
 import { WRITE_PACKAGE_COUNTS } from '../vulnerability-reach-counts';
@@ -21,7 +22,8 @@ import type { PackageFamily } from './package-version-order';
  * one container of an application (`application_sboms.package_check`):
  * - `examined`: its packages answer for it, in the place of its system and of what its distribution shipped;
  * - `partial`: the inventory, or the file of a container, lists some packages, and not those every system has: they
- *   answer for nothing. The image of a single program, without a C library, is one of them;
+ *   answer for nothing. The image of a single program, without a C library, is one of them, and so is a file with more
+ *   versions of a package than an image has, which are not all kept;
  * - `not_examined`: Kadratis does not read the advisories of its distribution;
  * - `not_read`: it does, and has not read them yet;
  * - `failed`: the judgement of this container alone did not succeed.
@@ -76,7 +78,7 @@ type Host = {
   label: string; release: LinuxRelease | null; packages: number;
 };
 /** A container of an application in service, from its list of components. */
-type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number; libraries: string[] };
+type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number; libraries: string[]; cut: boolean };
 /** What one pass judges: the servers or not, these containers, and those said to have failed. */
 type Pass = { servers: boolean; containers: Container[]; failed: Container[] };
 /** What one release is judged for: its servers, then its containers, both named by their place in that order. */
@@ -180,7 +182,7 @@ export class LinuxPackagesService {
 
   private async containers(mg: EntityManager, tenantId: string): Promise<Container[]> {
     const rows: Array<Omit<Container, 'release'>> = await mg.query(
-      `SELECT s.id, s.system AS label, jsonb_array_length(s.packages) AS packages,
+      `SELECT s.id, s.system AS label, jsonb_array_length(s.packages) AS packages, jsonb_exists(s.others, '${OTHER_VERSIONS}') AS cut,
               ARRAY(SELECT DISTINCT p.value->>0 FROM jsonb_array_elements(s.packages) AS p(value) WHERE p.value->>0 = ANY($2::text[])) AS libraries
          FROM application_sboms s
          JOIN applications a ON a.tenant_id = s.tenant_id AND a.id = s.application_id AND ${inServiceSql('a')}
@@ -260,7 +262,7 @@ export class LinuxPackagesService {
     for (const container of pass.failed) said(container, 'failed');
     for (const container of pass.containers) {
       // Another image than a system's, or a list that lacks most of it: what it does not name is not known.
-      if (container.release && !container.libraries.includes(SYSTEM_PACKAGE[container.release.family])) said(container, 'partial');
+      if (container.release && (container.cut || !container.libraries.includes(SYSTEM_PACKAGE[container.release.family]))) said(container, 'partial');
       else place(container, (carriers) => carriers.containers);
     }
     const lines: WrittenLine[] = [];

@@ -76,7 +76,7 @@ export function packageSource(release: string, t: Translate): { text: string; ur
   return found ? { text: t(`${K}.source.${found.source}`), url: found.url } : null;
 }
 
-const REASONS = new Set(['module', 'extended_support', 'epoch', 'several_fixes', 'later_versions', 'version_unknown', 'source_version', 'kernel_unknown']);
+const REASONS = new Set(['module', 'extended_support', 'epoch', 'several_fixes', 'other_build', 'later_versions', 'version_unknown', 'source_version', 'kernel_unknown']);
 
 /** Why vulnerabilities of a package are to be confirmed, one sentence each. */
 export const doubtTexts = (reasons: string[], t: Translate): string[] => reasons.filter((reason) => REASONS.has(reason)).map((reason) => t(`${K}.doubt.${reason}`));

@@ -4211,6 +4211,7 @@
       "lastSuccess": "Última lectura el {{date}} a las {{time}}",
       "fileWritten": "Archivo generado el {{date}} a las {{time}}",
       "fileStale": "Archivo generado el {{date}} a las {{time}}: tiene más de 24 horas, ya no llegan correcciones nuevas",
+      "fileUndated": "Fecha de los archivos desconocida: la réplica no la indica",
       "lastFailure": "Error el {{date}} a las {{time}}: {{cause}}",
       "taskDisabled": "Tarea programada desactivada: las lecturas solo se hacen a petición."
     },

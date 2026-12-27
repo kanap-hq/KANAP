@@ -446,7 +446,7 @@ describe('ReachVulnerabilitiesSection', () => {
   it('wraps the headers of the packages on two lines rather than cutting them', () => {
     renderSection({ data: { rows: [], packages: [pack('bsdutils', { to_confirm: 1 })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
     const table = screen.getByRole('table', { name: 'Linux packages to update' });
-    for (const name of ['Exploited', 'Crit. or high', 'To confirm']) expect(within(table).getByText(name)).toHaveStyle({ whiteSpace: 'normal' });
+    for (const name of ['Update to', 'Exploited', 'Crit. or high', 'To confirm']) expect(within(table).getByText(name)).toHaveStyle({ whiteSpace: 'normal' });
   });
 
   it('names the containers of a package beside its servers', () => {

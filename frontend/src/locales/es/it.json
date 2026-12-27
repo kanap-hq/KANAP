@@ -1020,7 +1020,8 @@
           },
           "waiting": "Paquetes en curso de examen.",
           "others": "Sin examinar: {{list}}",
-          "otherKind": "otros componentes"
+          "otherKind": "otros componentes",
+          "otherVersions": "otras versiones de un paquete"
         },
         "source": {
           "ubuntu": "Fuente: avisos de seguridad de Ubuntu, Canonical (CC BY-SA 4.0)",
@@ -1035,6 +1036,7 @@
           "extended_support": "La corrección está publicada para las versiones con soporte extendido de Red Hat.",
           "epoch": "La numeración de este paquete ha cambiado, y el inventario no indica cuál sigue su versión.",
           "several_fixes": "La distribución ha publicado varias correcciones, y la versión instalada está entre ellas.",
+          "other_build": "La corrección está publicada para otra compilación de este paquete, que el servidor quizá no reciba.",
           "later_versions": "La distribución menciona esta vulnerabilidad solo para versiones posteriores: no se indica si la instalada la tiene.",
           "version_unknown": "La distribución nunca ha incluido en sus listas la versión instalada.",
           "source_version": "La versión instalada no indica a partir de qué versión del código fuente se compiló.",
