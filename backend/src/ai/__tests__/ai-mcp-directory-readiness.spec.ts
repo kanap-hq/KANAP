@@ -78,6 +78,7 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
     {} as any,
     {} as any,
     {} as any,
+    {} as any,
   );
   const registry = new AiCapabilityRegistry(tools, {} as any, {} as any, {} as any, {} as any, {} as any);
   return new AiMcpExposureService(registry, policy as any);
