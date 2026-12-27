@@ -9,7 +9,7 @@ import { runOutsideRequest } from '../../common/tenancy/request-tenant-context';
 import { workspaceLanguage } from '../../common/workspace-language';
 import { applicationRights, type ApplicationRights } from '../../inventory/inventory-applications';
 import { InventoryKadService, KAD_INVENTORY_CHANNEL, type InventoryKadWorker, type KadProblem } from '../../inventory/inventory-kad.service';
-import { ASK_PERSON, InventoryListsService } from '../../inventory/inventory-lists.service';
+import { ASK_PERSON, InventoryListsService, type KadAnswer } from '../../inventory/inventory-lists.service';
 import type { InventoryOpts } from '../../inventory/inventory.types';
 import type { AiExecutionContext, AiExecutionContextWithManager } from '../ai.types';
 import { AiPolicyService } from '../ai-policy.service';
@@ -17,7 +17,7 @@ import { AiAgentLlmClient, agentCallCostEur, type AgentLlmRuntime } from '../con
 import { DEFAULT_DAILY_COST_CAP_EUR, DEFAULT_DAILY_TOKEN_CAP } from '../control-plane/agent/agent-definition-defaults';
 import { AiTenantExecutionService } from '../execution/ai-tenant-execution.service';
 import { AiBuiltinUsageService } from '../platform/ai-builtin-usage.service';
-import { NO_ANSWER, SAME_RECORD, answersSchema, payloadOf, readAnswers, serverPrompt, softwarePrompt, type Batch, type RawAnswers, type ServerQuestion, type SoftwareQuestion } from './ai-inventory-review.prompt';
+import { answersSchema, NO_ANSWER, payloadOf, readAnswers, serverPrompt, softwarePrompt, suggestion, TWO_ANSWERS, type Batch, type RawAnswers, type ServerQuestion, type SoftwareQuestion } from './ai-inventory-review.prompt';
 
 export const KAD_INVENTORY_TASK_NAME = 'kad-inventory-review';
 
@@ -38,8 +38,8 @@ const COMMIT_WAIT_MS = 15 * 60_000;
 
 type Run = { id: string; tenantId: string; userId: string | null; onDemand: boolean };
 /** What the pass knows of the rows it has read: how often, in which batches, the answer that waits for a second reading, and the machines first read as each record. */
-type Readings = { claims: Map<string, number>; tries: Map<string, number>; batches: Map<string, number[]>; first: Map<string, string> };
-type Counts = { asked: number; decided: number; left: number; unanswered: number; calls: number };
+type Readings = { claims: Map<string, number>; tries: Map<string, number>; batches: Map<string, number[]>; first: Map<string, KadAnswer> };
+type Counts = { asked: number; decided: number; left: number; suggested: number; unanswered: number; calls: number };
 type End = { status: 'completed' | 'failed' | 'cancelled'; problem?: KadProblem; refused?: string | null };
 type Step = { opts: InventoryOpts; context: AiExecutionContextWithManager; rights: ApplicationRights };
 
@@ -60,7 +60,8 @@ class TurnedOff extends Error {}
  *   scheduled reading has nobody: no application is read, so a software that may be one stays with a person.
  * - A link or a set aside is read twice, the second time with its candidates in the reverse order and with
  *   none of the rows it was read with, so that one name cannot weigh on both answers: two that differ are a
- *   doubt, a person's. A row that may be an application is read alone, so that no other reason names it.
+ *   doubt, a person's. What a doubt keeps from being taken is suggested to them. A row that may be an
+ *   application is read alone, so that no other reason names it.
  * - No transaction is open while the model answers.
  * - Spending: the daily limits an agent has by default, per workspace; one included message per call on
  *   the included model.
@@ -183,7 +184,7 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
       this.running.set(run.id, run);
       const beat = setInterval(() => { void this.update(run).catch(() => undefined); }, HEARTBEAT_MS);
       beat.unref();
-      const counts: Counts = { asked: 0, decided: 0, left: 0, unanswered: 0, calls: 0 };
+      const counts: Counts = { asked: 0, decided: 0, left: 0, suggested: 0, unanswered: 0, calls: 0 };
       try {
         const end = await this.review(run, counts);
         if (end) await this.finish(run, end, counts);
@@ -265,16 +266,19 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
       counts.asked += batch.items.filter(({ id }) => tries.get(id) === 1).length;
       // A row alone may have no answer without the model being out.
       failures = raw && (read.length > 0 || batch.items.length === 1) ? 0 : failures + 1;
-      const answers = read.flatMap((answer) => {
+      const answers = read.flatMap(({ doubt, ...answer }): KadAnswer[] => {
         const before = first.get(answer.id);
         if (before) {
           first.delete(answer.id);
-          if (answer.choice !== before) return [{ ...answer, choice: ASK_PERSON }];
+          if (answer.choice === ASK_PERSON) return [suggestion(before, 'second_reading', language)];
+          if (answer.choice !== before.choice) return [{ id: answer.id, choice: ASK_PERSON, why: TWO_ANSWERS[language] }];
+          if (doubt) return [suggestion(answer, doubt, language)];
           // Two machines in one record: neither.
-          return [(claims.get(before) ?? 0) > 1 ? { ...answer, choice: ASK_PERSON, why: SAME_RECORD[language] } : answer];
+          return [(claims.get(before.choice) ?? 0) > 1 ? suggestion(answer, 'same_record', language) : answer];
         }
         if (answer.choice === ASK_PERSON) return [answer];
-        first.set(answer.id, answer.choice);
+        if (doubt) return [suggestion(answer, doubt, language)];
+        first.set(answer.id, answer);
         if (batch.kind === 'servers') claims.set(answer.choice, (claims.get(answer.choice) ?? 0) + 1);
         return [];
       });
@@ -285,7 +289,7 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
       if (answers.length > 0) {
         try {
           const given = await this.step(run, ({ opts, rights }) => this.lists.answerAsKad({ [batch.kind]: answers }, opts, rights));
-          for (const { updated, left } of [given.software, given.servers]) { counts.decided += updated; counts.left += left; }
+          for (const { updated, left, suggested } of [given.software, given.servers]) { counts.decided += updated; counts.left += left; counts.suggested += suggested; }
         } catch (error) {
           return refusalOf(error);
         }

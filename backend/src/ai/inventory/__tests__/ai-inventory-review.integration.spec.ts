@@ -92,7 +92,7 @@ async function testPass(world: World) {
   const [audited] = await world.mg.query(`SELECT source, source_ref, user_id FROM audit_log WHERE tenant_id = $1 AND table_name = 'inventory_software' AND record_id = $2`, [world.tenantId, suite.id]);
   const [run] = await runsOf(world);
   assert.deepEqual(audited, { source: 'ai_chat', source_ref: run.id, user_id: world.userId });
-  assert.deepEqual([run.status, run.output_summary], ['completed', { asked: 3, decided: 2, left: 1, unanswered: 0, calls: 3 }]);
+  assert.deepEqual([run.status, run.output_summary], ['completed', { asked: 3, decided: 2, left: 1, suggested: 0, unanswered: 0, calls: 3 }]);
   assert.deepEqual([Number(run.usage_json.total_tokens), Number(run.cost_json.estimated_cost_eur), run.cost_json.inventory.model], [3300, 0.0033, 'custom:played']);
   // Counted with the assistant's own cost.
   const overview = await world.h.get('ai/ai-admin-overview.service', 'AiAdminOverviewService').getOverview(world.tenantId, world.mg);
@@ -132,7 +132,8 @@ async function testTwoReadings(world: World) {
   await first.work();
   const [one, two] = first.prompts.map(({ payload }) => payload.software.find((item: Item) => item.name === 'Orion Suite').candidates.map(({ publisher }: any) => publisher));
   assert.deepEqual([one.length, two], [2, [...one].reverse()]);
-  assert.deepEqual([first.prompts.length, (await suite()).state, (await suite()).decision_note], [2, 'to_decide', 'It is what it says.']);
+  assert.deepEqual([first.prompts.length, (await suite()).state, (await suite()).decision_note], [2, 'to_decide', 'Two checks gave two different answers.']);
+  assert.equal((await suite()).suggested, null, 'two different products: none is suggested');
 
   // Sure of a product: the same one twice.
   await world.mg.query(`UPDATE inventory_software SET decision_note = NULL WHERE tenant_id = $1 AND name = 'Orion Suite'`, [world.tenantId]);
@@ -189,14 +190,16 @@ async function testDisobedient(world: World) {
   assert.equal(asked().filter((name: string) => name.startsWith('dinan')).length, 4, 'asked twice, refused twice');
   const summary = await controller.summary(world.ctx);
   assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 1]);
-  assert.equal((await serverNamed(world, 'dinan-app.other.com')).decision_note, 'Another machine of the list could be this record too.');
-  // Components without their kind: left, with what he says.
-  assert.equal((await softwareNamed(world, 'Alpha Tool')).decision_note, 'It is what it says.');
+  const twice = 'Suggested, to confirm (another machine could be this record too): It is what it says.';
+  assert.equal((await serverNamed(world, 'dinan-app.other.com')).decision_note, twice);
+  // Components without their kind: left, with what he suggests.
+  const alpha = await softwareNamed(world, 'Alpha Tool');
+  assert.deepEqual([alpha.state, alpha.suggested, alpha.decision_note], ['to_decide', 'set_aside', 'Suggested, to confirm (its name does not say that it is a component): It is what it says.']);
   const aside = play(world, () => ({ answer: 'aside', kind: 'library' }));
   await controller.runKad(world.ctx);
   await aside.work();
   const machine = await serverNamed(world, 'dinan-app.example.com');
-  assert.deepEqual([machine.state, machine.decision_note, machine.candidates[0].id], ['to_decide', 'Another machine of the list could be this record too.', mine]);
+  assert.deepEqual([machine.state, machine.decision_note, machine.candidates[0].id], ['to_decide', twice, mine]);
   const after = await rowsOf(world);
   for (const table of RECORDS) assert.equal(after[table], before[table], table);
 }
@@ -624,7 +627,45 @@ async function testNothingToAsk(world: World) {
   assert.equal((await kadOf(world)).state, 'idle');
 }
 
+/** What the server does not take of the model is a suggestion, in the words of the server and the language of the workspace: nobody has decided. */
+async function testSuggestions(world: World) {
+  const { controller } = world.h;
+  await company(world);
+  await technology(world, 'Dolmen Backup', 'Contoso');
+  await world.mg.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [world.userId]);
+  const srv = await asset(world, 'dinan-app');
+  await read(world, [...hosts([software('Contoso', 'Dolmen Backup Agent', '1.0'), software('Contoso', 'Zeta Library', '1.0')]), host('dinan-app.dev.example.com', [])]);
+  const seen = new Map<string, number>();
+  const { work, prompts } = play(world, ({ name, candidates, records }) => {
+    seen.set(name, (seen.get(name) ?? 0) + 1);
+    // Sure once, then not any more.
+    if (name === 'Orion Suite') return seen.get(name) === 1 ? { answer: 'c1' } : { answer: 'person', why: 'Two products have this name.' };
+    if (name === 'Zeta Library') return seen.get(name) === 1 ? { answer: 'person', why: 'Nobody knows it.' } : null;
+    return { answer: candidates?.length || records?.length ? 'c1' : 'person' };
+  });
+  const before = await rowsOf(world);
+  await work();
+  const after = await rowsOf(world);
+  for (const table of RECORDS) assert.equal(after[table], before[table], table);
+  const summary = await controller.summary(world.ctx);
+  assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 1]);
+  const dolmen = await softwareNamed(world, 'Dolmen Backup Agent');
+  assert.deepEqual([dolmen.state, dolmen.decided_by, dolmen.target, dolmen.suggested, dolmen.decision_note], ['to_decide', 'rule', null, dolmen.candidates[0].choice, 'Suggéré, à confirmer (peut être une autre partie du produit) : It is what it says.']);
+  const suite = await softwareNamed(world, 'Orion Suite');
+  assert.deepEqual([suite.state, suite.suggested, suite.decision_note], ['to_decide', suite.candidates[0].choice, 'Suggéré, à confirmer (une seconde vérification n’en était pas sûre) : It is what it says.']);
+  const zeta = await softwareNamed(world, 'Zeta Library');
+  assert.deepEqual([zeta.suggested, zeta.decision_note], [null, 'Nobody knows it.'], 'a person, says the model: no suggestion');
+  const machine = await serverNamed(world, 'dinan-app.dev.example.com');
+  assert.deepEqual([machine.state, machine.suggested, machine.decision_note], ['to_decide', `asset:${srv}`, 'Suggéré, à confirmer (peut être une machine de test) : It is what it says.']);
+  const [run] = await runsOf(world);
+  const { software: held, servers: machines } = summary.suggested_by_kad;
+  assert.deepEqual([run.output_summary.decided, run.output_summary.suggested, machines], [0, held + machines, 1]);
+  // What he suggested is not asked again.
+  prompts.length = 0;
+  assert.deepEqual(await controller.runKad(world.ctx), { started: false });
+}
+
 void runInventorySpec('software inventory, Kad at work', [
   testPass, testTwoReadings, testDisobedient, testNamedLikeAnOrder, testSetting, testUnavailable, testRights, testOutage, testResume, testIsolation, testStartsAfterCommit,
-  testHostileNeighbour, testSetAsideAgain, testTurnedOff, testNextDay, testMessagesAgain, testApplicationAlone, testNothingToAsk,
+  testHostileNeighbour, testSetAsideAgain, testTurnedOff, testNextDay, testMessagesAgain, testApplicationAlone, testNothingToAsk, testSuggestions,
 ]);

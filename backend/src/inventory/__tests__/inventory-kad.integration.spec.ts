@@ -322,10 +322,141 @@ async function testTypedLink(world: World) {
   assert.equal((await world.h.controller.differences({ kind: 'version_differs' }, world.ctx)).total, 1);
 }
 
+/** What he suggests: the question stays, nobody has decided, and Accept takes what the person saw, set aside included. */
+async function testSuggested(world: World) {
+  const { controller } = world.h;
+  const { srv, editor, hosts } = await company(world);
+  await asset(world, 'quimper-tools');
+  await published(world.mg, 'Alpha Corp', 'Korrigan', 3);
+  await published(world.mg, 'Omega Corp', 'Korrigan', 2);
+  const all = () => [...hosts(), host('quimper-tools', [software('Northwind', 'Korrigan', '4.2')])];
+  await read(world, all());
+  const [korrigan, orion, alpha, suite] = [await asked(world, 'Korrigan'), await asked(world, 'Orion Editor'), await asked(world, 'Alpha Tool'), await asked(world, 'Orion Suite')];
+  const [first, second] = korrigan.choices;
+  const suggest = (row: { id: string }, choice: string) => ({ id: row.id, choice: 'ask_person', why, suggested: { choice, doubt: 'publisher' } });
+  const before = await rowsOf(world);
+  const wrong = await answer(world, { software: [suggest(korrigan, suite.choices[0]), suggest(suite, 'ask_person'), { ...suggest(alpha, 'set_aside'), choice: 'set_aside' }] });
+  assert.deepEqual(wrong.software.skipped.map(({ reason }) => reason), ['not_a_choice', 'not_a_choice', 'not_a_choice']);
+  assert.deepEqual(await rowsOf(world), before);
+
+  const ready = (await controller.summary(world.ctx)).software.ready;
+  const given = await answer(world, { software: [suggest(korrigan, second), suggest(orion, 'set_aside'), suggest(alpha, 'set_aside')] });
+  assert.deepEqual([given.software.updated, given.software.left, given.software.suggested], [0, 3, 3]);
+  const summary = await controller.summary(world.ctx);
+  assert.deepEqual([summary.software.ready, summary.decided_by_kad, summary.suggested_by_kad], [ready, { software: 0, servers: 0 }, { software: 3, servers: 0 }]);
+  const shown = async () => { const row = await softwareNamed(world, 'Korrigan'); return [row.state, row.decided_by, row.target, row.suggested, row.candidates.map(({ choice }: any) => choice), row.decision_note]; };
+  const expected = ['to_decide', 'rule', null, second, [second, first], why];
+  assert.deepEqual(await shown(), expected);
+  const only = async () => (await controller.software({ state: 'to_decide', suggested: 'true' }, world.ctx)).items.map(({ name }) => name).sort();
+  assert.deepEqual(await only(), ['Alpha Tool', 'Korrigan', 'Orion Editor']);
+  await refused(world, () => controller.software({ suggested: 'maybe' }, world.ctx), 400);
+  // The assistant and MCP read the same: suggested, decided by nobody.
+  const mcp = { tenantId: world.tenantId, userId: world.userId, isPlatformHost: false, surface: 'mcp' as const, authMethod: 'api_key' as const, manager: world.mg };
+  const told: any = await world.h.tools.execute(mcp, 'get_software_inventory', { section: 'software', suggested: true });
+  assert.deepEqual(told.items.map((row: any) => [row.name, row.state, row.suggested, row.decided_by]).sort(), [['Alpha Tool', 'to_decide', 'set_aside', 'rule'], ['Korrigan', 'to_decide', second, 'rule'], ['Orion Editor', 'to_decide', 'set_aside', 'rule']]);
+
+  // The next reading, and another order of the same products, keep it. Apply has nothing to write for it.
+  await read(world, all());
+  assert.deepEqual(await shown(), expected);
+  await published(world.mg, 'Omega Corp', 'Korrigan', 9);
+  await read(world, all());
+  assert.deepEqual([(await softwareNamed(world, 'Korrigan')).suggested, (await softwareNamed(world, 'Korrigan')).decision_note], [second, why]);
+  await controller.apply({}, world.ctx);
+  assert.equal((await linksOf(world, srv)).some(({ technology: name }) => ['Korrigan', 'Orion Editor'].includes(name)), false);
+
+  // The person saw something else: left as it is.
+  const accept = (rows: Array<{ id: string }>, choices?: Record<string, string>) => controller.decideSoftware({ ids: rows.map(({ id }) => id), decision: { action: 'accept' }, choices }, world.ctx);
+  const stale = await accept([korrigan, orion, alpha], { [korrigan.id]: first, [orion.id]: `technology:${editor.id}`, [alpha.id]: 'new:alpha tool' });
+  assert.deepEqual([stale.updated, stale.skipped.map(({ reason }) => reason)], [0, ['changed', 'changed', 'changed']]);
+  // Together: each its suggestion, as the person's decision.
+  assert.equal((await accept([korrigan, orion, alpha], { [korrigan.id]: second, [orion.id]: 'set_aside', [alpha.id]: 'set_aside' })).updated, 3);
+  const after = await Promise.all(['Korrigan', 'Orion Editor', 'Alpha Tool'].map((name) => softwareNamed(world, name)));
+  assert.deepEqual(after.map((row) => [row.state, row.decided_by, row.suggested, row.decision_note]), [['ready', 'person', null, null], ['set_aside', 'person', null, null], ['set_aside', 'person', null, null]]);
+  assert.deepEqual([JSON.stringify(after[0].target).toLowerCase().includes(second.split(/[:|]/)[1]), after[1].target], [true, null]);
+  const { history } = await controller.softwareDetail(korrigan.id, {}, world.ctx);
+  assert.deepEqual([history.length, (history[0].after as any).decided_by, history[0].by], [1, 'person', 'Ada Martin']);
+  const back = (await controller.undoSoftware({ ids: [orion.id] }, world.ctx)).items[0];
+  assert.deepEqual([back.state, back.for_person, back.suggested], ['to_decide', true, null]);
+}
+
+/** A suggestion whose products have changed goes away with its note, and the question is asked again. */
+async function testStaleSuggestion(world: World) {
+  await asset(world, 'quimper-app');
+  await published(world.mg, 'Alpha Corp', 'Korrigan', 3);
+  const gone = await technology(world, 'Beta Tool', 'Contoso');
+  const all = () => [host('quimper-app', [software('Northwind', 'Korrigan', '4.2'), software('Northwind', 'Beta Tool', '1.0')])];
+  await read(world, all());
+  const [korrigan, beta] = [await asked(world, 'Korrigan'), await asked(world, 'Beta Tool')];
+  await answer(world, { software: [korrigan, beta].map(({ id, choices }) => ({ id, choice: 'ask_person', why, suggested: { choice: choices[0], doubt: 'publisher' } })) });
+  // Deleted since, before any reading: neither shown nor accepted.
+  await world.mg.query(`DELETE FROM technologies WHERE id = $1`, [gone.id]);
+  const shown = await softwareNamed(world, 'Beta Tool');
+  assert.deepEqual([shown.suggested, shown.decision_note, shown.candidates], [null, null, []]);
+  assert.equal((await world.h.controller.decideSoftware({ ids: [beta.id], decision: { action: 'accept' }, choices: { [beta.id]: beta.choices[0] } }, world.ctx)).updated, 0);
+  assert.equal((await world.h.controller.software({ state: 'to_decide', suggested: 'true' }, world.ctx)).total, 1);
+  await published(world.mg, 'Omega Corp', 'Korrigan', 2);
+  await read(world, all());
+  for (const name of ['Korrigan', 'Beta Tool']) {
+    const row = await softwareNamed(world, name);
+    assert.deepEqual([row.suggested, row.decision_note], [null, null], name);
+    assert.ok(await asked(world, name), 'asked again');
+  }
+  assert.deepEqual((await world.h.controller.summary(world.ctx)).suggested_by_kad, { software: 0, servers: 0 });
+}
+
+/** An application he suggests is named to those who may see it alone, its reason too. */
+async function testSuggestedApplication(world: World) {
+  const { controller } = world.h;
+  await asset(world, 'auray-app');
+  const erp = await application(world, 'Orion ERP', ['prod']);
+  await read(world, [host('auray-app', [software('Orion', 'Orion ERP', '12.4')])]);
+  const row = await asked(world, 'Orion ERP');
+  const choice = `application:${erp}`;
+  await answer(world, { software: [{ id: row.id, choice: 'ask_person', why, suggested: { choice, doubt: 'publisher' } }] });
+  assert.equal((await softwareNamed(world, 'Orion ERP')).suggested, choice);
+  const outsider = contextOf(world.mg, world.tenantId, world.userId, { infrastructure: 'admin' });
+  const seen = (await controller.software({ state: 'to_decide' }, outsider)).items[0];
+  assert.deepEqual([seen.suggested, seen.decision_note, JSON.stringify(seen).includes(erp)], [null, null, false]);
+  assert.equal((await controller.software({ state: 'to_decide', suggested: 'true' }, outsider)).total, 0);
+  assert.deepEqual((await controller.decideSoftware({ ids: [row.id], decision: { action: 'accept' } }, outsider)).skipped, [{ id: row.id, reason: 'withheld' }]);
+  assert.equal((await controller.decideSoftware({ ids: [row.id], decision: { action: 'accept' }, choices: { [row.id]: choice } }, world.ctx)).updated, 1);
+  assert.equal((await softwareNamed(world, 'Orion ERP')).target.id, erp);
+}
+
+/** Two machines he suggests one record for: accepted together, neither; one alone takes it, and the other has no suggestion any more. */
+async function testSuggestedServers(world: World) {
+  const { controller } = world.h;
+  const srv = await asset(world, 'redon-app');
+  const machines = (os = 'Debian 12') => ['redon-app.example.test', 'redon-app.other.test'].map((name) => host(name, [], {}, { name: os }));
+  await read(world, machines());
+  const names = ['redon-app.example.test', 'redon-app.other.test'];
+  const [first, second] = [await asked(world, names[0]), await asked(world, names[1])];
+  const choice = `asset:${srv}`;
+  const suggest = () => answer(world, { servers: [first, second].map(({ id }) => ({ id, choice: 'ask_person', why, suggested: { choice, doubt: 'same_record' } })) });
+  assert.deepEqual([(await suggest()).servers.suggested, (await controller.summary(world.ctx)).suggested_by_kad], [2, { software: 0, servers: 2 }]);
+  assert.equal((await controller.servers({ state: 'to_decide', suggested: 'true' }, world.ctx)).total, 2);
+  await read(world, machines());
+  const row = await serverNamed(world, names[0]);
+  assert.deepEqual([row.state, row.decided_by, row.suggested, row.candidates[0].choice, row.decision_note], ['to_decide', 'rule', choice, choice, why]);
+  // Another system on the machine: other facts, and he is asked again.
+  await read(world, machines('Ubuntu 24.04'));
+  assert.deepEqual([(await serverNamed(world, names[0])).suggested, (await serverNamed(world, names[0])).decision_note], [null, null]);
+  await suggest();
+
+  const accept = (rows: Array<{ id: string }>, seen = choice) => controller.decideServers({ ids: rows.map(({ id }) => id), decision: { action: 'accept' }, choices: Object.fromEntries(rows.map(({ id }) => [id, seen])) }, world.ctx);
+  assert.deepEqual((await accept([first, second])).skipped.map(({ reason }) => reason), ['record_taken', 'record_taken']);
+  assert.deepEqual((await accept([first], `asset:${first.id}`)).skipped, [{ id: first.id, reason: 'changed' }]);
+  assert.equal((await accept([first])).updated, 1);
+  const linked = await serverNamed(world, names[0]);
+  assert.deepEqual([linked.state, linked.decided_by, linked.asset.id, linked.suggested], ['ready', 'person', srv, null]);
+  const other = await serverNamed(world, names[1]);
+  assert.deepEqual([other.state, other.suggested, other.decision_note], ['to_decide', null, null]);
+}
+
 async function main() {
   const h = await createHarness();
   const failures: string[] = [];
-  for (const test of [testQuestions, testAnswers, testPersonWins, testTargetDeleted, testDoubts, testApplications, testServers, testOneRecord, testTypedLink, testIsolation]) {
+  for (const test of [testQuestions, testAnswers, testPersonWins, testTargetDeleted, testDoubts, testApplications, testServers, testOneRecord, testTypedLink, testIsolation, testSuggested, testStaleSuggestion, testSuggestedApplication, testSuggestedServers]) {
     if (process.env.ONLY && process.env.ONLY !== test.name) continue;
     try { await rolledBack(h, test); } catch (error) { failures.push(`${test.name}: ${(error as Error).stack?.split('\n').slice(0, 14).join('\n')}`); }
   }

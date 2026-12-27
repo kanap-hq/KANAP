@@ -30,6 +30,13 @@ export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, instal
 type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
 type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; missing: boolean };
 
+/**
+ * What Kad would answer to a question he may not settle (`choice`, of its closed list) and why he may not
+ * (`doubt`). Nobody has decided: the row stays to decide. A software keeps it in `target`, which means what
+ * it becomes only with its `target_kind`.
+ */
+export type Suggestion = { choice: string; doubt: string };
+
 /** What becomes of a machine (`asset_external_links.proposal`). Without `action`: to decide. */
 export type Proposal = {
   by: InventoryDecider;
@@ -40,6 +47,8 @@ export type Proposal = {
   /** When and why a person or Kad decided, and since when a complete reading leaves the machine out. */
   at?: string;
   note?: string;
+  /** On a question: what Kad would answer, for a person to confirm. */
+  suggested?: Suggestion;
   /** A person took a decision back: Kad does not answer in their place. */
   for_person?: true;
   missing_since?: string;
@@ -478,7 +487,7 @@ export class InventoryReadingService {
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
     const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
-      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad,
+      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, CASE WHEN target_kind IS NOT NULL THEN target END AS target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad,
               CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
@@ -504,7 +513,9 @@ export class InventoryReadingService {
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
         && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
       // Other facts: what Kad said he missed no longer holds, and he is asked again. A refusal keeps its reason.
-      return same ? [] : [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked && !(sameCandidates && row.state === next.state && row.reason === next.reason), ...targetColumns(next.target) }];
+      if (same) return [];
+      const sameFacts = !row.asked && sameCandidates && row.state === next.state && row.reason === next.reason;
+      return [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked && !sameFacts, keep_suggestion: sameFacts && next.state === 'to_decide', ...targetColumns(next.target) }];
     });
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
     if (reopened.length > 0) await writeSoftware(mg, tenantId, reopened, 'rules');
@@ -539,11 +550,11 @@ const stateOf = ({ asset_id, proposal }: StoredHost): string => (asset_id ? 'app
 
 const leftToPerson = (row?: StoredHost): Pick<Proposal, 'for_person'> => (row?.proposal.for_person ? { for_person: true } : {});
 
-/** What Kad said he misses, as long as the machine and the records it may be are the same. */
-function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found: ServerRecognition): Pick<Proposal, 'note'> {
+/** What Kad said he misses, or suggested, as long as the machine and the records it may be are the same. */
+function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found: ServerRecognition): Pick<Proposal, 'note' | 'suggested'> {
   if (row?.proposal.by !== 'rule' || !row.proposal.note || row.proposal.reason !== found.reason) return {};
   const facts = (host: ObservedHost, candidates: readonly string[]) => stable([host.name, host.fqdn, host.serial, host.kind, host.os.name, candidates]);
-  return facts(row.observed, row.candidate_asset_ids) === facts(observed, found.candidates) ? { note: row.proposal.note } : {};
+  return facts(row.observed, row.candidate_asset_ids) === facts(observed, found.candidates) ? { note: row.proposal.note, ...(row.proposal.suggested ? { suggested: row.proposal.suggested } : {}) } : {};
 }
 
 /** The record the rules or Kad give a machine, or gave it before another one asked for the same. */
@@ -566,7 +577,7 @@ export function targetColumns(target: SoftwareTarget | null) {
   };
 }
 
-type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null; forget_note?: boolean } & ReturnType<typeof targetColumns>;
+type SoftwareChange = { id: string; state: string; reason: string; candidates?: SoftwareTarget[]; note?: string | null; forget_note?: boolean; keep_suggestion?: boolean } & ReturnType<typeof targetColumns>;
 
 /** `decided`: who decides now; null when a person takes a decision back; absent when the rules speak, which leaves it as it is; `rules` when they take back what Kad decided. */
 export async function writeSoftware(mg: EntityManager, tenantId: string, changes: readonly SoftwareChange[], decided?: { as: 'kad' | 'person'; userId: string | null } | 'rules' | null): Promise<void> {
@@ -574,13 +585,13 @@ export async function writeSoftware(mg: EntityManager, tenantId: string, changes
   await mg.query(
     `UPDATE inventory_software s
         SET state = c.state, reason = c.reason, candidates = COALESCE(c.candidates, s.candidates), target_kind = c.target_kind,
-            target = NULLIF(c.target, 'null'::jsonb), technology_id = c.technology_id, application_id = c.application_id,
+            target = CASE WHEN c.keep_suggestion THEN s.target ELSE NULLIF(c.target, 'null'::jsonb) END, technology_id = c.technology_id, application_id = c.application_id,
             decided_as = CASE WHEN $3 = 'keep' THEN s.decided_as WHEN $3 IN ('back', 'rules') THEN NULL ELSE $3 END,
             decided_by = CASE $3 WHEN 'keep' THEN s.decided_by ELSE $4::uuid END,
             decided_at = CASE WHEN $3 = 'keep' THEN s.decided_at WHEN $3 IN ('back', 'rules') THEN NULL ELSE now() END,
             decision_note = CASE WHEN $3 <> 'keep' THEN c.note WHEN c.forget_note AND s.decided_at IS NULL THEN NULL ELSE s.decision_note END,
             for_person = s.for_person OR $3 = 'back'
-       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text, forget_note boolean)
+       FROM jsonb_to_recordset($2::jsonb) AS c(id uuid, state text, reason text, candidates jsonb, target_kind text, target jsonb, technology_id uuid, application_id uuid, note text, forget_note boolean, keep_suggestion boolean)
       WHERE s.tenant_id = $1 AND s.id = c.id`,
     [tenantId, JSON.stringify(changes), mode, typeof decided === 'object' ? decided?.userId ?? null : null],
   );

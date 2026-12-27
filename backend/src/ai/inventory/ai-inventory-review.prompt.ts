@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SeedLanguage } from '../../analytics/recommended-dimensions.seed';
 import { ASK_PERSON, SET_ASIDE, type InventoryListsService, type KadAnswer } from '../../inventory/inventory-lists.service';
-import { boundedText } from '../../inventory/inventory.types';
+import { boundedText, INVENTORY_LIMITS } from '../../inventory/inventory.types';
 import { LANGUAGE_NAMES } from '../ai-system-prompt.service';
 
 type Questions = Awaited<ReturnType<InventoryListsService['questions']>>;
@@ -53,12 +53,41 @@ const FAMILIES: ReadonlyArray<readonly [string, RegExp]> = [
   ['esxi', /esxi?\b|vmware/i], ['unix', /\baix\b|solaris|hp-?ux|bsd/i], ['macos', /mac ?os|os x/i],
 ];
 const familyOf = (system: string | null | undefined): string | null => FAMILIES.find(([, words]) => words.test(system ?? ''))?.[0] ?? null;
-/** The machine is this record, as far as its names and its system say: the same short name, no other record with it, no environment, no contrary system. */
-function isTheServer(item: ServerQuestion, record: ServerQuestion['candidates'][number]): boolean {
+/** Why a machine may not be this record, as far as its names and its system say: another short name, another record with it, an environment, a contrary system. */
+function serverDoubt(item: ServerQuestion, record: ServerQuestion['candidates'][number]): Doubt | null {
   const [short, ...domain] = (item.fqdn ?? item.name).toLowerCase().split('.');
   const alike = item.candidates.filter(({ choice, name }) => item.choices.includes(choice) && name.toLowerCase().split('.')[0] === short);
+  if (!alike.some(({ choice }) => choice === record.choice)) return 'other_name';
+  if (alike.length > 1) return 'several_records';
+  if (domain.some(namesAnEnvironment)) return 'environment';
   const [mine, its] = [familyOf(item.os?.name), familyOf(record.operating_system)];
-  return alike.length === 1 && alike[0].choice === record.choice && !domain.some(namesAnEnvironment) && (!mine || !its || mine === its);
+  return mine && its && mine !== its ? 'system' : null;
+}
+
+/** Why the server does not take an answer of the model, and asks a person to confirm it instead. */
+const DOUBTS = {
+  no_publisher: { en: 'no publisher is given', fr: 'aucun éditeur indiqué', de: 'kein Hersteller angegeben', es: 'sin editor indicado' },
+  publisher: { en: 'another publisher', fr: 'un autre éditeur', de: 'ein anderer Hersteller', es: 'otro editor' },
+  client: { en: 'may be the client, not the server', fr: 'peut être le client plutôt que le serveur', de: 'möglicherweise der Client statt des Servers', es: 'puede ser el cliente en lugar del servidor' },
+  role: { en: 'may be another part of the product', fr: 'peut être une autre partie du produit', de: 'möglicherweise ein anderer Teil des Produkts', es: 'puede ser otra parte del producto' },
+  runtime: { en: 'a runtime has its own vulnerabilities', fr: 'un environnement d’exécution a ses propres vulnérabilités', de: 'eine Laufzeitumgebung hat eigene Schwachstellen', es: 'un entorno de ejecución tiene sus propias vulnerabilidades' },
+  known_product: { en: 'a known product has this name', fr: 'un produit connu porte ce nom', de: 'ein bekanntes Produkt trägt diesen Namen', es: 'un producto conocido tiene este nombre' },
+  kind: { en: 'its name does not say that it is a component', fr: 'son nom ne dit pas que c’est un composant', de: 'der Name sagt nicht, dass es eine Komponente ist', es: 'su nombre no dice que sea un componente' },
+  edition: { en: 'may be an edition of a known product', fr: 'peut être une édition d’un produit connu', de: 'möglicherweise eine Edition eines bekannten Produkts', es: 'puede ser una edición de un producto conocido' },
+  other_name: { en: 'the names differ', fr: 'les noms diffèrent', de: 'die Namen unterscheiden sich', es: 'los nombres son distintos' },
+  several_records: { en: 'several records have this name', fr: 'plusieurs fiches portent ce nom', de: 'mehrere Einträge tragen diesen Namen', es: 'varias fichas tienen este nombre' },
+  environment: { en: 'may be a test machine', fr: 'peut être une machine de test', de: 'möglicherweise eine Testmaschine', es: 'puede ser una máquina de prueba' },
+  system: { en: 'another operating system', fr: 'un autre système d’exploitation', de: 'ein anderes Betriebssystem', es: 'otro sistema operativo' },
+  same_record: { en: 'another machine could be this record too', fr: 'une autre machine pourrait aussi être cette fiche', de: 'eine andere Maschine könnte ebenfalls dieser Eintrag sein', es: 'otra máquina también podría ser esta ficha' },
+  second_reading: { en: 'a second check was not sure', fr: 'une seconde vérification n’en était pas sûre', de: 'eine zweite Prüfung war nicht sicher', es: 'una segunda comprobación no estaba segura' },
+} satisfies Record<string, Record<SeedLanguage, string>>;
+export type Doubt = keyof typeof DOUBTS;
+
+const SUGGESTED: Record<SeedLanguage, string> = { en: 'Suggested, to confirm', fr: 'Suggéré, à confirmer', de: 'Vorschlag, zu bestätigen', es: 'Sugerido, por confirmar' };
+/** What the person reads of an answer the server did not take: that it is a suggestion, why, then what the model says. */
+export function suggestion(answer: KadAnswer, doubt: Doubt, language: SeedLanguage): KadAnswer {
+  const why = boundedText(`${SUGGESTED[language]} (${DOUBTS[doubt][language]})${language === 'fr' ? ' :' : ':'} ${answer.why}`, INVENTORY_LIMITS.note)!;
+  return { id: answer.id, choice: ASK_PERSON, why, suggested: { choice: answer.choice, doubt } };
 }
 
 /** The model says nothing usable of a row, twice: a person's, and it is said. */
@@ -69,11 +98,12 @@ export const NO_ANSWER: Record<SeedLanguage, string> = {
   es: 'El modelo de IA no ha dado una respuesta utilizable para esta fila.',
 };
 
-export const SAME_RECORD: Record<SeedLanguage, string> = {
-  en: 'Another machine of the list could be this record too.',
-  fr: 'Une autre machine de la liste pourrait aussi être cette fiche.',
-  de: 'Eine andere Maschine der Liste könnte ebenfalls dieser Eintrag sein.',
-  es: 'Otra máquina de la lista también podría ser esta ficha.',
+/** Two readings, two different answers: neither is worth a suggestion. */
+export const TWO_ANSWERS: Record<SeedLanguage, string> = {
+  en: 'Two checks gave two different answers.',
+  fr: 'Deux vérifications ont donné deux réponses différentes.',
+  de: 'Zwei Prüfungen haben zwei verschiedene Antworten ergeben.',
+  es: 'Dos comprobaciones han dado dos respuestas distintas.',
 };
 
 /** `person` and `aside` for the model; a candidate is `c1`, `c2`: never an identifier, which it could copy wrong. */
@@ -173,44 +203,55 @@ export function payloadOf(batch: Batch): Record<string, unknown> {
   };
 }
 
+/** An answer of the model, and why the server does not take it as it is. */
+export type Answered = KadAnswer & { doubt?: Doubt };
+
 /**
  * The answers of the model, as `answerAsKad` takes them, which checks each one again. What does not fit
  * the question is no answer (`missing`): an item it does not have, a candidate that is not of its list,
- * two answers for one item. What the rules above call a doubt goes to a person, with what the model says of it.
+ * two answers for one item. What the rules above call a doubt keeps the choice, with its reason (`doubt`): a
+ * suggestion, for a person to confirm. The choice is always one of the closed list, whatever a name says.
  */
-export function readAnswers(batch: Batch, raw: RawAnswers): { answers: KadAnswer[]; missing: string[] } {
-  const answers: KadAnswer[] = [];
+export function readAnswers(batch: Batch, raw: RawAnswers): { answers: Answered[]; missing: string[] } {
+  const answers: Answered[] = [];
   const missing: string[] = [];
   batch.items.forEach((item, index) => {
     const given = raw.answers.filter(({ n }) => n === index + 1);
     const why = boundedText(given[0]?.why, 500);
     const choice = given.length === 1 && why ? choiceOf(item, given[0]) : null;
-    if (choice) answers.push({ id: item.id, choice, why: why! });
+    if (choice) answers.push({ id: item.id, why: why!, ...choice });
     else missing.push(item.id);
   });
   return { answers, missing };
 }
 
-function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: RawAnswers['answers'][number]): string | null {
+function choiceOf(item: SoftwareQuestion | ServerQuestion, { answer, kind }: RawAnswers['answers'][number]): { choice: string; doubt?: Doubt } | null {
   const said = answer.trim().toLowerCase();
-  if (said === PERSON) return ASK_PERSON;
-  if (said === ASIDE) {
-    if (!item.choices.includes(SET_ASIDE) || !('versions' in item) || RUNTIME.test(item.name)) return ASK_PERSON;
-    if (item.candidates.some((candidate) => namesAProduct(item.name, candidate.name))) return ASK_PERSON;
-    const as = Object.keys(ASIDE_KINDS).find((one) => one === (kind ?? '').trim()) as AsideKind | undefined;
-    if (!as || !ASIDE_KINDS[as].says.test(item.name)) return ASK_PERSON;
-    return CERTAIN_KINDS.includes(as) || !item.candidates.some(({ same_publisher }) => same_publisher === true) ? SET_ASIDE : ASK_PERSON;
-  }
+  if (said === PERSON) return { choice: ASK_PERSON };
+  const taken = (choice: string, doubt: Doubt | null) => ({ choice, ...(doubt ? { doubt } : {}) });
+  // A machine is never set aside by him: no answer, and what the model says of it is not shown.
+  if (said === ASIDE) return item.choices.includes(SET_ASIDE) && 'versions' in item ? taken(SET_ASIDE, asideDoubt(item, kind)) : null;
   const at = Number(/^c(\d{1,2})$/.exec(said)?.[1]) - 1;
   if ('versions' in item) {
     const candidate = item.candidates[at];
-    if (!candidate || !item.choices.includes(candidate.choice)) return null;
-    // A name without its publisher identifies nothing.
-    const sure = !!item.publisher && (candidate.same_publisher === true || keepsTheName(item, candidate))
-      && (isAClient(item) ? /\b(client|desktop)\b/i.test(candidate.name) : rolesOf(item.name) === rolesOf(candidate.name));
-    return sure ? candidate.choice : ASK_PERSON;
+    return candidate && item.choices.includes(candidate.choice) ? taken(candidate.choice, linkDoubt(item, candidate)) : null;
   }
   const record = item.candidates[at];
-  if (!record || !item.choices.includes(record.choice)) return null;
-  return isTheServer(item, record) ? record.choice : ASK_PERSON;
+  return record && item.choices.includes(record.choice) ? taken(record.choice, serverDoubt(item, record)) : null;
+}
+
+function asideDoubt(item: SoftwareQuestion, kind: string | null | undefined): Doubt | null {
+  if (RUNTIME.test(item.name)) return 'runtime';
+  if (item.candidates.some((candidate) => namesAProduct(item.name, candidate.name))) return 'known_product';
+  const as = Object.keys(ASIDE_KINDS).find((one) => one === (kind ?? '').trim()) as AsideKind | undefined;
+  if (!as || !ASIDE_KINDS[as].says.test(item.name)) return 'kind';
+  return !CERTAIN_KINDS.includes(as) && item.candidates.some(({ same_publisher }) => same_publisher === true) ? 'edition' : null;
+}
+
+function linkDoubt(item: SoftwareQuestion, candidate: SoftwareQuestion['candidates'][number]): Doubt | null {
+  // A name without its publisher identifies nothing.
+  if (!item.publisher) return 'no_publisher';
+  if (candidate.same_publisher !== true && !keepsTheName(item, candidate)) return 'publisher';
+  if (isAClient(item)) return /\b(client|desktop)\b/i.test(candidate.name) ? null : 'client';
+  return rolesOf(item.name) === rolesOf(candidate.name) ? null : 'role';
 }

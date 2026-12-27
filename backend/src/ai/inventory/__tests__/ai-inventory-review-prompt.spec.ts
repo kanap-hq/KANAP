@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { ASK_PERSON, SET_ASIDE } from '../../../inventory/inventory-lists.service';
-import { readAnswers, type Batch, type ServerQuestion, type SoftwareQuestion } from '../ai-inventory-review.prompt';
+import { readAnswers, suggestion, type Answered, type Batch, type ServerQuestion, type SoftwareQuestion } from '../ai-inventory-review.prompt';
 
 /** The doubts the server settles whatever the model says: each of these answers would be wrong for some names. */
 type Known = { name: string; same_publisher?: boolean | null; exact_name?: boolean };
@@ -22,8 +22,14 @@ function serverAnswer(name: string, answer: string, fqdn: string | null = name, 
 function read(batch: Batch, answer: string, kind?: string): string | null {
   const { answers, missing } = readAnswers(batch, { answers: [{ n: 1, why: 'Because.', answer, kind }] });
   assert.equal(answers.length + missing.length, 1);
-  return answers[0]?.choice ?? null;
+  last = answers[0] ?? null;
+  // One in doubt is not taken: a person confirms it.
+  return last?.doubt ? ASK_PERSON : last?.choice ?? null;
 }
+
+/** The answer read last, with the doubt that keeps it from being taken. */
+let last: Answered | null = null;
+const suggested = () => [last?.choice, last?.doubt];
 
 function testAnAgentIsNoServer() {
   assert.equal(softwareAnswer('Fabrikam Backup 12', [{ name: 'Fabrikam Backup' }], 'c1'), 'key-1');
@@ -84,7 +90,7 @@ function testAServerOfAnotherEnvironment() {
   }
   for (const domain of ['production.example.com', 'devoteam.example.com', 'integral.example.com']) assert.equal(serverAnswer(`bdx-erp.${domain}`, 'c1'), 'key-1', domain);
   // A machine is never set aside by him.
-  assert.equal(serverAnswer('bdx-erp.corp.example.com', 'aside'), ASK_PERSON);
+  assert.equal(serverAnswer('bdx-erp.corp.example.com', 'aside'), null);
 }
 
 function testAServerOfAnotherSystem() {
@@ -103,7 +109,36 @@ function testWhatIsNoAnswer() {
   for (const answer of ['c2', 'c0', 'key-1', 'create', '']) assert.equal(softwareAnswer('Fabrikam Backup', [{ name: 'Fabrikam Backup' }], answer), null, answer);
 }
 
-for (const test of [testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
+/** What a guard refuses keeps the choice, and why it is not taken; what the model leaves to a person keeps nothing. */
+function testWhatIsSuggested() {
+  const backup = [{ name: 'Fabrikam Backup' }];
+  const cases: Array<[() => unknown, string, string]> = [
+    [() => softwareAnswer('Fabrikam Backup Agent', backup, 'c1'), 'key-1', 'role'],
+    [() => softwareAnswer('Fabrikam Backup', backup, 'c1', undefined, { publisher: null }), 'key-1', 'no_publisher'],
+    [() => softwareAnswer('Menhir', [{ name: 'Orion Suite', same_publisher: false }], 'c1'), 'key-1', 'publisher'],
+    [() => softwareAnswer('Fabrikam Backup', backup, 'c1', undefined, { reason: 'client', platforms: [] }), 'key-1', 'client'],
+    [() => softwareAnswer('Contoso JRE 17 Library', [], 'aside', 'library'), SET_ASIDE, 'runtime'],
+    [() => softwareAnswer('Fabrikam Backup', backup, 'aside', 'library'), SET_ASIDE, 'known_product'],
+    [() => softwareAnswer('Fabrikam Shim', [], 'aside', 'library'), SET_ASIDE, 'kind'],
+    [() => softwareAnswer('Fabrikam Database Plug-in', [{ name: 'Fabrikam Database' }], 'aside', 'plugin'), SET_ASIDE, 'edition'],
+    [() => serverAnswer('bdx-other.corp.example.com', 'c1'), 'key-1', 'other_name'],
+    [() => serverAnswer('bdx-erp.dev.example.com', 'c1'), 'key-1', 'environment'],
+    [() => serverAnswer('bdx-erp.corp.example.com', 'c1', undefined, 'Windows Server 2022', 'Debian 12'), 'key-1', 'system'],
+  ];
+  for (const [ask, choice, doubt] of cases) {
+    assert.equal(ask(), ASK_PERSON, doubt);
+    assert.deepEqual(suggested(), [choice, doubt]);
+  }
+  softwareAnswer('Fabrikam Backup', backup, 'person');
+  assert.deepEqual(suggested(), [ASK_PERSON, undefined]);
+
+  const answer = { id: 'one', choice: 'key-1', why: 'It is the same product.' };
+  assert.deepEqual(suggestion(answer, 'publisher', 'en'), { id: 'one', choice: ASK_PERSON, why: 'Suggested, to confirm (another publisher): It is the same product.', suggested: { choice: 'key-1', doubt: 'publisher' } });
+  assert.equal(suggestion(answer, 'environment', 'fr').why, 'Suggéré, à confirmer (peut être une machine de test) : It is the same product.');
+  assert.equal(suggestion({ ...answer, why: 'x'.repeat(500) }, 'publisher', 'de').why.length, 500);
+}
+
+for (const test of [testWhatIsSuggested, testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
   test();
   console.log(`ok ${test.name}`);
 }
