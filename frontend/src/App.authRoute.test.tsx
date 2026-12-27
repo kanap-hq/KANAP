@@ -34,7 +34,7 @@ vi.mock('./auth/AuthContext', () => ({
 }));
 vi.mock('./tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: false, oidcSignIn: null, refreshTenantInfo: async () => undefined }) }));
 // The card has its own test (OidcSignInCard.test.tsx).
-vi.mock('./components/admin/OidcSignInCard', () => ({ default: () => null, OIDC_QUERY_KEY: ['oidc'], returnedOidcTest: () => null }));
+vi.mock('./components/admin/OidcSignInCard', () => ({ default: () => null, AUTH_SETTINGS_QUERY_KEY: ['admin-auth-settings'], OIDC_QUERY_KEY: ['oidc'], returnedOidcTest: () => null }));
 vi.mock('./config/FeaturesContext', () => ({
   FeaturesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useFeatures: () => ({
