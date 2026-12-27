@@ -135,6 +135,7 @@ function testWhatIsSuggested() {
   const answer = { id: 'one', choice: 'key-1', why: 'It is the same product.' };
   assert.deepEqual(suggestion(answer, 'publisher', 'en'), { id: 'one', choice: ASK_PERSON, why: 'Suggested, to confirm (another publisher): It is the same product.', suggested: { choice: 'key-1', doubt: 'publisher' } });
   assert.equal(suggestion(answer, 'environment', 'fr').why, 'Suggéré, à confirmer (peut être une machine de test) : It is the same product.');
+  assert.deepEqual(suggestion(answer, 'client', 'en'), { id: 'one', choice: ASK_PERSON, why: 'May be the client, not the server.' }, 'a client suggests nothing');
   assert.equal(suggestion({ ...answer, why: 'x'.repeat(500) }, 'publisher', 'de').why.length, 500);
 }
 

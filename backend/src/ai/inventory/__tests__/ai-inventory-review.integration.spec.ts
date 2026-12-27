@@ -632,9 +632,11 @@ async function testSuggestions(world: World) {
   const { controller } = world.h;
   await company(world);
   await technology(world, 'Dolmen Backup', 'Contoso');
+  await technology(world, 'Nextcloud', 'Nextcloud');
   await world.mg.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [world.userId]);
   const srv = await asset(world, 'dinan-app');
-  await read(world, [...hosts([software('Contoso', 'Dolmen Backup Agent', '1.0'), software('Contoso', 'Zeta Library', '1.0')]), host('dinan-app.dev.example.com', [])]);
+  const desk = host('dinan-desk', [software('Nextcloud GmbH', 'Nextcloud', '3.13')], {}, { name: 'Microsoft Windows Server 2022' });
+  await read(world, [desk, ...hosts([software('Contoso', 'Dolmen Backup Agent', '1.0'), software('Contoso', 'Zeta Library', '1.0')]), host('dinan-app.dev.example.com', [])]);
   const seen = new Map<string, number>();
   const { work, prompts } = play(world, ({ name, candidates, records }) => {
     seen.set(name, (seen.get(name) ?? 0) + 1);
@@ -653,6 +655,8 @@ async function testSuggestions(world: World) {
   assert.deepEqual([dolmen.state, dolmen.decided_by, dolmen.target, dolmen.suggested, dolmen.decision_note], ['to_decide', 'rule', null, dolmen.candidates[0].choice, 'Suggéré, à confirmer (peut être une autre partie du produit) : It is what it says.']);
   const suite = await softwareNamed(world, 'Orion Suite');
   assert.deepEqual([suite.state, suite.suggested, suite.decision_note], ['to_decide', suite.candidates[0].choice, 'Suggéré, à confirmer (une seconde vérification n’en était pas sûre) : It is what it says.']);
+  const client = await softwareNamed(world, 'Nextcloud');
+  assert.deepEqual([client.state, client.reason, client.suggested, client.decision_note], ['to_decide', 'client', null, 'Peut être le client plutôt que le serveur.'], 'a client: its reason, no suggestion');
   const zeta = await softwareNamed(world, 'Zeta Library');
   assert.deepEqual([zeta.suggested, zeta.decision_note], [null, 'Nobody knows it.'], 'a person, says the model: no suggestion');
   const machine = await serverNamed(world, 'dinan-app.dev.example.com');
