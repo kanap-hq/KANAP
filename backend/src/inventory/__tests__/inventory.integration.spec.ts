@@ -48,6 +48,7 @@ async function testWholePath(world: World) {
   assert.deepEqual([waits.pending, waits.written, waits.servers, waits.servers_to_decide, waits.reason], [2, 0, 2, 2, 'rule']);
   const waiting = await controller.software({ waiting: 'true', sort: 'name' }, world.ctx);
   assert.deepEqual([waiting.total, waiting.items.map(({ name }) => name)], [3, ['apache2', 'mariadb-server', 'php8.3']]);
+  assert.deepEqual(waiting.items.map(({ publisher }) => publisher), [null, null, null], 'the distribution of one server is not the publisher of a package');
   assert.equal((await controller.software({ waiting: 'true', state: 'ready' }, world.ctx)).total, 0);
   assert.deepEqual(await names(world, 'to_decide'), ['7-Zip', 'Contoso Billing', 'semaphore']);
   assert.deepEqual(await names(world, 'set_aside'), ['adduser', 'libssl3t64', 'Photos', 'Security Update for Windows (KB5000001)']);
