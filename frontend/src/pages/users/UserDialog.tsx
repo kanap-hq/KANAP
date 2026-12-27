@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
 import { useRecordTabMemory } from '../../hooks/useRecordTab';
 import { KanapDialog } from '../../components/design';
+import { useNotify } from '../../components/notify/NotifyProvider';
 import RecordHistoryTab from '../../components/history/RecordHistoryTab';
 import DataAccessPanel, {
   type DataAccessPanelHandle,
@@ -55,6 +56,7 @@ export default function UserDialog({
   const { t } = useTranslation(['admin', 'common']);
   const { profile, tenantAuth } = useAuth();
   const confirmInvite = useInviteConfirm();
+  const notify = useNotify();
   const canAdminDataAccess = useDataAccessAdmin();
   const queryClient = useQueryClient();
 
@@ -162,6 +164,8 @@ export default function UserDialog({
             setIdentityError(e);
             return false;
           }
+          // The dialog closes, and the list shows the enabled people by default: say that it left.
+          notify({ message: t('users.messages.inviteSentOne', { email: values.email }) });
         }
         return true;
       }
@@ -179,7 +183,7 @@ export default function UserDialog({
       );
       return false;
     }
-  }, [confirmInvite, isNew, onSaved, personId, refreshPerson, t]);
+  }, [confirmInvite, isNew, notify, onSaved, personId, refreshPerson, t]);
 
   const handleSave = React.useCallback(async (intent: UserFormIntent) => {
     if (saving) return;
@@ -223,13 +227,14 @@ export default function UserDialog({
         }
         // The invitation changes the person's status.
         refreshPerson(createdId);
+        notify({ message: t('users.messages.inviteSentOne', { email: userQuery.data?.email ?? '' }) });
       }
       onSaved?.();
       onClose();
     } finally {
       setSaving(false);
     }
-  }, [accessState.dirty, confirmInvite, createdId, identityState.isDirty, isNew, onClose, onSaved, refreshPerson, saving, showAccessTab, userQuery.data?.email]);
+  }, [accessState.dirty, confirmInvite, createdId, identityState.isDirty, isNew, notify, onClose, onSaved, refreshPerson, saving, showAccessTab, t, userQuery.data?.email]);
 
   const hasChanges = identityState.isDirty || (showAccessTab && accessState.dirty);
   const identityMustBeValid = isNew || identityState.isDirty;

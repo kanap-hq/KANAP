@@ -19,12 +19,11 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => i18n,
 }));
-vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
+vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme', oidcSignIn: 'Keycloak' }) }));
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: () => true, tenantAuth: null, profile: { id: 'u-self' } }),
 }));
 vi.mock('../api', () => ({ default: { get: vi.fn(async () => ({ data: { items: [] } })), post: vi.fn() } }));
-vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ oidcSignIn: 'Keycloak' }) }));
 vi.mock('../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('./users/UserDialog', () => ({
   default: (props: { open: boolean; mode: string }) => (props.open ? <div>{`user dialog ${props.mode}`}</div> : null),

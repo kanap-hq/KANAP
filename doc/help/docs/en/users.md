@@ -127,7 +127,7 @@ In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) 
 | **With Keycloak** (default, with the name given to your OpenID Connect server) | The same with your own server: the person chooses its button on the sign-in page. |
 | **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without single sign-on. For people outside your directory, such as consultants. |
 
-The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
+The account shows **Invited** until the person's first sign-in. So does an account created as **Enabled**, when the person is invited to use single sign-on, has no password and never signed in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
 
 One way in is valid at a time: an invitation **With Microsoft** or with your own server cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
 

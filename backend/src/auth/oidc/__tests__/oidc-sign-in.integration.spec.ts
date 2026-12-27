@@ -32,7 +32,7 @@ import { CLIENT_ID, CLIENT_SECRET, FakeOidcServer, ISSUER } from './fake-oidc-se
 // - the settings: saved without ever giving the secret back, tested by a real sign-in that creates
 //   and links nothing, turned on after a test only, closed by a change until the next test;
 // - the accounts: created with the Contact role, linked after an e-mail confirmation or at once
-//   when invited without a password, refused when disabled, found again by `sub` when the address
+//   when invited without a password (even created enabled), refused when disabled, found again by `sub` when the address
 //   changes;
 // - the return belongs to the browser and the workspace that started it, and works once;
 // - one provider per workspace; the disconnect makes the accounts local and erases the settings;
@@ -46,6 +46,7 @@ const server = new FakeOidcServer();
 const created: string[] = [];
 const mails: Array<{ to: string; confirmUrl: string; provider: string; identity: any }> = [];
 const provisioned: string[] = [];
+const invitations: string[] = [];
 
 type Workspace = { id: string; slug: string; admin: string; token: string; reader: string };
 type Browser = Map<string, string>;
@@ -187,6 +188,7 @@ before(async () => {
   port = (app.getHttpServer().address() as AddressInfo).port;
   (Features as any).EMAIL_ENABLED = true;
   (app.get(EmailService, { strict: false }) as any).sendSsoLinkConfirmationEmail = async (mail: any) => { mails.push(mail); };
+  (app.get(EmailService, { strict: false }) as any).sendUserMicrosoftInviteEmail = async (mail: any) => { invitations.push(mail.to); };
   (app.get(NotificationsService, { strict: false }) as any).notifySsoUserProvisioned = async ({ userEmail }: any) => { provisioned.push(userEmail); };
 });
 
@@ -196,6 +198,7 @@ beforeEach(() => {
   server.override = {};
   mails.length = 0;
   provisioned.length = 0;
+  invitations.length = 0;
 });
 
 after(async () => {
@@ -333,6 +336,23 @@ test('an existing account is linked by its owner only; an invited one without a 
   server.claims = { sub: 'erin-sub', email: 'erin@example.test', email_verified: true };
   assert.equal((await session(w, await signIn(w))).status, 201);
   assert.deepEqual([(await account(w, 'erin@example.test')).status, (await account(w, 'erin@example.test')).provider], ['enabled', 'oidc']);
+
+  // Created enabled and never used, then invited to use the server: linked at once, one e-mail only.
+  // With a password, the confirmation stays.
+  const invite = async (name: string, password: boolean) => {
+    const id = await person(w.id, name, { password });
+    const sent = await call(w, 'POST', `/users/${id}/invite`, { token: w.token, body: { sign_in: 'oidc' } });
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    server.claims = { sub: `${name}-sub`, email: `${name}@example.test`, email_verified: true };
+    return signIn(w);
+  };
+  mails.length = 0;
+  assert.equal((await session(w, await invite('marc', false))).status, 201);
+  const marc = await account(w, 'marc@example.test');
+  assert.deepEqual([marc.status, marc.provider, marc.role, invitations.length, mails.length], ['enabled', 'oidc', 'Settings reader', 1, 0]);
+  assert.equal((await invite('paula', true)).searchParams.get('ssoNotice'), 'SSO_LINK_SENT');
+  const paula = await account(w, 'paula@example.test');
+  assert.deepEqual([paula.status, paula.provider], ['enabled', null]);
 
   await person(w.id, 'gone', { status: 'disabled' });
   server.claims = { sub: 'gone-sub', email: 'gone@example.test', email_verified: true };

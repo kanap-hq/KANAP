@@ -20,12 +20,13 @@ const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
 const put = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());
+const notify = vi.hoisted(() => vi.fn());
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
-vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme', oidcSignIn: 'Keycloak' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
@@ -37,7 +38,7 @@ vi.mock('../../auth/AuthContext', () => ({
   }),
 }));
 vi.mock('../../api', () => ({ default: { get, post, put, patch, delete: vi.fn() } }));
-vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ oidcSignIn: 'Keycloak' }) }));
+vi.mock('../../components/notify/NotifyProvider', () => ({ useNotify: () => notify }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../components/fields/CompanySelect', () => ({
   default: (props: { onChange: (id: string | null, company?: { id: string; name: string } | null) => void }) => (
@@ -661,6 +662,7 @@ describe('UserDialog save and invite', () => {
     const urls = post.mock.calls.map((call: unknown[]) => call[0]);
     expect(urls.indexOf('/users')).toBeGreaterThanOrEqual(0);
     expect(urls.indexOf('/users')).toBeLessThan(urls.indexOf('/users/new-1/invite'));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: `users.messages.inviteSentOne|${JSON.stringify({ email })}` }));
   });
 
   it('creates the person and their roles in one request', async () => {
@@ -768,6 +770,8 @@ describe('UserDialog save and invite', () => {
       .getByRole('button', { name: 'users.actions.sendInvite' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(post.mock.calls.map((call: unknown[]) => call[0])).toEqual(['/users', '/users/new-1/invite', '/users/new-1/invite']);
+    // Said once: when the invitation left.
+    expect(notify.mock.calls).toEqual([[{ message: expect.stringContaining('users.messages.inviteSentOne') }]]);
     expect(patch).not.toHaveBeenCalled();
   });
 

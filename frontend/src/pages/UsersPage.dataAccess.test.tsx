@@ -39,7 +39,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
-vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
+vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme', oidcSignIn: 'Keycloak' }) }));
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: () => true,
@@ -49,7 +49,6 @@ vi.mock('../auth/AuthContext', () => ({
   }),
 }));
 vi.mock('../api', () => ({ default: { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
-vi.mock('../tenant/TenantContext', () => ({ useTenant: () => ({ oidcSignIn: 'Keycloak' }) }));
 vi.mock('../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 function paintCell(column: { cellRenderer?: (params: any) => React.ReactNode; cellRendererParams?: object } | undefined, params: Record<string, unknown>) {
   if (!column?.cellRenderer) return null;

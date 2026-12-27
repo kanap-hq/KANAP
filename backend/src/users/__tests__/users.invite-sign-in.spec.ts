@@ -30,6 +30,7 @@ function buildInviteService(opts: {
   tenant?: Record<string, unknown> | null;
   /** The name on the button of the workspace's OpenID Connect server, when people sign in with it. */
   oidcName?: string;
+  hasPassword?: boolean;
 } = {}) {
   const invitee: any = {
     id: 'u-1', email: 'julie.martin@example.invalid', first_name: 'Julie', last_name: 'Martin',
@@ -50,6 +51,7 @@ function buildInviteService(opts: {
         assert.deepEqual(params, ['t-1']);
         return opts.oidcName ? [{ display_name: opts.oidcName }] : [];
       }
+      if (/AS has_password/.test(sql)) return [{ has_password: opts.hasPassword === true }];
       if (!/UPDATE password_reset_tokens SET used_at = now\(\)/.test(sql)) return [];
       assert.match(sql, /tenant_id = \$1 AND user_id = \$2 AND used_at IS NULL AND token_hash NOT LIKE \$3/);
       const [tenantId, userId, pattern] = params;
@@ -186,11 +188,28 @@ async function testMicrosoftInvitationSendsNoLink() {
   assert.equal(saves.at(-1)?.status, 'invited');
 }
 
-async function testMicrosoftInvitationKeepsAnEnabledAccount() {
-  const { service, manager, saves, microsoftMails } = buildInviteService({ user: { status: 'enabled' } });
-  const result = await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager, signIn: 'microsoft' });
-  assert.equal(microsoftMails.length, 1);
-  assert.equal(result.status, 'enabled');
+/** An account that has a way in keeps it: a password, or a sign-in already made. */
+async function testMicrosoftInvitationKeepsAnAccountInUse() {
+  for (const opts of [{ hasPassword: true }, { user: { last_login_at: new Date() } }]) {
+    const { service, manager, saves, microsoftMails } = buildInviteService({ ...opts, user: { status: 'enabled', ...opts.user } });
+    const result = await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager, signIn: 'microsoft' });
+    assert.equal(microsoftMails.length, 1);
+    assert.equal(result.status, 'enabled');
+    assert.equal(saves.length, 0);
+  }
+}
+
+/** Created enabled (the default) and never used: it waits for its first sign-in, which links it at once. */
+async function testProviderInvitationMakesAnUnusedEnabledAccountInvited() {
+  for (const signIn of ['microsoft', 'oidc'] as const) {
+    const { service, manager, saves } = buildInviteService({ user: { status: 'enabled' }, oidcName: 'Keycloak' });
+    const result = await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager, signIn });
+    assert.equal(result.status, 'invited');
+    assert.equal(saves.at(-1)?.status, 'invited');
+  }
+  // The password link stays an onboarding mail that leaves the account as it is.
+  const { service, manager, saves } = buildInviteService({ user: { status: 'enabled' } });
+  assert.equal((await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager })).status, 'enabled');
   assert.equal(saves.length, 0);
 }
 
@@ -328,7 +347,8 @@ async function main() {
   await testInviteLinkTtlSetsTheInvitationOnly();
   await testTheInvitationIsAcceptedAfterTheResetHour();
   await testMicrosoftInvitationSendsNoLink();
-  await testMicrosoftInvitationKeepsAnEnabledAccount();
+  await testMicrosoftInvitationKeepsAnAccountInUse();
+  await testProviderInvitationMakesAnUnusedEnabledAccountInvited();
   await testMicrosoftInvitationCancelsPendingPasswordLinks();
   await testMicrosoftInvitationNeedsEntraSignIn();
   await testOidcInvitationNamesTheServer();

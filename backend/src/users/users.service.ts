@@ -1966,7 +1966,12 @@ export class UsersService {
     }
 
     let result: any;
-    if (user.status === 'invited' || user.status === 'enabled') {
+    // Invited to sign in with the provider, and no way in was ever used: the account has no password
+    // and never signed in. It waits for its first sign-in as an invited one, which links it at once
+    // (`linksWithoutConfirmation`), without a second e-mail.
+    const awaitsFirstSignIn = signIn !== 'password' && !user.last_login_at
+      && !(await this.hasPassword(id, { manager: opts?.manager ?? repo.manager }));
+    if (user.status === 'invited' || (user.status === 'enabled' && !awaitsFirstSignIn)) {
       // Never demote an active account: for an enabled user the invite email is
       // just a "set your password" onboarding mail. Flipping them to 'invited'
       // would block their existing password login and hide them from the
