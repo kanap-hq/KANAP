@@ -54,8 +54,11 @@ export type ApplicationContainer = {
   imported_by: string | null;
 };
 
-/** The image and its tag, "nginx:1.27-alpine". */
+/** The image and its tag, "registry.example.com/web/nginx:1.27-alpine". */
 export const containerName = ({ name, version }: { name: string; version: string | null }) => (version ? `${name}:${version}` : name);
+
+/** The same without the registry and the path, "nginx:1.27-alpine", where there is little room. */
+export const shortContainerName = (container: { name: string; version: string | null }) => containerName(container).replace(/^.*\//, '');
 
 /** Where each distribution publishes its advisories, and their licence: shown beside what comes from them. */
 const PUBLISHED: Array<{ release: string; source: Distribution; url: string }> = [
@@ -83,6 +86,10 @@ export const needsRestart = (pkg: Pick<LinuxPackage, 'reasons'> | null | undefin
 
 /** The subscription that has the fixes the others do not get: Ubuntu Pro, or the long term support of SUSE (LTSS). */
 export const reservedKey = (release: string): 'reserved' | 'reservedLtss' => (release.startsWith('SUSE ') ? 'reservedLtss' : 'reserved');
+
+/** Why there is no version to install, as a key of `updates.reasons`; a package's subscription is that of its distribution. */
+export const reasonKey = (reason: string | null | undefined, pkg?: Pick<LinuxPackage, 'release'> | null): string => (
+  reason === 'reserved' && pkg ? reservedKey(pkg.release) : reason ?? 'no_fix');
 
 /** What that subscription would fix beyond the target. */
 export const reservedText = ({ release, reserved }: LinuxPackage, t: Translate): string | null => (

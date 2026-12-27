@@ -913,7 +913,8 @@
           "no_fix": "Keine Korrektur genannt",
           "version_unknown": "Version nicht erfasst",
           "reserved": "Nur mit Ubuntu Pro behoben",
-          "reservedLtss": "Nur mit SUSE LTSS behoben"
+          "reservedLtss": "Nur mit SUSE LTSS behoben",
+          "to_confirm": "Zu bestätigen"
         },
         "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
         "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
@@ -969,6 +970,7 @@
           "closed": "Update auf {{version}}",
           "restart": "neu starten, {{version}} oder eine neuere Version ist installiert",
           "to_confirm": "zu bestätigen, Update auf {{version}}",
+          "toConfirmOnly": "zu bestätigen",
           "reserved": "nur mit Ubuntu Pro behoben, in {{version}}",
           "reservedLtss": "nur mit SUSE LTSS behoben, in {{version}}"
         },
@@ -1007,6 +1009,7 @@
             "title": "Gleiches Image",
             "replaces": "{{file}} ersetzt {{name}} vom {{date}}. Sie können auch beide behalten.",
             "older": "{{file}} vom {{fileDate}} ist älter als {{name}} vom {{date}}, das ersetzt wird. Sie können auch beide behalten.",
+            "otherTag": "{{file}} hat einen anderen Tag als {{name}} vom {{date}}. Behalten Sie beide, wenn beide in Gebrauch sind, oder ersetzen Sie {{name}}.",
             "replace": "Ersetzen",
             "keep": "Beide behalten"
           },
@@ -1054,9 +1057,9 @@
           "partial_container": "Pakete nicht untersucht: Die Datei führt nur einen Teil der Pakete dieses Images auf.",
           "failed": "Pakete nicht untersucht: Die Untersuchung dieses Containers ist fehlgeschlagen. Fügen Sie eine neue Datei seines Images hinzu.",
           "no_system": "Pakete nicht untersucht: Die Datei nennt keine Linux-Distribution.",
-          "not_examined": "Pakete nicht untersucht: Die Hinweise zu {{release}} werden in dieser Version nicht gelesen.",
+          "not_examined": "Pakete nicht untersucht: Diese Version von Kadratis deckt {{release}} nicht ab.",
           "incomplete_advisories": "Pakete nicht untersucht: Die öffentlichen Hinweise, die Kadratis liest (OSV), enthalten nicht jedes für {{release}} veröffentlichte Update.",
-          "not_read": "Pakete noch nicht untersucht: Die Hinweise zu {{release}} sind noch zu lesen.",
+          "not_read": "Pakete noch nicht untersucht: Hinweise noch zu lesen ({{release}}).",
           "kernelMissing": {
             "foreign": "Kernel nicht untersucht: Er stammt nicht von der Distribution.",
             "not_listed": "Kernel {{name}} nicht untersucht: Das Inventar führt sein Paket nicht auf.",

@@ -20,6 +20,8 @@ export type PackageFilters = {
   params: unknown[];
   /** Looked for in the name, the packages and the release of the line, and in the number and the summary of its flaws. */
   text: string | null;
+  /** Some packages alone, as the list names them (`packageLabelSql`), or by their name on every distribution; null: all. */
+  packages: string[] | null;
   /** The servers and the containers of each filter on assets or applications. */
   on: PackageCarriers[];
 };
@@ -46,6 +48,8 @@ export type PackageLine = {
   package: UpdatedPackage;
   installed_version: string;
   target_version: string | null;
+  /** Why there is no target: only the subscribers get the fixes, or some flaws are to be confirmed and `package.reasons` says why. */
+  reason: 'reserved' | 'to_confirm' | null;
   asset_ids: string[];
   /** The containers, by id (`readContainers`). */
   sbom_ids: string[];
@@ -56,7 +60,7 @@ export type PackageLine = {
 };
 
 type Row = {
-  id: string; release: string; source: string; installed_version: string; kernel: boolean; packages: string[]; target_version: string | null; reserved_version: string | null;
+  id: string; release: string; source: string; installed_version: string; kernel: boolean; uncertain: boolean; packages: string[]; target_version: string | null; reserved_version: string | null;
   reasons: DoubtReason[]; asset_ids: string[]; sbom_ids: string[];
 } & Record<`${'cves' | 'doubtful' | 'reserved'}_${keyof FlawFigures}`, number>;
 
@@ -67,6 +71,9 @@ type Row = {
 const NEEDED_RECORD = `LEFT JOIN LATERAL (
            SELECT o.* FROM vulnerability_cve_records o WHERE o.cve_id = c.cve_id AND (c.cvss_score IS NULL OR NULLIF(c.summary, '') IS NULL) OFFSET 0) r ON true`;
 
+/** A package as the list names it, `openssl (Ubuntu 24.04)`: what its column filter holds. */
+export const packageLabelSql = (line: string): string => `${line}.source || ' (' || ${line}.release || ')'`;
+
 /**
  * The lines under the filters (`kept`), and their flaws that pass (`flaws`). `params` grows with what
  * they need. The summaries are searched without the case of plain letters only ("C"): they are in
@@ -75,7 +82,8 @@ const NEEDED_RECORD = `LEFT JOIN LATERAL (
 function keptSql(filters: PackageFilters, params: unknown[], only?: string): string {
   const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
   const like = filters.text ? push(`%${escapeLikePattern(filters.text)}%`) : null;
-  const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
+  const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`),
+    ...(filters.packages ? [`(p.source = ANY(${push(filters.packages)}::text[]) OR ${packageLabelSql('p')} = ANY($${params.length}::text[]))`] : []), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
   return `kept AS MATERIALIZED (
        SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
          FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))${where.map((clause) => ` AND ${clause}`).join('')}
@@ -89,7 +97,7 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
      )`;
 }
 
-/** Of one server, what to update first: exploited flaws closed, then severe ones, then all of them; what waits for Ubuntu Pro last. */
+/** Of one server, what to update first: exploited flaws closed, then severe ones, then all of them; what has no version to install last. */
 export const firstPackage = (a: PackageLine, b: PackageLine): number => Number(a.target_version === null) - Number(b.target_version === null)
   || b.closed.exploited - a.closed.exploited || b.closed.severe - a.closed.severe || b.closed.total - a.closed.total || b.to_confirm - a.to_confirm
   || (a.package.name < b.package.name ? -1 : 1);
@@ -126,11 +134,11 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
      )
      SELECT (SELECT array_agg(cve_id) FROM distinct_flaws) AS open, (SELECT array_agg(cve_id) FILTER (WHERE closed) FROM distinct_flaws) AS closed, (
        SELECT json_agg(l) FROM (
-         SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, k.reasons, s.asset_ids, s.sbom_ids, f.*
+         SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, cardinality(k.doubtful_cves) > 0 AS uncertain, k.reasons, s.asset_ids, s.sbom_ids, f.*
            FROM kept k JOIN figures f ON f.id = k.id JOIN standing s ON s.id = k.id) l) AS rows`,
     params,
   );
-  const lines = (rows ?? []).map((row) => {
+  const lines = (rows ?? []).map((row): PackageLine => {
     const of = (kind: (typeof KINDS)[number][0]): FlawFigures => ({ total: row[`${kind}_total`], exploited: row[`${kind}_exploited`], severe: row[`${kind}_severe`] });
     const [closed, doubtful, reserved] = [of('cves'), of('doubtful'), of('reserved')];
     return {
@@ -141,6 +149,7 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
       },
       installed_version: row.installed_version,
       target_version: row.target_version,
+      reason: row.target_version !== null ? null : row.uncertain ? 'to_confirm' : 'reserved',
       asset_ids: row.asset_ids,
       sbom_ids: row.sbom_ids,
       open: { total: closed.total + doubtful.total + reserved.total, exploited: closed.exploited + doubtful.exploited + reserved.exploited, severe: closed.severe + doubtful.severe + reserved.severe },

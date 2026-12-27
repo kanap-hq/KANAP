@@ -95,7 +95,7 @@ async function testAnApplication(world: World) {
   assert.deepEqual([list.items.map((item) => [item.package!.name, item.servers, item.containers, item.applications]), list.cves, list.containers_not_examined], [[['openssl', 0, 1, 1]], 2, 0]);
   const panel = await s.updates.detail({ update: list.items[0].id }, s.opts, ALL);
   assert.deepEqual([panel.servers_list, panel.applications_list!.map((one: any) => one.name), panel.containers_list!.map((one) => [one.name, one.application_id])], [[], ['Shop'], [['nginx', shop]]]);
-  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers\r?\n[^\n]*openssl[^\n]*,1\r?\n?$/);
+  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers,Why to confirm\r?\n[^\n]*openssl[^\n]*,1,\r?\n?$/);
   const flaw = await s.list.detail(cve(1), s.opts, ALL);
   assert.deepEqual([flaw.servers, flaw.applications, flaw.packages.map((line) => [line.name, line.servers, line.containers]), flaw.applications_list!.map((one) => [one.name, one.kind, one.container_name, one.technology_name])],
     [0, 1, [['openssl', 0, 1]], [['Shop', 'container', 'nginx:1.27-alpine', 'openssl']]]);
@@ -253,15 +253,19 @@ async function testSameImage(world: World) {
   };
   const held = async () => (await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => one.version).sort();
   const first = await put('15', '2026-12-03T10:00:00Z');
-  assert.deepEqual(await asked('16', '2026-12-20T10:00:00Z'), { id: first.id, name: 'postgres:15', date: '2026-12-03T10:00:00.000Z', file_name: 'postgres:16', file_date: '2026-12-20T10:00:00.000Z', older: false });
+  assert.deepEqual(await asked('16', '2026-12-20T10:00:00Z'), { id: first.id, name: 'postgres:15', date: '2026-12-03T10:00:00.000Z', file_name: 'postgres:16', file_date: '2026-12-20T10:00:00.000Z', older: false, other_tag: true });
   assert.deepEqual(await held(), ['15'], 'nothing is saved before the choice');
   const second = await put('16', '2026-12-20T10:00:00Z', { same_image: 'keep' });
   assert.deepEqual([second.replaced, await held()], [false, ['15', '16']]);
 
-  // The same tag first, else the latest; and an older file says so.
+  // The same tag first, else the one whose tag begins the same, else the latest; and an older file says so.
   const older = await asked('15', '2026-11-30T10:00:00Z');
-  assert.deepEqual([older.id, older.older], [first.id, true]);
-  assert.equal((await asked('17', '2026-12-22T10:00:00Z')).id, second.id);
+  assert.deepEqual([older.id, older.older, older.other_tag], [first.id, true, false]);
+  const near = await asked('15.10', '2026-12-21T10:00:00Z');
+  assert.deepEqual([near.id, near.name, near.other_tag], [first.id, 'postgres:15', false], 'not the latest one');
+  const other = await asked('17', '2026-12-22T10:00:00Z');
+  assert.deepEqual([other.id, other.other_tag], [second.id, true]);
+  assert.equal((await asked('17', '2026-12-22T10:00:00Z', { same_image: 'replace' })).id, second.id, 'with another tag, the one that goes has to be named');
   // The one that was named, and no other that took its place since.
   assert.equal((await asked('17', '2026-12-22T10:00:00Z', { same_image: 'replace', replaces: first.id })).id, second.id);
   assert.deepEqual([(await put('17', '2026-12-22T10:00:00Z', { same_image: 'replace', replaces: second.id })).replaced, await held()], [true, ['15', '17']]);

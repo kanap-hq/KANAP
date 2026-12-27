@@ -361,6 +361,7 @@ async function testServer(world: World) {
     state: 'examined', release: 'Ubuntu 24.04', packages: 7, unrecognised: 1, unrecognised_names: ['nginx'], unfixed: 1, unfixed_kernel: 0,
     kernel: { known: true, name: 'linux-image-6.8.0-31-generic', version: '6.8.0-31.31' },
   });
+  assert.deepEqual(record.packages.map((line) => line.reason), [null, null, 'reserved']);
   assert.deepEqual(record.packages.map((line) => [line.package.name, line.package.packages]), [['openssl', ['libssl3t64', 'openssl']], ['linux', ['linux-image-6.8.0-31-generic']], ['tomcat9', ['tomcat9']]]);
 
   // The page of the vulnerabilities leaves them to the other view, and says how many.
@@ -389,6 +390,50 @@ async function testServer(world: World) {
   assert.ok(back.technologies.includes(system.technology_id));
   const again = await s.reach.ofAsset(one, s.opts);
   assert.deepEqual([again.package_check, again.packages, again.rows.length], [null, [], 1]);
+}
+
+/** Nothing to install is known, and the fixes are for everybody: the line is to be confirmed, and every reader says what is missing. */
+async function testToConfirmAlone(world: World) {
+  const s = await estate(world, NOBLE, [...LIST, deb('bsdutils', '1:2.39.3-9ubuntu6')]);
+  s.host.files.set(indexAddress(releaseOf('Ubuntu 24.04').indexes[1]), packageList([['bsdutils', '1:2.39.3-9ubuntu6.6', 'util-linux (2.39.3-9ubuntu6.6)']]));
+  const advisories = tarXz([1, 2].map((n) => ubuntuRecord(cve(n), [{ name: 'util-linux', ecosystem: U, fixed: '2.39.3-9ubuntu6.1' }])).concat(ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }])));
+  s.host.files.set(ADVISORY_FILES.ubuntu, advisories);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const { items } = await s.updates.list({}, s.opts, ALL);
+  assert.deepEqual(items.map((item) => [item.package!.name, item.target, item.reason, item.to_confirm, item.package!.reasons]), [['bsdutils', null, 'to_confirm', 2, ['source_version']], ['tomcat9', null, 'reserved', 0, []]]);
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).packages.map((line) => [line.package.name, line.reason]), [['bsdutils', 'to_confirm'], ['tomcat9', 'reserved']]);
+  const file = (await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString();
+  assert.match(file, /bsdutils[^\n]*To confirm[^\n]*Source version of the installed package not known/);
+  assert.match(file, /tomcat9[^\n]*Fixed by Ubuntu Pro only/);
+  const answer = await vulnerabilityUpdatesAnswer(s.updates, { limit: 5 }, s.opts, ALL, null) as any;
+  assert.deepEqual(answer.items.map((item: any) => item.reason), ['to_confirm', 'reserved']);
+}
+
+/** The column "Technology or package" filters by both, as the cells name them. */
+async function testPackagesOfTheColumn(world: World) {
+  const s = await estate(world);
+  const { id: product } = await technology(world, 'Appliance', 'Kanapspec');
+  const [{ item_number: number }] = await world.mg.query(`SELECT item_number FROM technologies WHERE id = $1`, [product]);
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, source) VALUES ($1, $2, $3, 'manual')`, [world.tenantId, s.servers[0], product]);
+  await world.mg.query(`INSERT INTO technology_vulnerabilities (tenant_id, technology_id, cve_id, match_basis, state, matching, detected_at) VALUES ($1, $2, $3, 'version_unknown', 'to_review', true, now())`, [world.tenantId, product, cve(2)]);
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual((await s.list.filterValues({ fields: 'package' }, s.opts, ALL) as any).package, ['linux (Ubuntu 24.04)', 'openssl (Ubuntu 24.04)', 'tomcat9 (Ubuntu 24.04)']);
+  const under = async (values: Array<string | null>) => {
+    const { items } = await s.updates.list({ filters: JSON.stringify({ technology: { filterType: 'set', values } }) }, s.opts, ALL);
+    return items.map((item) => item.package?.name ?? item.technology!.name).sort();
+  };
+  assert.deepEqual(await under(['openssl (Ubuntu 24.04)']), ['openssl']);
+  assert.deepEqual(await under(['openssl (Ubuntu 22.04)']), []);
+  assert.deepEqual(await under([product, 'linux (Ubuntu 24.04)']), ['Appliance', 'linux']);
+  assert.deepEqual([await under([product]), await under([`TEC-${number}`]), await under([])], [['Appliance'], ['Appliance'], []]);
+  // The assistant: a package by its name alone, or with its distribution.
+  const asked = async (name: string) => (await vulnerabilityUpdatesAnswer(s.updates, { package: name }, s.opts, ALL, null) as any).items.map((item: any) => item.package?.name ?? item.technology.name);
+  assert.deepEqual([await asked('openssl'), await asked('tomcat9 (Ubuntu 24.04)'), await asked('absent')], [['openssl'], ['tomcat9'], []]);
+  // Of this workspace alone.
+  await world.mg.query(`UPDATE assets SET status = 'retired' WHERE tenant_id = $1`, [world.tenantId]);
+  assert.deepEqual((await s.list.filterValues({ fields: 'package' }, s.opts, ALL) as any).package, [], 'those of the servers in service');
 }
 
 /** A flaw a server has by a package and by a product tied by hand counts once; so do two servers of one application. */
@@ -551,4 +596,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

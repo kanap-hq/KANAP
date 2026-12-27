@@ -24,6 +24,7 @@ import {
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { usableSerial, type ObservedHost } from './server-recognition';
+import { shownPublisher } from './software-name';
 import { factsOf, targetKey, type CandidateFacts } from './software-recognition';
 
 const LIMIT = 50;
@@ -565,7 +566,7 @@ export class InventoryListsService {
       // Why is free text: it may name the application the reader does not see.
       const hidden = [target, ...candidates.map((item) => item.shown)].some((item) => !!item && 'withheld' in item);
       return {
-        id: row.id, publisher: row.publisher, name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
+        id: row.id, publisher: shownPublisher(row.publisher, row.package_format), name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden ? null : row.decision_note, for_person: row.for_person, target,
         candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         fills: numbersOf(row.fills), pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,

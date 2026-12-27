@@ -774,7 +774,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                 <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
                   {[
                     line.release,
-                    t(`pages.vulnerabilities.packages.outcome.${line.outcome === 'reserved' ? reservedKey(line.release) : line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
+                    t(`pages.vulnerabilities.packages.outcome.${line.outcome === 'reserved' ? reservedKey(line.release) : line.outcome === 'to_confirm' && !line.target_version ? 'toConfirmOnly' : line.outcome}`, { version: line.outcome === 'reserved' ? line.reserved_version : line.target_version }),
                     line.servers > 0 || !line.containers ? t('pages.vulnerabilities.packages.servers', { count: line.servers }) : null,
                     line.containers ? t('pages.vulnerabilities.packages.containers', { count: line.containers }) : null,
                   ].filter(Boolean).map((text) => ` · ${text}`).join('')}
@@ -1305,8 +1305,12 @@ export default function VulnerabilitiesPage() {
   }, []);
   const technologyValues = useCallback(async () => {
     const res = await api.get<{ items: Array<{ reference: string; name: string }> }>('/technologies', { params: { limit: 500, sort: 'name:ASC' } });
-    return (res.data?.items || []).map((tech) => ({ value: tech.reference, label: `${tech.reference} ${tech.name}` }));
-  }, []);
+    const technologies = (res.data?.items || []).map((tech) => ({ value: tech.reference, label: `${tech.reference} ${tech.name}` }));
+    if (!updates) return technologies;
+    // The updates have the packages in the same column, and its cells name them as the server does.
+    const { data } = await api.get<{ package?: string[] }>(`${ENDPOINT}/filter-values`, { params: { fields: 'package' } });
+    return [...technologies, ...(data?.package ?? []).map((value) => ({ value, label: value }))];
+  }, [updates]);
   // The labels of the versions the other filters reach, then "Not recorded".
   const versionValues = useCallback(async ({ context }: { context?: any }) => {
     const state = context?.getQueryState?.() ?? {};

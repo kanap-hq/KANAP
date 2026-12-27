@@ -57,7 +57,7 @@ Una distribución corrige sus paquetes sin cambiar el número del editor: `opens
 - **Lo que falta para SUSE**: algunas correcciones llegan en actualizaciones que OSV.dev no tiene. Un paquete al que solo le falta una de ellas, casi siempre un paquete que queda de un service pack anterior, no tiene línea. Ejecute `zypper patch-check` en el servidor para asegurarse de que no falta nada.
 - **Sin corrección publicada, o aún sin evaluar**: las vulnerabilidades conocidas para las que la distribución no ha publicado ninguna corrección son un número en la ficha del servidor. Incluye las que la distribución aún no ha evaluado. No hay nada que instalar para ellas. Red Hat, AlmaLinux, SUSE, Alpine y Debian 11 solo publican las vulnerabilidades que han corregido, así que ese número no se conoce en ellas. En AlmaLinux, el número de **Corrige** puede ser algo bajo, porque sus avisos nombran menos vulnerabilidades que los de Red Hat. Las versiones a las que pasar son correctas. En Alpine, a los avisos que lee Kadratis les falta entre el 0,2 % y el 0,6 % de las correcciones que la propia distribución enumera.
 - **No reconocidos**: un paquete de otro repositorio, como SUSE Package Hub, o compilado por usted, no se examina. La ficha del servidor da el número y los nombres.
-- **Por confirmar**: Kadratis no decide cuando el inventario deja una duda, por ejemplo cuando Red Hat publica el software en varios módulos, o lo corrigió solo para su soporte extendido. Pase el cursor sobre el número para leer el motivo.
+- **Por confirmar**: Kadratis no decide cuando el inventario deja una duda, por ejemplo cuando Red Hat publica el software en varios módulos, o lo corrigió solo para su soporte extendido. Pase el cursor sobre el número para leer el motivo. Cuando tampoco se conoce una versión que instalar, la línea indica **Por confirmar** en lugar de la versión.
 
 ### Contenedores { #containers }
 
@@ -69,7 +69,7 @@ trivy image --format cyclonedx --output nginx.cdx.json nginx:1.27-alpine
 ```
 
 - **Qué se examina**: los paquetes de la distribución Linux de la imagen. Los demás componentes (npm, PyPI, Maven, etc.) no se examinan: su número aparece en la línea del contenedor. Una imagen sin la biblioteca base de su distribución, como la que contiene un solo programa, no se examina, y su línea lo dice. La rama de desarrollo de Alpine (`edge`) tampoco se examina.
-- **Dos archivos de una misma imagen**: cuando la aplicación ya tiene un contenedor de la misma imagen, sea cual sea su etiqueta, Kadratis nombra el que el archivo sustituiría, con su fecha. Usted elige **Sustituir** o **Conservar ambos**. Las vulnerabilidades que la nueva imagen ha corregido desaparecen de la aplicación en cuanto se examina.
+- **Dos archivos de una misma imagen**: cuando la aplicación ya tiene un contenedor de la misma imagen, sea cual sea su etiqueta, Kadratis nombra el que el archivo sustituiría, con su fecha. Es el que tiene la misma etiqueta, o aquel cuya etiqueta empieza igual, como `15` para `15.10`. Usted elige **Sustituir** o **Conservar ambos**. Cuando las etiquetas no tienen nada en común, como `15` y `16`, la respuesta propuesta es **Conservar ambos**. Las vulnerabilidades que la nueva imagen ha corregido desaparecen de la aplicación en cuanto se examina.
 - **Cada día**: Kadratis conserva la lista de paquetes y la compara con los nuevos avisos, sin otro archivo. El archivo en sí no se conserva.
 - **Dónde cuentan**: en la aplicación, una vez, aunque uno de sus servidores tenga la misma vulnerabilidad. En **Por actualizar**, un paquete nombra las aplicaciones cuyos contenedores lo tienen.
 - **Límites**: 20 MB y 50.000 componentes por archivo, 200 contenedores por aplicación. Los archivos SPDX y el formato XML se rechazan.
@@ -191,7 +191,7 @@ Hay una fila por tecnología, versión y número exacto instalado. Dos servidore
 
 | Columna | Qué muestra |
 |---|---|
-| **Tecnología** | La tecnología que se debe actualizar |
+| **Tecnología o paquete** | La tecnología o el [paquete](#packages-of-linux-servers) que se debe actualizar. El filtro de la columna ofrece ambos |
 | **Instalada** | La versión instalada, con su [número exacto](#exact-version) cuando está registrado, por ejemplo `13.2.1` o `10.0.20348.2000 (2022)`. **Sin registrar** cuando no se indica ninguna versión |
 | **Actualizar a** | La versión a la que pasar. `13.2.9` solo permanece en la versión instalada. `8.2 (8.2.37)` nombra otra versión y después su número |
 | **Corrige** | Cuántas vulnerabilidades corrige la actualización |
@@ -205,7 +205,7 @@ Hay una fila por tecnología, versión y número exacto instalado. Dos servidore
 
 La línea inferior indica el número de actualizaciones y cuántas vulnerabilidades distintas corrigen en conjunto. Una vulnerabilidad presente en varias filas cuenta allí una vez.
 
-### Paquetes de los servidores Linux
+### Paquetes de los servidores Linux { #packages-of-linux-servers }
 
 Una línea también puede ser un paquete, con su distribución: `openssl (Ubuntu 24.04)`, instalado en `3.0.13-0ubuntu3.4`, por actualizar a `3.0.13-0ubuntu3.18`. Agrupa todos los servidores y contenedores que tienen esa versión. La versión a la que pasar es la que publica la distribución, y corrige todas las vulnerabilidades contadas en **Corrige**. **Sigue abierta** contiene las vulnerabilidades corregidas solo para los suscriptores de Ubuntu Pro o SUSE LTSS. Cuando un paquete no tiene otra corrección, la línea indica **Corregida solo con Ubuntu Pro** o **Corregida solo con SUSE LTSS**. El panel lateral nombra los paquetes instalados a partir de esa fuente. Consulte [Paquetes Linux](#linux-packages).
 
@@ -234,7 +234,7 @@ Haga clic en una fila para abrir su panel lateral. Enumera los servidores, las a
 
 Los filtros le acompañan de una vista a otra, junto con el cuadro de búsqueda, **Publicada** y **Solo explotadas**. Por ejemplo, filtre **Servidores** por un servidor para ver las actualizaciones que necesita, o **Gravedad** por **Crítica** para contar solo las vulnerabilidades críticas corregidas. Una línea sobre la cuadrícula, **Filtrado también por**, nombra los filtros que no tienen columna en esta vista, y **quitar** los elimina. Los filtros **Estado** y **Alertas** no se aplican aquí. Un estado se cambia en la lista o en el panel de una CVE.
 
-**Exportar** descarga las filas que cumplen los filtros como archivo CSV o Excel, en el mismo orden. El archivo añade las vulnerabilidades abiertas de cada fila y la versión posterior que corregiría más. `?view=updates` en la dirección abre la página en esta vista.
+**Exportar** descarga las filas que cumplen los filtros como archivo CSV o Excel, en el mismo orden. El archivo añade las vulnerabilidades abiertas de cada fila, la versión posterior que corregiría más y, para un paquete, el motivo por el que algunas están por confirmar. `?view=updates` en la dirección abre la página en esta vista.
 
 Una vez actualizado un servidor, registre su nueva versión exacta. Las vulnerabilidades corregidas dejan de contar para ese servidor.
 

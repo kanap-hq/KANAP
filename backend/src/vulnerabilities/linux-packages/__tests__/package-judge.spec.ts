@@ -102,6 +102,14 @@ async function main() {
   bookworm.addIndex([source('curl', ['7.88.1-10+deb12u8', '7.88.1-10+deb12u9'])]);
   assert.deepEqual(said(bookworm.judge(pkg('curl', '7.88.1-10+deb12u8+b1'))).cves, ['CVE-2026-0010'], 'rebuilt without a change of its source');
   assert.deepEqual(bookworm.judge(pkg('curl', '8.11.0-1~bpo12+1')), { kind: 'unrecognised' }, 'a backport');
+  // An earlier version than the list's of today, of a source without an advisory: Debian's, and it has nothing.
+  bookworm.addIndex([source('tzdata', ['2026c-0+deb12u1']), source('base-files', ['12.4+deb12u15']), source('init-system-helpers', ['1.65.2+deb12u1']), source('postgresql-common', ['248+deb12u1', '248-1'])]);
+  for (const [name, version] of [['tzdata', '2024a-0+deb12u1'], ['base-files', '12.4+deb12u5'], ['init-system-helpers', '1.65.2']] as const) {
+    assert.deepEqual([bookworm.judge(pkg(name, version)).kind, said(bookworm.judge(pkg(name, version))).cves], ['judged', []], `${name} ${version}`);
+  }
+  for (const [name, version] of [['postgresql-common', '248'], ['tzdata', '2026c'], ['base-files', '12.4-1.pgdg12+1'], ['postgresql-common', '293.pgdg120+1'], ['tzdata', '2026c-0~bpo12+1'], ['curl', '7.88.1-10+deb12u10']] as const) {
+    assert.deepEqual(bookworm.judge(pkg(name, version)), { kind: 'unrecognised' }, `${name} ${version}: another publisher's, or later than its fixes without having been listed`);
+  }
   assert.deepEqual(bookworm.judgeKernel('6.1.0-27-amd64', [pkg('linux-image-6.1.0-27-amd64', '6.1.115-1')])!.verdict.cves, ['CVE-2026-0011']);
 
   // ---- Red Hat
