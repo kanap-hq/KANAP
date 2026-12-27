@@ -84,8 +84,15 @@ const DOUBTS = {
 export type Doubt = keyof typeof DOUBTS;
 
 const SUGGESTED: Record<SeedLanguage, string> = { en: 'Suggested, to confirm', fr: 'Suggéré, à confirmer', de: 'Vorschlag, zu bestätigen', es: 'Sugerido, por confirmar' };
-/** What the person reads of an answer the server did not take: that it is a suggestion, why, then what the model says. */
+/**
+ * What the person reads of an answer the server did not take: that it is a suggestion, why, then what the model says.
+ * A client linked to its server is not worth one: the reason alone, without what the model affirms.
+ */
 export function suggestion(answer: KadAnswer, doubt: Doubt, language: SeedLanguage): KadAnswer {
+  if (doubt === 'client') {
+    const reason = DOUBTS.client[language];
+    return { id: answer.id, choice: ASK_PERSON, why: `${reason[0].toUpperCase()}${reason.slice(1)}.` };
+  }
   const why = boundedText(`${SUGGESTED[language]} (${DOUBTS[doubt][language]})${language === 'fr' ? ' :' : ':'} ${answer.why}`, INVENTORY_LIMITS.note)!;
   return { id: answer.id, choice: ASK_PERSON, why, suggested: { choice: answer.choice, doubt } };
 }
