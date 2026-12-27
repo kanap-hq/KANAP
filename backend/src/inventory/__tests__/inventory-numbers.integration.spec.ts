@@ -62,6 +62,17 @@ async function testAskedThenWritten(world: World) {
   }
 }
 
+/** A last part at zero says which patch is installed, as any other: 13.2.0 on 13.2, 22.04.0 on 22.04 LTS. */
+async function testEndsWithZero(world: World) {
+  const { srv } = await typed(world, 'quimper-1');
+  await read(world, list('quimper-1', '13.2.0', '22.04.0'));
+  assert.deepEqual([(await softwareNamed(world, 'Grafana')).fills.items, await names(world, 'ready')], [[{ number: '13.2.0', servers: 1 }], ['Grafana']]);
+  await apply(world);
+  assert.deepEqual(await numbers(world, srv), ['13.2.0', '22.04.0']);
+  await read(world, list('quimper-1', '13.2.0', '22.04.0'));
+  assert.deepEqual([(await apply(world)).id, await names(world, 'ready'), await toUpdate(world), await difference(world)], [null, [], [], []], 'the same again: nothing to do');
+}
+
 /** Already applied before, on a link without its number: ready all the same. The line of a server is there too, and both can be set aside. */
 async function testReadyAgain(world: World) {
   const { srv, links } = await typed(world, 'vitre-1');
@@ -260,4 +271,4 @@ async function testOtherAuthors(world: World) {
   }
 }
 
-void runInventorySpec('inventory numbers', [testAskedThenWritten, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
+void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);

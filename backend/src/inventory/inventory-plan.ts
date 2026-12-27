@@ -200,10 +200,12 @@ export const filledNumbers = (filled: readonly string[]): Map<string, string> =>
 export const withoutNumber = (filled: readonly string[], linkId: string): string[] => filled.filter((item) => !item.startsWith(filledNumber(linkId, '')));
 const NUMBER = 'number:';
 
-/** Whether a number says more than the version of its link: `22.04.5` on `22.04 LTS`, and not `22.04`. */
+/** Whether a number says more than the version of its link: `22.04.5` on `22.04 LTS`, `13.2.0` on `13.2`, and not `22.04`. */
 export function saysMore(number: string, label: string): boolean {
   const [plain, named] = [packagedNumber(number) ?? number, label.trim().split(/\s+/)[0]];
-  return plain.toLowerCase() !== named.toLowerCase() && plain.toLowerCase() !== label.trim().toLowerCase() && compareVersions(plain, named) !== 0;
+  if (plain.toLowerCase() === named.toLowerCase() || plain.toLowerCase() === label.trim().toLowerCase()) return false;
+  // Equal in order, a part more still says which patch is installed, at zero too.
+  return compareVersions(plain, named) !== 0 || versionSegments(plain)!.length > versionSegments(named)!.length;
 }
 
 /**
