@@ -279,6 +279,17 @@ describe('Inventory import', () => {
       expect(server.software.find(({ id }) => id === 's1')!.state).toBe('ready');
     });
 
+    it('says the links left on the records in a sentence of its own', async () => {
+      server.leftLinks = 20;
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('e');
+      expect(await screen.findByText('Grafana: set aside. 20 links already written stay on the record.')).toBeInTheDocument();
+    });
+
     it('undoes from a notice the decision it names, even when another was taken since', async () => {
       const shown: Array<{ message: string; undo?: () => void | Promise<void> }> = [];
       const Probe = () => {

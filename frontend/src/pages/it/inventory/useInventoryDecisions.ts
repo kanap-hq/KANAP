@@ -160,11 +160,13 @@ export function useInventoryDecisions({ onRestored }: { onRestored: (key: string
       if (changed > 0) {
         done.leftLinks = leftLinks > 0;
         history.current.push(done);
-        const left = leftLinks > 0 ? ` ${t(`${K}done.leftLinks`, { count: leftLinks })}` : '';
-        done.dismiss = notify({ message: `${message(changed)}${left}`, undo: () => undo(done) });
+        const said = message(changed);
+        // The name of a product or of a publisher may end with its own full stop.
+        const left = leftLinks > 0 ? `${/[.!?]$/.test(said) ? '' : '.'} ${t(`${K}done.leftLinks`, { count: leftLinks })}` : '';
+        done.dismiss = notify({ message: `${said}${left}`, undo: () => undo(done) });
       }
-      const said = [failure, skippedText(t, [...skipped, ...notSent])].filter(Boolean).join(' ');
-      if (said) setRefusal(said);
+      const refused = [failure, skippedText(t, [...skipped, ...notSent])].filter(Boolean).join(' ');
+      if (refused) setRefusal(refused);
       await refresh(leftLinks > 0);
       setLeaving((current) => new Set(Array.from(current).filter((key) => !keys.includes(key))));
     });
