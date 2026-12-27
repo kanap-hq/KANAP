@@ -178,7 +178,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
     { key: 'installed', header: t('pages.vulnerabilities.updates.columns.installed'), width: 132, wrap: true, render: (row) => row.installed_version },
     {
       key: 'target',
-      header: t('pages.vulnerabilities.updates.columns.target'),
+      header: wrapped(t('pages.vulnerabilities.updates.columns.target')),
       width: 132,
       wrap: true,
       render: (row) => {
