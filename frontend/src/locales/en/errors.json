@@ -279,6 +279,7 @@
   "APPLICATION_ETL_IN_USE": "Keep Data integration / ETL enabled while this application serves as middleware for {{records}}.",
   "APPLICATION_HAS_INTERFACES_one": "{{usages}} uses this application. Disable the application or update the interface to stop using it.",
   "APPLICATION_HAS_INTERFACES_other": "{{usages}} use this application. Disable the application or update the interfaces to stop using it.",
+  "DEADLINE_ACTION_CLOSED": "What is closed (done, cancelled, rejected or converted) cannot be attached to an end of support.",
   "CREATION_CANCEL_EXPIRED": "This record is no longer being created: delete it instead.",
   "CREATION_CANCEL_EXPIRED_PROJECT": "This project is no longer being created: set its status to Cancelled instead.",
   "COST_CENTER_IN_USE": "This cost center is used by {{usages}}. Disable it instead of deleting it.",

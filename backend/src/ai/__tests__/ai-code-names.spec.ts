@@ -289,6 +289,11 @@ function testSecondPassFixedLists() {
     ['Soporte extendido', 'Soporte extendido', 'Sistema operativo'],
   ]);
   assert.equal(item('support_deadlines', 'upcoming', { milestone: 'support_contract' }).metadata.milestone_name, 'Contrat de support');
+  // What deals with a deadline: its state, and each status in the words of its own family.
+  const handled = item('support_deadlines', 'upcoming', { action_state: 'planned', actions: [
+    { type: 'project', reference: 'PRJ-1', status: 'on_hold' }, { type: 'request', reference: 'REQ-4', status: 'pending_review' }, { type: 'task', reference: 'T-7', status: 'open' },
+  ] }, 'en').metadata;
+  assert.deepEqual([handled.action_state_name, handled.actions.map((action: any) => action.status_name)], ['Planned', ['On hold', 'Pending review', 'Open']]);
   const gap = item('support_gaps', 'link_without_version', { gap: 'link_without_version', subject_type: 'technology', related_type: 'asset' }, 'de');
   assert.deepEqual([gap.status_name, gap.metadata.subject_type_name, gap.metadata.related_type_name], ['Technologieverknüpfung ohne Version', 'Technologie', 'Asset']);
   const version = item('technology_versions', 'out_of_support', { support_status: 'out_of_support' }, 'es');

@@ -72,14 +72,17 @@ function codeDating(): Record<string, Dating> {
  * empty afterwards (lot N3: `portfolio_project_business_processes`, created by 1856430000000; the
  * contributors' daily costs: `portfolio_cost_rates`, created by 1856500000000; the shares, covered
  * members and entered costs of a project or a request, labels born with 1856510000000; the photos
- * of a project's budget, created by 1856520000000), so no
- * migration dates its rows and no copy can name it: merged into the copy here, never in a migration.
+ * of a project's budget, created by 1856520000000; the actions on an end of support, created by
+ * 1856820000000), so no migration dates its rows and no copy can name it: merged into the copy here, never in a migration.
  */
 const COSTS_LABELS = ['portfolio_cost_coverage', 'portfolio_cost_items', 'portfolio_cost_shares'];
 const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
   portfolio_projects: ['portfolio_project_business_processes', ...COSTS_LABELS, 'portfolio_project_cost_baselines'],
   portfolio_requests: ['portfolio_cost_items', 'portfolio_cost_shares'],
   portfolio_team_member_configs: ['portfolio_cost_rates'],
+  applications: ['end_of_support_actions'],
+  assets: ['end_of_support_actions'],
+  technologies: ['end_of_support_actions'],
 };
 
 /**
@@ -87,10 +90,14 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
  * 1856580000000 introduced their companies. Migration 1856600000000 backfills interface instances
  * from existing bindings without writing history entries for them. No writer recorded the network
  * links of a binding before the interface commands that hand the interface as their parent. The jobs
- * and their message links were born with 1856770000000, which writes no history entry for them.
+ * and their message links were born with 1856770000000, which writes no history entry for them, and
+ * the actions on an end of support with 1856820000000.
  */
 const NEW_PARENT_ONLY_LABELS: Record<string, string[]> = {
   applications: ['app_instance_companies'],
+  portfolio_projects: ['end_of_support_actions'],
+  portfolio_requests: ['end_of_support_actions'],
+  tasks: ['end_of_support_actions'],
   interfaces: ['interface_connection_links', 'interface_instances', 'interface_job_messages', 'interface_jobs'],
 };
 

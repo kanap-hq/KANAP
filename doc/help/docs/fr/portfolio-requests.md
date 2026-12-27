@@ -374,6 +374,7 @@ Après conversion :
 - la demande devient un enregistrement durable d'intake et de décision
 - le projet résultant apparaît dans le groupe **Projets résultants** de la demande
 - le projet reprend les processus métier de la demande ; un processus retiré de l'un reste sur l'autre
+- les applications et les actifs liés à la demande sont aussi liés au projet ; ensuite, chacun garde ses propres liens
 - l'évaluation est gelée sur la demande
 - la demande peut toujours être ouverte pour audit, contexte et traçabilité des connaissances
 
@@ -396,4 +397,4 @@ Utilisez l'export quand vous avez besoin de reporting de portefeuille ou d'enric
 - **Utilisez l'import DOCX pour le contenu existant** : Si vous avez déjà une déclaration d'objectif ou un registre des risques dans un document Word, utilisez le bouton **Importer** sur l'éditeur Objectif ou Risques et atténuations au lieu de copier-coller. L'import convertit le document en markdown et vous avertit si du contenu n'a pas pu être reporté.
 - **Les filtres de périmètre persistent** : La liste s'ouvre sur **Toutes les demandes**. Kadratis mémorise votre dernier choix de périmètre, vous n'avez donc pas besoin de le re-sélectionner à chaque session.
 - **Les demandes converties sont masquées par défaut** : Si vous cherchez une demande qui a déjà été convertie en projet, ajoutez **Convertie** au filtre Statut sur la liste.
-- **De la tâche à la demande** : Lorsqu'une tâche révèle une initiative plus grande, utilisez **Convertir en demande** depuis l'espace de travail de la tâche. La nouvelle demande hérite du titre de la tâche, de la description (comme Objectif), de la classification et des pièces jointes, et affiche la **Tâche source** dans son en-tête.
+- **De la tâche à la demande** : Lorsqu'une tâche révèle une initiative plus grande, utilisez **Convertir en demande** depuis l'espace de travail de la tâche. La nouvelle demande hérite du titre de la tâche, de la description (comme Objectif), de la classification, des pièces jointes, des applications et des actifs, et affiche la **Tâche source** dans son en-tête.

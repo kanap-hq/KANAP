@@ -374,6 +374,7 @@ Nach der Konvertierung:
 - wird die Anfrage zu einem dauerhaften Erfassungs- und Entscheidungsdatensatz
 - erscheint das resultierende Projekt in der Gruppe **Resultierende Projekte** der Anfrage
 - übernimmt das Projekt die Geschäftsprozesse der Anfrage; ein Prozess, der von einem der beiden entfernt wird, bleibt beim anderen
+- sind die mit der Anfrage verknüpften Anwendungen und Assets auch mit dem Projekt verknüpft; danach behält jede Seite ihre eigenen Verknüpfungen
 - wird die Bewertung an der Anfrage eingefroren
 - kann die Anfrage weiterhin für Audit, Kontext und Wissens-Nachverfolgung geöffnet werden
 
@@ -396,4 +397,4 @@ Verwenden Sie den Export, wenn Sie Portfolio-Berichterstattung oder Offline-Anre
 - **Verwenden Sie DOCX-Import für vorhandenen Inhalt**: Wenn Sie bereits eine Zweck-Erklärung oder ein Risikoregister in einem Word-Dokument haben, verwenden Sie die Schaltfläche **Importieren** im Editor Zweck oder Risiken & Mitigationen, anstatt zu kopieren und einzufügen. Der Import konvertiert das Dokument in Markdown und warnt Sie, wenn Inhalte nicht übertragen werden konnten.
 - **Bereichsfilter bleiben**: Die Liste öffnet sich mit **Alle Anfragen**. Kadratis merkt sich Ihre letzte Bereichswahl, sodass Sie sie nicht in jeder Sitzung neu auswählen müssen.
 - **Konvertierte Anfragen sind standardmäßig ausgeblendet**: Wenn Sie nach einer Anfrage suchen, die bereits in ein Projekt konvertiert wurde, fügen Sie **Konvertiert** zum Status-Filter in der Liste hinzu.
-- **Von Aufgabe zu Anfrage**: Wenn eine Aufgabe eine größere Initiative offenbart, verwenden Sie **In Anfrage umwandeln** aus dem Aufgaben-Arbeitsbereich. Die neue Anfrage erbt den Titel, die Beschreibung (als Zweck), die Klassifizierung und die Anhänge der Aufgabe und zeigt die **Quell-Aufgabe** in ihrer Kopfzeile.
+- **Von Aufgabe zu Anfrage**: Wenn eine Aufgabe eine größere Initiative offenbart, verwenden Sie **In Anfrage umwandeln** aus dem Aufgaben-Arbeitsbereich. Die neue Anfrage erbt den Titel, die Beschreibung (als Zweck), die Klassifizierung, die Anhänge, die Anwendungen und die Assets der Aufgabe und zeigt die **Quell-Aufgabe** in ihrer Kopfzeile.

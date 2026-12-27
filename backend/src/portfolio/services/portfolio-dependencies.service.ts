@@ -12,11 +12,9 @@ import { AuditService } from '../../audit/audit.service';
 import { singleChangedId } from '../../audit/audit-parent-rules';
 import { replacedLinks } from '../../common/relations/linked-reads';
 import { markLinkedEnds } from '../../common/relations/linked-ends';
-import { appliedLinks, OwnerLinkTable, writeOwnerLinks, wroteLinks } from '../portfolio-link-writes.util';
+import { appliedLinks, PROJECT_APPLICATION_LINKS, PROJECT_ASSET_LINKS, writeOwnerLinks, wroteLinks } from '../portfolio-link-writes.util';
 import { applicationDescriptionSql } from '../../applications/application-description';
 
-const PROJECT_APPLICATION_LINKS: OwnerLinkTable = { table: 'application_projects', owner: 'project_id', target: 'application_id' };
-const PROJECT_ASSET_LINKS: OwnerLinkTable = { table: 'asset_projects', owner: 'project_id', target: 'asset_id' };
 
 /**
  * Service for managing project dependencies and source request links.

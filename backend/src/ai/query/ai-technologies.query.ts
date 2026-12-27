@@ -7,9 +7,10 @@ import { catalogEntryName, catalogKeysNameContaining } from '../../technologies/
 import { versionInUseSql, versionSupportSql } from '../../technologies/reports/version-support';
 import { countingRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
+import type { ActionReach } from '../../technologies/reports/deadline-actions';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
-import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
+import { resolveAiIncidentViewer, resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
  * The technologies as the assistant and the MCP server read them (`query_entities`,
@@ -179,6 +180,24 @@ export async function resolveAiApplicationsReach(
     if (host.__aiApplicationsReach === pending) host.__aiApplicationsReach = undefined;
   });
   return pending;
+}
+
+/**
+ * The families of actions the caller reads whole, as the End of support report asks (`actionReach` of
+ * its controller): not one without its read, nor for a Business Contributor, whose missing records
+ * would read as "none". The viewer keeps the tasks of a confidential incident from who may not read it.
+ */
+export async function resolveAiActionReach(
+  context: AiExecutionContextWithManager,
+  policy?: { canReadEntityType(context: AiExecutionContextWithManager, entityType: AiSearchEntityType | AiContextEntityType, manager: EntityManager): Promise<boolean> },
+): Promise<ActionReach> {
+  const reads = async (family: 'projects' | 'requests' | 'tasks') => !!policy
+    && (await policy.canReadEntityType(context, family, context.manager))
+    && !(await resolveAiParticipationAccessScope(context, family));
+  return {
+    reads: { project: await reads('projects'), request: await reads('requests'), task: await reads('tasks') },
+    viewer: await resolveAiIncidentViewer(context),
+  };
 }
 
 /** Set columns (registry `grid`), compared without case where `ci`. */

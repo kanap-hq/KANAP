@@ -747,6 +747,10 @@ function extractQueryBulkTargetSet(toolName: string, args: Record<string, unknow
   const entityType = typeof args.entity_type === 'string' && args.entity_type.trim()
     ? args.entity_type.trim()
     : null;
+  // The rows of a report, read to name one of them: a technology comes back once per version.
+  if (entityType === 'support_deadlines') {
+    return null;
+  }
   return {
     source: 'query_entities',
     label: entityType ? `${entityType} query result` : 'query result',

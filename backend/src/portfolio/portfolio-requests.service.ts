@@ -34,7 +34,7 @@ import { resolveRecordCreators } from '../audit/record-creator.util';
 import { IncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident-visibility';
 import { ItemNumberService } from '../common/item-number.service';
 import { replacedLinks } from '../common/relations/linked-reads';
-import { appliedLinks, OwnerLinkTable, writeOwnerLinks, wroteLinks } from './portfolio-link-writes.util';
+import { appliedLinks, copyConvertedLinks, REQUEST_APPLICATION_LINKS, REQUEST_ASSET_LINKS, writeOwnerLinks, wroteLinks } from './portfolio-link-writes.util';
 import { parseItemNumber, parseReferenceStart } from '../common/parse-item-number';
 import { StorageService } from '../common/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -88,8 +88,6 @@ type ConvertFromTaskOverrides = {
   origin_task_url?: string;
 };
 
-const REQUEST_APPLICATION_LINKS: OwnerLinkTable = { table: 'portfolio_request_applications', owner: 'request_id', target: 'application_id' };
-const REQUEST_ASSET_LINKS: OwnerLinkTable = { table: 'portfolio_request_assets', owner: 'request_id', target: 'asset_id' };
 
 const normalizeScopeValue =(value: unknown): string | undefined => {
   if (value === null || value === undefined) return undefined;
@@ -1328,6 +1326,8 @@ export class PortfolioRequestsService {
       after: savedRequest,
       userId,
     }, { manager: mg });
+
+    await copyConvertedLinks({ manager: mg, audit: this.audit, tenantId, userId, from: { type: 'task', id: task.id }, to: savedRequest.id });
 
     // The copies name the task's files: the files are locked, then the rows read again, so a delete
     // of one of them running at the same time either sees the copy or is not copied

@@ -203,6 +203,7 @@ TENANT_TABLES=(
   document_workflow_participants
   document_workflows
   documents
+  end_of_support_actions
   freeze_states
   incident_applications
   incident_assets

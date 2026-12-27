@@ -121,6 +121,27 @@ function messageOf(err: unknown): string {
   return Array.isArray(message) ? message.join(' ') : String(message ?? err.message);
 }
 
+/** Its applications and assets follow into the project, with a row in the project's History; the request keeps its own. */
+async function testLinksFollow() {
+  await inRolledBackTransaction(async (runner) => {
+    const data = await seed(runner);
+    const app = await one(runner, `INSERT INTO applications (tenant_id, name) VALUES ($1, 'Cave monitoring') RETURNING id`, [data.tenantId]);
+    const asset = await one(runner, `INSERT INTO assets (tenant_id, name, kind, environment, is_cluster) VALUES ($1, 'SRV-CAVE', 'vm', 'prod', false) RETURNING id`, [data.tenantId]);
+    await runner.query(`INSERT INTO portfolio_request_applications (tenant_id, request_id, application_id) VALUES ($1, $2, $3)`, [data.tenantId, data.requestId, app]);
+    await runner.query(`INSERT INTO portfolio_request_assets (tenant_id, request_id, asset_id) VALUES ($1, $2, $3)`, [data.tenantId, data.requestId, asset]);
+    const audit = captureAudit();
+    const project = await crudFor(runner, audit).convertFromRequest(data.requestId, {}, data.tenantId, data.userId, { manager: runner.manager, userId: data.userId });
+    for (const [table, column, id] of [['application_projects', 'application_id', app], ['asset_projects', 'asset_id', asset]]) {
+      const rows = await runner.query(`SELECT ${column} AS id, project_id, tenant_id FROM ${table} WHERE ${column} = $1`, [id]);
+      assert.deepEqual(rows, [{ id, project_id: project.id, tenant_id: data.tenantId }], table);
+      const written = audit.entries.filter((row: any) => row.table === table && row.recordId === project.id);
+      assert.deepEqual(written.map((row: any) => [row.before, row.after, row.userId]), [[{ ids: [] }, { ids: [id] }, data.userId]], `${table}: one row`);
+    }
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM portfolio_request_assets WHERE request_id = $1`, [data.requestId]);
+    assert.equal(n, 1, 'the request keeps its links');
+  });
+}
+
 async function testApprovedConvertsOnce() {
   await inRolledBackTransaction(async (runner) => {
     const data = await seed(runner);
@@ -221,4 +242,5 @@ void runSpecs('request-convert-once.integration.spec', [
   ['an approved request converts once; a second conversion is a 400', testApprovedConvertsOnce],
   ['a prerequisite linked directly and via a request counts once', testConvertedPrerequisites],
   ['the conversion copies the business processes, then the links live apart', testProcessesTravelWithTheConversion],
+  ['its applications and assets follow into the project', testLinksFollow],
 ]);

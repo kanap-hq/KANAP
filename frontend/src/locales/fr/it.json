@@ -363,7 +363,9 @@
         "allTypes": "Tous les types",
         "horizon": "Horizon",
         "months_one": "{{count}} mois",
-        "months_other": "{{count}} mois"
+        "months_other": "{{count}} mois",
+        "handling": "Traité par",
+        "allHandling": "Tous"
       },
       "types": {
         "technology": "Technologie",
@@ -382,6 +384,13 @@
         "extended_support": "Support étendu",
         "upcoming": "Fin proche"
       },
+      "actionStates": {
+        "none": "Rien de prévu",
+        "requested": "Demande en cours",
+        "late": "Finit trop tard",
+        "planned": "Prévu",
+        "hidden": "Non visible pour vous"
+      },
       "extendedUntil": "jusqu'au {{date}}",
       "milestones": {
         "end_of_life": "Fin de vie",
@@ -393,6 +402,7 @@
         "version": "Version",
         "date": "Date de fin",
         "state": "État",
+        "handling": "Traité par",
         "servers": "Serveurs",
         "applications": "Applications",
         "missing": "Donnée manquante",
@@ -401,7 +411,21 @@
       },
       "detail": {
         "servers": "Serveurs",
-        "applications": "Applications"
+        "applications": "Applications",
+        "actions": "Traité par",
+        "linkedServers_one": "{{linked}} sur {{count}} serveur",
+        "linkedServers_other": "{{linked}} sur {{count}} serveurs",
+        "plannedEnd": "Fin prévue le {{date}}",
+        "noPlannedEnd": "Aucune fin prévue",
+        "otherActions": "Autres projets et demandes liés",
+        "from": "Issu de {{reference}}",
+        "fromRequest": "Issu d'une demande",
+        "fromTask": "Issu d'une tâche",
+        "due": "Échéance le {{date}}",
+        "noDue": "Pas d'échéance",
+        "target": "Souhaité pour le {{date}}",
+        "noTarget": "Pas de date souhaitée",
+        "uncovered": "Non couvert"
       },
       "gaps": {
         "application_without_server": "Application hébergée sans serveur",
@@ -415,7 +439,51 @@
       },
       "empty": {
         "deadlines": "Rien n'arrive en fin de support dans cet horizon.",
-        "gaps": "Aucune donnée manquante."
+        "gaps": "Aucune donnée manquante.",
+        "filtered": "Aucune échéance ne correspond à ce filtre."
+      },
+      "actions": {
+        "attach": "Rattacher un projet, une demande ou une tâche",
+        "attachThis": "Rattacher",
+        "attachNamed": "Rattacher {{name}} à cette échéance",
+        "detach": "Détacher {{name}}",
+        "createTitle": "Créer « {{name}} »",
+        "create": {
+          "task": "Nouvelle tâche",
+          "request": "Nouvelle demande",
+          "project": "Nouveau projet"
+        },
+        "newName": "Fin de support : {{name}}",
+        "search": "Rechercher par nom ou référence",
+        "attachFailed": "Le rattachement n'a pas pu être fait.",
+        "detachFailed": "Le rattachement n'a pas pu être retiré.",
+        "createdNotAttached": "{{name}} a été créé, mais n'a pas pu être rattaché.",
+        "linkFailed": "Les serveurs et les applications n'ont pas pu être liés.",
+        "createdNotLinked": "{{name}} a été créé et rattaché, mais ses serveurs et ses applications n'ont pas pu être liés.",
+        "createFailed": "La création a échoué."
+      },
+      "actionCount": {
+        "project_one": "{{count}} projet",
+        "project_other": "{{count}} projets",
+        "request_one": "{{count}} demande",
+        "request_other": "{{count}} demandes",
+        "task_one": "{{count}} tâche",
+        "task_other": "{{count}} tâches"
+      },
+      "hiddenCount_one": "{{count}} élément auquel vous n'avez pas accès",
+      "hiddenCount_other": "{{count}} éléments auxquels vous n'avez pas accès",
+      "uncovered": "Serveurs non couverts",
+      "uncoveredCount_one": "{{count}} serveur non couvert",
+      "uncoveredCount_other": "{{count}} serveurs non couverts",
+      "dialog": {
+        "name": "Nom",
+        "ticked": "{{ticked}} sur {{total}}",
+        "dates": {
+          "task": "Échéance",
+          "request": "Date de livraison cible",
+          "project": "Échéance"
+        },
+        "linkTitle": "Lier des serveurs et des applications à {{name}}"
       }
     },
     "vulnerabilities": {

@@ -134,4 +134,21 @@ describe('RelationAddPicker', () => {
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(onChoose).toHaveBeenCalledWith('Mongo');
   });
+
+  it('ends the list with the kinds of record to create, named once, and chooses none by itself', async () => {
+    const [task, project] = [vi.fn(), vi.fn()];
+    renderPicker({ creations: { title: (text) => `Create "${text || 'Default'}"`, items: [{ key: 'task', label: 'New task', onChoose: task }, { key: 'project', label: 'New project', onChoose: project }] } });
+    await waitFor(() => expect(optionTexts()).toEqual(['TECH-1PostgreSQL', 'TECH-2Redis', 'New task', 'New project']));
+    expect(screen.getByText('Create "Default"')).toBeTruthy();
+    const field = screen.getByRole('combobox', { name: 'Search' });
+    fireEvent.change(field, { target: { value: 'Mongo' } });
+    await screen.findByText('Create "Mongo"');
+    await waitFor(() => expect(optionTexts()).toEqual(['New task', 'New project']));
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(task).not.toHaveBeenCalled();
+    expect(screen.getByRole('option', { name: 'New task' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
+    await act(async () => { fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Enter' }); });
+    expect(project).toHaveBeenCalledWith('Mongo');
+  });
 });
