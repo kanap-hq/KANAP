@@ -25,6 +25,8 @@ type SettingFieldBaseProps = {
   label: string;
   /** One sentence in a tooltip beside the label: where to find the value of an external system. */
   hint?: string;
+  /** Marked with the asterisk of a required field. */
+  required?: boolean;
   /** The refusal of the value typed or chosen, under the field. The stored value stays meanwhile. */
   error?: string | null;
 };
@@ -59,7 +61,7 @@ export type SettingFieldProps = SettingFieldBaseProps & (
  * the field at most 480 px, the error under it. On a read-only page the control gets `readOnly`
  * (render function) and the theme draws it on the drawer background, like every read-only field.
  */
-export function SettingField({ label, hint, error, locked = false, children }: SettingFieldProps) {
+export function SettingField({ label, hint, required = false, error, locked = false, children }: SettingFieldProps) {
   const { t } = useTranslation(['common']);
   const readOnly = useSettingsReadOnly() || locked;
   const errorId = React.useId();
@@ -86,7 +88,7 @@ export function SettingField({ label, hint, error, locked = false, children }: S
     control = children;
   }
   return (
-    <PropertyRow label={label} hint={hint}>
+    <PropertyRow label={label} hint={hint} required={required}>
       {control}
       {locked && hint && (
         // The hint is a tooltip: its text, hidden, describes the control too.

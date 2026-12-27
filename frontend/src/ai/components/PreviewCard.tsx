@@ -113,7 +113,7 @@ function DiffSection({
           fontSize: 12,
           fontWeight: 500,
           letterSpacing: 0.2,
-          color: isAfter ? theme.palette.warning.main : theme.palette.kanap.text.secondary,
+          color: isAfter ? theme.palette.kanap.orangeText : theme.palette.kanap.text.secondary,
           mb: 0.5,
         })}
       >
@@ -377,7 +377,7 @@ function PreviewCard({
                     sx={(theme) => ({
                       fontSize: 13,
                       fontWeight: 500,
-                      color: theme.palette.warning.main,
+                      color: theme.palette.kanap.orangeText,
                     })}
                   >
                     {renderValue(preview, diff, diff.to, t('ai:previewCard.none'), pendingImagePlaceholder)}

@@ -6,8 +6,9 @@ import { FieldLabel, mergeSx } from './FieldLabel';
 import { MissingDescription, useInvalidControls } from './invalidControls';
 import InfoHint from '../workspace/InfoHint';
 
-/** What a person types in or picks from: a check box, a switch or a button keeps the name it has. */
+/** What a person types in or picks from; a switch takes the name only in a row without such a field. A check box, a radio or a button keeps its own. */
 const FIELDS = 'input:not([aria-hidden="true"]), textarea:not([aria-hidden="true"]), [role="combobox"]:not(input)';
+const SWITCH = '.MuiSwitch-input';
 const NOT_A_FIELD = /^(hidden|checkbox|radio|button|submit|reset|file|image)$/;
 /** On a control a row named: the row's label id, and the `aria-labelledby` the control had before. */
 const NAMED = 'data-row-named';
@@ -28,7 +29,7 @@ function hasName(control: HTMLElement) {
 function useFieldName(ref: React.RefObject<HTMLElement | null>, labelId: string) {
   React.useLayoutEffect(() => {
     const fields = Array.from(ref.current?.querySelectorAll<HTMLElement>(FIELDS) ?? [])
-      .filter((control) => !NOT_A_FIELD.test((control as HTMLInputElement).type ?? ''));
+      .filter((control) => control.matches(SWITCH) || !NOT_A_FIELD.test((control as HTMLInputElement).type ?? ''));
     fields.forEach((control) => {
       if (control.getAttribute(NAMED) !== labelId) return;
       if (control.getAttribute('aria-labelledby') === labelId) {
@@ -39,7 +40,8 @@ function useFieldName(ref: React.RefObject<HTMLElement | null>, labelId: string)
       control.removeAttribute(NAMED);
       control.removeAttribute(BEFORE);
     });
-    const unnamed = fields.filter((control) => !hasName(control));
+    const typed = fields.filter((control) => !control.matches(SWITCH));
+    const unnamed = (typed.length ? typed : fields).filter((control) => !hasName(control));
     if (unnamed.length !== 1) return;
     unnamed[0].setAttribute(BEFORE, unnamed[0].getAttribute('aria-labelledby') ?? '');
     unnamed[0].setAttribute(NAMED, labelId);
@@ -120,7 +122,8 @@ export function PropertyRow({
           drawerFieldValueSx,
           // Bordered fields must not stretch across a wide content tab. 480px
           // matches the KanapDialog paper, so dialogs and drawers are unaffected.
-          (theme) => ({ color: theme.palette.kanap.text.primary, maxWidth: 480 }),
+          // A text field fills its row like the selects; `:where` leaves the last word to its own `sx`.
+          (theme) => ({ color: theme.palette.kanap.text.primary, maxWidth: 480, ':where(&) > :where(.MuiTextField-root)': { width: '100%' } }),
           valueSx,
         )}
       >

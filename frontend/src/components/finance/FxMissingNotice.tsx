@@ -55,7 +55,7 @@ export default function FxMissingNotice({
           maxWidth: '100%',
           fontSize: 12,
           lineHeight: '20px',
-          color: 'warning.main',
+          color: 'kanap.orangeText',
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}

@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -643,6 +644,7 @@ export default function ContributorWorkspacePage() {
       {canDelete && (
         <DeleteIconButton onClick={handleDelete} />
       )}
+      <CloseRecordButton onClose={handleBack} />
     </>
   ) : undefined;
 

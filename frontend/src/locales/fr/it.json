@@ -2669,7 +2669,7 @@
       "deleteMessageWithUsages": "{{name}} sera supprimée avec {{usages}}. Cette action est définitive.",
       "deleteAnyway": "Supprimer quand même",
       "tabs": {
-        "overview": "Aperçu",
+        "overview": "Vue d'ensemble",
         "servers": "Serveurs",
         "applications": "Applications",
         "operations": "Exploitation",
@@ -3068,6 +3068,7 @@
         "moveHopDown": "Descendre le saut",
         "moveDown": "Descendre",
         "removeHop": "Retirer le saut",
+        "portPlaceholder": "ex. : 8443",
         "protocolsOverride": "Protocoles (surcharge)",
         "notesPlaceholder": "ex. : assure la terminaison TLS",
         "destinationPorts": "Ports du service de destination : définis dans {{tab}}",

@@ -56,6 +56,14 @@ export const wholeCellLinkSx = {
   '.ag-cell &::after': { content: '""', position: 'absolute', inset: 0 },
 } as const;
 
+/**
+ * A cell drawn with a dot, an icon or a small text: as tall as a line of the row, so that it sits
+ * level with the plain cells beside it. Out of a grid, the element keeps its own `display`.
+ */
+export const levelCellSx = {
+  '.ag-cell &': { display: 'flex', alignItems: 'center', height: 'auto', lineHeight: 'inherit', minHeight: '1lh' },
+} as const;
+
 /** Spread into the `sx` of another link or control in the same cell: it stays above the cell link. */
 export const aboveCellLinkSx = {
   '.ag-cell &': { position: 'relative', zIndex: 1 },

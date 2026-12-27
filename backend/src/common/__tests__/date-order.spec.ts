@@ -27,6 +27,14 @@ const detected_at = new Date('2026-12-26T10:05:30Z');
 assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { detected_at, resolved_at: '2026-12-26T10:05:00.000Z' })), null);
 assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { detected_at, resolved_at: '2026-12-26T10:04:00.000Z' })), 'incident_resolved_before_detected');
 
+// A resolution ahead of now is refused; the clocks may differ by a few minutes, and a stored one keeps the record editable.
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+const ahead = { detected_at, resolved_at: inMinutes(600) };
+assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, ahead)), 'incident_resolved_in_future');
+assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { detected_at: inMinutes(-5), resolved_at: inMinutes(2) })), null);
+assert.equal(refusal(() => assertDateOrder(INCIDENT_DATES, { ...ahead, title: 'x' }, ahead)), null);
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { planned_start: '2026-12-21', planned_end: '2090-01-01' })), null);
+
 // Imports: the resulting values of each row, on the column the file gives.
 const row = (raw: Record<string, string>, parsed: Record<string, unknown>, existingEntity: Record<string, unknown> | null) =>
   ({ rowNumber: 2, raw, parsed, existingEntity, isInsert: !existingEntity, errors: [] as any[] }) as any;
@@ -38,5 +46,9 @@ refuseWrongDateOrder(TASK_DATES, [wrong, cleared, unchanged], 'upsert' as any);
 refuseWrongDateOrder(TASK_DATES, [skipped], 'update_only' as any);
 assert.deepEqual(wrong.errors.map((error: any) => [error.column, error.code]), [['due_date', 'task_due_before_start']]);
 assert.deepEqual([cleared.errors, unchanged.errors, skipped.errors], [[], [], []]);
+
+const future = row({ resolved_at: ahead.resolved_at }, { resolved_at: ahead.resolved_at }, { detected_at, resolved_at: null });
+refuseWrongDateOrder(INCIDENT_DATES, [future], 'upsert' as any);
+assert.deepEqual(future.errors.map((error: any) => [error.column, error.code]), [['resolved_at', 'incident_resolved_in_future']]);
 
 console.log('date-order.spec: ok');

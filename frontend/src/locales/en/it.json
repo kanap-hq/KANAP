@@ -3068,6 +3068,7 @@
         "moveHopDown": "Move hop down",
         "moveDown": "Move down",
         "removeHop": "Remove hop",
+        "portPlaceholder": "e.g., 8443",
         "protocolsOverride": "Protocols (override)",
         "notesPlaceholder": "e.g., handles TLS termination",
         "destinationPorts": "Destination service ports: defined in {{tab}}",

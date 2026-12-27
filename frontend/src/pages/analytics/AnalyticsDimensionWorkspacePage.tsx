@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -320,9 +321,14 @@ export default function AnalyticsDimensionWorkspacePage() {
       writing={creation.writing}
       done={!isCreate}
     />
-  ) : canDelete && data ? (
-    <DeleteIconButton onClick={() => setConfirmOpen(true)} disabled={deleting} />
-  ) : undefined;
+  ) : (
+    <>
+      {canDelete && data && (
+        <DeleteIconButton onClick={() => setConfirmOpen(true)} disabled={deleting} />
+      )}
+      <CloseRecordButton onClose={handleClose} />
+    </>
+  );
 
   if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={ANALYTICS_LIST_PATH} />;
 

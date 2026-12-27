@@ -41,6 +41,7 @@ Teal is NEVER used for:
 | `kanap.teal` | `#1A6B7A` | `#4DB8C9` | Primary interactive elements only |
 | `kanap.tealForeground` | `#FFFFFF` | `#0F1117` | Text on teal backgrounds |
 | `kanap.orange` | `#E8920F` | `#F0A830` | Warnings, urgent indicators, critical scores |
+| `kanap.orangeText` | `#B45309` | `#F0A830` | Attention written as text (`kanap.orange` is for fills and icons: 2.4:1 on white) |
 | `kanap.danger` | `#DC2626` | `#F87171` | Destructive actions, errors |
 
 MUI palette mappings (set in `ThemeContext.tsx`):

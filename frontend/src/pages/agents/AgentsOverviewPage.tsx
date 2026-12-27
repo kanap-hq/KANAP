@@ -457,7 +457,7 @@ export default function AgentsOverviewPage() {
   }, [data.createAgentMutation, navigate, wizardForm]);
 
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
       <PageHeader
         title={t('overview.title')}
         actions={canAdmin ? (

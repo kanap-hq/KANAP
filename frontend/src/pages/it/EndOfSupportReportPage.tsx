@@ -907,6 +907,7 @@ export default function EndOfSupportReportPage() {
   return (
     <ReportLayout
       title={t('pages.endOfSupport.title')}
+      tableMinWidth={view === 'gaps' ? 640 : 1080}
       busy={active.isFetching}
       tableExport={{
         url: `${ENDPOINT}/export`,

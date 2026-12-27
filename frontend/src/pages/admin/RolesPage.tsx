@@ -564,7 +564,7 @@ export default function RolesPage() {
         saveLoading={creating}
         initialFocusRef={newNameRef}
       >
-        <SettingField label={t('roles.fields.roleName')} error={createError}>
+        <SettingField label={t('roles.fields.roleName')} required error={createError}>
           {({ aria }) => (
             <TextField
               variant="standard"

@@ -179,6 +179,11 @@ export function sentencePeriod(value: unknown): string {
 const NO_BREAK_SPACE = '\u00a0';
 const NARROW_NO_BREAK_SPACE = '\u202f';
 
+/** A label and its value on one line: `Status: open`, `Statut : ouvert` in French. */
+export function labelled(label: string, value: string | number, locale: string): string {
+  return `${label}${locale.toLowerCase().split('-')[0] === 'fr' ? NO_BREAK_SPACE : ''}: ${value}`;
+}
+
 /**
  * French typography, applied to the text instead of the locale files: a no-break space inside
  * guillemets and before a colon, a narrow no-break space before a semicolon, an exclamation mark

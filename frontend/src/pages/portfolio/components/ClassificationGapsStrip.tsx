@@ -89,7 +89,7 @@ export default function ClassificationGapsStrip({ data }: { data: Classification
                       key={figure.key}
                       component={RouterLink}
                       to={figure.to}
-                      sx={{ fontSize: 13, fontWeight: 400, color: 'warning.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                      sx={{ fontSize: 13, fontWeight: 400, color: 'kanap.orangeText', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
                     >
                       {figure.label}
                     </Typography>

@@ -582,7 +582,7 @@ function SummaryCard({
       {onClick ? (
         <ButtonBase
           onClick={onClick}
-          sx={{ width: '100%', textAlign: 'left', p: 2, alignItems: 'flex-start', borderRadius: '8px' }}
+          sx={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', p: 2, alignItems: 'flex-start', borderRadius: '8px' }}
         >
           {content}
         </ButtonBase>

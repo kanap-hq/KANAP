@@ -71,8 +71,8 @@ export function recoveryTestOverdue(date: string | null | undefined, today = new
 
 type Option = { code: string; label: string; description?: string; deprecated?: boolean };
 
-const rowSx = { display: 'grid', gridTemplateColumns: '180px minmax(0, 1fr)', columnGap: '18px', alignItems: 'start' } as const;
-const valueSx = { maxWidth: 520 } as const;
+export const rowSx = { display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '180px minmax(0, 1fr)' }, columnGap: '18px', alignItems: 'start' } as const;
+export const valueSx = { maxWidth: 520 } as const;
 const sectionTitleSx = (theme: any) => ({ fontSize: 16, fontWeight: 500, color: theme.palette.kanap.text.primary, mb: 1.25 });
 
 /** The help button of a field: a short sentence in a tooltip, as the criticality fields have. */

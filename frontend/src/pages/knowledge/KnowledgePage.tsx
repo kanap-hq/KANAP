@@ -41,7 +41,7 @@ import { ChipToggleContextLine } from '../../components/ChipToggleBar';
 import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../components/design';
 import ServerDataGrid, { withoutColumnFilters } from '../../components/ServerDataGrid';
 import type { EnhancedColDef } from '../../components/ServerDataGrid';
-import { LinkCellRenderer } from '../../components/grid/renderers';
+import { LinkCellRenderer, levelCellSx } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import { useAuth } from '../../auth/AuthContext';
@@ -170,7 +170,7 @@ function StatusCellRenderer(props: any) {
   if (status == null || status === '') return null;
   const colorKey = KNOWLEDGE_STATUS_COLORS[status] || 'default';
   return (
-    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ height: '100%' }}>
+    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ height: '100%', ...levelCellSx }}>
       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <StatusDot color={getDotColor(colorKey, mode)} />
         <Typography variant="body2" sx={{ color: getDotColor(colorKey, mode), fontWeight: 500, fontSize: '0.8125rem' }}>

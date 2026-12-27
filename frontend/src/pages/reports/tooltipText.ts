@@ -1,3 +1,5 @@
+import { labelled } from '../../i18n/formatters';
+
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -20,7 +22,7 @@ export function escapeTooltipText(value: unknown): string {
  */
 export function tooltipContent(rows: Array<{ label: string; value: string }>): string {
   return rows
-    .map((row) => `<div>${escapeTooltipText(row.label)}: ${escapeTooltipText(row.value)}</div>`)
+    .map((row) => `<div>${labelled(escapeTooltipText(row.label), escapeTooltipText(row.value), document.documentElement.lang || 'en')}</div>`)
     .join('');
 }
 

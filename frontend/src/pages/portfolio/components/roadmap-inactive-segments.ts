@@ -1,3 +1,5 @@
+import { labelled } from '../../../i18n/formatters';
+
 /**
  * Shared inactive-segment computation for roadmap Gantt rendering.
  * Used by both the UI (PortfolioGantt) and PNG export (exportRoadmapGanttAsPng)
@@ -109,12 +111,17 @@ export function computeInactiveSegments(
 /**
  * Get a tooltip description for inactive segments.
  */
-export function formatInactiveTooltip(segments: InactiveSegment[]): string {
+export function formatInactiveTooltip(
+  segments: InactiveSegment[],
+  t: (key: string) => string,
+  formatDay: (day: string) => string,
+  locale: string,
+): string {
   if (segments.length === 0) return '';
   const lines: string[] = [];
   for (const seg of segments) {
-    const label = seg.type === 'gap' ? 'Scheduling Gap' : 'On Hold';
-    lines.push(`${label}: ${seg.from} → ${seg.to}`);
+    const label = t(seg.type === 'gap' ? 'planning.gantt.tooltip.schedulingGap' : 'planning.gantt.tooltip.onHold');
+    lines.push(labelled(label, `${formatDay(seg.from)} → ${formatDay(seg.to)}`, locale));
   }
   return lines.join('\n');
 }
