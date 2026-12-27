@@ -1008,7 +1008,8 @@
         "ready": "Nothing to apply for now.",
         "setAside": "Nothing has been set aside.",
         "noMatch": "Nothing matches this search.",
-        "noKad": "{{agent}} decided none of these."
+        "noKad": "{{agent}} decided none of these.",
+        "noSuggestion": "{{agent}} suggests nothing here."
       },
       "loadFailed": "The inventory could not be loaded.",
       "kad": {
@@ -1018,6 +1019,7 @@
         "remaining_one": "{{agent}} is checking… {{count, count}} left",
         "remaining_other": "{{agent}} is checking… {{count, count}} left",
         "only": "{{agent}}'s decisions only",
+        "suggestedOnly": "{{agent}}'s suggestions only",
         "settled": "Settled",
         "nothing": "{{agent}} has nothing to check here.",
         "runFailed": "{{agent}} could not start.",
@@ -1039,6 +1041,7 @@
       },
       "proposal": {
         "none": "No proposal",
+        "setAside": "Set aside",
         "withheld": "An application you cannot see",
         "others_one": "{{count, count}} other possible",
         "others_other": "{{count, count}} others possible",
@@ -1144,6 +1147,7 @@
         "reasons": {
           "not_found": "no longer in the inventory",
           "no_candidate": "no proposal",
+          "changed": "the proposal has changed since, look at it again",
           "withheld": "the first proposal is an application you cannot see",
           "not_decided": "nothing to take back",
           "unchanged": "nothing to take back",

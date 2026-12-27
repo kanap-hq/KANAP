@@ -5,7 +5,7 @@ import type { InventoryServer, InventorySoftware } from '../../../api/endpoints/
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { formatCount } from '../../../i18n/formatters';
 import type { ReviewAction, ReviewRow } from './ReviewTable';
-import { isWithheld, K, osText, publisherName, reasonText, targetKind, targetName, yoursText } from './inventoryText';
+import { isWithheld, K, osText, proposedChoice, publisherName, reasonText, SET_ASIDE, targetKind, targetName, yoursText } from './inventoryText';
 
 export type RowWords = {
   t: TFunction;
@@ -44,15 +44,17 @@ function actionsOf(row: InventorySoftware | InventoryServer): ReviewAction[] {
   // Recognised, whether Apply writes it now or once its servers are decided.
   if (row.state === 'ready' || row.state === 'applied') return row.decided_by === 'rule' ? ['choose', 'set_aside'] : ['take_back', 'choose', 'set_aside'];
   // A software without a proposal has nothing to accept; a server without one is created.
-  return 'versions' in row && row.candidates.length === 0 ? ['choose', 'set_aside'] : ['accept', 'choose', 'set_aside'];
+  return 'versions' in row && !proposedChoice(row) ? ['choose', 'set_aside'] : ['accept', 'choose', 'set_aside'];
 }
 
 const none = (t: TFunction) => <span className="quiet">{t(`${K}proposal.none`)}</span>;
 
 export function softwareRow(row: InventorySoftware, key: string, words: RowWords, settled = false): ReviewRow {
   const { t, locale } = words;
-  const target = row.target ?? row.candidates[0] ?? null;
-  const others = row.target ? 0 : Math.max(0, row.candidates.length - 1);
+  // Accept sets it aside: the first candidate is one of the other proposals.
+  const aside = row.suggested === SET_ASIDE;
+  const target = row.target ?? (aside ? null : row.candidates[0]) ?? null;
+  const others = row.target ? 0 : Math.max(0, row.candidates.length - (aside ? 0 : 1));
   const versions = row.versions.map(({ version }) => version).filter(Boolean).join(', ');
   const more = row.versions_total - row.versions.length;
   const unreadable = row.versions.filter((item) => item.unreadable).map(({ version }) => version).join(', ');
@@ -72,7 +74,7 @@ export function softwareRow(row: InventorySoftware, key: string, words: RowWords
     ),
     proposal: row.state === 'set_aside' ? null : (
       <>
-        {target ? <div>{targetName(t, target)}</div> : none(t)}
+        {target ? <div>{targetName(t, target)}</div> : aside ? <div>{t(`${K}proposal.setAside`)}</div> : none(t)}
         {target && !isWithheld(target) && <div className="quiet">{targetKind(t, target)}</div>}
         {!!row.fills?.total && (
           <div>

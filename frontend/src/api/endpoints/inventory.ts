@@ -50,6 +50,8 @@ export type InventorySoftware = {
   decision_note: string | null;
   /** Kad leaves the question to a person. */
   for_person: boolean;
+  /** What Kad suggests, for a person to confirm: the `choice` of the first candidate, or `set_aside`. Nobody has decided. */
+  suggested?: string | null;
   target: InventoryTarget | null;
   candidates: InventoryCandidate[];
   /** The applications left out of `candidates`: the person cannot read them. */
@@ -101,6 +103,8 @@ export type InventoryServer = {
   decided_by_name?: string | null;
   decision_note: string | null;
   for_person: boolean;
+  /** The record Kad suggests, first of `candidates`, for a person to confirm. */
+  suggested?: string | null;
   asset: InventoryAssetRef | null;
   proposal: { action: 'link' | 'create'; asset?: InventoryNewAsset } | null;
   candidates: InventoryServerCandidate[];
@@ -131,6 +135,8 @@ export type InventorySummary = {
   /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
   waiting_for_server: number;
   decided_by_kad: { software: number; servers: number };
+  /** The rows to decide that Kad has a suggestion for. */
+  suggested_by_kad?: { software: number; servers: number };
   set_aside_reasons: { software: Record<string, number>; servers: Record<string, number> };
   kad?: InventoryKad;
 };
@@ -145,6 +151,8 @@ export type InventoryListParams = {
   updates?: boolean;
   source?: string;
   decided_by?: InventoryDecidedBy;
+  /** Those Kad has a suggestion for. */
+  suggested?: boolean;
   reason?: string;
   q?: string;
   sort?: InventorySort;
@@ -152,6 +160,9 @@ export type InventoryListParams = {
   page?: number;
   limit?: number;
 };
+
+/** What each row proposed when the person accepted it, by its id: one that proposes something else since is left. */
+export type InventoryChoices = Record<string, string>;
 
 export type InventorySkipped = { id: string; reason: string };
 export type InventoryDecisionAnswer<T> = { updated: number; skipped: InventorySkipped[]; items: T[]; left_links?: number };
@@ -284,13 +295,13 @@ export const inventoryApi = {
   serverDetail: (id: string): Promise<InventoryServerDetail> => api.get<InventoryServerDetail>(`/inventory/servers/${id}`),
 
   /** `ids`: 500 at most, as for the three routes below. */
-  decideSoftware: (ids: string[], decision: InventorySoftwareDecision, note?: string): Promise<InventoryDecisionAnswer<InventorySoftware>> =>
-    api.post('/inventory/software/decide', { ids, decision, ...(note ? { note } : {}) }),
+  decideSoftware: (ids: string[], decision: InventorySoftwareDecision, note?: string, choices?: InventoryChoices): Promise<InventoryDecisionAnswer<InventorySoftware>> =>
+    api.post('/inventory/software/decide', { ids, decision, ...(note ? { note } : {}), ...(choices ? { choices } : {}) }),
 
   undoSoftware: (ids: string[]): Promise<InventoryDecisionAnswer<InventorySoftware>> => api.post('/inventory/software/undo', { ids }),
 
-  decideServers: (ids: string[], decision: InventoryServerDecision, note?: string): Promise<InventoryDecisionAnswer<InventoryServer>> =>
-    api.post('/inventory/servers/decide', { ids, decision, ...(note ? { note } : {}) }),
+  decideServers: (ids: string[], decision: InventoryServerDecision, note?: string, choices?: InventoryChoices): Promise<InventoryDecisionAnswer<InventoryServer>> =>
+    api.post('/inventory/servers/decide', { ids, decision, ...(note ? { note } : {}), ...(choices ? { choices } : {}) }),
 
   undoServers: (ids: string[]): Promise<InventoryDecisionAnswer<InventoryServer>> => api.post('/inventory/servers/undo', { ids }),
 

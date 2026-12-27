@@ -161,7 +161,7 @@ describe('Inventory import', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Accept Grafana' }));
     await waitFor(() => expect(names()).not.toContain('Grafana'));
     expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
-    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1'], decision: { action: 'accept' } }]);
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1'], decision: { action: 'accept' }, choices: { s1: 'cve:s1' } }]);
     await tab(/Ready \(1\)/);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(names()).toContain('Grafana'));
@@ -206,9 +206,9 @@ describe('Inventory import', () => {
     await waitFor(() => expect(names()).toEqual(['Oddity']));
     expect(sent('POST /inventory/servers/decide')).toEqual([
       { ids: ['h1'], decision: { action: 'create', asset: { kind: 'virtual', environment: 'prod', location_id: 'loc-1' } } },
-      { ids: ['h2'], decision: { action: 'accept' } },
+      { ids: ['h2'], decision: { action: 'accept' }, choices: { h2: 'asset:a1' } },
     ]);
-    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1', 's2'], decision: { action: 'accept' } }]);
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1', 's2'], decision: { action: 'accept' }, choices: { s1: 'cve:s1', s2: 'cve:s2' } }]);
     expect(await screen.findByText('1 left unchanged: no proposal.')).toBeInTheDocument();
     expect(await screen.findByText('4 accepted')).toBeInTheDocument();
   });
@@ -251,7 +251,7 @@ describe('Inventory import', () => {
       press('e');
       expect(current()).toBe('Oddity');
       await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([
-        { ids: ['s1'], decision: { action: 'accept' } }, { ids: ['s2'], decision: { action: 'set_aside' } },
+        { ids: ['s1'], decision: { action: 'accept' }, choices: { s1: 'cve:s1' } }, { ids: ['s2'], decision: { action: 'set_aside' } },
       ]));
       await tab(/To decide \(1\)/);
       press('z');
@@ -410,6 +410,67 @@ describe('Inventory import', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(sent('POST /inventory/software/undo')).toEqual([{ ids: ['l1'] }]));
       await rowOf('libfoo');
+    });
+  });
+
+  describe('what the agent suggests', () => {
+    const NOTE = 'Suggested, to confirm (another publisher): The same product, bought since.';
+    const cand = (id: string, name: string) => ({ kind: 'technology' as const, id, reference: `TEC-${id}`, name, editor: null, choice: `technology:${id}`, same_publisher: false, exact_name: false, known_cves: null, known_exploited: null });
+    beforeEach(() => {
+      server = new FakeInventory([
+        aSoftware('s1', 'Grafana', { suggested: 'technology:2', decision_note: NOTE, candidates: [cand('2', 'Grafana OSS'), cand('1', 'Grafana Agent')] }),
+        aSoftware('s2', 'Shim', { suggested: 'set_aside', decision_note: NOTE, candidates: [cand('3', 'Shim Server')] }),
+        aSoftware('s4', 'Zlib', { suggested: 'set_aside', decision_note: NOTE, candidates: [] }),
+        ODDITY(),
+      ], [aServer('h2', 'SRV-LYO-01', { ...LYO(), suggested: 'asset:a1', decision_note: NOTE })]);
+      server.kad = { state: 'idle', remaining: 0 };
+    });
+
+    it('says it on the row, which stays to decide, and never proposes the first product for one to set aside', async () => {
+      show();
+      const grafana = await rowOf('Grafana');
+      expect(grafana.textContent).toContain('Grafana OSS');
+      expect(grafana.textContent).toContain(NOTE);
+      const shim = await rowOf('Shim');
+      expect(within(shim).getByText('Set aside', { selector: 'div' })).toBeInTheDocument();
+      expect(shim.textContent).not.toContain('Shim Server');
+      expect(shim.textContent).toContain('1 other possible');
+      expect(await tab(/To decide \(5\)/)).toBeInTheDocument();
+    });
+
+    it('sets aside on Accept what is suggested to be, even with no product, and says so', async () => {
+      show();
+      await rowOf('Zlib');
+      fireEvent.click(screen.getByRole('button', { name: 'Accept Zlib' }));
+      expect(await screen.findByText('Zlib: set aside')).toBeInTheDocument();
+      expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s4'], decision: { action: 'accept' }, choices: { s4: 'set_aside' } }]);
+      await tab(/Set aside \(1\)/);
+    });
+
+    it('keeps the suggestions alone on demand, and accepts them together', async () => {
+      show();
+      await rowOf('Oddity');
+      fireEvent.click(screen.getByRole('checkbox', { name: "Kad's suggestions only" }));
+      await waitFor(() => expect(names()).toEqual(['SRV-LYO-01', 'Grafana', 'Shim', 'Zlib']));
+      expect(sent('GET /inventory/software').slice(-1)[0]).toMatchObject({ state: 'to_decide', suggested: true });
+      expect(sent('GET /inventory/servers').slice(-1)[0]).toMatchObject({ state: 'to_decide', suggested: true });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select every row shown' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([
+        { ids: ['s1', 's2', 's4'], decision: { action: 'accept' }, choices: { s1: 'technology:2', s2: 'set_aside', s4: 'set_aside' } },
+      ]));
+      expect(sent('POST /inventory/servers/decide')).toEqual([{ ids: ['h2'], decision: { action: 'accept' }, choices: { h2: 'asset:a1' } }]);
+      expect(server.software.map(({ state, target }) => [state, target && 'id' in target ? target.id : null])).toEqual([['ready', '2'], ['set_aside', null], ['set_aside', null], ['to_decide', null]]);
+      expect(await screen.findByText('Kad suggests nothing here.')).toBeInTheDocument();
+    });
+
+    it('leaves a row whose suggestion changed meanwhile', async () => {
+      show();
+      await rowOf('Shim');
+      server.software[1].suggested = null;
+      fireEvent.click(screen.getByRole('button', { name: 'Accept Shim' }));
+      expect(await screen.findByText('1 left unchanged: the proposal has changed since, look at it again.')).toBeInTheDocument();
+      expect(server.software[1].state).toBe('to_decide');
     });
   });
 
