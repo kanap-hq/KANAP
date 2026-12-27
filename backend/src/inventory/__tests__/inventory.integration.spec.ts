@@ -796,6 +796,58 @@ async function testDecisionAfterApply(world: World) {
   assert.deepEqual((await said()).filter(([, , number]) => number === '2.0.1'), servers.map((name) => ['software_missing', name, '2.0.1', true]));
 }
 
+/** Taken back while a new version waits, then decided the same again: the link of the installation follows, whichever was taken back, the software or the server. */
+async function testTakenBackWhileItMoves(world: World) {
+  const { controller } = world.h;
+  const srv = await asset(world, 'pornic-1');
+  const versions = (...found: string[]) => [host('pornic-1', found.map((version) => software('Igor Pavlov', '7-Zip', version)))];
+  const target = { action: 'link', target: { kind: 'new', name: 'File archiver', editor: 'Contoso' } };
+  const links = async () => (await world.mg.query(`SELECT at.id, v.label, at.installed_version AS number FROM asset_technologies at LEFT JOIN technology_versions v ON v.id = at.technology_version_id WHERE at.tenant_id = $1 AND at.asset_id = $2 ORDER BY at.installed_version`, [world.tenantId, srv])).map(({ id, label, number }: any) => [id, label, number]);
+  const undo = async () => controller.undoSoftware({ ids: [(await softwareNamed(world, '7-Zip')).id] }, world.ctx);
+  await read(world, versions('24.08'));
+  await decide(world, '7-Zip', target);
+  await apply(world);
+  const [[first]] = await links();
+  await read(world, versions('24.09'));
+  await undo();
+  assert.deepEqual(await difference(world), [['link_left', 'pornic-1', 'File archiver']]);
+  // Even read again with another version, and taken for something else meanwhile.
+  await decide(world, '7-Zip', { action: 'set_aside' });
+  await read(world, versions('24.10'));
+  await decide(world, '7-Zip', target);
+  assert.deepEqual(await difference(world), []);
+  const preview = await controller.preview({}, world.ctx);
+  assert.deepEqual([preview.links.created, preview.links.updated], [0, 1]);
+  await apply(world);
+  assert.deepEqual([await links(), await difference(world)], [[[first, '24.10', '24.10']], []]);
+
+  // The server set aside, and given the same record.
+  await read(world, versions('24.11'));
+  await decideServer(world, 'pornic-1', { action: 'set_aside' });
+  await decideServer(world, 'pornic-1', { action: 'link', asset_id: srv });
+  await apply(world);
+  assert.deepEqual([await links(), await difference(world)], [[[first, '24.11', '24.11']], []]);
+
+  // Two versions side by side keep their two links; the one that moved takes its own.
+  await read(world, versions('24.11', '25.01'));
+  await apply(world);
+  const [, [second]] = await links();
+  await read(world, versions('24.11', '25.02'));
+  await undo();
+  await decide(world, '7-Zip', target);
+  await apply(world);
+  assert.deepEqual([await links(), await difference(world)], [[[first, '24.11', '24.11'], [second, '25.02', '25.02']], []]);
+
+  // A version a person renamed keeps its name, and a link a person deletes meanwhile is no longer followed.
+  await world.mg.query(`UPDATE technology_versions SET label = 'Our 24' WHERE tenant_id = $1 AND label = '24.11'`, [world.tenantId]);
+  await undo();
+  await world.mg.query(`DELETE FROM asset_technologies WHERE id = $1`, [second]);
+  await decide(world, '7-Zip', target);
+  await apply(world);
+  const [kept, made, ...more] = await links();
+  assert.deepEqual([kept, made.slice(1), made[0] === second, more], [[first, 'Our 24', '24.11'], ['25.02', '25.02'], false, []]);
+}
+
 /** `latest`, stored as a version by hand or by an import: never in the place of a number, for a software as for an operating system. */
 async function testStoredWord(world: World) {
   const [old, fresh] = [await asset(world, 'morgat-1'), await asset(world, 'morgat-2')];
@@ -836,7 +888,7 @@ async function main() {
   const h = await createHarness();
   const failures: string[] = [];
   const tests: Array<[string, () => Promise<void>]> = [
-    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
+    ...([testWholePath, testNextPasses, testVersionLabels, testStatements, testOthersLinks, testUnreadableVersions, testStoredWord, testOneSystemTwoLabels, testAskedInDoubt, testWithoutCveList, testDecisions, testDecisionAfterApply, testTakenBackWhileItMoves, testServers, testOneRecordTwice, testTwoInventories, testOneRecordForTwoSources, testApplications, testAssistant, testScopeAndDigest, testSystemAlone, testIsolation]
       .map((test): [string, () => Promise<void>] => [test.name, () => rolledBack(h, test)])),
     ['testTwoAtOnce', () => testTwoAtOnce(h)], ['testNothingByHalves', () => testNothingByHalves(h)],
   ];

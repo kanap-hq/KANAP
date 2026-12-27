@@ -279,6 +279,17 @@ describe('Inventory import', () => {
       expect(server.software.find(({ id }) => id === 's1')!.state).toBe('ready');
     });
 
+    it('says the links left on the records in a sentence of its own', async () => {
+      server.leftLinks = 20;
+      show();
+      await rowOf('Grafana');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('e');
+      expect(await screen.findByText('Grafana: set aside. 20 links already written stay on the record.')).toBeInTheDocument();
+    });
+
     it('undoes from a notice the decision it names, even when another was taken since', async () => {
       const shown: Array<{ message: string; undo?: () => void | Promise<void> }> = [];
       const Probe = () => {
@@ -846,11 +857,15 @@ describe('Inventory import', () => {
     ], [aServer('h9', 'SRV-DB-01', {
       state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
       updates: { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } },
+    }), aServer('h10', 'SRV-NEW-02', {
+      state: 'ready', reason: 'name', asset: { id: 'a10', reference: 'AST-10', name: 'SRV-NEW-02' }, proposal: { action: 'link' },
+      updates: { operating_system: { from: 'Debian 12', to: 'Debian 12 (12.0)', number: '12.0' } },
     })]);
     show('/it/inventory?list=ready');
     expect(await rowOf('Grafana')).toHaveTextContent('Exact number to fill: 13.2.9');
     expect(await rowOf('MariaDB')).toHaveTextContent('Exact number to fill: 10.11.13, 10.11.9 · 2 other versions');
     expect(await rowOf('SRV-DB-01')).toHaveTextContent('Ubuntu 22.04 LTS, exact number to fill: 22.04.5');
+    expect(await rowOf('SRV-NEW-02')).toHaveTextContent('Debian 12, exact number to fill: 12.0');
   });
 
   it('says a failed reading and tries again', async () => {

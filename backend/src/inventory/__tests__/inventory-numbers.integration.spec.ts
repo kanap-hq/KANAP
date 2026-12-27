@@ -1,6 +1,6 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
-import { apply, asset, decide, decideServer, difference, host, id, linksOf, names, read, runInventorySpec, seed, serverNamed, software, softwareNamed, technology, type World } from './inventory.fixtures';
+import { apply, asset, createHere, decide, decideServer, difference, host, id, linksOf, names, read, runInventorySpec, seed, serverNamed, software, softwareNamed, technology, type World } from './inventory.fixtures';
 
 // The exact number an inventory fills on a link somebody else wrote (S6 of 26.12.5): asked first, written
 // alone, followed until a person writes there, given back when the software or the server is taken back.
@@ -60,6 +60,29 @@ async function testAskedThenWritten(world: World) {
     const filled = history.items.flatMap(({ actor, changes }: any) => changes.filter(({ field }: any) => field === 'installed_version').map(({ after, filled_by }: any) => [actor.name, after, filled_by]));
     assert.deepEqual(filled.sort(), [['Ada Martin', '13.2.9', source], ['Ada Martin', '22.04.5', source]]);
   }
+}
+
+/** A last part at zero says which patch is installed, as any other: 13.2.0 on 13.2, 22.04.0 on 22.04 LTS. */
+async function testEndsWithZero(world: World) {
+  const { srv } = await typed(world, 'quimper-1');
+  await read(world, list('quimper-1', '13.2.0', '22.04.0'));
+  assert.deepEqual([(await softwareNamed(world, 'Grafana')).fills.items, await names(world, 'ready')], [[{ number: '13.2.0', servers: 1 }], ['Grafana']]);
+  await apply(world);
+  assert.deepEqual(await numbers(world, srv), ['13.2.0', '22.04.0']);
+  await read(world, list('quimper-1', '13.2.0', '22.04.0'));
+  assert.deepEqual([(await apply(world)).id, await names(world, 'ready'), await toUpdate(world), await difference(world)], [null, [], [], []], 'the same again: nothing to do');
+}
+
+/** A server that takes its record on Apply says what Apply writes there, as one that has it. */
+async function testServerNotLinked(world: World) {
+  const { srv } = await typed(world, 'morlaix-1');
+  await read(world, [...list('morlaix-1', '13.2.9', '22.04.5'), ...list('morlaix-new', '13.2.9', '22.04.5')]);
+  await decideServer(world, 'morlaix-new', createHere(world));
+  const ready = async () => (await world.h.controller.servers({ state: 'ready' }, world.ctx)).items.map((row: any) => [row.name, row.updates]);
+  assert.deepEqual(await ready(), [['morlaix-1', { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } }], ['morlaix-new', null]]);
+  assert.deepEqual([await toUpdate(world), (await world.h.controller.summary(world.ctx)).servers_to_update], [[], 0], 'it is counted once, among the ready');
+  await apply(world);
+  assert.deepEqual([await numbers(world, srv), await ready()], [['13.2.9', '22.04.5'], []]);
 }
 
 /** Already applied before, on a link without its number: ready all the same. The line of a server is there too, and both can be set aside. */
@@ -260,4 +283,4 @@ async function testOtherAuthors(world: World) {
   }
 }
 
-void runInventorySpec('inventory numbers', [testAskedThenWritten, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
+void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
