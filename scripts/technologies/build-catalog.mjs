@@ -717,7 +717,8 @@ const PRODUCTS = [
  * copied into `cve_names` of PRODUCTS. Read on the CVE.org records of the last 24 months (October 2026):
  * the pairs that the NVD filed under the entry's CPE identifiers, kept by hand. A name that carries a
  * release has its `version` (`Windows Server 2019` for the versions labelled `2019`). Red Hat entries
- * have none: Red Hat records carry CPE identifiers. Terms: backend/src/technologies/catalog/LICENSE-cve.txt.
+ * have none: Red Hat records carry CPE identifiers. A product named as its own vendor (`Plesk / Plesk`) is
+ * listed once its records are read one by one: `Sentry / Sentry` is not Ivanti Sentry. Terms: backend/src/technologies/catalog/LICENSE-cve.txt.
  */
 const CVE_NAMES = {
   "ansible-automation-platform": [
@@ -841,6 +842,7 @@ const CVE_NAMES = {
   ],
   jenkins: [
     { vendor: "Jenkins Project", product: "Jenkins" },
+    { vendor: "jenkins", product: "jenkins" },
   ],
   tomcat: [
     { vendor: "Apache Software Foundation", product: "Apache Tomcat" },
@@ -849,6 +851,7 @@ const CVE_NAMES = {
     { vendor: "Eclipse Foundation", product: "Eclipse Jetty" },
     { vendor: "Eclipse Foundation", product: "Jetty" },
     { vendor: "The Eclipse Foundation", product: "Eclipse Jetty" },
+    { vendor: "Eclipse Jetty", product: "Eclipse Jetty" },
   ],
   commvault: [
     { vendor: "Commvault", product: "Commvault" },
@@ -865,6 +868,7 @@ const CVE_NAMES = {
     { vendor: "containers", product: "podman" },
     { vendor: "n/a", product: "podman" },
     { vendor: "podman-container-tools", product: "podman" },
+    { vendor: "Podman", product: "podman" },
   ],
   "apache-cassandra": [
     { vendor: "Apache Software Foundation", product: "Apache Cassandra" },
@@ -890,6 +894,7 @@ const CVE_NAMES = {
   ],
   postgresql: [
     { vendor: "n/a", product: "PostgreSQL" },
+    { vendor: "PostgreSQL", product: "PostgreSQL" },
   ],
   redis: [
     { vendor: "redis", product: "redis" },
@@ -930,6 +935,7 @@ const CVE_NAMES = {
   checkmk: [
     { vendor: "Tribe29", product: "Checkmk" },
     { vendor: "Checkmk GmbH", product: "Checkmk" },
+    { vendor: "checkmk", product: "checkmk" },
   ],
   grafana: [
     { vendor: "Grafana", product: "Grafana OSS" },
@@ -1047,6 +1053,7 @@ const CVE_NAMES = {
   nginx: [
     { vendor: "F5", product: "NGINX Open Source" },
     { vendor: "f5", product: "nginx" },
+    { vendor: "nginx", product: "nginx" },
   ],
   opensearch: [
     { vendor: "opensearch-project", product: "OpenSearch" },
@@ -1161,6 +1168,7 @@ const CVE_NAMES = {
   "drupal": [
     { vendor: "Drupal", product: "Core" },
     { vendor: "Drupal", product: "Drupal core", version: null },
+    { vendor: "drupal core", product: "drupal core" },
   ],
   "envoy": [
     { vendor: "n/a", product: "Envoy" },
@@ -1265,6 +1273,7 @@ const CVE_NAMES = {
   ],
   "sonarqube-server": [
     { vendor: "SonarSource", product: "SonarQube", version: null },
+    { vendor: "Sonarqube", product: "SonarQube" },
   ],
   "sophos-firewall": [
     { vendor: "Sophos", product: "Sophos Firewall", version: null },
@@ -1300,6 +1309,7 @@ const CVE_NAMES = {
     { vendor: "VMware", product: "SALT" },
     { vendor: "Salt Project", product: "Salt" },
     { vendor: "SaltStack", product: "Salt" },
+    { vendor: "Salt", product: "SALT" },
   ],
   terraform: [
     { vendor: "HashiCorp", product: "Terraform" },
@@ -1363,6 +1373,7 @@ const CVE_NAMES = {
   ],
   ovirt: [
     { vendor: "n/a", product: "ovirt-engine" },
+    { vendor: "ovirt-engine", product: "ovirt-engine" },
   ],
   "proxmox-ve": [
     { vendor: "proxmox", product: "virtual_environment" },
@@ -1544,6 +1555,7 @@ const CVE_NAMES = {
   ],
   "argo-cd": [
     { vendor: "argoproj", product: "argo-cd" },
+    { vendor: "Argo CD", product: "Argo CD" },
   ],
   "argo-workflows": [
     { vendor: "argoproj", product: "argo-workflows" },
@@ -1674,6 +1686,7 @@ const CVE_NAMES = {
   ],
   "dependency-track": [
     { vendor: "DependencyTrack", product: "dependency-track" },
+    { vendor: "Dependency-Track", product: "Dependency-Track" },
   ],
   bamboo: [
     { vendor: "Atlassian", product: "Bamboo Data Center" },
@@ -1728,6 +1741,7 @@ const CVE_NAMES = {
   ],
   plesk: [
     { vendor: "WebPros", product: "Plesk" },
+    { vendor: "Plesk", product: "Plesk" },
   ],
   phpmyadmin: [
     { vendor: "n/a", product: "phpMyAdmin" },
@@ -1912,6 +1926,7 @@ const CVE_NAMES = {
     { vendor: "Apache Software Foundation", product: "Apache OFBiz" },
     { vendor: "apache", product: "ofbiz" },
     { vendor: "Apache", product: "Apache OFBiz" },
+    { vendor: "OFBiz", product: "OFBiz" },
   ],
   "velocloud-orchestrator": [
     { vendor: "Arista Networks", product: "VeloCloud Orchestrator On-Prem" },
@@ -1928,6 +1943,7 @@ const CVE_NAMES = {
   "gladinet-triofox": [
     { vendor: "Gladinet", product: "Triofox" },
     { vendor: "Gladinet", product: "CentreStack and TrioFox" },
+    { vendor: "TrioFox", product: "TrioFox" },
   ],
   "kentico-xperience": [
     { vendor: "Kentico", product: "CMS" },
@@ -2113,6 +2129,7 @@ const CVE_NAMES = {
   redcap: [
     { vendor: "Vanderbilt", product: "REDCap" },
     { vendor: "Vanderbilt University", product: "REDCap" },
+    { vendor: "redcap", product: "redcap" },
   ],
   "whatsup-gold": [
     { vendor: "Progress Software Corporation", product: "WhatsUp Gold" },
@@ -2233,6 +2250,7 @@ const CVE_NAMES = {
     { vendor: "FreePBX", product: "framework" },
     { vendor: "FreePBX", product: "endpoint" },
     { vendor: "FreePBX", product: "filestore" },
+    { vendor: "FreePBX", product: "FreePBX" },
   ],
   switchvox: [
     { vendor: "Sangoma", product: "Switchvox" },
