@@ -232,14 +232,14 @@ export class InventoryApplyService {
 
   // ==================== WHAT IS READY ====================
 
-  /** What Apply would change on the records the machines already have, beside their software, by machine: the lists count and show it. */
-  async updates({ manager: mg, tenantId }: InventoryOpts, { source }: { source?: InventorySource | null } = {}): Promise<Map<string, ServerUpdate>> {
+  /** What Apply would change on the records the machines already have, or with `ready` on those they take, beside their software, by machine: the lists count and show it. */
+  async updates({ manager: mg, tenantId }: InventoryOpts, { source, ready = false }: { source?: InventorySource | null; ready?: boolean } = {}): Promise<Map<string, ServerUpdate>> {
     const hosts = (await this.hosts(mg, tenantId, { source: source ?? undefined })).filter(({ asset_id }) => asset_id).sort(connectionsFirst);
     if (hosts.length === 0) return new Map();
-    const linked = hosts.filter((host) => !fresh(host));
-    const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, linked)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
+    const shown = hosts.filter((host) => fresh(host) === ready);
+    const found = new Map<string, ServerUpdate>((await this.fields(mg, tenantId, shown)).filter(toFill).map(({ host, fills }) => [host.id, { fields: Object.entries(fills).map(([field, to]) => ({ field: field as Fill, to })) }]));
     for (const { host, state, label, installed_version, current } of await this.systems(mg, tenantId, hosts)) {
-      if ((state !== 'write' && state !== 'fill') || fresh(host)) continue;
+      if ((state !== 'write' && state !== 'fill') || fresh(host) !== ready) continue;
       found.set(host.id, { ...found.get(host.id), operating_system: { from: current && numbered(current.label, current.installed_version), to: numbered(label, installed_version), ...(state === 'fill' ? { number: installed_version! } : {}) } });
     }
     return found;

@@ -846,11 +846,15 @@ describe('Inventory import', () => {
     ], [aServer('h9', 'SRV-DB-01', {
       state: 'applied', reason: 'name', asset: { id: 'a9', reference: 'AST-9', name: 'SRV-DB-01' }, pending: 0,
       updates: { operating_system: { from: 'Ubuntu 22.04 LTS', to: 'Ubuntu 22.04 LTS (22.04.5)', number: '22.04.5' } },
+    }), aServer('h10', 'SRV-NEW-02', {
+      state: 'ready', reason: 'name', asset: { id: 'a10', reference: 'AST-10', name: 'SRV-NEW-02' }, proposal: { action: 'link' },
+      updates: { operating_system: { from: 'Debian 12', to: 'Debian 12 (12.0)', number: '12.0' } },
     })]);
     show('/it/inventory?list=ready');
     expect(await rowOf('Grafana')).toHaveTextContent('Exact number to fill: 13.2.9');
     expect(await rowOf('MariaDB')).toHaveTextContent('Exact number to fill: 10.11.13, 10.11.9 · 2 other versions');
     expect(await rowOf('SRV-DB-01')).toHaveTextContent('Ubuntu 22.04 LTS, exact number to fill: 22.04.5');
+    expect(await rowOf('SRV-NEW-02')).toHaveTextContent('Debian 12, exact number to fill: 12.0');
   });
 
   it('says a failed reading and tries again', async () => {
