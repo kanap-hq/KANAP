@@ -6,13 +6,13 @@ import { TechnologyCatalogService, type CatalogProduct } from '../technologies/c
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { cveNameKey } from '../vulnerabilities/cve-record';
-import { NO_PRODUCT_KEYS, publisherOf, readProductName, sameReadProduct, technologyNameOf } from '../vulnerabilities/cve-product-name';
+import { isBareProductName, NO_PRODUCT_KEYS, publisherOf, readProductName, sameReadProduct, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { buildMatcherIndex, type ExistingAsset, type NetboxMatcherIndex } from '../netbox/netbox-matcher';
 import type { SoftwareTarget } from './inventory.types';
 import type { KnownAsset } from './server-recognition';
 import type { SoftwareIdentity } from './software-name';
 import { RULED_CVE_PRODUCTS } from './software-rules';
-import { cveProductKeys, factsOf, NameIndex, type Named, type RecognitionNames } from './software-recognition';
+import { cveProductKeys, factsOf, isGeneric, isPublisher, NameIndex, nameKeys, type Named, type RecognitionNames } from './software-recognition';
 
 export type PublishedName = { vendor: string; product: string; cves: number };
 type TechnologyRow = { id: string; name: string; editor: string | null; catalog_key: string | null; cve_names: unknown };
@@ -119,10 +119,21 @@ export class InventoryNamesService {
     return rows.map((row) => ({ vendor: row.vendor.trim(), product: row.product.trim(), cves: Number(row.cves) }));
   }
 
-  /** The spellings of one published product: a technology created from it carries them all. */
-  async spellings(mg: EntityManager, name: { vendor: string; product: string }): Promise<Array<{ vendor: string; product: string }>> {
+  /**
+   * The spellings of one published product: a technology created from it carries them all. Most records may
+   * name the product as its own publisher (`7-Zip / 7-Zip`, by Igor Pavlov). That name is added when the
+   * vendor of the first one is a publisher the inventories give (`publishers`), and from that name, those of
+   * these publishers: a fork, a plugin or another product of the same name is left out.
+   */
+  async spellings(mg: EntityManager, name: { vendor: string; product: string }, publishers: ReadonlyArray<string | null> = []): Promise<Array<{ vendor: string; product: string }>> {
     const read = readProductName(name);
-    const found = (await this.published(mg, cveProductKeys(read))).filter((other) => sameReadProduct(read, readProductName(other)));
+    const own = new Set(nameKeys(read).filter((key) => !isBareProductName(key) && !isGeneric(key)));
+    const itself = ({ vendor, product }: { vendor: string; product: string }) => cveNameKey(vendor) === cveNameKey(product);
+    // The keys drop the signs: `Notepad++` is not `Notepad--`.
+    const sign = (product: string) => /[+#-]*$/.exec(product.trim())![0];
+    const given = (vendor: string) => publishers.some((publisher) => isPublisher(vendor, publisher));
+    const found = (await this.published(mg, cveProductKeys(read))).filter((other) => sameReadProduct(read, readProductName(other))
+      || (own.has(cveNameKey(other.product)) && sign(other.product) === sign(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
     const key = (other: { vendor: string; product: string }) => `${cveNameKey(other.vendor)}|${cveNameKey(other.product)}`;
     return [name, ...found.sort((a, b) => b.cves - a.cves).filter((other) => key(other) !== key(name)).map(({ vendor, product }) => ({ vendor, product }))].slice(0, 10);
   }
