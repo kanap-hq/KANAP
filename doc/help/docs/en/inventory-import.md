@@ -130,7 +130,11 @@ Your decisions are saved as you take them. You can leave the page and come back 
 
 When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What he settles goes to **Ready** or **Set aside**, marked "Kad" with his reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of his decisions.
 
-Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. He checks each choice twice. When he cannot settle a row, he leaves it to you and says what is missing. Some decisions are always yours:
+Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. He checks each choice twice. When he cannot settle a row, he leaves it to you and says what is missing.
+
+When he has an answer but a doubt remains, such as another publisher or a machine that may be a test one, he suggests it. The row stays under **To decide**, with his suggestion first and a reason that starts with "Suggested, to confirm". **Accept** takes the suggestion, as your decision. When he suggests to set a software aside, the proposal reads **Set aside**, and **Accept** sets it aside. Tick **Kad's suggestions only** to see them together, then select those you agree with and accept them in one go. A suggestion goes away when a later import changes what the row may be.
+
+Some decisions are always yours:
 
 - creating a server;
 - a link that could merge two servers;
