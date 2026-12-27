@@ -33,7 +33,7 @@ Compruebe tres puntos más. Los comandos valen para una instalación con Docker 
 **1. El archivo de configuración.** `.env` debe contener:
 
 - `APP_BASE_URL`: la dirección exacta que abren los usuarios. La dirección de retorno se construye a partir de ella.
-- `SETTINGS_ENCRYPTION_SECRET`: Kadratis cifra con ella el secreto de cliente. Si falta la variable, genere un valor con `openssl rand -hex 32` y añádalo. Si ya tiene un valor, consérvelo: cambiarlo hace ilegibles los secretos ya guardados.
+- `SETTINGS_ENCRYPTION_SECRET`: Kadratis cifra con ella el secreto de cliente. Si falta la variable, genere un valor con `openssl rand -hex 32` y añádalo. Si ya tiene un valor, con este nombre o con el anterior, `AI_SETTINGS_ENCRYPTION_SECRET`, consérvelo: cambiarlo hace ilegibles los secretos ya guardados.
 
 Después de un cambio en el archivo, vuelva a crear la API:
 

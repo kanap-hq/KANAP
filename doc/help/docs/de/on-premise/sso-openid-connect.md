@@ -33,7 +33,7 @@ Prüfen Sie drei weitere Punkte. Die Befehle gelten für eine Installation mit D
 **1. Die Konfigurationsdatei.** `.env` muss enthalten:
 
 - `APP_BASE_URL`: die genaue Adresse, die die Benutzer öffnen. Die Rückkehradresse wird daraus gebildet.
-- `SETTINGS_ENCRYPTION_SECRET`: Damit verschlüsselt Kadratis das Client-Geheimnis. Fehlt die Variable, erzeugen Sie einen Wert mit `openssl rand -hex 32` und tragen Sie ihn ein. Hat sie schon einen Wert, behalten Sie ihn: Eine Änderung macht bereits gespeicherte Geheimnisse unlesbar.
+- `SETTINGS_ENCRYPTION_SECRET`: Damit verschlüsselt Kadratis das Client-Geheimnis. Fehlt die Variable, erzeugen Sie einen Wert mit `openssl rand -hex 32` und tragen Sie ihn ein. Hat sie schon einen Wert, unter diesem oder dem früheren Namen `AI_SETTINGS_ENCRYPTION_SECRET`, behalten Sie ihn: Eine Änderung macht bereits gespeicherte Geheimnisse unlesbar.
 
 Erstellen Sie die API nach einer Änderung der Datei neu:
 

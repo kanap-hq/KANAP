@@ -33,7 +33,7 @@ Check three more points. The commands are for an installation with Docker Compos
 **1. The configuration file.** `.env` must hold:
 
 - `APP_BASE_URL`: the exact address people open. The return address is built from it.
-- `SETTINGS_ENCRYPTION_SECRET`: Kadratis encrypts the client secret with it. If the variable is missing, generate a value with `openssl rand -hex 32` and add it. Keep it if it already has a value: changing it makes the secrets already stored unreadable.
+- `SETTINGS_ENCRYPTION_SECRET`: Kadratis encrypts the client secret with it. If the variable is missing, generate a value with `openssl rand -hex 32` and add it. Keep it if it already has a value, under this name or its former one, `AI_SETTINGS_ENCRYPTION_SECRET`: changing it makes the secrets already stored unreadable.
 
 After a change of the file, recreate the API:
 

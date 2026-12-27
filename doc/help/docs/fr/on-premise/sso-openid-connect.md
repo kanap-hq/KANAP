@@ -33,7 +33,7 @@ Vérifiez trois points de plus. Les commandes valent pour une installation avec 
 **1. Le fichier de configuration.** `.env` doit contenir :
 
 - `APP_BASE_URL` : l'adresse exacte que les utilisateurs ouvrent. L'adresse de retour en découle.
-- `SETTINGS_ENCRYPTION_SECRET` : Kadratis s'en sert pour chiffrer le secret client. Si la variable manque, générez une valeur avec `openssl rand -hex 32` et ajoutez-la. Si elle a déjà une valeur, gardez-la : la changer rend illisibles les secrets déjà stockés.
+- `SETTINGS_ENCRYPTION_SECRET` : Kadratis s'en sert pour chiffrer le secret client. Si la variable manque, générez une valeur avec `openssl rand -hex 32` et ajoutez-la. Si elle a déjà une valeur, sous ce nom ou sous l'ancien, `AI_SETTINGS_ENCRYPTION_SECRET`, gardez-la : la changer rend illisibles les secrets déjà stockés.
 
 Après un changement du fichier, recréez l'API :
 
