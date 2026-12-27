@@ -1727,6 +1727,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "jenkins",
+          "product": "jenkins",
+          "version": null
+        },
+        {
           "vendor": "Jenkins Project",
           "product": "Jenkins",
           "version": null
@@ -2483,6 +2488,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "Plesk",
+          "product": "Plesk",
+          "version": null
+        },
+        {
           "vendor": "WebPros",
           "product": "Plesk",
           "version": null
@@ -2868,6 +2878,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "Salt",
+          "product": "SALT",
+          "version": null
+        },
+        {
           "vendor": "Salt Project",
           "product": "Salt",
           "version": null
@@ -3093,6 +3108,11 @@
         "a:sonarsource:sonarqube"
       ],
       "cve_names": [
+        {
+          "vendor": "Sonarqube",
+          "product": "SonarQube",
+          "version": null
+        },
         {
           "vendor": "SonarSource",
           "product": "SonarQube",
@@ -3933,6 +3953,11 @@
           "vendor": "Apache Software Foundation",
           "product": "Apache OFBiz",
           "version": null
+        },
+        {
+          "vendor": "OFBiz",
+          "product": "OFBiz",
+          "version": null
         }
       ],
       "source_url": null,
@@ -4318,6 +4343,11 @@
           "vendor": "Drupal",
           "product": "Drupal core",
           "version": null
+        },
+        {
+          "vendor": "drupal core",
+          "product": "drupal core",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/drupal",
@@ -4415,6 +4445,11 @@
         {
           "vendor": "Eclipse Foundation",
           "product": "Jetty",
+          "version": null
+        },
+        {
+          "vendor": "Eclipse Jetty",
+          "product": "Eclipse Jetty",
           "version": null
         },
         {
@@ -5271,6 +5306,11 @@
         "a:vanderbilt:redcap"
       ],
       "cve_names": [
+        {
+          "vendor": "redcap",
+          "product": "redcap",
+          "version": null
+        },
         {
           "vendor": "Vanderbilt",
           "product": "REDCap",
@@ -7279,6 +7319,11 @@
       ],
       "cve_names": [
         {
+          "vendor": "Argo CD",
+          "product": "Argo CD",
+          "version": null
+        },
+        {
           "vendor": "argoproj",
           "product": "argo-cd",
           "version": null
@@ -9275,6 +9320,11 @@
         },
         {
           "vendor": "n/a",
+          "product": "podman",
+          "version": null
+        },
+        {
+          "vendor": "Podman",
           "product": "podman",
           "version": null
         },
@@ -12443,6 +12493,11 @@
           "vendor": "n/a",
           "product": "PostgreSQL",
           "version": null
+        },
+        {
+          "vendor": "PostgreSQL",
+          "product": "PostgreSQL",
+          "version": null
         }
       ],
       "source_url": "https://endoflife.date/postgresql",
@@ -13817,6 +13872,11 @@
       "cve_names": [
         {
           "vendor": "n/a",
+          "product": "ovirt-engine",
+          "version": null
+        },
+        {
+          "vendor": "ovirt-engine",
           "product": "ovirt-engine",
           "version": null
         }
@@ -16027,6 +16087,11 @@
         },
         {
           "vendor": "FreePBX",
+          "product": "FreePBX",
+          "version": null
+        },
+        {
+          "vendor": "FreePBX",
           "product": "FreePBX Framework",
           "version": null
         },
@@ -17033,6 +17098,11 @@
         "a:tribe29:checkmk"
       ],
       "cve_names": [
+        {
+          "vendor": "checkmk",
+          "product": "checkmk",
+          "version": null
+        },
         {
           "vendor": "Checkmk GmbH",
           "product": "Checkmk",
@@ -21098,6 +21168,11 @@
         "a:owasp:dependency-track"
       ],
       "cve_names": [
+        {
+          "vendor": "Dependency-Track",
+          "product": "Dependency-Track",
+          "version": null
+        },
         {
           "vendor": "DependencyTrack",
           "product": "dependency-track",
@@ -31089,6 +31164,11 @@
           "vendor": "Gladinet",
           "product": "Triofox",
           "version": null
+        },
+        {
+          "vendor": "TrioFox",
+          "product": "TrioFox",
+          "version": null
         }
       ],
       "source_url": null,
@@ -32009,6 +32089,11 @@
         {
           "vendor": "F5",
           "product": "NGINX Open Source",
+          "version": null
+        },
+        {
+          "vendor": "nginx",
+          "product": "nginx",
           "version": null
         }
       ],

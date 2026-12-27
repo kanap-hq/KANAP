@@ -175,6 +175,19 @@ function testNamesWithoutPublisher() {
   }
 }
 
+/** A product named as its own vendor, its records read one by one: the entry's product, or another one of the same name. */
+function testNamesOfTheProductItself() {
+  const carries = (key: string, name: string) => (shipped.find((item) => item.key === key)!.cve_names ?? [])
+    .some(({ vendor, product }) => cveNameKey(vendor) === cveNameKey(name) && cveNameKey(product) === cveNameKey(name));
+  for (const [key, name] of [['postgresql', 'PostgreSQL'], ['checkmk', 'Checkmk'], ['jenkins', 'Jenkins'], ['nginx', 'nginx'], ['plesk', 'Plesk'], ['gladinet-triofox', 'TrioFox']]) {
+    assert.ok(carries(key, name), `${key} reads ${name} / ${name}`);
+  }
+  // sentry.io, One Identity, an npm module, QuickJS filed under Ubuntu, a Perl module filed under cPanel, a build of Debian.
+  for (const [key, name] of [['ivanti-sentry', 'Sentry'], ['veeam-one', 'One'], ['rejetto-hfs', 'http-file-server'], ['ubuntu', 'ubuntu'], ['cpanel', 'cpanel'], ['isc-dhcp', 'isc-dhcp']]) {
+    assert.equal(carries(key, name), false, `${key} leaves ${name} / ${name}`);
+  }
+}
+
 function main() {
   testUniqueKeys();
   testFamilies();
@@ -184,6 +197,7 @@ function main() {
   testEscapedSlashIdentifier();
   testHandTypedProducts();
   testNamesWithoutPublisher();
+  testNamesOfTheProductItself();
   console.log('catalog-guard.spec: ok');
 }
 
