@@ -911,6 +911,20 @@ describe('Layout user menu: display name', () => {
   });
 });
 
+describe('Layout section tabs order', () => {
+  it('puts the IT landscape before the portfolio', () => {
+    renderShell();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'nav:workspaces.itOperations',
+      'nav:workspaces.portfolio',
+      'nav:workspaces.knowledge',
+      'nav:workspaces.budgetManagement',
+      'nav:workspaces.masterData',
+      'nav:workspaces.admin',
+    ]);
+  });
+});
+
 describe('Layout section tabs on a narrow window', () => {
   it('scroll horizontally instead of clipping the first and last sections', () => {
     renderShell();

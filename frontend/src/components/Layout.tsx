@@ -356,7 +356,7 @@ export default function Layout() {
   // Determine which workspaces are visible
   const visibleWorkspaces = React.useMemo(() => {
     if (isPlatformHost) return ['admin'];
-    const all = ['ai', 'agents', 'portfolio', 'knowledge', 'it', 'ops', 'master-data', 'admin'] as const;
+    const all = ['ai', 'agents', 'it', 'portfolio', 'knowledge', 'ops', 'master-data', 'admin'] as const;
     return all.filter(ws => hasWorkspaceAccess(ws));
   }, [isPlatformHost, hasWorkspaceAccess]);
 
@@ -569,8 +569,8 @@ export default function Layout() {
             >
               {visibleWorkspaces.includes('ai') && <Tab component={Link} to={workspaceRoutes.ai} value="ai" label={t('nav:workspaces.ai')} />}
               {visibleWorkspaces.includes('agents') && <Tab component={Link} to={workspaceRoutes.agents} value="agents" label={t('nav:workspaces.agents')} />}
-              {visibleWorkspaces.includes('portfolio') && <Tab component={Link} to={workspaceRoutes.portfolio} value="portfolio" label={t('nav:workspaces.portfolio')} />}
               {visibleWorkspaces.includes('it') && <Tab component={Link} to={workspaceRoutes.it} value="it" label={t('nav:workspaces.itOperations')} />}
+              {visibleWorkspaces.includes('portfolio') && <Tab component={Link} to={workspaceRoutes.portfolio} value="portfolio" label={t('nav:workspaces.portfolio')} />}
               {visibleWorkspaces.includes('knowledge') && <Tab component={Link} to={workspaceRoutes.knowledge} value="knowledge" label={t('nav:workspaces.knowledge')} />}
               {visibleWorkspaces.includes('ops') && <Tab component={Link} to={workspaceRoutes.ops} value="ops" label={t('nav:workspaces.budgetManagement')} />}
               {visibleWorkspaces.includes('master-data') && <Tab component={Link} to={workspaceRoutes['master-data']} value="master-data" label={t('nav:workspaces.masterData')} />}
