@@ -17,7 +17,7 @@ Cada fuente tiene un interruptor. Un interruptor se guarda en cuanto lo cambia y
 
 | Interruptor | Qué lee | Por defecto |
 |-------------|---------|-------------|
-| **Vulnerabilidades (NVD, CISA, EPSS, ENISA)** | Las vulnerabilidades que publica la NVD para los productos CPE que nombran sus tecnologías, cada 6 horas, y las señales de explotación: el catálogo de la CISA de vulnerabilidades explotadas, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Consulte [Vulnerabilidades](vulnerabilities.md). | Activado en la nube, desactivado en local |
+| **Vulnerabilidades (NVD, CISA, EPSS, ENISA)** | Las vulnerabilidades que publica la NVD, cada 6 horas, para los productos CPE que nombran sus tecnologías, y para el kernel de Linux cuando un servidor tiene uno examinado. También las señales de explotación: el catálogo de la CISA de vulnerabilidades explotadas, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Consulte [Vulnerabilidades](vulnerabilities.md). | Activado en la nube, desactivado en local |
 | **Lista publicada de CVE (CVE.org)** | Las fichas que los editores escriben sobre sus propios productos, leídas con las vulnerabilidades. Disponible solo mientras las vulnerabilidades están activadas. | Sigue a las vulnerabilidades |
 | **Catálogo de tecnologías (endoflife.date)** | Las nuevas versiones y fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías, cada día. Desactivado, cada versión de Kadratis trae su propio catálogo al arrancar. Consulte [Versiones del catálogo](technologies.md#versiones-del-catalogo). | Activado en la nube, desactivado en local |
 

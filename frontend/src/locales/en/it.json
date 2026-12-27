@@ -1057,7 +1057,7 @@
           "fixedOnly": "only fixed vulnerabilities are published by this distribution",
           "partial": "Packages not examined: the inventory lists only part of the packages of this server.",
           "partial_container": "Packages not examined: the file lists only part of the packages of this image.",
-          "many_versions": "Packages not examined: the file lists more than 20 versions of one package, so it does not describe one image.",
+          "many_versions": "Packages not examined: the file lists more than 20 versions of one package, so it cannot be the file of a single image.",
           "failed": "Packages not examined: the examination of this container failed. Add a new file of its image.",
           "no_system": "Packages not examined: the file does not name a Linux distribution.",
           "not_examined": "Packages not examined: this version of Kadratis does not cover {{release}}.",
