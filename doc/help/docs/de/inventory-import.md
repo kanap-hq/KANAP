@@ -15,7 +15,7 @@ Ihre Datensätze ändern sich nur mit dieser Schaltfläche. Es gibt eine Ausnahm
 
 - Pfad: **IT-Landschaft > Inventarimport**, in der Gruppe **Infrastruktur**, unter **Assets**
 - Route: `/it/inventory`
-- Berechtigung: `infrastructure:admin`, um die Seite zu sehen und für alles, was sie bietet. Um Software mit einer Ihrer Anwendungen zu verknüpfen, brauchen Sie außerdem `applications:member`.
+- Berechtigung: `infrastructure:admin`, um die Seite zu sehen und für alles, was sie bietet. Um Software mit einer Ihrer Anwendungen zu verknüpfen, brauchen Sie außerdem `applications:member`. Um die Erfassung der Dienstprogramme zu beenden oder wieder aufzunehmen, brauchen Sie `settings:admin`.
 
 Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, die Sie nicht sehen können“. Diese Zeile beantwortet jemand, der sie sehen kann.
 
@@ -49,7 +49,7 @@ Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist 
 | **Server-ID** | Seine Kennung in Ihrem Inventarwerkzeug. An ihr wird der Server von einer Datei zur nächsten erkannt, auch nach einer Umbenennung. |
 | **Vollständiger Name (FQDN)** | Zum Beispiel `srv-app-01.example.com`. An ihm wird der Server erkannt, wenn es keine Kennung gibt. |
 | **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
-| **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. |
+| **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. Maschinen mit Windows 10 und 11 sind Arbeitsplatzrechner, unabhängig von dieser Spalte. |
 | **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. Bei Linux ist der Build der laufende Kernel, wie `uname -r` ihn ausgibt. |
 | **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. Ein Text wie `latest` oder `installed` ist keine Versionsnummer: siehe [Versionen ohne Nummer](#versionen-ohne-nummer). |
 | **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. Ist es angegeben und enthält die Datei alle Pakete des Servers, werden die [Linux-Pakete](vulnerabilities.md#linux-packages) einzeln untersucht. |
@@ -93,13 +93,13 @@ Die Software eines Servers, der auf eine Antwort wartet, wartet mit ihm.
 
 ### Software
 
-Wenn Kadratis einen Vorschlag hat, bittet es Sie, ihn zu bestätigen. **Etwas anderes** öffnet die anderen Vorschläge und eine Suche in Ihren Technologien, Ihren Anwendungen, dem Katalog und den Namen auf CVE.org.
+Kadratis gibt jeder Software einen der [drei Typen](utilities.md#three-types): Anwendung, Technologie oder Dienstprogramm. Ein Produkt des Katalogs ist eine Technologie. Agenten, Browser, Büro- und Administrationswerkzeuge sind Dienstprogramme. Eine Software, die den Namen einer Ihrer Anwendungen trägt, wird dieser Anwendung zugeordnet.
 
-Wenn es den Namen nicht kennt, sagen Sie, worum es sich handelt:
+Kadratis fragt Sie nur nach der Software, die es nicht einordnen kann:
 
-- **Eine Anwendung**: ein für Sie geschriebenes Programm oder ein Dienst mit eigenen Verantwortlichen. Die Aktualisierung legt die Anwendung an, mit einer Bereitstellung in der Umgebung jedes Servers, auf dem die Software läuft, und verknüpft die Server mit ihr. Sie brauchen die Berechtigung `applications:member`.
-- **Eine Technologie**: Software, die Sie über ihre Versionen und Schwachstellen verfolgen. Auch sie wird bei der Aktualisierung angelegt.
-- **Schon in Kadratis…**: öffnet die Suche. Um eine Anwendung oder eine Technologie unter einem anderen Namen anzulegen, geben Sie diesen Namen zuerst dort ein.
+- **Wenn es ein Produkt vorschlagen kann**, bittet es Sie, es zu bestätigen.
+- **Wenn es den Namen nicht kennt**, fragt es „Ein Dienstprogramm?“. **Ja, ein Dienstprogramm** legt eines an.
+- **Etwas anderes** öffnet die anderen Vorschläge und eine Suche in Ihren Technologien, Dienstprogrammen und Anwendungen, im Katalog und in den Namen von CVE.org. Sie können dort auch eine Technologie, eine Anwendung oder ein Dienstprogramm neu anlegen. Um einen anderen Namen zu vergeben, geben Sie ihn zuerst ein. Eine neue Anwendung erhält eine Bereitstellung in der Umgebung jedes Servers, auf dem die Software läuft, und erfordert die Berechtigung `applications:member`.
 - **Ignorieren**: lässt die Software beiseite, jetzt und bei den nächsten Importen.
 
 ### Abweichungen
@@ -125,7 +125,7 @@ Wenn Ihr Arbeitsbereich den Assistenten hat, geht Kad nach jedem Import die Frag
 
 Was Kad klärt, kommt unter **Was sich ändert** oder zu dem, was beiseitegelassen ist, mit dem Vermerk „Kad“ und seiner Begründung. Vor **Kadratis aktualisieren** wird nichts geschrieben, und Sie können jede seiner Antworten korrigieren.
 
-Er wählt unter den Vorschlägen einer Zeile oder lässt eine Komponente beiseite, deren Name sagt, was sie ist, etwa einen Treiber, ein Update oder eine Bibliothek. Er prüft jede Wahl zweimal. Wenn ein Zweifel bleibt, etwa bei einem anderen Hersteller oder einer möglichen Testmaschine, schlägt er eine Antwort vor: Die Frage bleibt, mit dem Vermerk „Kad“ und seiner Begründung. **Die 6 Vorschläge von Kad annehmen** nimmt sie alle zusammen an. Ohne Vorschlag sagt die Frage, was fehlt.
+Er wählt unter den Vorschlägen einer Zeile oder lässt eine Komponente beiseite, deren Name sagt, was sie ist, etwa einen Treiber, ein Update oder eine Bibliothek. Er prüft jede Wahl zweimal. Wenn ein Zweifel bleibt, etwa bei einem anderen Hersteller oder einer möglichen Testmaschine, schlägt er eine Antwort vor: Die Frage bleibt, mit dem Vermerk „Kad“ und seiner Begründung. **Die 6 Vorschläge von Kad annehmen** nimmt sie alle zusammen an. Ohne Vorschlag sagt die Frage, was fehlt. Er schlägt auch den Typ einer Software vor, mit seiner Begründung.
 
 Einige Entscheidungen treffen immer Sie:
 
@@ -145,15 +145,27 @@ Das KI-Modell erhält Hersteller, Name, Versionen und Systeme einer Software sow
 - **Neue Server**: Jeder hat einen Typ, eine Umgebung und einen Standort, vorgeschlagen nach dem Inventar, Ihrer letzten Wahl und Ihren anderen Servern. Ändern Sie sie in der Zeile, oder für alle neuen Server in der Zeile **Für alle**. **Ändern** verknüpft den Server mit einem vorhandenen Datensatz. **Ignorieren** lässt ihn beiseite, mit seiner Software.
 - **Server, die schon in Kadratis sind**: der Datensatz, als der jeder Server erkannt wurde, und warum.
 - **Aktualisierte Datensätze**: ein neues Betriebssystem oder eine neue genaue Nummer bei einem vorhandenen Server und die Abweichungen, bei denen Sie das Inventar übernommen haben.
-- **Software**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Was die Aktualisierung anlegt, trägt den Vermerk „neue Technologie“ oder „neue Anwendung“.
+- **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities).
 
 **Ändern** korrigiert, was Kadratis oder Kad gefunden hat. **Rückgängig** nimmt Ihre eigene Antwort zurück.
 
 Wenn Sie Software ändern oder ignorieren, die bereits auf Ihren Servern eingetragen ist, bleiben ihre Verknüpfungen bestehen. Kadratis fragt Sie dann, ob sie entfernt werden sollen.
 
+### Der Typ jeder Software { #utilities }
+
+Eine Software, die die Aktualisierung anlegt, hat ein Menü für ihren Typ: **Neue Anwendung**, **Neue Technologie** oder **Neues Dienstprogramm**. Kadratis schlägt einen vor. Ändern Sie ihn vor der Aktualisierung, und der Import merkt sich Ihre Wahl.
+
+Eine Software, die einer Ihrer Anwendungen zugeordnet wird, wird zu deren [verfolgter Software](applications.md#tracked-software). Die Aktualisierung verknüpft den Server mit der Anwendung und erfasst die Version. Sie brauchen die Berechtigung `applications:member`.
+
+Wenn Sie keine Dienstprogramme erfassen möchten, klicken Sie auf **Dienstprogramme nicht mehr erfassen** in der Gruppe **Dienstprogramme**. Sie brauchen das Recht, die Einstellungen der IT-Landschaft zu verwalten (`settings:admin`), und die Schaltfläche erscheint, wenn Schwachstellen verfolgt werden. Neue Dienstprogramme werden dann beiseitegelassen, unter **Dienstprogramme, die Sie nicht erfassen**. Die vorhandenen bleiben aktuell. **Aufheben** erfasst ein einzelnes, und **Dienstprogramme wieder erfassen** holt alle zurück.
+
+Nach der Aktualisierung öffnet **Dienstprogramme anzeigen** ihre Liste. Siehe [Dienstprogramme](utilities.md).
+
 ### Was beiseitegelassen ist
 
 **Zeigen, was beiseitegelassen ist (128)** unten auf der Seite zeigt, was nicht geschrieben wird, gruppiert nach Grund. Kadratis lässt von selbst beiseite: Komponenten des Systems, mitgelieferte Anwendungen, Updates, Bibliotheken, die üblichen Pakete der Linux-Distributionen und Arbeitsplatzrechner. Gelesen werden nur die Arbeitsplatzrechner, die bereits einen Datensatz in Ihren Assets haben.
+
+**Arbeitsplatzrechner**: Eine Maschine mit Windows 10 oder 11 ist ein Arbeitsplatzrechner. Die Zeile unter dem Titel zählt sie, zum Beispiel „3 Arbeitsplatzrechner mit Windows 11 ausgelassen“, mit **Aufheben**. Verwenden Sie es, wenn einige dieser Maschinen als Server dienen: Sie werden dann wie die anderen gelesen. Bei mehr als 200 kommt ihre Software mit dem nächsten Lesen.
 
 Was beiseitegelassen ist, bleibt es auch bei späteren Importen, unabhängig von der Version, bis Sie auf **Aufheben** klicken. Bei einer Zeile, die Kadratis selbst beiseitegelassen hat, wählen Sie dann, worum es sich handelt. Eine Komponente, die Kad beiseitegelassen hat, wird erneut geprüft, wenn ein Import ein Produkt findet, das sie sein könnte.
 

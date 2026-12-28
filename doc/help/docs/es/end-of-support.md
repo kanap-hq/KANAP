@@ -14,10 +14,10 @@ Lo que vigila el informe:
 |---|---|---|
 | **Tecnología** | Una versión en uso en un servidor en servicio, o declarada por una aplicación en servicio | El fin del soporte estándar y extendido de la versión, en la [tecnología](technologies.md#resumen) |
 | **Sistema operativo** | Una versión de un sistema operativo en uso en un servidor en servicio | El fin del soporte estándar y extendido de la versión, en la tecnología de la familia **Sistema operativo** |
-| **Aplicación** | Una aplicación en servicio | Su fecha de fin de soporte |
+| **Aplicación** | Una aplicación en servicio | Su fecha de fin de soporte. Sin fecha, el fin de soporte más próximo de su [software seguido](applications.md#tracked-software), con esa versión en la columna **Versión** |
 | **Hardware** | Un activo físico en servicio | Su fin de vida o el fin de su contrato de soporte, indicado en la columna **Versión** |
 
-Quedan fuera los activos retirados, las aplicaciones desactivadas y las versiones que nadie usa.
+Quedan fuera los activos retirados, las aplicaciones desactivadas y las versiones que nadie usa. También las [utilidades](utilities.md): sus fines de soporte aparecen en sus propias fichas.
 
 **Filtros**:
 

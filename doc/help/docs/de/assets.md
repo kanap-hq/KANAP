@@ -229,7 +229,7 @@ Der Reiter Übersicht ist die Startseite des Assets.
 
 ### Betrieb { #operations }
 
-Der Reiter Betrieb zeigt den Cluster des Assets und was darauf läuft: die Anwendungen, die es hostet, die Technologien, die es trägt, und ihre Schwachstellen. Er öffnet sich, sobald das Asset erstellt ist.
+Der Reiter Betrieb zeigt den Cluster des Assets und was darauf läuft: die Anwendungen, die es hostet, die Technologien und Dienstprogramme, die es trägt, und ihre Schwachstellen. Er öffnet sich, sobald das Asset erstellt ist.
 
 **Cluster**, oben im Reiter:
 
@@ -268,6 +268,10 @@ Ist eine Anwendung jedem Mitglied in Betrieb eines Clusters direkt zugeordnet, n
 
 Die Notizen einer Installation ändern Sie im Reiter **Server** der Technologie. Siehe [Technologien](technologies.md#server).
 
+Die [verfolgte Software](applications.md#tracked-software) einer Anwendung steht ebenfalls in dieser Tabelle, unter dem Namen und der Referenz der Anwendung, mit **Anwendung** als Familie. Ihre Version ändern Sie bei der Anwendung.
+
+**Dienstprogramme (n)**, eine geschlossene Zeile unter der Tabelle, enthält die auf diesem Asset installierten [Dienstprogramme](utilities.md). Klicken Sie darauf, um Referenz, Name und Version zu sehen. Wenn Schwachstellen verfolgt werden, gibt die letzte Spalte die zu prüfenden Schwachstellen in den Warnungen an. Bei einem Dienstprogramm außerhalb der Warnungen öffnet **Ansehen** die Seite [Schwachstellen](vulnerabilities.md) mit allen. Sie erhöhen die Zähler des Assets nicht, solange sie außerhalb der Warnungen sind.
+
 #### Betriebssystem
 
 Ein Server hat ein Betriebssystem: eine Technologie der Familie **Betriebssystem**, mit ihrer Version.
@@ -284,11 +288,11 @@ Das Betriebssystem erscheint in der Spalte **OS** der Liste, in der Mitgliederta
 
 #### Schwachstellen
 
-Wenn Schwachstellen verfolgt werden, listet der letzte Abschnitt des Reiters die noch zu prüfenden Schwachstellen der auf diesem Asset erfassten Technologien, in den Warnungen. Die Zahl neben dem Titel ist die Zahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick darauf öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset. Eine Zeile pro Technologie und Version:
+Wenn Schwachstellen verfolgt werden, listet der letzte Abschnitt des Reiters die noch zu prüfenden Schwachstellen der auf diesem Asset erfassten Software, in den Warnungen. Die Zahl neben dem Titel ist die Zahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick darauf öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset. Eine Zeile pro Software und Version:
 
 | Spalte | Was sie zeigt |
 |---|---|
-| **Technologie**, **Version** | Die Technologie und ihre Version. **Version nicht erfasst (möglicherweise betroffen)**, wenn das Asset keine Version nennt |
+| **Software**, **Version** | Die Software und ihre Version. **Version nicht erfasst (möglicherweise betroffen)**, wenn das Asset keine Version nennt |
 | **Krit.**, **Hoch**, **Mittel**, **Niedrig**, **N. bew.** | Eine Spalte pro Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Nicht bewertet, der volle Name im Tooltip der Überschrift): die noch zu prüfenden Schwachstellen. Eine mit **Keine** bewertete Schwachstelle zählt bei **Niedrig** |
 | **Gesamt** | Die verschiedenen noch zu prüfenden Schwachstellen dieser Zeile |
 

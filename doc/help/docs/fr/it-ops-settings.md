@@ -444,7 +444,7 @@ Catégories utilisées pour classer les entrées du registre des incidents.
 
 ## Vulnérabilités { #vulnerabilities }
 
-L'onglet **Vulnérabilités** contient quatre paramètres pour tout l'espace de travail. Chaque choix s'enregistre dès que vous le faites.
+L'onglet **Vulnérabilités** contient six paramètres pour tout l'espace de travail. Chaque choix s'enregistre dès que vous le faites.
 
 | Paramètre | Ce qu'il fait | Par défaut |
 |---|---|---|
@@ -452,8 +452,12 @@ L'onglet **Vulnérabilités** contient quatre paramètres pour tout l'espace de 
 | **Sévérité** | La sévérité la plus basse envoyée par e-mail : **Critique**, **Élevée**, **Moyenne** ou **Faible** | **Élevée** |
 | **Vulnérabilités à confirmer** | Si les e-mails comprennent les vulnérabilités que la version connue ou les sources ne permettent pas de trancher. Leur colonne **Correspondance** commence par « À confirmer » | Activé |
 | **Kad vérifie chaque import** | Si Kad répond à ce qu'il peut parmi les questions après chaque [import d'inventaire](inventory-import.md#kad). Désactivé, il vérifie quand vous le demandez. Ce paramètre s'affiche quand votre espace de travail a l'assistant | Activé |
+| **Recenser les utilitaires lus dans l'inventaire** | Si l'[import de l'inventaire](inventory-import.md#utilities) recense les outils courants comme Chrome, 7-Zip ou les agents. Désactivé, il laisse les nouveaux de côté, et vos fiches actuelles restent | Activé |
+| **Inclure les utilitaires dans les alertes de vulnérabilité** | Si les vulnérabilités de vos [utilitaires](utilities.md#alerts) comptent dans les listes, sur les fiches et sur le tableau de bord. Désactivé, elles restent visibles sur la fiche de chaque utilitaire et sur la page Vulnérabilités | Désactivé |
 
 **Systèmes d'exploitation** vaut pour les systèmes d'exploitation dont personne n'a réglé les alertes. Quand quelqu'un a inclus ou exclu un système d'exploitation ou l'une de ses versions, ce choix reste. Voir [Serveurs dont la version exacte est connue](vulnerabilities.md#known-servers).
+
+**Inclure les utilitaires dans les alertes de vulnérabilité** vaut pour les utilitaires dont personne n'a réglé les alertes. Quand quelqu'un a utilisé l'interrupteur d'un utilitaire ou de l'une de ses versions, ce choix reste. Activer ce paramètre n'annonce rien de ce qui a été publié avant.
 
 **Sévérité** et **Vulnérabilités à confirmer**, sous **Notifications par e-mail**, ne changent que les e-mails. La page Vulnérabilités et les compteurs restent les mêmes. Une vulnérabilité connue comme exploitée est toujours envoyée. Voir [Notifications par e-mail](vulnerabilities.md#notifications-par-e-mail).
 

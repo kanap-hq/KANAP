@@ -4,17 +4,18 @@ Technologies record what the IT department runs or subscribes to so that applica
 
 ## What counts as a technology
 
-Kadratis describes your landscape in three boxes:
+Kadratis describes your landscape in four boxes:
 
 | Box | What it holds | Examples |
 |---|---|---|
 | **Applications** | What business users work in | ERP, CRM, payroll, intranet |
 | **Technologies** | What the IT runs or subscribes to for those applications | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **[Utilities](utilities.md)** | Common tools installed on the servers | Browsers, 7-Zip, backup agents |
 | **Assets** | Where it runs | Servers, virtual machines, clusters, cloud databases |
 
 A server carries technologies. An application is hosted on servers and depends on technologies.
 
-Record an application for what you manage as a service, with its owners, criticality, contracts and costs. Record a technology for a product installed on your servers, followed through its versions, end of support dates and vulnerabilities. People rarely work in a technology itself, yet other applications fail or become exposed when it fails. One product can be both: see VMware vSphere below.
+Record an application for what you manage as a service, with its owners, criticality, contracts and costs. Record a technology for a product installed on your servers, followed through its versions, end of support dates and vulnerabilities. People rarely work in a technology itself, yet other applications fail or become exposed when it fails. One product can be both: see VMware vSphere below. A tool that nothing depends on is a utility: see [The three types](utilities.md#three-types).
 
 A few examples:
 
@@ -39,7 +40,7 @@ When Kadratis receives the CVE.org list, the search also shows **Other products 
 
 For any other product, click **Enter a technology missing from the catalog**. Fill in:
 
-- **Name** (required): unique among your technologies.
+- **Name** (required): unique among your technologies and your utilities.
 - **Family**: what kind of technology it is (database, hypervisor, directory and identity, and so on).
 - **Publisher**: suggestions come from your other technologies and from the catalog, so the same publisher keeps one spelling.
 - **Hosting type**: where the technology runs. **On-prem** by default. See [Hosting type](#hosting-type).
@@ -103,6 +104,7 @@ When vulnerabilities are followed, the **Publisher** column also opens the Vulne
 
 - **New technology** (`infrastructure:member`).
 - **Import links** (`infrastructure:member`) and **Export links**: load or download the links between technologies and servers or applications as a CSV file or an Excel workbook. See [Import and export links](#import-and-export-links).
+- **Change type** (`infrastructure:member`): turns the selected technologies into utilities or applications. See [Changing the type](utilities.md#change-type).
 - **Delete** the selected rows (`infrastructure:admin`). The confirmation counts what goes with them: links to servers and applications, contracts, budget lines, projects, incidents and documents.
 
 ---
@@ -117,6 +119,7 @@ The workspace has a header, a properties panel on the right, and seven tabs: **O
 - **Reference**: click to copy it.
 - **Lifecycle**: click to change it. A retired technology is no longer offered when you search for one to link.
 - **Family**.
+- **Change type** (`infrastructure:member`): see [Changing the type](#changing-type).
 - **Delete**, a trash icon (`infrastructure:admin`): the confirmation names what goes with the technology.
 
 ### Properties panel
@@ -304,15 +307,15 @@ When the technology or some of its versions are out of the alerts, a line at the
 
 Kadratis matches the technology again as soon as its identifiers, CVE.org names, versions, servers or applications change. **Refresh** (`infrastructure:member`) runs the comparison by hand.
 
-"No known vulnerability concerns this technology." shows only after a search that succeeded. Otherwise, the section says what is missing:
+"No known vulnerability concerns this software." shows only after a search that succeeded. Otherwise, the section says what is missing:
 
-- "No vulnerability can be looked up: this technology has no identifier." With the Member level on infrastructure, **Add one** opens the [identifiers](#vulnerability-identifiers).
+- "No vulnerability can be looked up: this software has no identifier." With the Member level on infrastructure, **Add one** opens the [identifiers](#vulnerability-identifiers).
 - "Searching for vulnerabilities…": Kadratis is reading a new CPE product identifier from the NVD.
 - "The search for vulnerabilities could not be completed."
 - "The CVE.org feed has not been read yet."
-- "Vulnerabilities are looked up by version, and this technology has none yet." When published vulnerabilities name it, the sentence gives their number instead: "7 published vulnerabilities name this technology. Record a version to know which ones concern you." With the Member level on infrastructure, **Add a version** opens the versions table. **Suggest versions**, beside it, offers versions to tick.
-- "No server or application uses this technology yet."
-- "Retired technology: vulnerabilities are not looked up."
+- "Vulnerabilities are looked up by version, and this software has none yet." When published vulnerabilities name it, the sentence gives their number instead: "7 published vulnerabilities name this software. Record a version to know which ones concern you." With the Member level on infrastructure, **Add a version** opens the versions table. **Suggest versions**, beside it, offers versions to tick.
+- "No server or application uses this software yet."
+- "Retired software: vulnerabilities are not looked up."
 
 ### Relations
 
@@ -419,7 +422,7 @@ A large file takes some time to load, and holds the links of its technologies un
 
 ## Where technologies appear
 
-- **Applications**: the **Technologies** section at the top of the Operations tab lists what an application depends on. See [Applications](applications.md#operations).
+- **Applications**: the **Technologies** section of the Operations tab lists what an application depends on. See [Applications](applications.md#operations).
 - **Assets**: the **Technologies** section of an asset's Operations tab lists what the server carries, its operating system first. See [Assets](assets.md#operations).
 - **Contracts**, **budget lines** and **incidents**: a **Technologies** field in their Relations tab, for users who can read the infrastructure.
 - **End of support** report: the versions that reach their end of support, operating systems included, what they touch, and the projects, requests and tasks that deal with them. See [End of support](end-of-support.md).
@@ -428,9 +431,9 @@ A large file takes some time to load, and holds the links of its technologies un
 - **Contacts**: the **Used by** section of a contact lists the technologies it supports. See [Contacts](contacts.md#where-contacts-are-used).
 - **Search**: the global search and the assistant's `@` mentions find technologies by name and by reference (`@TEC-4`).
 
-## Converting an application
+## Changing the type { #changing-type }
 
-A record created as an application may really be a technology, for example a database engine or a directory. Open the application and use **Convert to technology**. See [Applications](applications.md#converting-an-application-to-a-technology).
+A record created as an application may really be a technology, for example a database engine or a directory. A technology may really be a [utility](utilities.md), or an application your teams manage. Open the record and use **Change type**, or tick several records in the list. The versions, the servers and the vulnerabilities with your decisions stay. An operating system stays a technology. See [Changing the type](utilities.md#change-type) for what moves and what is lost.
 
 ## Ask the assistant
 
@@ -447,6 +450,7 @@ With the Member level on infrastructure, Kad also writes, and every change comes
 - Add, change or remove web links.
 - Record, change or clear the exact version of the technology on a server or an application. For the operating system of a server, Kad changes it on the server's record.
 - Turn vulnerability alerts on or off, for the technology or one version.
+- Change its type, for example to a utility.
 
 Kad names the family, lifecycle and other list values in your language, and refuses a value that matches more than one. It refuses a name shared by two users or two contacts, and two links with the same address. Ask, for example: "Adopt PostgreSQL from the Kadratis catalog", "Add version 17 to TEC-3", "Add Camille Roux as business owner of PostgreSQL", "Add the contact Oracle Support to the support of TEC-3", "Add the release notes link https://www.postgresql.org/docs/release/ to PostgreSQL" or "Exclude version 14 of TEC-3 from the alerts".
 

@@ -87,6 +87,10 @@
 
   "it_concepts": {
     "_note": "IT-specific terms",
+    "technology": { "fr": "technologie", "de": "Technologie", "es": "tecnología", "note": "Software type: other applications depend on it" },
+    "utility": { "fr": "utilitaire", "de": "Dienstprogramm", "es": "utilidad", "note": "Software type: a common tool installed on servers, listed and watched" },
+    "tracked software": { "fr": "logiciel suivi", "de": "verfolgte Software", "es": "software seguido", "note": "The published software an application is; its versions and vulnerabilities show on the application" },
+    "developed in house": { "fr": "développée en interne", "de": "intern entwickelt", "es": "desarrollada internamente", "note": "An application of your own: no vulnerability is published under its name" },
     "topology": { "fr": "topologie", "de": "Topologie", "es": "topología", "note": "Connection topology type" },
     "criticality": { "fr": "criticité", "de": "Kritikalität", "es": "criticidad", "note": "Business criticality level" },
     "lifecycle": { "fr": "cycle de vie", "de": "Lebenszyklus", "es": "ciclo de vida", "note": "Product/asset lifecycle" },

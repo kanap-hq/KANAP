@@ -46,6 +46,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 **Applications**
 
 - [Applications](applications.md): Documentez votre cartographie applicative
+- [Utilitaires](utilities.md): Recensez les outils courants installés sur vos serveurs et surveillez leurs vulnérabilités
 - [Interfaces](interfaces.md): Cartographiez les flux de données entre les applications
 - [Carte des interfaces](interface-map.md): Visualisez les relations entre interfaces
 
@@ -66,7 +67,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 - [Incidents](incidents.md): Enregistrez les incidents et ce qu'ils touchent
 - [Fins de support](end-of-support.md): Voyez ce qui atteint sa fin de support et ce que cela touche
-- [Vulnérabilités](vulnerabilities.md): Traitez les vulnérabilités publiées des technologies en service
+- [Vulnérabilités](vulnerabilities.md): Traitez les vulnérabilités publiées des logiciels en service
 
 **Paramètres**
 

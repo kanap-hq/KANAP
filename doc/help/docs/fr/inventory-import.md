@@ -15,7 +15,7 @@ Vos fiches ne changent qu'avec ce bouton. Il y a une exception : la mise à jour
 
 - Chemin : **Cartographie > Import de l'inventaire**, dans le groupe **Infrastructure**, sous **Actifs**
 - Route : `/it/inventory`
-- Permission : `infrastructure:admin`, pour voir la page et pour tout ce qu'elle permet. Pour lier un logiciel à l'une de vos applications, il faut aussi `applications:member`.
+- Permission : `infrastructure:admin`, pour voir la page et pour tout ce qu'elle permet. Pour lier un logiciel à l'une de vos applications, il faut aussi `applications:member`. Pour arrêter ou reprendre le recensement des utilitaires, il faut `settings:admin`.
 
 Une application que vous ne pouvez pas lire s'affiche « Une application que vous ne pouvez pas voir ». Une personne qui la voit répond pour cette ligne.
 
@@ -49,7 +49,7 @@ Un fichier contient au plus 20 Mo et 200 000 lignes. Découpez un fichier plus g
 | **Identifiant du serveur** | Son identifiant dans votre outil d'inventaire. Il permet de reconnaître le serveur d'un fichier à l'autre, même après un changement de nom. |
 | **Nom complet (FQDN)** | Par exemple `srv-app-01.example.com`. Il permet de reconnaître le serveur quand il n'y a pas d'identifiant. |
 | **Numéro de série** | Le moyen le plus sûr de retrouver le serveur parmi vos actifs. |
-| **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. |
+| **Type de machine** | Par exemple `serveur` ou `ordinateur portable`. Il distingue les postes de travail. Les machines Windows 10 et 11 sont des postes de travail, quoi que dise cette colonne. |
 | **Système d'exploitation**, **Version du système**, **Build du système** | Le système d'exploitation du serveur, avec son numéro exact. Pour Linux, le build est le noyau qui tourne, tel que `uname -r` le donne. |
 | **Éditeur**, **Logiciel**, **Version** | Ce qui est installé, tel que votre outil l'écrit. Donnez le numéro de version complet : c'est à lui que les vulnérabilités sont comparées. Un texte comme `latest` ou `installed` n'est pas un numéro de version : voir [Versions sans numéro](#versions-sans-numero). |
 | **Format du paquet** | Pour un paquet Linux : `deb`, `rpm` ou `apk`. Avec lui, et si le fichier contient tous les paquets du serveur, les [paquets Linux](vulnerabilities.md#linux-packages) sont examinés un par un. |
@@ -93,13 +93,13 @@ Les logiciels d'un serveur qui attend une réponse attendent avec lui.
 
 ### Logiciels
 
-Quand Kadratis a une proposition, il vous demande de la confirmer. **Autre chose** ouvre les autres propositions et une recherche dans vos technologies, vos applications, le catalogue et les noms de CVE.org.
+Kadratis donne à chaque logiciel l'un des [trois types](utilities.md#three-types) : application, technologie ou utilitaire. Un produit du catalogue est une technologie. Les agents, les navigateurs, les outils bureautiques et d'administration sont des utilitaires. Un logiciel qui porte le nom de l'une de vos applications rejoint cette application.
 
-Quand il ne connaît pas le nom, vous dites ce que c'est :
+Kadratis ne vous interroge que sur les logiciels qu'il ne sait pas placer :
 
-- **Une application** : un programme écrit pour vous, ou un service qui a ses propres responsables. La mise à jour crée l'application, avec un déploiement dans l'environnement de chaque serveur qui a ce logiciel, et lui relie les serveurs. Il faut la permission `applications:member`.
-- **Une technologie** : un logiciel que vous suivez par ses versions et ses vulnérabilités. La mise à jour la crée aussi.
-- **Déjà dans Kadratis…** : ouvre la recherche. Pour créer une application ou une technologie sous un autre nom, tapez-y d'abord ce nom.
+- **Quand il a un produit à proposer**, il vous demande de le confirmer.
+- **Quand il ne connaît pas le nom**, il demande « Un utilitaire ? ». **Oui, un utilitaire** en crée un.
+- **Autre chose** ouvre les autres propositions et une recherche dans vos technologies, vos utilitaires, vos applications, le catalogue et les noms de CVE.org. Vous pouvez aussi y créer une technologie, une application ou un utilitaire. Pour lui donner un autre nom, tapez d'abord ce nom. Une nouvelle application reçoit un déploiement dans l'environnement de chaque serveur qui a ce logiciel, et demande la permission `applications:member`.
 - **Ignorer** : laisse le logiciel de côté, maintenant et aux prochains imports.
 
 ### Différences
@@ -125,7 +125,7 @@ Quand votre espace de travail a l'assistant, Kad parcourt les questions après c
 
 Ce que Kad tranche rejoint **Ce qui va changer** ou ce qui est laissé de côté, avec la marque « Kad » et sa raison. Rien n'est écrit avant **Mettre à jour Kadratis**, et vous pouvez corriger chacune de ses réponses.
 
-Il choisit parmi les propositions d'une ligne, ou laisse de côté un composant dont le nom dit ce que c'est, comme un pilote, une mise à jour ou une bibliothèque. Il vérifie chaque choix deux fois. Quand un doute reste, par exemple un autre éditeur ou une machine qui est peut-être une machine de test, il suggère une réponse : la question reste, avec la marque « Kad » et sa raison. **Accepter les 6 suggestions de Kad** les accepte toutes ensemble. Sans suggestion, la question dit ce qui manque.
+Il choisit parmi les propositions d'une ligne, ou laisse de côté un composant dont le nom dit ce que c'est, comme un pilote, une mise à jour ou une bibliothèque. Il vérifie chaque choix deux fois. Quand un doute reste, par exemple un autre éditeur ou une machine qui est peut-être une machine de test, il suggère une réponse : la question reste, avec la marque « Kad » et sa raison. **Accepter les 6 suggestions de Kad** les accepte toutes ensemble. Sans suggestion, la question dit ce qui manque. Il propose aussi le type d'un logiciel, avec sa raison.
 
 Certaines décisions vous reviennent toujours :
 
@@ -145,15 +145,27 @@ Le modèle d'IA reçoit l'éditeur, le nom, les versions et les systèmes d'un l
 - **Nouveaux serveurs** : chacun a un type, un environnement et un site, proposés d'après l'inventaire, vos derniers choix et vos autres serveurs. Changez-les sur la ligne, ou pour tous les nouveaux serveurs sur la ligne **Pour tous**. **Modifier** relie le serveur à une fiche que vous avez déjà. **Ignorer** le laisse de côté, avec ses logiciels.
 - **Serveurs déjà dans Kadratis** : la fiche reconnue pour chaque serveur, et pourquoi.
 - **Fiches mises à jour** : un nouveau système d'exploitation ou un nouveau numéro exact sur un serveur que vous avez déjà, et les différences où vous avez pris l'inventaire.
-- **Logiciels** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Ce que la mise à jour crée porte la mention « nouvelle technologie » ou « nouvelle application ».
+- **Applications**, **Technologies** et **Utilitaires** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Voir [Le type de chaque logiciel](#utilities).
 
 **Modifier** corrige ce que Kadratis ou Kad a trouvé. **Annuler** annule votre propre réponse.
 
 Quand vous modifiez ou ignorez un logiciel déjà écrit sur vos serveurs, ses liens restent. Kadratis vous demande alors s'il faut les retirer.
 
+### Le type de chaque logiciel { #utilities }
+
+Un logiciel que la mise à jour crée a un menu pour son type : **Nouvelle application**, **Nouvelle technologie** ou **Nouvel utilitaire**. Kadratis en propose un. Changez-le avant de mettre à jour, et l'import retient votre choix.
+
+Un logiciel qui rejoint l'une de vos applications devient son [logiciel suivi](applications.md#tracked-software). La mise à jour relie le serveur à l'application et renseigne la version. Il faut la permission `applications:member`.
+
+Si vous ne voulez pas recenser les utilitaires, cliquez sur **Ne plus recenser les utilitaires** dans le groupe **Utilitaires**. Il faut le droit d'administrer les paramètres de la cartographie (`settings:admin`), et le bouton s'affiche quand les vulnérabilités sont suivies. Les nouveaux utilitaires sont alors laissés de côté, sous **Utilitaires, que vous ne recensez pas**. Ceux que vous avez déjà restent à jour. **Reprendre** en recense un seul, et **Recenser de nouveau les utilitaires** les ramène tous.
+
+Après la mise à jour, **Voir les utilitaires** ouvre leur liste. Voir [Utilitaires](utilities.md).
+
 ### Ce qui est laissé de côté
 
 **Voir ce qui est laissé de côté (128)**, en bas de la page, montre ce qui ne sera pas écrit, regroupé par raison. Kadratis laisse de côté de lui-même les composants du système, les applications livrées avec lui, les mises à jour, les bibliothèques, les paquets courants des distributions Linux et les postes de travail. Il lit seulement les postes de travail qui ont déjà une fiche dans vos actifs.
+
+**Postes de travail** : une machine sous Windows 10 ou 11 est un poste de travail. La ligne sous le titre les compte, par exemple « 3 postes Windows 11 laissés de côté », avec **Reprendre**. Utilisez-le quand certaines de ces machines servent de serveurs : elles sont alors lues comme les autres. Au-delà de 200, leurs logiciels arrivent avec la lecture suivante.
 
 Ce qui est laissé de côté le reste aux prochains imports, quelle que soit sa version, jusqu'à ce que vous cliquiez sur **Reprendre**. Sur une ligne que Kadratis a laissée de côté lui-même, vous choisissez alors ce que c'est. Un composant laissé de côté par Kad est examiné de nouveau quand un import trouve un produit auquel il pourrait correspondre.
 

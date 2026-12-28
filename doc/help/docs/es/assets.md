@@ -229,7 +229,7 @@ La pestaña Vista general es la página de inicio del activo.
 
 ### Operaciones { #operations }
 
-La pestaña Operaciones muestra el clúster del activo y lo que se ejecuta en él: las aplicaciones que aloja, las tecnologías que lleva y sus vulnerabilidades. Se abre una vez creado el activo.
+La pestaña Operaciones muestra el clúster del activo y lo que se ejecuta en él: las aplicaciones que aloja, las tecnologías y utilidades que lleva, y sus vulnerabilidades. Se abre una vez creado el activo.
 
 **Clúster**, en la parte superior de la pestaña:
 
@@ -268,6 +268,10 @@ En un clúster, cuando una aplicación está asignada directamente a cada uno de
 
 Las notas de una instalación se cambian desde la pestaña **Servidores** de la tecnología. Consulte [Tecnologías](technologies.md#servidores).
 
+El [software seguido](applications.md#tracked-software) de una aplicación también figura en esta tabla, con el nombre y la referencia de la aplicación, y **Aplicación** como familia. Su versión se cambia en la aplicación.
+
+**Utilidades (n)**, una línea cerrada bajo la tabla, contiene las [utilidades](utilities.md) instaladas en este activo. Haga clic en ella para ver su referencia, su nombre y su versión. Cuando se siguen las vulnerabilidades, la última columna da las vulnerabilidades por revisar que están en las alertas. Para una utilidad fuera de las alertas, **Ver** abre la página [Vulnerabilidades](vulnerabilities.md) con todas las suyas. No suman nada en los recuentos del activo mientras están fuera de las alertas.
+
 #### Sistema operativo
 
 Un servidor tiene un sistema operativo: una tecnología de la familia **Sistema operativo**, con su versión.
@@ -284,11 +288,11 @@ El sistema operativo aparece en la columna **OS** de la lista, en la tabla de mi
 
 #### Vulnerabilidades
 
-Cuando se siguen las vulnerabilidades, la última sección de la pestaña lista las vulnerabilidades aún por revisar en las tecnologías registradas en este activo, en las alertas. El número junto al título es el de vulnerabilidades distintas por revisar: haga clic en él para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo. Una línea por tecnología y versión:
+Cuando se siguen las vulnerabilidades, la última sección de la pestaña lista las vulnerabilidades aún por revisar en el software registrado en este activo, en las alertas. El número junto al título es el de vulnerabilidades distintas por revisar: haga clic en él para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo. Una línea por software y versión:
 
 | Columna | Qué muestra |
 |---|---|
-| **Tecnología**, **Versión** | La tecnología y su versión. **Versión no registrada (potencialmente afectada)** cuando el activo no indica ninguna versión |
+| **Software**, **Versión** | El software y su versión. **Versión no registrada (potencialmente afectada)** cuando el activo no indica ninguna versión |
 | **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
 | **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
 

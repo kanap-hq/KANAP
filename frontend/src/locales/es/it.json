@@ -1327,7 +1327,7 @@
         "softwareTitle": "¿Qué es {{name}}?",
         "otherwise": "Si no",
         "ignoreHint": "La fila pasa a lo que se deja de lado. Podrá retomarla más adelante.",
-        "newUtilityHint": "Una herramienta común instalada en sus servidores: registrarla y vigilarla, nada más."
+        "newUtilityHint": "Una herramienta común, instalada en sus servidores: para registrar y vigilar, nada más."
       },
       "create": {
         "kind": "Tipo",
@@ -5123,7 +5123,7 @@
     "meaning": {
       "application": "Sus equipos la usan y usted la gestiona: responsables, presupuesto, despliegues.",
       "technology": "Otras aplicaciones dependen de ella: base de datos, servidor web, lenguaje.",
-      "utility": "Una herramienta corriente, instalada en sus servidores: para inventariar y vigilar, nada más."
+      "utility": "Una herramienta común, instalada en sus servidores: para registrar y vigilar, nada más."
     },
     "save": {
       "application": "Cambiar a aplicación",

@@ -46,6 +46,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 **Aplicaciones**
 
 - [Aplicaciones](applications.md): Documentación de su panorama de aplicaciones
+- [Utilidades](utilities.md): Registro de las herramientas comunes de sus servidores y vigilancia de sus vulnerabilidades
 - [Interfaces](interfaces.md): Mapeo de flujos de datos entre aplicaciones
 - [Mapa de interfaces](interface-map.md): Visualización de las relaciones entre interfaces
 
@@ -66,7 +67,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 - [Incidentes](incidents.md): Registro de los incidentes y de lo que afectan
 - [Fin de soporte](end-of-support.md): Lo que llega a su fin de soporte y lo que afecta
-- [Vulnerabilidades](vulnerabilities.md): Revisión de las vulnerabilidades publicadas de las tecnologías en uso
+- [Vulnerabilidades](vulnerabilities.md): Revisión de las vulnerabilidades publicadas del software en uso
 
 **Configuración**
 

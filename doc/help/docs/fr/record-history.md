@@ -5,7 +5,7 @@ L'historique d'une fiche liste les modifications qui lui ont été apportées : 
 ## Où le trouver
 
 - **Onglet Historique**, le dernier onglet de la fiche : lignes budgétaires (voir [Lignes budgétaires](budget-lines.md#historique)), contrats, sociétés, départements, fournisseurs, sites, connexions, interfaces, applications, actifs, technologies, incidents, projets, demandes, tâches et contributeurs.
-- **Bouton Historique** dans l'en-tête, qui ouvre l'historique dans un panneau latéral : comptes, centres de coûts, calendriers de jours ouvrés, processus métier, dimensions et valeurs analytiques, et contacts.
+- **Bouton Historique** dans l'en-tête, qui ouvre l'historique dans un panneau latéral : [utilitaires](utilities.md), comptes, centres de coûts, calendriers de jours ouvrés, processus métier, dimensions et valeurs analytiques, et contacts.
 - **Onglet Historique** d'un document de la base de connaissances, sous la liste de ses versions.
 - **Onglet Historique** dans la fenêtre d'une personne, après **Identité** et **Accès aux données** (**Administration > Utilisateurs**), et **bouton Historique** dans la carte d'un rôle (**Administration > Rôles**).
 

@@ -5,7 +5,7 @@ El historial de un registro lista los cambios que se le han hecho: quién cambi�
 ## Dónde encontrarlo
 
 - **Pestaña Historial**, la última pestaña del registro: líneas presupuestarias (vea [Líneas presupuestarias](budget-lines.md#historial)), contratos, empresas, departamentos, proveedores, ubicaciones, conexiones, interfaces, aplicaciones, activos, tecnologías, incidentes, proyectos, solicitudes, tareas y colaboradores.
-- **Botón Historial** en la cabecera, que abre el historial en un panel lateral: cuentas, centros de coste, calendarios laborales, procesos de negocio, dimensiones y valores analíticos, y contactos.
+- **Botón Historial** en la cabecera, que abre el historial en un panel lateral: [utilidades](utilities.md), cuentas, centros de coste, calendarios laborales, procesos de negocio, dimensiones y valores analíticos, y contactos.
 - **Pestaña Historial** de un documento de la base de conocimiento, debajo de la lista de sus versiones.
 - **Pestaña Historial** en la ventana de una persona, después de **Identidad** y **Acceso a los datos** (**Administración > Usuarios**), y **botón Historial** en la tarjeta de un rol (**Administración > Roles**).
 

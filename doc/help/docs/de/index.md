@@ -46,6 +46,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 **Anwendungen**
 
 - [Anwendungen](applications.md): Ihre Anwendungslandschaft dokumentieren
+- [Dienstprogramme](utilities.md): Die gängigen Werkzeuge auf Ihren Servern erfassen und ihre Schwachstellen überwachen
 - [Schnittstellen](interfaces.md): Datenflüsse zwischen Anwendungen abbilden
 - [Schnittstellenkarte](interface-map.md): Schnittstellenbeziehungen visualisieren
 
@@ -66,7 +67,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 - [Vorfälle](incidents.md): Vorfälle erfassen und was sie betreffen
 - [Supportende](end-of-support.md): Sehen, was sein Supportende erreicht und was es betrifft
-- [Schwachstellen](vulnerabilities.md): Die veröffentlichten Schwachstellen der Technologien im Einsatz prüfen
+- [Schwachstellen](vulnerabilities.md): Die veröffentlichten Schwachstellen der eingesetzten Software prüfen
 
 **Einstellungen**
 

@@ -46,6 +46,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 **Applications**
 
 - [Applications](applications.md): Document your application landscape
+- [Utilities](utilities.md): List the common tools installed on your servers and watch their vulnerabilities
 - [Interfaces](interfaces.md): Map data flows between applications
 - [Interface Map](interface-map.md): Visualize interface relationships
 
@@ -66,7 +67,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 - [Incidents](incidents.md): Record incidents and what they affect
 - [End of support](end-of-support.md): See what reaches its end of support and what it touches
-- [Vulnerabilities](vulnerabilities.md): Review the published vulnerabilities of the technologies in use
+- [Vulnerabilities](vulnerabilities.md): Review the published vulnerabilities of the software in use
 
 **Settings**
 
