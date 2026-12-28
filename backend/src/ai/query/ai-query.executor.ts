@@ -220,6 +220,7 @@ import {
   referenceSearchWords,
   type AiScreenLanguage,
 } from '../ai-unread-families';
+import { kindAnd } from '../../technologies/software-kind';
 
 function scalar(value: unknown): string | number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -4872,6 +4873,7 @@ export class AiQueryExecutor {
     const rows: Array<{ value: string }> = await context.manager.query(
       `SELECT DISTINCT v.label AS value
          FROM technology_versions v
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', ['technology'])}
         WHERE v.tenant_id = $1 AND btrim(v.label) <> ''
         ORDER BY value ASC NULLS LAST
         LIMIT 5000`,
@@ -4902,6 +4904,7 @@ export class AiQueryExecutor {
       const rows: Array<{ value: string | null }> = await context.manager.query(
         `SELECT DISTINCT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS value
            FROM technology_owners o
+           JOIN technologies t ON t.tenant_id = o.tenant_id AND t.id = o.technology_id${kindAnd('t', ['technology'])}
            JOIN users u ON u.id = o.user_id AND u.tenant_id = o.tenant_id
           WHERE o.tenant_id = $1${type ? ` AND o.owner_type = '${type}'` : ''}
           ORDER BY value ASC NULLS LAST

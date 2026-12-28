@@ -18,6 +18,7 @@ import {
 import { defaultVulnerabilityAlerts } from '../vulnerabilities/vulnerability-alerts';
 import { readTechnology, resolveVersionLabel, UUID_RE } from './technology-rows';
 import { matchVersionLabel } from './version-label-match';
+import { everyKind, kindAnd, RECORD_KINDS } from './software-kind';
 
 /**
  * The operating system of a server is one technology link marked `is_operating_system`
@@ -108,7 +109,7 @@ export class OperatingSystemService {
     const rows: Array<{ asset_id: string; name: string; version: string | null }> = await mg.query(
       `SELECT at.asset_id, t.name, v.label AS version
          FROM asset_technologies at
-         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
+         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id${everyKind('the system the server is marked with')}
          LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
         WHERE at.tenant_id = $1 AND at.is_operating_system AND at.asset_id = ANY($2::uuid[])`,
       [tenantId, ids],
@@ -137,7 +138,7 @@ export class OperatingSystemService {
       `SELECT t.name, v.label AS version
          FROM technologies t
          LEFT JOIN technology_versions v ON v.tenant_id = t.tenant_id AND v.technology_id = t.id
-        WHERE t.tenant_id = $1 AND t.family = 'operating_system'
+        WHERE t.tenant_id = $1 AND t.family = 'operating_system'${kindAnd('t', ['technology'])}
         ORDER BY lower(t.name), lower(v.label) NULLS FIRST`,
       [tenantId],
     );
@@ -151,7 +152,7 @@ export class OperatingSystemService {
     }
 
     const adopted: Array<{ catalog_key: string }> = await mg.query(
-      `SELECT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL`,
+      `SELECT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL${kindAnd(null, RECORD_KINDS)}`,
       [tenantId],
     );
     const adoptedKeys = new Set(adopted.map((row) => row.catalog_key));
@@ -189,7 +190,7 @@ export class OperatingSystemService {
     if (shipped) return this.resolveShipped(mg, tenantId, shipped, opts);
 
     const exact: Array<{ id: string }> = await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) LIMIT 1`,
+      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)} LIMIT 1`,
       [tenantId, text],
     );
     if (exact[0]) return { technology_id: exact[0].id, technology_version_id: null };
@@ -268,7 +269,7 @@ export class OperatingSystemService {
     }
 
     const exact: Array<{ name: string }> = await mg.query(
-      `SELECT name FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) LIMIT 1`,
+      `SELECT name FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)} LIMIT 1`,
       [tenantId, text],
     );
     if (exact[0]) return previewVersion({ name: exact[0].name, technology: 'tenant', versions: [] }, null, prefix);
@@ -296,7 +297,7 @@ export class OperatingSystemService {
   private async adoptedProduct(mg: EntityManager, tenantId: string, product: CatalogProduct): Promise<PreviewTechnology> {
     const existing: Array<{ id: string; name: string }> = await mg.query(
       `SELECT id, name FROM technologies
-        WHERE tenant_id = $1 AND (catalog_key = $2 OR lower(name) = lower($3))
+        WHERE tenant_id = $1 AND (catalog_key = $2 OR lower(name) = lower($3))${kindAnd(null, RECORD_KINDS)}
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, product.name],
     );
@@ -481,7 +482,7 @@ export class OperatingSystemService {
       `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, at.is_operating_system, at.source, at.source_ref, at.notes
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
-        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND t.family = 'operating_system'
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND t.family = 'operating_system'${kindAnd('t', ['technology'])}
         ORDER BY at.created_at, at.id
         LIMIT 1`,
       [tenantId, lockedId],
@@ -553,7 +554,7 @@ export class OperatingSystemService {
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
          JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.technology_id = at.technology_id
-        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.is_operating_system AND at.installed_version IS NOT NULL`,
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.is_operating_system AND at.installed_version IS NOT NULL${everyKind('the system the server is marked with')}`,
       [tenantId, assetId],
     );
     return versions.some((version) => operatingSystemLabel(version.name, version.label) === next.label
@@ -628,7 +629,7 @@ export class OperatingSystemService {
   ): Promise<{ id: string; name: string; remainder: string; length: number } | null> {
     const rows: Array<{ id: string; name: string }> = await mg.query(
       `SELECT id, name FROM technologies
-        WHERE tenant_id = $1
+        WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}
           AND char_length($2) > char_length(name)
           AND lower(left($2, char_length(name))) = lower(name)
           AND substr($2, char_length(name) + 1, 1) = ' '
@@ -663,14 +664,14 @@ export class OperatingSystemService {
     const hostingType = resolveHostingType(settings.hostingTypes, 'on_prem');
     const itemNumber = await allocateItemNumbers('technology', tenantId, 1, mg);
     const inserted: Array<{ id: string }> = await mg.query(
-      `INSERT INTO technologies (tenant_id, item_number, name, family, hosting_type, vulnerability_alerts)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (tenant_id, lower(name)) DO NOTHING
+      `INSERT INTO technologies (tenant_id, item_number, kind, name, family, hosting_type, vulnerability_alerts)
+       VALUES ($1, $2, 'technology', $3, $4, $5, $6)
+       ON CONFLICT (tenant_id, lower(name)) WHERE kind <> 'application' DO NOTHING
        RETURNING id`,
       [tenantId, itemNumber, name, family, hostingType, defaultVulnerabilityAlerts({ family })],
     );
     const id = inserted[0]?.id ?? (await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)`,
+      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)}`,
       [tenantId, name],
     ))[0]?.id;
     if (!id) throw new BadRequestException('The operating system could not be created.');
@@ -836,7 +837,7 @@ export class OperatingSystemService {
       `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, at.is_operating_system, at.source, at.source_ref, at.notes, t.family
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
-        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.id = $3`,
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.id = $3${kindAnd('t', ['technology'])}`,
       [tenantId, lockedId, id],
     );
     if (!row || row.family !== 'operating_system') return { ok: true, link_id: id, changed: false };

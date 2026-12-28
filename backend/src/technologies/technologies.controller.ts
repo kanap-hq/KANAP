@@ -25,6 +25,7 @@ import { catalogSuggestionFor, linkCatalogSuggestion } from './catalog/catalog-s
 import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { TechnologyLinksCsvService, type LinkFileImportRequest } from './technology-links-csv.service';
 import { TechnologyLinksService, type ApplicationsReach, type LinkInput } from './technology-links.service';
+import { kindAnd, softwareReferenceSql, type RecordKind } from './software-kind';
 import { requireManager } from './technology-rows';
 import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvCallerAccess } from '../common/csv/csv-field.types';
@@ -35,14 +36,19 @@ import { parseExportFormat, type ExportFileFormat } from '../common/xlsx/format'
 
 export { hasLevel };
 
-/** The picker of technologies (`useLookupPicker`): name first, the editor and reference searched too; retired ones not offered. */
-export const TECHNOLOGY_LOOKUP: LookupSpec = {
+/**
+ * The picker of one kind of record (`useLookupPicker`): name first, the editor and reference searched too; retired
+ * technologies not offered. A chosen row read by its id shows whatever its kind became.
+ */
+const softwareLookup = (kind: RecordKind): LookupSpec => ({
   table: 'technologies',
-  columns: { id: 't.id', name: 't.name', editor: 't.editor', family: 't.family', reference: `'TEC-' || t.item_number`, lifecycle: 't.lifecycle' },
+  columns: { id: 't.id', kind: 't.kind', name: 't.name', editor: 't.editor', family: 't.family', reference: softwareReferenceSql('t'), lifecycle: 't.lifecycle' },
   label: 't.name',
-  search: ['t.editor', `'TEC-' || t.item_number`],
-  offered: `t.lifecycle <> 'retired'`,
-};
+  search: ['t.editor', softwareReferenceSql('t')],
+  offered: `${kind === 'technology' ? `t.lifecycle <> 'retired'` : 'true'}${kindAnd('t', [kind])}`,
+});
+export const TECHNOLOGY_LOOKUP = softwareLookup('technology');
+export const UTILITY_LOOKUP = softwareLookup('utility');
 
 /** `dry_run=true` on the query, or `dry_run: true` in the body. The query wins when it is sent. */
 function dryRunRequested(query: string | undefined, body: unknown): boolean {

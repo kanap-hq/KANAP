@@ -349,8 +349,8 @@ async function testPayload() {
     ]);
     assert.match(seed.apps.alpha.reference, /^APP-\d+$/);
     assert.deepEqual(res.technologies, [
-      { id: seed.techs.alpha.id, reference: 'TEC-1', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
-      { id: seed.techs.mid.id, reference: 'TEC-2', name: 'Mid tech', family: 'runtime', vendor: null },
+      { id: seed.techs.alpha.id, reference: 'TEC-1', kind: 'technology', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
+      { id: seed.techs.mid.id, reference: 'TEC-2', kind: 'technology', name: 'Mid tech', family: 'runtime', vendor: null },
     ]);
     assert.deepEqual(res.contracts, [
       {
@@ -377,7 +377,7 @@ async function testPayload() {
     ]);
     assert.deepEqual(capex.applications?.map((row) => row.id), [seed.apps.capex.id]);
     assert.deepEqual(capex.technologies, [
-      { id: seed.techs.capex.id, reference: 'TEC-3', name: 'Capex tech', family: 'os', vendor: 'Debian' },
+      { id: seed.techs.capex.id, reference: 'TEC-3', kind: 'technology', name: 'Capex tech', family: 'os', vendor: 'Debian' },
     ]);
     assert.equal(capex.contracts?.[0].id, seed.contracts.capex);
     assert.equal(capex.contracts?.[0].yearly_amount, 480);

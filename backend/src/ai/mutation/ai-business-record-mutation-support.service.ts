@@ -99,6 +99,7 @@ import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bu
 import { analyticsDimensionChoiceText, readAnalyticsChoices } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
+import { everyKind, kindAnd, RECORD_KINDS, softwareReference, type RecordKind } from '../../technologies/software-kind';
 
 /** Kad's approval writes the linked fields its card announced as given fields: the gate fills nothing more. */
 const NO_LINKED_FILL: LinkedFillOptions = { mode: 'none' };
@@ -791,7 +792,7 @@ function takeCveName(fields: Record<string, unknown>): { vendor: string; product
 
 /** What the model reads when a technology of this workspace already carries the CVE.org name, or has it as its own name. */
 function carriedCveNameMessage(product: string, technology: CveNameTechnology): string {
-  return `The CVE.org name "${product}" leads to a technology already in this workspace: ${technology.reference}, named "${technology.name}". Give this reference and offer to open it. Prepare no creation.`;
+  return `The CVE.org name "${product}" leads to a ${technology.kind} already in this workspace: ${technology.reference}, named "${technology.name}". Give this reference and offer to open it. Prepare no creation.`;
 }
 
 /**
@@ -1709,7 +1710,7 @@ export class AiBusinessRecordMutationSupportService {
       }
       case 'technologies':
         return manager.query(
-          `SELECT * FROM technologies WHERE tenant_id = $1
+          `SELECT * FROM technologies WHERE tenant_id = $1${kindAnd(null, ['technology'])}
             AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR item_number = $3)
           ORDER BY item_number LIMIT 6`,
           [tenantId, ref, Number.isInteger(itemNumber) ? itemNumber : -1],
@@ -2061,9 +2062,10 @@ export class AiBusinessRecordMutationSupportService {
     catalogEntry: string | null,
   ): Promise<AiPreparedMutationPreview> {
     const name = String(rawFields.name ?? '').trim();
-    const sameName: Array<{ id: string; item_number: number; catalog_key: string | null }> = await context.manager.query(
-      `SELECT id, item_number, catalog_key FROM technologies
-        WHERE tenant_id = $1 AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
+    // A name is taken by a technology or by a utility.
+    const sameName: Array<{ id: string; kind: RecordKind; item_number: number; catalog_key: string | null }> = await context.manager.query(
+      `SELECT id, kind, item_number, catalog_key FROM technologies
+        WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
       [context.tenantId, name],
     );
     const title = name;
@@ -2072,7 +2074,7 @@ export class AiBusinessRecordMutationSupportService {
     let attach: { key: string; technologyId: string } | undefined;
     if (catalogEntry) {
       const typed = sameName[0];
-      if (!typed || typed.catalog_key) {
+      if (!typed || typed.kind !== 'technology' || typed.catalog_key) {
         throw new BadRequestException(`catalog_entry attaches an existing technology typed by hand: none without a catalog entry is named "${name}".`);
       }
       const { suggestion } = await catalogSuggestionFor(this.technologyCatalog, typed.id, opts);
@@ -2091,7 +2093,7 @@ export class AiBusinessRecordMutationSupportService {
       const adopted = catalog.adopted.find((item) => item.name.trim().toLowerCase() === wanted);
       if (adopted) {
         const [row] = await context.manager.query(
-          `SELECT name FROM technologies WHERE tenant_id = $1 AND id = $2`,
+          `SELECT name FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('the record the catalog named')}`,
           [context.tenantId, adopted.id],
         );
         const currentName = String(row?.name ?? '').trim() || adopted.name;
@@ -2099,7 +2101,7 @@ export class AiBusinessRecordMutationSupportService {
       }
       const exact = catalog.items.find((item) => (attach ? item.key === attach.key : item.name.trim().toLowerCase() === wanted));
       const existing = sameName[0] ?? null;
-      if (exact && (!existing || (!existing.catalog_key && exact.completes_id === existing.id))) {
+      if (exact && (!existing || (existing.kind === 'technology' && !existing.catalog_key && exact.completes_id === existing.id))) {
         // The adoption writes the record, or completes the hand-typed one the card names; the other
         // given fields are an update in the same transaction. The card lists them apart.
         const existingRow = existing ? await this.getRecordSnapshot(context, 'technologies', existing.id) : null;
@@ -2176,7 +2178,7 @@ export class AiBusinessRecordMutationSupportService {
         };
       }
       if (existing) {
-        throw new BadRequestException(`A technology with this name already exists: TEC-${existing.item_number}.`);
+        throw new BadRequestException(`A ${existing.kind} with this name already exists: ${softwareReference(existing.kind, existing.item_number)}.`);
       }
       const closest = catalog.items
         .filter((item) => item.name.trim().toLowerCase().includes(wanted))
@@ -2189,7 +2191,7 @@ export class AiBusinessRecordMutationSupportService {
       }
     }
     if (sameName[0]) {
-      throw new BadRequestException(`A technology with this name already exists: TEC-${sameName[0].item_number}.`);
+      throw new BadRequestException(`A ${sameName[0].kind} with this name already exists: ${softwareReference(sameName[0].kind, sameName[0].item_number)}.`);
     }
     const normalized = await this.normalizeFields(context, 'technologies', rawFields, 'create');
     return {
@@ -2765,13 +2767,13 @@ export class AiBusinessRecordMutationSupportService {
       // A free technology creation: a record of the same name that appeared between the preview
       // and the approval is a drift, not the service's duplicate-name error.
       if (entityType === 'technologies') {
-        const sameName: Array<{ item_number: number }> = await context.manager.query(
-          `SELECT item_number FROM technologies WHERE tenant_id = $1 AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
+        const sameName: Array<{ kind: RecordKind; item_number: number }> = await context.manager.query(
+          `SELECT kind, item_number FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
           [context.tenantId, String(executionFields.name ?? '')],
         );
         if (sameName[0]) {
           throw new ConflictException(
-            `A technology with this name appeared after the preview was created: TEC-${sameName[0].item_number}.`,
+            `A ${sameName[0].kind} with this name appeared after the preview was created: ${softwareReference(sameName[0].kind, sameName[0].item_number)}.`,
           );
         }
       }

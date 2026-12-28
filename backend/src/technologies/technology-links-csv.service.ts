@@ -48,6 +48,7 @@ import {
 } from '../common/name-matching';
 import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, type VersionPrefixes } from './installed-version';
 import { matchVersionLabel, type VersionLabelMatch } from './version-label-match';
+import { kindAnd } from './software-kind';
 
 export const ASSET_LINK_CSV_HEADERS = [
   'asset_reference', 'asset_name', 'technology_reference', 'technology_name', 'version', 'installed_version', 'operating_system', 'notes', 'source',
@@ -229,7 +230,7 @@ export class TechnologyLinksCsvService {
                 at.installed_version, at.is_operating_system, at.notes, at.source
            FROM asset_technologies at
            JOIN assets a ON a.tenant_id = at.tenant_id AND a.id = at.asset_id
-           JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
+           JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id${kindAnd('t', ['technology'])}
            LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
           WHERE at.tenant_id = $1
           ORDER BY lower(a.name), a.id, lower(t.name), t.id, lower(v.label) NULLS FIRST, at.id`,
@@ -322,7 +323,7 @@ export class TechnologyLinksCsvService {
                 v.label AS version, l.installed_version, l.notes, l.source
            FROM application_technologies l
            JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
-           JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
+           JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['technology'])}
            LEFT JOIN technology_versions v ON v.tenant_id = l.tenant_id AND v.id = l.technology_version_id
           WHERE l.tenant_id = $1 ${scopeSql}
           ORDER BY lower(a.name), a.id, lower(t.name), t.id, lower(v.label) NULLS FIRST, l.id`,
@@ -689,7 +690,7 @@ export class TechnologyLinksCsvService {
     const rows: TechRow[] = await ctx.manager.query(
       `SELECT id::text AS id, btrim(name) AS name, item_number, family
          FROM technologies
-        WHERE tenant_id = $1 AND (item_number = ANY($2::int[]) OR $3::boolean)
+        WHERE tenant_id = $1 AND (item_number = ANY($2::int[]) OR $3::boolean)${kindAnd(null, ['technology'])}
         ORDER BY lower(btrim(name)), id`,
       [ctx.tenantId, numbers, byName],
     );

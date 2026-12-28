@@ -295,7 +295,7 @@ async function testPayload() {
     ]);
     assert.match(seed.assets.alpha.reference, /^AST-\d+$/);
     assert.deepEqual(res.technologies, [
-      { id: seed.techs.alpha.id, reference: 'TEC-1', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
+      { id: seed.techs.alpha.id, reference: 'TEC-1', kind: 'technology', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
     ]);
     assert.deepEqual(res.processes, [
       { id: seed.processes.linked, name: 'Order to cash', path: 'Order to cash', status: 'enabled', owner_name: 'Claire Dubois' },

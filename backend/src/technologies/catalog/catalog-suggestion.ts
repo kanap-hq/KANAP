@@ -3,8 +3,9 @@ import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../../audit/audit.service';
 import { accentFreeKey, nameWords } from '../../common/name-matching';
 import { productRelease } from '../../vulnerabilities/vulnerability-rules';
-import { readTechnology } from '../technology-rows';
+import { readSoftware } from '../technology-rows';
 import type { CatalogProduct, TechnologyCatalogService } from './technology-catalog.service';
+import { kindAnd, RECORD_KINDS } from '../software-kind';
 
 /**
  * The catalog entry a hand-typed technology looks like (lot V1 of 26.12.5): one proposal, only when
@@ -86,10 +87,10 @@ type Opts = { manager: EntityManager; tenantId: string; userId?: string | null; 
 /** The proposal for one technology; none once it has a catalog key, or is retired. */
 export async function catalogSuggestionFor(catalog: TechnologyCatalogService, idOrRef: string, opts: Opts) {
   const { manager: mg, tenantId } = opts;
-  const technology = await readTechnology(mg, tenantId, idOrRef);
+  const technology = await readSoftware(mg, tenantId, idOrRef, RECORD_KINDS);
   if (technology.catalog_key || technology.lifecycle === 'retired') return { technology_id: technology.id, suggestion: null };
   const others: Array<{ name: string; catalog_key: string | null }> = await mg.query(
-    `SELECT name, catalog_key FROM technologies WHERE tenant_id = $1 AND id <> $2`,
+    `SELECT name, catalog_key FROM technologies WHERE tenant_id = $1 AND id <> $2${kindAnd(null, RECORD_KINDS)}`,
     [tenantId, technology.id],
   );
   const entry = suggestCatalogEntry(technology, catalog.all(), {

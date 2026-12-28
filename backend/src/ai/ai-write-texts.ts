@@ -1389,7 +1389,7 @@ export function vulnerabilityStateRowText(row: VulnerabilityStateCardRow, langua
   const on = { en: 'on', fr: 'sur', de: 'auf', es: 'en' }[language];
   const missing = { en: 'version not recorded', fr: 'version non renseignée', de: 'Version nicht erfasst', es: 'versión no registrada' }[language];
   const version = row.version ? ` ${row.version}` : ` (${missing})`;
-  return `${row.cve_id} ${on} ${row.technology} ${row.technology_name}${version}`;
+  return `${row.cve_id} ${on} ${row.technology ? `${row.technology} ` : ''}${row.technology_name}${version}`;
 }
 
 /** Rows back to review that no longer match: the lists and the counts leave them out. */

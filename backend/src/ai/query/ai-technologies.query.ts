@@ -12,6 +12,7 @@ import type { ActionReach } from '../../technologies/reports/deadline-actions';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import { resolveAiIncidentViewer, resolveAiParticipationAccessScope } from './ai-query-scope.util';
+import { kindAnd } from '../../technologies/software-kind';
 
 /**
  * The technologies as the assistant and the MCP server read them (`query_entities`,
@@ -438,7 +439,7 @@ export async function listAiTechnologies(
               ${opts.idsOnly ? '' : `, ${technologyVersionsInUseSql('t', 'tsf.version_servers')} AS versions_in_use`}
          FROM technologies t
          ${technologyServerFiguresJoin('t')}
-        WHERE t.tenant_id = $1 ${idFilter}
+        WHERE t.tenant_id = $1${kindAnd('t', ['technology'])} ${idFilter}
      )
      SELECT ${opts.idsOnly ? 'r.id' : `r.id, r.item_number, r.reference, r.name, r.catalog_key, r.editor, r.family, r.hosting_type, r.lifecycle,
             r.admin_zone, r.description, r.created_at, r.updated_at, r.server_count, r.application_count, r.support_status,
@@ -694,7 +695,7 @@ export async function listAiTechnologyVersions(
               ${applicationCount} AS application_count,
               v.created_at, v.updated_at
          FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', ['technology'])}
          LEFT JOIN ${technologyServerFiguresSql('$1')} sf ON sf.technology_id = v.technology_id
         WHERE v.tenant_id = $1 ${idFilter}
      )

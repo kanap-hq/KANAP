@@ -25,6 +25,11 @@ export type SoftwareKind = (typeof SOFTWARE_KINDS)[number];
 export const RECORD_KINDS = ['technology', 'utility'] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
+/** The kinds a name, or an entry of the catalog, is unique among: the records together, the software of the applications apart. */
+export function namespaceOf(kind: SoftwareKind): readonly SoftwareKind[] {
+  return kind === 'application' ? ['application'] : RECORD_KINDS;
+}
+
 const PREFIX: Record<RecordKind, string> = { technology: 'TEC', utility: 'UTI' };
 
 export function isSoftwareKind(value: unknown): value is SoftwareKind {

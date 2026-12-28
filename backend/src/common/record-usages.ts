@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { type RecordKind } from '../technologies/software-kind';
 
 /**
  * Where a record is used: the objects that point at a supplier or a contact, grouped by type
@@ -36,6 +37,8 @@ export type UsageItem = {
   /** Business reference (`BL-12`, `PRJ-3`, `REQ-4`), null for objects that have none. */
   reference: string | null;
   name: string;
+  /** Technologies only: a utility has its own page. */
+  kind?: RecordKind;
   /** Budget lines only. */
   nature?: 'opex' | 'capex';
   /** The stored status (budget lines and contracts: `enabled`/`disabled`; applications: lifecycle; portfolio: workflow status). */
@@ -80,6 +83,7 @@ type Row = {
   status: string | null;
   active: boolean;
   total: string | number;
+  kind?: RecordKind;
   nature?: 'opex' | 'capex';
   roles?: string[] | null;
 };
@@ -106,6 +110,7 @@ export async function readUsages(
         id: row.id,
         reference: row.reference ?? null,
         name: row.name ?? '',
+        ...(row.kind ? { kind: row.kind } : {}),
         ...(row.nature ? { nature: row.nature } : {}),
         status: row.status ?? null,
         active: row.active !== false,

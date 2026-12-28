@@ -10,6 +10,7 @@ import { dateRecordMarkedMeanwhile, linkedEndOf, markLinkedEnds } from './linked
 import { withLockedAt } from './locked-at';
 import { binder } from './related-objects';
 import { parseTargetId } from './relation-target';
+import { kindAnd, RECORD_KINDS } from '../../technologies/software-kind';
 
 /**
  * The kinds `setOwnedLink` writes one row at a time. Incidents stay with their own service.
@@ -168,7 +169,8 @@ export async function setOwnedLink(args: {
     await assertProjectVisible(args.manager, tenantId, id, args.projectScope, args.link.notFound);
   } else {
     const rows: unknown[] = await args.manager.query(
-      `SELECT 1 FROM ${ROW_TARGETS[args.kind]} WHERE tenant_id = $1 AND id = $2`,
+      // A utility linked as a technology can be taken off; the software of an application is never linked.
+      `SELECT 1 FROM ${ROW_TARGETS[args.kind]} WHERE tenant_id = $1 AND id = $2${args.kind === 'technologies' ? kindAnd(null, RECORD_KINDS) : ''}`,
       [tenantId, id],
     );
     if (rows.length === 0) throw new BadRequestException(args.link.notFound);

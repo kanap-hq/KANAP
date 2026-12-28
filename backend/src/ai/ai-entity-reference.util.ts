@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { isPaddedReferenceNumber, parseItemNumber } from '../common/parse-item-number';
 import { budgetLineReference } from '../spend/budget-nature';
 import type { AiContextEntityType, AiQueryEntityType, AiSearchEntityType } from './ai.types';
+import { kindAnd } from '../technologies/software-kind';
 
 /** Any uuid shape (not only v1-v5). */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +47,7 @@ const REFERENCE_LOOKUPS: Record<string, { pattern: RegExp; sql: string; value: (
   },
   technologies: {
     pattern: /^TEC-?(\d+)$/i,
-    sql: 'SELECT id FROM technologies WHERE tenant_id = $1 AND item_number = $2 LIMIT 1',
+    sql: `SELECT id FROM technologies WHERE tenant_id = $1 AND item_number = $2${kindAnd(null, ['technology'])} LIMIT 1`,
     value: Number,
   },
   suppliers: {

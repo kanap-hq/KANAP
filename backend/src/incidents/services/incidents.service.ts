@@ -26,6 +26,7 @@ import { binder } from '../../common/relations/related-objects';
 import { assertSetFilterModes } from '../../common/ag-grid-filtering';
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql } from '../../technologies/software-kind';
 
 const DEFAULT_SORT: Sort = { field: 'detected_at', direction: 'DESC' };
 
@@ -101,7 +102,7 @@ const LINK_FILTERS: Record<string, LinkFilterSpec> = {
     column: 'technology_id',
     target: 'technologies',
     alias: 'linked_technology',
-    references: [`('TEC-' || linked_technology.item_number)`, 'linked_technology.name'],
+    references: [softwareReferenceSql('linked_technology'), 'linked_technology.name'],
     scoped: false,
   },
 };
@@ -131,9 +132,9 @@ const FIELD_EXPRESSIONS: Record<string, string> = {
     FROM incident_applications iap
     JOIN applications app ON app.id = iap.application_id AND app.tenant_id = iap.tenant_id
     WHERE iap.incident_id = i.id AND iap.tenant_id = i.tenant_id)`,
-  linked_technologies: `(SELECT string_agg(TRIM(CONCAT_WS(' ', 'TEC-' || t.item_number, t.name)), ', ' ORDER BY t.name)
+  linked_technologies: `(SELECT string_agg(TRIM(CONCAT_WS(' ', ${softwareReferenceSql('t')}, t.name)), ', ' ORDER BY t.name)
     FROM incident_technologies it
-    JOIN technologies t ON t.id = it.technology_id AND t.tenant_id = it.tenant_id
+    JOIN technologies t ON t.id = it.technology_id AND t.tenant_id = it.tenant_id${kindAnd('t', RECORD_KINDS)}
     WHERE it.incident_id = i.id AND it.tenant_id = i.tenant_id)`,
   detected_month: INCIDENT_DETECTED_MONTH_SQL,
   resolved_month: INCIDENT_RESOLVED_MONTH_SQL,
@@ -522,11 +523,11 @@ export class IncidentsService extends IncidentsBaseService {
         )
         OR EXISTS (
           SELECT 1 FROM incident_technologies it
-          JOIN technologies tec ON tec.id = it.technology_id AND tec.tenant_id = it.tenant_id
+          JOIN technologies tec ON tec.id = it.technology_id AND tec.tenant_id = it.tenant_id${kindAnd('tec', RECORD_KINDS)}
           WHERE it.incident_id = i.id AND it.tenant_id = i.tenant_id
             AND (
               tec.name ILIKE $${idx}
-              OR ('TEC-' || tec.item_number::text) ILIKE $${idx}
+              OR ${softwareReferenceSql('tec')} ILIKE $${idx}
             )
         )`}
         ${input.applications === false ? '' : `OR EXISTS (

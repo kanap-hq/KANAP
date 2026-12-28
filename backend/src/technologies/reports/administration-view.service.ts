@@ -14,6 +14,7 @@ import { ItOpsSettingsService, type AdminZoneOption, type DomainOption, type Dom
 import { gridTextClause, gridTextModel } from '../technologies.service';
 import { technologyReference } from '../technology-rows';
 import { inServiceSql } from '../technology-reach.service';
+import { kindAnd } from '../software-kind';
 
 /**
  * The administration view (lot A1e), after the tiered administration model. A zone sits on what is
@@ -337,7 +338,7 @@ function domainControllersSql(role: string, family: string, ids?: string): strin
         OR EXISTS (
           SELECT 1 FROM asset_technologies at
             JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
-              AND t.family = ${family} AND t.lifecycle <> 'retired'
+              AND t.family = ${family} AND t.lifecycle <> 'retired'${kindAnd('t', ['technology'])}
            WHERE at.tenant_id = $1 AND at.asset_id = a.id
         )
       )`;
@@ -367,7 +368,7 @@ function directorySql(family: string, most: string, ids?: string): string {
     FROM assets ax
     JOIN asset_technologies at ON at.tenant_id = $1 AND at.asset_id = ax.id
     JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
-      AND t.family = ${family} AND t.lifecycle <> 'retired'
+      AND t.family = ${family} AND t.lifecycle <> 'retired'${kindAnd('t', ['technology'])}
     WHERE ax.tenant_id = $1 AND ax.status <> 'retired'
       AND ${zoneOf('ax')} IS DISTINCT FROM ${most}
       ${only}`;
@@ -691,7 +692,7 @@ export class AdministrationViewService {
          FROM technologies t
          LEFT JOIN asset_technologies at ON at.tenant_id = $1 AND at.technology_id = t.id
          LEFT JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id AND a.status <> 'retired'
-        WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired' AND t.family = $2
+        WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired' AND t.family = $2${kindAnd('t', ['technology'])}
         GROUP BY t.id, t.item_number, t.name, t.admin_zone
         ORDER BY lower(t.name), t.item_number`,
       [opts.tenantId, DIRECTORY_FAMILY],
@@ -861,7 +862,7 @@ export class AdministrationViewService {
     const technologies: TechLink[] = await mg.query(
       `SELECT at.asset_id, t.item_number, t.name, v.label AS version
          FROM asset_technologies at
-         JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id${kindAnd('t', ['technology'])}
          LEFT JOIN technology_versions v ON v.tenant_id = $1 AND v.id = at.technology_version_id
         WHERE at.tenant_id = $1 AND at.asset_id = ANY($2::uuid[])
         ORDER BY at.asset_id, lower(t.name), t.item_number, lower(coalesce(v.label, '')), at.id`,

@@ -77,6 +77,7 @@ import {
   type AiUnreadFamiliesReach,
   type AiScreenLanguage,
 } from './ai-unread-families';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql } from '../technologies/software-kind';
 
 const ASSET_OS_LABEL = operatingSystemLabelSql('a');
 
@@ -1612,11 +1613,11 @@ export class AiEntityService {
            )
            OR EXISTS (
              SELECT 1 FROM incident_technologies it
-             JOIN technologies tec ON tec.id = it.technology_id AND tec.tenant_id = it.tenant_id
+             JOIN technologies tec ON tec.id = it.technology_id AND tec.tenant_id = it.tenant_id${kindAnd('tec', RECORD_KINDS)}
              WHERE it.incident_id = i.id AND it.tenant_id = i.tenant_id
                AND (
                  tec.name ILIKE $3
-                 OR ('TEC-' || tec.item_number::text) ILIKE $3
+                 OR ${softwareReferenceSql('tec')} ILIKE $3
                )
            )
          )
@@ -2502,7 +2503,7 @@ export class AiEntityService {
     const catalogKeys = searchesTechnologies && !prefixed && !bare && q.length >= 3 ? catalogKeysNameContaining(q) : [];
     const catalogHit = catalogKeys.length
       ? `(entity_type = 'technologies' AND entity_id IN (
-           SELECT ct.id FROM technologies ct WHERE ct.tenant_id = ${tenantRef} AND ct.catalog_key = ANY(${push(catalogKeys)}::text[])))`
+           SELECT ct.id FROM technologies ct WHERE ct.tenant_id = ${tenantRef}${kindAnd('ct', ['technology'])} AND ct.catalog_key = ANY(${push(catalogKeys)}::text[])))`
       : null;
     // Neither does the index hold the jobs of an interface: their owners are read on the instances themselves.
     const jobOwners: string[] = indexEntityTypes.includes('interfaces') && !prefixed && !bare && q.length >= 3
@@ -2510,7 +2511,7 @@ export class AiEntityService {
     const jobHit = jobOwners.length ? `(entity_type = 'interfaces' AND entity_id = ANY(${push(jobOwners)}::uuid[]))` : null;
     const catalogKey = searchesTechnologies
       ? `CASE WHEN entity_type = 'technologies' THEN (
-           SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id) END`
+           SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id${kindAnd('ct', ['technology'])}) END`
       : 'NULL::text';
 
     const limitRef = push(limit);
@@ -3471,7 +3472,9 @@ export class AiEntityService {
   private async assetTechnologyGroups(context: AiExecutionContextWithManager, assetId: string): Promise<AiEntityRelationshipGroupDto[]> {
     if (!this.technologyLinks) return [];
     const { items } = await this.technologyLinks.technologiesOfAsset(assetId, { manager: context.manager, tenantId: context.tenantId });
-    return [boundedGroup('technologies', 'Technologies', items.map((item) => toSummary('technologies', {
+    // The utilities and the software of the applications are no technology: they are left out.
+    const technologies = items.filter((item) => item.technology.kind === 'technology');
+    return [boundedGroup('technologies', 'Technologies', technologies.map((item) => toSummary('technologies', {
       id: item.technology_id,
       ref: item.technology_reference,
       label: item.technology_name ?? '',
@@ -3496,7 +3499,8 @@ export class AiEntityService {
   private async applicationTechnologyGroups(context: AiExecutionContextWithManager, applicationId: string): Promise<AiEntityRelationshipGroupDto[]> {
     if (!this.technologyLinks) return [];
     if (!(await this.policy.canReadEntityType(context, 'technologies', context.manager))) return [];
-    const { items } = await this.technologyLinks.technologiesOfApplication(applicationId, { manager: context.manager, tenantId: context.tenantId });
+    const items = (await this.technologyLinks.technologiesOfApplication(applicationId, { manager: context.manager, tenantId: context.tenantId }))
+      .items.filter((item) => item.technology.kind === 'technology');
     const readsCompanies = await this.canReadType(context, 'companies');
     const declared = items.filter((item) => item.kind === 'declared').map((item) => toSummary('technologies', {
       id: item.technology_id,
@@ -3548,7 +3552,7 @@ export class AiEntityService {
       `SELECT t.id, t.item_number, t.name, t.description, t.lifecycle, t.family, t.editor, t.hosting_type, t.admin_zone, t.updated_at
        FROM technologies t
        WHERE t.id = $1
-         AND t.tenant_id = $2`,
+         AND t.tenant_id = $2${kindAnd('t', ['technology'])}`,
       [technologyId, tenantId],
     );
     if (!technology) throw new NotFoundException('Technology not found.');

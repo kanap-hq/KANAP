@@ -1,3 +1,5 @@
+import { everyKind } from './software-kind';
+
 /**
  * The 19 operating-system codes the IT settings used to ship (`defaultOperatingSystems` in
  * `it-ops-settings.service.ts`), and the product and version they become.
@@ -91,7 +93,7 @@ export function operatingSystemLabelSql(assetAlias = 'a'): string {
   const a = assetAlias;
   return `(SELECT CASE WHEN v.label IS NULL OR btrim(v.label) = '' THEN t.name ELSE t.name || ' ' || v.label END
      FROM asset_technologies at
-     JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
+     JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id${everyKind('the system the server is marked with')}
      LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
     WHERE at.tenant_id = ${a}.tenant_id AND at.asset_id = ${a}.id AND at.is_operating_system
     LIMIT 1)`;

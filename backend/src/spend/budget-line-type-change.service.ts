@@ -33,6 +33,7 @@ import { readSuccessor, type LineSuccessor } from './budget-line-lineage';
 import { isLimitedTransaction } from '../data-access/line-write-checks';
 import { SpendItem } from './spend-item.entity';
 import { CapexItemsService, SpendItemsService } from './spend-items.service';
+import { softwareReferenceSql } from '../technologies/software-kind';
 
 /**
  * "Change the type" of a budget line, OPEX to CAPEX or back (plan planning/budget-unifie.md,
@@ -189,7 +190,7 @@ export const COPIED_LINKS: ReadonlyArray<{ table: string; key: string; owner: st
   },
   { table: 'application_spend_items', key: 'applications', owner: 'spend_item_id', columns: ['application_id'], target: 'applications', name: 'o.name' },
   { table: 'asset_spend_items', key: 'assets', owner: 'spend_item_id', columns: ['asset_id'], target: 'assets', name: 'o.name' },
-  { table: 'technology_spend_items', key: 'technologies', owner: 'spend_item_id', columns: ['technology_id'], target: 'technologies', name: `'TEC-' || o.item_number || ': ' || o.name` },
+  { table: 'technology_spend_items', key: 'technologies', owner: 'spend_item_id', columns: ['technology_id'], target: 'technologies', name: `${softwareReferenceSql('o')} || ': ' || o.name` },
   // A link to a contract the person cannot read stays on the old line: the INSERT trigger of
   // `contract_spend_items` would refuse it (spec §6.4), and the hidden link is not touched.
   { table: 'contract_spend_items', key: 'contracts', owner: 'spend_item_id', columns: ['contract_id'], target: 'contracts', name: 'o.name', scope: ` AND EXISTS (SELECT 1 FROM contracts c WHERE c.tenant_id = $1 AND c.id = contract_spend_items.contract_id)` },

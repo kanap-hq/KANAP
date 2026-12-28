@@ -2,6 +2,7 @@ import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { technologyVersionFiguresColumns, SUPPORT_STATUSES } from '../ai-technologies.query';
 import { technologyServerFiguresSql } from '../../../technologies/technology-reach.service';
 import { versionInUseSql } from '../../../technologies/reports/version-support';
+import { kindAnd } from '../../../technologies/software-kind';
 
 /**
  * Technology versions (lot 1 of Plaid L5): read through `listAiTechnologyVersions`
@@ -153,10 +154,12 @@ export const technologyVersionsRegistry: AiEntityFilterRegistry = {
   aggregate: {
     baseTable: 'technology_versions',
     alias: 'v',
+    // The versions of the technologies, neither those of a utility nor of an application's software.
+    baseWhere: `EXISTS (SELECT 1 FROM technologies vk WHERE vk.tenant_id = v.tenant_id AND vk.id = v.technology_id${kindAnd('vk', ['technology'])})`,
     groupFields: {
       technology: {
         expression: 't.name',
-        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id`],
+        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', ['technology'])}`],
       },
       support_status: { expression: technologyVersionFiguresColumns('v', 'sf').support_status },
       in_use: {
@@ -164,11 +167,11 @@ export const technologyVersionsRegistry: AiEntityFilterRegistry = {
       },
       family: {
         expression: 't.family',
-        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id`],
+        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', ['technology'])}`],
       },
       lifecycle: {
         expression: 't.lifecycle',
-        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id`],
+        joins: [`JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', ['technology'])}`],
       },
       end_of_support_year: { expression: technologyVersionFiguresColumns('v', 'sf').support_year },
     },

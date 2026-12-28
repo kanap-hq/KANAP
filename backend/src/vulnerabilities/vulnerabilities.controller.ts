@@ -199,8 +199,8 @@ export class AssetVulnerabilitiesController {
 
   @RequireLevel('infrastructure', 'reader')
   @Get()
-  list(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    return this.svc.ofAsset(id, opts(ctx));
+  async list(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.ofAsset(id, opts(ctx), await applicationsAccess(ctx));
   }
 }
 

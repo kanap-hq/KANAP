@@ -24,6 +24,7 @@ import { parseTargetId } from '../../common/relations/relation-target';
 import { idsInScope } from '../../portfolio/portfolio-linked-reads';
 import { isFrozenIncidentStatus } from '../incident-visibility';
 import { IncidentsBaseService, ServiceOpts } from './incidents-base.service';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql } from '../../technologies/software-kind';
 
 export type IncidentLinkedObject = { id: string; name: string; reference: string | null };
 
@@ -38,6 +39,8 @@ type LinkSpec = {
   targetTable: 'assets' | 'applications' | 'technologies';
   /** Business reference shown next to the name, as SQL over the target table aliased `t`. */
   reference: string;
+  /** Which rows of the target table, over `t`: the technologies share theirs (`technologies/software-kind.ts`). */
+  kinds?: string;
   /** 404 when the target id is a uuid of another tenant, or of no row. */
   notFound: string;
 };
@@ -105,7 +108,9 @@ const TECHNOLOGY_LINK: LinkSpec = {
   linkTable: 'incident_technologies',
   linkColumn: 'technology_id',
   targetTable: 'technologies',
-  reference: `'TEC-' || t.item_number`,
+  reference: softwareReferenceSql('t'),
+  // A utility linked as a technology stays linked, and can be taken off.
+  kinds: kindAnd('t', RECORD_KINDS),
   notFound: 'Technology not found.',
 };
 
@@ -249,7 +254,7 @@ export class IncidentRelationsService extends IncidentsBaseService {
     const scope = kind === 'applications' ? opts?.applicationScope : undefined;
     const inScope = scope ? ` AND ${applicationParticipantCondition('t', binder(params)(scope.userId))}` : '';
     const found: unknown[] = await mg.query(
-      `SELECT 1 FROM ${spec.targetTable} t WHERE t.tenant_id = $1 AND t.id = $2${inScope}`,
+      `SELECT 1 FROM ${spec.targetTable} t WHERE t.tenant_id = $1 AND t.id = $2${inScope}${spec.kinds ?? ''}`,
       params,
     );
     if (found.length === 0) throw new NotFoundException(spec.notFound);
@@ -378,7 +383,7 @@ export class IncidentRelationsService extends IncidentsBaseService {
                   AND s.asset_reference IS NOT NULL
                ${applicationBranch}
              ) src
-             JOIN technologies t ON t.id = src.technology_id AND t.tenant_id = $1
+             JOIN technologies t ON t.id = src.technology_id AND t.tenant_id = $1${kindAnd('t', ['technology'])}
             WHERE NOT EXISTS (
               SELECT 1 FROM incident_technologies it
                WHERE it.tenant_id = $1 AND it.incident_id = $2 AND it.technology_id = t.id
@@ -407,7 +412,7 @@ export class IncidentRelationsService extends IncidentsBaseService {
     return mg.query(
       `SELECT t.id, t.name, ${spec.reference} AS reference
        FROM ${spec.linkTable} l
-       JOIN ${spec.targetTable} t ON t.id = l.${spec.linkColumn} AND t.tenant_id = l.tenant_id
+       JOIN ${spec.targetTable} t ON t.id = l.${spec.linkColumn} AND t.tenant_id = l.tenant_id${spec.kinds ?? ''}
        WHERE l.incident_id = $1 AND l.tenant_id = $2
        ORDER BY t.name ASC`,
       [incidentId, tenantId],
@@ -441,7 +446,7 @@ export class IncidentRelationsService extends IncidentsBaseService {
       ? await mg.query(
           `SELECT t.id, t.name, ${spec.reference} AS reference
            FROM ${spec.targetTable} t
-           WHERE t.id = ANY($1::uuid[]) AND t.tenant_id = $2`,
+           WHERE t.id = ANY($1::uuid[]) AND t.tenant_id = $2${spec.kinds ?? ''}`,
           [nextIds, tenantId],
         )
       : [];

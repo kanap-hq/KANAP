@@ -4,7 +4,8 @@ import type { HistoryFields } from '../field-rules';
 import { hidden, shown } from '../field-rules';
 
 /**
- * The technology (lot 2, family D): its page, the audit labels of its own row and of its children,
+ * The technology, and with it the utility and the software of an application, which are rows of the
+ * same table under the same audit labels (`technologies/software-kind.ts`): its page, the audit labels of its own row and of its children,
  * their allow-lists and the parent rules of the children a rule can find.
  *
  * The record entry is read by `record-history.inventory.ts`, the fields by `../fields.ts` and the

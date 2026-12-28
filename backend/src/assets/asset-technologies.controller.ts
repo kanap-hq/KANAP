@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nes
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { hasLevel } from '../common/relations/relations-access';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { OperatingSystemService } from '../technologies/operating-system.service';
 import { TechnologyLinksService, type LinkInput } from '../technologies/technology-links.service';
@@ -26,8 +28,13 @@ export class AssetTechnologiesController {
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get(':id/technologies')
-  list(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    return this.links.technologiesOfAsset(id, this.opts(ctx));
+  async list(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    const opts = this.opts(ctx);
+    // The applications a tracked software is named by: those the person reads.
+    const applications = hasLevel(ctx, 'applications', 'reader')
+      ? { scope: await resolveBusinessContributorScopeForUser({ manager: opts.manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin }, 'applications', 'reader') }
+      : null;
+    return this.links.technologiesOfAsset(id, opts, applications);
   }
 
   /**

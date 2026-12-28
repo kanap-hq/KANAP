@@ -14,6 +14,7 @@ import type { AiExecutionContextWithManager } from '../ai.types';
 import { AiPolicyService } from '../ai-policy.service';
 import { parseItemNumber } from '../../common/parse-item-number';
 import { resolveAiParticipationAccessScope } from '../query/ai-query-scope.util';
+import { kindAnd } from '../../technologies/software-kind';
 
 /** A technology the link write resolved, with the reference and the screen's label. */
 export type AiTechnologyTarget = {
@@ -113,7 +114,7 @@ export class AiTechnologyMutationSupportService {
     const rows: Array<{ id: string; item_number: number; name: string; family: string }> = await context.manager.query(
       `SELECT t.id, t.item_number, t.name, t.family
          FROM technologies t
-        WHERE t.tenant_id = $1
+        WHERE t.tenant_id = $1${kindAnd('t', ['technology'])}
           AND (${isUuid(raw) ? 't.id = $2::uuid OR ' : ''}($3::int IS NOT NULL AND t.item_number = $3::int)
                OR lower(btrim(t.name)) = lower(btrim($2)))
         ORDER BY lower(t.name), t.id

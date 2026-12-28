@@ -17,6 +17,7 @@ import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
 import { InstallationSettingsService } from '../installation/installation-settings.service';
 import { cpeProduct } from './vulnerability-rules';
+import { everyKind } from '../technologies/software-kind';
 
 export const NVD_FEED_TASK_NAME = 'vulnerability-feed';
 export const NVD_DEFAULT_BASE_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
@@ -371,7 +372,7 @@ export class NvdFeedService implements OnModuleInit {
     for (const tenantId of await this.tenantIds()) {
       const rows: Array<{ product: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
         `SELECT DISTINCT lower(p) AS product FROM technologies t, unnest(t.cpe_products) AS p
-          WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired'
+          WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired'${everyKind('the feed follows all that is tracked')}
          UNION
          SELECT $2 WHERE EXISTS (SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.package_check->'kernel'->>'version' IS NOT NULL)`,
         [tenantId, KERNEL_PRODUCT],
@@ -725,7 +726,7 @@ export class NvdFeedService implements OnModuleInit {
         await this.matcher.matchTenant(mg, item.tenantId, item.technologyId);
         if (products.length === 0) {
           const [row]: Array<{ cpe_products: string[] | null }> = await mg.query(
-            `SELECT cpe_products FROM technologies WHERE tenant_id = $1 AND id = $2`,
+            `SELECT cpe_products FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('the software just matched')}`,
             [item.tenantId, item.technologyId],
           );
           products = Array.isArray(row?.cpe_products) ? row.cpe_products : [];
@@ -968,7 +969,7 @@ export class NvdFeedService implements OnModuleInit {
     for (const tenantId of await this.tenantIds()) {
       const rows: Array<{ ok: number }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
         `SELECT 1 AS ok FROM technologies
-          WHERE tenant_id = $1 AND EXISTS (SELECT 1 FROM unnest(cpe_products) AS p WHERE lower(p) = ANY($2::text[]))
+          WHERE tenant_id = $1 AND EXISTS (SELECT 1 FROM unnest(cpe_products) AS p WHERE lower(p) = ANY($2::text[]))${everyKind('the feed follows all that is tracked')}
           LIMIT 1`,
         [tenantId, wanted],
       ));
