@@ -1,6 +1,7 @@
 import { isBareProductName, readProductName, sameReadProduct, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
-import { PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES } from './software-rules';
-import type { SoftwareReason, SoftwareTarget } from './inventory.types';
+import type { RecordKind } from '../technologies/software-kind';
+import { PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
+import type { ApplicationTarget, SoftwareProduct, SoftwareReason, SoftwareTarget } from './inventory.types';
 import { isDistribution, isPackage, type SoftwareIdentity } from './software-name';
 
 /** A product a software may be: a technology of the tenant, an entry of the catalog, a name of CVE.org or an application. */
@@ -93,6 +94,9 @@ export function cveProductKeys(read: ReadProductName): string[] {
   return Array.from(new Set(keys.filter((key) => !isBareProductName(key) || key === keys[0])));
 }
 
+/** An application of the workspace, as far as it says whether a software is it. */
+export type KnownApplication = { id: string; editor: string | null; in_house: boolean; /** It has a software of its own already, whose versions its page follows. */ tracks: boolean };
+
 export type RecognitionNames = {
   technologies: NameIndex;
   catalog: NameIndex;
@@ -103,6 +107,9 @@ export type RecognitionNames = {
   suggested: (software: SoftwareIdentity) => { target: SoftwareTarget; sure: boolean } | null;
   cve: NameIndex;
   applications: NameIndex;
+  application: (id: string) => KnownApplication | null;
+  /** The applications whose software is this product already. */
+  followers: (product: SoftwareProduct) => string[];
   /**
    * The target of a catalog entry: the technology that carries it, or the entry; null when the catalog no
    * longer holds it. `sure` is false when a technology of the workspace has the name of the entry for another product.
@@ -119,6 +126,46 @@ export const targetKey = (target: SoftwareTarget): string => {
   if (target.kind === 'cve_name') return `cve:${target.vendor.replace(/\|/g, '%7C')}|${target.product}`.toLowerCase();
   return target.kind === 'new' || target.kind === 'new_application' ? `${target.kind}:${target.name}`.toLowerCase() : `${target.kind}:${target.id}`;
 };
+
+/** The product a target creates a record for, or the application it names follows; null for a record of the workspace. */
+export function productOf(target: SoftwareTarget): SoftwareProduct | null {
+  if (target.kind === 'technology') return null;
+  if (target.kind === 'application' || target.kind === 'new_application') return target.product ?? null;
+  const { as: _, ...product } = target;
+  return product;
+}
+
+/** The record a target creates, technology or utility; null when it creates none, or an application. */
+export const createdKind = (target: SoftwareTarget): RecordKind | null => (
+  target.kind === 'catalog' || target.kind === 'cve_name' || target.kind === 'new' ? target.as ?? 'technology' : null);
+
+/** The type Kadratis proposes for a product: the shipped rules, then the catalog, whose entries applications depend on, else a tool. */
+export function proposedKind(product: SoftwareProduct, softwareName: string): RecordKind {
+  const ruled = typeRuleFor(product.name) ?? (product.kind === 'catalog' ? null : typeRuleFor(softwareName));
+  return ruled?.type ?? (product.kind === 'catalog' ? 'technology' : 'utility');
+}
+
+/** A product as the record of this kind: `as` is written for a utility alone. */
+export const asKind = (product: SoftwareProduct, kind: RecordKind): SoftwareTarget => (kind === 'utility' ? { ...product, as: kind } : product);
+
+/**
+ * One product is one record: the lines of a product follow what a person, or else Kad, said of one of
+ * them, the latest first. Returns the lines nobody decided on, with what they become.
+ */
+export function alignProducts<T extends { target: SoftwareTarget | null; own: SoftwareTarget | null; decided_as: string | null; decided_at: Date | string | null }>(rows: readonly T[]): Array<{ row: T; target: SoftwareTarget }> {
+  const leaders = new Map<string, T>();
+  const rank = (row: T) => (row.decided_as === 'person' ? 1 : 0);
+  for (const row of rows) {
+    const product = row.decided_as && row.target ? productOf(row.target) : null;
+    if (!product) continue;
+    const held = leaders.get(targetKey(product));
+    if (!held || rank(row) > rank(held) || (rank(row) === rank(held) && new Date(row.decided_at!) > new Date(held.decided_at!))) leaders.set(targetKey(product), row);
+  }
+  return rows.flatMap((row) => {
+    const product = !row.decided_as && row.own ? productOf(row.own) : null;
+    return product ? [{ row, target: leaders.get(targetKey(product))?.target ?? row.own! }] : [];
+  });
+}
 
 export type CandidateFacts = { same_publisher: boolean | null; exact_name: boolean };
 
@@ -159,9 +206,11 @@ function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
  * What a software is, from the shipped rules, then from the names of the workspace, of the catalog and
  * of CVE.org. One sure answer is ready; anything else is a question, with what it may be and why. Sure
  * is: the same product name **and** the same publisher. An application of the workspace that bears the
- * name is always a question: only a person knows which of the two it is.
+ * name, or follows the product, is that software, unless a technology or a utility of the workspace is it
+ * too, the application is made in house, its editor is another one, or two applications may be meant: a
+ * person says. `systems`: those of the servers it was read on, when they are known.
  */
-export function recognize(software: SoftwareIdentity, names: RecognitionNames): Recognition {
+export function recognize(software: SoftwareIdentity, names: RecognitionNames, systems: readonly string[] = []): Recognition {
   const setAside = (reason: SoftwareReason): Recognition => ({ state: 'set_aside', reason, target: null, candidates: [] });
   if (software.component) return setAside(software.component === 'system' ? 'system_component' : software.component === 'built_in' ? 'built_in_app' : 'update');
 
@@ -172,7 +221,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
     const entry = names.ofCatalog(rule.outcome.catalog);
     if (entry) return entry.sure ? ready(entry.target, 'rule') : ask('publisher_differs', [entry.target]);
   }
-  if (software.package_format && !(rule && ('ask' in rule.outcome || 'cve' in rule.outcome))) {
+  if (software.package_format && !(rule && 'cve' in rule.outcome)) {
     return setAside(/^lib|-(?:dev|devel|libs?|common|data|doc)$/.test(software.name.toLowerCase()) ? 'library' : 'distribution_package');
   }
 
@@ -190,7 +239,15 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   const ruled = rule && 'cve' in rule.outcome && rule.outcome.cve ? names.ofCve(rule.outcome.cve.vendor, rule.outcome.cve.product) : null;
   // The technology is named as the servers write it, not as CVE.org keeps it.
   const known = ruled?.kind === 'cve_name' ? { ...ruled, name: software.name } : ruled;
-  if (rule && 'ask' in rule.outcome) return ask(rule.outcome.ask, known ? [known, ...alike.filter((target) => targetKey(target) !== targetKey(known))] : alike);
+  if (rule && 'client' in rule.outcome) {
+    const { name, editor } = rule.outcome.client;
+    const client = readProductName({ vendor: editor, product: name });
+    const recorded = targetsOf(names.technologies.sharing(client).filter((other) => sameReadProduct(client, other.read)));
+    const target = recorded[0] ?? typed({ kind: 'new', name, editor });
+    // Never the application of that name, which is the server.
+    if (systems.length > 0 && systems.every((system) => /windows/i.test(system)) && isPublisher(editor, software.publisher)) return { state: 'ready', reason: 'rule', target, candidates: [target] };
+    return ask('client', [target, ...alike.filter((other) => targetKey(other) !== targetKey(target))]);
+  }
   for (const tier of tiers) {
     // The technologies of the workspace come before what a rule says of CVE.org.
     if (known && tier.reason !== 'technology_name') return ready(known, 'rule');
@@ -215,23 +272,56 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   function inItsOwnWriting(target: SoftwareTarget): SoftwareTarget {
     return target.kind === 'cve_name' && target.name.toLowerCase() === software.name.toLowerCase() ? { ...target, name: software.name } : target;
   }
-  function ask(reason: SoftwareReason, candidates: SoftwareTarget[]): Recognition {
-    const applications = sameNamed();
-    return {
-      state: 'to_decide',
-      reason: applications.length > 0 ? 'also_application' : reason === 'publisher_differs' && candidates.length === 0 ? 'unknown' : reason,
-      target: null,
-      candidates: [...candidates.slice(0, Math.max(1, CANDIDATE_LIMIT - applications.length)), ...applications].slice(0, CANDIDATE_LIMIT),
-    };
+  function ask(reason: SoftwareReason, candidates: SoftwareTarget[], applications = sameNamed()): Recognition {
+    const only = candidates.length === 1 ? productOf(candidates[0]) : null;
+    // The application answers what the publisher left open; the product is sure when the application names its publisher.
+    if (reason === 'unknown') return joined({ kind: 'new', name: software.name, editor: software.publisher }, applications) ?? question();
+    if (reason === 'publisher_missing' && only) {
+      const editor = applications.length === 1 ? names.application(applications[0].id)?.editor ?? null : null;
+      return joined(only.editor && editor && isPublisher(only.editor, editor) ? only : { kind: 'new', name: software.name, editor }, applications) ?? question();
+    }
+    return question();
+
+    function question(): Recognition {
+      return {
+        state: 'to_decide',
+        reason: applications.length > 0 ? 'also_application' : reason === 'publisher_differs' && candidates.length === 0 ? 'unknown' : reason,
+        target: null,
+        candidates: [...candidates.slice(0, Math.max(1, CANDIDATE_LIMIT - applications.length)).map(typed), ...applications].slice(0, CANDIDATE_LIMIT),
+      };
+    }
   }
   function ready(target: SoftwareTarget, reason: SoftwareReason): Recognition {
+    const product = productOf(target);
     const applications = sameNamed(target);
-    if (applications.length > 0) return ask(reason, [target]);
-    return { state: 'ready', reason, target, candidates: [target] };
+    const application = product && joined(product, applications);
+    if (application) return application;
+    if (applications.length > 0) return ask(reason, [target], applications);
+    return { state: 'ready', reason, target: typed(target), candidates: [typed(target)] };
   }
-  /** The applications that bear the name of the software, or of what it would become. */
-  function sameNamed(target?: SoftwareTarget): SoftwareTarget[] {
-    const named = target && 'name' in target ? [readProductName({ vendor: target.kind === 'cve_name' ? target.vendor : target.editor, product: target.name })] : [];
-    return targetsOf([read, ...named].flatMap((name) => names.applications.sharing(name)));
+  /** The one application this product is, when nothing contradicts it. */
+  function joined(product: SoftwareProduct, named: ApplicationTarget[]): Recognition | null {
+    const followers = names.followers(product);
+    if (followers.length > 1) return null;
+    const id = followers[0] ?? (named.length === 1 && named[0].kind === 'application' ? named[0].id : null);
+    const application = id ? names.application(id) : null;
+    if (!application || (followers.length === 0 && (application.in_house || application.tracks || !agrees(application.editor, product.editor)))) return null;
+    const target: SoftwareTarget = { kind: 'application', id: application.id, product };
+    return { state: 'ready', reason: 'application_name', target, candidates: [target] };
+  }
+  /** Whether nothing says the application is another publisher's. The publisher of a package is the distribution. */
+  function agrees(editor: string | null, published: string | null): boolean {
+    const known = [isPackage(software) ? null : software.publisher, published].filter((name): name is string => !!name && readProductName({ vendor: name, product: '' }).brand.length > 0);
+    return !editor || known.length === 0 || known.some((name) => isPublisher(name, editor));
+  }
+  function typed(target: SoftwareTarget): SoftwareTarget {
+    return target.kind === 'catalog' || target.kind === 'cve_name' || target.kind === 'new' ? asKind(productOf(target)!, proposedKind(target, software.name)) : target;
+  }
+  /** The applications that bear the name of the software, or of what it would become, or follow that product. */
+  function sameNamed(target?: SoftwareTarget): Array<Extract<ApplicationTarget, { kind: 'application' }>> {
+    const product = target && productOf(target);
+    const named = product ? [readProductName({ vendor: product.kind === 'cve_name' ? product.vendor : product.editor, product: product.name })] : [];
+    const ids = [...(product ? names.followers(product) : []), ...targetsOf([read, ...named].flatMap((name) => names.applications.sharing(name))).flatMap((item) => (item.kind === 'application' ? [item.id] : []))];
+    return Array.from(new Set(ids)).map((id) => ({ kind: 'application' as const, id }));
   }
 }

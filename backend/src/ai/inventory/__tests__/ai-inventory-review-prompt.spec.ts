@@ -139,7 +139,20 @@ function testWhatIsSuggested() {
   assert.equal(suggestion({ ...answer, why: 'x'.repeat(500) }, 'publisher', 'de').why.length, 500);
 }
 
-for (const test of [testWhatIsSuggested, testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
+/** The type is one of three, for a product nobody has a record of; a utility without a candidate is always confirmed by a person. */
+function testTypes() {
+  const typed = (type: string | undefined, kind = 'catalog') => {
+    const item = { id: 'one', name: 'Fabrikam Backup', publisher: 'Contoso', versions: [], platforms: [], reason: 'name_close', candidates: [{ kind, name: 'Fabrikam Backup', same_publisher: true, exact_name: true, choice: 'key-1' }], choices: ['key-1', SET_ASIDE, ASK_PERSON] } as unknown as SoftwareQuestion;
+    return readAnswers({ kind: 'software', items: [item] }, { answers: [{ n: 1, why: 'Because.', answer: 'c1', type }] }).answers[0].type;
+  };
+  assert.deepEqual([typed('utility'), typed(' Application '), typed('gadget'), typed(undefined), typed('utility', 'technology')], ['utility', 'application', undefined, undefined, undefined]);
+  assert.equal(softwareAnswer('Fabrikam Zip', [], 'utility', undefined, { choices: ['utility', SET_ASIDE, ASK_PERSON] }), ASK_PERSON);
+  assert.deepEqual(suggested(), ['utility', 'no_product']);
+  assert.equal(softwareAnswer('Fabrikam Zip', [{ name: 'Fabrikam' }], 'utility'), null, 'with a candidate it is no answer');
+  assert.deepEqual(suggestion({ id: 'one', choice: 'utility', why: 'An archive tool.' }, 'no_product', 'fr'), { id: 'one', choice: ASK_PERSON, why: 'An archive tool.', suggested: { choice: 'utility', doubt: 'no_product' } });
+}
+
+for (const test of [testTypes, testWhatIsSuggested, testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
   test();
   console.log(`ok ${test.name}`);
 }

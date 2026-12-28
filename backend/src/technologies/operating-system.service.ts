@@ -665,7 +665,7 @@ export class OperatingSystemService {
     const inserted: Array<{ id: string }> = await mg.query(
       `INSERT INTO technologies (tenant_id, item_number, name, family, hosting_type, vulnerability_alerts)
        VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (tenant_id, lower(name)) DO NOTHING
+       ON CONFLICT (tenant_id, lower(name)) WHERE kind <> 'application' DO NOTHING
        RETURNING id`,
       [tenantId, itemNumber, name, family, hostingType, defaultVulnerabilityAlerts({ family })],
     );

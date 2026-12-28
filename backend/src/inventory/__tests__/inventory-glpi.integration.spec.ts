@@ -32,13 +32,13 @@ async function readsWholeTables(world: GlpiWorld) {
   glpi.computer('in the trash', { row: { is_deleted: 1 } });
   const { last } = await readGlpi(world);
   assert.deepEqual([last.status, last.error_code, last.notices, last.trigger], ['success', null, [], 'manual']);
-  assert.deepEqual([last.counts?.servers, last.counts?.servers_added, last.counts?.installations], [3, 3, 5]);
+  assert.deepEqual([last.counts?.servers, last.counts?.servers_added, last.counts?.installations], [3, 3, 6]);
   assert.deepEqual((await observed(world, 'web-01')).observed, { name: 'web-01', fqdn: null, serial: 'SGH1234AB', kind: 'VMware', address: '10.20.0.11', os: { name: 'Microsoft Windows Server 2022 Standard', version: '21H2', build: '20348.4405' } });
   const db = (await observed(world, 'db-01.example.test')).observed;
   assert.deepEqual([db.fqdn, db.serial, db.address, db.os.build, db.rack, db.rack_unit], ['db-01.example.test', null, undefined, '6.1.0-28-amd64', 'R12', '14'], 'two addresses: neither is said to be the one');
-  // The workstation nobody has a record of: listed, set aside, its software not kept.
+  // The workstation nobody has a record of: listed and set aside, its software read for the day a person takes it back.
   assert.equal((await observed(world, 'laptop-7')).state, 'ignored');
-  assert.deepEqual((await stored(world)).map(({ host }) => host), ['db-01.example.test', 'db-01.example.test', 'web-01', 'web-01', 'web-01']);
+  assert.deepEqual((await stored(world)).map(({ host }) => host), ['db-01.example.test', 'db-01.example.test', 'laptop-7', 'web-01', 'web-01', 'web-01']);
   // Only reads, whole tables, none asked for one computer.
   assert.deepEqual(Array.from(glpi.methods), ['GET']);
   assert.ok(!glpi.requests.some((request) => /\/\d+|items_id/.test(request)), glpi.requests.join('\n'));

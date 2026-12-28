@@ -19,6 +19,7 @@ import { InventoryKadService } from './inventory-kad.service';
 import { InventoryListsService } from './inventory-lists.service';
 import { InventoryNamesService } from './inventory-names.service';
 import { InventoryReadingService } from './inventory-reading.service';
+import { SoftwareRecords } from './software-records';
 
 /**
  * The software inventory (lot V6a of 26.12.5): what a source says runs on the servers, recognised,
@@ -28,7 +29,7 @@ import { InventoryReadingService } from './inventory-reading.service';
 @Module({
   imports: [AppAssetAssignmentsModule, AppInstancesModule, ApplicationsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
-  providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
+  providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, SoftwareRecords, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
   exports: [InventoryKadService, InventoryReadingService, InventoryListsService, InventoryApplyService],
 })
 export class InventoryModule {}

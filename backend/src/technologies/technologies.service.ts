@@ -28,6 +28,7 @@ import {
   CPE_PRODUCT_RE,
   optionalDay,
   optionalText,
+  readSoftware,
   readTechnology,
   technologyReference,
   TECHNOLOGY_COLUMNS,
@@ -37,6 +38,7 @@ import {
   type TechnologyRow,
   type TechnologyVersionRow,
 } from './technology-rows';
+import { RECORD_KINDS, type SoftwareKind } from './software-kind';
 
 export type Opts = {
   manager: EntityManager;
@@ -44,6 +46,8 @@ export type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
+  /** What the record whose version is added is: a technology or a utility when left out. */
+  kind?: SoftwareKind;
 };
 
 /** The most versions one request adds. */
@@ -679,7 +683,7 @@ export class TechnologiesService {
 
   async createVersion(idOrRef: string, body: VersionInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, opts.kind ? [opts.kind] : RECORD_KINDS, true);
     const values = this.validateVersion(body);
     if (!values.label) throw new BadRequestException('Label is required.');
     await this.assertLabelFree(mg, tenantId, tech.id, values.label as string, null);

@@ -3,18 +3,20 @@ import type { EntityManager } from 'typeorm';
 import { nameWords } from '../common/name-matching';
 import { suggestCatalogEntry } from '../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService, type CatalogProduct } from '../technologies/catalog/technology-catalog.service';
+import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { isBareProductName, NO_PRODUCT_KEYS, publisherOf, readProductName, sameReadProduct, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { buildMatcherIndex, type ExistingAsset, type NetboxMatcherIndex } from '../netbox/netbox-matcher';
-import type { SoftwareTarget } from './inventory.types';
+import type { SoftwareProduct, SoftwareTarget } from './inventory.types';
 import type { KnownAsset } from './server-recognition';
 import type { SoftwareIdentity } from './software-name';
 import { RULED_CVE_PRODUCTS } from './software-rules';
 import { cveProductKeys, factsOf, isGeneric, isPublisher, NameIndex, nameKeys, type Named, type RecognitionNames } from './software-recognition';
 
 export type PublishedName = { vendor: string; product: string; cves: number };
+export type TrackedSoftware = TechnologyRow & { application_id: string };
 type TechnologyRow = { id: string; name: string; editor: string | null; catalog_key: string | null; cve_names: unknown };
 
 const pairs = (names: unknown): Array<{ vendor: string; product: string }> =>
@@ -27,11 +29,14 @@ export class InventoryNamesService {
 
   async load(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[]): Promise<RecognitionNames> {
     const technologies: TechnologyRow[] = await mg.query(
-      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 ORDER BY item_number`, [tenantId],
+      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} ORDER BY item_number`, [tenantId],
     );
-    const applications: Array<{ id: string; name: string }> = await mg.query(
-      `SELECT id, name FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' ORDER BY id`, [tenantId],
+    const applications: Array<{ id: string; name: string; editor: string | null; in_house: boolean }> = await mg.query(
+      `SELECT id, name, editor, in_house FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' ORDER BY id`, [tenantId],
     );
+    const known = new Map(applications.map((row) => [row.id, row]));
+    const tracked = (await this.tracked(mg, tenantId)).filter(({ application_id }) => known.has(application_id));
+    const tracking = new Set(tracked.map(({ application_id }) => application_id));
     const adopted = new Map(technologies.filter((row) => row.catalog_key).map((row) => [row.catalog_key as string, row]));
     const byName = new Map(technologies.map((row) => [row.name.trim().toLowerCase(), row]));
     const products = Array.from((await this.catalog.effectiveProducts(mg)).values()).filter((product) => product.mode !== 'subscribed');
@@ -74,6 +79,8 @@ export class InventoryNamesService {
       },
       cve: new NameIndex(cve),
       applications: new NameIndex(applications.map(({ id, name }) => ({ target: { kind: 'application', id }, read: readProductName({ vendor: null, product: name }), weight: 0 }))),
+      application: (id) => { const row = known.get(id); return row ? { id, editor: row.editor, in_house: row.in_house, tracks: tracking.has(id) } : null; },
+      followers: (product) => tracked.filter((row) => isProduct(row, product)).map(({ application_id }) => application_id),
       ofCatalog,
       ofCve: (vendor, product) => {
         const held = technologies.find((row) => pairs(row.cve_names).some((name) => cveNameKey(name.vendor) === cveNameKey(vendor) && cveNameKey(name.product) === cveNameKey(product)));
@@ -83,13 +90,22 @@ export class InventoryNamesService {
     };
   }
 
+  /** The software each application follows (`kind = 'application'`), one at most. */
+  tracked(mg: EntityManager, tenantId: string): Promise<TrackedSoftware[]> {
+    return mg.query(
+      `SELECT l.application_id, t.id, t.name, t.editor, t.catalog_key, t.cve_names FROM application_technologies l
+         JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['application'])}
+        WHERE l.tenant_id = $1 ORDER BY l.application_id, t.item_number`, [tenantId],
+    );
+  }
+
   /**
-   * What a target is in the workspace of now: the technology that answers for it (an entry adopted, a name
+   * What a target is in the workspace of now: the technology or the utility that answers for it (an entry adopted, a name
    * typed since), or the name a new one takes. `completes`: a technology typed by hand under the name of a
    * catalog entry, which adopting the entry fills in.
    */
   async resolver(mg: EntityManager, tenantId: string): Promise<(target: SoftwareTarget) => { technology: string | null; completes: boolean; name: string }> {
-    const rows: Array<Pick<TechnologyRow, 'id' | 'name' | 'catalog_key'>> = await mg.query(`SELECT id, name, catalog_key FROM technologies WHERE tenant_id = $1`, [tenantId]);
+    const rows: Array<Pick<TechnologyRow, 'id' | 'name' | 'catalog_key'>> = await mg.query(`SELECT id, name, catalog_key FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`, [tenantId]);
     const byKey = new Map(rows.map((row) => [row.catalog_key, row]));
     const byName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
     const published = await this.cveNames.resolver(mg, tenantId);
@@ -136,7 +152,7 @@ export class InventoryNamesService {
     const found = (await this.published(mg, cveProductKeys(read))).filter((other) => sameReadProduct(read, readProductName(other))
       || (own.has(cveNameKey(other.product)) && sign(other.product) === sign(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
     const key = (other: { vendor: string; product: string }) => `${cveNameKey(other.vendor)}|${cveNameKey(other.product)}`;
-    return [name, ...found.sort((a, b) => b.cves - a.cves).filter((other) => key(other) !== key(name)).map(({ vendor, product }) => ({ vendor, product }))].slice(0, 10);
+    return [{ vendor: name.vendor, product: name.product }, ...found.sort((a, b) => b.cves - a.cves).filter((other) => key(other) !== key(name)).map(({ vendor, product }) => ({ vendor, product }))].slice(0, 10);
   }
 
   /** The records a machine may be: no cluster, which is several machines. */
@@ -158,6 +174,13 @@ const namesOf = (product: Pick<CatalogProduct, 'name' | 'editor' | 'cpe_products
   ...product.cpe_products.map((cpe) => { const [, vendor = '', name = ''] = cpe.replace(/_/g, ' ').split(':'); return { vendor, product: name }; }),
   ...pairs(product.cve_names),
 ];
+
+/** Whether the software an application follows is this product: its entry of the catalog, one of its published names, or its name. */
+export function isProduct(row: Omit<TechnologyRow, 'id'>, product: SoftwareProduct): boolean {
+  if (product.kind === 'catalog' && row.catalog_key) return row.catalog_key === product.key;
+  if (product.kind === 'cve_name' && pairs(row.cve_names).some((name) => cveNameKey(name.vendor) === cveNameKey(product.vendor) && cveNameKey(name.product) === cveNameKey(product.product))) return true;
+  return row.name.trim().toLowerCase() === product.name.trim().toLowerCase();
+}
 
 const NOTHING_TAKEN = { keys: new Set<string>(), names: new Set<string>() };
 

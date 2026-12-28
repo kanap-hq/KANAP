@@ -2,7 +2,7 @@
 import * as assert from 'node:assert/strict';
 import { ConflictException } from '@nestjs/common';
 import {
-  application, apply, asset, createHere, decide, decideServer, host, linksOf, names, PROD, read, refused, rowsOf, runInventorySpec, serverNamed, software, softwareNamed, type World, unplaced,
+  inHouse, apply, asset, createHere, decide, decideServer, host, linksOf, names, PROD, read, refused, rowsOf, runInventorySpec, serverNamed, software, softwareNamed, type World, unplaced,
 } from './inventory.fixtures';
 
 // A row whose record refuses it never holds the workspace back: it is a question again, with its name and
@@ -76,7 +76,7 @@ async function testSoftwareRefused(world: World) {
 /** An operating system a record refuses is said, and leaves the software of the server alone; an assignment sends the application back. */
 async function testRestRefused(world: World) {
   await asset(world, 'questembert');
-  const erp = await application(world, 'Orion ERP');
+  const erp = await inHouse(world, 'Orion ERP');
   await read(world, [host('questembert', [MARIADB, software('Orion', 'Orion Suite', '7.1')], {}, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' })]);
   await decide(world, 'Orion Suite', { action: 'link', target: { kind: 'application', id: erp } });
   const refuse = () => async () => { throw new ConflictException({ statusCode: 409, code: 'no', message: 'Not this one.' }); };
@@ -129,7 +129,7 @@ async function testThroughCluster(world: World) {
   const cluster = await asset(world, 'vitre-cluster', { cluster: true });
   const member = await asset(world, 'vitre-1');
   await world.mg.query(`INSERT INTO asset_cluster_members (tenant_id, cluster_id, asset_id) VALUES ($1, $2, $3)`, [world.tenantId, cluster, member]);
-  const erp = await application(world, 'Orion ERP');
+  const erp = await inHouse(world, 'Orion ERP');
   await world.mg.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) SELECT $1, id, $2, 'app' FROM app_instances WHERE application_id = $3`, [world.tenantId, cluster, erp]);
   await read(world, [host('vitre-1', [software('Orion', 'Orion Suite', '7.1')])]);
   await decide(world, 'Orion Suite', { action: 'link', target: { kind: 'application', id: erp } });

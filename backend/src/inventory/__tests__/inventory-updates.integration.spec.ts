@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, apply, asset, contextOf, decide, difference, host, id, linksOf, read, refused, removeLink, runInventorySpec, software, softwareNamed, technology, type World,
+  inHouse, apply, asset, contextOf, decide, difference, host, id, linksOf, read, refused, removeLink, runInventorySpec, software, softwareNamed, technology, type World,
 } from './inventory.fixtures';
 
 // What Apply creates for an application nobody recorded, what a new server is proposed with, and what a
@@ -43,7 +43,7 @@ async function testNewApplication(world: World) {
   await refused(world, () => controller.decideSoftware({ ids: [row.id], decision: NEW }, reader), 403);
   await decide(world, 'cheese-control', NEW);
   const ready = await softwareNamed(world, 'cheese-control');
-  assert.deepEqual([ready.state, ready.target], ['ready', { kind: 'new_application', name: 'Cheese Control', editor: 'In-house' }]);
+  assert.deepEqual([ready.state, ready.target], ['ready', { kind: 'new_application', name: 'Cheese Control', editor: 'In-house', product: { kind: 'new', name: 'cheese-control', editor: 'In-house' } }]);
   assert.deepEqual(await deployments(world), [], 'nothing before Apply');
 
   const preview = await controller.preview({}, world.ctx);
@@ -65,12 +65,12 @@ async function testNewApplication(world: World) {
 /** An application of that name is the one meant, whether it was there or came since. */
 async function testApplicationAlreadyThere(world: World) {
   await asset(world, 'bannalec');
-  await application(world, 'Old Till', ['prod']);
+  await inHouse(world, 'Old Till', ['prod']);
   await read(world, [host('bannalec', [software(null, 'old-till', '1'), software(null, 'cheese-control', '4')])]);
   await decide(world, 'old-till', { action: 'link', target: { kind: 'new_application', name: 'OLD TILL' } });
   assert.equal((await softwareNamed(world, 'old-till')).target.kind, 'application');
   await decide(world, 'cheese-control', NEW);
-  await application(world, 'Cheese control', []);
+  await inHouse(world, 'Cheese control', []);
   const report = await apply(world);
   assert.deepEqual([report.applications.created, report.applications.deployments.created], [0, 1]);
   assert.deepEqual((await deployments(world)).map(({ name, servers }: any) => [name, servers]), [['Cheese control', 'bannalec'], ['Old Till', 'bannalec']]);
@@ -149,7 +149,7 @@ async function testNoLongerRead(world: World) {
 /** What a person deleted comes back when a person asks for it, and an application gets its missing deployment. */
 async function testBackAndDeployed(world: World) {
   const srv = await asset(world, 'melgven', { environment: 'test' });
-  await application(world, 'Orion ERP', ['prod']);
+  await inHouse(world, 'Orion ERP', ['prod']);
   await read(world, [host('melgven', [MARIADB('10.11.13'), software('Orion', 'Orion ERP', '12.4')])]);
   await decide(world, 'Orion ERP', { action: 'accept' });
   await apply(world);
@@ -218,7 +218,7 @@ async function testAnswersHold(world: World) {
 /** An application the person does not read is not theirs to answer: a colleague's word stays. */
 async function testHiddenApplication(world: World) {
   await asset(world, 'priziac', { environment: 'test' });
-  await application(world, 'Orion ERP', ['prod']);
+  await inHouse(world, 'Orion ERP', ['prod']);
   await read(world, [host('priziac', [software('Orion', 'Orion ERP', '12.4')])]);
   await decide(world, 'Orion ERP', { action: 'accept' });
   const key = await keyOf(world, 'no_deployment');

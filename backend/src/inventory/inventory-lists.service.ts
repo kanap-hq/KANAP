@@ -8,7 +8,8 @@ import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService } from '../technologies/operating-system.service';
-import { technologyReference, UUID_RE } from '../technologies/technology-rows';
+import { kindAnd, RECORD_KINDS, softwareReference, type RecordKind } from '../technologies/software-kind';
+import { UUID_RE } from '../technologies/technology-rows';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import type { ProductName } from '../vulnerabilities/cve-product-name';
@@ -20,15 +21,17 @@ import { applicationsNamed, type ApplicationRights, type NamedApplication } from
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
-import { filledNumbers, isVersionName, LET_GO, pendingSql } from './inventory-plan';
-import { auditedServer, auditedSoftware, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal, type Suggestion } from './inventory-reading.service';
+import { filledNumbers, isVersionName, LEFT_UTILITY, LET_GO, operatingSystemOf, pendingSql, TRACKED } from './inventory-plan';
+import { auditedServer, auditedSoftware, decidedProducts, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal, type Suggestion } from './inventory-reading.service';
 import {
-  boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, SERVER_REASONS, SOFTWARE_REASONS, type InventoryDecider, type InventoryOpts, type InventorySource, type SoftwareTarget,
+  boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, NEW_UTILITY, SERVER_REASONS, SOFTWARE_REASONS, SOFTWARE_TYPES, type InventoryDecider, type InventoryOpts, type InventorySource, type SoftwareProduct, type SoftwareTarget, type SoftwareType,
 } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { usableSerial, type ObservedHost } from './server-recognition';
 import { shownPublisher } from './software-name';
-import { factsOf, targetKey, type CandidateFacts } from './software-recognition';
+import { typeRuleFor } from './software-rules';
+import { alignProducts, asKind, factsOf, productOf, targetKey, type CandidateFacts } from './software-recognition';
+import { readVulnerabilitySettings } from '../vulnerabilities/vulnerability-settings.service';
 
 const LIMIT = 50;
 const LIMIT_MAX = 200;
@@ -63,8 +66,11 @@ const seenSql = (fills: string): string => `SELECT i.software_id, count(DISTINCT
    WHERE i.tenant_id = $1 AND i.missing_since IS NULL GROUP BY i.software_id`;
 /** A target deleted since is a question again, before any new reading says so. */
 const LOST = `((s.target_kind = 'technology' AND s.technology_id IS NULL) OR (s.target_kind = 'application' AND s.application_id IS NULL))`;
-const SOFTWARE_REASON = `CASE WHEN ${LOST} THEN 'target_deleted' ELSE s.reason END`;
-const SOFTWARE_STATE = `CASE WHEN s.state = 'set_aside' THEN 'set_aside' WHEN s.state = 'to_decide' OR ${LOST} THEN 'to_decide' WHEN seen.writable > 0 THEN 'ready' ELSE 'applied' END`;
+const SOFTWARE_REASON = `CASE WHEN ${LOST} THEN 'target_deleted' WHEN ${LEFT_UTILITY} THEN 'utility' ELSE s.reason END`;
+const SOFTWARE_STATE = `CASE WHEN s.state = 'set_aside' OR ${LEFT_UTILITY} THEN 'set_aside' WHEN s.state = 'to_decide' OR ${LOST} THEN 'to_decide' WHEN seen.writable > 0 THEN 'ready' ELSE 'applied' END`;
+/** The group a line is read in: what it creates, or the kind of the record it has (`t`). */
+const SOFTWARE_TYPE = `CASE WHEN s.target_kind IS NULL THEN NULL WHEN s.application_id IS NOT NULL OR s.target->>'kind' = 'new_application' THEN 'application' ELSE COALESCE(t.kind, s.target->>'as', 'technology') END`;
+const RECORD_OF = `LEFT JOIN technologies t ON t.tenant_id = s.tenant_id AND t.id = s.technology_id${kindAnd('t', RECORD_KINDS)}`;
 const SERVER_STATE = `CASE WHEN h.state = 'missing' THEN 'missing' WHEN h.state = 'ignored' THEN 'set_aside' WHEN h.state = 'linked' AND a.id IS NOT NULL THEN 'applied'
     WHEN h.state = 'ambiguous' AND (h.proposal->>'action' = 'create' OR (h.proposal->>'action' = 'link' AND a.id IS NOT NULL)) THEN 'ready' ELSE 'to_decide' END`;
 /** Recognised, with nothing written yet, for want of a decision on its servers: Apply has nothing to do for it. */
@@ -79,8 +85,10 @@ const SERVERS = `asset_external_links h
    WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND ($2::text IS NULL OR h.source = $2)`;
 
 export type ShownTarget =
-  | { kind: 'technology'; id: string; reference: string | null; name: string; editor: string | null }
-  | Exclude<SoftwareTarget, { kind: 'technology' | 'application' }>
+  /** `as`: what its record is, a technology or a utility. */
+  | { kind: 'technology'; as: RecordKind; id: string; reference: string | null; name: string; editor: string | null }
+  | (SoftwareProduct & { as: RecordKind })
+  | { kind: 'new_application'; name: string; editor: string | null; product?: SoftwareProduct }
   | { kind: 'application'; id: string; reference: string | null; name: string }
   | { kind: 'application'; withheld: true };
 /** What a software may be, with what the server knows of it; `choice` is what Kad answers by. */
@@ -89,7 +97,7 @@ export type ShownCandidate = Exclude<ShownTarget, { withheld: true }> & Candidat
 export const SET_ASIDE = 'set_aside';
 export const ASK_PERSON = 'ask_person';
 /** `suggested`, with `ask_person`: what he would answer, for the person to confirm. */
-export type KadAnswer = { id: string; choice: string; why: string; suggested?: Suggestion };
+export type KadAnswer = { id: string; choice: string; why: string; suggested?: Suggestion; /** What a product nobody has a record of is: absent, what Kadratis proposes. */ type?: SoftwareType };
 
 export type SoftwareDecision = { action: 'link'; target: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
 export type ServerDecision = { action: 'link'; asset_id: string } | { action: 'create'; /** Absent: what a new server is proposed with (`newServerDefaults`). */ asset?: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
@@ -98,7 +106,7 @@ const noteOf = (value: unknown): string | null => boundedText(value, INVENTORY_L
 
 type SoftwareRow = {
   id: string; publisher: string | null; name: string; package_format: string | null; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null;
-  suggested: Suggestion | null; decided_at: Date | null; decided_as: 'kad' | 'person' | null; decided_by_name: string | null; decision_note: string | null; for_person: boolean; servers: number; pending: number; written: number; servers_to_decide: number;
+  type: SoftwareType | null; suggested: Suggestion | null; decided_at: Date | null; decided_as: 'kad' | 'person' | null; decided_by_name: string | null; decision_note: string | null; for_person: boolean; servers: number; pending: number; written: number; servers_to_decide: number;
   /** The exact numbers Apply fills on the links of others. */
   fills: NumbersToFill;
 };
@@ -150,8 +158,12 @@ export class InventoryListsService {
     const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
     type Count = { state: string; reason: string; count: number };
     const fills = await this.applying.numbersToFill(opts, source);
-    const software = await withoutNestedLoops<Array<Count & { waiting: number }>>(mg,
-      `WITH seen AS (${seenSql('$3')}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source, idsToFill(fills)],
+    const software = await withoutNestedLoops<Array<Count & { type: SoftwareType | null; waiting: number }>>(mg,
+      `WITH seen AS (${seenSql('$3')}) SELECT ${SOFTWARE_STATE} AS state, ${SOFTWARE_REASON} AS reason, ${SOFTWARE_TYPE} AS type, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting
+         FROM inventory_software s JOIN seen ON seen.software_id = s.id ${RECORD_OF} WHERE s.tenant_id = $1 GROUP BY 1, 2, 3`, [tenantId, source, idsToFill(fills)],
+    );
+    const workstations: Array<{ os: ObservedHost['os'] | null; count: number }> = await mg.query(
+      `SELECT h.observed->'os' AS os, count(*)::int AS count FROM ${SERVERS} AND ${SERVER_STATE} = 'set_aside' AND ${SERVER_REASON} = 'workstation' GROUP BY 1`, [tenantId, source],
     );
     const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
     const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null; filename: string | null; last_read: { servers: number; software: number } | null }>>(mg,
@@ -178,10 +190,18 @@ export class InventoryListsService {
     );
     const counts = <T extends string>(rows: readonly Count[], states: readonly T[]) =>
       Object.fromEntries(states.map((state) => [state, rows.reduce((sum, row) => sum + (row.state === state ? row.count : 0), 0)])) as Record<T, number>;
-    const asideFor = (rows: readonly Count[]): Record<string, number> => Object.fromEntries(rows.filter((row) => row.state === 'set_aside').map(({ reason, count }) => [reason, count]));
+    const asideFor = (rows: readonly Count[]): Record<string, number> => {
+      const found: Record<string, number> = {};
+      for (const { state, reason, count } of rows) if (state === 'set_aside') found[reason] = (found[reason] ?? 0) + count;
+      return found;
+    };
+    const ready = software.filter(({ state }) => state === 'ready');
     return {
       sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']),
       servers_to_update: (await this.applying.updates(opts, { source })).size, waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
+      ready_types: Object.fromEntries(SOFTWARE_TYPES.map((type) => [type, ready.reduce((sum, row) => sum + (row.type === type ? row.count : 0), 0)])) as Record<SoftwareType, number>,
+      utilities_inventoried: (await readVulnerabilitySettings(mg, tenantId)).utilities_inventoried,
+      workstations: { total: workstations.reduce((sum, { count }) => sum + count, 0), systems: systemsOf(workstations) },
       set_aside_reasons: { software: asideFor(software), servers: asideFor(servers) }, decided_by_kad: byKad, suggested_by_kad: suggested,
       kad: await this.kad.state(opts, () => this.remainingForKad(opts, rights)),
     };
@@ -194,7 +214,7 @@ export class InventoryListsService {
     const descending = (oneOf(query.direction, ['asc', 'desc'], 'direction') ?? (sort === 'name' ? 'asc' : 'desc')) === 'desc';
     const { page, limit } = pageOf(query);
     const rows = await this.suggestedOnly(await this.software(opts, {
-      state, reason: oneOf(query.reason, SOFTWARE_REASONS, 'reason'), source: oneOf(query.source, INVENTORY_SOURCES, 'source'), q: boundedText(query.q, 100), decidedBy: oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), waiting,
+      state, reason: oneOf(query.reason, SOFTWARE_REASONS, 'reason'), source: oneOf(query.source, INVENTORY_SOURCES, 'source'), q: boundedText(query.q, 100), type: oneOf(query.type, SOFTWARE_TYPES, 'type'), decidedBy: oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), waiting,
     }), query, opts, rights);
     // Set aside software has no product to count for.
     const cves = sort === 'vulnerabilities' && state !== 'set_aside' ? await this.knownCves(opts, rows.flatMap((row) => leadOf(row) ?? [])) : new Map<string, CveCount>();
@@ -295,6 +315,48 @@ export class InventoryListsService {
 
   // ==================== DECISIONS ====================
 
+  /** The product each of these lines is, for the application a person or Kad says it is: what it was read as, when the name is the same, else its own name. */
+  private async ownProducts(rows: readonly SoftwareRow[], show: Awaited<ReturnType<InventoryListsService['presenter']>>, { manager: mg, tenantId }: InventoryOpts): Promise<(row: SoftwareRow) => SoftwareProduct> {
+    const ids = rows.flatMap(({ candidates }) => candidates.flatMap((target) => (target.kind === 'technology' ? [target.id] : [])));
+    const records: Array<{ id: string; name: string; editor: string | null; catalog_key: string | null; cve_names: unknown }> = ids.length === 0 ? [] : await mg.query(
+      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND id = ANY($2::uuid[])`, [tenantId, ids],
+    );
+    const ofRecord = (id: string): SoftwareProduct | null => {
+      const row = records.find((record) => record.id === id);
+      const [published] = publishedNames(row?.cve_names);
+      if (!row) return null;
+      if (row.catalog_key) return { kind: 'catalog', key: row.catalog_key, name: row.name, editor: row.editor };
+      return published?.vendor ? { kind: 'cve_name', vendor: published.vendor, product: published.product, name: row.name, editor: row.editor } : { kind: 'new', name: row.name, editor: row.editor };
+    };
+    return (row) => {
+      for (const target of row.candidates) {
+        const product = target.kind === 'technology' ? ofRecord(target.id) : productOf(target);
+        const { same_publisher, exact_name } = factsOf(row, show.names(target.kind === 'application' && product ? product : target));
+        if (product && (row.reason === 'application_name' || (exact_name && same_publisher !== false))) return product;
+      }
+      return { kind: 'new', name: row.name, editor: shownPublisher(row.publisher, row.package_format) };
+    };
+  }
+
+  /** One product is one record: the lines nobody decided on follow the one that says its type, or the application it is (`alignProducts`). What is written for an application stays. */
+  private async followDecisions(opts: InventoryOpts): Promise<void> {
+    const { manager: mg, tenantId, userId = null } = opts;
+    type Follower = Parameters<typeof auditedSoftware>[0] & { id: string; reason: string; candidates: SoftwareTarget[]; decided_at: null };
+    const rows: Follower[] = await mg.query(
+      `SELECT s.id, s.name, s.publisher, s.state, s.reason, s.target, s.candidates, s.decided_as, s.decided_at, s.decision_note FROM inventory_software s
+        WHERE s.tenant_id = $1 AND s.state = 'ready' AND s.decided_at IS NULL AND s.technology_id IS NULL AND (s.target_kind <> 'application' OR s.application_id IS NOT NULL AND s.target->'product' IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = $1 AND i.software_id = s.id AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_to IS NOT NULL)))
+        ORDER BY s.id`, [tenantId],
+    );
+    const followed = alignProducts([...await decidedProducts(mg, tenantId), ...rows.map((row) => ({ ...row, own: row.candidates[0] ?? null }))]);
+    const changes = followed.flatMap(({ row, target }) => ('reason' in row && JSON.stringify(sorted(row.target)) !== JSON.stringify(sorted(target)) ? [{ row, target }] : []));
+    if (changes.length === 0) return;
+    await writeSoftware(mg, tenantId, changes.map(({ row, target }) => ({ id: row.id, state: 'ready', reason: row.reason, ...targetColumns(target) })));
+    await writeAuditLogs(mg, changes.map(({ row, target }) => ({
+      table: 'inventory_software', recordId: row.id, action: 'update' as const, before: auditedSoftware(row), after: auditedSoftware({ ...row, target }), userId, ...opts.audit,
+    })));
+  }
+
   /** Accept takes what the row proposes: Kad's suggestion, else the first candidate. `choices`: what the person saw (`choice` by id); a row that proposes something else since is left. */
   async decideSoftware(body: { ids?: unknown; decision?: unknown; note?: unknown; choices?: unknown }, opts: InventoryOpts, rights: ApplicationRights) {
     const ids = idsOf(body?.ids);
@@ -305,14 +367,18 @@ export class InventoryListsService {
     await lockInventory(mg, tenantId);
     const rows = await this.software(opts, { ids });
     const skipped = ids.filter((id) => !rows.some((row) => row.id === id)).map((id) => ({ id, reason: 'not_found' }));
-    const show = decision.action === 'accept' ? await this.presenter(rows.flatMap((row) => row.candidates), mg, tenantId, rights) : null;
+    const presented = await this.presenter(rows.flatMap((row) => row.candidates), mg, tenantId, rights);
+    const show = decision.action === 'accept' ? presented : null;
+    const productOfRow = await this.ownProducts(rows, presented, opts);
     const note = noteOf(body.note);
     const changes: Array<Parameters<typeof writeSoftware>[2][number]> = [];
     let left_links = 0;
     for (const row of rows) {
       const suggested = show ? suggestedChoice(row, show) : null;
-      const next = show ? suggestedFirst(row.candidates, suggested, targetKey).find((candidate) => show(candidate)) ?? null : target;
-      const proposed = suggested === SET_ASIDE ? SET_ASIDE : next && targetKey(next);
+      const taken = suggested === NEW_UTILITY ? newUtility(row) : show ? suggestedFirst(row.candidates, suggested, targetKey).find((candidate) => show(candidate)) ?? null : target;
+      // An application says what it follows: the product of its line, when the person names none.
+      const next = taken && isApplication(taken) && !taken.product ? { ...taken, product: productOfRow(row) } : taken;
+      const proposed = suggested === SET_ASIDE || suggested === NEW_UTILITY ? suggested : next && targetKey(next);
       if (suggested === SET_ASIDE && !changedSince(body.choices, row.id, SET_ASIDE)) changes.push({ id: row.id, state: 'set_aside', reason: 'person', note, ...targetColumns(null) });
       else if (show && !next) skipped.push({ id: row.id, reason: suggested ? 'changed' : 'no_candidate' });
       else if (show && next!.kind === 'application' && (!rights.write || 'withheld' in show(next!)!)) skipped.push({ id: row.id, reason: 'withheld' });
@@ -322,6 +388,7 @@ export class InventoryListsService {
     if (changes.length > 0) {
       await writeSoftware(mg, tenantId, changes, { as: 'person', userId });
       left_links = await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id), opts);
+      await this.followDecisions(opts);
     }
     return { ...await this.softwareChanged(rows, changes.map(({ id }) => id), skipped, opts, rights), left_links };
   }
@@ -338,6 +405,7 @@ export class InventoryListsService {
       await writeSoftware(mg, tenantId, decided.map((id) => ({ id, state: 'to_decide', reason: 'unknown', ...targetColumns(null) })), null);
       await this.reading.recognizeAgain(mg, tenantId, decided);
       left_links = await this.detachSoftware(mg, tenantId, decided, opts);
+      await this.followDecisions(opts);
       // Found again by the rules, the software keeps its links: the number a person had let it fill is asked again.
       const held = await withoutNestedLoops<Array<{ link_id: string }>>(mg,
         `SELECT DISTINCT i.link_id FROM inventory_installations i WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND i.link_id IS NOT NULL
@@ -517,6 +585,7 @@ export class InventoryListsService {
 
     const rows = software.size > 0 ? await this.software(opts, { ids: Array.from(software.keys()) }) : [];
     const open = new Map((await this.askedOfKad(rows, opts, rights)).map((item) => [item.row.id, item]));
+    const productOfRow = await this.ownProducts(rows, await this.presenter(rows.flatMap((row) => row.candidates), mg, tenantId, rights), opts);
     const skipped: Array<{ id: string; reason: string }> = [];
     const changes: Array<Parameters<typeof writeSoftware>[2][number]> = [];
     const doubts: { software: Doubt[]; servers: Doubt[] } = { software: [], servers: [] };
@@ -527,13 +596,18 @@ export class InventoryListsService {
       const question = open.get(id);
       if (!row) skipped.push({ id, reason: 'not_found' });
       else if (!question) skipped.push({ id, reason: row.state === 'to_decide' && !row.for_person && !row.decision_note ? 'withheld' : 'not_asked' });
-      else if (!fits(question.choices, answer)) skipped.push({ id, reason: 'not_a_choice' });
+      // A utility nobody has a record of is a person's to confirm.
+      else if (!fits(question.choices, answer) || choice === NEW_UTILITY) skipped.push({ id, reason: 'not_a_choice' });
       else if (choice === ASK_PERSON) doubts.software.push({ id, note: why, suggested });
-      else changes.push({ id, state: choice === SET_ASIDE ? 'set_aside' : 'ready', reason: 'kad', note: why, ...targetColumns(row.candidates.find((target) => targetKey(target) === choice) ?? null) });
+      else {
+        const chosen = row.candidates.find((target) => targetKey(target) === choice) ?? null;
+        changes.push({ id, state: choice === SET_ASIDE ? 'set_aside' : 'ready', reason: 'kad', note: why, ...targetColumns(chosen && typedAs(chosen, answer.type, row, productOfRow(row), rights)) });
+      }
     }
     if (changes.length > 0) {
       await writeSoftware(mg, tenantId, changes, { as: 'kad', userId: null });
       await this.detachSoftware(mg, tenantId, changes.map(({ id }) => id));
+      await this.followDecisions(opts);
     }
 
     const hosts = servers.size > 0 ? await this.servers(opts, Array.from(servers.keys())) : [];
@@ -583,7 +657,7 @@ export class InventoryListsService {
     return asked.flatMap((row) => {
       const candidates = row.candidates.filter((target) => show(target));
       if (candidates.some((target) => target.kind === 'application' && (!rights.write || 'withheld' in show(target)!))) return [];
-      return [{ row, choices: [...candidates.map(targetKey), SET_ASIDE, ASK_PERSON] }];
+      return [{ row, choices: [...candidates.map(targetKey), ...(row.candidates.length === 0 ? [NEW_UTILITY] : []), SET_ASIDE, ASK_PERSON] }];
     });
   }
 
@@ -603,21 +677,22 @@ export class InventoryListsService {
 
   // ==================== INSIDE ====================
 
-  private async software(opts: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null; waiting?: boolean }): Promise<SoftwareRow[]> {
+  private async software(opts: InventoryOpts, filter: { state?: string; reason?: string | null; source?: string | null; q?: string | null; ids?: readonly string[]; decidedBy?: InventoryDecider | null; waiting?: boolean; type?: SoftwareType | null }): Promise<SoftwareRow[]> {
     const { manager: mg, tenantId } = opts;
     const fills = await this.applying.numbersToFill(opts, filter.source as InventorySource | null | undefined);
     const rows = await withoutNestedLoops<SoftwareRow[]>(mg,
       `WITH seen AS (${seenSql('$8')})
        SELECT s.id, s.publisher, s.name, s.package_format, ${SOFTWARE_STATE} AS state, ${SOFTWARE_REASON} AS reason, s.candidates,
-              CASE WHEN s.target_kind IS NULL OR ${LOST} THEN NULL ELSE s.target END AS target, CASE WHEN s.target_kind IS NULL AND s.state = 'to_decide' THEN s.target END AS suggested, s.decided_at, s.decided_as, ${PERSON} AS decided_by_name, s.decision_note,
+              CASE WHEN s.target_kind IS NULL OR ${LOST} THEN NULL ELSE s.target END AS target, ${SOFTWARE_TYPE} AS type, CASE WHEN s.target_kind IS NULL AND s.state = 'to_decide' THEN s.target END AS suggested, s.decided_at, s.decided_as, ${PERSON} AS decided_by_name, s.decision_note,
               (s.for_person OR s.decided_as IS NOT DISTINCT FROM 'person' OR ${LOST} IS TRUE OR s.reason IN ('target_deleted', 'refused')) AS for_person,
               COALESCE(seen.servers, 0) AS servers, COALESCE(seen.pending, 0) AS pending, COALESCE(seen.written, 0) AS written, COALESCE(seen.servers_to_decide, 0) AS servers_to_decide
          FROM inventory_software s ${filter.ids ? 'LEFT JOIN' : 'JOIN'} seen ON seen.software_id = s.id
+         ${RECORD_OF}
          LEFT JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.decided_by
         WHERE s.tenant_id = $1 AND ($3::text IS NULL OR ${SOFTWARE_STATE} = $3) AND ($4::text IS NULL OR s.name ILIKE $4 OR s.publisher ILIKE $4)
           AND ($5::uuid[] IS NULL OR s.id = ANY($5::uuid[])) AND ($6::text IS NULL OR COALESCE(s.decided_as, 'rule') = $6)
-          AND ($7::text IS NULL OR ${SOFTWARE_REASON} = $7)${filter.waiting ? ` AND ${WAITING}` : ''}`,
-      [tenantId, filter.source ?? null, filter.state ?? null, filter.q ? `%${escapeLikePattern(filter.q)}%` : null, filter.ids ?? null, filter.decidedBy ?? null, filter.reason ?? null, idsToFill(fills)],
+          AND ($7::text IS NULL OR ${SOFTWARE_REASON} = $7) AND ($9::text IS NULL OR ${SOFTWARE_TYPE} = $9)${filter.waiting ? ` AND ${WAITING}` : ''}`,
+      [tenantId, filter.source ?? null, filter.state ?? null, filter.q ? `%${escapeLikePattern(filter.q)}%` : null, filter.ids ?? null, filter.decidedBy ?? null, filter.reason ?? null, idsToFill(fills), filter.type ?? null],
     );
     return rows.map((row) => ({ ...row, fills: fills.get(row.id) ?? [] }));
   }
@@ -633,7 +708,7 @@ export class InventoryListsService {
     const { manager: mg, tenantId } = opts;
     const fills = rows.length === 0 ? new Map<string, NumbersToFill>() : await this.applying.numbersToFill(opts);
     const counts = rows.length === 0 ? [] : await withoutNestedLoops<Array<{ host_id: string; software: number; pending: number }>>(mg,
-      `SELECT i.host_id, count(*)::int AS software, count(*) FILTER (WHERE s.state <> 'set_aside' AND ${toWriteSql('i', '$3')})::int AS pending
+      `SELECT i.host_id, count(*)::int AS software, count(*) FILTER (WHERE s.state <> 'set_aside' AND NOT ${LEFT_UTILITY} AND ${toWriteSql('i', '$3')})::int AS pending
          FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
         WHERE i.tenant_id = $1 AND i.host_id = ANY($2::uuid[]) AND i.missing_since IS NULL GROUP BY i.host_id`,
       [tenantId, rows.map(({ id }) => id), idsToFill(fills)],
@@ -681,7 +756,7 @@ export class InventoryListsService {
       // Why is free text: it may name the application the reader does not see.
       const hidden = [target, ...candidates.map((item) => item.shown)].some((item) => !!item && 'withheld' in item);
       return {
-        id: row.id, publisher: shownPublisher(row.publisher, row.package_format), name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
+        id: row.id, publisher: shownPublisher(row.publisher, row.package_format), name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, type: row.type, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden || (row.suggested && !suggested) ? null : row.decision_note, for_person: row.for_person, target, suggested,
         candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, server_names: seen.get(row.id)?.server_names ?? [], versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         fills: numbersOf(row.fills), pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
@@ -804,8 +879,8 @@ export class InventoryListsService {
 
   private async presenter(targets: readonly SoftwareTarget[], mg: EntityManager, tenantId: string, rights: ApplicationRights) {
     const ids = (kind: 'technology' | 'application') => Array.from(new Set(targets.flatMap((target) => (target.kind === kind ? [target.id] : []))));
-    const technologies: Array<{ id: string; item_number: number; name: string; editor: string | null; cve_names: unknown }> = await mg.query(
-      `SELECT id, item_number, name, editor, cve_names FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, ids('technology')],
+    const technologies: Array<{ id: string; kind: RecordKind; item_number: number; name: string; editor: string | null; cve_names: unknown }> = await mg.query(
+      `SELECT id, kind, item_number, name, editor, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND id = ANY($2::uuid[])`, [tenantId, ids('technology')],
     );
     const byId = new Map(technologies.map((row) => [row.id, row]));
     const wanted = ids('application');
@@ -817,10 +892,10 @@ export class InventoryListsService {
     const show = (target: SoftwareTarget): ShownTarget | null => {
       if (target.kind === 'technology') {
         const row = byId.get(target.id);
-        return row ? { kind: 'technology', id: target.id, reference: technologyReference(row.item_number), name: row.name, editor: row.editor } : null;
+        return row ? { kind: 'technology', as: row.kind, id: target.id, reference: softwareReference(row.kind, row.item_number), name: row.name, editor: row.editor } : null;
       }
       if (target.kind === 'application') return kept.has(target.id) ? shownApplication(applications.get(target.id)) : null;
-      return target;
+      return target.kind === 'new_application' ? target : { ...target, as: target.as ?? 'technology' };
     };
     /** The names a target bears, those of CVE.org included. */
     const names = (target: SoftwareTarget): ProductName[] => {
@@ -838,7 +913,7 @@ export class InventoryListsService {
     const wanted = new Map(targets.map((target) => [targetKey(target), target]));
     const all = Array.from(wanted.values());
     const technologies: Array<{ id: string; cve_names: unknown }> = await mg.query(
-      `SELECT id, cve_names FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, all.flatMap((target) => (target.kind === 'technology' ? [target.id] : []))],
+      `SELECT id, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND id = ANY($2::uuid[])`, [tenantId, all.flatMap((target) => (target.kind === 'technology' ? [target.id] : []))],
     );
     const held = new Map(technologies.map((row) => [row.id, row.cve_names]));
     const products = await this.catalog.effectiveProducts(mg, all.flatMap((target) => (target.kind === 'catalog' ? [target.key] : [])));
@@ -863,7 +938,7 @@ export class InventoryListsService {
     const { manager: mg, tenantId } = opts;
     const given = (value ?? {}) as Record<string, unknown>;
     const technologyNamed = async (where: string, wanted: string): Promise<SoftwareTarget | null> => {
-      const [row]: Array<{ id: string }> = await mg.query(`SELECT id FROM technologies WHERE tenant_id = $1 AND ${where}`, [tenantId, wanted]);
+      const [row]: Array<{ id: string }> = await mg.query(`SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND ${where}`, [tenantId, wanted]);
       return row ? { kind: 'technology', id: row.id } : null;
     };
     if (given.kind === 'technology') {
@@ -871,36 +946,55 @@ export class InventoryListsService {
       if (!found) throw new NotFoundException('Technology not found');
       return found;
     }
+    const as = oneOf(given.as, RECORD_KINDS, 'target.as');
+    const typed = (product: SoftwareProduct): SoftwareTarget => asKind(product, as ?? 'technology');
     if (given.kind === 'catalog') {
-      const key = String(given.key ?? '');
-      const product = (await this.catalog.effectiveProducts(mg, [key])).get(key);
-      if (!product) throw new NotFoundException('Catalog entry not found');
-      return await technologyNamed('catalog_key = $2', key) ?? { kind: 'catalog', key, name: product.name, editor: product.editor };
+      const product = await this.productGiven(given, opts);
+      return await technologyNamed('catalog_key = $2', product.kind === 'catalog' ? product.key : '') ?? typed(product);
     }
     if (given.kind === 'cve_name') {
-      const offer = await this.cveNames.offer(mg, tenantId, { vendor: given.vendor, product: given.product });
-      if (!offer) throw new NotFoundException('No CVE is published under this name');
-      return offer.technology ? { kind: 'technology', id: offer.technology.id } : { kind: 'cve_name', vendor: offer.vendor, product: offer.product, name: offer.name, editor: offer.editor };
+      const product = await this.productGiven(given, opts);
+      const offer = product.kind === 'cve_name' ? await this.cveNames.offer(mg, tenantId, product) : null;
+      return offer?.technology ? { kind: 'technology', id: offer.technology.id } : typed(product);
     }
     if (given.kind === 'new') {
-      const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
-      if (!name) throw new BadRequestException('A name is required.');
-      return await technologyNamed('lower(name) = lower($2)', name) ?? { kind: 'new', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher) };
+      const product = await this.productGiven(given, opts);
+      return await technologyNamed('lower(name) = lower($2)', product.name) ?? typed(product);
     }
+    const product = given.product == null ? {} : { product: await this.productGiven(given.product as Record<string, unknown>, opts) };
     if (given.kind === 'new_application') {
       const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
       if (!name) throw new BadRequestException('A name is required.');
       if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot create an application.');
       const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(name.toLowerCase());
-      return known ? { kind: 'application', id: known } : { kind: 'new_application', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher) };
+      return known ? { kind: 'application', id: known, ...product } : { kind: 'new_application', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher), ...product };
     }
     if (given.kind === 'application') {
       const id = String(given.id ?? '');
       if (!UUID_RE.test(id) || !(await rights.named([id])).has(id)) throw new NotFoundException('Application not found');
       if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot change the servers of an application.');
-      return { kind: 'application', id };
+      return { kind: 'application', id, ...product };
     }
     throw new BadRequestException("target.kind must be 'technology', 'catalog', 'cve_name', 'new', 'new_application' or 'application'.");
+  }
+
+  /** A product a person names, checked where it comes from: the catalog, CVE.org, or a name alone. */
+  private async productGiven(given: Record<string, unknown>, { manager: mg, tenantId }: InventoryOpts): Promise<SoftwareProduct> {
+    if (given.kind === 'catalog') {
+      const key = String(given.key ?? '');
+      const product = (await this.catalog.effectiveProducts(mg, [key])).get(key);
+      if (!product) throw new NotFoundException('Catalog entry not found');
+      return { kind: 'catalog', key, name: product.name, editor: product.editor };
+    }
+    if (given.kind === 'cve_name') {
+      const offer = await this.cveNames.offer(mg, tenantId, { vendor: given.vendor, product: given.product });
+      if (!offer) throw new NotFoundException('No CVE is published under this name');
+      return { kind: 'cve_name', vendor: offer.vendor, product: offer.product, name: offer.name, editor: offer.editor };
+    }
+    if (given.kind !== 'new') throw new BadRequestException("A product is of kind 'catalog', 'cve_name' or 'new'.");
+    const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
+    if (!name) throw new BadRequestException('A name is required.');
+    return { kind: 'new', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher) };
   }
 
   /** What a server record needs and no inventory says. */
@@ -932,10 +1026,11 @@ export class InventoryListsService {
     const [{ left, others }] = await withoutNestedLoops<Array<{ left: number; others: string[] }>>(mg,
       `WITH held AS MATERIALIZED (
          SELECT i.id, i.link_id FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
+           LEFT JOIN ${TRACKED('$1')} own ON own.application_id = s.application_id
           WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[])
             AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR i.applied_version IS NOT NULL)
             AND (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL OR split_part(i.applied_to, '|', 2) IS DISTINCT FROM s.target_kind || ':' || COALESCE(s.technology_id, s.application_id))
-            AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = s.technology_id)
+            AND (i.assignment_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.technology_id = COALESCE(s.technology_id, own.technology_id)))
             AND NOT EXISTS (SELECT 1 FROM app_asset_assignments aa JOIN app_instances ai ON ai.tenant_id = aa.tenant_id AND ai.id = aa.app_instance_id
                              WHERE aa.tenant_id = i.tenant_id AND aa.id = i.assignment_id AND ai.application_id = s.application_id)),
        gone AS (UPDATE inventory_installations i SET ${LET_GO} FROM held WHERE i.tenant_id = $1 AND i.id = held.id)
@@ -1033,6 +1128,7 @@ const suggestedWanted = (query: Record<string, unknown>): boolean => oneOf(query
 function suggestedChoice(row: SoftwareRow, show: (target: SoftwareTarget) => ShownTarget | null): string | null {
   const choice = row.state === 'to_decide' ? row.suggested?.choice : null;
   if (!choice || choice === SET_ASIDE) return choice ?? null;
+  if (choice === NEW_UTILITY) return row.candidates.length === 0 ? choice : null;
   const target = row.candidates.find((candidate) => targetKey(candidate) === choice);
   const shown = target && show(target);
   return shown && !('withheld' in shown) ? choice : null;
@@ -1052,8 +1148,24 @@ const changedSince = (choices: unknown, id: string, proposed: string): boolean =
   return typeof seen === 'string' && seen !== proposed;
 };
 
-/** The product a row is counted for: what it becomes, what Kad suggests, or its first candidate that is no application. */
-const leadOf = (row: SoftwareRow): SoftwareTarget | null => row.target ?? suggestedFirst(row.candidates, row.suggested?.choice ?? null, targetKey).find(({ kind }) => kind !== 'application') ?? null;
+const isApplication = (target: SoftwareTarget): target is Extract<SoftwareTarget, { kind: 'application' | 'new_application' }> => target.kind === 'application' || target.kind === 'new_application';
+/** The record a question without a product becomes, once a person says it is a utility. */
+const newUtility = (row: Pick<SoftwareRow, 'name' | 'publisher' | 'package_format'>): SoftwareTarget => ({ kind: 'new', name: row.name, editor: shownPublisher(row.publisher, row.package_format), as: 'utility' });
+/** What Kad chose, as the type he gives it: a record of the workspace keeps its own, a shipped rule is not discussed, and an application is only made for somebody who may. */
+function typedAs(target: SoftwareTarget, type: SoftwareType | undefined, { name }: Pick<SoftwareRow, 'name'>, own: SoftwareProduct, rights: ApplicationRights): SoftwareTarget {
+  if (target.kind === 'application') return target.product ? target : { ...target, product: own };
+  const product = productOf(target);
+  if (!product || !type || target.kind === 'new_application' || typeRuleFor(product.name) || typeRuleFor(name)) return target;
+  if (type !== 'application') return asKind(product, type);
+  return rights.write ? { kind: 'new_application', name: product.name, editor: product.editor, product } : target;
+}
+/** The keys of a target in one order: `jsonb` gives them in its own. */
+const sorted = (target: SoftwareTarget | null): unknown => (target ? Object.entries(target).filter(([, value]) => value !== undefined).map(([key, value]) => [key, value && typeof value === 'object' ? Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)) : value]).sort(([a], [b]) => (a! < b! ? -1 : 1)) : null);
+/** The systems of the workstations left aside, as a person names them (`Windows 11`), each once. */
+const systemsOf = (rows: ReadonlyArray<{ os: ObservedHost['os'] | null }>): string[] => Array.from(new Set(rows.flatMap(({ os }) => (os?.name ? operatingSystemOf(os)?.label ?? [] : [])))).sort();
+
+/** The product a row is counted for: what it becomes, or what an application follows, what Kad suggests, or its first candidate that is no application. */
+const leadOf = (row: SoftwareRow): SoftwareTarget | null => (row.target && isApplication(row.target) ? productOf(row.target) : null) ?? row.target ?? suggestedFirst(row.candidates, row.suggested?.choice ?? null, targetKey).find(({ kind }) => kind !== 'application') ?? null;
 type CveCount = { cves: number; exploited: number };
 const cvesOf = (counts: ReadonlyMap<string, CveCount>, target: SoftwareTarget | null): { known_cves: number | null; known_exploited: number | null } => {
   const count = target ? counts.get(targetKey(target)) : undefined;
@@ -1067,10 +1179,10 @@ const serverForPerson = (row: ServerRow): boolean => !!row.proposal.for_person |
 
 function answersOf(given: readonly KadAnswer[] = []): Map<string, KadAnswer> {
   if (!Array.isArray(given) || given.length > DECIDE_MAX) throw new BadRequestException(`At most ${DECIDE_MAX} answers at a time.`);
-  return new Map(given.map(({ id, choice, why, suggested }) => {
+  return new Map(given.map(({ id, choice, why, suggested, type }) => {
     const note = noteOf(why);
     if (!UUID_RE.test(String(id)) || !note) throw new BadRequestException('Each answer has an id, a choice and its reason.');
-    return [String(id), { id: String(id), choice: String(choice), why: note, ...(suggested ? { suggested: { choice: String(suggested.choice), doubt: String(suggested.doubt) } } : {}) }];
+    return [String(id), { id: String(id), choice: String(choice), why: note, ...(SOFTWARE_TYPES.includes(type as SoftwareType) ? { type } : {}), ...(suggested ? { suggested: { choice: String(suggested.choice), doubt: String(suggested.doubt) } } : {}) }];
   }));
 }
 
@@ -1079,8 +1191,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, completed, updated, retired, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
+const countsOf = ({ servers, completed, updated, retired, technologies, utilities, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, utilities: utilities?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, links_removed: links?.removed ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0, applications_created: applications?.created ?? 0, deployments: applications?.deployments?.created ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });
