@@ -1402,6 +1402,7 @@
       },
       "differences": {
         "since": "Not read since {{date}}.",
+        "stillInGlpi": "GLPI still lists it.",
         "stillInNetbox": "Netbox still lists it.",
         "noValue": "nothing",
         "both": "Your record: {{recorded}}. Inventory: {{read}}.",

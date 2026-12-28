@@ -258,8 +258,12 @@ export type InventoryDifference = {
   since: string | null;
   /** A server this source no longer reads, and Netbox still does. */
   in_netbox?: boolean;
+  /** The same, and GLPI still does. */
+  in_glpi?: boolean;
   /** What it is answered by. Two rows of one key have one answer. */
   key: string;
+  /** What both say today, sent back with the answer: one that changed since is not answered. */
+  value: string;
   /** Apply can write what the inventory says. Otherwise it is settled on the record. */
   can_take: boolean;
   /** `take`: the next Apply writes it. `keep`: the record keeps what it has, until the inventory says something else. */
@@ -338,8 +342,8 @@ export const inventoryApi = {
     api.get('/inventory/differences', { params }),
 
   /** `null` takes the answer back. */
-  answerDifferences: (keys: string[], answer: InventoryDifferenceAnswer | null): Promise<{ updated: number; skipped: InventorySkipped[] }> =>
-    api.post('/inventory/differences/answer', { keys, answer }),
+  answerDifferences: (keys: string[], answer: InventoryDifferenceAnswer | null, values: Record<string, string>): Promise<{ updated: number; skipped: InventorySkipped[] }> =>
+    api.post('/inventory/differences/answer', { keys, answer, values }),
 
   preview: (scope: InventoryScope = {}): Promise<InventoryPreview> => api.post('/inventory/preview', scope),
 

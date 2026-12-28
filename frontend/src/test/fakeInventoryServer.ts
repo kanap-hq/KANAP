@@ -16,7 +16,7 @@ type Ruled<T> = T & { ruled: Partial<T> };
 export function aDifference(key: string, more: Partial<InventoryDifference> = {}): InventoryDifference {
   return {
     key, kind: 'version_differs', server: { id: 'h1', name: 'SRV-01', asset: { id: 'a1', reference: 'AST-1', name: 'SRV-01' } }, technology: { id: 't1', reference: 'TEC-1', name: 'PHP' },
-    application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null, can_take: true, answer: null, ...more,
+    application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null, value: 'v1', can_take: true, answer: null, ...more,
   };
 }
 
@@ -91,9 +91,11 @@ export class FakeInventory {
     if (route === 'POST /inventory/differences/answer') {
       const keys = body.keys as string[];
       this.version += 1;
-      const known = keys.filter((key) => this.differences.some((row) => row.key === key && (body.answer !== 'take' || row.can_take)));
+      const seen = (body.values ?? {}) as Record<string, string>;
+      const changed = body.answer ? keys.filter((key) => this.differences.some((row) => row.key === key && seen[key] !== undefined && seen[key] !== row.value)) : [];
+      const known = keys.filter((key) => !changed.includes(key) && this.differences.some((row) => row.key === key && (body.answer !== 'take' || row.can_take)));
       this.differences.forEach((row) => { if (known.includes(row.key)) row.answer = body.answer as InventoryDifference['answer']; });
-      return ok({ updated: known.length, skipped: keys.filter((key) => !known.includes(key)).map((id) => ({ id, reason: 'settled_on_record' })) });
+      return ok({ updated: known.length, skipped: keys.filter((key) => !known.includes(key)).map((id) => ({ id, reason: changed.includes(id) ? 'changed' : 'settled_on_record' })) });
     }
     if (route === 'POST /inventory/preview') return ok({ digest: `v${this.version}`, ...this.plan() });
     if (route === 'POST /inventory/apply') return this.apply(body);

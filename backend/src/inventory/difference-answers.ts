@@ -6,7 +6,7 @@ import type { ServerField } from './server-fields';
  * What the inventory and a record say differently is a question, with two answers: the record takes what the
  * inventory says (`take`, written by the next application), or it keeps what it has (`keep`). The answer is
  * kept on the machine (`asset_external_links.proposal.answers`) by the key of the difference (`Difference.key`),
- * with what was read that day: the question comes back once the inventory says something else.
+ * with what both said that day: the question comes back once the inventory or the record says something else.
  */
 export const softwareKey = (hostId: string, id: string): string => `software:${hostId}:${id}`;
 export const systemKey = (hostId: string): string => `system:${hostId}`;
@@ -26,12 +26,24 @@ export const ANSWERS_MAX = 500;
 
 export const DIFFERENCE_ANSWERS = ['take', 'keep'] as const;
 export type DifferenceAnswer = (typeof DIFFERENCE_ANSWERS)[number];
-/** `value`: what the inventory said (`valueOf`). */
+/** `value`: what the inventory and the record said (`valueOf`). */
 export type KeptAnswer = { answer: DifferenceAnswer; value: string };
 
-/** What the inventory says in the rows of one key, as an answer keeps it. */
-export const valueOf = (rows: ReadonlyArray<{ kind: string; read: { version: string | null } | null; since: string | null }>): string =>
-  createHash('sha256').update(rows.map(({ kind, read, since }) => JSON.stringify([kind, read?.version ?? null, since])).sort().join()).digest('hex').slice(0, 16);
+/** What the inventory and the record say in the rows of one key, as an answer keeps it. */
+export const valueOf = (rows: ReadonlyArray<{ kind: string; read: { version: string | null } | null; recorded: { version: string | null; installed_version: string | null } | null; since: string | null }>): string =>
+  createHash('sha256').update(rows.map(({ kind, read, recorded, since }) => JSON.stringify([kind, read?.version ?? null, recorded?.version ?? null, recorded?.installed_version ?? null, since])).sort().join()).digest('hex').slice(0, 16);
+
+type Answered = { id: string; asset_id: string | null; proposal: { asset_id?: string; answers?: Record<string, KeptAnswer> } };
+/**
+ * A machine proposed anew keeps the answers it holds: a reading, or a decision, before the button takes none back.
+ * Those about the machine itself go when its record is another one.
+ */
+export function withAnswers<P extends { asset_id?: string; answers?: Record<string, KeptAnswer> }>(before: Answered | undefined, proposal: P, assetId: string | null = null): P {
+  const { answers: _, ...rest } = proposal;
+  const same = (before?.asset_id ?? before?.proposal.asset_id ?? null) === (assetId ?? proposal.asset_id ?? null);
+  const kept = Object.entries(before?.proposal.answers ?? {}).filter(([key]) => same || !key.includes(before!.id));
+  return (kept.length > 0 ? { ...rest, answers: Object.fromEntries(kept) } : rest) as P;
+}
 
 /** Every answer kept in the workspace, by its key. */
 export async function keptAnswers(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<Map<string, KeptAnswer>> {

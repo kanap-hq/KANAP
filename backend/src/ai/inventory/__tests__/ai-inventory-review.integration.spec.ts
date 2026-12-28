@@ -193,7 +193,7 @@ async function testDisobedient(world: World) {
   await work();
   assert.equal(asked().filter((name: string) => name.startsWith('dinan')).length, 4, 'asked twice, refused twice');
   const summary = await controller.summary(world.ctx);
-  assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 1]);
+  assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 2], 'the one recognised and the new one, by the rules');
   const twice = 'Suggested, to confirm (another machine could be this record too): It is what it says.';
   assert.equal((await serverNamed(world, 'dinan-app.other.com')).decision_note, twice);
   // Components without their kind: left, with what he suggests.
@@ -654,7 +654,7 @@ async function testSuggestions(world: World) {
   const after = await rowsOf(world);
   for (const table of RECORDS) assert.equal(after[table], before[table], table);
   const summary = await controller.summary(world.ctx);
-  assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 1]);
+  assert.deepEqual([summary.decided_by_kad, summary.software.ready, summary.servers.ready], [{ software: 0, servers: 0 }, 0, 2], 'the one recognised and the new one, by the rules');
   const dolmen = await softwareNamed(world, 'Dolmen Backup Agent');
   assert.deepEqual([dolmen.state, dolmen.decided_by, dolmen.target, dolmen.suggested, dolmen.decision_note], ['to_decide', 'rule', null, dolmen.candidates[0].choice, 'Suggéré, à confirmer (peut être une autre partie du produit) : It is what it says.']);
   const suite = await softwareNamed(world, 'Orion Suite');

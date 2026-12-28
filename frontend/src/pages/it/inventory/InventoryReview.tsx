@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryApplied,
+  type InventoryDifference,
   type InventoryDifferenceAnswer,
   type InventoryDifferencePage,
   type InventoryGlpi,
@@ -58,7 +59,8 @@ const LIST_KEY = [...INVENTORY_KEY, 'list'] as const;
 const KEPT = 'kept_as_is';
 
 const idOf = ({ id }: { id: string }) => id;
-const differenceId = ({ kind, server, key, technology }: { kind: string; key: string; server: { id: string | null }; technology: { id: string } | null }) => [kind, key, server.id, technology?.id].join('|');
+/** Two versions of one technology on a machine are two rows of one key. */
+const differenceId = ({ kind, server, key, technology, read, recorded }: InventoryDifference) => [kind, key, server.id, technology?.id, read?.version, recorded?.version, recorded?.installed_version].join('|');
 
 /** Every row of a list, on screen or not. */
 async function readAll<T>(read: (params: InventoryListParams) => Promise<InventoryPage<T>>, params: InventoryListParams): Promise<T[]> {
@@ -230,29 +232,26 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
 
   /** The values chosen and not read again yet, by server. */
   const [drafts, setDrafts] = React.useState<Readonly<Record<string, InventoryNewAsset>>>({});
-  const assetOf = (row: InventoryServer): InventoryNewAsset => drafts[row.id] ?? row.proposal?.asset ?? { kind: '', environment: 'prod', location_id: '' };
+  /** The same, for a choice made before the screen is drawn again. */
+  const drafted = React.useRef(drafts);
+  const draft = (next: Readonly<Record<string, InventoryNewAsset>>) => { drafted.current = next; setDrafts(next); };
+  const assetOf = (row: InventoryServer): InventoryNewAsset => drafted.current[row.id] ?? row.proposal?.asset ?? { kind: '', environment: 'prod', location_id: '' };
   const edits = React.useRef(0);
   /** One value of a new server, or of all of them: it shows at once and is kept as it is chosen. */
   const changeServers = async (one: InventoryServer | null, patch: Partial<InventoryNewAsset>) => {
     setResult(null);
     edits.current += 1;
     const mine = edits.current;
-    const now = (rows: readonly InventoryServer[]) => setDrafts((before) => ({ ...before, ...Object.fromEntries(rows.map((row) => [row.id, { ...(before[row.id] ?? assetOf(row)), ...patch }])) }));
-    const shown = one ? [one] : created.rows;
-    const known = new Map(shown.map((row) => [row.id, { ...assetOf(row), ...patch }]));
-    now(shown);
-    try {
-      // An earlier choice reaches the server first: all the rows are read with it.
-      await settled();
-      const rows = one ? [one] : await readAll(inventoryApi.listServers, { source, state: 'ready', action: 'create', sort: 'name', direction: 'asc' });
-      const groups = grouped(rows, (row) => ({ decision: known.get(row.id) ?? { ...row.proposal!.asset!, ...patch } }));
-      await decide(groups.map(({ rows: chosen, decision }) => ({ kind: 'servers', rows: chosen, decision: { action: 'create', asset: decision } })), null);
-    } catch (error) {
-      setRefusal(getApiErrorMessage(error, t, t(`${K}refusal.failed`)));
-    } finally {
-      // A later choice still shows its own.
-      if (mine === edits.current) setDrafts({});
-    }
+    const chosen = new Map((one ? [one] : created.rows).map((row) => [row.id, { ...assetOf(row), ...patch }]));
+    draft({ ...drafted.current, ...Object.fromEntries(chosen) });
+    // All of them, or all those the search shows, are read once the earlier choices are kept: each has its own values, but for this one.
+    await decide(async () => {
+      const rows = one ? [one] : await readAll(inventoryApi.listServers, { ...byName, state: 'ready', action: 'create' });
+      return grouped(rows, (row) => ({ decision: (one && chosen.get(row.id)) || { ...row.proposal!.asset!, ...patch } }))
+        .map(({ rows: same, decision }) => ({ kind: 'servers' as const, rows: same, decision: { action: 'create' as const, asset: decision } }));
+    }, null);
+    // A later choice still shows its own.
+    if (mine === edits.current) draft({});
   };
 
   const letKadCheck = async () => {
@@ -274,7 +273,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     setResult(null);
     try {
       // The answers just given count: the plan is the one of the lists they leave.
-      await settled();
+      if (!(await settled())) return;
       const { digest } = await queryClient.fetchQuery<InventoryPreview>({ queryKey: previewKey, queryFn: readPreview, staleTime: Infinity });
       // Counted with that plan: an answer given just before the click is in it.
       const ready = queryClient.getQueryData<InventorySummary>(summaryKey);

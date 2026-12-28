@@ -49,7 +49,7 @@ export function differenceWords(t: TFunction, locale: string, { row, rows }: Dif
   }
   switch (row.kind) {
     case 'server_missing':
-      return { ...base, why: row.in_netbox ? t(`${D}stillInNetbox`) : since, take: takes(t(`${D}retire`)), keep: t(`${D}keep`), change: t(`${D}change.retired`) };
+      return { ...base, why: row.in_netbox ? t(`${D}stillInNetbox`) : row.in_glpi ? t(`${D}stillInGlpi`) : since, take: takes(t(`${D}retire`)), keep: t(`${D}keep`), change: t(`${D}change.retired`) };
     case 'software_missing': case 'link_left':
       return { ...base, why: since, take: takes(t(`${D}remove`)), keep: t(`${D}keep`), change: t(`${D}change.removed`) };
     case 'link_removed': case 'operating_system_removed':

@@ -4,7 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { assetNameKey } from '../assets/asset-rules';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
-import type { KeptAnswer } from './difference-answers';
+import { withAnswers, type KeptAnswer } from './difference-answers';
 import { InventoryKadService } from './inventory-kad.service';
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { InventoryNamesService } from './inventory-names.service';
@@ -310,7 +310,10 @@ export class InventoryReadingService {
       [tenantId, source, INVENTORY_HOST_TYPE, reading.read],
     );
     const counts = { ...reading.counts, software };
-    if (reading.complete && reading.read.length > 0) counts.servers_missing += await this.missingHosts(mg, tenantId, source, reading.read);
+    if (reading.complete && reading.read.length > 0) {
+      counts.servers_missing += await this.missingHosts(mg, tenantId, source, reading.read);
+      await this.namesakesAgain(mg, tenantId, source);
+    }
     await this.recognizeAgain(mg, tenantId);
     await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     await writeAuditLog(mg, {
@@ -426,7 +429,9 @@ export class InventoryReadingService {
       }
     }
     const written: Array<{ external_id: string; name: string; state: string; observed: ObservedHost; proposal: Proposal; candidates: string[]; asset_id: string | null }> = [];
-    for (const [externalId, { row, observed, state, proposal, candidates, asset_id }] of readings) {
+    const before = new Map(all.map((row) => [row.external_id, row]));
+    for (const [externalId, { row, observed, state, proposal: found, candidates, asset_id }] of readings) {
+      const proposal = withAnswers(before.get(externalId), found, asset_id);
       if (row && row.state === state && stable([row.observed, row.proposal, row.candidate_asset_ids]) === stable([observed, proposal, candidates])) continue;
       if (!row) counts.servers_added += 1;
       written.push({ external_id: externalId, name: observed.name, state, observed, proposal, candidates, asset_id });
@@ -449,6 +454,19 @@ export class InventoryReadingService {
       [tenantId, source, INVENTORY_HOST_TYPE, Array.from(wanted.keys())],
     );
     return new Map(ids.map((row) => [row.external_id, row.id]));
+  }
+
+  /** A machine waits because another one of its name was a new server too: once that one is gone, the same machine under its earlier number, it is the new server. */
+  private async namesakesAgain(mg: EntityManager, tenantId: string, source: InventorySource): Promise<void> {
+    const asked = (await this.hosts(mg, tenantId, source)).filter(({ state, proposal }) => state === 'ambiguous' && proposal.by === 'rule' && proposal.reason === 'same_name');
+    const again = (await this.proposeAgain(mg, tenantId, asked.map((row) => ({ ...row, source })))).filter(({ proposal }) => proposal.reason !== 'same_name');
+    if (again.length === 0) return;
+    await mg.query(
+      `UPDATE asset_external_links h SET state = CASE WHEN w.proposal->>'action' = 'set_aside' THEN 'ignored' ELSE 'ambiguous' END, proposal = w.proposal,
+              candidate_asset_ids = ARRAY(SELECT jsonb_array_elements_text(w.candidates)::uuid), updated_at = now()
+         FROM jsonb_to_recordset($2::jsonb) AS w(id uuid, proposal jsonb, candidates jsonb) WHERE h.tenant_id = $1 AND h.id = w.id`,
+      [tenantId, JSON.stringify(again.map(({ row, proposal, candidates }) => ({ id: row.id, proposal: withAnswers(row, { ...proposal, ...leftToPerson(row) }), candidates })))],
+    );
   }
 
   /** What the rules say of machines a person takes a decision back on. */

@@ -303,6 +303,36 @@ describe('Inventory import', () => {
       expect(sent('POST /inventory/servers/decide')[1]).toMatchObject({ decision: { asset: { ...PROPOSED, environment: 'test', location_id: 'loc-2' } } });
     });
 
+    it('writes a value for all of them before the button does, however fast it is pressed', async () => {
+      show();
+      await change('SRV-PAR-01');
+      fireEvent.click(screen.getByRole('button', { name: 'Location: For all of them' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Update Kadratis/ }));
+      await waitFor(() => expect(sent('POST /inventory/apply')).toHaveLength(1));
+      const order = server.calls.map(({ route }) => route).filter((route) => /decide|apply/.test(route));
+      expect(order).toEqual(['POST /inventory/servers/decide', 'POST /inventory/servers/decide', 'POST /inventory/apply']);
+    });
+
+    it('keeps a value for all of them and a value of one of them given right after', async () => {
+      show();
+      await change('SRV-PAR-01');
+      fireEvent.click(screen.getByRole('button', { name: 'Location: For all of them' }));
+      await pick('Environment: SRV-PAR-01', 'Test');
+      await waitFor(() => expect(sent('POST /inventory/servers/decide')).toHaveLength(3));
+      expect(sent('POST /inventory/servers/decide')[2]).toMatchObject({ ids: ['h1'], decision: { asset: { ...PROPOSED, environment: 'test', location_id: 'loc-2' } } });
+    });
+
+    it('sets a value for those the search shows, and no other', async () => {
+      server = new FakeInventory([], [...Array.from({ length: 30 }, (_, index) => NEW(`h${index + 1}`, `SRV-PAR-${index}`)), NEW('l1', 'LYO-01'), NEW('l2', 'LYO-02')]);
+      show();
+      await change('SRV-PAR-1');
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'LYO' } });
+      await change('LYO-01');
+      await waitFor(() => expect(screen.queryByText('SRV-PAR-1')).not.toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Location: For all of them' }));
+      await waitFor(() => expect(sent('POST /inventory/servers/decide').flatMap(({ ids }: any) => ids)).toEqual(['l1', 'l2']));
+    });
+
     it('ignores one with its software, or gives it a record that exists', async () => {
       web.get.mockResolvedValue({ data: { items: [] } });
       show();
@@ -325,11 +355,11 @@ describe('Inventory import', () => {
       fireEvent.click(within(php).getByRole('button', { name: 'Take 8.3.6: PHP' }));
       await heading('What will change (1)');
       expect(group('Records updated (1)').getByText('8.3.1 → 8.3.6')).toBeInTheDocument();
-      expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k1'], answer: 'take' }]);
+      expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k1'], answer: 'take', values: { k1: 'v1' } }]);
       expect(server.reports).toEqual([]);
       fireEvent.click(screen.getByRole('button', { name: 'Undo: PHP' }));
       await screen.findByRole('group', { name: 'PHP: Which version is the right one?' });
-      expect(sent('POST /inventory/differences/answer')[1]).toEqual({ keys: ['k1'], answer: null });
+      expect(sent('POST /inventory/differences/answer')[1]).toEqual({ keys: ['k1'], answer: null, values: { k1: 'v1' } });
     });
 
     it('keeps the record, among what is left aside, until it is taken back', async () => {
@@ -348,6 +378,33 @@ describe('Inventory import', () => {
       show();
       await heading('Your input (1)');
       expect(await screen.findByText('Your record: 8.3.1, entered by hand. Inventory: 8.3.6, 8.4.1.')).toBeInTheDocument();
+    });
+
+    it('shows every version read of one technology on one server', async () => {
+      server.differences = [aDifference('k1', { read: { version: '8.4.1' } }), aDifference('k1', { read: { version: '8.4.2' } })];
+      show();
+      expect(await screen.findByText('Your record: 8.3.1, entered by hand. Inventory: 8.4.1, 8.4.2.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Show/ })).not.toBeInTheDocument();
+    });
+
+    it('leaves the question, and does not write, when the inventory was read again meanwhile', async () => {
+      server.differences = [aDifference('k1'), aDifference('k2', { technology: { id: 't2', reference: 'TEC-2', name: 'Redis' }, answer: 'take' })];
+      show();
+      await writeButton(1);
+      const take = await screen.findByRole('button', { name: 'Take 8.3.6: PHP' });
+      server.differences[0] = aDifference('k1', { read: { version: '8.3.9' }, value: 'v2' });
+      fireEvent.click(take);
+      fireEvent.click(screen.getByRole('button', { name: /^Update Kadratis/ }));
+      expect(await screen.findByText('1 left unchanged: the proposal has changed since, look at it again.')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Take 8.3.9: PHP' })).toBeInTheDocument();
+      expect(sent('POST /inventory/apply')).toEqual([]);
+    });
+
+    it('does not offer to retire what GLPI still reads', async () => {
+      server.differences = [aDifference('s', { kind: 'server_missing', technology: null, recorded: null, read: null, in_glpi: true, can_take: false })];
+      show();
+      expect(await screen.findByText('GLPI still lists it.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Retire/ })).not.toBeInTheDocument();
     });
 
     it('leads to the record for what is settled there, and asks before removing or retiring', async () => {

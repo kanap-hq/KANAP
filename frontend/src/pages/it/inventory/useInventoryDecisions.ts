@@ -41,7 +41,7 @@ function acceptedOf(step: SoftwareStep | ServerStep, ids: string[]): InventoryCh
 }
 
 function send(step: DecisionStep, ids: string[]): Promise<Pick<InventoryDecisionAnswer<unknown>, 'skipped' | 'left_links'>> {
-  if (step.kind === 'differences') return inventoryApi.answerDifferences(ids, step.decision);
+  if (step.kind === 'differences') return inventoryApi.answerDifferences(ids, step.decision, Object.fromEntries(step.rows.filter(({ key }) => ids.includes(key)).map(({ key, value }) => [key, value])));
   if (step.kind === 'software') {
     return step.decision === 'undo' ? inventoryApi.undoSoftware(ids) : inventoryApi.decideSoftware(ids, step.decision, step.note, acceptedOf(step, ids));
   }
@@ -101,20 +101,22 @@ export function useInventoryDecisions() {
   const [refusal, setRefusal] = React.useState<string | null>(null);
   const history = React.useRef<Done[]>([]);
   const chain = React.useRef<Promise<void>>(Promise.resolve());
+  /** An answer did not reach the server since `settled` was last asked. */
+  const failed = React.useRef(false);
 
   const refresh = React.useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
     return queryClient.invalidateQueries({ queryKey: INVENTORY_KEY, predicate: ({ queryKey }) => queryKey[1] !== PREVIEW_KEY[1] });
   }, [queryClient]);
 
-  const run = React.useCallback(async (steps: DecisionStep[]) => {
+  const run = React.useCallback(async (asked: DecisionStep[] | (() => Promise<DecisionStep[]>)) => {
     const done: DecisionStep[] = [];
     const skipped: InventorySkipped[] = [];
     let changed = 0;
     let leftLinks = 0;
     let failure: string | null = null;
     try {
-      for (const step of steps) {
+      for (const step of typeof asked === 'function' ? await asked() : asked) {
         const all = idsOf(step);
         for (let from = 0; from < all.length; from += DECIDE_MAX) {
           const ids = all.slice(from, from + DECIDE_MAX);
@@ -154,6 +156,7 @@ export function useInventoryDecisions() {
         // Kept, to be tried again.
         history.current.splice(place, 0, one);
         setRefusal(failure);
+        failed.current = true;
       }
       await refresh();
     });
@@ -163,18 +166,19 @@ export function useInventoryDecisions() {
   /**
    * `message` words the notice, from the number of rows changed; without one the rows stay in place and
    * the page shows the change itself. `notSent`: rows the page left out itself.
+   * `steps` may be read when their turn comes: whoever waits for the answers waits for that reading too.
    */
-  const decide = React.useCallback((steps: DecisionStep[], message: ((changed: number) => string) | null, notSent: InventorySkipped[] = []) => {
-    const kept = steps.filter((step) => step.rows.length > 0);
-    if (kept.length === 0) {
+  const decide = React.useCallback((steps: DecisionStep[] | (() => Promise<DecisionStep[]>), message: ((changed: number) => string) | null, notSent: InventorySkipped[] = []) => {
+    const known = typeof steps === 'function' ? null : steps.filter((step) => step.rows.length > 0);
+    if (known?.length === 0) {
       setRefusal(skippedText(t, notSent));
       return chain.current;
     }
-    const keys = message ? kept.flatMap((step) => idsOf(step).map((id) => rowKeyOf(step.kind, id))) : [];
+    const keys = message && known ? known.flatMap((step) => idsOf(step).map((id) => rowKeyOf(step.kind, id))) : [];
     setRefusal(null);
     if (keys.length > 0) setLeaving((current) => new Set([...current, ...keys]));
     chain.current = chain.current.then(async () => {
-      const { done, changed, skipped, leftLinks, failure } = await run(kept);
+      const { done, changed, skipped, leftLinks, failure } = await run(known ?? (steps as () => Promise<DecisionStep[]>));
       if (changed > 0 && message) {
         const one: Done = { steps: done };
         history.current.push(one);
@@ -184,7 +188,10 @@ export function useInventoryDecisions() {
         one.dismiss = notify({ message: `${said}${left}`, undo: () => undo(one) });
       }
       const refused = [failure, skippedText(t, [...skipped, ...notSent])].filter(Boolean).join(' ');
-      if (refused) setRefusal(refused);
+      if (refused) {
+        setRefusal(refused);
+        failed.current = true;
+      }
       await refresh();
       if (keys.length > 0) setLeaving((current) => new Set(Array.from(current).filter((key) => !keys.includes(key))));
     });
@@ -198,8 +205,12 @@ export function useInventoryDecisions() {
     setRefusal(null);
   }, []);
 
-  /** Every answer given has reached the server, and the lists are read again. */
-  const settled = React.useCallback(() => chain.current, []);
+  /** Every answer given has reached the server, and the lists are read again. False: one of them was not taken meanwhile. */
+  const settled = React.useCallback(async () => {
+    failed.current = false;
+    await chain.current;
+    return !failed.current;
+  }, []);
 
   return { leaving, refusal, setRefusal, decide, forget, refresh, settled };
 }

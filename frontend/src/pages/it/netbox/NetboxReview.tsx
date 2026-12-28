@@ -101,8 +101,11 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   const status = useNetboxStatus().data ?? initial;
   const running = status.sync.status === 'running';
   const review = useNetboxReview({ ready: status.enabled && !running });
-  const { preview, decisions, labels, retire, read, refusal, setRefusal } = review;
+  const { preview, decisions, labels, read, refusal, setRefusal } = review;
   const plan = preview?.ok ? preview : null;
+  // Netbox lists their object again, or another object took their asset: neither a question nor an asset to retire.
+  const inUse = new Set(plan?.back);
+  const retire = review.retire.filter(({ id }) => !inUse.has(id));
 
   const [typed, setTyped] = React.useState('');
   const q = useDebouncedValue(typed.trim(), 250);
@@ -176,7 +179,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   const needle = q.toLowerCase();
   const matches = nameMatches(needle);
   const found = <T extends NetboxPlanRow | NetboxRecordRow>(rows: T[]) => rows.filter(matches);
-  const open = (record: NetboxRecordRow) => !retired.has(record.id) && !leaving.has(record.id);
+  const open = (record: NetboxRecordRow) => !retired.has(record.id) && !leaving.has(record.id) && !inUse.has(record.id);
   const lists = {
     ambiguous: found(objects.filter((row) => actionOf(row) === 'ambiguous')),
     recorded: found(outside(ambiguousRecords)),
@@ -191,7 +194,7 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
     retired: found(retire),
   };
   const subLocations = (plan?.sub_locations?.changes ?? []).filter(({ name, location_name }) => !needle || [name, location_name].some((text) => text.toLowerCase().includes(needle)));
-  const missingLeft = Math.max(0, (q ? missing.total : status.records.missing) - retire.filter(({ state }) => state === 'missing').length);
+  const missingLeft = Math.max(0, (q ? missing.total - missing.rows.filter(({ id }) => inUse.has(id)).length : status.records.missing - inUse.size) - retire.filter(({ state }) => state === 'missing').length);
   const toDecide = lists.ambiguous.length + lists.recorded.length + lists.errors.length + lists.goneNow.length + missingLeft;
   const toWrite = lists.created.length + lists.updated.length + lists.waiting.length + lists.retired.length + subLocations.filter(({ action }) => action !== 'conflict').length;
 
@@ -286,12 +289,12 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
   };
   const startRef = React.useRef(start);
   startRef.current = start;
-  // The server checks the answers with the plan: the last ones are waited for.
+  // The server checks the answers with the plan: the last ones are waited for, and those kept at once too.
   React.useEffect(() => {
-    if (!queued || review.busy) return;
+    if (!queued || review.busy || leaving.size > 0) return;
     setQueued(null);
     if (!review.failed && !refusal) void startRef.current(queued);
-  }, [queued, refusal, review.busy, review.failed]);
+  }, [leaving, queued, refusal, review.busy, review.failed]);
 
   // ---------- The screen ----------
   const saved = plan?.saved_matches;

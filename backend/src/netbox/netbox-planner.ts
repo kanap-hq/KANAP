@@ -132,6 +132,8 @@ export type NetboxPlan = {
   missing: ExistingLink[];
   /** Links read at another address, whose id is another machine at this one: they hold their asset no more. */
   released: ExistingLink[];
+  /** The ids of the records whose asset is not to retire: Netbox lists their object, or another object has the asset. */
+  inUse: Set<string>;
   counts: NetboxSyncCounts;
   /** Per-row map from the plan row to what the apply step has to write. */
   writes: Map<string, NetboxPlanWrite>;
@@ -876,11 +878,16 @@ export function planNetboxSync(input: {
       && !seen.has(externalKey(link.external_type, link.external_id)))
     : [];
   counts.missing = missing.length;
+  const held = new Set(rows.flatMap((row) => (row.asset && !row.skip_reason && row.action !== 'ambiguous' ? [row.asset.id] : [])));
+  const inUse = new Set(input.links.filter((link) => (
+    (!lost.has(link) && seen.has(externalKey(link.external_type, link.external_id))) || (!!link.asset_id && held.has(link.asset_id))
+  )).map(({ id }) => id));
 
   return {
     rows,
     missing,
     released: released.filter((link) => link.state === 'linked'),
+    inUse,
     counts,
     writes,
     subLocations: changes,

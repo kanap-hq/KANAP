@@ -191,7 +191,7 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
 
   // Exchange rates, Netbox and the GLPI inventory: no table of the budget block.
   { file: 'currency/fx-ingestion.service.ts', member: 'withTenantManager', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'exchange rates (currency rate sets), from a login, a currency screen or the schedule' },
-  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state', count: 2 },
+  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state', count: 3 },
   { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'transaction_false', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'applyRow', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'ignoreByDecision', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: the Netbox state' },

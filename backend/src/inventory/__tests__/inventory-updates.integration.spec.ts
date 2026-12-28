@@ -186,6 +186,60 @@ async function testKept(world: World) {
   assert.equal((await linksOf(world, srv))[0].version, '10.6');
 }
 
+/** An answer given before the button is not lost to a reading, holds for what was read, and for the record as it was. */
+async function testAnswersHold(world: World) {
+  const { controller } = world.h;
+  const srv = await asset(world, 'langonnet');
+  const mariadb = await technology(world, 'MariaDB', 'MariaDB Foundation', ['10.6', '10.11']);
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, source) VALUES ($1, $2, $3, $4, '10.6.1', 'manual')`, [world.tenantId, srv, mariadb.id, mariadb.versions[0]]);
+  const list = (number: string) => [host('langonnet', [MARIADB(number)])];
+  await read(world, list('10.11.13'));
+  assert.equal((await controller.summary(world.ctx)).servers.ready, 1, 'recognised, not written yet');
+  const key = await keyOf(world, 'version_differs');
+  for (const given of ['keep', 'take'] as const) {
+    await answer(world, given, key);
+    await read(world, list('10.11.13'));
+    assert.deepEqual(await answers(world), [['version_differs', given]], `${given}: the same reading asks nothing`);
+  }
+  // On screen before another reading: what the person saw is not what would be written.
+  const [{ value }] = await shown(world);
+  await read(world, list('10.11.15'));
+  assert.deepEqual(await answers(world), [['version_differs', null]]);
+  const late = (answered: 'take' | 'keep' | null, seen: string) => controller.answerDifferences({ keys: [key], answer: answered, values: { [key]: seen } }, world.ctx);
+  for (const given of ['take', 'keep'] as const) assert.deepEqual(await late(given, value), { updated: 0, skipped: [{ id: key, reason: 'changed' }] });
+  assert.deepEqual(await answers(world), [['version_differs', null]]);
+  assert.deepEqual(await late('take', (await shown(world))[0].value), { updated: 1, skipped: [] });
+  // Corrected by hand since: the answer was about another value.
+  await world.mg.query(`UPDATE asset_technologies SET installed_version = '10.6.9' WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, srv]);
+  assert.deepEqual(await answers(world), [['version_differs', null]]);
+  await refused(world, () => controller.answerDifferences({ keys: [key], answer: 'keep', values: 'x' as any }, world.ctx), 400);
+}
+
+/** An application the person does not read is not theirs to answer: a colleague's word stays. */
+async function testHiddenApplication(world: World) {
+  await asset(world, 'priziac', { environment: 'test' });
+  await application(world, 'Orion ERP', ['prod']);
+  await read(world, [host('priziac', [software('Orion', 'Orion ERP', '12.4')])]);
+  await decide(world, 'Orion ERP', { action: 'accept' });
+  const key = await keyOf(world, 'no_deployment');
+  await answer(world, 'take', key);
+  const blind = contextOf(world.mg, world.tenantId, world.userId, { infrastructure: 'admin' });
+  for (const given of ['keep', null]) assert.deepEqual(await world.h.controller.answerDifferences({ keys: [key], answer: given }, blind), { updated: 0, skipped: [{ id: key, reason: 'not_found' }] });
+  assert.deepEqual(await answers(world), [['no_deployment', 'take']]);
+}
+
+/** The same machines under other numbers, before anything is written: they are the new servers, and no question. */
+async function testRenumbered(world: World) {
+  const machines = (prefix: string) => ['ploerdut', 'lignol'].map((name) => host(name, [], { external_id: `${prefix}${name}` }));
+  const stateOf = async () => { const { servers } = await world.h.controller.summary(world.ctx); return [servers.ready, servers.to_decide]; };
+  await read(world, machines(''));
+  assert.deepEqual(await stateOf(), [2, 0]);
+  await read(world, machines('id-'));
+  assert.deepEqual(await stateOf(), [2, 0]);
+  await read(world, [...machines('id-'), host('lignol', [], { external_id: 'other' })]);
+  assert.deepEqual(await stateOf(), [2, 1], 'two machines of one name are still a question');
+}
+
 /** A server listed no more: its record is retired once a person says so, or kept. */
 async function testRetired(world: World) {
   const [gone, stays] = [await asset(world, 'scaer'), await asset(world, 'elliant')];
@@ -259,4 +313,4 @@ async function testRequests(world: World) {
   assert.deepEqual(await answer(world, 'take', unknown), { updated: 0, skipped: [{ id: unknown, reason: 'not_found' }] });
 }
 
-void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testKept, testRetired, testRefusedAnswer, testNewServers, testRequests]);
+void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testKept, testAnswersHold, testHiddenApplication, testRenumbered, testRetired, testRefusedAnswer, testNewServers, testRequests]);

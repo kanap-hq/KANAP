@@ -361,6 +361,27 @@ describe('Netbox in the inventory import', () => {
       expect(sent('POST /netbox/records/71/unkeep')).toHaveLength(1);
     });
 
+    it('asks nothing of a record whose asset is in use again', async () => {
+      records = [MISSING(), record('72', 'par-old-02', { ...MISSING(), id: '72', external_name: 'par-old-02' })];
+      plan = () => ({ ...PREVIEW, rows: [], back: ['71'] });
+      show();
+      expect(await screen.findByRole('group', { name: /^par-old-02/ })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('group', { name: /^par-old-01/ })).not.toBeInTheDocument());
+      expect(screen.getByRole('heading', { name: 'Your input (1)' })).toBeInTheDocument();
+    });
+
+    it('waits for an object being ignored before it writes', async () => {
+      let answer = () => {};
+      answers['POST /netbox/objects/ignore'] = (sent) => new Promise((resolve) => { answer = () => { records = [...records, record('i12', 'par-sw-02', { external_id: sent.external_id, state: 'ignored' })]; resolve(records[records.length - 1]); }; });
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Ignore: par-sw-02' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Update Kadratis/ }));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+      expect(sent('POST /netbox/sync')).toEqual([]);
+      await act(async () => { answer(); });
+      await waitFor(() => expect(sent('POST /netbox/sync')).toHaveLength(1));
+    });
+
     it('does not offer to retire what GLPI still reads', async () => {
       records = [{ ...MISSING(), seen_by_glpi: true, message: { code: 'something_new_from_the_backend' as never, params: {}, text: 'GLPI still reads it.' } }];
       await open();

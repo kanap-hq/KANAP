@@ -1402,6 +1402,7 @@
       },
       "differences": {
         "since": "Seit dem {{date}} nicht mehr gelesen.",
+        "stillInGlpi": "GLPI führt ihn noch.",
         "stillInNetbox": "Netbox führt ihn noch.",
         "noValue": "nichts",
         "both": "Ihr Datensatz: {{recorded}}. Inventar: {{read}}.",

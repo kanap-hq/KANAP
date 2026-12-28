@@ -146,13 +146,14 @@ export class InventoryController {
     return showDifferences(await this.applying.differences(optsOf(ctx), rights, sourceOf(query?.source)), { ...query, source: undefined }, rights);
   }
 
-  /** `take`: the next Apply writes what the inventory says. `keep`: the record keeps what it has. `null`: a question again. */
+  /** `take`: the next Apply writes what the inventory says. `keep`: the record keeps what it has. `null`: a question again. `values`: the `value` of each as it was read, by key. */
   @Post('differences/answer')
   async answerDifferences(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
-    const { keys, answer = null } = body ?? {};
+    const { keys, answer = null, values = {} } = body ?? {};
     if (!Array.isArray(keys) || keys.length === 0 || keys.length > ANSWERS_MAX || !keys.every((key) => DIFFERENCE_KEY.test(String(key)))) throw new BadRequestException(`keys must be a list of the \`key\` of at most ${ANSWERS_MAX} differences.`);
     if (answer !== null && !(DIFFERENCE_ANSWERS as readonly unknown[]).includes(answer)) throw new BadRequestException(`answer must be one of: ${DIFFERENCE_ANSWERS.join(', ')}, or null.`);
-    return this.applying.answerDifferences(Array.from(new Set(keys.map(String))), answer as DifferenceAnswer | null, optsOf(ctx), await rightsOf(ctx));
+    if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new BadRequestException('values must be an object: the `value` of each difference, by its `key`.');
+    return this.applying.answerDifferences(Array.from(new Set(keys.map(String))), answer as DifferenceAnswer | null, optsOf(ctx), await rightsOf(ctx), values as Record<string, unknown>);
   }
 
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)

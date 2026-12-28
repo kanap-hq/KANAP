@@ -404,6 +404,68 @@ async function retiredOrKept(world: GlpiWorld) {
   await assert.rejects(sync.startManualRun(mg, tenantId, { retire: ['x'] }), /could not be read/);
 }
 
+/** Said gone by a run, then in use again: Netbox lists the object, or another object has the asset. Neither a question nor to retire. */
+async function inUseAgain(world: GlpiWorld) {
+  const vm = (id: number, name: string) => ({ id, name, ip: `10.30.0.${id}` });
+  const both = await withNetbox(world, [vm(61, 'returns'), vm(62, 'rebuilt'), vm(63, 'leaves'), vm(64, 'stays')]);
+  const { h, mg, tenantId, userId } = world;
+  const sync = h.get('netbox/netbox-sync.service', 'NetboxSyncService');
+  await both.netbox();
+  const all = both.machines.splice(0);
+  both.machines.push(all[3]);
+  await both.netbox();
+  const { items } = await sync.listRecords(mg, tenantId, { state: 'missing', kept: 'false' });
+  assert.equal(items.length, 3);
+  const idOf = (name: string) => items.find((row: any) => row.external_name === name).id;
+  both.machines.push(all[0], vm(72, 'rebuilt'));
+  const { back, missing } = await sync.preview(mg, tenantId, {});
+  assert.deepEqual([back, missing], [[idOf('returns'), idOf('rebuilt')].sort(), []]);
+  const { counts } = await sync.executeRun(tenantId, [], null, { ids: items.map(({ id }: any) => id), userId });
+  assert.deepEqual([counts.retired, counts.error], [1, 2]);
+  const statuses = await mg.query(`SELECT name FROM assets WHERE tenant_id = $1 AND status = 'retired'`, [tenantId]);
+  assert.deepEqual(statuses, [{ name: 'leaves' }]);
+}
+
+/** What a person keeps is not asked again at the next run, and a record kept before any run said it is gone is among the kept. */
+async function keptThroughRuns(world: GlpiWorld) {
+  const both = await withNetbox(world, [{ ...VM }, { id: 42, name: 'app-02', ip: '10.30.0.6' }]);
+  inGlpi(world);
+  await both.netbox();
+  await readGlpi(world);
+  await apply(world);
+  await both.netbox();
+  const { controller } = world.h;
+  const held = async () => (await controller.differences({ kind: 'operating_system_netbox' }, world.ctx)).items;
+  const [{ key, value }] = await held();
+  assert.equal((await controller.answerDifferences({ keys: [key], answer: 'keep', values: { [key]: value } }, world.ctx)).updated, 1);
+  await both.netbox();
+  await both.netbox();
+  assert.deepEqual((await held()).map(({ answer }: any) => answer), ['keep']);
+  const sync = world.h.get('netbox/netbox-sync.service', 'NetboxSyncService');
+  both.machines.pop();
+  const { missing: [gone] } = await sync.preview(world.mg, world.tenantId, {});
+  await sync.keepRecord(world.mg, world.tenantId, gone.id, true);
+  assert.deepEqual((await sync.listRecords(world.mg, world.tenantId, { state: 'missing', kept: 'true' })).items.map(({ id }: any) => id), [gone.id]);
+}
+
+/** A file that leaves out a server GLPI still reads: there is nothing to retire. */
+async function aFileAndGlpi(world: GlpiWorld) {
+  inGlpi(world);
+  await readGlpi(world);
+  await apply(world, {});
+  const servers = (await world.h.controller.servers({}, world.ctx)).items;
+  if (servers.some(({ state }: any) => state !== 'applied')) { await world.h.controller.decideServers({ ids: servers.map(({ id }: any) => id), decision: { action: 'create' } }, world.ctx); await apply(world); }
+  const { h, mg, tenantId, userId, ctx } = world;
+  const file = (...names: string[]) => h.reading.read('file', names.map((name) => ({ host: { external_id: name, name }, os: { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' }, software: [] })), { manager: mg, tenantId, userId }, { complete: true });
+  await file('app-01', 'app-09');
+  await apply(world);
+  await file('app-09');
+  const gone = async () => (await h.controller.differences({ kind: 'server_missing' }, ctx)).items.map((row: any) => [row.server.name, row.in_glpi ?? false, row.can_take]);
+  assert.deepEqual(await gone(), [['app-01', true, false]]);
+  await h.controller.saveGlpi({ enabled: false }, ctx);
+  assert.deepEqual(await gone(), [['app-01', false, true]]);
+}
+
 async function aFileNeverTakesNetboxs(world: GlpiWorld) {
   const both = await withNetbox(world, [{ ...VM }]);
   await both.netbox();
@@ -416,5 +478,5 @@ async function aFileNeverTakesNetboxs(world: GlpiWorld) {
 }
 
 void runGlpiSpec('inventory-glpi-netbox', [
-  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, retiredOrKept, aFileNeverTakesNetboxs,
+  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, retiredOrKept, inUseAgain, keptThroughRuns, aFileAndGlpi, aFileNeverTakesNetboxs,
 ]);

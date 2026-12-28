@@ -221,6 +221,8 @@ export type NetboxPreviewResult = {
   /** The first names for each skip reason. Absent names are empty strings. */
   skipped_names: Record<string, string[]>;
   missing: NetboxRecordRow[];
+  /** Records an earlier run said gone, whose asset is in use again: there is nothing to answer. */
+  back: string[];
   /**
    * How many role and site matches are SAVED. The Mappings tab pre-fills its
    * rows with suggestions, which look like a filled form but decide nothing
@@ -469,7 +471,8 @@ export class NetboxSyncService {
 
     const params: unknown[] = [tenantId, NETBOX_LINK_SOURCE];
     let where = 'WHERE l.tenant_id = $1 AND l.source = $2';
-    if (state) {
+    // One kept before any run said it is gone is still linked: it is among the kept ones all the same.
+    if (state && String(query.kept) !== 'true') {
       params.push(state);
       where += ` AND l.state = $${params.length}`;
     }
@@ -1088,6 +1091,7 @@ export class NetboxSyncService {
         skipped_by_reason: {},
         skipped_names: {},
         missing: [],
+        back: [],
         saved_matches: savedMatches,
         // Nothing was read, so nothing is known about the sub-locations either.
         sub_locations: { available: true, changes: [] },
@@ -1107,7 +1111,13 @@ export class NetboxSyncService {
     // has to stay visible after the object itself has stopped changing) or a
     // decision, which the person must be able to see and take back.
     const batch = buildReviewBatch(plan.rows, PREVIEW_ROW_LIMIT);
-    const missingIds = plan.missing.map((link) => link.id);
+    const missingIds = plan.missing.flatMap(({ id }) => (plan.inUse.has(id) ? [] : [id]));
+    // Said gone by an earlier run, and no question any more: the next run clears them.
+    const back: Array<{ id: string }> = plan.inUse.size === 0 ? [] : await manager.query(
+      `SELECT l.id FROM asset_external_links l LEFT JOIN assets a ON a.id = l.asset_id AND a.tenant_id = $1
+        WHERE l.tenant_id = $1 AND l.source = $2 AND l.state = 'missing' AND ${MISSING_OPEN} AND l.id = ANY($3::uuid[]) ORDER BY l.id`,
+      [tenantId, NETBOX_LINK_SOURCE, Array.from(plan.inUse)],
+    );
     const missingRows = missingIds.length > 0
       ? await this.decorateRecords(
         manager,
@@ -1135,6 +1145,7 @@ export class NetboxSyncService {
       skipped_by_reason: batch.skipped_by_reason,
       skipped_names: batch.skipped_names,
       missing: missingRows,
+      back: back.map(({ id }) => id),
       saved_matches: savedMatches,
       sub_locations: {
         available: plan.subLocationsAvailable,
@@ -1335,8 +1346,13 @@ export class NetboxSyncService {
     for (const link of [...plan.missing, ...plan.released]) {
       await this.markMissing(tenantId, link).catch((error) => this.logRecordFailure(link, error));
     }
-    // One that Netbox lists again since the answer is refused, and counted with what could not be written.
+    // One that Netbox lists again since the answer, or whose asset another object has, is refused, and counted with what could not be written.
     for (const id of retired.ids) {
+      if (plan.inUse.has(id)) {
+        counts.error += 1;
+        this.logger.warn(`Netbox: an asset in use again was not retired for tenant ${tenantId}.`);
+        continue;
+      }
       await withTenantExecution(this.dataSource, tenantId, (manager) => this.retireAsset(manager, tenantId, id, retired.userId))
         .then(() => { counts.retired = (counts.retired ?? 0) + 1; })
         .catch((error) => { counts.error += 1; this.logger.warn(`Netbox: an asset could not be retired for tenant ${tenantId}: ${plainErrorMessage(error)}`); });
@@ -1871,7 +1887,7 @@ export class NetboxSyncService {
            message_code = EXCLUDED.message_code,
            message_params = EXCLUDED.message_params,
            managed_fields = EXCLUDED.managed_fields,
-           proposal = NULL,
+           proposal = NULLIF(asset_external_links.proposal - 'kept', '{}'::jsonb),
            last_seen_at = now(),
            last_synced_at = ${values.synced ? 'now()' : 'asset_external_links.last_synced_at'},
            updated_at = now()`,
@@ -2198,8 +2214,8 @@ export class NetboxSyncService {
       throw new BadRequestException('Only an asset whose Netbox object has disappeared can be kept from here.');
     }
     await manager.query(
-      `UPDATE asset_external_links SET proposal = $4::jsonb, updated_at = now() WHERE tenant_id = $1 AND source = $2 AND id = $3`,
-      [tenantId, NETBOX_LINK_SOURCE, id, kept ? '{"kept":true}' : null],
+      `UPDATE asset_external_links SET proposal = NULLIF(CASE WHEN $4::boolean THEN COALESCE(proposal, '{}'::jsonb) || '{"kept":true}' ELSE proposal - 'kept' END, '{}'::jsonb), updated_at = now() WHERE tenant_id = $1 AND source = $2 AND id = $3`,
+      [tenantId, NETBOX_LINK_SOURCE, id, kept],
     );
     return this.findRecord(manager, tenantId, id);
   }

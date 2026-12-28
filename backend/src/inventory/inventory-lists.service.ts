@@ -14,7 +14,7 @@ import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
-import { DIFFERENCE_ANSWERS } from './difference-answers';
+import { DIFFERENCE_ANSWERS, withAnswers } from './difference-answers';
 import { newServerDefaults } from './new-server';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
@@ -956,7 +956,7 @@ export class InventoryListsService {
         `UPDATE asset_external_links h SET state = CASE WHEN w.proposal->>'action' = 'set_aside' THEN 'ignored' ELSE 'ambiguous' END, asset_id = NULL, proposal = w.proposal,
                 candidate_asset_ids = CASE WHEN w.candidates IS NULL THEN h.candidate_asset_ids ELSE ARRAY(SELECT jsonb_array_elements_text(w.candidates)::uuid) END, updated_at = now()
            FROM jsonb_to_recordset($2::jsonb) AS w(id uuid, proposal jsonb, candidates jsonb) WHERE h.tenant_id = $1 AND h.id = w.id`,
-        [tenantId, JSON.stringify(moved.map(({ row, proposal, candidates }) => ({ id: row.id, proposal, candidates })))],
+        [tenantId, JSON.stringify(moved.map(({ row, proposal, candidates }) => ({ id: row.id, proposal: withAnswers(row, proposal), candidates })))],
       );
       await mg.query(
         `UPDATE inventory_installations i SET ${LET_GO} WHERE tenant_id = $1 AND host_id = ANY($2::uuid[])

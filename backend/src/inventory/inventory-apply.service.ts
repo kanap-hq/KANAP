@@ -23,7 +23,7 @@ import { auditedServer, auditedSoftware, lockInventory, targetColumns, writeSoft
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryOpts, type InventorySource, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp, replacePrimaryIpAddress } from '../netbox/netbox-mapper';
-import { glpiReadSql, netboxReadSql, personAppliedGlpi, systemsHeldByGlpi } from './glpi/glpi-hold';
+import { glpiReadSql, netboxReadSql, personAppliedGlpi, seenByGlpiSql, systemsHeldByGlpi } from './glpi/glpi-hold';
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField, type ServerRecord } from './server-fields';
 import { besideRecord, readSystem, sameSystem, type SystemRead } from './operating-system-reading';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
@@ -79,14 +79,18 @@ export type Difference = {
   since: string | null;
   /** A server an inventory lists no more, that Netbox still has: to look at, not to retire. */
   in_netbox?: boolean;
+  /** The same, that GLPI still has. */
+  in_glpi?: boolean;
   /** What it is answered by (`difference-answers.ts`). Two rows of one key have one answer. */
   key: string;
   /** Apply can write what the inventory says. Otherwise it is settled on the record. */
   can_take: boolean;
-  /** `take`: the next Apply writes it. `keep`: the record keeps what it has, until the inventory says something else. */
+  /** What both say today (`valueOf`): an answer given on another value is not taken. */
+  value: string;
+  /** `take`: the next Apply writes it. `keep`: the record keeps what it has, until one of the two says something else. */
   answer: DifferenceAnswer | null;
 };
-type Found = Omit<Difference, 'answer'>;
+type Found = Omit<Difference, 'answer' | 'value'>;
 
 /** What Apply would change on the record of a machine: what it has, and what it gets. */
 export type ServerUpdate = { operating_system?: { from: string | null; to: string; /** The exact number alone changes. */ number?: string }; /** What was empty on it. */ fields?: Array<{ field: Fill; to: string }> };
@@ -1135,7 +1139,8 @@ export class InventoryApplyService {
     for (const row of found) rows.set(row.key, [...(rows.get(row.key) ?? []), row]);
     return found.map((row) => {
       const kept = answers.get(row.key);
-      return { ...row, answer: kept && kept.value === valueOf(rows.get(row.key)!) && (kept.answer === 'keep' || row.can_take) ? kept.answer : null };
+      const value = valueOf(rows.get(row.key)!);
+      return { ...row, value, answer: kept && kept.value === value && (kept.answer === 'keep' || row.can_take) ? kept.answer : null };
     });
   }
 
@@ -1146,13 +1151,22 @@ export class InventoryApplyService {
     return new Set(wanted ? (await this.differences(opts, rights, scope.source)).flatMap(({ key, answer }) => (answer === 'take' ? [key] : [])) : []);
   }
 
-  /** Keeps what a person answers to these differences, or forgets it (`null`). Nothing is written on a record before Apply. */
-  async answerDifferences(keys: readonly string[], answer: DifferenceAnswer | null, opts: InventoryOpts, rights: ApplicationRights): Promise<{ updated: number; skipped: Array<{ id: string; reason: string }> }> {
+  /**
+   * Keeps what a person answers to these differences, or forgets it (`null`). Nothing is written on a record before Apply.
+   * `seen`: the `value` of each as the person read it; one that says something else since is a question still.
+   */
+  async answerDifferences(keys: readonly string[], answer: DifferenceAnswer | null, opts: InventoryOpts, rights: ApplicationRights, seen: Readonly<Record<string, unknown>> = {}): Promise<{ updated: number; skipped: Array<{ id: string; reason: string }> }> {
     const { manager: mg, tenantId, userId = null, audit } = opts;
     await lockInventory(mg, tenantId);
     const found = await this.differences(opts, rights);
     const rows = new Map(keys.map((key) => [key, found.filter((row) => row.key === key)]));
-    const skipped = keys.flatMap((id) => (rows.get(id)!.length === 0 ? [{ id, reason: 'not_found' }] : answer === 'take' && !rows.get(id)!.some(({ can_take }) => can_take) ? [{ id, reason: 'settled_on_record' }] : []));
+    const refusal = (id: string): string | null => {
+      const all = rows.get(id)!;
+      if (all.length === 0) return 'not_found';
+      if (answer && seen[id] !== undefined && seen[id] !== all[0].value) return 'changed';
+      return answer === 'take' && !all.some(({ can_take }) => can_take) ? 'settled_on_record' : null;
+    };
+    const skipped = keys.flatMap((id) => { const reason = refusal(id); return reason ? [{ id, reason }] : []; });
     const kept = keys.filter((key) => !skipped.some(({ id }) => id === key));
     await forgetAnswers(mg, tenantId, kept);
     if (answer && kept.length > 0) {
@@ -1164,7 +1178,7 @@ export class InventoryApplyService {
          answers AS (SELECT id, jsonb_object_agg(key, jsonb_build_object('answer', $3::text, 'value', value)) AS added FROM given GROUP BY id)
          UPDATE asset_external_links h SET proposal = COALESCE(h.proposal, '{}'::jsonb) || jsonb_build_object('answers', COALESCE(h.proposal->'answers', '{}'::jsonb) || a.added), updated_at = now()
            FROM answers a WHERE h.tenant_id = $1 AND h.id = a.id`,
-        [tenantId, JSON.stringify(kept.map((key) => { const [{ source, server }] = rows.get(key)!; return { key, value: valueOf(rows.get(key)!), source, host_id: server.id, asset_id: server.asset?.id ?? null }; })), answer],
+        [tenantId, JSON.stringify(kept.map((key) => { const [{ source, server }] = rows.get(key)!; return { key, value: rows.get(key)![0].value, source, host_id: server.id, asset_id: server.asset?.id ?? null }; })), answer],
       );
     }
     await writeAuditLogs(mg, kept.map((key) => {
@@ -1243,7 +1257,7 @@ export class InventoryApplyService {
   private async leftBehind(mg: EntityManager, tenantId: string): Promise<Array<Found & { drop: Drop | null }>> {
     const rows = await withoutNestedLoops<Array<{
       kind: DifferenceKind; source: string; host_id: string | null; host_name: string | null; asset_id: string; asset_reference: string | null; asset_name: string;
-      technology_id: string | null; item_number: number | null; technology_name: string | null; version: string | null; installed_version: string | null; since: Date | null; in_netbox: boolean; link_id: string | null;
+      technology_id: string | null; item_number: number | null; technology_name: string | null; version: string | null; installed_version: string | null; since: Date | null; in_netbox: boolean; in_glpi: boolean; link_id: string | null;
     }>>(mg,
       `WITH loose AS MATERIALIZED (
          SELECT at.id, at.source_ref, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, h.id AS host_id, h.external_name
@@ -1253,12 +1267,12 @@ export class InventoryApplyService {
             AND NOT EXISTS (SELECT 1 FROM inventory_installations i WHERE i.tenant_id = at.tenant_id AND i.link_id = at.id AND i.missing_since IS NULL))
        SELECT 'server_missing' AS kind, h.source, h.id AS host_id, h.external_name AS host_name, a.id AS asset_id, a.asset_reference, a.name AS asset_name,
               NULL::uuid AS technology_id, NULL::int AS item_number, NULL AS technology_name, NULL AS version, NULL AS installed_version, (h.proposal->>'missing_since')::timestamptz AS since,
-              EXISTS (SELECT 1 FROM asset_external_links n WHERE n.tenant_id = h.tenant_id AND n.asset_id = a.id AND n.source = 'netbox' AND n.state = 'linked') AND ${netboxReadSql('$1')} AS in_netbox, NULL::uuid AS link_id
+              EXISTS (SELECT 1 FROM asset_external_links n WHERE n.tenant_id = h.tenant_id AND n.asset_id = a.id AND n.source = 'netbox' AND n.state = 'linked') AND ${netboxReadSql('$1')} AS in_netbox, h.source <> 'glpi' AND ${seenByGlpiSql('$1', 'a.id')} AS in_glpi, NULL::uuid AS link_id
          FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id
         WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'missing' AND a.status IS DISTINCT FROM 'retired'
        UNION ALL
        SELECT CASE WHEN g.since IS NULL AND (r.held OR NOT r.followed) THEN 'link_left' ELSE 'software_missing' END, at.source_ref, at.host_id, at.external_name, a.id, a.asset_reference, a.name,
-              t.id, t.item_number, t.name, v.label, at.installed_version, g.since, false, at.id
+              t.id, t.item_number, t.name, v.label, at.installed_version, g.since, false, false, at.id
          FROM loose at
          JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id
          JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
@@ -1285,8 +1299,9 @@ export class InventoryApplyService {
       read: null,
       since: row.since ? new Date(row.since).toISOString() : null,
       ...(row.in_netbox ? { in_netbox: true } : {}),
+      ...(row.in_glpi ? { in_glpi: true } : {}),
       key: row.link_id ? linkKey(row.link_id) : missingKey(row.host_id!),
-      can_take: !row.in_netbox,
+      can_take: !row.in_netbox && !row.in_glpi,
       drop: row.link_id ? { id: row.link_id, asset: row.asset_name, technology_id: row.technology_id!, technology: row.technology_name!, version: row.installed_version ?? row.version } : null,
     }));
   }

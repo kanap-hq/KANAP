@@ -277,6 +277,8 @@ export interface NetboxPreviewResult {
   /** The first names for each reason. An empty string has no name. Absent on an older payload. */
   skipped_names?: Record<string, string[]>;
   missing: NetboxRecordRow[];
+  /** Records said gone by an earlier run, whose asset is in use again: no question. Absent on an older payload. */
+  back?: string[];
   /**
    * Changes to the shared sub-locations, listed once each rather than once per
    * asset: a first import creates them, and a rename in Netbox renames one row
