@@ -14,10 +14,10 @@ Ce que le rapport surveille :
 |---|---|---|
 | **Technologie** | Une version en service sur un serveur en service, ou déclarée par une application en service | La fin du support standard et étendu de la version, sur la [technologie](technologies.md#apercu) |
 | **OS** | Une version d'un système d'exploitation en service sur un serveur en service | La fin du support standard et étendu de la version, sur la technologie de la famille **Système d'exploitation** |
-| **Application** | Une application en service | Sa date de fin de support |
+| **Application** | Une application en service | Sa date de fin de support. Sans date, la fin de support la plus proche de son [logiciel suivi](applications.md#tracked-software), avec cette version dans la colonne **Version** |
 | **Matériel** | Un actif physique en service | Sa fin de vie ou la fin de son contrat de support, indiquée dans la colonne **Version** |
 
-Les actifs retirés, les applications désactivées et les versions que personne n'utilise sont exclus.
+Les actifs retirés, les applications désactivées et les versions que personne n'utilise sont exclus. Les [utilitaires](utilities.md) le sont aussi : leurs fins de support s'affichent sur leurs fiches.
 
 **Filtres** :
 

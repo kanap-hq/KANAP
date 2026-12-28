@@ -61,6 +61,6 @@ import { EndOfSupportService } from './reports/end-of-support.service';
     DeadlineActionLinksService,
     SoftwareTypeChangeService,
   ],
-  exports: [TechnologiesService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, EndOfSupportService, DeadlineActionLinksService],
+  exports: [TechnologiesService, TechnologiesDeleteService, SoftwareTypeChangeService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, EndOfSupportService, DeadlineActionLinksService],
 })
 export class TechnologiesModule {}

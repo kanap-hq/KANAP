@@ -444,7 +444,7 @@ Categorías utilizadas para clasificar las entradas del registro de incidentes.
 
 ## Vulnerabilidades { #vulnerabilities }
 
-La pestaña **Vulnerabilidades** contiene cuatro opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
+La pestaña **Vulnerabilidades** contiene seis opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
 
 | Opción | Qué hace | Por defecto |
 |---|---|---|
@@ -452,8 +452,12 @@ La pestaña **Vulnerabilidades** contiene cuatro opciones para todo el espacio d
 | **Gravedad** | La gravedad más baja que se envía por correo: **Crítica**, **Alta**, **Media** o **Baja** | **Alta** |
 | **Vulnerabilidades por confirmar** | Si los correos incluyen las vulnerabilidades que la versión conocida o las fuentes no permiten resolver. Su columna **Coincidencia** empieza por «Por confirmar» | Activado |
 | **Kad comprueba cada importación** | Si Kad responde a lo que puede de las preguntas después de cada [importación de inventario](inventory-import.md#kad). Desactivada, comprueba cuando usted lo pide. La opción aparece cuando su espacio de trabajo tiene el asistente | Activado |
+| **Registrar las utilidades leídas en el inventario** | Si la [importación del inventario](inventory-import.md#utilities) registra las herramientas comunes, como Chrome, 7-Zip o los agentes. Desactivada, deja de lado las nuevas, y sus fichas actuales se conservan | Activado |
+| **Incluir las utilidades en las alertas de vulnerabilidad** | Si las vulnerabilidades de sus [utilidades](utilities.md#alerts) cuentan en las listas, en las fichas y en el panel de control. Desactivada, siguen visibles en la ficha de cada utilidad y en la página Vulnerabilidades | Desactivado |
 
 **Sistemas operativos** se aplica a los sistemas operativos cuyas alertas nadie ha ajustado. Cuando alguien ha incluido o excluido un sistema operativo o una de sus versiones, esa elección se mantiene. Consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers).
+
+**Incluir las utilidades en las alertas de vulnerabilidad** se aplica a las utilidades cuyas alertas nadie ha ajustado. Cuando alguien ha usado el interruptor de una utilidad o de una de sus versiones, esa elección se mantiene. Activar la opción no anuncia nada de lo publicado antes.
 
 **Gravedad** y **Vulnerabilidades por confirmar**, bajo **Notificaciones por correo electrónico**, solo cambian los correos. La página Vulnerabilidades y los recuentos siguen igual. Una vulnerabilidad con explotación conocida se envía siempre. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
 

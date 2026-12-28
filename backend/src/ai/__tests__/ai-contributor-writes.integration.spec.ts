@@ -150,7 +150,7 @@ async function testOutOfScopeAndFields(h: Harness, runner: QueryRunner, s: Seed)
   // A link needs the read of the linked family, as the Relations tab: no infrastructure, no asset.
   assert.equal(
     await refusal(() => h.previews.createPreview(bc, 'update_entity_relations', { entity_type: 'projects', ref: 'PRJ-1', relation: 'assets', add: ['Any asset'] })),
-    'You need the right to read IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+    'You need the right to read IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
   );
 
   // The scope changes between the preview and the run: the run is refused, nothing is written.

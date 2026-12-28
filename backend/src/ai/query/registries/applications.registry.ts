@@ -5,6 +5,7 @@ const classificationSql = classificationSqlExpressions('a');
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { VULNERABILITIES_LIST_FIELD } from '../../../vulnerabilities/vulnerability-list-column';
 import { vulnerabilitiesField, vulnerabilityCountMetric } from '../ai-vulnerability-counts.util';
+import { applicationEndOfSupportSql, applicationSoftwareNameSql, applicationSoftwareStateSql, applicationVersionSql } from '../../../applications/application-software';
 import { derivedTotalUsersSql } from '../../../applications/services/derived-users';
 
 export const applicationsRegistry: AiEntityFilterRegistry = {
@@ -152,10 +153,27 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
     },
     version: {
       ai: 'version', grid: 'version', type: 'text',
-      description: 'Version or release of the application, as its record holds it (free text). A text filter contains, without case: 16 also keeps 16.4 and 2016. Grouping lists the recorded versions.',
+      description: 'Version or release the application shows: the versions of its tracked software on its servers (several are listed, newest first), else the one typed on its record. A text filter contains, without case: 16 also keeps 16.4 and 2016. Grouping lists the versions shown.',
       sortable: true, groupable: true,
       aliases: ['release', 'application_version'],
       examples: ['16.4'],
+    },
+    tracked_software: {
+      ai: 'tracked_software', grid: 'tracked_software', type: 'set',
+      description: 'The published software the application is, whose versions and vulnerabilities Kadratis follows (exact name); null when it follows none (software_state says why). get_entity_detail gives its versions, their support and vulnerabilities (software).',
+      aliases: ['software', 'logiciel'],
+      acceptedValueKind: 'exact software name',
+      examples: ['GLPI'],
+      dynamic: true, discoverable: true,
+      sortable: false, groupable: true,
+    },
+    software_state: {
+      ai: 'software_state', grid: 'software_state', type: 'set',
+      description: 'Whether the application follows a published software: tracked, in_house (developed in-house: no vulnerability is published under its name), none (nothing chosen yet: its own vulnerabilities are not looked up, only those of its technologies and utilities, which is not "no vulnerability").',
+      values: ['tracked', 'in_house', 'none'],
+      aliases: ['in_house'],
+      discoverable: true,
+      sortable: false, groupable: true,
     },
     go_live_date: {
       ai: 'go_live_date', grid: 'go_live_date', type: 'date',
@@ -166,7 +184,7 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
     },
     end_of_support_date: {
       ai: 'end_of_support_date', grid: 'end_of_support_date', type: 'date',
-      description: 'Date the application reaches its end of support, or null when none is recorded. [null] matches applications without one; a before filter never matches them. This list keeps retired applications; the End of support report keeps only those in service.',
+      description: 'Date the application reaches its end of support: the one typed on its record, else the earliest of the versions of its tracked software; null when neither is known. [null] matches applications without one; a before filter never matches them. This list keeps retired applications; the End of support report keeps only those in service.',
       sortable: true, groupable: false, aggregable: true, blankable: true,
       aliases: ['end_of_support', 'fin_de_support'],
       examples: ['{"op":"before","value":"2027-01-01"}', '[null]'],
@@ -498,8 +516,10 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
     groupFields: {
       status: { expression: 'a.status' },
       lifecycle: { expression: 'a.lifecycle' },
-      version: { expression: 'a.version' },
-      end_of_support_year: { expression: `to_char(a.end_of_support_date, 'YYYY')` },
+      version: { expression: applicationVersionSql('a') },
+      tracked_software: { expression: applicationSoftwareNameSql('a') },
+      software_state: { expression: applicationSoftwareStateSql('a') },
+      end_of_support_year: { expression: `to_char(${applicationEndOfSupportSql('a')}, 'YYYY')` },
       criticality: { expression: 'a.criticality' },
       cyber_criticality: { expression: 'a.cyber_criticality' },
       recovery_wave: { expression: 'a.recovery_wave' },
@@ -590,7 +610,7 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       // ISO text: min and max order the same as the date and read back as YYYY-MM-DD.
       last_dr_test: { expression: `to_char(a.last_dr_test, 'YYYY-MM-DD')`, type: 'date' },
       go_live_date: { expression: `to_char(a.go_live_date, 'YYYY-MM-DD')`, type: 'date' },
-      end_of_support_date: { expression: `to_char(a.end_of_support_date, 'YYYY-MM-DD')`, type: 'date' },
+      end_of_support_date: { expression: `to_char(${applicationEndOfSupportSql('a')}, 'YYYY-MM-DD')`, type: 'date' },
       retired_date: { expression: `to_char(a.retired_date, 'YYYY-MM-DD')`, type: 'date' },
       budget_lines_count: {
         // The links to the budget lines of both natures (`spend/budget-nature.ts`): the link

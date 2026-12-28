@@ -28,7 +28,10 @@ import {
   AiTechnologyTarget,
   AiTechnologyVersion,
   AiTechnologyWriteOptions,
+  softwareEntityType,
+  softwareEntityTypeOf,
 } from '../ai-technology-mutation-support.service';
+import { RECORD_KINDS } from '../../../technologies/software-kind';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { previewTarget } from '../ai-preview-target';
 
@@ -85,7 +88,7 @@ const SERVER_ADD = SERVER_LINK.extend({ installed_version: INSTALLED_VERSION });
 
 export const UpdateTechnologyLinksInputSchema = z.object({
   technology: z.string().trim().min(1)
-    .describe('Technology to link: a TEC-n reference, its UUID or its exact name.'),
+    .describe('Technology or utility to link: a TEC-n or UTI-n reference, its UUID or its exact name.'),
   applications: z.object({
     add: z.array(APPLICATION_ADD).optional()
       .describe('Applications to declare the technology on, each with its version, exact number and optional deployment servers.'),
@@ -398,10 +401,10 @@ function linkedNotes(changes: StoredChanges): string[] {
 @Injectable()
 export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOperation<UpdateTechnologyLinksInput> {
   readonly toolName = 'update_technology_links' as const;
-  readonly description = 'Create a preview to declare a technology on applications (with its version, its exact number and, optionally, its deployment servers) or install it on servers, to remove those links, or to move the links of a typed version to the catalog version of the same release (`move_to_catalog_version`). A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
+  readonly description = 'Create a preview to declare a technology or a utility on applications (with its version, its exact number and, optionally, its deployment servers) or install it on servers, to remove those links, or to move the links of a typed version to the catalog version of the same release (`move_to_catalog_version`). A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") puts the technology in `technology` and the application or server in its list. Requires explicit user approval before execution.';
   readonly inputSchema = UpdateTechnologyLinksInputSchema;
   readonly inputSummary = {
-    technology: 'Technology to link: TEC-n, the UUID, or its exact name.',
+    technology: 'Technology or utility to link: TEC-n, UTI-n, the UUID, or its exact name.',
     applications: 'Applications to add (with `version` and optional `servers`) or remove (with `version`, or every version).',
     servers: 'Servers to install the technology on or remove it from, by AST-n, exact name, hostname or fqdn, with `version`.',
     move_to_catalog_version: 'The typed version (`from`) whose links move to the catalog version (`to`), for any family.',
@@ -411,7 +414,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     entity_type: 'technologies',
     fields: ['linked_applications', 'linked_servers'],
     reversible: true,
-    prompt_hint: 'For the links of a technology, use `update_technology_links` with the technology (TEC-n, UUID or exact name) and, per side, what to `add` and `remove`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. `installed_version` gives the exact number installed (13.2.9) beside the version, which is a branch (13.2): put it in the `add` entry, also to change it on a link already there. A link already present, or already absent, writes nothing. An operating system link is recorded from the server\'s page, not added or removed here. Links on a typed version that the catalog has under a close label ("22.04" and "22.04 LTS", `version_moves` of the technology) move with `move_to_catalog_version` alone, never by adding and removing them: notes and provenance are kept, and operating systems are included. A move cannot be undone. Undo reverses the other links that changed; a version created on the way stays.',
+    prompt_hint: 'For the links of a technology or a utility, use `update_technology_links` with it in `technology` (TEC-n, UTI-n, UUID or exact name) and, per side, what to `add` and `remove`. The software an application is goes through `set_application_software`. A request from the other side ("add PostgreSQL 16 to CheeseTrack", "install nginx 1.26 on AST-12") keeps the technology in `technology` and puts the application or the server in its list. A version is a label; it is created when the technology does not have it. `installed_version` gives the exact number installed (13.2.9) beside the version, which is a branch (13.2): put it in the `add` entry, also to change it on a link already there. A link already present, or already absent, writes nothing. An operating system link is recorded from the server\'s page, not added or removed here. Links on a typed version that the catalog has under a close label ("22.04" and "22.04 LTS", `version_moves` of the technology) move with `move_to_catalog_version` alone, never by adding and removing them: notes and provenance are kept, and operating systems are included. A move cannot be undone. Undo reverses the other links that changed; a version created on the way stays.',
   };
 
   constructor(
@@ -427,7 +430,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     context: AiExecutionContextWithManager,
     input: UpdateTechnologyLinksInput,
   ): Promise<AiPreparedMutationPreview> {
-    const technology = await this.support.resolveTechnology(context, input.technology);
+    const technology = await this.support.resolveTechnology(context, input.technology, RECORD_KINDS);
     if (input.move_to_catalog_version) return this.prepareMove(context, technology, input.move_to_catalog_version);
     this.assertEditableFamily(technology);
     const options = await this.support.writeOptions(context);
@@ -443,7 +446,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       throw new BadRequestException(`Nothing to change: ${linkedNotes(changes).join('; ')}.`);
     }
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: softwareEntityType(technology.kind),
       targetEntityId: technology.id,
       mutationInput: {
         technology_ref: technology.ref,
@@ -465,7 +468,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     const label = typeof current.target_title === 'string' && current.target_title.trim() ? current.target_title : ref;
     const technologyName = typeof mutation.technology_name === 'string'
       ? mutation.technology_name
-      : label.replace(/^TEC-\d+\s*-\s*/, '');
+      : label.replace(/^(?:TEC|UTI)-\d+\s*-\s*/, '');
     const changes = coerceChanges(mutation.changes);
 
     let summary = `Preview ${preview.id} ${preview.status}.`;
@@ -496,7 +499,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     }
 
     const move = coerceMove(mutation.move);
-    if (move) return { target: previewTarget(preview, 'technologies'), changes: technologyVersionMoveCard(language, move), summary };
+    if (move) return { target: previewTarget(preview, softwareEntityTypeOf(preview)), changes: technologyVersionMoveCard(language, move), summary };
 
     const versionText = (version: AiTechnologyVersion | null, installed?: string | null) =>
       technologyNumberCardText(language, technologyVersionCardText(language, technologyName, version), installed, isOther(version, installed));
@@ -562,12 +565,12 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
         format: 'markdown',
       };
     }
-    return { target: previewTarget(preview, 'technologies'), changes: cardChanges, summary };
+    return { target: previewTarget(preview, softwareEntityTypeOf(preview)), changes: cardChanges, summary };
   }
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     if (!preview.target_entity_id) throw new BadRequestException('Preview is missing the technology.');
-    const technology = await this.support.lockTechnology(context, preview.target_entity_id);
+    const technology = await this.support.lockTechnology(context, preview.target_entity_id, RECORD_KINDS);
     const move = coerceMove(preview.mutation_input?.move);
     if (move) return this.executeMove(context, preview, technology, move);
     this.assertEditableFamily(technology);
@@ -622,7 +625,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       await this.support.assertApplicationInScope(context, options, entry.application.id);
       await this.links.setApplicationTechnology(
         entry.application.id, technology.id, true, { technology_version_id: entry.version?.id ?? null, installed_version: entry.after },
-        linkOptions, provenance, numberWrite(entry),
+        { ...linkOptions, kind: technology.kind }, provenance, numberWrite(entry),
       );
       applied.applications.numbered.push(entry);
     }
@@ -711,7 +714,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
     const applied = coerceApplied(preview.current_values?.applied);
     if (!applied) throw new BadRequestException('This preview changed no link.');
     if (!preview.target_entity_id) throw new BadRequestException('Original preview is missing the technology.');
-    const technology = await this.support.lockTechnology(context, preview.target_entity_id);
+    const technology = await this.support.lockTechnology(context, preview.target_entity_id, RECORD_KINDS);
     const changes = emptyChanges();
     const applicationLinks = await this.support.applicationLinks(context, technology.id);
     const assetLinks = await this.support.assetLinks(context, technology.id);
@@ -787,7 +790,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       throw new BadRequestException('This preview changed no link.');
     }
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: softwareEntityType(technology.kind),
       targetEntityId: technology.id,
       mutationInput: {
         technology_ref: technology.ref,
@@ -835,7 +838,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       fingerprint: await this.moveFingerprint(context, technology.id, move),
     };
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: softwareEntityType(technology.kind),
       targetEntityId: technology.id,
       mutationInput: {
         technology_ref: technology.ref,
@@ -1151,7 +1154,7 @@ export class UpdateTechnologyLinksAiMutationOperation implements AiMutationOpera
       application.id,
       technology.id,
       { technology_version_id: version?.id ?? null, installed_version: values.installed_version, asset_ids: serverIds, notes: values.notes ?? undefined },
-      this.support.linkOptions(context, preview),
+      { ...this.support.linkOptions(context, preview), kind: technology.kind },
       linkProvenance('ai', preview.id),
       write,
     );

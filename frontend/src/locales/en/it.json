@@ -1327,7 +1327,7 @@
         "softwareTitle": "What is {{name}}?",
         "otherwise": "Otherwise",
         "ignoreHint": "It goes to what is left aside. You can take it back later.",
-        "newUtilityHint": "A common tool installed on your servers, to record and to watch, nothing more."
+        "newUtilityHint": "A common tool installed on your servers: to list and to watch, nothing more."
       },
       "create": {
         "kind": "Type",

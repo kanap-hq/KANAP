@@ -34,6 +34,7 @@ const ENTITY_TYPE_LABEL_KEYS: Record<string, string> = {
   applications: 'mention.entityTypes.applications',
   assets: 'mention.entityTypes.assets',
   technologies: 'mention.entityTypes.technologies',
+  utilities: 'mention.entityTypes.utilities',
   connections: 'mention.entityTypes.connections',
   interfaces: 'mention.entityTypes.interfaces',
   locations: 'mention.entityTypes.locations',

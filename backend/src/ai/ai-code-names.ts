@@ -351,6 +351,20 @@ export const VULNERABILITY_FEED_LABELS = codeLabels({
   kadratis: ['Kadratis', 'Kadratis', 'Kadratis', 'Kadratis'],
 });
 
+/** What a software is, as the Type column of the vulnerabilities page names it. */
+export const SOFTWARE_TYPE_LABELS = codeLabels({
+  technology: ['Technology', 'Technologie', 'Technologie', 'Tecnología'],
+  utility: ['Utility', 'Utilitaire', 'Dienstprogramm', 'Utilidad'],
+  application: ['Application', 'Application', 'Anwendung', 'Aplicación'],
+});
+
+/** Whether an application follows a published software, in the words of its Vulnerabilities tab. */
+export const SOFTWARE_STATE_LABELS = codeLabels({
+  tracked: ['Tracked software', 'Logiciel suivi', 'Verfolgte Software', 'Software seguido'],
+  in_house: ['Developed in house', 'Développée en interne', 'Intern entwickelt', 'Desarrollada internamente'],
+  none: ['No tracked software.', 'Aucun logiciel suivi.', 'Keine verfolgte Software.', 'Ningún software seguido.'],
+});
+
 /** Why a vulnerability row matches or no longer does, as the Match column of the page names it. */
 export const VULNERABILITY_MATCH_LABELS = codeLabels({
   version_in_range: ['Concerned', 'Concernée', 'Betroffen', 'Afectada'],
@@ -535,6 +549,10 @@ export const AI_CODE_LISTS = {
   vulnerabilitySeverity: fixed('it:pages.vulnerabilities.severities', VULNERABILITY_SEVERITY_LABELS),
   vulnerabilityFeed: fixed('it:pages.vulnerabilities.feeds.badge', VULNERABILITY_FEED_LABELS),
   vulnerabilityMatch: fixed('it:pages.vulnerabilities.verdict.values', VULNERABILITY_MATCH_LABELS),
+  softwareType: fixed('it:softwareType.types', SOFTWARE_TYPE_LABELS),
+  softwareState: fixed('it:', SOFTWARE_STATE_LABELS, {
+    keys: { tracked: 'applicationSoftware.title', in_house: 'applicationSoftware.markInHouse', none: 'applicationSoftware.untracked' },
+  }),
   budgetColumn: { kind: 'budgetColumn', aliases: { review: 'revision', actual: 'follow_up' } },
   // A budget line's checks (`to_check`), as the budget list's "To check" column names them.
   budgetLineCheck: fixed('ops:', BUDGET_LINE_CHECK_LABELS, { keys: BUDGET_LINE_CHECK_LABEL_KEYS }),
@@ -574,6 +592,7 @@ const many = (list: AiCodeList): AiCodeField => ({ list, multi: true });
  */
 export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, AiCodeField>>>> = {
   applications: {
+    software_state: one(L.softwareState),
     status: one(L.enabled),
     lifecycle: one(L.lifecycle),
     category: one(L.applicationCategory),
@@ -634,6 +653,9 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     family: one(L.technologyFamily),
     hosting_type: one(L.hostingType),
     admin_zone: one(L.adminZone),
+    support_status: one(L.supportStatus),
+  },
+  utilities: {
     support_status: one(L.supportStatus),
   },
   technology_versions: {
@@ -736,6 +758,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     sources: many(L.vulnerabilityFeed),
     match_basis: one(L.vulnerabilityMatch),
     verdict_source: one(L.vulnerabilityFeed),
+    software_type: one(L.softwareType),
   },
   data_access: {
     // A data access row's `status` is its level.
@@ -815,6 +838,9 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     },
   },
   technologies: {
+    versions: { support_status: one(L.supportStatus) },
+  },
+  utilities: {
     versions: { support_status: one(L.supportStatus) },
   },
   projects: {

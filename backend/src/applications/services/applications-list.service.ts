@@ -29,7 +29,7 @@ import { textSortKey } from '../../common/list-sort';
 import { applicationCountsForTenantSql, applicationVulnerabilityCounts, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { effectiveAssignmentsSql } from '../../app-asset-assignments/effective-assignments';
 import { withApplicationDescriptions } from '../application-description';
-import { applicationEndOfSupportSql, applicationVersionSql, shownVersions } from '../application-software';
+import { applicationEndOfSupportSql, applicationSoftwareNameSql, applicationSoftwareStateSql, applicationVersionSql, shownVersions } from '../application-software';
 import {
   VULNERABILITIES_LIST_FIELD,
   vulnerabilityFilterPredicateSql,
@@ -572,6 +572,10 @@ export class ApplicationsListService extends ApplicationsBaseService {
     if (include.has('supplier') || (fm && Object.prototype.hasOwnProperty.call(fm, 'supplier_name')) || sortField === 'supplier_name') {
       targets['supplier_name'] = { expression: 's.name', dataType: 'string' };
     }
+
+    // The software the application is (`application-software.ts`), which the assistant filters on.
+    targets['tracked_software'] = { expression: applicationSoftwareNameSql('a'), dataType: 'string' };
+    targets['software_state'] = { expression: applicationSoftwareStateSql('a'), dataType: 'string' };
 
     // Derived filter targets
     targets['budget_lines_count'] = { expression: 'a.id', numericExpression: `(SELECT COUNT(*) FROM application_spend_items l WHERE l.application_id = a.id AND l.tenant_id = a.tenant_id${linkedLineOfAnyNature('l.tenant_id', 'l.spend_item_id')})`, dataType: 'number' };

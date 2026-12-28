@@ -1704,7 +1704,7 @@ async function testLinkWithoutInfrastructureReadIsRefused(harness: Harness) {
       () => executeToolPreview(harness, ctx, 'update_incident_links', {
         ref: 'INC-4', assets: { add: ['AST-12'] },
       }),
-      'You need the right to read IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to read IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
   });
 }

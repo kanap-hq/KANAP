@@ -99,8 +99,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     if ([body?.target !== undefined, body?.in_house === true, body?.none === true].filter(Boolean).length !== 1) {
       throw new BadRequestException('Give a target, in_house or none.');
     }
-    await lockInventory(mg, tenantId);
-    const app = await this.lock(idOrRef, opts);
+    const app = await this.hold(idOrRef, opts);
     const before = await trackedSoftware(mg, tenantId, app.id);
     const wanted = body.target === undefined ? null : await this.softwareOf(body.target, app, opts);
     if (before && before.id !== wanted) await this.stopFollowing(app.id, before, opts);
@@ -202,6 +201,12 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     return { manager, tenantId, userId: userId ?? null, audit, kind: 'application' };
   }
 
+  /** The application, held for a change of its software (`set`), what the import holds of it included: before any other lock. */
+  async hold(idOrRef: string, opts: ApplicationSoftwareOpts): Promise<Application> {
+    await lockInventory(opts.manager, opts.tenantId);
+    return this.lock(idOrRef, opts);
+  }
+
   /**
    * The application, held for the time of the write: one tracked software at most. The workspace first, as the creation
    * of an application and the change of type: a software this write creates takes it too.
@@ -225,12 +230,12 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     return link;
   }
 
-  private async setInHouse(applicationId: string, inHouse: boolean, { manager: mg, tenantId, userId }: ApplicationSoftwareOpts): Promise<void> {
+  private async setInHouse(applicationId: string, inHouse: boolean, { manager: mg, tenantId, userId, audit }: ApplicationSoftwareOpts): Promise<void> {
     const changed: unknown[] = await mg.query(
       `WITH u AS (UPDATE applications SET in_house = $3 WHERE tenant_id = $1 AND id = $2 AND in_house <> $3 RETURNING 1) SELECT * FROM u`, [tenantId, applicationId, inHouse],
     );
     if (changed.length > 0) {
-      await this.audit.log({ table: 'applications', recordId: applicationId, action: 'update', before: { in_house: !inHouse }, after: { in_house: inHouse }, userId: userId ?? null }, { manager: mg });
+      await this.audit.log({ table: 'applications', recordId: applicationId, action: 'update', before: { in_house: !inHouse }, after: { in_house: inHouse }, userId: userId ?? null, ...audit }, { manager: mg });
     }
   }
 

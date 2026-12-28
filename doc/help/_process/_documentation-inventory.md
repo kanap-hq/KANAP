@@ -10,7 +10,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 |----------|-------------|------------|-----|
 | Home | 1 | 1 | 0 |
 | Budget Management | 7 | 7 | 0 |
-| IT Landscape | 15 | 15 | 0 |
+| IT Landscape | 16 | 16 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
 | Admin & Settings | 22 | 22 | 0 |
@@ -18,7 +18,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
 | Portfolio | 10 | 10 | 0 |
-| **TOTAL** | **75** | **75** | **0** |
+| **TOTAL** | **76** | **76** | **0** |
 
 _Note: Supplemental Fast Track guides are excluded from these route-based counts. All tenant-facing routes have a manual. The classic product (through the 2026-05-10 sweep) is available in en/fr/de/es; the AI Agents section (added 2026-07-05) is also available in en/fr/de/es. The two AI model registry pages (added 2026-08-10) are available in en/fr/de/es._
 
@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-12-28 | `utilities.md` (new), `applications.md`, `technologies.md`, `vulnerabilities.md`, `inventory-import.md`, `it-ops-settings.md`, `assets.md`, `end-of-support.md` and the pages that name them (en, fr, de, es) | New page **Utilities**: the three types and how to choose, the list, the record, alerts, changing the type, no longer recording them. Tracked software of an application, **Software** and **Type** columns of the vulnerabilities, type proposed by the import, two new settings. |
 | 2026-12-28 | `inventory-import.md`, `netbox.md` (en/fr/de/es) | Inventory import on one screen, the same for a file, GLPI and Netbox: a file is read as soon as it is given, **Your input** holds the questions (differences included), **What will change** the rest, and **Update Kadratis** writes. Anchor `#decide` renamed `#your-input`, `#new-application` removed. |
 | 2026-12-26 | `inventory-import.md` (new), `netbox.md`, `it-ops-settings.md`, `ai-settings.md` (en, fr, de, es) | Explain the inventory import: load a file, decide, apply, next imports. The Netbox review moves to that page, the settings keep the matches. |
 | 2026-12-25 | `on-premise/sso-openid-connect.md` (new), `authentication.md`, `users.md`, `audit-log.md`, `on-premise/configuration.md` and the pages that name single sign-on (en, fr, de, es) | New guide **OpenID Connect single sign-on**: Keycloak client, settings, test, activation, accounts, messages. The Authentication page exists in every workspace and holds one provider at a time. |
@@ -205,6 +206,7 @@ _Note: `/ops/opex`, `/ops/capex` and their line addresses (`/ops/opex/:id`, `/op
 | Route | Component | Status | Doc File |
 |-------|-----------|--------|----------|
 | `/it/applications` | ApplicationsPage + ApplicationWorkspacePage | **DOCUMENTED** | `applications.md` |
+| `/it/utilities` | UtilitiesPage + UtilityWorkspacePage | **DOCUMENTED** | `utilities.md` |
 | `/it/interfaces` | InterfacesPage + InterfaceWorkspacePage | **DOCUMENTED** | `interfaces.md` |
 | `/it/interface-map` | InterfaceMapPage | **DOCUMENTED** | `interface-map.md` |
 

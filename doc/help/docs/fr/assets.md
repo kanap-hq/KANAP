@@ -229,7 +229,7 @@ L'onglet Vue d'ensemble est la page d'accueil de l'actif.
 
 ### Exploitation { #operations }
 
-L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : les applications qu'il héberge, les technologies qu'il porte et leurs vulnérabilités. Il s'ouvre une fois l'actif créé.
+L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : les applications qu'il héberge, les technologies et les utilitaires qu'il porte, et leurs vulnérabilités. Il s'ouvre une fois l'actif créé.
 
 **Cluster**, en haut de l'onglet :
 
@@ -268,6 +268,10 @@ Sur un cluster, quand une application est affectée directement à chacun de ses
 
 Les notes d'une installation se changent depuis l'onglet **Serveurs** de la technologie. Voir [Technologies](technologies.md#serveurs).
 
+Le [logiciel suivi](applications.md#tracked-software) d'une application figure aussi dans cette table, sous le nom et la référence de l'application, avec **Application** comme famille. Sa version se change sur l'application.
+
+**Utilitaires (n)**, une ligne fermée sous la table, contient les [utilitaires](utilities.md) installés sur cet actif. Cliquez dessus pour voir leur référence, leur nom et leur version. Quand les vulnérabilités sont suivies, la dernière colonne donne les vulnérabilités à traiter qui sont dans les alertes. Pour un utilitaire hors des alertes, **Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) sur toutes les siennes. Elles n'ajoutent rien aux compteurs de l'actif tant qu'elles sont hors des alertes.
+
 #### Système d'exploitation
 
 Un serveur a un système d'exploitation : une technologie de la famille **Système d'exploitation**, avec sa version.
@@ -284,11 +288,11 @@ Le système d'exploitation apparaît dans la colonne **OS** de la liste, dans le
 
 #### Vulnérabilités
 
-Quand les vulnérabilités sont suivies, la dernière section de l'onglet liste les vulnérabilités encore à traiter sur les technologies renseignées sur cet actif, dans les alertes. Le nombre à côté du titre est celui des vulnérabilités distinctes à traiter : cliquez dessus pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif. Une ligne par technologie et version :
+Quand les vulnérabilités sont suivies, la dernière section de l'onglet liste les vulnérabilités encore à traiter sur les logiciels renseignés sur cet actif, dans les alertes. Le nombre à côté du titre est celui des vulnérabilités distinctes à traiter : cliquez dessus pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif. Une ligne par logiciel et version :
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Technologie**, **Version** | La technologie et sa version. **Version non renseignée (potentiellement concernée)** quand l'actif ne nomme aucune version |
+| **Logiciel**, **Version** | Le logiciel et sa version. **Version non renseignée (potentiellement concernée)** quand l'actif ne nomme aucune version |
 | **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
 | **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
 

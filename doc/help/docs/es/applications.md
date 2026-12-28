@@ -94,7 +94,7 @@ La cuadrícula de Aplicaciones proporciona una vista completa de su portafolio d
 
 **Columnas predeterminadas**:
 - **Nombre**: Nombre de la aplicación, con debajo una línea "Incluida en: {suite}" para una aplicación incluida en una suite
-- **Vulnerabilidades por revisar**: las vulnerabilidades aún por revisar en las tecnologías que la aplicación declara o que sus servidores de despliegue tienen registradas y, en naranja, cuántas son críticas o altas (`5 · 2`). Vacía para una aplicación desactivada o cuando no queda ninguna. Haga clic para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación. Presente cuando se siguen las vulnerabilidades. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts)
+- **Vulnerabilidades por revisar**: las vulnerabilidades aún por revisar en el [software seguido](#tracked-software) de la aplicación, en las tecnologías que declara o que sus servidores de despliegue tienen registradas y, en naranja, cuántas son críticas o altas (`5 · 2`). Vacía para una aplicación desactivada o cuando no queda ninguna. Haga clic para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación. Presente cuando se siguen las vulnerabilidades. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts)
 - **Categoría**: El propósito principal de la aplicación
 - **Entornos**: Chips de colores que muestran entornos activos (Prod, Pre-prod, QA, Test, Dev, Sandbox). Pase el ratón para ver la URL base y el ciclo de vida.
 - **Ciclo de vida**: Estado actual
@@ -140,6 +140,7 @@ Una celda sin valor muestra un guion.
 - **Exportar**: Exportar las aplicaciones que muestra la lista a un archivo CSV o un libro de Excel (`applications:admin`). Consulte [Opciones de exportación](#export-options).
 - **Copiar elemento**: Duplicar la aplicación marcada en la lista, con todas sus relaciones principales (`applications:member`). Consulte [Copiar aplicaciones](#copiar-aplicaciones) para saber qué se copia y qué no.
 - **Modificar la selección**: Modificar un campo en todas las aplicaciones seleccionadas a la vez (`applications:member`). Consulte [Modificar aplicaciones en bloque](#changing-applications-in-bulk)
+- **Cambiar de tipo**: Cambiar las aplicaciones seleccionadas a tecnologías o a utilidades (`applications:admin` e `infrastructure:member`). Consulte [Cambiar el tipo de una aplicación](#changing-type)
 - **Eliminar seleccionadas**: Eliminar aplicaciones seleccionadas (`applications:admin`). Marque las aplicaciones una a una. Esta acción no está disponible si selecciona todas las filas filtradas desde el encabezado. No puede eliminar una aplicación que una interfaz utiliza como origen, destino o middleware. Esta regla también se aplica cuando una instancia de interfaz utiliza uno de sus despliegues, aunque solo sea para ejecutar un trabajo. Desactive la aplicación o modifique las interfaces para que dejen de utilizarla. La ventana de confirmación muestra las aplicaciones que se conservarán y cuántas interfaces utilizan cada aplicación. También indica cuántos despliegues se eliminarán junto con las demás aplicaciones y sus vínculos con otros elementos.
 
 ### Modificar aplicaciones en bloque { #changing-applications-in-bulk }
@@ -191,7 +192,7 @@ El encabezado muestra:
 - Fecha de **Puesta en marcha**
 - **Compartir**: copiar un enlace compartible a este espacio de trabajo
 - **Nueva versión**: lanzar el asistente de migración de versión (consulte [Gestión de versiones](#gestion-de-versiones))
-- **Convertir en tecnología** (`applications:admin` e `infrastructure:member`): consulte [Convertir una aplicación en tecnología](#convertir-una-aplicacion-en-tecnologia)
+- **Cambiar de tipo** (`applications:admin` e `infrastructure:member`): consulte [Cambiar el tipo de una aplicación](#changing-type)
 - **Crear** (luego **Listo**) y **Cancelar**: visibles mientras la aplicación se está creando, en lugar del botón de cierre. Consulte [Crear o cancelar](#cancelling-a-creation)
 - **Eliminar**, un icono de papelera con su nombre en una información emergente (`applications:admin`): una aplicación con interfaces recibe el rechazo y el motivo, solo con Cerrar. Si no, la confirmación nombra la aplicación y cuenta los despliegues eliminados con ella, junto con sus vínculos con otros elementos
 - **Anterior / Siguiente**: recorrer la lista filtrada sin volver a la cuadrícula
@@ -205,8 +206,8 @@ El panel es la tarjeta de identidad de la aplicación. Se muestra en cada pesta�
 - **Incluida en**: las suites a las que pertenece esta aplicación. Elija una en **Añadir una suite**: la lista ofrece las aplicaciones que tienen marcada **Puede contener aplicaciones secundarias**. Cada nombre abre la suite. Para quitar una, pase el cursor sobre su nombre y haga clic en la cruz al final. Una suite puede pertenecer a otra suite, pero se rechaza un vínculo que crearía un bucle (por ejemplo, una suite dentro de uno de sus propios componentes)
 
 **Versión y fechas del ciclo de vida**:
-- **Versión**. Debajo, **Versión anterior** abre la aplicación a partir de la cual se creó esta con **Nueva versión**, y **Versión siguiente** abre las aplicaciones creadas a partir de ella. Estos enlaces solo aparecen cuando existen tales aplicaciones
-- **Puesta en marcha**, **Fin de soporte**, **Fecha de retiro**. El **Fin de soporte** y la **Fecha de retiro** no pueden ser anteriores a la **Puesta en marcha**
+- **Versión**. Cuando el [software seguido](#tracked-software) tiene versiones, aparecen aquí y se cambian en la pestaña Operaciones. Debajo, **Versión anterior** abre la aplicación a partir de la cual se creó esta con **Nueva versión**, y **Versión siguiente** abre las aplicaciones creadas a partir de ella. Estos enlaces solo aparecen cuando existen tales aplicaciones
+- **Puesta en marcha**, **Fin de soporte**, **Fecha de retiro**. El **Fin de soporte** y la **Fecha de retiro** no pueden ser anteriores a la **Puesta en marcha**. Mientras el **Fin de soporte** está vacío, muestra el más próximo del software seguido. Una fecha que usted escribe lo reemplaza
 
 **Procesos de negocio y responsables**:
 - **Procesos de negocio**: los procesos que la aplicación respalda. Cada nombre abre el proceso. Escriba en el campo para buscar y añadir un proceso; pase el cursor sobre un nombre y haga clic en la cruz para quitarlo. Cada cambio se guarda al instante. El proceso muestra el mismo vínculo en su propia sección **Aplicaciones**. Un proceso desactivado sigue en la lista, atenuado. Cambiar la lista requiere también `business_processes:member`; sin permiso de lectura de los procesos de negocio, el campo no aparece.
@@ -338,13 +339,58 @@ Al final, en **Sin instancia en esta aplicación**, aparecen las interfaces que 
 
 ### Operaciones { #operations }
 
-La pestaña Operaciones reúne, en este orden, cómo acceden los usuarios a la aplicación (**Técnico**), las tecnologías de las que depende y sus vulnerabilidades.
+La pestaña Operaciones reúne, en este orden, cómo acceden los usuarios a la aplicación (**Técnico**), el software que es (**Software seguido**), sus vulnerabilidades y las tecnologías de las que depende.
 
 **Técnico**:
 - **Métodos de acceso** (selección múltiple): cómo acceden los usuarios a esta aplicación. Las opciones son configurables en [Configuración del Panorama IT](it-ops-settings.md). Los valores predeterminados incluyen Web, Aplicación instalada localmente, Aplicación móvil, HMI propietario (interfaz industrial), Terminal / CLI, VDI / Escritorio remoto, Kiosk.
 - **Acceso externo**: si la aplicación es accesible desde internet
 - **Integración de datos / ETL**: si la aplicación participa en pipelines de integración de datos (también activa el modo "middleware" para esta app en las vistas de Interfaces y Conexiones). Active la opción antes de usar la aplicación como middleware. Para desactivarla, quite primero la aplicación de las rutas que la utilizan como middleware
 - **Puede tener apps hijas**: convertir esta aplicación en una Suite que agrupa otras aplicaciones. No puede desmarcar la casilla mientras haya aplicaciones incluidas en la suite: quítelas primero de la suite
+
+#### Software seguido { #tracked-software }
+
+Una aplicación puede ser un software publicado, como WordPress o Grafana. Cuando usted sigue ese software, sus versiones, sus fines de soporte y sus vulnerabilidades aparecen en la aplicación. Necesita `applications:member` para cambiar esta sección.
+
+**Elegir el software**: cuando el nombre de la aplicación se parece a un software conocido, Kadratis pregunta, por ejemplo «¿Es WordPress, de WordPress Foundation?»
+
+- **Sí, seguirlo** confirma.
+- **Otro software**, o **Elegir un software** cuando no hay propuesta, abre una búsqueda en el software que siguen sus demás aplicaciones, el catálogo de Kadratis y los nombres de CVE.org. También puede seguir el nombre que escribe.
+- **Desarrollada internamente** dice que la aplicación es suya: ninguna vulnerabilidad se publica a su nombre. **Ya no lo es** lo revierte.
+
+Cuando confirma, la versión escrita en la aplicación se registra en cada uno de sus servidores en servicio que aún no tiene el software, o en la propia aplicación cuando no tiene servidor.
+
+**Lo que muestra la sección**: el nombre y el editor del software, las demás aplicaciones que lo siguen (**También lo sigue**), y una línea por versión, con su servidor, el día en que se leyó (**A mano** para una versión que usted escribió), su fin de soporte y sus vulnerabilidades. Una [importación del inventario](inventory-import.md) mantiene al día las versiones.
+
+- **Añadir una versión** registra una versión en un servidor, o sin servidor. La cruz al final de una línea la quita.
+- **Cambiar** reemplaza el software, y **Dejar de seguir** lo quita. Ambos le piden confirmación, porque las versiones registradas para esta aplicación también se van. Un servidor compartido con otra aplicación que sigue el mismo software conserva su versión.
+- **Incluir en las alertas de vulnerabilidad** está activado por defecto. Desactívelo para dejar este software fuera de los recuentos y de los correos. Consulte [Alertas](vulnerabilities.md#alertas).
+
+Las versiones aparecen entonces en la lista, en la cabecera, en el panel de propiedades y en la exportación. Cuando importa un archivo que exportó, estas versiones se quedan como están.
+
+#### Vulnerabilidades { #application-vulnerabilities }
+
+**Vulnerabilidades** (cuando se siguen las vulnerabilidades) lista las vulnerabilidades aún por revisar en la aplicación, en las alertas. El número junto al título es el de vulnerabilidades distintas por revisar: haga clic en él para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación. Una línea por software y versión:
+
+| Columna | Qué muestra |
+|---|---|
+| **Software**, **Versión** | El software y su versión. **Versión no registrada (potencialmente afectada)** cuando no se indica ninguna versión |
+| **Servidores** | Los servidores de despliegue que tienen esta tecnología y esta versión registradas en sí mismos. **Declarada** cuando la aplicación la declara y ningún servidor la tiene. **Registrar en un servidor** ofrece entonces sus servidores de despliegue, como en **Tecnologías** |
+| **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
+| **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
+
+Cuando la aplicación tiene un software seguido, o está desarrollada internamente, las líneas van en dos grupos: **De la aplicación** y **De sus tecnologías**. Elija **Todas** o **Solo la aplicación** junto al título.
+
+**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como las de un sistema operativo cuya versión exacta no está registrada, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en esta aplicación o en uno de sus servidores de despliegue, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. Una aplicación desactivada no tiene sección.
+
+**Paquetes Linux por actualizar** aparece a continuación cuando la aplicación se ejecuta en servidores Linux cuyos paquetes se examinan, o cuando tiene contenedores: una línea por paquete, con los servidores y contenedores que lo tienen, la versión instalada y la versión a la que pasar. Consulte [Paquetes Linux](vulnerabilities.md#linux-packages).
+
+**Contenedores** enumera las imágenes de contenedor de la aplicación. **Añadir un archivo CycloneDX** (`applications:member`) añade una imagen a partir de la lista de sus componentes. Si la imagen ya está presente, usted elige sustituirla o conservar ambas. Cada línea indica la imagen y su etiqueta, su distribución Linux, cuántos paquetes se examinaron, qué no se examinó y el día del archivo. La papelera al final de una línea elimina el contenedor y lo que se encontró en él. Consulte [Contenedores](vulnerabilities.md#containers).
+
+La sección solo cuenta vínculos directos. Una tecnología que la sección **Tecnologías** muestra a través del host de una máquina virtual no cuenta aquí: cuenta en el host. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts). Las utilidades instaladas en sus servidores cuentan en el servidor.
+
+Un usuario que lee las aplicaciones sin leer la infraestructura sigue viendo esta sección, la insignia del encabezado y la columna de la lista, para las aplicaciones que puede leer.
+
+#### Tecnologías { #application-technologies }
 
 **Tecnologías** lista aquello de lo que depende la aplicación, a partir de dos fuentes que indica la columna **Vínculo**. Columnas: referencia (`TEC-4`), nombre, familia, versiones, vínculo, servidores por los que llega (**Vía**), fin de soporte.
 
@@ -358,25 +404,6 @@ Una tecnología puede ser ambas cosas. Un guion en la columna de versiones indic
 **Cambiar una tecnología declarada**: haga clic en su versión para elegir otra, o para escribir su **Versión exacta** encima de la lista. Cuando ningún servidor de la aplicación lleva una tecnología declarada, el icono de servidor al final de su fila (**Registrar en un servidor**) propone la misma lista de servidores. Una tecnología alojada se cambia en el servidor: haga clic en el servidor en **Vía** para abrir su página.
 
 Para añadir, cambiar o quitar una tecnología declarada, y para registrarla en servidores, necesita `applications:member` e `infrastructure:member`. Una tecnología alojada no tiene cruz: quítela del servidor.
-
-**Vulnerabilidades** (cuando se siguen las vulnerabilidades) lista las vulnerabilidades aún por revisar en la aplicación, en las alertas. El número junto al título es el de vulnerabilidades distintas por revisar: haga clic en él para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación. Una línea por tecnología y versión:
-
-| Columna | Qué muestra |
-|---|---|
-| **Tecnología**, **Versión** | La tecnología y su versión. **Versión no registrada (potencialmente afectada)** cuando no se indica ninguna versión |
-| **Servidores** | Los servidores de despliegue que tienen esta tecnología y esta versión registradas en sí mismos. **Declarada** cuando la aplicación la declara y ningún servidor la tiene. **Registrar en un servidor** ofrece entonces sus servidores de despliegue, como en **Tecnologías** |
-| **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
-| **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
-
-**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por la aplicación y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como las de un sistema operativo cuya versión exacta no está registrada, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en esta aplicación o en uno de sus servidores de despliegue, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. Una aplicación desactivada no tiene sección.
-
-**Paquetes Linux por actualizar** aparece a continuación cuando la aplicación se ejecuta en servidores Linux cuyos paquetes se examinan, o cuando tiene contenedores: una línea por paquete, con los servidores y contenedores que lo tienen, la versión instalada y la versión a la que pasar. Consulte [Paquetes Linux](vulnerabilities.md#linux-packages).
-
-**Contenedores** enumera las imágenes de contenedor de la aplicación. **Añadir un archivo CycloneDX** (`applications:member`) añade una imagen a partir de la lista de sus componentes. Si la imagen ya está presente, usted elige sustituirla o conservar ambas. Cada línea indica la imagen y su etiqueta, su distribución Linux, cuántos paquetes se examinaron, qué no se examinó y el día del archivo. La papelera al final de una línea elimina el contenedor y lo que se encontró en él. Consulte [Contenedores](vulnerabilities.md#containers).
-
-La sección solo cuenta vínculos directos. Una tecnología que la sección **Tecnologías** muestra a través del host de una máquina virtual no cuenta aquí: cuenta en el host. Consulte [Lo que Kadratis cuenta](vulnerabilities.md#what-kanap-counts).
-
-Un usuario que lee las aplicaciones sin leer la infraestructura sigue viendo esta sección, la insignia del encabezado y la columna de la lista, para las aplicaciones que puede leer.
 
 ---
 
@@ -465,21 +492,13 @@ Haga clic en **Vincular** para añadir la sugerencia a su sección. La sección 
 
 ---
 
-## Convertir una aplicación en tecnología
+## Cambiar el tipo de una aplicación { #changing-type }
 
-Algunas fichas se crearon como aplicaciones cuando en realidad son tecnologías: un motor de base de datos, un directorio, un servidor de aplicaciones. **Convertir en tecnología**, en la cabecera, transforma una ficha así en una [tecnología](technologies.md). Convierta cuando otra aplicación pueda caer o volverse vulnerable por su causa.
+Algunas fichas se crearon como aplicaciones cuando en realidad son [tecnologías](technologies.md), como un motor de base de datos o un directorio, o [utilidades](utilities.md), como un navegador. **Cambiar de tipo**, en la cabecera o encima de la lista, les da el tipo correcto. Necesita `applications:admin` e `infrastructure:member`.
 
-Necesita `applications:admin` e `infrastructure:member`.
+Las versiones, los servidores y las vulnerabilidades con sus decisiones se conservan. Los responsables, contratos, líneas presupuestarias, proyectos y documentos pasan a la nueva ficha. Los despliegues y los campos propios de las aplicaciones se pierden, y la aplicación se elimina: **este cambio no se puede deshacer**. La ventana lo enumera todo antes de que confirme.
 
-La ventana comprueba primero qué cambia la conversión. Elija una **Familia** y lea las tres listas:
-
-- **Pasa a la tecnología**: responsables, contactos de soporte, contratos, líneas presupuestarias, proyectos, enlaces web, documentos, incidentes y los servidores de sus despliegues activos. Cada servidor pasa a ser un servidor que lleva la tecnología, con versión desconocida. Un clúster aporta sus miembros en servicio. Los vínculos de los módulos que usted no puede leer también pasan.
-- **Se conserva, sin su vínculo con la aplicación**: los documentos gestionados permanecen en su biblioteca, entre los documentos sin clasificar.
-- **Se pierde con la aplicación**: despliegues y entornos, pertenencia a una suite, predecesor y sucesores, residencia de los datos, empresas y departamentos que la usan, vínculos de conocimiento, tareas y solicitudes vinculadas, procesos de negocio, sus contenedores, tecnologías de las que depende, y los campos propios de las aplicaciones (usuarios, modos de acceso, SSO, MFA, datos personales). También desaparece su referencia `APP`.
-
-La tecnología conserva el nombre, el editor, la descripción, las notas, las notas de soporte, el ciclo de vida, la criticidad cibernética y los campos de recuperación. Cada contacto de soporte figura una sola vez, con el primer rol que tenía. La ventana indica el tipo de alojamiento que toma la tecnología. Con servidores, es el tipo de alojamiento de sus ubicaciones (el que tiene más servidores), si no **Local**. Sin servidores, es el **Alojamiento** de la aplicación, si no **SaaS**. Puede cambiarlo después en la tecnología. **Convertir** crea la tecnología, elimina la aplicación y abre la nueva ficha. El registro de auditoría conserva la referencia antigua.
-
-**Cuando se rechaza**: la ventana lista los motivos y **Convertir** queda desactivado. Una aplicación no puede convertirse mientras sea origen, destino o middleware de interfaces, una suite con componentes, o mientras instancias de interfaz o sus trabajos usen sus despliegues. Una tecnología con el mismo nombre, valores que una tecnología no admite (incluida una lista **Tipos de alojamiento** sin ningún tipo en uso) o archivos que faltan en el almacenamiento también la bloquean. Quite primero esos vínculos, o mantenga la ficha como aplicación.
+El cambio se rechaza cuando una interfaz usa la aplicación, cuando es una suite que contiene aplicaciones, o cuando hay vinculado un contrato o una línea presupuestaria que usted no ve. Consulte [Cambiar de tipo](utilities.md#change-type) para las reglas completas.
 
 ---
 
@@ -494,7 +513,7 @@ Kadratis ofrece **dos formas de gestionar versiones de aplicaciones**, dependien
 
 ### Seguimiento simple de versiones (actualizaciones in situ)
 
-Para la mayoría de aplicaciones (donde actualiza y la versión anterior simplemente desaparece), actualice los campos **Versión**, **Puesta en marcha**, **Fin de soporte** y **Fecha de retiro** en el panel de propiedades. El chip de versión del encabezado y los metadatos de **Puesta en marcha** reflejan lo que defina.
+Para la mayoría de aplicaciones (donde actualiza y la versión anterior simplemente desaparece), actualice los campos **Versión**, **Puesta en marcha**, **Fin de soporte** y **Fecha de retiro** en el panel de propiedades. El chip de versión del encabezado y los metadatos de **Puesta en marcha** reflejan lo que defina. Cuando la aplicación tiene un [software seguido](#tracked-software) con versiones, cambie la versión allí.
 
 Este enfoque mantiene todo en un solo registro. Cuando actualiza, modifique los campos de versión y listo. La pestaña **Historial** conserva los valores anteriores.
 
@@ -537,7 +556,7 @@ Los valores de clasificación y continuidad se copian, pero la nueva versión em
 | Despliegues | Desactivado |
 | Instancias de las interfaces | Desactivado (solo disponible cuando se selecciona Despliegues) |
 
-**Siempre se copia**: la descripción, los procesos de negocio, los métodos de acceso, las casillas **Acceso externo**, **Integración de datos / ETL** y **Puede contener aplicaciones secundarias**, y el número de usuarios indicado a mano.
+**Siempre se copia**: la descripción, los procesos de negocio, los métodos de acceso, las casillas **Acceso externo**, **Integración de datos / ETL** y **Puede contener aplicaciones secundarias**, y el número de usuarios indicado a mano. La nueva versión conserva también el mismo [software seguido](#tracked-software), sin sus versiones, o la marca **Desarrollada internamente**.
 
 **No se copia** (debe configurarse de nuevo): pertenencia a suite, adjuntos, las fechas de la aplicación de origen, la última prueba de recuperación, la revisión de la clasificación y las asignaciones de servidores. El asistente los enumera.
 
@@ -568,7 +587,7 @@ Utilice esto cuando desee crear un duplicado independiente de una aplicación, t
 3. El sistema crea una copia con el nombre de la aplicación de origen y un sufijo en el idioma de su pantalla: "CRM (copia)", o "CRM (copy)" en inglés. Si ese nombre ya está en uso, la copia se numera: "CRM (copia 2)", luego "CRM (copia 3)"
 4. Se le lleva a la nueva aplicación para hacer cambios
 
-**Qué se copia**: Todos los campos principales (excepto fecha de última prueba DR), incluidos los valores de clasificación y continuidad, responsables, empresas, departamentos, suites, líneas OPEX/CAPEX, contratos, enlaces, residencia de datos y contactos de soporte. La revisión de la copia se restablece.
+**Qué se copia**: Todos los campos principales (excepto fecha de última prueba DR), incluidos los valores de clasificación y continuidad, responsables, empresas, departamentos, suites, líneas OPEX/CAPEX, contratos, enlaces, residencia de datos y contactos de soporte. La revisión de la copia se restablece. La copia conserva el mismo [software seguido](#tracked-software), o la marca **Desarrollada internamente**.
 
 **Qué NO se copia**: Despliegues, interfaces, asignaciones de servidores, adjuntos, campos de versión (versión, fecha de puesta en marcha, fin de soporte).
 
@@ -712,7 +731,7 @@ La importación lee los nombres técnicos de abajo, y también los títulos de l
 
 | Columna CSV | Descripción | Notas |
 |-------------|-------------|-------|
-| `version` | Versión actual | Texto libre |
+| `version` | Versión actual | Texto libre. La exportación da las versiones del [software seguido](#tracked-software) cuando tiene |
 | `go_live_date` | Cuándo entró en producción | Formato de fecha: AAAA-MM-DD |
 | `end_of_support_date` | Fin del soporte del proveedor | Formato de fecha: AAAA-MM-DD |
 | `retired_date` | Fecha de decomisionamiento | Formato de fecha: AAAA-MM-DD |
@@ -887,6 +906,8 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 ## Preguntar al asistente
 
 [Kad](ai-assistant.md) lee la versión, la fecha de puesta en servicio, la fecha de fin de soporte y la fecha de retirada de cada aplicación. Filtra, ordena y agrupa las aplicaciones según estas fechas. Su lista conserva las aplicaciones retiradas, mientras que el informe [Fin de soporte](end-of-support.md) solo conserva las que están en servicio.
+
+Kad lee el [software seguido](#tracked-software) de una aplicación, con sus versiones y sus vulnerabilidades, y lo elige por usted en una vista previa que usted aprueba.
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión, su versión exacta y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 

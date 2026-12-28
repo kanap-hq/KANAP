@@ -58,6 +58,8 @@ function aiFamilyOfHistoryTable(table: string): AiDetailEntityType | null {
 export const AI_RECORD_HISTORY_TABLES: ReadonlyMap<AiDetailEntityType, string> = new Map(
   Object.keys(RECORD_HISTORY).flatMap((table) => {
     const family = aiFamilyOfHistoryTable(table);
+    // A utility's history is that of its row, kept when it changes type.
+    if (table === 'technologies') return [['technologies', table] as const, ['utilities', table] as const];
     return family ? [[family, table] as const] : [];
   }),
 );
@@ -194,7 +196,7 @@ export const RECORD_HISTORY_LISTS: {
       integration_route_type: L.routeType,
     },
     connections: { lifecycle: L.lifecycle, criticality: L.businessCriticality, data_class: L.dataClass, topology: L.topology, risk_mode: L.riskMode },
-    technologies: { lifecycle: L.lifecycle, family: L.technologyFamily, hosting_type: L.hostingType, admin_zone: L.adminZone },
+    technologies: { kind: L.softwareType, lifecycle: L.lifecycle, family: L.technologyFamily, hosting_type: L.hostingType, admin_zone: L.adminZone },
     // A person's status, and their account type (no provider: a local account).
     users: { status: L.userStatus, external_auth_provider: L.accountType },
     // A right of the role, added, removed or moved from one level to another.

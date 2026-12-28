@@ -33,6 +33,7 @@ const PICKER_ENTITY_TYPES: AiMentionEntityType[] = [
   'suppliers',
   'tasks',
   'technologies',
+  'utilities',
   'contributors',
 ];
 const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set<string>([...AI_SEARCH_ENTITY_TYPES, 'contributors']);

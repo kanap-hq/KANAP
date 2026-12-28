@@ -23,6 +23,7 @@ import {
   countedNumbersSql,
   EFFECTIVE_SCORE,
   EFFECTIVE_SEVERITY,
+  directReachOfTechnologies,
   exploitedSql,
   linkCountedSql,
   linkNamesRowSql,
@@ -41,13 +42,17 @@ import { cumulativeMonthSql } from '../../vulnerabilities/windows-cumulative-upd
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
 import type { AiApplicationsReach } from './ai-technologies.query';
+import { applicationsOfSoftware } from '../../technologies/software-applications';
 import { everyKind, softwareReference, softwareReferenceSql, type SoftwareKind } from '../../technologies/software-kind';
+import type { ContractCoveredRecord } from './ai-contract-coverage';
 
 /**
  * The vulnerabilities as the assistant and the MCP server read them (`query_entities`,
  * `aggregate_entities`, `get_entity_detail`), as the vulnerabilities page lists them: one item is
  * one `technology_vulnerabilities` row, a CVE on one version of a technology (or on the technology
- * with no version recorded), whose CVE is in the cache. As the page, a list or an aggregate with no
+ * with no version recorded), whose CVE is in the cache. "Technology" is any of the three types of
+ * software (`software_type`, `software-kind.ts`); the software of an application has no reference
+ * and is named by its applications (`software_of`), among those the caller reads. As the page, a list or an aggregate with no
  * filter on `state` or `alerts` keeps the rows to review that alert (`DEFAULT_ROWS`); `all` on
  * either lifts that default. A read by id or by CVE keeps every row.
  *
@@ -159,10 +164,20 @@ const UNMATCHED_BASES: ReadonlySet<unknown> = new Set(VULNERABILITY_UNMATCHED_BA
 export const VULNERABILITY_MATCH_BASIS_SQL = `(CASE WHEN tv.matching THEN tv.match_basis WHEN tv.verdict_source IS NOT NULL THEN 'ruled_out' ELSE 'no_longer_matches' END)`;
 
 /** The vulnerabilities page, filtered on the row: its CVE, technology and version, every state and alert setting. */
-export function vulnerabilityPageUrl(row: { cve_id: string; technology: string; version: string | null; match_basis?: string }): string {
-  const params = new URLSearchParams({ q: row.cve_id, technology: row.technology, version: row.version ?? 'none', state: 'all', alerts: 'all' });
+export function vulnerabilityPageUrl(row: { cve_id: string; technology: string; technology_id?: string; software_type?: SoftwareKind; version: string | null; match_basis?: string }): string {
+  // The page takes a reference or an id: the software of an application has no reference.
+  const technology = row.software_type === 'application' && row.technology_id ? row.technology_id : row.technology;
+  const params = new URLSearchParams({ q: row.cve_id, technology, version: row.version ?? 'none', state: 'all', alerts: 'all' });
   if (UNMATCHED_BASES.has(row.match_basis ?? '')) params.set('match', row.match_basis!);
   return `/it/vulnerabilities?${params.toString()}`;
+}
+
+/**
+ * The name of a software among the rows of the three types: a technology and an application may
+ * have the same one, which these two words tell apart. The groups name it, and the filter takes it.
+ */
+export function softwareGroupNameSql(kind: string, name: string): string {
+  return `(CASE ${kind} WHEN 'application' THEN ${name} || ' (application)' ELSE ${name} END)`;
 }
 
 /** The value of `state` and `alerts` that keeps every row, as the page's `state=all` and `alerts=all`. */
@@ -193,6 +208,7 @@ const SET_COLUMNS: Record<string, 'text' | 'boolean'> = {
   estate: 'boolean',
   matching: 'boolean',
   match_basis: 'text',
+  software_type: 'text',
 };
 const TEXT_COLUMNS = new Set(['cve_id', 'summary', 'note']);
 const NUMBER_COLUMNS = new Set(['cvss_score', 'epss', 'servers_reached', 'applications_reached']);
@@ -287,7 +303,8 @@ function filterClause(
     const { values } = setModel(column, model);
     if (!values.length) return 'false';
     const p = bind(values.map((v) => v.toUpperCase()));
-    return `(upper(x.technology) = ANY(${p}::text[]) OR upper(x.technology_id::text) = ANY(${p}::text[]) OR upper(x.technology_name) = ANY(${p}::text[]))`;
+    return `(upper(x.technology) = ANY(${p}::text[]) OR upper(x.technology_id::text) = ANY(${p}::text[]) OR upper(x.technology_name) = ANY(${p}::text[])
+             OR upper(${softwareGroupNameSql('x.software_type', 'x.technology_name')}) = ANY(${p}::text[]))`;
   }
   if (column === 'version') {
     // Labels; `null`: the rows with no version recorded.
@@ -360,6 +377,9 @@ export type AiVulnerabilityRow = {
   /** Its reference (`TEC-n`, `UTI-n` for a utility) and name; the name twice for the software of an application, which has no reference. */
   technology: string;
   technology_name: string;
+  software_type: SoftwareKind;
+  /** The applications this software is, among those the caller reads; null for the two other types, and for a caller who reads no application. */
+  software_of: ContractCoveredRecord[] | null;
   /** The version's label; null: none recorded, the CVE potentially concerns it. */
   version: string | null;
   /** The feeds that matched the row, sorted. */
@@ -493,7 +513,7 @@ export async function listAiVulnerabilities(
        SELECT tv.id, tv.tenant_id, tv.technology_id, tv.technology_version_id, tv.cve_id,
               ${EFFECTIVE_SUMMARY} AS summary, ${EFFECTIVE_SEVERITY} AS severity, ${EFFECTIVE_SCORE} AS cvss_score,
               ${SCORE_SOURCE_SQL} AS score_source, ${exploitedSql('c')} AS exploited, c.epss,
-              tv.state, tv.note, COALESCE(${softwareReferenceSql('t')}, t.name) AS technology, t.name AS technology_name, v.label AS version,
+              tv.state, tv.note, COALESCE(${softwareReferenceSql('t')}, t.name) AS technology, t.name AS technology_name, t.kind AS software_type, v.label AS version,
               tv.match_sources, ${rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })} AS alerts,
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
@@ -526,6 +546,15 @@ export async function listAiVulnerabilities(
   const reached = read && applications && !applicationsFirst
     ? await reachOf(vulnerabilityApplicationsReachedByRowSql('$1', applications.scope ? '$3' : null, '$2'), applications.scope ? [applications.scope.userId] : [])
     : null;
+  // Each row names the applications its software is where that version is, as the page does.
+  const own = opts.idsOnly || !applications ? [] : rows.filter((row) => row.software_type === 'application');
+  const direct = own.length ? await directReachOfTechnologies(mg, tenantId, Array.from(new Set(own.map((row) => row.technology_id))), true) : null;
+  const ofRow = <L extends { technology_id: string; technology_version_id: string | null }>(links: readonly L[], row: { technology_id: string; technology_version_id: string | null }) => (
+    links.filter((link) => link.technology_id === row.technology_id && link.technology_version_id === row.technology_version_id));
+  const named = direct ? await applicationsOfSoftware(mg, tenantId, own.map((row) => ({
+    software: row.technology_id, servers: ofRow(direct.assets, row).map((link) => link.asset_id), applications: ofRow(direct.applications, row).map((link) => link.application_id),
+  })), applications) : [];
+  const softwareOf = new Map(own.map((row, at) => [row.id, named[at]]));
   const items = opts.idsOnly ? [] : rows.map((row): AiVulnerabilityDetailRow => {
     const sources = (Array.isArray(row.match_sources) ? row.match_sources as string[] : []).filter((s) => (vulnerabilitySources() as readonly string[]).includes(s)).sort();
     return {
@@ -541,6 +570,8 @@ export async function listAiVulnerabilities(
       note: row.note ?? null,
       technology: row.technology,
       technology_name: row.technology_name,
+      software_type: row.software_type,
+      software_of: row.software_type === 'application' && applications ? softwareOf.get(row.id) ?? [] : null,
       version: row.version ?? null,
       sources,
       alerts: row.alerts === true,
@@ -585,7 +616,7 @@ export async function listAiVulnerabilities(
 }
 
 /** What was searched on a technology a list or an aggregate is filtered on. */
-export type AiTechnologySearch = { technology: string; technology_name: string; vulnerability_search: VulnerabilitySearchState };
+export type AiTechnologySearch = { technology: string; technology_name: string; software_type: SoftwareKind; vulnerability_search: VulnerabilitySearchState };
 
 /**
  * For each technology the `technology` filter names (reference, id or name): what was searched. An
@@ -603,13 +634,14 @@ export async function readAiTechnologySearches(
   const rows: Array<{ id: string; kind: SoftwareKind; item_number: number; name: string }> = await mg.query(
     `SELECT t.id, t.kind, t.item_number, t.name FROM technologies t
       WHERE t.tenant_id = $1${everyKind('a filter on vulnerabilities names any of the three')}
-        AND (${softwareReferenceSql('t')} = ANY($2::text[]) OR upper(t.id::text) = ANY($2::text[]) OR upper(t.name) = ANY($2::text[]))
+        AND (${softwareReferenceSql('t')} = ANY($2::text[]) OR upper(t.id::text) = ANY($2::text[]) OR upper(t.name) = ANY($2::text[])
+             OR upper(${softwareGroupNameSql('t.kind', 't.name')}) = ANY($2::text[]))
       ORDER BY t.item_number
       LIMIT 50`,
     [tenantId, values],
   );
   const states = await vulnerabilitySearchStates(mg, tenantId, rows.map((row) => row.id));
-  return rows.map((row) => ({ technology: softwareReference(row.kind, row.item_number) ?? row.name, technology_name: row.name, vulnerability_search: states.get(row.id)! }));
+  return rows.map((row) => ({ technology: softwareReference(row.kind, row.item_number) ?? row.name, technology_name: row.name, software_type: row.kind, vulnerability_search: states.get(row.id)! }));
 }
 
 const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };

@@ -14,10 +14,10 @@ Was der Bericht überwacht:
 |---|---|---|
 | **Technologie** | Eine Version im Einsatz auf einem Server in Betrieb oder von einer Anwendung in Betrieb deklariert | Das Ende des Standard- und des erweiterten Supports der Version, auf der [Technologie](technologies.md#ubersicht) |
 | **Betriebssystem** | Eine Version eines Betriebssystems, die auf einem Server in Betrieb läuft | Das Ende des Standard- und des erweiterten Supports der Version, an der Technologie der Familie **Betriebssystem** |
-| **Anwendung** | Eine Anwendung in Betrieb | Ihr Supportende-Datum |
+| **Anwendung** | Eine Anwendung in Betrieb | Ihr Supportende-Datum. Ohne Datum das früheste Supportende ihrer [verfolgten Software](applications.md#tracked-software), mit dieser Version in der Spalte **Version** |
 | **Hardware** | Ein physisches Asset in Betrieb | Sein Lebensende oder das Ende seines Supportvertrags, in der Spalte **Version** angezeigt |
 
-Ausgemusterte Assets, deaktivierte Anwendungen und Versionen, die niemand nutzt, bleiben außen vor.
+Ausgemusterte Assets, deaktivierte Anwendungen und Versionen, die niemand nutzt, bleiben außen vor. Das gilt auch für [Dienstprogramme](utilities.md): Ihre Supportenden stehen in ihren eigenen Datensätzen.
 
 **Filter**:
 

@@ -66,6 +66,29 @@ export function applicationEndOfSupportSql(a: string): string {
         JOIN technology_versions sw_v ON sw_v.tenant_id = ${a}.tenant_id AND sw_v.id = sw_u.technology_version_id) ELSE ${a}.end_of_support_date END)`;
 }
 
+/** What the application `a` says of its software: `tracked`, `in_house` (nothing is published under its name), or `none`. */
+export function applicationSoftwareStateSql(a: string): string {
+  return `(CASE WHEN ${trackedSql(a)} THEN 'tracked' WHEN ${a}.in_house THEN 'in_house' ELSE 'none' END)`;
+}
+
+/** The name of the software the application `a` follows, null without one. */
+export function applicationSoftwareNameSql(a: string): string {
+  return `(SELECT sw_t.name FROM application_technologies sw_l
+     JOIN technologies sw_t ON sw_t.tenant_id = sw_l.tenant_id AND sw_t.id = sw_l.technology_id${kindAnd('sw_t', ['application'])}
+    WHERE sw_l.tenant_id = ${a}.tenant_id AND sw_l.application_id = ${a}.id ORDER BY sw_l.created_at, sw_l.id LIMIT 1)`;
+}
+
+/** The software of these applications, by id: its state, and its name when they follow one. */
+export async function applicationSoftwareNames(mg: Pick<EntityManager, 'query'>, tenantId: string, ids: readonly string[]): Promise<Map<string, { state: string; name: string | null }>> {
+  if (ids.length === 0) return new Map();
+  const rows: Array<{ id: string; state: string; name: string | null }> = await mg.query(
+    `SELECT a.id, ${applicationSoftwareStateSql('a')} AS state, ${applicationSoftwareNameSql('a')} AS name
+       FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])`,
+    [tenantId, ids],
+  );
+  return new Map(rows.map(({ id, ...software }) => [id, software]));
+}
+
 export type ShownVersion = { version: string | null; end_of_support_date: string | null };
 
 /** What these applications show as their version and end of support, by id. */

@@ -125,6 +125,14 @@ async function testTheReportingCurrencyInFourLanguages() {
     }
     // The four languages are searched at once, whatever the language of the result.
     assert.equal((await find(ADMINISTRATOR, { query: 'Reporting-Währung', language: 'fr' })).items[0].menu_path, 'Budget › Paramètres › Devises');
+    // The two toggles of the utilities, on the page of the vulnerabilities (hidden while their feed is off).
+    if (Features.VULNERABILITY_FEED_ENABLED) for (const [language, query, label] of [
+      ['fr', 'inclure les utilitaires dans les alertes', 'Inclure les utilitaires dans les alertes de vulnérabilité'],
+      ['en', 'record the utilities read in the inventory', 'Record the utilities read in the inventory'],
+    ] as const) {
+      const [first] = (await find(ADMINISTRATOR, { query, language })).items;
+      assert.ok(JSON.stringify(first).includes(label), `${query}: ${JSON.stringify(first)}`);
+    }
     // The words of a question that name no setting are left out.
     assert.deepEqual(findSettingWords('Où se règle la devise de reporting ?'), ['devise', 'reporting']);
     assert.deepEqual(findSettingWords('Where is the reporting currency set?'), ['reporting', 'currency']);

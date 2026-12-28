@@ -77,7 +77,8 @@ import {
   type AiUnreadFamiliesReach,
   type AiScreenLanguage,
 } from './ai-unread-families';
-import { kindAnd, RECORD_KINDS, softwareReferenceSql } from '../technologies/software-kind';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql, type RecordKind } from '../technologies/software-kind';
+import { applicationEndOfSupportSql, applicationSoftwareNameSql, applicationSoftwareStateSql, applicationVersionSql } from '../applications/application-software';
 
 const ASSET_OS_LABEL = operatingSystemLabelSql('a');
 
@@ -499,7 +500,7 @@ function aiSearchIndexEnabled(): boolean {
 }
 
 // BL numbers are native; OPX/CPX (and the former SI alias) name persisted legacy references.
-const INDEXED_REF_QUERY_RE = /^(PRJ|REQ|T|DOC|APP|AST|CONN|INT|LOC|CTR|MEM|BL|CPX|SI|OPX|COMP|CTCT|DEPT|SUP|BP|INC|TEC)-?(\d+)$/i;
+const INDEXED_REF_QUERY_RE = /^(PRJ|REQ|T|DOC|APP|AST|CONN|INT|LOC|CTR|MEM|BL|CPX|SI|OPX|COMP|CTCT|DEPT|SUP|BP|INC|TEC|UTI)-?(\d+)$/i;
 
 const QUERY_PREFIX_TO_INDEX_REF_PREFIX: Record<string, string> = {
   SI: 'OPX',
@@ -530,6 +531,7 @@ const SEARCH_INDEX_METADATA_KEYS: Partial<Record<AiSearchEntityType, string[]>> 
   contracts: ['company', 'supplier'],
   departments: ['company'],
   technologies: ['family', 'editor', 'hosting_type'],
+  utilities: ['editor'],
   incidents: ['severity', 'category'],
   interfaces: ['source_application', 'target_application', 'business_process'],
   projects: ['business_lead', 'it_lead', 'contributors'],
@@ -2499,19 +2501,19 @@ export class AiEntityService {
     // A technology adopted from the catalog is also found by the name of its catalog entry, which
     // the index does not hold (it holds the record's own name): the entries are matched in memory,
     // then their technologies by catalog key. The key is read back so the result names the entry.
-    const searchesTechnologies = indexEntityTypes.includes('technologies');
+    const searchesTechnologies = indexEntityTypes.includes('technologies') || indexEntityTypes.includes('utilities');
     const catalogKeys = searchesTechnologies && !prefixed && !bare && q.length >= 3 ? catalogKeysNameContaining(q) : [];
     const catalogHit = catalogKeys.length
-      ? `(entity_type = 'technologies' AND entity_id IN (
-           SELECT ct.id FROM technologies ct WHERE ct.tenant_id = ${tenantRef}${kindAnd('ct', ['technology'])} AND ct.catalog_key = ANY(${push(catalogKeys)}::text[])))`
+      ? `(entity_type IN ('technologies', 'utilities') AND entity_id IN (
+           SELECT ct.id FROM technologies ct WHERE ct.tenant_id = ${tenantRef}${kindAnd('ct', RECORD_KINDS)} AND ct.catalog_key = ANY(${push(catalogKeys)}::text[])))`
       : null;
     // Neither does the index hold the jobs of an interface: their owners are read on the instances themselves.
     const jobOwners: string[] = indexEntityTypes.includes('interfaces') && !prefixed && !bare && q.length >= 3
       ? await interfacesWithJob(context.manager, searchPattern(q)) : [];
     const jobHit = jobOwners.length ? `(entity_type = 'interfaces' AND entity_id = ANY(${push(jobOwners)}::uuid[]))` : null;
     const catalogKey = searchesTechnologies
-      ? `CASE WHEN entity_type = 'technologies' THEN (
-           SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id${kindAnd('ct', ['technology'])}) END`
+      ? `CASE WHEN entity_type IN ('technologies', 'utilities') THEN (
+           SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id${kindAnd('ct', RECORD_KINDS)}) END`
       : 'NULL::text';
 
     const limitRef = push(limit);
@@ -2672,18 +2674,20 @@ export class AiEntityService {
       if (type === 'budget_lines') metadata.nature = row.entity_type === 'capex_items' ? 'capex' : 'opex';
     }
     // A technology adopted from the catalog names its entry, never the key.
-    const catalogEntry = type === 'technologies' ? catalogEntryName(row.catalog_key) : null;
+    const catalogEntry = type === 'technologies' || type === 'utilities' ? catalogEntryName(row.catalog_key) : null;
     if (catalogEntry) metadata = { catalog_entry: catalogEntry, ...(metadata ?? {}) };
+    // The index keeps the description and the lifecycle of the row, which a utility does not show.
+    const summary = type === 'utilities' ? null : row.summary ?? null;
 
     return {
       type,
       id: row.entity_id,
       ref,
       label: row.label,
-      status: row.status ?? null,
-      summary: row.summary ?? null,
+      status: type === 'utilities' ? null : row.status ?? null,
+      summary,
       updated_at: toIso(row.source_updated_at),
-      match_context: row.summary ?? null,
+      match_context: summary,
       metadata,
       _score: Number(row.score) || 1,
     };
@@ -2943,9 +2947,9 @@ export class AiEntityService {
     // Indexed path: single-type query over search_index. Documents keep the
     // KnowledgeService path below so per-type callers (the @-mention picker)
     // retain ts_headline snippets and item-ref prefix ordering.
-    // Technologies have no legacy search: they are found through the index only.
+    // Technologies and utilities have no legacy search: they are found through the index only.
     // Budget lines exist in the index only (their legacy per-type search was removed).
-    if ((aiSearchIndexEnabled() || type === 'technologies' || type === 'budget_lines') && type !== 'documents') {
+    if ((aiSearchIndexEnabled() || type === 'technologies' || type === 'utilities' || type === 'budget_lines') && type !== 'documents') {
       const { rows, total } = await this.runSearchIndexQuery(
         context,
         [type as AiSearchEntityType],
@@ -3192,10 +3196,11 @@ export class AiEntityService {
     const applicationRootParams: unknown[] = [applicationId, tenantId];
     const applicationRootScopeSql = appendParticipationScopeSql('applications', 'a', applicationRootParams, applicationAccessScope);
     const applications = await manager.query<any[]>(
-      `SELECT a.id, a.sequential_id, a.name, ${applicationDescriptionSql('a')} AS description, a.status, a.updated_at, a.lifecycle, a.editor, a.criticality, a.hosting_model, a.data_class, a.version,
+      `SELECT a.id, a.sequential_id, a.name, ${applicationDescriptionSql('a')} AS description, a.status, a.updated_at, a.lifecycle, a.editor, a.criticality, a.hosting_model, a.data_class, ${applicationVersionSql('a')} AS version,
+              ${applicationSoftwareNameSql('a')} AS tracked_software, ${applicationSoftwareStateSql('a')} AS software_state,
               a.cyber_criticality, a.recovery_wave, a.rto_minutes, a.rpo_minutes,
               -- Calendar days, as text: a date never shifts with the time zone.
-              a.last_dr_test::text AS last_dr_test, a.go_live_date::text AS go_live_date, a.end_of_support_date::text AS end_of_support_date, a.retired_date::text AS retired_date
+              a.last_dr_test::text AS last_dr_test, a.go_live_date::text AS go_live_date, (${applicationEndOfSupportSql('a')})::text AS end_of_support_date, a.retired_date::text AS retired_date
        FROM applications a
        WHERE a.id = $1
          AND a.tenant_id = $2
@@ -3322,6 +3327,8 @@ export class AiEntityService {
           retired_date: toMetadataScalar(application.retired_date),
           hosting_model: application.hosting_model,
           version: application.version,
+          tracked_software: application.tracked_software,
+          software_state: application.software_state,
           business_owners: businessOwners,
           it_owners: itOwners,
         },
@@ -3465,44 +3472,62 @@ export class AiEntityService {
   }
 
   /**
-   * The technologies of an asset: installed on it (the operating system marked) and carried to it
+   * The software of an asset: installed on it (the operating system marked) and carried to it
    * through the asset graph (`via` the asset they are installed on). Reading an asset takes the
-   * `infrastructure` right, the technologies' own.
+   * `infrastructure` right, the technologies' own. The utilities have their group; the software of
+   * the applications is said on them (`applications_as_software`), for who reads them.
    */
   private async assetTechnologyGroups(context: AiExecutionContextWithManager, assetId: string): Promise<AiEntityRelationshipGroupDto[]> {
     if (!this.technologyLinks) return [];
-    const { items } = await this.technologyLinks.technologiesOfAsset(assetId, { manager: context.manager, tenantId: context.tenantId });
-    // The utilities and the software of the applications are no technology: they are left out.
-    const technologies = items.filter((item) => item.technology.kind === 'technology');
-    return [boundedGroup('technologies', 'Technologies', technologies.map((item) => toSummary('technologies', {
-      id: item.technology_id,
-      ref: item.technology_reference,
-      label: item.technology_name ?? '',
+    const applications = await resolveAiApplicationsReach(context, this.policy);
+    const { items } = await this.technologyLinks.technologiesOfAsset(assetId, { manager: context.manager, tenantId: context.tenantId }, applications);
+    const metadataOf = (item: (typeof items)[number]) => ({
+      link: item.kind,
+      version: item.version_label,
+      exact_version: item.installed_version,
+      operating_system: item.is_operating_system,
+      via_asset: item.via_asset_name,
+    });
+    const group = (kind: RecordKind, relation: 'technologies' | 'utilities', label: string) => boundedGroup(relation, label, items
+      .filter((item) => item.technology.kind === kind)
+      .map((item) => toSummary(relation, {
+        id: item.technology_id,
+        ref: item.technology_reference,
+        label: item.technology_name ?? '',
+        summary: null,
+        status: null,
+        updated_at: null,
+        metadata: metadataOf(item),
+      })));
+    const software = items.filter((item) => item.technology.kind === 'application').flatMap((item) => item.software_of.map((application) => toSummary('applications', {
+      id: application.id,
+      ref: application.reference,
+      label: application.name,
       summary: null,
       status: null,
       updated_at: null,
-      metadata: {
-        link: item.kind,
-        version: item.version_label,
-        exact_version: item.installed_version,
-        operating_system: item.is_operating_system,
-        via_asset: item.via_asset_name,
-      },
-    })))];
+      metadata: { software: item.technology_name, ...metadataOf(item) },
+    })));
+    return [
+      group('technology', 'technologies', 'Technologies'),
+      group('utility', 'utilities', 'Utilities'),
+      boundedGroup('applications_as_software', 'Applications whose own software is installed on it', software),
+    ];
   }
 
   /**
    * The technologies of an application, for a caller who reads them (`infrastructure`; the section
    * is absent otherwise): declared by the application, and deduced from the servers its instances
    * run on (installed there or carried to them), with the environments and servers that bring them.
+   * The utilities it declares have their own group; those of its servers are read on the servers.
    */
   private async applicationTechnologyGroups(context: AiExecutionContextWithManager, applicationId: string): Promise<AiEntityRelationshipGroupDto[]> {
     if (!this.technologyLinks) return [];
     if (!(await this.policy.canReadEntityType(context, 'technologies', context.manager))) return [];
-    const items = (await this.technologyLinks.technologiesOfApplication(applicationId, { manager: context.manager, tenantId: context.tenantId }))
-      .items.filter((item) => item.technology.kind === 'technology');
+    const all = (await this.technologyLinks.technologiesOfApplication(applicationId, { manager: context.manager, tenantId: context.tenantId })).items;
+    const items = all.filter((item) => item.technology.kind === 'technology');
     const readsCompanies = await this.canReadType(context, 'companies');
-    const declared = items.filter((item) => item.kind === 'declared').map((item) => toSummary('technologies', {
+    const declaredOf = (type: 'technologies' | 'utilities', from: typeof all) => from.filter((item) => item.kind === 'declared').map((item) => toSummary(type, {
       id: item.technology_id,
       ref: item.technology_reference,
       label: item.technology_name ?? '',
@@ -3535,8 +3560,9 @@ export class AiEntityService {
       },
     }));
     return [
-      boundedGroup('declared_technologies', 'Declared Technologies', declared),
+      boundedGroup('declared_technologies', 'Declared Technologies', declaredOf('technologies', items)),
       boundedGroup('deduced_technologies', 'Deduced Technologies (from the servers)', deduced),
+      boundedGroup('declared_utilities', 'Declared Utilities', declaredOf('utilities', all.filter((item) => item.technology.kind === 'utility'))),
     ];
   }
 
@@ -3545,17 +3571,18 @@ export class AiEntityService {
    * is the server's operating system), and, for a caller who reads applications (a Business
    * Contributor's own only), the applications that declare it and those deduced from the servers
    * that carry it (`TechnologyReachService`). Each group reads its first records in SQL and names its total.
+   * A utility (`kind`) comes with the same links, without what a technology alone shows.
    */
-  private async buildTechnologyContext(context: AiExecutionContextWithManager, technologyId: string, manager: AiExecutionContextWithManager['manager']): Promise<AiEntityContextPayloadDto> {
+  private async buildTechnologyContext(context: AiExecutionContextWithManager, technologyId: string, manager: AiExecutionContextWithManager['manager'], kind: RecordKind = 'technology'): Promise<AiEntityContextPayloadDto> {
     const { tenantId } = context;
     const [technology] = await manager.query<any[]>(
       `SELECT t.id, t.item_number, t.name, t.description, t.lifecycle, t.family, t.editor, t.hosting_type, t.admin_zone, t.updated_at
        FROM technologies t
        WHERE t.id = $1
-         AND t.tenant_id = $2${kindAnd('t', ['technology'])}`,
+         AND t.tenant_id = $2${kindAnd('t', [kind])}`,
       [technologyId, tenantId],
     );
-    if (!technology) throw new NotFoundException('Technology not found.');
+    if (!technology) throw new NotFoundException(kind === 'utility' ? 'Utility not found.' : 'Technology not found.');
 
     // The first servers only, with their total: a technology can sit on thousands of them.
     const serverRows = await manager.query<Array<SearchRow & { version: string | null; installed_version: string | null; is_operating_system: boolean; total: string }>>(
@@ -3654,6 +3681,16 @@ export class AiEntityService {
       );
     }
 
+    if (kind === 'utility') {
+      return {
+        entity: {
+          ...toContextEntityBase('utilities', { id: technology.id, item_number: technology.item_number, label: technology.name, summary: null, status: null, updated_at: technology.updated_at }),
+          metadata: { publisher: technology.editor },
+        },
+        related: related.filter((group) => group.items.length > 0),
+        knowledge: null,
+      };
+    }
     return {
       entity: {
         ...toContextEntityBase('technologies', {
@@ -4341,6 +4378,7 @@ export class AiEntityService {
         await coveredGroup('applications', 'covered_applications', 'Covered Applications'),
         await coveredGroup('assets', 'covered_assets', 'Covered Assets'),
         await coveredGroup('technologies', 'covered_technologies', 'Covered Technologies'),
+        await coveredGroup('utilities', 'covered_utilities', 'Covered Utilities'),
         boundedGroup('budget_lines', 'Budget Lines', lineSummaries),
       ].filter((group) => group.items.length > 0)),
       knowledge: null,
@@ -4372,6 +4410,8 @@ export class AiEntityService {
       result = await this.buildTaskContext(context, entityId, context.manager);
     } else if (input.entity_type === 'technologies') {
       result = await this.buildTechnologyContext(context, entityId, context.manager);
+    } else if (input.entity_type === 'utilities') {
+      result = await this.buildTechnologyContext(context, entityId, context.manager, 'utility');
     } else if (input.entity_type === 'contracts') {
       result = await this.buildContractContext(context, entityId, context.manager);
     } else {
