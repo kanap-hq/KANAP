@@ -260,7 +260,8 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     {
       key: 'see',
       header: '',
-      width: 48,
+      // Room for "Ansehen".
+      width: 72,
       align: 'right',
       render: (row) => row.kind === 'installed' && row.version.cves > 0 ? (
         <Link
