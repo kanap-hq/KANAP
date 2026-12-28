@@ -24,7 +24,7 @@ const version = (over: Partial<ApplicationSoftwareVersion>): ApplicationSoftware
 });
 const tracked: ApplicationSoftware = {
   state: 'tracked',
-  software: { id: 's-1', name: 'PaperCut MF', editor: 'PaperCut', vulnerability_alerts: true, shared_with: [{ id: 'a-9', reference: 'APP-9', name: 'Print site B' }] },
+  software: { id: 's-1', name: 'PaperCut MF', editor: 'PaperCut', vulnerability_alerts: true, shared_with: [{ id: 'a-9', reference: 'APP-9', name: 'Print site B' }], shared_with_hidden: 0 },
   suggestion: null,
   versions: [version({}), version({ link_id: 'l-2', asset: null, label: '21.0', installed_version: null, vulnerabilities: { open: 0, severe: 0 }, standard_support_end: null })],
   servers: [{ id: 'srv-1', reference: 'AST-1', name: 'PRINT-1' }, { id: 'srv-2', reference: 'AST-2', name: 'PRINT-2' }],
@@ -77,6 +77,11 @@ describe('ApplicationSoftwareSection', () => {
     expect(within(section).getByRole('link', { name: 'Print site B' })).toHaveAttribute('href', '/it/applications/APP-9');
     fireEvent.click(within(section).getByRole('checkbox', { name: 'Include in vulnerability alerts' }));
     await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/alerts', { enabled: false }));
+  });
+
+  it('counts beside the alerts the applications the person does not see', async () => {
+    const section = await show({ ...tracked, software: { ...tracked.software!, shared_with_hidden: 2 } });
+    expect(within(section).getByText('Also applies to 2 applications you cannot see.')).toBeInTheDocument();
   });
 
   it('adds a version on a server, and changes the one of the application itself', async () => {

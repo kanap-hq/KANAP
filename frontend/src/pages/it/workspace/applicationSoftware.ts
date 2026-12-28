@@ -24,7 +24,7 @@ export type ApplicationSoftwareVersion = {
 /** `GET /applications/:id/software`, which every write answers too. */
 export type ApplicationSoftware = {
   state: 'tracked' | 'suggested' | 'untracked' | 'in_house';
-  software: { id: string; name: string; editor: string | null; vulnerability_alerts: boolean; shared_with: RecordName[] } | null;
+  software: { id: string; name: string; editor: string | null; vulnerability_alerts: boolean; shared_with: RecordName[]; shared_with_hidden: number } | null;
   suggestion: { target: SoftwareTarget; name: string; editor: string | null } | null;
   versions: ApplicationSoftwareVersion[];
   /** The deployment servers a version can be added on. */

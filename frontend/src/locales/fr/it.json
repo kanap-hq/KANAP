@@ -5109,6 +5109,11 @@
     "titleCount": "Utilitaires ({{count}})"
   },
   "softwareType": {
+    "together": "{{names}} sont le même logiciel et deviennent une seule fiche : {{reference}}.",
+    "newName": {
+      "one": "{{name}}, le nom du logiciel suivi",
+      "several": "{{from}} devient {{to}}"
+    },
     "action": "Changer de type",
     "actionSeveral": "Changer de type ({{count}})",
     "title": "Changer {{name}} de type",
@@ -5132,6 +5137,8 @@
     },
     "familyPlaceholder": "Choisir une famille",
     "rows": {
+      "together": "Une seule fiche",
+      "name": "Nom",
       "kept": "Gardé",
       "movedToApplication": "Passe à l'application",
       "movedToRecord": "Passe à la nouvelle fiche",
@@ -5225,6 +5232,7 @@
       "family": "famille",
       "hosting_type": "type d'hébergement",
       "replaced_by": "remplaçante",
+      "replacement_of": "rôle de remplaçante d'autres technologies",
       "owners": "responsables",
       "support_contacts": "contacts de support",
       "contracts": "contrats",
@@ -5307,6 +5315,8 @@
       "placeholder": "ex. 6.5.2"
     },
     "alerts": "Inclure dans les alertes de vulnérabilité",
+    "alertsHidden_one": "S'applique aussi à {{count}} application que vous ne voyez pas.",
+    "alertsHidden_other": "S'applique aussi à {{count}} applications que vous ne voyez pas.",
     "search": "Nom ou éditeur",
     "pickerHint": "Tapez au moins deux lettres.",
     "create": "Suivre « {{name}} » sous ce nom",

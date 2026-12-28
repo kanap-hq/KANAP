@@ -5109,6 +5109,11 @@
     "titleCount": "Utilities ({{count}})"
   },
   "softwareType": {
+    "together": "{{names}} are the same software and become one record: {{reference}}.",
+    "newName": {
+      "one": "{{name}}, the name of the tracked software",
+      "several": "{{from}} becomes {{to}}"
+    },
     "action": "Change type",
     "actionSeveral": "Change type ({{count}})",
     "title": "Change the type of {{name}}",
@@ -5132,6 +5137,8 @@
     },
     "familyPlaceholder": "Choose a family",
     "rows": {
+      "together": "One record",
+      "name": "Name",
       "kept": "Kept",
       "movedToApplication": "Moves to the application",
       "movedToRecord": "Moves to the new record",
@@ -5225,6 +5232,7 @@
       "family": "family",
       "hosting_type": "hosting type",
       "replaced_by": "replacement",
+      "replacement_of": "role as the replacement of other technologies",
       "owners": "owners",
       "support_contacts": "support contacts",
       "contracts": "contracts",
@@ -5307,6 +5315,8 @@
       "placeholder": "e.g. 6.5.2"
     },
     "alerts": "Include in vulnerability alerts",
+    "alertsHidden_one": "Also applies to {{count}} application you cannot see.",
+    "alertsHidden_other": "Also applies to {{count}} applications you cannot see.",
     "search": "Name or publisher",
     "pickerHint": "Type at least two letters.",
     "create": "Track “{{name}}” under this name",

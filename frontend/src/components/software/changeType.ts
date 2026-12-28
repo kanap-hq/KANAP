@@ -15,6 +15,10 @@ export type TypeChangePreview = {
   id: string;
   reference: string | null;
   name: string | null;
+  /** The name the record will bear, when it is another one: that of the software the application follows. */
+  new_name: string | null;
+  /** The others of the selection that are the same software: one record for all. */
+  joined_with: Array<{ id: string; reference: string | null; name: string }>;
   kept: { versions: number; servers: number; vulnerabilities: number | null; applications: number };
   hidden: TypeChangeCounts;
   moved: TypeChangeCounts;

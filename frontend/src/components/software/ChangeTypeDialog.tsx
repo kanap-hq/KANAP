@@ -74,13 +74,16 @@ function Refusals({ items, to, single, t }: { items: Array<Pick<TypeChangePrevie
 
 /** What the change does to the records it takes, one line per fate. */
 function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: SoftwareKind; t: TFunction }) {
-  const total = (of: (preview: TypeChangePreview) => number | null) => previews.reduce((n, preview) => n + (of(preview) ?? 0), 0);
+  // The applications that are one software become one record: what stays on it is said once.
+  const records = previews.filter((preview, at) => !previews.slice(0, at).some(({ id }) => preview.joined_with.some((other) => other.id === id)));
+  const total = (of: (preview: TypeChangePreview) => number | null, from = previews) => from.reduce((n, preview) => n + (of(preview) ?? 0), 0);
+  const onRecords = (of: (kept: TypeChangePreview['kept']) => number | null) => total((preview) => of(preview.kept), records);
   const leavesApplication = previews.some(({ kind }) => kind === 'application');
   const kept = [
-    t('it:softwareType.kept.versions', { count: total(({ kept: k }) => k.versions) }),
-    t('it:softwareType.kept.servers', { count: total(({ kept: k }) => k.servers) }),
-    ...(previews.every(({ kept: k }) => k.vulnerabilities === null) ? [] : [t('it:softwareType.kept.vulnerabilities', { count: total(({ kept: k }) => k.vulnerabilities) })]),
-    ...(total(({ kept: k }) => k.applications) > 0 ? [t('it:softwareType.kept.applications', { count: total(({ kept: k }) => k.applications) })] : []),
+    t('it:softwareType.kept.versions', { count: onRecords((k) => k.versions) }),
+    t('it:softwareType.kept.servers', { count: onRecords((k) => k.servers) }),
+    ...(previews.every(({ kept: k }) => k.vulnerabilities === null) ? [] : [t('it:softwareType.kept.vulnerabilities', { count: onRecords((k) => k.vulnerabilities) })]),
+    ...(onRecords((k) => k.applications) > 0 ? [t('it:softwareType.kept.applications', { count: onRecords((k) => k.applications) })] : []),
     ...(leavesApplication ? [] : [t('it:softwareType.kept.history')]),
   ];
   const hidden = named(sum(previews.map((preview) => preview.hidden)), t);
@@ -91,8 +94,15 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
   ];
   const deployments = total((preview) => preview.deployments);
   const documents = total((preview) => preview.unlinked.managed_documents);
+  const together = records.filter(({ joined_with }) => joined_with.length > 0);
+  const renamed = previews.filter(({ new_name }) => new_name);
   const toComplete = Array.from(new Set(previews.flatMap((preview) => preview.to_complete))).filter((key) => key !== 'family');
   const rows: Array<[string, React.ReactNode]> = [
+    ...(together.length ? [['together', together.map(({ name, joined_with, new_reference }) => (
+      t('it:softwareType.together', { names: [name, ...joined_with.map((other) => other.name)].join(', '), reference: new_reference }))).join(' ')] as [string, string]] : []),
+    ...(renamed.length ? [['name', previews.length === 1
+      ? t('it:softwareType.newName.one', { name: renamed[0].new_name })
+      : renamed.map(({ name, new_name }) => t('it:softwareType.newName.several', { from: name, to: new_name })).join(', ')] as [string, string]] : []),
     ['kept', kept.join(', ')],
     ...(moved.length ? [[to === 'application' ? 'movedToApplication' : 'movedToRecord', moved.join(', ')] as [string, string]] : []),
     ...(deployments > 0 ? [['created', t('it:softwareType.deployments', { count: deployments })] as [string, string]] : []),

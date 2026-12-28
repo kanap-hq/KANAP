@@ -5109,6 +5109,11 @@
     "titleCount": "Dienstprogramme ({{count}})"
   },
   "softwareType": {
+    "together": "{{names}} sind dieselbe Software und werden zu einem Eintrag: {{reference}}.",
+    "newName": {
+      "one": "{{name}}, der Name der verfolgten Software",
+      "several": "{{from}} wird zu {{to}}"
+    },
     "action": "Typ ändern",
     "actionSeveral": "Typ ändern ({{count}})",
     "title": "Typ von {{name}} ändern",
@@ -5132,6 +5137,8 @@
     },
     "familyPlaceholder": "Familie wählen",
     "rows": {
+      "together": "Ein Eintrag",
+      "name": "Name",
       "kept": "Bleibt",
       "movedToApplication": "Geht an die Anwendung",
       "movedToRecord": "Geht an den neuen Eintrag",
@@ -5225,6 +5232,7 @@
       "family": "Familie",
       "hosting_type": "Hosting-Typ",
       "replaced_by": "Nachfolgetechnologie",
+      "replacement_of": "Rolle als Nachfolge anderer Technologien",
       "owners": "Verantwortliche",
       "support_contacts": "Supportkontakte",
       "contracts": "Verträge",
@@ -5307,6 +5315,8 @@
       "placeholder": "z. B. 6.5.2"
     },
     "alerts": "In die Schwachstellenwarnungen aufnehmen",
+    "alertsHidden_one": "Gilt auch für {{count}} Anwendung, die Sie nicht sehen.",
+    "alertsHidden_other": "Gilt auch für {{count}} Anwendungen, die Sie nicht sehen.",
     "search": "Name oder Hersteller",
     "pickerHint": "Geben Sie mindestens zwei Buchstaben ein.",
     "create": "„{{name}}“ unter diesem Namen verfolgen",

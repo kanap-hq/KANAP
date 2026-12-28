@@ -21,7 +21,7 @@ const ZIP: TypeChangeItem = { kind: 'technology', id: 't-5', reference: 'TEC-5',
 const ERP: TypeChangeItem = { kind: 'application', id: 'a-1', reference: 'APP-1', name: 'ERP' };
 
 const preview = (item: TypeChangeItem, over: Partial<TypeChangePreview> = {}): TypeChangePreview => ({
-  ...item, kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
+  ...item, new_name: null, joined_with: [], kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
   deployments: 0, to_complete: [], new_reference: 'UTI-4', refusals: [], undoable: true, ...over,
 });
 const changed = (item: TypeChangeItem, to: TypeChangeItem): TypeChangeResult['changed'][number] => ({ ...to, from: item });
@@ -92,6 +92,27 @@ describe('ChangeTypeButton', () => {
     expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'technology', items: [{ kind: 'application', id: 'a-1' }], family: 'database' });
     expect(await screen.findByText('ERP is now a technology: TEC-9.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('says that applications of one software become one record, under its name, and counts what it keeps once', async () => {
+    const [site, intranet]: TypeChangeItem[] = [{ kind: 'application', id: 'a-1', reference: 'APP-1', name: 'Public site' }, { kind: 'application', id: 'a-2', reference: 'APP-2', name: 'Intranet' }];
+    const shared = (item: TypeChangeItem, other: TypeChangeItem) => preview(item, { new_name: 'WordPress', joined_with: [{ id: other.id, reference: other.reference, name: other.name }], undoable: false });
+    answers([shared(site, intranet), shared(intranet, site)]);
+    const { dialog } = open([site, intranet], true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Utility/ }));
+    await within(dialog).findByText('One record');
+    expect(row(dialog, 'One record')).toBe('Public site, Intranet are the same software and become one record: UTI-4.');
+    expect(row(dialog, 'Name')).toBe('Public site becomes WordPress, Intranet becomes WordPress');
+    expect(row(dialog, 'Kept')).toBe('2 versions, 3 servers, 1 vulnerability and your decisions');
+  });
+
+  it('says that a technology replaces no other any more once it is an application', async () => {
+    answers([preview(PAPERCUT, { lost: { replacement_of: 2 }, new_reference: null })]);
+    const { dialog } = open([PAPERCUT]);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Application/ }));
+    await within(dialog).findByText('Lost');
+    expect(row(dialog, 'Lost')).toBe('role as the replacement of other technologies (2)');
+    expect(within(dialog).queryByText('Name')).toBeNull();
   });
 
   it('changes the records that can be, and names the others with the reason', async () => {

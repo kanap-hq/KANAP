@@ -5109,6 +5109,11 @@
     "titleCount": "Utilidades ({{count}})"
   },
   "softwareType": {
+    "together": "{{names}} son el mismo software y pasan a ser una sola ficha: {{reference}}.",
+    "newName": {
+      "one": "{{name}}, el nombre del software seguido",
+      "several": "{{from}} pasa a ser {{to}}"
+    },
     "action": "Cambiar de tipo",
     "actionSeveral": "Cambiar de tipo ({{count}})",
     "title": "Cambiar el tipo de {{name}}",
@@ -5132,6 +5137,8 @@
     },
     "familyPlaceholder": "Elegir una familia",
     "rows": {
+      "together": "Una sola ficha",
+      "name": "Nombre",
       "kept": "Se conserva",
       "movedToApplication": "Pasa a la aplicación",
       "movedToRecord": "Pasa a la nueva ficha",
@@ -5225,6 +5232,7 @@
       "family": "familia",
       "hosting_type": "tipo de alojamiento",
       "replaced_by": "reemplazo",
+      "replacement_of": "función de reemplazo de otras tecnologías",
       "owners": "responsables",
       "support_contacts": "contactos de soporte",
       "contracts": "contratos",
@@ -5307,6 +5315,8 @@
       "placeholder": "p. ej. 6.5.2"
     },
     "alerts": "Incluir en las alertas de vulnerabilidad",
+    "alertsHidden_one": "También se aplica a {{count}} aplicación que no ve.",
+    "alertsHidden_other": "También se aplica a {{count}} aplicaciones que no ve.",
     "search": "Nombre o editor",
     "pickerHint": "Escriba al menos dos letras.",
     "create": "Seguir «{{name}}» con este nombre",

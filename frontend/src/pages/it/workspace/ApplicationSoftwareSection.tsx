@@ -317,6 +317,9 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
               label={t('it:applicationSoftware.alerts')}
             />
           )}
+          {config.features.vulnerabilityFeed === true && software.shared_with_hidden > 0 && (
+            <Typography sx={{ mt: 0.25, fontSize: 12, color: 'kanap.text.secondary' }}>{t('it:applicationSoftware.alertsHidden', { count: software.shared_with_hidden })}</Typography>
+          )}
         </>
       )}
       {picker && (
