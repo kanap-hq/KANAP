@@ -18,7 +18,7 @@ Gestione quién puede acceder a Kadratis y qué puede hacer.
 - **Estado**: Un punto de color con el estado de la cuenta. Vea más abajo.
 - **Último inicio de sesión**: Cuándo inició sesión la persona por última vez, o **Nunca**
 - **Roles**: todos los roles asignados al usuario
-- **Tipo de cuenta**: **Local** para las cuentas que inician sesión con correo y contraseña, **Microsoft Entra** para las que inician sesión con Microsoft
+- **Tipo de cuenta**: **Local** para las cuentas que inician sesión con correo y contraseña, **Microsoft Entra** para las que inician sesión con Microsoft, **OpenID Connect** para las que inician sesión con su propio servidor
 - **Empresa** / **Departamento**: Asignación organizacional del usuario
 
 **Columnas adicionales** (mediante el selector de columnas):
@@ -61,9 +61,10 @@ Acciones de fila, desde el menú al final de cada fila:
 |--------|-------------|
 | **Editar** | Abrir el usuario para editarlo. Hacer clic en la fila tiene el mismo efecto. |
 | **Activar** / **Desactivar** | Activar o desactivar la cuenta. Al desactivarla se cierra la sesión de la persona de inmediato. |
-| **Enviar invitación** | Enviar por correo una invitación. Consulte [Invitaciones](#invitaciones). Oculta para las cuentas de Microsoft Entra. |
+| **Enviar invitación** | Enviar por correo una invitación. Consulte [Invitaciones](#invitaciones). Oculta para las cuentas vinculadas a Microsoft o a OpenID Connect. |
 | **Enviar restablecimiento de contraseña** | Enviar por correo un enlace de restablecimiento de contraseña. Se muestra solo para cuentas locales activadas. |
 | **Desvincular de Microsoft** | Convierte una cuenta de Microsoft Entra en local, tras una confirmación: inicia sesión con su contraseña, o crea una con **Contraseña olvidada**. Para una cuenta vinculada a la cuenta de Microsoft equivocada. Se muestra para las cuentas de Microsoft Entra. |
+| **Desvincular del inicio de sesión único** | Lo mismo para una cuenta vinculada a OpenID Connect. |
 | **Acceso a los datos** | Abre el usuario en la pestaña **Acceso a los datos**. Se muestra a las personas con acceso a todos los datos, en las filas de otras personas. |
 | **Eliminar** | Eliminar el usuario permanentemente. Los registros en los que trabajó se conservan, sin él. No puede eliminar su propia cuenta. Para bloquear el acceso de una persona y conservar la cuenta, desactívela en su lugar. |
 
@@ -116,18 +117,19 @@ Cuando modifica un usuario, la ventana tiene dos pestañas: **Identidad**, con l
 
 **Enviar invitación**, **Invitar** y **Guardar e invitar** envían a la persona una invitación por correo, tras una confirmación.
 
-En un espacio de trabajo sin inicio de sesión con Microsoft, la invitación contiene un enlace para definir una contraseña. El enlace es válido durante 7 días por defecto; una nueva invitación envía un enlace nuevo.
+En un espacio de trabajo sin inicio de sesión único, la invitación contiene un enlace para definir una contraseña. El enlace es válido durante 7 días por defecto; una nueva invitación envía un enlace nuevo.
 
-En un espacio de trabajo donde [Microsoft Entra ID](authentication.md#microsoft-entra-id) está conectado, la confirmación también pregunta cómo iniciará sesión la persona:
+En un espacio de trabajo donde [Microsoft Entra ID](authentication.md#microsoft-entra-id) está conectado, u [OpenID Connect](authentication.md#openid-connect) activado, la confirmación también pregunta cómo iniciará sesión la persona:
 
 | Opción | La invitación |
 |--------|----------------|
 | **Con Microsoft** (predeterminado) | Pide a la persona que abra el espacio de trabajo y elija **Iniciar sesión con Microsoft**. No contiene ningún enlace de contraseña. Su primer inicio de sesión con Microsoft vincula la cuenta a su identidad de Microsoft y la activa. |
-| **Con una contraseña** | Contiene el enlace para definir una contraseña, válido durante 7 días por defecto, como en un espacio de trabajo sin inicio de sesión con Microsoft. Para personas ajenas a su directorio, como consultores. |
+| **Con Keycloak** (predeterminado, con el nombre dado a su servidor OpenID Connect) | Lo mismo con su propio servidor: la persona elige su botón en la página de inicio de sesión. |
+| **Con una contraseña** | Contiene el enlace para definir una contraseña, válido durante 7 días por defecto, como en un espacio de trabajo sin inicio de sesión único. Para personas ajenas a su directorio, como consultores. |
 
-La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora por defecto. La instalación define ambas duraciones en su página [Seguridad](security.md). Cambiar la dirección de correo de la persona anula los enlaces enviados a la anterior: envíe un enlace nuevo a la nueva dirección.
+La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Lo mismo ocurre con una cuenta creada como **Habilitada**, cuando se invita a la persona a usar el inicio de sesión único, no tiene contraseña y nunca ha iniciado sesión. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora por defecto. La instalación define ambas duraciones en su página [Seguridad](security.md). Cambiar la dirección de correo de la persona anula los enlaces enviados a la anterior: envíe un enlace nuevo a la nueva dirección.
 
-Solo un acceso es válido a la vez: una invitación **Con Microsoft** anula los enlaces de contraseña enviados antes a la persona, tanto el enlace de una invitación con contraseña como un enlace de restablecimiento de contraseña. Un enlace anulado se rechaza, igual que un enlace caducado.
+Solo un acceso es válido a la vez: una invitación **Con Microsoft** o con su propio servidor anula los enlaces de contraseña enviados antes a la persona, tanto el enlace de una invitación con contraseña como un enlace de restablecimiento de contraseña. Un enlace anulado se rechaza, igual que un enlace caducado.
 
 ## Asignación de múltiples roles
 
@@ -172,3 +174,14 @@ Una cuenta nueva empieza con el rol de sistema **Contacto** y sin permisos. La p
 > Su cuenta aún no tiene acceso. Pida a su administrador que le conceda acceso.
 
 Los administradores reciben un correo cuando esto ocurre. Para dar acceso a la persona, abra **Administración → Usuarios**, búsquela con el estado **Acceso pendiente** y asígnele un rol.
+## Inicio de sesión con OpenID Connect
+
+Cuando [OpenID Connect](authentication.md#openid-connect) está activado, los primeros inicios de sesión siguen las mismas reglas: una persona nueva recibe una cuenta con el rol **Contacto**, una cuenta existente se vincula tras una confirmación por correo, y una cuenta **Invitado** sin contraseña se vincula de inmediato.
+
+Tres puntos difieren de Microsoft Entra:
+
+- Kadratis toma del servidor solo el nombre y los apellidos, cuando la cuenta no los tiene. Todos los campos siguen siendo editables aquí.
+- No hay sincronización nocturna. Cuando alguien se marcha, desactive su cuenta en Kadratis.
+- Una cuenta vinculada a la persona equivocada, o a una cuenta que se ha vuelto a crear en el servidor, se libera con **Desvincular del inicio de sesión único**.
+
+A una cuenta vinculada no se le puede enviar una invitación ni un restablecimiento de contraseña. Una contraseña que tenía antes de vincularse sigue siendo válida. Consulte [Qué ocurre con las cuentas](on-premise/sso-openid-connect.md#accounts).

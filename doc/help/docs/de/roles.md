@@ -152,7 +152,7 @@ Die Rolle **Kontakt** ist eine spezielle Systemrolle für Benutzer, die in Dropd
 
 Wenn jemand mit der Kontakt-Rolle Kadratis aktiv nutzen muss, ändern Sie die Rolle zu einer regulären Rolle (z. B. Leser, Mitglied) und laden Sie die Person ein.
 
-Eine Ausnahme: Auch eine Person, die bei ihrer ersten Microsoft-Anmeldung automatisch angelegt wird, hat die Kontakt-Rolle. Sie kann sich anmelden, erreicht aber nur die Seite mit dem ausstehenden Zugriff, bis Sie ihr eine Rolle zuweisen. Im Grid erscheint sie als **Zugriff ausstehend**.
+Eine Ausnahme: Auch eine Person, die bei ihrer ersten Anmeldung mit Microsoft oder OpenID Connect automatisch angelegt wird, hat die Kontakt-Rolle. Sie kann sich anmelden, erreicht aber nur die Seite mit dem ausstehenden Zugriff, bis Sie ihr eine Rolle zuweisen. Im Grid erscheint sie als **Zugriff ausstehend**.
 
 ## Rollen verwalten
 

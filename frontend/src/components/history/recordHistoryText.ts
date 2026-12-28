@@ -893,9 +893,9 @@ function calcLine(change: RecordHistoryChange, context: HistoryTextContext): His
   return null;
 }
 
-/** A person's account type, as the users grid names it: Microsoft Entra, or Local when none. */
+/** A person's account type, as the users grid names it: Microsoft Entra, OpenID Connect, or Local when none. */
 function accountTypeText(value: unknown, t: Translate): string {
-  return t(value === 'entra' ? 'users.accountType.entra' : 'users.accountType.local');
+  return t(`users.accountType.${value === 'entra' || value === 'oidc' ? value : 'local'}`);
 }
 
 /** A person's status, from the users screen's own list (`users.status.*`). */

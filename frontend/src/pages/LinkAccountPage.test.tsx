@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api';
-import LinkMicrosoftPage from './LinkMicrosoftPage';
+import LinkAccountPage from './LinkAccountPage';
 
 vi.mock('../api', () => ({ default: { post: vi.fn() } }));
 
@@ -30,11 +30,12 @@ function LoginProbe() {
   );
 }
 
-function renderLanding(hash: string) {
+function renderLanding(hash: string, path = '/login/link-microsoft') {
   return render(
-    <MemoryRouter initialEntries={[{ pathname: '/login/link-microsoft', hash }]}>
+    <MemoryRouter initialEntries={[{ pathname: path, hash }]}>
       <Routes>
-        <Route path="/login/link-microsoft" element={<LinkMicrosoftPage />} />
+        <Route path="/login/link-microsoft" element={<LinkAccountPage provider="entra" />} />
+        <Route path="/login/link-account" element={<LinkAccountPage provider="oidc" />} />
         <Route path="/login" element={<LoginProbe />} />
       </Routes>
     </MemoryRouter>,
@@ -50,7 +51,7 @@ function linkToken(payload: Record<string, unknown>): string {
 
 const confirmButton = () => screen.getByRole('button', { name: 'auth:linkMicrosoft.confirm' });
 
-describe('LinkMicrosoftPage', () => {
+describe('LinkAccountPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -100,5 +101,22 @@ describe('LinkMicrosoftPage', () => {
   it('sends a link without a token to the sign-in page', async () => {
     renderLanding('');
     await waitFor(() => expect(screen.getByTestId('login').textContent).toBe('/login?ssoError=ENTRA_LINK_INVALID|null'));
+  });
+
+  it('confirms the link of an OpenID Connect account on its own route, and names its server', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { linked: true } } as any);
+    const token = linkToken({ name: 'Alice Martin', username: 'alice', provider: 'Keycloak' });
+    renderLanding(`#token=${token}`, '/login/link-account');
+    expect(screen.getByText('auth:linkAccount.account:Alice Martin (alice)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'auth:linkAccount.confirm' }));
+    await waitFor(() => expect(screen.getByTestId('login').textContent).toBe('/login|{"accountLinked":true}'));
+    expect(api.post).toHaveBeenCalledWith('/auth/oidc/link', { token });
+  });
+
+  it('takes a refused OpenID Connect link to the sign-in page with its reason', async () => {
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 400, data: { message: 'SSO_ACCOUNT_LINKED' } } });
+    renderLanding('#token=abc.def', '/login/link-account');
+    fireEvent.click(screen.getByRole('button', { name: 'auth:linkAccount.confirm' }));
+    await waitFor(() => expect(screen.getByTestId('login').textContent).toBe('/login?ssoError=SSO_ACCOUNT_LINKED|null'));
   });
 });

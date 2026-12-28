@@ -152,7 +152,7 @@ Le rôle **Contact** est un rôle système spécial pour les utilisateurs qui ap
 
 Si une personne avec le rôle Contact a besoin d'utiliser activement Kadratis, changez son rôle vers un rôle classique (ex. : Lecteur, Member) et invitez-la.
 
-Une exception : une personne créée automatiquement lors de sa première connexion Microsoft porte aussi le rôle Contact. Elle peut se connecter, mais elle n'atteint que la page d'accès en attente tant que vous ne lui avez pas assigné de rôle. La grille l'affiche avec le statut **Accès en attente**.
+Une exception : une personne créée automatiquement lors de sa première connexion avec Microsoft ou OpenID Connect porte aussi le rôle Contact. Elle peut se connecter, mais elle n'atteint que la page d'accès en attente tant que vous ne lui avez pas assigné de rôle. La grille l'affiche avec le statut **Accès en attente**.
 
 ## Gérer les rôles
 

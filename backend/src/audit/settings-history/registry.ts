@@ -175,6 +175,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
       label: 'tenants',
       keys: ['sso_provider', 'sso_enabled', 'entra_tenant_id', 'directory_sync_consent', 'consented_directory', 'accounts_made_local', 'own_password_set', 'directory_sync_enabled'],
     },
+    { label: 'tenant_oidc_settings', keys: ['display_name', 'issuer', 'client_id', 'client_secret_replaced', 'scopes', 'email_claim', 'require_verified_email'] },
     // The Microsoft application of the installation, set on site by its operator on this page.
     installation(ENTRA_INSTALLATION_DOMAIN, { installation: true }),
   ] },

@@ -73,7 +73,7 @@ En un contrato, un proyecto o una solicitud, una persona con acceso a los datos 
 ## Valores que el historial no muestra
 
 - Un cambio del correo, del teléfono, del móvil o de las notas de un contacto se lee **Correo modificado**, **Teléfono modificado**, **Móvil modificado** o **Notas modificadas**. El valor queda fuera del historial.
-- El historial de una persona muestra su nombre, correo, cargo, teléfonos, empresa, departamento, estado, tipo de cuenta, roles (incluido el rol principal) y acceso a los datos. Su contraseña, su autenticación de dos factores, su identificador de Microsoft y sus inicios de sesión quedan fuera; los inicios de sesión están en el [Registro de auditoría](audit-log.md).
+- El historial de una persona muestra su nombre, correo, cargo, teléfonos, empresa, departamento, estado, tipo de cuenta, roles (incluido el rol principal) y acceso a los datos. Su contraseña, su autenticación de dos factores, su identificador de inicio de sesión único y sus inicios de sesión quedan fuera; los inicios de sesión están en el [Registro de auditoría](audit-log.md).
 - El historial de un rol muestra su nombre, su descripción, cada derecho con su nivel antes y después, y el rol del que se copió.
 - Para un contenido largo, la entrada indica solo que ha cambiado: **Contenido modificado** para el cuerpo de un documento de la base de conocimiento, **Días laborables modificados** para los días de un calendario laboral, **Descripción modificada**, **Objetivo modificado** o **Situación actual modificada** para los textos largos de los demás registros.
 

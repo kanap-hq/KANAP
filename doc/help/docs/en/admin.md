@@ -25,7 +25,7 @@ The **Administration** module holds the pages that run your organization in Kadr
 
 The Users right covers people and roles. Authentication, Branding and the Audit log follow the Organization right: a role with `users:admin` and no Organization right neither sees them in the **Administration** menu nor opens them. Organization at Reader level alone is enough to show the **Administration** menu with these pages. With access to all data, it also opens Roles, read-only.
 
-**Cloud and on-premise**: Billing and Sample data exist on the cloud service only. Authentication shows when your installation offers sign-in with Microsoft. The Installation section shows on an on-premise installation; on the cloud service, it is on the platform host.
+**Cloud and on-premise**: Billing and Sample data exist on the cloud service only. The Installation section shows on an on-premise installation; on the cloud service, it is on the platform host.
 
 ---
 
@@ -51,7 +51,7 @@ Follow your subscription, choose or change your plan, keep your invoicing inform
 
 ## Authentication
 
-Connect Microsoft Entra ID for single sign-on and follow the daily directory sync. See [Authentication](authentication.md).
+Set up single sign-on with Microsoft Entra ID or your own OpenID Connect server, and follow the daily sync of the Microsoft directory. See [Authentication](authentication.md).
 
 ---
 
@@ -118,6 +118,6 @@ Your own settings (profile, password, notifications, appearance, connected appli
 
   - **Duplicate built-in roles**: Instead of creating roles from scratch, duplicate a built-in role and adjust permissions. This saves time and ensures you don't miss important resources.
   - **Use multi-role for flexibility**: Assign users multiple roles to combine permissions, for example a "Finance Reader" role plus a "Project Manager" role.
-  - **Use SSO**: If you have Microsoft 365, connect Entra ID for easier user management and automatic profile sync.
+  - **Use SSO**: If you have Microsoft 365, connect Entra ID for easier user management and automatic profile sync. With your own OpenID Connect server, such as Keycloak, people sign in with their company account.
   - **Disable don't delete**: When someone leaves, disable their account to preserve audit history.
   - **Review permissions regularly**: Audit role permissions periodically to maintain least-privilege access.

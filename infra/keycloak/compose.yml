@@ -1,0 +1,30 @@
+# Development Keycloak, for the OpenID Connect sign-in: `bash infra/keycloak/start.sh`.
+# Every credential here and in realms/ is a throwaway DEV-ONLY value. Never reuse anywhere else.
+# One address for the browser and the api container: https://keycloak.lvh.me:8449 (lvh.me is the
+# machine itself for the browser, and a network alias for the containers).
+name: kadratis-keycloak
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.8.2}
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: https://keycloak.lvh.me:8449
+      KC_HTTPS_PORT: "8449"
+      KC_HTTPS_CERTIFICATE_FILE: /certs/server.pem
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /certs/server.key
+    volumes:
+      - ./certs:/certs:ro
+      - ./realms:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:8449:8449"
+    networks:
+      app:
+        aliases: ["keycloak.lvh.me"]
+
+networks:
+  # The network of the development stack (infra/docker-compose.yml).
+  app:
+    name: ${KEYCLOAK_NETWORK:-kanap_default}
+    external: true

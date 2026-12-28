@@ -1841,7 +1841,7 @@
           "title": "Un collègue",
           "portfolioTitle": "Votre fiche contributeur",
           "hint": {
-            "budget": "Invitez vos collègues en créant leur compte utilisateur. Passez par le menu Authentification pour configurer le SSO avec Entra ID.",
+            "budget": "Invitez vos collègues en créant leur compte utilisateur. Passez par le menu Authentification pour configurer le SSO avec Entra ID ou OpenID Connect.",
             "cartography": "Invitez un responsable d'application ou d'actif.",
             "portfolio": "Voici votre fiche contributeur. Indiquez votre disponibilité projet."
           }

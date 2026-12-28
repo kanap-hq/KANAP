@@ -25,7 +25,7 @@ El módulo **Administración** reúne las páginas con las que dirige su organiz
 
 El permiso Usuarios abarca las personas y los roles. Autenticación, Personalización y el Registro de auditoría siguen el permiso Organización: un rol con `users:admin` y sin el permiso Organización no los ve en el menú **Administración** ni puede abrirlos. Organización en el nivel Lector basta por sí sola para mostrar el menú **Administración** con estas páginas. Con acceso a todos los datos, también abre Roles, en solo lectura.
 
-**Nube e instalación local**: Facturación y Datos de ejemplo solo existen en el servicio en la nube. Autenticación aparece cuando su instalación ofrece el inicio de sesión con Microsoft. La sección Instalación aparece en una instalación local; en el servicio en la nube, se encuentra en el host de la plataforma.
+**Nube e instalación local**: Facturación y Datos de ejemplo solo existen en el servicio en la nube. La sección Instalación aparece en una instalación local; en el servicio en la nube, se encuentra en el host de la plataforma.
 
 ---
 
@@ -51,7 +51,7 @@ Siga su suscripción, elija o cambie su plan, mantenga su información de factur
 
 ## Autenticación
 
-Conecte Microsoft Entra ID para el inicio de sesión único y siga la sincronización diaria del directorio. Consulte [Autenticación](authentication.md).
+Configure el inicio de sesión único con Microsoft Entra ID o con su propio servidor OpenID Connect, y siga la sincronización diaria del directorio de Microsoft. Consulte [Autenticación](authentication.md).
 
 ---
 
@@ -118,6 +118,6 @@ Su propia configuración (perfil, contraseña, notificaciones, apariencia, aplic
 
   - **Duplique roles integrados**: En lugar de crear roles desde cero, duplique un rol integrado y ajuste los permisos. Esto ahorra tiempo y garantiza que no omita recursos importantes.
   - **Use múltiples roles para mayor flexibilidad**: Asigne a los usuarios múltiples roles para combinar permisos, por ejemplo, un rol de "Lector de finanzas" más un rol de "Gestor de proyectos".
-  - **Utilice SSO**: Si tiene Microsoft 365, conecte Entra ID para facilitar la gestión de usuarios y la sincronización automática de perfiles.
+  - **Utilice SSO**: Si tiene Microsoft 365, conecte Entra ID para facilitar la gestión de usuarios y la sincronización automática de perfiles. Con su propio servidor OpenID Connect, por ejemplo Keycloak, las personas inician sesión con su cuenta de empresa.
   - **Desactive, no elimine**: Cuando alguien se va, desactive su cuenta para preservar el historial de auditoría.
   - **Revise los permisos periódicamente**: Audite los permisos de los roles de forma regular para mantener el principio de mínimo privilegio.

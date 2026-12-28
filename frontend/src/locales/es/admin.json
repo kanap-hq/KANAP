@@ -330,9 +330,9 @@
       "refresh_denied": "Renovación de sesión rechazada",
       "restored": "Restaurar",
       "share": "Enlace enviado",
-      "sso_login": "Inicio de sesión con Microsoft",
-      "sso_login_failed": "Inicio de sesión con Microsoft fallido",
-      "sso_link_requested": "Confirmación de vinculación con Microsoft solicitada",
+      "sso_login": "Inicio de sesión único",
+      "sso_login_failed": "Inicio de sesión único fallido",
+      "sso_link_requested": "Confirmación de vinculación de cuenta solicitada",
       "trial": {
         "discovery_call_clicked": "Enlace de la llamada de descubrimiento abierto",
         "discovery_call_removed": "Llamada de descubrimiento cancelada",
@@ -1882,16 +1882,16 @@
       "bad_password": "Contraseña incorrecta",
       "disabled": "Cuenta deshabilitada",
       "email_not_sent": "No se pudo enviar el correo electrónico",
-      "email_unverified": "Dirección no verificada por Microsoft",
+      "email_unverified": "Dirección de correo no verificada",
       "expired": "Sesión caducada",
       "external_account": "Cuenta gestionada por el directorio de la empresa",
-      "invalid_state": "No se pudo comprobar el inicio de sesión con Microsoft",
+      "invalid_state": "No se pudo comprobar el inicio de sesión único",
       "invalid_token": "Enlace o sesión no válidos",
       "no_password": "Cuenta sin contraseña",
       "not_allowed": "Rol sin permiso para iniciar sesión",
       "provisioning": "Enlace de creación del espacio de trabajo",
-      "sso_failed": "El inicio de sesión con Microsoft falló",
-      "sso_not_configured": "Inicio de sesión con Microsoft no configurado",
+      "sso_failed": "El inicio de sesión único falló",
+      "sso_not_configured": "Inicio de sesión único no configurado",
       "tenant_mismatch": "El directorio de Microsoft no coincide con el espacio de trabajo",
       "too_many_attempts": "Demasiados intentos",
       "unknown_user": "Ninguna cuenta con esta dirección"
@@ -2204,6 +2204,7 @@
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
       "working_day_profiles": "Calendarios laborales",
       "installation_entra_settings": "Aplicación de Microsoft de la instalación",
+      "tenant_oidc_settings": "Inicio de sesión con OpenID Connect",
       "portfolio_cost_rates": "Costes diarios",
       "portfolio_cost_shares": "Partes de las líneas presupuestarias en los costes",
       "portfolio_cost_coverage": "Miembros cubiertos por una línea presupuestaria",
@@ -2500,7 +2501,8 @@
       "needPassword_other": "{{count}} cuentas no tienen contraseña y crearán una con Contraseña olvidada",
       "needPasswordNoEmail_one": "{{count}} cuenta no tiene contraseña: un administrador la define (Restablecimiento de contraseña, guía de operaciones)",
       "needPasswordNoEmail_other": "{{count}} cuentas no tienen contraseña: un administrador las define (Restablecimiento de contraseña, guía de operaciones)",
-      "ownPassword": "Su nueva contraseña"
+      "ownPassword": "Su nueva contraseña",
+      "titleOther": "Desconectar {{provider}}"
     },
     "entra": {
       "appMissing": "La aplicación de Microsoft de esta instalación no está configurada",
@@ -2510,7 +2512,8 @@
       "connectedToSince": "Conectado a {{directory}} desde el {{date}}",
       "notConnected": "No conectado",
       "tenantId": "ID de directorio (inquilino)",
-      "title": "Microsoft Entra ID"
+      "title": "Microsoft Entra ID",
+      "otherProvider": "No conectado: este espacio de trabajo inicia sesión con {{provider}}"
     },
     "messages": {
       "connectStartFailed": "No se pudo iniciar el flujo de conexión.",
@@ -2561,6 +2564,58 @@
       "loadFailed": "No se pudo cargar la aplicación de Microsoft.",
       "saveFailed": "No se pudo guardar la aplicación de Microsoft.",
       "testFailed": "No se pudo ejecutar la prueba."
+    },
+    "oidc": {
+      "title": "OpenID Connect",
+      "hint": "Inicio de sesión con su propio servidor: Keycloak o cualquier otro servidor compatible con OpenID Connect.",
+      "displayName": "Nombre que muestra el botón",
+      "setUp": "Configurar",
+      "displayNamePlaceholder": "p. ej., Keycloak",
+      "clientIdPlaceholder": "p. ej., kadratis",
+      "issuerPlaceholder": "p. ej., https://sso.example.com/realms/company",
+      "displayNameHint": "La página de inicio de sesión muestra «Iniciar sesión con» seguido de este nombre.",
+      "issuer": "Dirección del servidor",
+      "issuerHint": "Con Keycloak: la dirección del servidor, después /realms/ y el nombre del realm.",
+      "issuerLocked": "Las cuentas están vinculadas a este servidor. Desconéctelo para cambiar la dirección.",
+      "clientId": "ID de cliente",
+      "clientIdHint": "Con Keycloak: el Client ID del cliente creado para este espacio de trabajo, en su pestaña Settings.",
+      "clientSecret": "Secreto de cliente",
+      "clientSecretHint": "Con Keycloak: la pestaña Credentials del cliente.",
+      "scopes": "Scopes",
+      "scopesHint": "Lo que el inicio de sesión pide al servidor, separado por espacios. Déjelo vacío para usar el valor predeterminado, que sirve para Keycloak.",
+      "emailClaim": "Campo del correo",
+      "emailClaimHint": "El campo que contiene la dirección de correo de la persona. La prueba muestra los campos recibidos.",
+      "requireVerifiedEmail": "Aceptar solo direcciones de correo verificadas",
+      "requireVerifiedEmailHint": "El servidor indica si ha verificado una dirección. Desactive esta opción solo si sus administradores definen ellos mismos todas las direcciones en el servidor.",
+      "returnAddress": "Dirección de retorno",
+      "returnAddressHint": "Añádala al cliente en su servidor. Con Keycloak: Valid redirect URIs, en la pestaña Settings.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "saveAndTest": "Guardar y probar",
+      "turnOn": "Activar",
+      "guide": "Guía de configuración",
+      "noEmail": "Esta instalación no envía correos. Quien ya tiene contraseña no puede iniciar sesión así: la vinculación con su cuenta se confirma por correo.",
+      "fieldsReceived": "Campos recibidos",
+      "testPassed": "La prueba se ha superado. Puede activar este inicio de sesión.",
+      "testPassedOn": "La prueba se ha superado.",
+      "status": {
+        "notSetUp": "Sin configurar",
+        "notSetUpOther": "Sin configurar: este espacio de trabajo inicia sesión con Microsoft",
+        "tested": "Probado, sin activar",
+        "testedOther": "Probado. Desconecte Microsoft Entra ID para activarlo",
+        "on": "Activado: las personas pueden iniciar sesión con {{name}}",
+        "onFailed": "Activado, pero la última prueba falló",
+        "closed": "Inicio de sesión cerrado hasta que los parámetros modificados superen una prueba",
+        "failed": "La última prueba falló"
+      },
+      "noPasswordTitle": "¿Activar sin que ningún administrador tenga contraseña?",
+      "noPasswordMessage": "Ningún administrador tiene contraseña. Si {{name}} deja de responder, nadie podrá administrar este espacio de trabajo. Defina antes una contraseña para un administrador.",
+      "removeTitle": "¿Quitar {{name}}?",
+      "removeMessage": "Se eliminan los parámetros y su secreto. Esta acción no se puede deshacer.",
+      "loadFailed": "No se pudieron cargar los parámetros de OpenID Connect.",
+      "saveFailed": "No se pudieron guardar los parámetros de OpenID Connect.",
+      "testFailed": "No se pudo iniciar la prueba.",
+      "turnOnFailed": "No se pudo activar el inicio de sesión."
     }
   },
   "billing": {
@@ -3535,7 +3590,8 @@
       "delete": "Eliminar",
       "disableSelected": "Desactivar ({{count}})",
       "dataAccess": "Acceso a los datos",
-      "unlinkMicrosoft": "Desvincular de Microsoft"
+      "unlinkMicrosoft": "Desvincular de Microsoft",
+      "unlinkOidc": "Desvincular del inicio de sesión único"
     },
     "columns": {
       "lastName": "Apellido",
@@ -3585,17 +3641,20 @@
       "disableSelectedConfirm_one": "¿Desactivar {{count}} cuenta? Su sesión se cerrará inmediatamente.",
       "disableSelectedConfirm_other": "¿Desactivar {{count}} cuentas? Se cerrarán sus sesiones inmediatamente.",
       "disableSelectedResult_one": "{{count}} desactivado; {{failed}} con errores",
-      "disableSelectedResult_other": "{{count}} desactivados; {{failed}} con errores"
+      "disableSelectedResult_other": "{{count}} desactivados; {{failed}} con errores",
+      "unlinkOidcConfirm": "{{name}} iniciará sesión con una contraseña a partir de ahora. ¿Desvincular esta cuenta del inicio de sesión único?"
     },
     "invite": {
       "signIn": "Inicio de sesión",
       "withMicrosoft": "Con Microsoft",
+      "withProvider": "Con {{provider}}",
       "withPassword": "Con una contraseña"
     },
     "exportTitle": "Exportar usuarios",
     "importTitle": "Importar usuarios",
     "accountType": {
       "entra": "Microsoft Entra",
+      "oidc": "OpenID Connect",
       "local": "Local"
     },
     "status": {
@@ -3873,7 +3932,7 @@
         "users": "Las cuentas de usuario reales y sus roles",
         "subscription": "La suscripción",
         "identity": "El nombre, la dirección y el logotipo del espacio de trabajo",
-        "microsoft": "La conexión con Microsoft",
+        "microsoft": "La conexión de inicio de sesión único",
         "ai": "La configuración de IA",
         "audit": "El registro de auditoría"
       },
@@ -4138,7 +4197,7 @@
     "sessionsSection": "Sesiones y enlaces",
     "sessionIdle": "Inactividad antes del cierre de sesión",
     "passwordResetLink": "Enlace de restablecimiento de contraseña",
-    "passwordResetLinkHint": "También sirve para confirmar la vinculación de una cuenta de Microsoft.",
+    "passwordResetLinkHint": "También sirve para confirmar la vinculación de una cuenta de inicio de sesión único.",
     "invitationLink": "Enlace de invitación",
     "sessionsNote": "Una nueva duración se aplica a los enlaces enviados después y a cada sesión en su próxima renovación.",
     "retentionSection": "Conservación",

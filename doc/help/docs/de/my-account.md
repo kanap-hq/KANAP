@@ -32,7 +32,7 @@ Hat Ihr Konto weder Vor- noch Nachnamen, fragt ein kleines Fenster nach der Anme
 
 ## Sicherheit
 
-Ändern Sie das Passwort, mit dem Sie sich anmelden. Die Registerkarte erscheint, wenn Ihr Konto ein eigenes Passwort hat, auch bei einem mit Microsoft verknüpften Konto. Sie funktioniert unabhängig davon, ob der E-Mail-Versand auf Ihrer Installation eingerichtet ist.
+Ändern Sie das Passwort, mit dem Sie sich anmelden. Die Registerkarte erscheint, wenn Ihr Konto ein eigenes Passwort hat, auch bei einem mit Microsoft oder OpenID Connect verknüpften Konto. Sie funktioniert unabhängig davon, ob der E-Mail-Versand auf Ihrer Installation eingerichtet ist.
 
 1. Geben Sie Ihr **Aktuelles Passwort** ein
 2. Geben Sie das **Neue Passwort** ein, mindestens 8 Zeichen, und wiederholen Sie es unter **Neues Passwort bestätigen**

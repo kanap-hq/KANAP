@@ -32,7 +32,7 @@ When your account has neither a first nor a last name, a small window asks for t
 
 ## Security
 
-Change the password you sign in with. The tab shows when your account has a password of its own, an account linked to Microsoft included. It works whether or not email is set up on your installation.
+Change the password you sign in with. The tab shows when your account has a password of its own, an account linked to Microsoft or OpenID Connect included. It works whether or not email is set up on your installation.
 
 1. Type your **Current password**
 2. Type the **New password**, at least 8 characters, then type it again in **Confirm new password**

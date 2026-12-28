@@ -16,3 +16,4 @@ Planning documents live under `planning/on-premise/`.
 - `doc/help/docs/en/on-premise/configuration.md`
 - `doc/help/docs/en/on-premise/operations.md`
 - `doc/help/docs/en/on-premise/sso-entra.md`
+- `doc/help/docs/en/on-premise/sso-openid-connect.md`

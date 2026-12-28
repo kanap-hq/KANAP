@@ -79,6 +79,11 @@ export interface ConnectionCardProps {
   status?: ConnectionStatus;
   /** One line under the fields: a refused save, the next step after a save. */
   notice?: React.ReactNode;
+  /**
+   * What only exists through this connection (the directory sync of Microsoft Entra ID), at the
+   * bottom of the card under a divider, with its own title.
+   */
+  part?: { title: string; hint?: string; content: React.ReactNode };
   /** The connection is not loaded yet / could not be loaded: one line in place of the fields. */
   loading?: boolean;
   error?: React.ReactNode;
@@ -153,6 +158,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
     fileHint,
     actions,
     notice,
+    part,
     loading = false,
     error,
     children,
@@ -163,6 +169,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
   const dialogs = useKanapDialogs();
   const locked = source === 'file';
   const titleId = React.useId();
+  const partTitleId = React.useId();
 
   const confirmLeave = React.useCallback(() => dialogs.confirm({
     title: t('common:autosave.leaveTitle'),
@@ -249,6 +256,17 @@ export function ConnectionCard(props: ConnectionCardProps) {
                 </Button>
               )}
             </Stack>
+          )}
+          {part && (
+            <Box component="section" aria-labelledby={partTitleId} sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'kanap.border.default' }}>
+              <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 1 }}>
+                <Typography id={partTitleId} component="h3" sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
+                  {part.title}
+                </Typography>
+                {part.hint && <InfoHint text={part.hint} />}
+              </Stack>
+              {part.content}
+            </Box>
           )}
         </>
       )}
@@ -424,7 +442,7 @@ export function ConnectionSwitchField({ label, hint, checked, onChange, locked =
 }
 
 /** One line under the fields: what a save did, or why it was refused. */
-export function ConnectionNotice({ tone, children }: { tone: 'success' | 'error'; children: React.ReactNode }) {
+export function ConnectionNotice({ tone, children }: { tone: 'success' | 'info' | 'error'; children: React.ReactNode }) {
   return (
     <Typography
       role={tone === 'error' ? 'alert' : 'status'}

@@ -553,6 +553,14 @@ UPDATE ai_external_mcp_servers SET credential_ref_json = NULL
 WHERE tenant_id = '$SOURCE_TENANT_ID' AND credential_ref_json->>'kind' = 'encrypted';
 "
 
+# The OpenID Connect sign-in keeps its settings and the accounts linked to them, without its
+# client secret: it stays closed until an administrator enters the secret again and the test
+# passes (the return address, which changed, is registered on the server first).
+import_sql+="UPDATE tenant_oidc_settings SET client_secret_encrypted = '', tested_revision = NULL, last_test = NULL
+WHERE tenant_id = '$SOURCE_TENANT_ID';
+UPDATE tenants SET sso_enabled = false WHERE id = '$SOURCE_TENANT_ID' AND sso_provider = 'oidc';
+"
+
 # MCP clients connected with OAuth were authorized for the source address: their
 # connections are revoked here, and the clients connect again to this installation.
 import_sql+="UPDATE ai_api_keys SET revoked_at = now(), revocation_reason = 'tenant_import'

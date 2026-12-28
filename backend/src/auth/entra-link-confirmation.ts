@@ -18,7 +18,7 @@ export function linkConfirmationHash(token: string): string {
 export const LINK_CONFIRMATION_RESEND_MINUTES = 5;
 
 /**
- * First key of the workspace's Microsoft connection lock ("ECON"): the two-key form, a key space
+ * First key of the workspace's sign-in connection lock (Microsoft or OpenID Connect) ("ECON"): the two-key form, a key space
  * of its own, apart from the single-key locks and the other namespaces. The second key is the
  * workspace id hashed.
  */
@@ -29,7 +29,7 @@ function connectionLockKey(tenantId: string): [number, string] {
 }
 
 /**
- * Reads the workspace's Microsoft connection and holds it (transaction advisory lock, shared) for
+ * Reads the workspace's sign-in connection and holds it (transaction advisory lock, shared) for
  * the rest of the transaction. A sign-in or a confirmation that links an account takes it before
  * the account's row: a disconnect or a new connection (`lockTenantConnectionForChange`) waits for
  * it, and a sign-in that starts after one reads the workspace as it left it. The workspace's row
@@ -38,14 +38,14 @@ function connectionLockKey(tenantId: string): [number, string] {
 export async function lockTenantConnection(
   manager: EntityManager,
   tenantId: string,
-): Promise<{ sso_provider: string | null; entra_tenant_id: string | null } | null> {
+): Promise<{ sso_provider: string | null; sso_enabled: boolean; entra_tenant_id: string | null } | null> {
   await manager.query(`SELECT pg_advisory_xact_lock_shared($1::int, hashtext($2))`, connectionLockKey(tenantId));
-  const rows = await manager.query(`SELECT sso_provider, entra_tenant_id FROM tenants WHERE id = $1`, [tenantId]);
+  const rows = await manager.query(`SELECT sso_provider, sso_enabled, entra_tenant_id FROM tenants WHERE id = $1`, [tenantId]);
   return rows[0] ?? null;
 }
 
 /**
- * Holds the workspace's Microsoft connection alone (exclusive) for the rest of the transaction,
+ * Holds the workspace's sign-in connection alone (exclusive) for the rest of the transaction,
  * before it is changed (disconnect, connection): waits for the sign-ins and confirmations that
  * hold it, and makes the next ones wait.
  */

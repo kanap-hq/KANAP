@@ -134,7 +134,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Data access](data-access.md): Limit a person to the budget and contracts of some companies or cost centers
 - [Audit log](audit-log.md): Review data changes, sign-ins and exports with filters, detail view and CSV or Excel export
 - [Billing](billing.md): Subscription, plan, invoicing information and invoices
-- [Authentication](authentication.md): Microsoft Entra ID single sign-on and the daily directory sync
+- [Authentication](authentication.md): Single sign-on with Microsoft Entra ID or your own OpenID Connect server, and the daily directory sync
 - [Branding](branding.md): Customize your tenant logo and light/dark primary colors
 - [Sample data](sample-data.md): Explore Kadratis with a fictional company, then erase it and start clean
 - [Record history](record-history.md): Who changed a record, what and when, from its History tab
@@ -148,7 +148,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 ### Deployment & Operations
 
-- [On-Premise Deployment](on-premise/index.md): Installation with Docker Compose or Kubernetes, configuration, operations, SMTP/Resend email setup, and Microsoft Entra SSO for single-tenant deployments
+- [On-Premise Deployment](on-premise/index.md): Installation with Docker Compose or Kubernetes, configuration, operations, SMTP/Resend email setup, and single sign-on with Microsoft Entra ID or OpenID Connect
 
 ---
 

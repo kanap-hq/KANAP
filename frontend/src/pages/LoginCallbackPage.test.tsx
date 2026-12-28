@@ -14,9 +14,9 @@ function Probe() {
   return <span data-testid="location">{`${location.pathname}${location.search}`}</span>;
 }
 
-function renderCallback() {
+function renderCallback(hash = '#handoff=h1') {
   return render(
-    <MemoryRouter initialEntries={['/login/callback#handoff=h1']}>
+    <MemoryRouter initialEntries={[`/login/callback${hash}`]}>
       <Routes>
         <Route path="/login/callback" element={<LoginCallbackPage />} />
         <Route path="*" element={<Probe />} />
@@ -38,5 +38,12 @@ describe('LoginCallbackPage', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(consent);
     expect(api.post).toHaveBeenCalledWith('/auth/entra/session', { handoff: 'h1' });
     expect(mocks.login).toHaveBeenCalled();
+  });
+
+  it('opens the session of an OpenID Connect sign-in on its own route', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { access_token: 'a', expires_in: 900, redirectTo: '/' } } as any);
+    renderCallback('#handoff=h2&provider=oidc');
+    expect(await screen.findByTestId('location')).toHaveTextContent('/');
+    expect(api.post).toHaveBeenCalledWith('/auth/oidc/session', { handoff: 'h2' });
   });
 });

@@ -73,10 +73,24 @@ beforeEach(() => {
 });
 
 describe('EntraApplicationCard', () => {
+  it('is folded while nothing is set: its state and Set up, then the form, and Cancel folds it back', async () => {
+    api.get.mockResolvedValue({ data: state() });
+    renderCard();
+    expect(await screen.findByText('Not set up')).toBeTruthy();
+    expect(screen.queryByLabelText('Application (client) ID')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
+    fireEvent.click(button('Set up'));
+    expect(document.activeElement).toBe(field('Application (client) ID'));
+    fireEvent.click(button('Cancel'));
+    expect(screen.queryByLabelText('Application (client) ID')).toBeNull();
+    expect(button('Set up')).toBeTruthy();
+  });
+
   it('shows an empty application with the default redirect URI in grey, Test inactive', async () => {
     api.get.mockResolvedValue({ data: state() });
     renderCard();
-    expect((await screen.findByLabelText('Application (client) ID') as HTMLInputElement).value).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    expect(field('Application (client) ID').value).toBe('');
     expect(field('Redirect URI').value).toBe('');
     expect(field('Redirect URI').placeholder).toBe(DEFAULT_REDIRECT);
     expect(screen.getByText('Never tested')).toBeTruthy();
@@ -96,7 +110,8 @@ describe('EntraApplicationCard', () => {
     api.get.mockResolvedValue({ data: state() });
     api.patch.mockResolvedValue({ data: state(SAVED) });
     renderCard();
-    fireEvent.change(await screen.findByLabelText('Application (client) ID'), { target: { value: ' app-id ' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    fireEvent.change(field('Application (client) ID'), { target: { value: ' app-id ' } });
     fireEvent.change(field('Authority'), { target: { value: AUTHORITY } });
     fireEvent.change(field('Client secret'), { target: { value: 'typed-secret' } });
     fireEvent.click(button('Save'));
@@ -173,7 +188,8 @@ describe('EntraApplicationCard', () => {
     api.get.mockResolvedValue({ data: state() });
     api.patch.mockRejectedValue({ response: { status: 400, data: { code: 'entra_authority_invalid', setting: 'authority' } } });
     renderCard();
-    fireEvent.change(await screen.findByLabelText('Authority'), { target: { value: 'http://login.example.test' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    fireEvent.change(field('Authority'), { target: { value: 'http://login.example.test' } });
     fireEvent.click(button('Save'));
     expect(await screen.findByText(/The authority must be an https address/)).toBeTruthy();
   });

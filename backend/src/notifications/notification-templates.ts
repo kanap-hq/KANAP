@@ -1506,6 +1506,7 @@ export function buildNewTenantNotificationEmail(params: {
 export function buildSsoUserProvisionedEmail(params: {
   userName: string;
   userEmail: string;
+  provider: string;
   usersUrl: string;
   branding?: EmailBranding;
   locale?: string;
@@ -1514,7 +1515,7 @@ export function buildSsoUserProvisionedEmail(params: {
   const s = strings.auth.ssoUserProvisioned;
   const pc = getPrimaryColor(params.branding);
   const subject = interpolate(s.subject, { userName: params.userName });
-  const provisioned = sentence(strings, s.sentence, { userName: { strong: params.userName }, userEmail: params.userEmail });
+  const provisioned = sentence(strings, s.sentence, { userName: { strong: params.userName }, userEmail: params.userEmail, provider: params.provider });
   const buttons = [{ label: s.cta, url: params.usersUrl }];
 
   const body = `

@@ -50,7 +50,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Administration > Benutzer**
 
-**Was Sie tun.** Klicken Sie auf **Neu**, geben Sie die **E-Mail** ein, wählen Sie unter **Rollen** eine Rolle, zum Beispiel **Budget-Leser**, dann **Speichern und einladen**. Damit sich Ihre Kolleginnen und Kollegen mit Microsoft Entra ID anmelden, richten Sie SSO unter **Administration > Authentifizierung** ein.
+**Was Sie tun.** Klicken Sie auf **Neu**, geben Sie die **E-Mail** ein, wählen Sie unter **Rollen** eine Rolle, zum Beispiel **Budget-Leser**, dann **Speichern und einladen**. Damit sich Ihre Kolleginnen und Kollegen mit ihrem Firmenkonto anmelden (Microsoft Entra ID oder OpenID Connect), richten Sie SSO unter **Administration > Authentifizierung** ein.
 
 **Was Sie sehen.** Die eingeladene Person erscheint mit dem Status **Eingeladen** und erhält eine E-Mail mit einem Link, um ihr Passwort zu wählen. **Budget-Leser** liest die Zeilen, die Verträge und die Berichte, ohne sie zu ändern.
 

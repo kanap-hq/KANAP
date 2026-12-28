@@ -360,7 +360,7 @@ async function testStartSetupDoesNotSetNonceCookie() {
         };
       },
     } as any,
-    {} as any,
+    { findById: async () => ({ id: 'tenant-1', sso_provider: 'none' }) } as any,
     {} as any,
     { touchLastLogin: async () => undefined } as any,
     {} as any,

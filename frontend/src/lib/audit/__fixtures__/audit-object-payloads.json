@@ -5739,6 +5739,55 @@
       }
     }
   ],
+  "tenant_oidc_settings": [
+    {
+      "writer": "auth/oidc/oidc-settings.service.ts#OidcSettingsService.save",
+      "action": "create",
+      "before": null,
+      "after": {
+        "display_name": "Keycloak",
+        "issuer": "https://sso.example.com/realms/company",
+        "client_id": "kadratis",
+        "scopes": "openid profile email",
+        "email_claim": "email",
+        "require_verified_email": true
+      }
+    },
+    {
+      "writer": "auth/oidc/oidc-settings.service.ts#OidcSettingsService.save",
+      "action": "update",
+      "before": {
+        "display_name": "Keycloak",
+        "issuer": "https://sso.example.com/realms/company",
+        "client_id": "kadratis",
+        "scopes": "openid profile email",
+        "email_claim": "email",
+        "require_verified_email": true
+      },
+      "after": {
+        "display_name": "Company account",
+        "issuer": "https://sso.example.com/realms/company",
+        "client_id": "kadratis",
+        "scopes": "openid email",
+        "email_claim": "upn",
+        "require_verified_email": false,
+        "client_secret_replaced": true
+      }
+    },
+    {
+      "writer": "auth/oidc/oidc-settings.service.ts#deleteOidcSettings",
+      "action": "delete",
+      "before": {
+        "display_name": "Keycloak",
+        "issuer": "https://sso.example.com/realms/company",
+        "client_id": "kadratis",
+        "scopes": "openid profile email",
+        "email_claim": "email",
+        "require_verified_email": true
+      },
+      "after": null
+    }
+  ],
   "scheduled_tasks": [
     {
       "writer": "admin/scheduled-tasks/scheduled-tasks.service.ts#ScheduledTasksService.updateTask",

@@ -422,16 +422,54 @@ export class EmailService implements OnApplicationBootstrap {
     tenantId?: string | null;
     locale?: string;
   }) {
+    const { microsoftAccount, ...rest } = params;
+    await this.sendLinkConfirmation({ ...rest, identity: microsoftAccount, texts: getEmailStrings(params.locale).auth.entraLinkConfirmation });
+  }
+
+  /** The same for an account of the workspace's OpenID Connect server, named as the workspace names it. */
+  async sendSsoLinkConfirmationEmail(params: {
+    to: string;
+    confirmUrl: string;
+    expiresInMinutes?: number;
+    /** The name the workspace gave its server ("Keycloak"). */
+    provider: string;
+    identity: { name: string | null; username: string | null };
+    requestedAt: Date;
+    firstName?: string | null;
+    branding?: EmailBranding;
+    tenantId?: string | null;
+    locale?: string;
+  }) {
+    const { provider, ...rest } = params;
+    // The name is written first: the texts then read like those of Microsoft.
+    const texts = Object.fromEntries(
+      Object.entries(getEmailStrings(params.locale).auth.ssoLinkConfirmation).map(([key, text]) => [key, text.split('{{provider}}').join(provider)]),
+    ) as EmailStrings['auth']['entraLinkConfirmation'];
+    await this.sendLinkConfirmation({ ...rest, texts });
+  }
+
+  private async sendLinkConfirmation(params: {
+    to: string;
+    confirmUrl: string;
+    expiresInMinutes?: number;
+    identity: { name: string | null; username: string | null };
+    requestedAt: Date;
+    firstName?: string | null;
+    branding?: EmailBranding;
+    tenantId?: string | null;
+    locale?: string;
+    texts: EmailStrings['auth']['entraLinkConfirmation'];
+  }) {
     const strings = getEmailStrings(params.locale);
-    const s = strings.auth.entraLinkConfirmation;
+    const s = params.texts;
     const branding = params.branding ?? await this.tenantBranding(params.tenantId);
     const pc = branding?.primaryColor ?? DEFAULT_EMAIL_PRIMARY_COLOR;
     const subject = interpolate(s.subject, { organisation: emailWorkspaceName(branding) });
     const greeting = greetingOf(strings, params.firstName);
     const intro = interpolate(s.intro, { duration: formatEmailDuration(params.expiresInMinutes ?? 60, params.locale) });
-    const { name, username } = params.microsoftAccount;
+    const { name, username } = params.identity;
     const account = name && username ? `${name} (${username})` : name || username || '';
-    // Which Microsoft account asked, when: several directory accounts may carry one address.
+    // Which account asked, when: several accounts of a directory may carry one address.
     const requestedBy = account
       ? [interpolate(s.requestedBy, { account, date: formatEmailDateTime(params.requestedAt, params.locale) })]
       : [];
@@ -506,13 +544,16 @@ export class EmailService implements OnApplicationBootstrap {
   }
 
   /**
-   * The invitation of a person who signs in with Microsoft Entra: no link to set a password, a
-   * button to the workspace address, where they choose "Sign in with Microsoft".
+   * The invitation of a person who signs in with Microsoft Entra, or with the workspace's OpenID
+   * Connect server when `provider` names it: no link to set a password, a button to the workspace
+   * address, where they choose "Sign in with Microsoft" (or with that server).
    */
   async sendUserMicrosoftInviteEmail(params: {
     to: string;
     /** The workspace address (the tenant's own address). */
     signInUrl: string;
+    /** The name the workspace gave its OpenID Connect server; absent for Microsoft. */
+    provider?: string;
     firstName?: string | null;
     inviterName?: string | null;
     branding?: EmailBranding;
@@ -530,10 +571,11 @@ export class EmailService implements OnApplicationBootstrap {
     const place = branding?.organisationName ? interpolate(invite.placeWorkspace, { organisation }) : invite.placeProduct;
     const inviterName = params.inviterName?.trim();
     const intro = inviterName ? interpolate(invite.intro, { inviterName, place }) : interpolate(invite.introNoInviter, { place });
+    const signIn = params.provider ? interpolate(invite.signInWithProvider, { provider: params.provider }) : invite.signIn;
     const button = { label: interpolate(strings.common.buttons.openWorkspace, { organisation }), url: params.signInUrl };
     const body = `
       ${buildEmailIntro({ title: subject })}
-      ${buildParagraphs([greeting, intro, invite.signIn])}
+      ${buildParagraphs([greeting, intro, signIn])}
       ${buildActionButtons([button], pc, { marginTop: 4 })}
       ${buildUrlPanel(invite.address, params.signInUrl, pc)}
     `;
@@ -542,7 +584,7 @@ export class EmailService implements OnApplicationBootstrap {
     const text = [
       greeting,
       intro,
-      invite.signIn,
+      signIn,
       interpolate(invite.textAction, { organisation, url: params.signInUrl }),
     ].join('\n\n');
     const from = workspaceEmailSender(branding?.organisationName);

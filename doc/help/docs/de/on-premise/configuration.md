@@ -387,6 +387,16 @@ Siehe den eigenen Leitfaden: [Microsoft Entra SSO](sso-entra.md).
 
 Er behandelt die App-Registrierung, die delegierten und die Anwendungsberechtigungen sowie die tägliche Verzeichnissynchronisierung, die Benutzerattribute aktualisiert und aus dem Verzeichnis entfernte Konten deaktiviert. Die Variablen sind `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` und `ENTRA_REDIRECT_URI`; alle vier sind nötig. Sie lassen sich auch unter **Administration → Authentifizierung** eingeben, und die Datei hat Vorrang vor der Seite. Legt die Datei einige davon fest, aber nicht alle, nennt die API die fehlenden in einer `[CONFIG]`-Warnung beim Start. Ohne `ENTRA_REDIRECT_URI` ist der Umleitungs-URI `APP_BASE_URL`, gefolgt von `/api/auth/entra/callback`. Die API braucht ausgehenden Zugriff auf `login.microsoftonline.com` und `graph.microsoft.com`.
 
+## Optional: OpenID Connect-SSO
+
+Siehe den eigenen Leitfaden: [OpenID Connect-SSO](sso-openid-connect.md).
+
+Personen melden sich mit Ihrem eigenen OpenID Connect-Server an, zum Beispiel Keycloak. Alles wird unter **Administration → Authentifizierung** eingestellt: Eine eigene Variable gibt es dafür nicht. Die Installation braucht drei Dinge:
+
+- `APP_BASE_URL`, woraus die Rückkehradresse gebildet wird.
+- `SETTINGS_ENCRYPTION_SECRET`, das das Client-Geheimnis verschlüsselt. Erzeugen Sie es mit `openssl rand -hex 32`.
+- Ausgehenden Zugriff der API auf Ihren Server über HTTPS. Signiert eine interne Zertifizierungsstelle sein Zertifikat, fügen Sie diese Stelle hinzu, wie unter [Zertifikate einer internen Zertifizierungsstelle](#optional-zertifikate-einer-internen-zertifizierungsstelle) beschrieben.
+
 ## Optional: KI-Funktionen
 
 Alle KI-Funktionen sind auf einer On-Premise-Installation standardmäßig ausgeschaltet. Drei Schalter schalten sie ein, und ein Geheimnis erlaubt Kadratis, die Schlüssel Ihres KI-Anbieters zu speichern.
@@ -875,6 +885,7 @@ Nur erforderlich, wenn die entsprechende Funktion aktiviert ist.
 | Ihr SMTP-Relay oder Anbieter | 25 / 465 / 587 | Transaktions-E-Mails über SMTP | Wenn `SMTP_HOST` gesetzt ist |
 | `login.microsoftonline.com` | 443 | Metadaten und Tokens für Entra ID SSO | Wenn Entra SSO konfiguriert ist |
 | `graph.microsoft.com` | 443 | Profilanreicherung bei der Anmeldung und die tägliche Verzeichnissynchronisierung | Wenn Entra SSO konfiguriert ist |
+| Ihr OpenID Connect-Server | 443 oder der Port Ihres Servers | Seine Konfiguration, seine Schlüssel und der Anmeldeaustausch | Wenn OpenID Connect-SSO konfiguriert ist |
 | Der KI-Anbieter, den Sie konfigurieren (oder Ihr eigener Modellserver) | 443 oder der Port Ihres Servers | Chat, Agenten | Wenn KI-Funktionen aktiviert sind und ein Modell eingerichtet ist |
 | `claude.ai` | 443 | Liest die Beschreibung von Claude, Claude Desktop oder Claude Code, wenn ein Benutzer es ohne Schlüssel über MCP verbindet | Wenn `AI_MCP_ENABLED=true` und Benutzer sich über OAuth verbinden (für API-Schlüssel nicht nötig) |
 | `chatgpt.com`, `grok.com` | 443 | Liest die Beschreibung von ChatGPT oder Grok, wenn ein Benutzer es ohne Schlüssel über MCP verbindet | Wie bei `claude.ai` |

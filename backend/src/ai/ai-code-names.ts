@@ -294,6 +294,7 @@ export const USER_STATUS_LABELS = codeLabels({
 /** A person's account type, as the users grid names it (`admin:users.accountType`): no provider is a local account. */
 export const ACCOUNT_TYPE_LABELS = codeLabels({
   entra: ['Microsoft Entra', 'Microsoft Entra', 'Microsoft Entra', 'Microsoft Entra'],
+  oidc: ['OpenID Connect', 'OpenID Connect', 'OpenID Connect', 'OpenID Connect'],
   local: ['Local', 'Local', 'Lokal', 'Local'],
 });
 

@@ -10,7 +10,7 @@ export type SettingsModule = 'budget' | 'it' | 'portfolio' | 'agents' | 'knowled
 export type SettingsHost = 'organization' | 'platform';
 
 /** Flags of `GET /config/public` (`features`) a page needs. */
-export type SettingsFeatureFlag = 'billing' | 'sso' | 'aiSettings' | 'aiMcp' | 'sampleData' | 'vulnerabilityFeed';
+export type SettingsFeatureFlag = 'billing' | 'aiSettings' | 'aiMcp' | 'sampleData' | 'vulnerabilityFeed';
 
 /**
  * Where the page exists. Per mode, the hosts that show it, or `false` for none; a missing mode

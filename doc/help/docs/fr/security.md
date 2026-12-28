@@ -18,7 +18,7 @@ Chaque durée est un nombre entier et une unité : minutes, heures ou jours. Un 
 | Paramètre | Ce qu'il règle | Par défaut | Valeurs admises |
 |-----------|----------------|------------|-----------------|
 | **Inactivité avant déconnexion** | La durée pendant laquelle une session reste ouverte sans activité. Au-delà, la personne se reconnecte. | 4 heures | 15 minutes à 30 jours |
-| **Lien de réinitialisation du mot de passe** | La durée de validité d'un lien pour choisir un nouveau mot de passe. La même durée s'applique au lien qui confirme la liaison d'un compte Microsoft à un compte existant. | 1 heure | 5 minutes à 7 jours |
+| **Lien de réinitialisation du mot de passe** | La durée de validité d'un lien pour choisir un nouveau mot de passe. La même durée s'applique au lien qui confirme la liaison d'un compte d'authentification unique à un compte existant. | 1 heure | 5 minutes à 7 jours |
 | **Lien d'invitation** | La durée de validité du lien pour définir un mot de passe dans une invitation. | 7 jours | 1 heure à 30 jours |
 
 Une valeur hors de ces bornes est refusée sous le champ et n'est pas enregistrée.

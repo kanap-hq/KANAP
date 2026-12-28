@@ -176,6 +176,7 @@ plugins:
             Configuration reference: Référence de la configuration
             Operations: Opérations
             Microsoft Entra SSO: Microsoft Entra SSO
+            OpenID Connect SSO: SSO OpenID Connect
             "AI models": "Modèles IA"
             "Kad Settings": "Paramètres Kad"
             "Connected apps": "Applications connectées"
@@ -283,6 +284,7 @@ plugins:
             Configuration reference: Konfigurationsreferenz
             Operations: Betrieb
             Microsoft Entra SSO: Microsoft Entra SSO
+            OpenID Connect SSO: OpenID Connect-SSO
             "AI models": "KI-Modelle"
             "Kad Settings": "Kad-Einstellungen"
             "Connected apps": "Verbundene Apps"
@@ -390,6 +392,7 @@ plugins:
             Configuration reference: Referencia de la configuración
             Operations: Operaciones
             Microsoft Entra SSO: Microsoft Entra SSO
+            OpenID Connect SSO: SSO con OpenID Connect
             "AI models": "Modelos IA"
             "Kad Settings": "Configuración de Kad"
             "Connected apps": "Aplicaciones conectadas"
@@ -536,3 +539,4 @@ nav:
     - Configuration reference: on-premise/configuration-reference.md
     - Operations: on-premise/operations.md
     - Microsoft Entra SSO: on-premise/sso-entra.md
+    - OpenID Connect SSO: on-premise/sso-openid-connect.md

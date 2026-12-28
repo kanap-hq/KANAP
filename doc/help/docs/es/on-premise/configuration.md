@@ -387,6 +387,16 @@ Consulte la guía dedicada: [SSO con Microsoft Entra](sso-entra.md).
 
 Trata el registro de la aplicación, los permisos delegados y de aplicación, y la sincronización diaria del directorio, que actualiza los atributos de los usuarios y desactiva las cuentas eliminadas del directorio. Las variables son `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` y `ENTRA_REDIRECT_URI`; las cuatro son necesarias. También pueden introducirse en **Administración → Autenticación**, y el archivo prevalece sobre la página. Cuando el archivo define algunas pero no todas, la API nombra las que faltan en una advertencia `[CONFIG]` al arrancar. Sin `ENTRA_REDIRECT_URI`, el URI de redirección es `APP_BASE_URL` seguido de `/api/auth/entra/callback`. La API necesita acceso saliente a `login.microsoftonline.com` y `graph.microsoft.com`.
 
+## Opcional: SSO con OpenID Connect
+
+Consulte la guía dedicada: [SSO con OpenID Connect](sso-openid-connect.md).
+
+Las personas inician sesión con su propio servidor OpenID Connect, por ejemplo Keycloak. Todo se ajusta en **Administración → Autenticación**: no hay ninguna variable específica. La instalación necesita tres cosas:
+
+- `APP_BASE_URL`, a partir de la cual se construye la dirección de retorno.
+- `SETTINGS_ENCRYPTION_SECRET`, que cifra el secreto de cliente. Genérelo con `openssl rand -hex 32`.
+- Acceso saliente de la API a su servidor por HTTPS. Si una autoridad interna firma su certificado, añada esa autoridad como se describe en [Certificados de una autoridad interna](#opcional-certificados-de-una-autoridad-interna).
+
 ## Opcional: funciones de IA
 
 Todas las funciones de IA están desactivadas por defecto en una instalación on-premise. Tres interruptores las activan, y un secreto permite a Kadratis guardar las claves de su proveedor de IA.
@@ -875,6 +885,7 @@ Solo es necesario si la función correspondiente está activada.
 | Su relay o proveedor SMTP | 25 / 465 / 587 | Correo transaccional por SMTP | Si `SMTP_HOST` está definido |
 | `login.microsoftonline.com` | 443 | Metadatos y tokens del SSO con Entra ID | Si el SSO con Entra está configurado |
 | `graph.microsoft.com` | 443 | Enriquecimiento del perfil al iniciar sesión y sincronización diaria del directorio | Si el SSO con Entra está configurado |
+| Su servidor OpenID Connect | 443 o el puerto de su servidor | Su configuración, sus claves y el intercambio de inicio de sesión | Si el SSO con OpenID Connect está configurado |
 | El proveedor de IA que configure (o su propio servidor de modelos) | 443 o el puerto de su servidor | Chat, agentes | Si las funciones de IA están activadas y hay un modelo configurado |
 | `claude.ai` | 443 | Lee la descripción de Claude, Claude Desktop o Claude Code cuando un usuario lo conecta mediante MCP sin clave | Si `AI_MCP_ENABLED=true` y los usuarios se conectan mediante OAuth (no es necesario para las claves API) |
 | `chatgpt.com`, `grok.com` | 443 | Lee la descripción de ChatGPT o Grok cuando un usuario lo conecta mediante MCP sin clave | Igual que para `claude.ai` |

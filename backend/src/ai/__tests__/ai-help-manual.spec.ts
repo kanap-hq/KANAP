@@ -147,8 +147,11 @@ function testTheProductNamesAreNoSearchWords() {
 
 async function testOnPremisePagesInTheCloudOnly() {
   await withSingleTenant(false, () => {
-    assert.ok(!manual.listTopics('en').pages.some((page) => page.page.startsWith('on-premise/')));
-    assert.ok(!manual.listTopics('en', 'installation docker compose').pages.some((page) => page.page.startsWith('on-premise/')));
+    assert.deepEqual(manual.listTopics('en').pages.map((page) => page.page).filter((path) => path.startsWith('on-premise/')), ['on-premise/sso-openid-connect']);
+    // The guide written for both modes stays.
+    assert.ok(!manual.listTopics('en', 'installation docker compose').pages
+      .some((page) => page.page.startsWith('on-premise/') && page.page !== 'on-premise/sso-openid-connect'));
+    assert.match(manual.readSection('en', 'on-premise/sso-openid-connect').url, /sso-openid-connect/);
     assert.throws(() => manual.readSection('en', 'on-premise/installation'), NotFoundException);
   });
   await withSingleTenant(true, () => {

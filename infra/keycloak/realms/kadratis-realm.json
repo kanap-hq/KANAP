@@ -1,0 +1,211 @@
+{
+  "realm": "kadratis",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"username\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"email\", \"displayName\": \"email\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"firstName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"lastName\", \"displayName\": \"lastName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}], \"unmanagedAttributePolicy\": \"ENABLED\"}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kadratis",
+      "name": "Kadratis",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kadratis-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://fromage.lvh.me/api/auth/oidc/callback",
+        "http://oidc-a.lvh.me/api/auth/oidc/callback",
+        "http://oidc-b.lvh.me/api/auth/oidc/callback",
+        "http://127.0.0.1:8091/api/auth/oidc/callback",
+        "http://localhost:8091/api/auth/oidc/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "upn",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "upn",
+            "claim.name": "upn",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "kadratis-es256",
+      "name": "Kadratis",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kadratis-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://fromage.lvh.me/api/auth/oidc/callback",
+        "http://oidc-a.lvh.me/api/auth/oidc/callback",
+        "http://oidc-b.lvh.me/api/auth/oidc/callback",
+        "http://127.0.0.1:8091/api/auth/oidc/callback",
+        "http://localhost:8091/api/auth/oidc/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "id.token.signed.response.alg": "ES256"
+      }
+    },
+    {
+      "clientId": "kadratis-hs256",
+      "name": "Kadratis",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kadratis-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://fromage.lvh.me/api/auth/oidc/callback",
+        "http://oidc-a.lvh.me/api/auth/oidc/callback",
+        "http://oidc-b.lvh.me/api/auth/oidc/callback",
+        "http://127.0.0.1:8091/api/auth/oidc/callback",
+        "http://localhost:8091/api/auth/oidc/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "id.token.signed.response.alg": "HS256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Keycloak",
+      "email": "alice@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Keycloak",
+      "email": "bob@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "erin",
+      "enabled": true,
+      "firstName": "Erin",
+      "lastName": "Keycloak",
+      "email": "erin@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "unverified",
+      "enabled": true,
+      "firstName": "Unverified",
+      "lastName": "Keycloak",
+      "email": "unverified@keycloak.example",
+      "emailVerified": false,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "noemail",
+      "enabled": true,
+      "firstName": "Noemail",
+      "lastName": "Keycloak",
+      "emailVerified": false,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "upn",
+      "enabled": true,
+      "firstName": "Upn",
+      "lastName": "Keycloak",
+      "emailVerified": false,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ],
+      "attributes": {
+        "upn": [
+          "upn@keycloak.example"
+        ]
+      }
+    },
+    {
+      "username": "disabled",
+      "enabled": false,
+      "firstName": "Disabled",
+      "lastName": "Keycloak",
+      "email": "disabled@keycloak.example",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "keycloak",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

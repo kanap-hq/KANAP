@@ -87,7 +87,7 @@ Aktualisieren Sie Ihre persönlichen Informationen:
 Hat Ihr Konto noch keinen Namen, fragt Kadratis nach der Anmeldung nach Ihrem Vor- und Nachnamen. **Später** blendet die Frage in diesem Browser aus.
 
 !!! info "SSO-Benutzer"
-    Wenn Ihre Organisation Microsoft Entra ID (SSO) verwendet, werden einige Felder automatisch synchronisiert und können in Kadratis nicht bearbeitet werden.
+    Wenn Ihre Organisation Microsoft Entra ID verwendet, werden einige Felder automatisch synchronisiert und können in Kadratis nicht bearbeitet werden.
 
 ### Benachrichtigungs-Tab
 

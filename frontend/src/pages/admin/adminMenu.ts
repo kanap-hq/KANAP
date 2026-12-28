@@ -53,7 +53,7 @@ export type AdminPlace = 'organization' | 'platform' | 'site';
 export type AdminGroup = 'organization' | 'ai' | 'integrations' | 'platform' | 'platformTools' | 'installation' | 'allSettings';
 
 /** A flag of `/config/public` the page needs; `aiSettings` is the `aiSettingsAvailable` of the context. */
-export type AdminFeature = 'billing' | 'sso' | 'sampleData' | 'aiSettings';
+export type AdminFeature = 'billing' | 'sampleData' | 'aiSettings';
 
 /** Named after the MUI icon the menu draws (`ADMIN_MENU_ICONS` in `Layout.tsx`). */
 export type AdminMenuIcon =
@@ -116,7 +116,7 @@ export const ADMIN_MENU: readonly AdminMenuEntry[] = [
   { group: 'organization', to: '/admin/data-access', label: 'nav:sidebar.admin.dataAccess', icon: 'LockOutlined', requires: { resource: 'users', level: 'admin', allData: true } },
   { group: 'organization', to: '/admin/audit-logs', label: 'nav:sidebar.admin.auditLog', icon: 'History', requires: { resource: 'organization', level: 'reader', allData: true } },
   { group: 'organization', to: '/admin/billing', label: 'nav:sidebar.admin.billing', icon: 'CreditCard', requires: { resource: 'billing', level: 'reader' }, feature: 'billing' },
-  { group: 'organization', to: '/admin/auth', label: 'nav:sidebar.admin.authentication', icon: 'AdminPanelSettings', requires: { resource: 'organization', level: 'reader' }, feature: 'sso' },
+  { group: 'organization', to: '/admin/auth', label: 'nav:sidebar.admin.authentication', icon: 'AdminPanelSettings', requires: { resource: 'organization', level: 'reader' } },
   { group: 'organization', to: '/admin/branding', label: 'nav:sidebar.admin.branding', icon: 'Brush', requires: { resource: 'organization', level: 'reader' } },
   { group: 'organization', to: '/admin/sample-data', label: 'nav:sidebar.admin.sampleData', icon: 'Dataset', requires: 'administrator', feature: 'sampleData', cloudOnly: true },
   { group: 'ai', to: '/admin/ai-models', label: 'nav:sidebar.admin.aiModels', icon: 'Storage', requires: 'aiSettings', feature: 'aiSettings' },
@@ -147,7 +147,7 @@ export type AdminMenuContext = {
   claims: AdminClaims;
   hasLevel: (resource: string, level: AdminLevel) => boolean;
   dataAccessLimited: boolean;
-  features: { billing: boolean; sso: boolean; sampleData: boolean };
+  features: { billing: boolean; sampleData: boolean };
   /** The AI settings are on and available to the person (`surfaces.settings.available`). */
   aiSettingsAvailable: boolean;
   /** An AI settings administrator while they are available, or an infrastructure administrator. */

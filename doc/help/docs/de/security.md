@@ -18,7 +18,7 @@ Jede Dauer besteht aus einer ganzen Zahl und einer Einheit: Minuten, Stunden ode
 | Einstellung | Was sie festlegt | Standard | Zulässig |
 |-------------|------------------|----------|----------|
 | **Inaktivität bis zur Abmeldung** | Wie lange eine Sitzung ohne Aktivität geöffnet bleibt. Danach meldet sich die Person erneut an. | 4 Stunden | 15 Minuten bis 30 Tage |
-| **Link zum Zurücksetzen des Passworts** | Wie lange ein Link zum Wählen eines neuen Passworts gültig bleibt. Dieselbe Dauer gilt für den Link, der die Verknüpfung eines Microsoft-Kontos mit einem bestehenden Konto bestätigt. | 1 Stunde | 5 Minuten bis 7 Tage |
+| **Link zum Zurücksetzen des Passworts** | Wie lange ein Link zum Wählen eines neuen Passworts gültig bleibt. Dieselbe Dauer gilt für den Link, der die Verknüpfung eines Single-Sign-On-Kontos mit einem bestehenden Konto bestätigt. | 1 Stunde | 5 Minuten bis 7 Tage |
 | **Einladungslink** | Wie lange der Link zum Festlegen eines Passworts in einer Einladung gültig bleibt. | 7 Tage | 1 Stunde bis 30 Tage |
 
 Ein Wert außerhalb dieser Grenzen wird unter dem Feld abgelehnt und nicht gespeichert.

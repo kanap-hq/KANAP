@@ -95,7 +95,7 @@ Nach dem Löschen ist der Arbeitsbereich leer und die Seite bietet **Beispieldat
 - echte Benutzerkonten und ihre Rollen
 - das Abonnement
 - Name, Adresse und Logo des Arbeitsbereichs
-- die Microsoft-Anmeldung
+- die Single-Sign-On-Verbindung
 - die KI-Einstellungen
 - das Audit-Protokoll
 

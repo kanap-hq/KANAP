@@ -9,7 +9,7 @@ const LoginPage = React.lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = React.lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = React.lazy(() => import('./pages/ResetPasswordPage'));
 const AcceptInvitePage = React.lazy(() => import('./pages/AcceptInvitePage'));
-const LinkMicrosoftPage = React.lazy(() => import('./pages/LinkMicrosoftPage'));
+const LinkAccountPage = React.lazy(() => import('./pages/LinkAccountPage'));
 const OAuthAuthorizePage = React.lazy(() => import('./pages/oauth/OAuthAuthorizePage'));
 const BudgetListPage = React.lazy(() => import('./pages/budget/BudgetListPage'));
 const BudgetListRedirect = React.lazy(() => import('./pages/budget/listRedirect'));
@@ -70,7 +70,6 @@ const MasterDataFreezePage = React.lazy(() => import('./pages/admin/master-data/
 const MasterDataCopyPage = React.lazy(() => import('./pages/admin/master-data/MasterDataCopyPage'));
 import { useTenant } from './tenant/TenantContext';
 import { FeaturesProvider, useFeatures } from './config/FeaturesContext';
-import { useSettingsPageFeatures } from './settings/useSettingsPageFeatures';
 const CoaPage = React.lazy(() => import('./pages/coa/CoaPage'));
 const ApplicationsPage = React.lazy(() => import('./pages/it/ApplicationsPage'));
 const ApplicationWorkspacePage = React.lazy(() => import('./pages/it/ApplicationWorkspacePage'));
@@ -156,7 +155,6 @@ export function AdminDefaultRedirect({ group }: { group?: AdminGroup }) {
   const { hasLevel, claims } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
   const { config, isSingleTenant } = useFeatures();
-  const pageFeatures = useSettingsPageFeatures();
   const { isPlatformHost } = useTenant();
   const aiCapabilities = useAiCapabilities();
 
@@ -174,7 +172,7 @@ export function AdminDefaultRedirect({ group }: { group?: AdminGroup }) {
     claims,
     hasLevel,
     dataAccessLimited,
-    features: pageFeatures,
+    features: config.features,
     aiSettingsAvailable,
     canShowIntegrations: aiSettingsAvailable || hasLevel('infrastructure', 'admin'),
   }, group);
@@ -248,7 +246,8 @@ function AppRoutes() {
       <>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/callback" element={<LoginCallbackPage />} />
-        <Route path="/login/link-microsoft" element={<LinkMicrosoftPage />} />
+        <Route path="/login/link-microsoft" element={<LinkAccountPage provider="entra" />} />
+        <Route path="/login/link-account" element={<LinkAccountPage provider="oidc" />} />
         <Route path="/forgot-password" element={config.features.email ? <ForgotPasswordPage /> : <Navigate to="/login" replace />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/accept-invite" element={<AcceptInvitePage />} />
@@ -351,7 +350,6 @@ function AppRoutes() {
           <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
           {config.features.billing && <Route path="/admin/billing" element={<BillingCenter />} />}
           {config.features.billing && <Route path="/admin/choose-plan" element={<Navigate to="/admin/billing" replace />} />}
-          {/* Always registered: the page decides once the session is read (a workspace connected to Microsoft keeps it). */}
           <Route path="/admin/auth" element={<AdminAuthPage />} />
           <Route path="/admin/ai" element={<AdminAiPage />} />
           <Route path="/admin/ai-models" element={<AdminAiModelsPage />} />

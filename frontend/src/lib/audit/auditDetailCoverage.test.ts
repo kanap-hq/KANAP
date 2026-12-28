@@ -172,6 +172,9 @@ const RAW_VALUE_FIELDS = new Set<string>([
   // Identifiers of other systems: the payment provider's customer, the connected app's client.
   'tenants.stripe_customer_id',
   'ai_api_keys.oauth_client_id',
+  // The sign-in server's own names, as the administrator types them: the client, the field read.
+  'tenant_oidc_settings.client_id',
+  'tenant_oidc_settings.email_claim',
   // The plan's key: the billing screen names the plans from the server's list alone, never from a
   // translation, so the detail keeps the key it cannot name without a read.
   'tenants.plan_key',

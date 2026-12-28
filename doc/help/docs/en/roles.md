@@ -152,7 +152,7 @@ The **Contact** role is a special system role for users who appear in dropdown l
 
 If someone with the Contact role needs to actively use Kadratis, change their role to a regular role (e.g., Viewer, Member) and invite them.
 
-One exception: a person auto-created on their first Microsoft sign-in also holds the Contact role. They can sign in, but they only reach the pending access page until you assign them a role. The grid shows them as **Pending access**.
+One exception: a person auto-created on their first sign-in with Microsoft or OpenID Connect also holds the Contact role. They can sign in, but they only reach the pending access page until you assign them a role. The grid shows them as **Pending access**.
 
 ## Managing Roles
 

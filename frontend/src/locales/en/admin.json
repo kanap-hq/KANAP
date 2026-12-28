@@ -330,9 +330,9 @@
       "refresh_denied": "Session renewal refused",
       "restored": "Restore",
       "share": "Link sent",
-      "sso_login": "Sign-in with Microsoft",
-      "sso_login_failed": "Failed sign-in with Microsoft",
-      "sso_link_requested": "Microsoft link confirmation requested",
+      "sso_login": "Single sign-on",
+      "sso_login_failed": "Failed single sign-on",
+      "sso_link_requested": "Account link confirmation requested",
       "trial": {
         "discovery_call_clicked": "Discovery call link opened",
         "discovery_call_removed": "Discovery call cancelled",
@@ -1882,16 +1882,16 @@
       "bad_password": "Wrong password",
       "disabled": "Account disabled",
       "email_not_sent": "Email could not be sent",
-      "email_unverified": "Address not verified by Microsoft",
+      "email_unverified": "Email address not verified",
       "expired": "Session expired",
       "external_account": "Account managed by the company directory",
-      "invalid_state": "Sign-in with Microsoft could not be checked",
+      "invalid_state": "Single sign-on could not be checked",
       "invalid_token": "Link or session not valid",
       "no_password": "Account without a password",
       "not_allowed": "Role not allowed to sign in",
       "provisioning": "Workspace setup link",
-      "sso_failed": "Sign-in with Microsoft failed",
-      "sso_not_configured": "Sign-in with Microsoft not set up",
+      "sso_failed": "Single sign-on failed",
+      "sso_not_configured": "Single sign-on not set up",
       "tenant_mismatch": "Microsoft directory does not match the workspace",
       "too_many_attempts": "Too many attempts",
       "unknown_user": "No account with this address"
@@ -2204,6 +2204,7 @@
       "vulnerability_notifications": "Vulnerability emails sent",
       "working_day_profiles": "Working-day calendars",
       "installation_entra_settings": "Installation Microsoft application",
+      "tenant_oidc_settings": "OpenID Connect sign-in",
       "portfolio_cost_rates": "Daily costs",
       "portfolio_cost_shares": "Shares of budget lines in costs",
       "portfolio_cost_coverage": "Members covered by a budget line",
@@ -2500,7 +2501,8 @@
       "needPassword_other": "{{count}} accounts have no password and will set one with Forgot password",
       "needPasswordNoEmail_one": "{{count}} account has no password: an administrator sets it (Password Reset in the operations guide)",
       "needPasswordNoEmail_other": "{{count}} accounts have no password: an administrator sets them (Password Reset in the operations guide)",
-      "ownPassword": "Your new password"
+      "ownPassword": "Your new password",
+      "titleOther": "Disconnect {{provider}}"
     },
     "entra": {
       "appMissing": "The Microsoft application of this installation is not configured",
@@ -2510,7 +2512,8 @@
       "connectedToSince": "Connected to {{directory}} since {{date}}",
       "notConnected": "Not connected",
       "tenantId": "Directory (tenant) ID",
-      "title": "Microsoft Entra ID"
+      "title": "Microsoft Entra ID",
+      "otherProvider": "Not connected: this workspace signs in with {{provider}}"
     },
     "messages": {
       "connectStartFailed": "Failed to start the connection flow.",
@@ -2561,6 +2564,58 @@
       "loadFailed": "The Microsoft application could not be loaded.",
       "saveFailed": "The Microsoft application could not be saved.",
       "testFailed": "The test could not run."
+    },
+    "oidc": {
+      "title": "OpenID Connect",
+      "hint": "Sign-in with your own server: Keycloak, or any other server that supports OpenID Connect.",
+      "displayName": "Name shown on the button",
+      "setUp": "Set up",
+      "displayNamePlaceholder": "e.g., Keycloak",
+      "clientIdPlaceholder": "e.g., kadratis",
+      "issuerPlaceholder": "e.g., https://sso.example.com/realms/company",
+      "displayNameHint": "The sign-in page says \"Sign in with\" followed by this name.",
+      "issuer": "Server address",
+      "issuerHint": "With Keycloak: the address of the server, then /realms/ and the name of the realm.",
+      "issuerLocked": "The accounts are linked to this server. Disconnect to change it.",
+      "clientId": "Client ID",
+      "clientIdHint": "With Keycloak: the Client ID of the client created for this workspace, on its Settings tab.",
+      "clientSecret": "Client secret",
+      "clientSecretHint": "With Keycloak: the Credentials tab of the client.",
+      "scopes": "Scopes",
+      "scopesHint": "What the sign-in asks the server for, separated by spaces. Leave it empty for the default, which suits Keycloak.",
+      "emailClaim": "Email field",
+      "emailClaimHint": "The field that holds the person's email address. The test lists the fields received.",
+      "requireVerifiedEmail": "Accept verified email addresses only",
+      "requireVerifiedEmailHint": "The server says whether it has verified an address. Turn this off only if your administrators set every address on the server themselves.",
+      "returnAddress": "Return address",
+      "returnAddressHint": "Add it to the client on your server. With Keycloak: Valid redirect URIs, on the Settings tab.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "saveAndTest": "Save and test",
+      "turnOn": "Turn on",
+      "guide": "Set-up guide",
+      "noEmail": "This installation sends no email. A person who already has a password cannot sign in this way: the link to their account is confirmed by email.",
+      "fieldsReceived": "Fields received",
+      "testPassed": "The test passed. You can turn this sign-in on.",
+      "testPassedOn": "The test passed.",
+      "status": {
+        "notSetUp": "Not set up",
+        "notSetUpOther": "Not set up: this workspace signs in with Microsoft",
+        "tested": "Tested, not turned on",
+        "testedOther": "Tested. Disconnect Microsoft Entra ID to turn it on",
+        "on": "On: people can sign in with {{name}}",
+        "onFailed": "On, but the last test failed",
+        "closed": "Sign-in closed until the changed settings pass a test",
+        "failed": "The last test failed"
+      },
+      "noPasswordTitle": "Turn on without a password for administrators?",
+      "noPasswordMessage": "No administrator has a password. If {{name}} stops answering, nobody can administer this workspace. Set a password for one administrator first.",
+      "removeTitle": "Remove {{name}}?",
+      "removeMessage": "The settings and their secret are deleted. This cannot be undone.",
+      "loadFailed": "The OpenID Connect settings could not be loaded.",
+      "saveFailed": "The OpenID Connect settings could not be saved.",
+      "testFailed": "The test could not start.",
+      "turnOnFailed": "The sign-in could not be turned on."
     }
   },
   "billing": {
@@ -3535,7 +3590,8 @@
       "delete": "Delete",
       "disableSelected": "Disable ({{count}})",
       "dataAccess": "Data access",
-      "unlinkMicrosoft": "Unlink from Microsoft"
+      "unlinkMicrosoft": "Unlink from Microsoft",
+      "unlinkOidc": "Unlink from single sign-on"
     },
     "columns": {
       "lastName": "Last name",
@@ -3585,17 +3641,20 @@
       "disableSelectedConfirm_one": "Disable {{count}} account? Its user will be signed out immediately.",
       "disableSelectedConfirm_other": "Disable {{count}} accounts? They will be signed out immediately.",
       "disableSelectedResult_one": "Disabled {{count}}; {{failed}} failed",
-      "disableSelectedResult_other": "Disabled {{count}}; {{failed}} failed"
+      "disableSelectedResult_other": "Disabled {{count}}; {{failed}} failed",
+      "unlinkOidcConfirm": "{{name}} will sign in with a password from now on. Unlink this account from single sign-on?"
     },
     "invite": {
       "signIn": "Sign-in",
       "withMicrosoft": "With Microsoft",
+      "withProvider": "With {{provider}}",
       "withPassword": "With a password"
     },
     "exportTitle": "Export users",
     "importTitle": "Import users",
     "accountType": {
       "entra": "Microsoft Entra",
+      "oidc": "OpenID Connect",
       "local": "Local"
     },
     "status": {
@@ -3873,7 +3932,7 @@
         "users": "Real user accounts and their roles",
         "subscription": "The subscription",
         "identity": "The name, address and logo of the workspace",
-        "microsoft": "The Microsoft sign-in connection",
+        "microsoft": "The single sign-on connection",
         "ai": "AI settings",
         "audit": "The audit log"
       },
@@ -4138,7 +4197,7 @@
     "sessionsSection": "Sessions and links",
     "sessionIdle": "Inactivity before sign-out",
     "passwordResetLink": "Password reset link",
-    "passwordResetLinkHint": "Also used to confirm the link of a Microsoft account.",
+    "passwordResetLinkHint": "Also used to confirm the link of a single sign-on account.",
     "invitationLink": "Invitation link",
     "sessionsNote": "A new duration applies to links sent afterwards and to each session at its next renewal.",
     "retentionSection": "Retention",

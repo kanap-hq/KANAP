@@ -95,7 +95,7 @@ Une fois effacé, l'espace de travail est vide et la page propose **Charger les 
 - les comptes utilisateurs réels et leurs rôles
 - l'abonnement
 - le nom, l'adresse et le logo de l'espace de travail
-- la connexion Microsoft
+- la connexion au fournisseur d'authentification unique
 - les paramètres d'IA
 - le journal d'audit
 

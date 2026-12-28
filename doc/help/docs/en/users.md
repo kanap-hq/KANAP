@@ -18,7 +18,7 @@ Manage who can access Kadratis and what they can do.
 - **Status**: a colored dot with the account state. See below.
 - **Last sign-in**: when the person last signed in, or **Never**
 - **Roles**: all roles assigned to the user
-- **Account type**: **Local** for accounts that sign in with an email and password, **Microsoft Entra** for accounts that sign in with Microsoft
+- **Account type**: **Local** for accounts that sign in with an email and password, **Microsoft Entra** for accounts that sign in with Microsoft, **OpenID Connect** for accounts that sign in with your own server
 - **Company** / **Department**: user's organizational assignment
 
 **Additional columns** (via column chooser):
@@ -61,9 +61,10 @@ Row actions, from the menu at the end of each row:
 |--------|-------------|
 | **Edit** | Open the user for editing. Clicking the row does the same. |
 | **Enable** / **Disable** | Switch the account on or off. Disabling signs the person out immediately. |
-| **Send invite** | Email an invitation. See [Invitations](#invitations). Hidden for Microsoft Entra accounts. |
+| **Send invite** | Email an invitation. See [Invitations](#invitations). Hidden for accounts linked to Microsoft or OpenID Connect. |
 | **Send password reset** | Email a password reset link. Shown for enabled local accounts only. |
 | **Unlink from Microsoft** | Make a Microsoft Entra account local, after a confirmation: it signs in with its password, or sets one with **Forgot password**. For an account linked to the wrong Microsoft account. Shown for Microsoft Entra accounts. |
+| **Unlink from single sign-on** | The same for an account linked to OpenID Connect. |
 | **Data access** | Open the user on the **Data access** tab. Shown to people with access to all data, on other people's rows. |
 | **Delete** | Remove the user permanently. The records the user worked on stay, without the user. You cannot delete your own account. To block a person's access and keep the account, disable it instead. |
 
@@ -116,18 +117,19 @@ When you edit a user, the window has two tabs: **Identity**, with the fields abo
 
 **Send invite**, **Invite** and **Save and invite** email the person an invitation, after a confirmation.
 
-In a workspace without Microsoft sign-in, the invitation holds a link to set a password. The link is valid for 7 days by default; a new invitation sends a new link.
+In a workspace without single sign-on, the invitation holds a link to set a password. The link is valid for 7 days by default; a new invitation sends a new link.
 
-In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) is connected, the confirmation also asks how the person will sign in:
+In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) is connected, or [OpenID Connect](authentication.md#openid-connect) turned on, the confirmation also asks how the person will sign in:
 
 | Choice | The invitation |
 |--------|----------------|
 | **With Microsoft** (default) | Asks the person to open the workspace and choose **Sign in with Microsoft**. It holds no password link. Their first Microsoft sign-in links the account to their Microsoft identity and enables it. |
-| **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without Microsoft sign-in. For people outside your directory, such as consultants. |
+| **With Keycloak** (default, with the name given to your OpenID Connect server) | The same with your own server: the person chooses its button on the sign-in page. |
+| **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without single sign-on. For people outside your directory, such as consultants. |
 
-The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
+The account shows **Invited** until the person's first sign-in. So does an account created as **Enabled**, when the person is invited to use single sign-on, has no password and never signed in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page. Changing the person's email address cancels the links sent to the former one: send a new link to the new address.
 
-One way in is valid at a time: a **With Microsoft** invitation cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
+One way in is valid at a time: an invitation **With Microsoft** or with your own server cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
 
 ## Multi-Role Assignment
 
@@ -172,3 +174,14 @@ A new account starts with the **Contact** system role and no permissions. The pe
 > Your account has no access yet. Ask your administrator to grant you access.
 
 Administrators receive an email when this happens. To give the person access, open **Administration → Users**, find them by their **Pending access** status, and assign a role.
+## Sign-in with OpenID Connect
+
+When [OpenID Connect](authentication.md#openid-connect) is on, first sign-ins follow the same rules: a new person gets an account with the **Contact** role, an existing account is linked after a confirmation by email, and an **Invited** account without a password is linked at once.
+
+Three points differ from Microsoft Entra:
+
+- Kadratis takes only the first and last names from the server, when the account has none. Every field stays editable here.
+- No sync runs at night. When someone leaves, disable their account in Kadratis.
+- An account linked to the wrong person, or to an account created again on the server, is released with **Unlink from single sign-on**.
+
+A linked account cannot be sent an invitation or a password reset. A password it held before it was linked stays valid. See [What happens to the accounts](on-premise/sso-openid-connect.md#accounts).

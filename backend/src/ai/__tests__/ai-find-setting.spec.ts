@@ -235,11 +235,11 @@ async function testTheInstallationOnSite() {
       assert.ok(items.every((item: any) => !('held_by' in item) && !/^(?:org\.billing|org\.sample-data|platform\.)/.test(item.id) && item.words_not_found.length > 0), query);
     }
   });
-  // Authentication without the Microsoft connection: not offered.
+  // Authentication without the Microsoft connection: offered for OpenID Connect.
   await withMode(false, async () => {
     (Features as any).ENTRA_SSO = false;
-    const { items } = await find(ADMINISTRATOR, { query: 'Microsoft Entra' });
-    assert.ok(items.every((item: any) => item.id !== 'org.auth' && item.words_not_found.length > 0), JSON.stringify(items));
+    const { items } = await find(ADMINISTRATOR, { query: 'OpenID Connect' });
+    assert.deepEqual([items[0]?.id, items[0]?.you_can_open], ['org.auth', true]);
   });
 }
 

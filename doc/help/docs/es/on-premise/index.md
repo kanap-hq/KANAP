@@ -13,6 +13,7 @@ Kadratis puede desplegarse on-premise en **modo de un solo espacio de trabajo** 
 - **[Referencia de la configuración](configuration-reference.md):** cada variable del archivo `.env`, con su valor predeterminado y el momento en que se aplica un cambio
 - **[Operaciones](operations.md):** versiones y actualizaciones, copia de seguridad y restauración, monitorización y solución de problemas
 - **[SSO con Microsoft Entra](sso-entra.md):** inicio de sesión único opcional con Microsoft Entra ID
+- **[SSO con OpenID Connect](sso-openid-connect.md):** inicio de sesión único opcional con su propio servidor, por ejemplo Keycloak
 
 ## Qué incluye
 
@@ -21,7 +22,7 @@ Kadratis puede desplegarse on-premise en **modo de un solo espacio de trabajo** 
 - Aprovisionamiento en el primer arranque (espacio de trabajo, usuario administrador, suscripción)
 - Autenticación local con usuario y contraseña (sin dependencias externas)
 - Correo opcional mediante la API de Resend o un SMTP gestionado por el cliente
-- SSO opcional con Microsoft Entra
+- Inicio de sesión único opcional: Microsoft Entra ID u OpenID Connect
 - Funciones de IA opcionales, con su propio proveedor
 
 ## Qué está desactivado

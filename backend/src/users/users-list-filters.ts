@@ -118,20 +118,17 @@ export function compileAccountTypeFilter(model: any, nextParam: ParamNameFactory
   const { values, isEmptySet, isSet } = readSetValues(model);
   if (isEmptySet) return { sql: '1=0', params: {} };
   if (!isSet || values.length === 0) return null;
-  const hasLocal = values.includes('local');
-  const hasEntra = values.includes('entra');
-  if (hasLocal && hasEntra) {
-    return {
-      sql: `(u.external_auth_provider IS NULL OR u.external_auth_provider = 'entra')`,
-      params: {},
-    };
-  }
-  if (hasLocal) return { sql: 'u.external_auth_provider IS NULL', params: {} };
-  if (hasEntra) {
+  const providers = ['entra', 'oidc'].filter((provider) => values.includes(provider));
+  const conditions: string[] = [];
+  const params: Record<string, any> = {};
+  if (values.includes('local')) conditions.push('u.external_auth_provider IS NULL');
+  if (providers.length > 0) {
     const param = nextParam();
-    return { sql: `u.external_auth_provider = :${param}`, params: { [param]: 'entra' } };
+    conditions.push(`u.external_auth_provider IN (:...${param})`);
+    params[param] = providers;
   }
-  return { sql: '1=0', params: {} };
+  if (conditions.length === 0) return { sql: '1=0', params: {} };
+  return { sql: conditions.length > 1 ? `(${conditions.join(' OR ')})` : conditions[0], params };
 }
 
 export function compileUserListFilters(

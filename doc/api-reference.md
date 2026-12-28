@@ -24,7 +24,7 @@ JWT_REFRESH_TOKEN_TTL=4h      # Inactivity timeout / sliding window (default: 4h
 Rate limiting (default enabled):
 - `RATE_LIMIT_ENABLED=true` to keep app-level throttling on; set `false` for local testing.
 - `RATE_LIMIT_TRUST_PROXY`: the number of reverse proxies in front of the API (`false`, `true` for one, or 1 to 3). The client address, which the limits and the audit log use, is then read from `X-Forwarded-For`. Unset or invalid: one proxy in single-tenant mode, none in multi-tenant mode. The start-up log has a `[RATE-LIMIT]` line that says which applies.
-- Limits count per client address: `POST /auth/login` 60 a minute; Microsoft sign-in (`GET /auth/entra/callback`, `POST /auth/entra/session`, `POST /auth/entra/link`) 60 a minute.
+- Limits count per client address: `POST /auth/login` 60 a minute; sign-in with Microsoft or OpenID Connect (`GET /auth/{entra,oidc}/callback`, `POST /auth/{entra,oidc}/session`, `POST /auth/{entra,oidc}/link`, `GET /auth/oidc/login`) 60 a minute. `POST /admin/auth/oidc/test` counts per user: 10 a minute.
 - `POST /auth/refresh` first counts renewals per refresh token (`auth/refresh-session-limit.ts`, `RATE_LIMITS.authRefreshSession`): the 31st renewal of one token within a minute gets a 429 with `Retry-After`, and the token stays refused for the next 60 seconds, whatever the client address. Every open tab renews with the same cookie, since the access token lives in memory. The token is the cookie, else `refresh_token` in the body; the key is a SHA-256 of the tenant and the token. A renewal refused per token does not count against the client address, so a client that loops does not take the budget of its neighbours. The route then allows 120 renewals a minute per client address and tenant (`RATE_LIMITS.authRefresh`, `TenantRateLimitGuard`): a renewal comes about every 14 minutes per open tab and at each page load, and the people of one organisation often share one outbound address. A request without a token counts against the address limit only and gets 400. A refused origin gets its 403 before anything is counted.
 - `POST /auth/login` also counts attempts per account and client address (`auth/login-attempt-limit.ts`): after 5 refused attempts within 15 minutes for one address typed (lower case, without spaces) from one client address in one tenant, that pair gets the same 429 for 15 minutes, before the password check, whether the account exists or not, with `Retry-After` in seconds. A successful sign-in clears the pair's count, a completed password reset (`POST /auth/password-reset/complete`) clears the counts of that account from every client address, and an attempt that ends in an error other than a refusal does not count. The window is fixed: it opens at the first attempt. The fifth refusal writes one `login_failed` event with the reason `too_many_attempts`; the attempts refused during the block write none.
 - Defaults: `POST /auth/login` (60/60s per address, 5 refused attempts per account and address in 15m), `POST /auth/password-reset/request` (3/15m), `POST /auth/password-reset/complete` (5/10m), `POST /public/start-trial` (5/10m), `POST /public/activate-trial` (10/10m), `POST /public/contact` (5/10m), `POST /auth/logout` (600/60s), `GET /public/tenant-info` (3000/60s).
@@ -79,6 +79,7 @@ Request bodies (`backend/src/common/body-parsers.ts`):
 
 ### Microsoft Entra SSO
 - POST `/auth/entra/setup/start` → `{ url }`
+  - `409` `SSO_OTHER_PROVIDER` while the workspace's OpenID Connect sign-in is on: a workspace has one provider.
   - Requires tenant context, `organization:admin` and `users:admin` (`@RequireLevel` plus a one-entry `@RequireAnyLevel`, GET and POST), reserved to unscoped data access (`403 DATA_ACCESS_LIMITED` for a limited person): its return replaces the tenant's directory, and the directory sync then disables the linked accounts that directory does not know.
   - Reads `req.tenant` (blocked on the platform-admin host) and signs a short-lived `state` containing the OIDC `nonce` before returning an Entra consent URL. The SPA immediately navigates to the returned URL.
   - The nonce is validated from signed `state`, not from a browser cookie, so callbacks work across tenant subdomains and custom/on-prem domains.
@@ -101,14 +102,42 @@ Request bodies (`backend/src/common/body-parsers.ts`):
   - Body: `{ handoff: string }`.
   - Validates that the handoff tenant matches `req.tenant`, issues app tokens, sets the `HttpOnly` `refresh_token` cookie on the tenant host, and returns `{ access_token, expires_in, refresh_expires_in, redirectTo }`.
 
+### OpenID Connect sign-in
+A workspace's own server (tested with Keycloak 26). Available in both modes, without a feature flag. Every route answers on a tenant host only.
+
+- GET `/auth/oidc/login?redirectTo=/path`
+  - Public. 302 to the server's authorization endpoint (authorization code, PKCE S256, `state`, `nonce`). The sign-in in progress is kept in an encrypted `HttpOnly` cookie for 10 minutes. A failure returns to `/login?ssoError=<code>`.
+- GET `/auth/oidc/callback`
+  - Public. Return address to register on the server. Exchanges the code, verifies the ID token (signature, issuer, audience, nonce, dates with 60 seconds of tolerance), reads userinfo when the token lacks the email or `email_verified`. With the verified address required, the address of another email field must be the one in `email`, the only one `email_verified` speaks of.
+  - Sign-in: finds the account by issuer subject (`external_auth_provider='oidc'`, `external_subject`), else follows the rules of the Microsoft sign-in: an account created with the Contact role, an `invited` account without a password linked at once, any other account sent a confirmation link (`/login/link-account#token=...`) with a return to `/login?ssoNotice=SSO_LINK_SENT#to=<email>`. Then redirects to `/login/callback#handoff=...&provider=oidc`.
+  - Refusals return to `/login?ssoError=<code>`: `SSO_SIGN_IN_NOT_SET_UP`, `SSO_NOT_ALLOWED`, `SSO_ACCOUNT_LINKED`, `SSO_LINK_NEEDS_EMAIL`, or an `oidc_*` code.
+  - Test of the settings: writes nothing but the result of the test, and returns to `/admin/auth#oidcTest=<result>`.
+- POST `/auth/oidc/session`
+  - Public, body `{ handoff: string }`. Same answer and same cookie as POST `/auth/entra/session`. The hand-off works once, in the browser that signed in: the callback leaves its other half there in an `HttpOnly` cookie.
+- POST `/auth/oidc/link`
+  - Public, body `{ token: string }`. Links the account the confirmation names, keeps its password, and returns `{ linked: true }`. `400` `SSO_LINK_INVALID` or `SSO_ACCOUNT_LINKED`.
+- GET `/admin/auth/oidc`
+  - Requires `organization:reader`. Returns `{ settings, encryption_available, email_available, tested, last_test, active, sign_in_open, administrator_has_password, redirect_uri }`. `settings` is `null` before the first save and never holds the client secret.
+- PUT `/admin/auth/oidc`
+  - This route and the next three require `organization:admin` and `users:admin`, reserved to unscoped data access. Those that change the settings answer the same state as GET.
+  - Body: `{ display_name, issuer, client_id, client_secret?, scopes?, email_claim?, require_verified_email? }`. Without `client_secret`, the stored one stays; a new `issuer` asks for it again. A change of anything but `display_name` asks for a new test; while the sign-in is on, it is closed until that test passes.
+  - `400` `OIDC_FIELD_REQUIRED`, `OIDC_SECRET_REQUIRED`, `OIDC_SCOPES_INVALID`; `409` `OIDC_ISSUER_LOCKED` (sign-in on), `OIDC_ENCRYPTION_KEY_MISSING`.
+- POST `/admin/auth/oidc/test`
+  - Tests the saved settings. Returns `{ url }`, where the administrator signs in, or `{ ok: false, code, detail }` when the server already refuses the address, the client, the return address or the scopes. `409` `OIDC_NOT_SAVED`.
+- POST `/admin/auth/oidc/activate`
+  - Turns the sign-in on. `409` `OIDC_TEST_REQUIRED` without a passed test of the saved settings, `SSO_OTHER_PROVIDER` when Microsoft is connected.
+- DELETE `/admin/auth/oidc`
+  - Deletes settings that are not in use. `409` `OIDC_IN_USE` when the sign-in is on: use POST `/admin/auth/disconnect`.
+
+### Sign-in connection
 - GET `/admin/auth/settings`
   - Requires `organization:reader` and a tenant host. `directory_sync.consent_url` (the Microsoft approval address, signed in the caller's name; a granted consent starts a sync) is `null` unless the caller has access to all data and is an Administrator or holds both `organization:admin` and `users:admin`.
   - Returns `{ sso_provider, sso_enabled, entra_tenant_id, entra_metadata, directory_sync, disconnect }` for the current tenant. Used by the **Administration → Authentication** UI to show status and surface the “Test Microsoft sign-in” button (which simply calls `/auth/entra/login`).
-  - `disconnect` (null when not connected): `{ keep_password, need_password, password_required }`, what a disconnect does. Among the linked accounts that may sign in with a password (`enabled` or `invited`, main role other than Contact), how many keep a password and how many have none; the caller counts with the first when `password_required` (they have no password and must give one).
+  - `sso_provider` is `none`, `entra` or `oidc`. `disconnect` (null without a connection of either kind): `{ keep_password, need_password, password_required }`, what a disconnect does. Among the linked accounts that may sign in with a password (`enabled` or `invited`, main role other than Contact), how many keep a password and how many have none; the caller counts with the first when `password_required` (they have no password and must give one).
 - POST `/admin/auth/directory-sync`
   - Requires `organization:admin` and `users:admin` (`@RequireLevel` plus a one-entry `@RequireAnyLevel`: PermissionGuard asks for both), reserved to unscoped data access (`403 DATA_ACCESS_LIMITED` for a limited person). Runs the directory sync now and returns its result; `409` `DIRECTORY_SYNC_RUNNING` while another sync of the tenant runs.
 - POST `/admin/auth/disconnect`
-  - Requires `organization:admin` and `users:admin`, reserved to unscoped data access (`403 DATA_ACCESS_LIMITED` for a limited person); the waits of the bulk writes (statement limit 2 min). Body (optional): `{ password?: string }`. In the request's transaction: takes the tenant's Microsoft connection lock alone (Microsoft sign-ins hold it shared), then locks the linked accounts and the caller by id; clears `sso_provider`, `sso_enabled`, `entra_tenant_id`, `entra_metadata`; removes the link of every linked account of the tenant (`external_auth_provider`, `external_subject`, `external_synced_at`; the password stays; one `users` audit entry per account, `source_ref = 'entra-disconnect'`, written in one batch); voids the pending link confirmations; writes the tenant's audit entry. No e-mail is sent; open sessions stay open.
+  - Requires `organization:admin` and `users:admin`, reserved to unscoped data access (`403 DATA_ACCESS_LIMITED` for a limited person); the waits of the bulk writes (statement limit 2 min). Body (optional): `{ password?: string }`. In the request's transaction: takes the tenant's sign-in connection lock alone (sign-ins hold it shared), then locks the linked accounts and the caller by id; clears `sso_provider`, `sso_enabled`, `entra_tenant_id`, `entra_metadata`; removes the link of every linked account of the tenant (`external_auth_provider`, `external_subject`, `external_synced_at`; the password stays; one `users` audit entry per account, `source_ref` `entra-disconnect` or `oidc-disconnect`, written in one batch); for OpenID Connect, deletes the server's settings and secret; voids the pending link confirmations; writes the tenant's audit entry. No e-mail is sent; open sessions stay open.
   - A caller without a password must give one of at least 8 characters, written with the rest; a caller who has one is not asked and `password` is ignored.
   - Returns `{ ok: true, accounts_made_local }`. `400` `LOCAL_PASSWORD_REQUIRED` (nothing written), `409` `SSO_NOT_CONNECTED` when the tenant is not connected (a second disconnect at the same time).
 
@@ -116,8 +145,9 @@ Request bodies (`backend/src/common/body-parsers.ts`):
 - GET `/public/tenant-info`
   - Resolves tenant metadata for the current host.
   - Returns branding-aware tenant metadata for valid tenant hosts:
-    - `{ slug, name, displayName, logoPath, logoVersion, useLogoInDark, primaryColorLight, primaryColorDark, microsoftSignIn }`
+    - `{ slug, name, displayName, logoPath, logoVersion, useLogoInDark, primaryColorLight, primaryColorDark, microsoftSignIn, oidcSignIn }`
     - `microsoftSignIn` is true when the installation has Microsoft sign-in (`ENTRA_SSO`) and the tenant is connected to a directory; the sign-in page greys out its Microsoft button otherwise. Nothing else about the connection is given.
+    - `oidcSignIn` is the name on the button of the workspace's OpenID Connect sign-in, or `null` when it is off.
     - `displayName` is the organisation name the workspace shows (header, sign-in, tab title), or `null` when none was chosen (empty, or the on-premise default `My Organization`): the app then shows the product name.
     - `logoPath` is a relative API path (`/public/branding/logo`) or `null`.
     - `logoVersion` is a numeric cache-busting counter or `null` when no logo exists.
@@ -255,7 +285,7 @@ The state lives in `tenants.metadata.demo` (no table of its own). Status values:
 - POST `/admin/sample-data/reset` → `202` with the `resetting` state
   - Body: `{ confirm_name: string }`, compared to `workspace_name` with surrounding spaces and case ignored. `400` `confirmation_mismatch` otherwise (also when missing).
   - Allowed when the status is `loaded` or `failed`, whatever the subscription (frozen, trial expired, subscribed). With the status `idle`, allowed only while the trial runs (subscription `trialing`, trial end ahead) in a workspace that holds data: `403` `reset_trial_only` once the trial is over, `409` `demo_status_conflict` when the workspace is still in its starting state. `409` `demo_status_conflict` for any other status; `409` `tenant_reset_running` if another reset holds the lock. `GET` says it in advance (`can_reset`).
-  - Runs `TenantResetService` in the background. It keeps real users and their roles, the subscription, the workspace name, address and logo, the Microsoft sign-in setup, the AI settings and the audit log (plus one audit entry with source reference `demo-reset`). Workspace settings (currencies, budget columns, classification catalog) go back to defaults. Storage objects are deleted after the commit.
+  - Runs `TenantResetService` in the background. It keeps real users and their roles, the subscription, the workspace name, address and logo, the single sign-on setup, the AI settings and the audit log (plus one audit entry with source reference `demo-reset`). Workspace settings (currencies, budget columns, classification catalog) go back to defaults. Storage objects are deleted after the commit.
   - While the status is `resetting`, every other write request of the workspace gets `409` `tenant_resetting` (reads, token refresh and sign-out still work).
   - After a successful reset, every enabled user with the Administrator role gets an e-mail (who, when, link to the workspace), if e-mail is enabled. A failure to send never fails the reset. The e-mail is sent by the service, also when another API process finishes a reset a stopped process left.
   - A reset that fails changes nothing: the state goes back to what it was, with `reset_failed_at` set, and the page shows the failure.
@@ -2325,14 +2355,15 @@ POST  /spend-versions/v-2025/allocations/bulk-upsert []
   - Enforces the user limit only when a platform administrator has set one on the tenant's plan (`seat_limit` not null): fails with 400 when the number of `enabled` users has reached it. No limit applies by default.
 - POST `/users/:id/disable` → sets user `status='disabled'`
   - Requires: users:admin level
-- POST `/users/:id/unlink-microsoft` → makes the account local: `external_auth_provider`, `external_subject` and `external_synced_at` cleared, the password kept, one audit entry. A local account is left as it is.
+- POST `/users/:id/unlink-microsoft` → makes an account linked to Microsoft or to OpenID Connect local: `external_auth_provider`, `external_subject` and `external_synced_at` cleared, the password kept, one audit entry. A local account is left as it is.
   - Requires: users:admin level, reserved to unscoped data access. The person's row is locked first.
 - POST `/users/:id/invite` → sets user `status='invited'` (an invited user does not count toward a user limit); an `enabled` user keeps its status
   - Requires: users:admin level
-  - Body (optional): `{ sign_in: 'password' | 'microsoft' }`, `password` when absent. Another value: `400`.
+  - Body (optional): `{ sign_in: 'password' | 'microsoft' | 'oidc' }`, `password` when absent. Another value: `400`.
   - `password`: e-mails a password setup CTA pointing to `/accept-invite#token=...`. The token reuses the password-reset pipeline (same `purpose` and signing key) with its own lifetime, `INVITE_LINK_TTL` (default 7 days; reset links keep `PASSWORD_RESET_TTL`), and automatically enables the user once a password is set.
   - `microsoft`: only in a workspace with Microsoft Entra sign-in connected (`sso_provider='entra'`, `sso_enabled`, an Entra tenant id), else `400` `MICROSOFT_SIGN_IN_NOT_SET_UP` (`Microsoft sign-in is not set up for this workspace.`). E-mails a button to the workspace address and asks the person to sign in with Microsoft; no token is issued. The first Microsoft sign-in links the account (by e-mail) and enables an `invited` account.
-  - An account already linked to Entra (`external_auth_provider='entra'`) is refused (`400`) with either value.
+  - `oidc`: the same with the workspace's OpenID Connect sign-in, under its button name, else `400` `SSO_SIGN_IN_NOT_SET_UP`.
+  - An account already linked to Microsoft or OpenID Connect (`external_auth_provider`) is refused (`400`) with either value.
   - The link uses the same address as password reset links (the tenant's address in multi-tenant mode). Without a configured address: `400` `APP_URL_NOT_CONFIGURED` (`application URL is not configured: set APP_BASE_URL`), on every route that sends such a link.
   - The invitation is committed before its e-mail is sent: a failed send answers `502` `INVITATION_EMAIL_NOT_SENT`; the invitation stays saved and inviting again sends a new link.
 

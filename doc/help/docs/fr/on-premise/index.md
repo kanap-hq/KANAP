@@ -13,6 +13,7 @@ Kadratis peut être déployé on-premise en **mode single-tenant**, avec Docker 
 - **[Référence de la configuration](configuration-reference.md) :** chaque variable du fichier `.env`, avec sa valeur par défaut et le moment où un changement s'applique
 - **[Opérations](operations.md) :** versions et mises à jour, sauvegarde et restauration, supervision, dépannage
 - **[SSO Microsoft Entra](sso-entra.md) :** authentification unique facultative avec Microsoft Entra ID
+- **[SSO OpenID Connect](sso-openid-connect.md) :** authentification unique facultative avec votre propre serveur, par exemple Keycloak
 
 ## Ce qui est inclus
 
@@ -21,7 +22,7 @@ Kadratis peut être déployé on-premise en **mode single-tenant**, avec Docker 
 - Provisionnement au premier démarrage (tenant, utilisateur administrateur, abonnement)
 - Authentification locale par identifiant et mot de passe (sans dépendance externe)
 - E-mail facultatif via l'API Resend ou un serveur SMTP géré par le client
-- SSO Microsoft Entra facultatif
+- Authentification unique facultative : Microsoft Entra ID ou OpenID Connect
 - Fonctions d'IA facultatives, avec votre propre fournisseur
 
 ## Ce qui est désactivé

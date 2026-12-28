@@ -50,7 +50,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Administración > Usuarios**
 
-**Qué hacer.** Haga clic en **Nuevo**, introduzca el **Correo electrónico** de su colega, elija un rol en **Roles**, por ejemplo **Lector de presupuesto**, y luego **Guardar e invitar**. Para que sus colegas inicien sesión con Microsoft Entra ID, configure el SSO en **Administración > Autenticación**.
+**Qué hacer.** Haga clic en **Nuevo**, introduzca el **Correo electrónico** de su colega, elija un rol en **Roles**, por ejemplo **Lector de presupuesto**, y luego **Guardar e invitar**. Para que sus colegas inicien sesión con su cuenta de empresa (Microsoft Entra ID u OpenID Connect), configure el SSO en **Administración > Autenticación**.
 
 **Qué ve.** Su colega aparece con el estado **Invitado** y recibe un correo con un enlace para elegir su contraseña. **Lector de presupuesto** lee las líneas, los contratos y los informes sin modificarlos.
 

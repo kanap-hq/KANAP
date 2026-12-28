@@ -98,7 +98,7 @@ export class Tenant {
   metadata!: Record<string, any>;
 
   @Column('text', { default: 'none' })
-  sso_provider!: 'none' | 'entra';
+  sso_provider!: 'none' | 'entra' | 'oidc';
 
   @Column('text', { nullable: true })
   entra_tenant_id!: string | null;
