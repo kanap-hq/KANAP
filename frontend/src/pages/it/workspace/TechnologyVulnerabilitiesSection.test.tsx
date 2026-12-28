@@ -1,5 +1,5 @@
 import '../../../i18n';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -54,6 +54,7 @@ function renderSection(canEdit: boolean, path = '/it/technologies/TEC-7/complian
 
 describe('TechnologyVulnerabilitiesSection', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     getMock.mockReset();
     postMock.mockReset();
     navigate.mockReset();
@@ -377,6 +378,29 @@ describe('TechnologyVulnerabilitiesSection', () => {
       '10.142·1··3See', 'Versions nothing uses', '12.0·····0', '11.0·3···3',
     ]);
     expect(getMock).toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/published');
+  });
+
+  it('folds the versions nothing uses, keeps the choice, and does not read them while folded', async () => {
+    window.localStorage.clear();
+    answers(
+      summary({ cves: 4, versions: [version({}), unusedVersion('v-11', '11.0')] }),
+      { versions: [{ version_id: 'v-11', label: '11.0', open: { ...zero, high: 3 }, total: 3 }] },
+    );
+    const texts = () => within(screen.getByRole('table', { name: 'Vulnerabilities' })).getAllByRole('row').slice(1).map((row) => row.textContent);
+    renderSection(false);
+    const title = await screen.findByRole('button', { name: 'Versions nothing uses' });
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(title);
+    expect(texts()).toEqual(['10.142·1··3See', 'Versions nothing uses']);
+    cleanup();
+    getMock.mockClear();
+    renderSection(false);
+    const kept = await screen.findByRole('button', { name: 'Versions nothing uses' });
+    expect(kept).toHaveAttribute('aria-expanded', 'false');
+    expect(getMock).not.toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/published');
+    fireEvent.click(kept);
+    await waitFor(() => expect(texts()).toHaveLength(3));
+    window.localStorage.clear();
   });
 
   it('shows the published CVE of an unused technology under the sentence that nothing uses it', async () => {

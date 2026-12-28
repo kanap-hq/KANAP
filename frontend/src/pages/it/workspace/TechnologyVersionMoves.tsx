@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 
 /** One typed version the catalog writes otherwise, of `GET /technologies/:id/version-moves`. */
 type VersionMove = {
@@ -41,8 +42,7 @@ export default function TechnologyVersionMoves({ technologyId, versionKey, onMov
     try {
       await api.post(`/technologies/${technologyId}/version-moves`, { from_version_id: item.from.id, to_version_id: item.to.id });
       await onMoved();
-      await queryClient.invalidateQueries({ queryKey: ['technology-version-moves', technologyId] });
-      await queryClient.invalidateQueries({ queryKey: ['vulnerabilities'] });
+      await invalidateTechnologyLinks(queryClient);
     } catch (err) {
       onError(getApiErrorMessage(err, t, t('workspace.technology.messages.saveFailed')));
     } finally {

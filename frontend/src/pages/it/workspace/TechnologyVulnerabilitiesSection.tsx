@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, Link, Typography, useTheme } from '@mui/material';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -7,6 +8,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import api from '../../../api';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { useFeatures } from '../../../config/FeaturesContext';
+import { useLocalStorageState } from '../../../hooks/useLocalStorageState';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { TECHNOLOGY_IDENTIFIERS_ANCHOR, TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
@@ -104,7 +106,7 @@ type Props = {
  * The vulnerabilities of a technology, for its Compliance tab: one line per version in use, with
  * its servers, the CVE still to review in one column per severity, and their total. Under their own
  * title come the versions nothing uses, with their published CVE by severity, read apart and after
- * (no alert, no counter). "See" opens the Vulnerabilities page on an installed version that has a
+ * (no alert, no counter). That title folds them, on every technology, and the browser keeps the choice. "See" opens the Vulnerabilities page on an installed version that has a
  * CVE: on those the line counts when it has some, on every state otherwise. The count next to the
  * title is of distinct CVE the lines count. What they leave out, on an operating system in the alerts
  * for some of its servers, is said above them with its own link; "See everything" opens every state.
@@ -120,6 +122,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const queryClient = useQueryClient();
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unusedFolded, setUnusedFolded] = useLocalStorageState('kanap.technologyVulnerabilities.unusedFolded', false);
   const query = useQuery({
     queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
     queryFn: async () => (await api.get<VulnerabilitySectionData>(`/technologies/${technologyId}/vulnerabilities/summary`)).data,
@@ -144,13 +147,13 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const published = useQuery({
     queryKey: ['vulnerabilities', 'technology', technologyId, 'published', unusedIds.join(','), search],
     queryFn: async () => (await api.get<{ versions: PublishedVersion[] }>(`/technologies/${technologyId}/vulnerabilities/published`)).data,
-    enabled: readPublished,
+    enabled: readPublished && !unusedFolded,
     // The heaviest technologies take a few seconds: not read again on every return to the window.
     staleTime: 5 * 60 * 1000,
   });
   // While something was not looked up, a line of dots would read as "none known".
   const complete = search === 'searched' || search === 'unused';
-  const unused = (readPublished ? published.data?.versions ?? [] : []).filter((row) => complete || row.total > 0);
+  const unused = (readPublished && !unusedFolded ? published.data?.versions ?? [] : []).filter((row) => complete || row.total > 0);
   // A line of dots reads as "none known": only a successful search shows one.
   const showInstalled = installed.length > 0 && (installed.some((row) => row.cves > 0) || (search === 'searched' && cves > 0));
   // The page's technology filter takes the reference: a raw id would show in it.
@@ -182,7 +185,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
 
   const rows: Row[] = [
     ...(showInstalled ? installed.map((version) => ({ kind: 'installed' as const, version })) : []),
-    ...(unused.length > 0 ? [{ kind: 'title' as const }] : []),
+    ...(unused.length > 0 || (readPublished && unusedFolded) ? [{ kind: 'title' as const }] : []),
     ...unused.map((version) => ({ kind: 'unused' as const, version })),
   ];
   // One header serves both kinds of lines: it says what its figures count.
@@ -197,7 +200,24 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
         if (row.kind === 'title') {
           return (
             <Box component="span" data-testid="vulnerabilities-unused-title" sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 500, color: 'kanap.text.secondary', pt: 1 }}>
-              {t('pages.vulnerabilities.section.unusedVersions')}
+              <Box
+                component="button"
+                type="button"
+                aria-expanded={!unusedFolded}
+                onClick={() => setUnusedFolded((folded) => !folded)}
+                sx={{
+                  all: 'unset',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  cursor: 'pointer',
+                  '&:hover': { color: 'kanap.text.primary' },
+                  '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2, borderRadius: '2px' },
+                }}
+              >
+                <KeyboardArrowRightIcon aria-hidden sx={{ fontSize: 16, transition: 'transform 120ms', transform: unusedFolded ? 'none' : 'rotate(90deg)' }} />
+                {t('pages.vulnerabilities.section.unusedVersions')}
+              </Box>
               <InfoHint text={t('pages.vulnerabilities.section.unusedVersionsHint')} />
             </Box>
           );
@@ -332,10 +352,10 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
               ariaLabel={t('pages.vulnerabilities.section.title')}
             />
           )}
-          {readPublished && published.isLoading && (
+          {readPublished && !unusedFolded && published.isLoading && (
             <RelationsEmpty><span role="status">{t('pages.vulnerabilities.section.publishedLoading')}</span></RelationsEmpty>
           )}
-          {readPublished && published.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.publishedFailed')}</RelationsEmpty>}
+          {readPublished && !unusedFolded && published.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.publishedFailed')}</RelationsEmpty>}
           {cves > 0 && (
             <Box sx={{ mt: 1 }}>
               <Link component={RouterLink} to={`${pageBase}&alerts=all&state=all`} underline="hover" sx={{ fontSize: 13 }}>

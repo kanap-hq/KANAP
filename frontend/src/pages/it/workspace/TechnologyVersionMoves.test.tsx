@@ -14,6 +14,9 @@ const postMock = vi.mocked(api.post);
 function renderMoves() {
   const onMoved = vi.fn(async () => undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // What the other tabs hold: the servers and the applications of the technology.
+  client.setQueryData(['technology-assets', 'tech-1'], []);
+  client.setQueryData(['asset-technologies', 'asset-1'], []);
   render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
@@ -21,7 +24,7 @@ function renderMoves() {
       </QueryClientProvider>
     </ThemeProvider>,
   );
-  return { onMoved };
+  return { onMoved, client };
 }
 
 const move = { from: { id: 'v-typed', label: '22.04' }, to: { id: 'v-lts', label: '22.04 LTS' }, servers: 3, applications: 1, applications_hidden: false };
@@ -35,12 +38,14 @@ describe('TechnologyVersionMoves', () => {
   it('says what is on the typed version and moves it on the button only', async () => {
     getMock.mockResolvedValue({ data: { moves: [move] } } as any);
     postMock.mockResolvedValue({ data: { ok: true } } as any);
-    const { onMoved } = renderMoves();
+    const { onMoved, client } = renderMoves();
     expect(await screen.findByText('On 22.04: 3 servers, 1 application. The catalog has 22.04 LTS.')).toBeTruthy();
     expect(postMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Move to 22.04 LTS' }));
     await waitFor(() => expect(onMoved).toHaveBeenCalled());
     expect(postMock).toHaveBeenCalledWith('/technologies/tech-1/version-moves', { from_version_id: 'v-typed', to_version_id: 'v-lts' });
+    await waitFor(() => expect(client.getQueryState(['technology-assets', 'tech-1'])?.isInvalidated).toBe(true));
+    expect(client.getQueryState(['asset-technologies', 'asset-1'])?.isInvalidated).toBe(true);
   });
 
   it('says that declarations out of reach stay', async () => {

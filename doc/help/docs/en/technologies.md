@@ -189,7 +189,7 @@ The check adds the new versions, CPE product identifiers and CVE.org names of th
 
 Two lines of the **Overview** tab connect what you typed by hand to the catalog. They show with the Member level on infrastructure:
 
-- **A technology that looks like a catalog entry**: above the versions, for example "This looks like VMware vSphere (Broadcom) in the catalog." **Attach** adds the identifiers and the versions it lacks, with their dates, and the publisher and the description when they are empty. The technology keeps its name, family, hosting type and links. When several entries could fit, no line shows.
+- **A technology that looks like a catalog entry**: at the top of the **Overview** and **Compliance** tabs, for example "This looks like VMware vSphere (Broadcom) in the catalog." **Attach** adds the identifiers and the versions it lacks, with their dates, and the publisher and the description when they are empty. The technology keeps its name, family, hosting type and links. When several entries could fit, nothing shows.
 - **Links on a typed version that the catalog has under a close label**: under the versions, for example "On 22.04: 3 servers. The catalog has 22.04 LTS." **Move to 22.04 LTS** moves them with their notes. The decisions and notes on their vulnerabilities follow. A server or an application already linked to the catalog version keeps that link, and the one on the typed version is removed. The link kept then holds both notes, one after the other (the same text once), and takes over the operating system mark. A link keeps its exact version when it is a number of the catalog version. The link kept takes the other's exact version when it has none. When the two differ, it keeps its own and writes the other in its notes. When the two notes are too long together, nothing moves: shorten one first. The typed version stays in the table, and the applications you cannot read stay on it. The history shows the move.
 
 #### Vulnerability identifiers
@@ -294,7 +294,7 @@ A summary of the vulnerabilities, one line per version in use of the technology,
 
 On an operating system, a version can be in the alerts only for the servers whose exact version is known. Its line then counts the vulnerabilities in the alerts. The others, which only concern the other servers, are counted above the table, for example "24 vulnerabilities excluded from alerts": the link opens them.
 
-The versions that no server and no application uses come last, under **Versions nothing uses**, with their published vulnerabilities by severity. They are there for information: they raise no alert, have no state to review and count nowhere, including next to the title.
+The versions that no server and no application uses come last, under **Versions nothing uses**, with their published vulnerabilities by severity. They are there for information: they raise no alert, have no state to review and count nowhere, including next to the title. Click the title to fold them: your browser remembers the choice, for every technology.
 
 When the technology or some of its versions are out of the alerts, a line at the top of the section says so: **Excluded from alerts**, **Excluded from alerts, except 2 versions** or **3 versions excluded from alerts**. On an operating system whose setting nobody has changed, the line says **In alerts for the servers whose exact version is known**. With the Member level on infrastructure, **Change** next to it opens the versions table of the Overview tab, where the switches are. See [Vulnerability alerts](#vulnerability-alerts).
 

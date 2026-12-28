@@ -37,7 +37,7 @@ function renderTab(canManage = true, technology: TechnologyDetail = TECHNOLOGY) 
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter>
-          <TechnologyComplianceTab technology={technology} canManage={canManage} onPatch={onPatch} />
+          <TechnologyComplianceTab technology={technology} canManage={canManage} onPatch={onPatch} onAttached={vi.fn(async () => undefined)} onError={vi.fn()} />
         </MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -105,8 +105,15 @@ describe('TechnologyComplianceTab', () => {
     expect(vi.mocked(api.get)).toHaveBeenCalledWith('/technologies/tech-1/vulnerabilities/summary');
   });
 
-  it('hides the vulnerabilities while the feed is off', () => {
+  it('proposes the catalog entry the technology looks like, first', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { suggestion: { key: 'ad', name: 'Active Directory', editor: 'Microsoft' } } } as any);
     renderTab();
+    expect(await screen.findByTestId('technology-catalog-suggestion')).toBeInTheDocument();
+    expect(vi.mocked(api.get)).toHaveBeenCalledWith('/technologies/tech-1/catalog-suggestion');
+  });
+
+  it('hides the vulnerabilities while the feed is off', () => {
+    renderTab(true, { ...TECHNOLOGY, catalog_key: 'ad' });
     expect(screen.queryByRole('region', { name: 'Vulnerabilities' })).not.toBeInTheDocument();
     expect(vi.mocked(api.get)).not.toHaveBeenCalled();
   });

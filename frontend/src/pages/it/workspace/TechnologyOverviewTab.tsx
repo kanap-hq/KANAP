@@ -1131,6 +1131,7 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
   const identifiersOpen = openState.id === technology.id ? openState.open : !hasIdentifiers;
   return (
     <Stack spacing={3.5}>
+      <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
       <Box>
         <SectionLabel>{t('workspace.technology.fields.description')}</SectionLabel>
         <AutosaveText
@@ -1143,9 +1144,6 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
           placeholder={t('workspace.technology.placeholders.description')}
         />
       </Box>
-      {canManage && !technology.catalog_key && technology.lifecycle !== 'retired' && (
-        <TechnologyCatalogSuggestion technology={technology} onAttached={onVersionsChanged} onError={onError} />
-      )}
       <VersionsTable
         technology={technology}
         canManage={canManage}

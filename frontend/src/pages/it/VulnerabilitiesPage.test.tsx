@@ -175,14 +175,14 @@ describe('VulnerabilitiesPage', () => {
     expect(grid.props!.getRowId(ROW_NONE)).toBe('row-2');
     expect(grid.props!.initialState.filter.filterModel).toEqual({ state: { filterType: 'set', values: ['to_review'] } });
     expect((grid.props!.columns as any[]).map((col) => col.field ?? col.colId)).toEqual([
-      'select', 'cve_id', 'severity', 'match_basis', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'match_sources', 'editor', 'asset', 'application', 'state', 'note', 'published_at',
+      'select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'match_sources', 'editor', 'asset', 'application', 'state', 'note', 'published_at', 'match_basis',
     ]);
     expect(column('published_at').filter).toBe('agDateColumnFilter');
     expect(column('published_at').sortable).not.toBe(false);
     // EPSS is shown as a percentage only. The exploited column stays hidden: the icon next to the severity carries that signal.
     // The default set was then 1,219 px, past the old 1,100 px budget. The summary still takes the rest.
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
-    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'match_basis', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at']);
+    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at', 'match_basis']);
     // The full publication date with a localized month and the year takes 35 more pixels, a CVE number of seven digits 20.
     expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1609);
     expect(column('exploited').defaultHidden).toBe(true);
@@ -1638,6 +1638,18 @@ describe('VulnerabilitiesPage', () => {
       expect(cell({ match_basis: 'version_in_range' })).toBe('');
       const { container } = render(<ThemeProvider theme={createAppTheme('light')}>{match.cellRenderer({ data: { ...ROW, ...verdict({ match_basis: 'sources_disagree' }), id: 'row-1' } })}</ThemeProvider>);
       expect(container.querySelector('[data-match]')).toHaveAttribute('aria-description', `To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);
+      // The column comes last: a mark beside the version says it without scrolling, with the same reason.
+      const doubt = (extra: Record<string, unknown>) => {
+        const Version = column('version').cellRenderer;
+        const { container: at, unmount } = render(<ThemeProvider theme={createAppTheme('light')}><Version data={{ ...ROW, version: '9.0', ...verdict(extra) }} /></ThemeProvider>);
+        const mark = at.querySelector('[data-doubt]')?.getAttribute('aria-label') ?? null;
+        unmount();
+        return mark;
+      };
+      expect(doubt({ match_basis: 'sources_disagree' })).toBe(`To confirm since ${day()}: concerned according to the NVD, CVE.org says it is not`);
+      expect(doubt({ match_basis: 'version_not_comparable' })).toContain('To confirm');
+      expect(doubt({ match_basis: 'version_in_range' })).toBeNull();
+      expect(doubt({ match_basis: 'sources_disagree', matching: false })).toBeNull();
       expect(cell({ matching: false })).toBe('Ruled out');
       expect(cell({ matching: false, verdict_source: null })).toBe('No longer matches');
       expect(grid.props!.getRowClass({ data: { ...ROW, matching: false } })).toBe('vulnerability-row-muted');

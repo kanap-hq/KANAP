@@ -328,7 +328,13 @@ export default function TechnologyWorkspacePage() {
           <TechnologyOperationsTab technology={technology} canManage={canManage} onPatch={patchTechnology} onError={setError} />
         )}
         {routeTab === 'compliance' && (
-          <TechnologyComplianceTab technology={technology} canManage={canManage} onPatch={patchTechnology} />
+          <TechnologyComplianceTab
+            technology={technology}
+            canManage={canManage}
+            onPatch={patchTechnology}
+            onAttached={async () => { await technologyQuery.refetch(); }}
+            onError={setError}
+          />
         )}
         {routeTab === 'relations' && <TechnologyRelationsTab id={technology.id} />}
         {routeTab === RECORD_HISTORY_TAB_KEY && (

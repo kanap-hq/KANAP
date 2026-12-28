@@ -37,6 +37,7 @@ import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
 import ForbiddenPage from '../ForbiddenPage';
 import {
+  DoubtMark,
   EPSS_HOME,
   ExploitedBadge,
   SEVERITY_FILTER_VALUES,
@@ -1017,10 +1018,17 @@ function SelectAllHeader() {
 }
 
 /** A row's version: its label, or "Not recorded" (potentially concerned) in quiet text. */
-function VersionCell({ data }: ICellRendererParams<VulnerabilityRow>) {
+function VersionCell({ data, kadratisShown = false }: ICellRendererParams<VulnerabilityRow> & { kadratisShown?: boolean }) {
   const { t } = useTranslation('it');
   if (!data) return null;
-  if (data.version != null) return <>{data.version}</>;
+  if (data.version != null) {
+    return (
+      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0, maxWidth: '100%', ...levelCellSx }}>
+        <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.version}</Box>
+        <DoubtMark row={data} kadratisShown={kadratisShown} />
+      </Box>
+    );
+  }
   return (
     <Tooltip title={t('pages.vulnerabilities.versionNoneHint')}>
       <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.versionNone')}</Box>
@@ -1395,19 +1403,6 @@ export default function VulnerabilitiesPage() {
         </Box>
       ) : null),
     },
-    // The rows that no longer match show under this filter only: the list leaves them out otherwise.
-    {
-      headerName: t('pages.vulnerabilities.columns.match'),
-      colId: 'match',
-      field: 'match_basis',
-      // Beside the severity, so that what is not certain is seen without scrolling.
-      width: 165,
-      sortable: false,
-      filter: CheckboxSetFilter,
-      floatingFilterComponent: CheckboxSetFloatingFilter,
-      filterParams: { getValues: matchValues, searchable: false },
-      cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <MatchCell row={p.data} kadratisShown={kadratisShown} /> : null),
-    },
     {
       headerName: t('pages.vulnerabilities.columns.exploited'),
       field: 'exploited',
@@ -1463,6 +1458,7 @@ export default function VulnerabilitiesPage() {
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: versionValues, emptyLabel: t('pages.vulnerabilities.versionNone') },
       cellRenderer: VersionCell,
+      cellRendererParams: { kadratisShown },
     },
     {
       headerName: t('pages.vulnerabilities.feeds.column'),
@@ -1531,6 +1527,19 @@ export default function VulnerabilitiesPage() {
       width: 140,
       filter: 'agDateColumnFilter',
       valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale) : ''),
+    },
+    // The rows that no longer match show under this filter only: the list leaves them out otherwise.
+    {
+      headerName: t('pages.vulnerabilities.columns.match'),
+      colId: 'match',
+      field: 'match_basis',
+      // Last, as most rows leave it empty: what is not certain is marked beside the version.
+      width: 165,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: matchValues, searchable: false },
+      cellRenderer: (p: ICellRendererParams<VulnerabilityRow>) => (p.data ? <MatchCell row={p.data} kadratisShown={kadratisShown} /> : null),
     },
   ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, kadratisShown, locale, matchValues, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
 
