@@ -489,6 +489,16 @@ describe('Inventory import', () => {
       expect(screen.queryByText(/Kad has finished/)).not.toBeInTheDocument();
     });
 
+    it('counts the suggestions of this source, whatever his pass covered', async () => {
+      server.kad = { state: 'running', remaining: 1 };
+      show();
+      await screen.findByText('Kad is checking… 1 left');
+      server.software.push(SUGGESTED());
+      server.kad = { state: 'idle', remaining: 0, last: { id: 'p1', settled: 2, suggested: 4 } as any };
+      await act(async () => { await client.invalidateQueries({ queryKey: ['inventory', 'summary'] }); });
+      expect(await screen.findByText('Kad has finished · 2 rows settled · 1 suggestion to confirm')).toBeInTheDocument();
+    });
+
     it('keeps the questions in place while he settles the ones above', async () => {
       server.kad = { state: 'running', remaining: 3 };
       show();

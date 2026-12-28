@@ -473,6 +473,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
           >
             {kad && (
               <KadProgress
+                suggested={suggested}
                 kad={kad}
                 done={ended}
                 onClose={() => setKnownPass(lastPass?.id ?? null)}

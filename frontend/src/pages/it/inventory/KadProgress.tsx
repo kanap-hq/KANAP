@@ -7,14 +7,15 @@ import type { InventoryKad } from '../../../api/endpoints/inventory';
 import { K } from './inventoryText';
 
 /** In place of the questions: Kad is at work, then what he did, until the person closes it. */
-export default function KadProgress({ kad, done, action, onClose }: { kad: InventoryKad; /** While he works. */ action?: React.ReactNode; /** The pass that ended while the page was open. */ done: InventoryKad['last']; onClose: () => void }) {
+export default function KadProgress({ kad, done, suggested, action, onClose }: { kad: InventoryKad; /** What still waits for a yes on this source: his pass covers them all. */ suggested: number; /** While he works. */ action?: React.ReactNode; /** The pass that ended while the page was open. */ done: InventoryKad['last']; onClose: () => void }) {
   const { t } = useTranslation(['it', 'common']);
   const running = kad.state === 'running';
   if (!running && !done) return null;
   const counts = done ? [
     done.settled > 0 && t(`${K}kad.done.settled`, { count: done.settled }),
-    done.suggested > 0 && t(`${K}kad.done.suggested`, { count: done.suggested }),
+    suggested > 0 && t(`${K}kad.done.suggested`, { count: suggested }),
   ].filter(Boolean) : [];
+  const nothing = done?.settled === 0 && done.suggested === 0;
   return (
     <Box
       sx={{
@@ -29,7 +30,7 @@ export default function KadProgress({ kad, done, action, onClose }: { kad: Inven
             <span>{kad.remaining > 0 ? t(`${K}kad.remaining`, { count: kad.remaining }) : t(`${K}kad.running`)}</span>
             <Box component="span" sx={{ ml: 1, color: 'kanap.text.secondary' }}>{t(`${K}kad.keepWorking`)}</Box>
           </>
-        ) : [t(`${K}kad.done.title`), ...(counts.length > 0 ? counts : [t(`${K}kad.done.nothing`)])].join(' · ')}
+        ) : [t(`${K}kad.done.title`), ...(counts.length > 0 || !nothing ? counts : [t(`${K}kad.done.nothing`)])].join(' · ')}
       </Box>
       {running && action}
       {!running && <IconButton size="small" aria-label={t('common:buttons.close')} onClick={onClose}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>}
