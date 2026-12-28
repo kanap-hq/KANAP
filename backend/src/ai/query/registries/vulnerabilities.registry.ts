@@ -12,6 +12,7 @@ import {
   VULNERABILITY_ROW_STATES,
   VULNERABILITY_SEVERITIES,
   VULNERABILITY_UNMATCHED_BASES,
+  reachCountSql,
   vulnerabilityServersReachedByRowSql,
   vulnerabilitySources,
 } from '../ai-vulnerabilities.query';
@@ -292,8 +293,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       epss: { expression: 'c.epss', joins, type: 'number' },
       // Rows first, over the aggregated rows (`$2`): never a subquery per row.
       servers_reached: {
-        expression: 'COALESCE(vsr.n, 0)',
-        joins: [`LEFT JOIN (${vulnerabilityServersReachedByRowSql('$1', '$2')}) vsr ON vsr.id = tv.id`],
+        expression: reachCountSql(vulnerabilityServersReachedByRowSql('$1', '$2'), 'tv.id'),
         type: 'number',
       },
       // As text, so a minimum or maximum reads as YYYY-MM-DD (same order as the dates).

@@ -391,6 +391,54 @@ async function testSorts(harness: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(page.total, 5);
 }
 
+/**
+ * The reach is computed once for a statement, never once per row kept (162 s on 8,327 rows). With row level
+ * security the planner expects one row of a workspace and loops: here it may do nothing else.
+ */
+async function testReachReadOnce(harness: Harness, runner: QueryRunner, s: Seed) {
+  const manager = runner.manager as any;
+  const plain = manager.query;
+  const statements: Array<[string, unknown[]]> = [];
+  const captured = async (work: () => Promise<any>) => {
+    statements.length = 0;
+    manager.query = function query(sql: string, params: unknown[] = []) {
+      if (sql.includes('vrr AS MATERIALIZED')) statements.push([sql, params]);
+      return plain.call(this, sql, params);
+    };
+    try { await work(); } finally { delete manager.query; }
+    return [...statements];
+  };
+  const aggregate = (input: Record<string, unknown>) =>
+    harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', filters: EVERY_ROW, ...input });
+  const cases: Array<[string, number, () => Promise<any>]> = [
+    ['a page', 2, () => list(harness, runner, s, { filters: EVERY_ROW })],
+    ['a sort on the servers', 2, () => list(harness, runner, s, { filters: EVERY_ROW, sort: { field: 'servers_reached', direction: 'desc' } })],
+    ['a filter on the applications', 2, () => list(harness, runner, s, { filters: { ...EVERY_ROW, applications_reached: { op: 'gte', value: 0 } } })],
+    ['a count by severity', 0, () => aggregate({ group_by: 'severity' })],
+    ['a sum of the servers', 1, () => aggregate({ group_by: 'state', metric: 'servers_reached', function: 'sum' })],
+  ];
+  await runner.query('SAVEPOINT reach_plans');
+  await runner.query('SET LOCAL enable_hashjoin = off');
+  await runner.query('SET LOCAL enable_mergejoin = off');
+  for (const [label, expected, work] of cases) {
+    const reads = await captured(work);
+    assert.equal(reads.length, expected, `${label}: statements that compute a reach`);
+    for (const [sql, params] of reads) {
+      const [{ 'QUERY PLAN': [{ Plan: root }] }] = await runner.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, params as any[]);
+      const loops: number[] = [];
+      const walk = (node: any) => {
+        const names = new Set((node.Plans ?? []).map((child: any) => child['CTE Name']));
+        if (names.has('vrr') && names.has('vrk')) loops.push(node['Actual Loops']);
+        (node.Plans ?? []).forEach(walk);
+      };
+      walk(root);
+      assert.ok(loops.length > 0, `${label}: the reach is in the plan`);
+      assert.deepEqual(loops.filter((n) => n > 1), [], `${label}: computed again for each row`);
+    }
+  }
+  await runner.query('ROLLBACK TO SAVEPOINT reach_plans');
+}
+
 async function testAggregatesAndFilterValues(harness: Harness, runner: QueryRunner, s: Seed) {
   const aggregate = (input: Record<string, unknown>, user: keyof Seed['users'] = 'full') =>
     harness.aggregates.execute(ctx(runner, s, user), { entity_type: 'vulnerabilities', ...input });
@@ -798,6 +846,7 @@ async function run() {
       testSourcesOffered();
       await testFilters(harness, runner, s);
       await testSorts(harness, runner, s);
+      await testReachReadOnce(harness, runner, s);
       await testAggregatesAndFilterValues(harness, runner, s);
       await testDistinctCves(harness, runner, s);
       await testVersionGroup(harness, runner, s);

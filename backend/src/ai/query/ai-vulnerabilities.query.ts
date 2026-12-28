@@ -92,8 +92,9 @@ export const VULNERABILITY_ROW_JOINS = rowJoinsSql();
  * `(id, n)` per row that reaches something, the tenant's links read once, counted per technology,
  * version and numbers the row counts (`linkCountedSql`, as the page), and joined to its rows
  * (lot 5b, performance: a subquery per row cost 0.8 to 2.4 s on 13,500 rows when a sort, a filter
- * or a sum read every row). A row missing here reaches nothing. Joined by id
- * (`LEFT JOIN (...) vsr ON vsr.id = tv.id`), never per row.
+ * or a sum read every row). A row missing here reaches nothing. Read by itself, or through
+ * `reachCountSql`; never joined to the rows: with row level security the planner expects one row of a
+ * workspace, joins by a nested loop and computes the reach again for each row (162 s on 8,327 rows).
  */
 function reachByRowSql(links: string, tenant: string, ids?: string): string {
   // The subjects counted per set of rows that count the same links first: a version has few of them,
@@ -113,6 +114,14 @@ function reachByRowSql(links: string, tenant: string, ids?: string): string {
           SELECT vrr.id, vrk.n
             FROM vrr
             JOIN vrk ON ${linkNamesRowSql('vrk', 'vrr')} AND vrk.cleared = vrr.cleared AND vrk.counted IS NOT DISTINCT FROM vrr.counted`;
+}
+
+/**
+ * The count of the row `id` in a reach (`reachByRowSql`), 0 when it has none. The reach names nothing of
+ * the rows around it, so PostgreSQL computes it once for the statement, whatever it expects of them.
+ */
+export function reachCountSql(reach: string, id: string): string {
+  return `COALESCE(((SELECT jsonb_object_agg(vro.id, vro.n) FROM (${reach}) vro) ->> ${id}::text)::int, 0)`;
 }
 
 /** Per row: the assets in service whose direct links it counts (same technology and version, by their number). */
@@ -421,10 +430,6 @@ export async function listAiVulnerabilities(
     ...(opts.ids ? [`tv.id = ANY(${bind(opts.ids)}::uuid[])`] : []),
     ...(opts.cveIds ? [`tv.cve_id = ANY(${bind(opts.cveIds)}::text[])`] : []),
   ];
-  const applicationsReach = applications
-    ? `LEFT JOIN (${vulnerabilityApplicationsReachedByRowSql('$1', applications.scope ? bind(applications.scope.userId) : null)}) var ON var.id = tv.id`
-    : '';
-  const applicationsReached = applications ? 'COALESCE(var.n, 0)' : 'NULL::int';
   const where: string[] = [];
   const models = filterModels(query.filters);
   const subjects = await subjectFilterIds(mg, tenantId, models, applications);
@@ -450,6 +455,16 @@ export async function listAiVulnerabilities(
     where.push(`(x.cve_id ILIKE ${needle} OR x.technology_name ILIKE ${needle} OR x.technology ILIKE ${needle} OR x.summary ILIKE ${needle})`);
   }
   const [sortField, sortDirection] = String(query.sort ?? '').split(':');
+  // The reach of every row only when the sort or a filter reads it; otherwise that of the page alone, after it.
+  const reachFirst = (column: string) => sortField === column || Object.prototype.hasOwnProperty.call(models, column);
+  const serversFirst = reachFirst('servers_reached');
+  const applicationsFirst = !!applications && reachFirst('applications_reached');
+  const reachColumns = [
+    serversFirst ? reachCountSql(vulnerabilityServersReachedByRowSql('$1'), 'tv.id') : 'NULL::int',
+    applicationsFirst
+      ? reachCountSql(vulnerabilityApplicationsReachedByRowSql('$1', applications.scope ? bind(applications.scope.userId) : null), 'tv.id')
+      : 'NULL::int',
+  ];
   const direction = String(sortDirection ?? 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
   const severityThen = `${SEVERITY_RANK('x.severity')} DESC, x.cvss_score DESC NULLS LAST`;
   const tail = `x.cve_id DESC, lower(x.technology_name), x.technology_id, ${versionOrderSql('x.version')}, x.id`;
@@ -486,13 +501,11 @@ export async function listAiVulnerabilities(
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,
               -- As text too: the driver would read a date at local midnight.
               to_char(c.published_at::date, 'YYYY-MM-DD') AS published_day, to_char(tv.detected_at::date, 'YYYY-MM-DD') AS detected_day,
-              COALESCE(vsr.n, 0) AS servers_reached,
-              ${applicationsReached} AS applications_reached
+              ${reachColumns[0]} AS servers_reached,
+              ${reachColumns[1]} AS applications_reached
               ${detailColumns}
          FROM technology_vulnerabilities tv
          ${VULNERABILITY_ROW_JOINS}
-         LEFT JOIN (${vulnerabilityServersReachedByRowSql('$1')}) vsr ON vsr.id = tv.id
-         ${applicationsReach}
         WHERE tv.tenant_id = $1 ${narrow.map((clause) => `AND ${clause}`).join(' ')}
      ),
      -- Inlined: read twice (the rows and the distinct CVE), a materialized f cost a full scan of it
@@ -505,6 +518,14 @@ export async function listAiVulnerabilities(
       LIMIT ${bind(limit)} OFFSET ${bind(offset)}`,
     params,
   );
+  const pageIds = rows.map((row) => row.id);
+  const reachOf = async (reach: string, more: unknown[] = []): Promise<Map<string, number>> =>
+    new Map((await mg.query(reach, [tenantId, pageIds, ...more])).map((row: { id: string; n: number }) => [row.id, Number(row.n)]));
+  const read = !opts.idsOnly && rows.length > 0;
+  const servers = read && !serversFirst ? await reachOf(vulnerabilityServersReachedByRowSql('$1', '$2')) : null;
+  const reached = read && applications && !applicationsFirst
+    ? await reachOf(vulnerabilityApplicationsReachedByRowSql('$1', applications.scope ? '$3' : null, '$2'), applications.scope ? [applications.scope.userId] : [])
+    : null;
   const items = opts.idsOnly ? [] : rows.map((row): AiVulnerabilityDetailRow => {
     const sources = (Array.isArray(row.match_sources) ? row.match_sources as string[] : []).filter((s) => (vulnerabilitySources() as readonly string[]).includes(s)).sort();
     return {
@@ -534,8 +555,8 @@ export async function listAiVulnerabilities(
       detected_at: row.detected_day ?? null,
       created_at: row.created_at ?? null,
       updated_at: row.updated_at ?? null,
-      servers_reached: Number(row.servers_reached) || 0,
-      applications_reached: row.applications_reached == null ? null : Number(row.applications_reached),
+      servers_reached: servers ? servers.get(row.id) ?? 0 : Number(row.servers_reached) || 0,
+      applications_reached: reached ? reached.get(row.id) ?? 0 : row.applications_reached == null ? null : Number(row.applications_reached),
       page_url: vulnerabilityPageUrl(row),
       cvss_version: row.cvss_version ?? null,
       cvss_vector: row.cvss_vector ?? null,
@@ -555,7 +576,7 @@ export async function listAiVulnerabilities(
   });
   return {
     items,
-    ids: rows.map((row) => row.id),
+    ids: pageIds,
     total: Number(rows[0]?.total ?? 0),
     distinct_total: Number(rows[0]?.distinct_total ?? 0),
     page,
