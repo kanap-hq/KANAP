@@ -42,7 +42,7 @@ export function targetRef(target: InventoryNamedTarget): InventoryTargetRef {
   switch (target.kind) {
     case 'catalog': return { kind: 'catalog', key: target.key };
     case 'cve_name': return { kind: 'cve_name', vendor: target.vendor, product: target.product };
-    case 'new': return { kind: 'new', name: target.name, editor: target.editor };
+    case 'new': case 'new_application': return { kind: target.kind, name: target.name, editor: target.editor };
     default: return { kind: target.kind, id: target.id };
   }
 }

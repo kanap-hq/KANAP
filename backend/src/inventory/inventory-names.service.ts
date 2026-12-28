@@ -94,7 +94,7 @@ export class InventoryNamesService {
     const byName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
     const published = await this.cveNames.resolver(mg, tenantId);
     return (target) => {
-      if (target.kind === 'technology' || target.kind === 'application') return { technology: target.kind === 'technology' ? target.id : null, completes: false, name: '' };
+      if (target.kind === 'technology' || target.kind === 'application' || target.kind === 'new_application') return { technology: target.kind === 'technology' ? target.id : null, completes: false, name: '' };
       if (target.kind === 'cve_name') {
         const { name, technology } = published(target);
         return { technology: technology?.id ?? null, completes: false, name: byName.has(target.name.trim().toLowerCase()) ? name : target.name };

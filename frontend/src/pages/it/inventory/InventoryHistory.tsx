@@ -45,8 +45,11 @@ function Entry({ row }: { row: InventoryReportRow }) {
       row.counts.technologies > 0 && counted('apply.technologies', row.counts.technologies),
       row.counts.links_created > 0 && counted('apply.linksCreated', row.counts.links_created),
       row.counts.links_updated > 0 && counted('apply.linksUpdated', row.counts.links_updated),
+      (row.counts.links_removed ?? 0) > 0 && counted('apply.linksRemoved', row.counts.links_removed ?? 0),
       row.counts.operating_systems > 0 && counted('apply.operatingSystems', row.counts.operating_systems),
       (row.counts.servers_completed ?? 0) > 0 && counted('apply.completed', row.counts.servers_completed ?? 0),
+      (row.counts.servers_updated ?? 0) > 0 && counted('apply.updated', row.counts.servers_updated ?? 0),
+      (row.counts.applications_created ?? 0) > 0 && counted('apply.applicationsCreated', row.counts.applications_created ?? 0),
       row.counts.applications > 0 && counted('apply.applications', row.counts.applications),
       row.counts.refused > 0 && counted('reports.refused', row.counts.refused),
     ]).filter(Boolean);

@@ -1171,7 +1171,9 @@
         "selectRow": "Select {{name}}",
         "details": "Details of {{name}}",
         "retire": "Retire now",
-        "retireRow": "Retire {{name}} now"
+        "retireRow": "Retire {{name}} now",
+        "update": "Update",
+        "updateRow": "Update from the inventory: {{name}}"
       },
       "pager": {
         "range": "{{from, count}} to {{to, count}} of {{total, count}}",
@@ -1245,7 +1247,7 @@
         "completes": "To complete: {{fields}}",
         "number": "Exact number to fill: {{numbers}}",
         "systemNumber": "{{from}}, exact number to fill: {{numbers}}",
-        "newApplication": "New application"
+        "new_application": "New application"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1327,7 +1329,8 @@
         "takenBack_other": "{{count, count}} taken back",
         "leftLinks_one": "{{count, count}} link already written stays on the record.",
         "leftLinks_other": "{{count, count}} links already written stay on the record.",
-        "application": "{{name}}: application created and chosen"
+        "new": "{{name}}: new technology, created by Apply",
+        "new_application": "{{name}}: new application, created by Apply"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",
@@ -1373,7 +1376,7 @@
         "knownCves_one": "{{count, count}} vulnerability",
         "knownCves_other": "{{count, count}} vulnerabilities",
         "newTechnologyHint": "A program followed by its versions and vulnerabilities. Created by Apply.",
-        "newApplicationHint": "A service for users, with its owners and its deployments. Created now."
+        "newApplicationHint": "A service for users, with its owners. Created by Apply, with a deployment in the environment of each server."
       },
       "create": {
         "title_one": "New server: {{name}}",
@@ -1424,7 +1427,16 @@
         "waiting_one": "{{count, count}} installation waits for a server or a software still to decide.",
         "waiting_other": "{{count, count}} installations wait for a server or a software still to decide.",
         "completed_one": "record completed",
-        "completed_other": "records completed"
+        "completed_other": "records completed",
+        "updatedTitle": "Records updated",
+        "linksRemoved_one": "software taken off its server",
+        "linksRemoved_other": "software taken off their servers",
+        "updated_one": "record updated",
+        "updated_other": "records updated",
+        "applicationsCreated_one": "application created",
+        "applicationsCreated_other": "applications created",
+        "deployments_one": "deployment created",
+        "deployments_other": "deployments created"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1494,7 +1506,8 @@
           "rack_differs": "Another rack"
         },
         "stillInNetbox": "Still in Netbox",
-        "hint": "Read again at each import and each time a record changes. A row leaves the list once the record and the inventory agree."
+        "hint": "Your records are kept as they are. Update writes what the inventory says. The rows without this button are settled on the record.",
+        "selectAll": "Select all the rows that can be updated"
       },
       "detail": {
         "installations": "Servers",
@@ -1559,14 +1572,6 @@
       "asset": {
         "label": "What the inventories say otherwise",
         "differs": "{{source}} gives another {{field}}: {{read}} instead of {{recorded}}."
-      },
-      "newApplication": {
-        "title": "New application",
-        "name": "Name",
-        "environments": "Environments",
-        "environmentsHint": "One deployment is created in each. Apply links the servers to the deployment of their own environment.",
-        "save": "Create and choose",
-        "failed": "The application could not be created."
       }
     },
     "interfaces": {

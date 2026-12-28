@@ -1171,7 +1171,9 @@
         "selectRow": "Seleccionar {{name}}",
         "details": "Detalles de {{name}}",
         "retire": "Retirar ya",
-        "retireRow": "Retirar {{name}} ya"
+        "retireRow": "Retirar {{name}} ya",
+        "update": "Actualizar",
+        "updateRow": "Actualizar desde el inventario: {{name}}"
       },
       "pager": {
         "range": "{{from, count}} a {{to, count}} de {{total, count}}",
@@ -1245,7 +1247,7 @@
         "completes": "Por completar: {{fields}}",
         "number": "Número exacto por completar: {{numbers}}",
         "systemNumber": "{{from}}, número exacto por completar: {{numbers}}",
-        "newApplication": "Aplicación nueva"
+        "new_application": "Aplicación nueva"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1327,7 +1329,8 @@
         "takenBack_other": "{{count, count}} retomados",
         "leftLinks_one": "{{count, count}} vínculo ya escrito se queda en la ficha.",
         "leftLinks_other": "{{count, count}} vínculos ya escritos se quedan en la ficha.",
-        "application": "{{name}}: aplicación creada y elegida"
+        "new": "{{name}}: tecnología nueva, se crea al aplicar",
+        "new_application": "{{name}}: aplicación nueva, se crea al aplicar"
       },
       "refusal": {
         "title_one": "{{count, count}} sin cambios: {{reasons}}.",
@@ -1373,7 +1376,7 @@
         "knownCves_one": "{{count, count}} vulnerabilidad",
         "knownCves_other": "{{count, count}} vulnerabilidades",
         "newTechnologyHint": "Un programa que se sigue por sus versiones y sus vulnerabilidades. Se crea al aplicar.",
-        "newApplicationHint": "Un servicio para los usuarios, con sus responsables y sus despliegues. Se crea ahora mismo."
+        "newApplicationHint": "Un servicio para los usuarios, con sus responsables. Se crea al aplicar, con un despliegue en el entorno de cada servidor."
       },
       "create": {
         "title_one": "Servidor nuevo: {{name}}",
@@ -1424,7 +1427,16 @@
         "waiting_one": "{{count, count}} instalación espera un servidor o un software aún por decidir.",
         "waiting_other": "{{count, count}} instalaciones esperan un servidor o un software aún por decidir.",
         "completed_one": "ficha completada",
-        "completed_other": "fichas completadas"
+        "completed_other": "fichas completadas",
+        "updatedTitle": "Fichas actualizadas",
+        "linksRemoved_one": "programa retirado de su servidor",
+        "linksRemoved_other": "programas retirados de sus servidores",
+        "updated_one": "ficha actualizada",
+        "updated_other": "fichas actualizadas",
+        "applicationsCreated_one": "aplicación creada",
+        "applicationsCreated_other": "aplicaciones creadas",
+        "deployments_one": "despliegue creado",
+        "deployments_other": "despliegues creados"
       },
       "reports": {
         "read": "Lectura de {{source}}",
@@ -1494,7 +1506,8 @@
           "rack_differs": "Otro rack"
         },
         "stillInNetbox": "Sigue en Netbox",
-        "hint": "Se vuelve a leer en cada importación y en cada cambio de una ficha. Una fila desaparece cuando la ficha y el inventario coinciden."
+        "hint": "Sus fichas se conservan tal como están. «Actualizar» escribe en ellas lo que dice el inventario. Las filas sin este botón se resuelven en la ficha.",
+        "selectAll": "Seleccionar todas las filas que se pueden actualizar"
       },
       "detail": {
         "installations": "Servidores",
@@ -1559,14 +1572,6 @@
       "asset": {
         "label": "Lo que los inventarios indican de otro modo",
         "differs": "{{source}} indica {{read}} en lugar de {{recorded}} ({{field}})."
-      },
-      "newApplication": {
-        "title": "Aplicación nueva",
-        "name": "Nombre",
-        "environments": "Entornos",
-        "environmentsHint": "Se crea un despliegue en cada uno. Al aplicar, los servidores se vinculan al despliegue de su propio entorno.",
-        "save": "Crear y elegir",
-        "failed": "No se ha podido crear la aplicación."
       }
     },
     "interfaces": {

@@ -61,6 +61,8 @@ export type SoftwareTarget =
   | { kind: 'catalog'; key: string; name: string; editor: string | null }
   | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
   | { kind: 'new'; name: string; editor: string | null }
+  /** An application Apply creates, with a deployment in the environment of each of its servers. */
+  | { kind: 'new_application'; name: string; editor: string | null }
   | { kind: 'application'; id: string };
 
 export const SOFTWARE_REASONS = [

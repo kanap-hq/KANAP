@@ -1171,7 +1171,9 @@
         "selectRow": "{{name}} auswählen",
         "details": "Details zu {{name}}",
         "retire": "Jetzt stilllegen",
-        "retireRow": "{{name}} jetzt stilllegen"
+        "retireRow": "{{name}} jetzt stilllegen",
+        "update": "Aktualisieren",
+        "updateRow": "Aus dem Inventar aktualisieren: {{name}}"
       },
       "pager": {
         "range": "{{from, count}} bis {{to, count}} von {{total, count}}",
@@ -1245,7 +1247,7 @@
         "completes": "Zu ergänzen: {{fields}}",
         "number": "Genaue Nummer einzutragen: {{numbers}}",
         "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}",
-        "newApplication": "Neue Anwendung"
+        "new_application": "Neue Anwendung"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1327,7 +1329,8 @@
         "takenBack_other": "{{count, count}} Entscheidungen aufgehoben",
         "leftLinks_one": "{{count, count}} bereits geschriebene Verknüpfung bleibt im Datensatz.",
         "leftLinks_other": "{{count, count}} bereits geschriebene Verknüpfungen bleiben im Datensatz.",
-        "application": "{{name}}: Anwendung angelegt und gewählt"
+        "new": "{{name}}: neue Technologie, wird beim Anwenden angelegt",
+        "new_application": "{{name}}: neue Anwendung, wird beim Anwenden angelegt"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",
@@ -1373,7 +1376,7 @@
         "knownCves_one": "{{count, count}} Schwachstelle",
         "knownCves_other": "{{count, count}} Schwachstellen",
         "newTechnologyHint": "Ein Programm, das über seine Versionen und Schwachstellen verfolgt wird. Wird beim Anwenden angelegt.",
-        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen und Bereitstellungen. Wird sofort angelegt."
+        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen. Wird beim Anwenden angelegt, mit einer Bereitstellung in der Umgebung jedes Servers."
       },
       "create": {
         "title_one": "Neuer Server: {{name}}",
@@ -1424,7 +1427,16 @@
         "waiting_one": "{{count, count}} Installation wartet auf einen Server oder eine Software, über die noch zu entscheiden ist.",
         "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist.",
         "completed_one": "Datensatz ergänzt",
-        "completed_other": "Datensätze ergänzt"
+        "completed_other": "Datensätze ergänzt",
+        "updatedTitle": "Datensätze aktualisiert",
+        "linksRemoved_one": "Programm von seinem Server entfernt",
+        "linksRemoved_other": "Programme von ihren Servern entfernt",
+        "updated_one": "Datensatz aktualisiert",
+        "updated_other": "Datensätze aktualisiert",
+        "applicationsCreated_one": "Anwendung angelegt",
+        "applicationsCreated_other": "Anwendungen angelegt",
+        "deployments_one": "Bereitstellung angelegt",
+        "deployments_other": "Bereitstellungen angelegt"
       },
       "reports": {
         "read": "{{source}} gelesen",
@@ -1494,7 +1506,8 @@
           "rack_differs": "Anderes Rack"
         },
         "stillInNetbox": "Noch in Netbox",
-        "hint": "Wird bei jedem Import und bei jeder Änderung eines Datensatzes neu gelesen. Eine Zeile verschwindet, sobald Datensatz und Inventar übereinstimmen."
+        "hint": "Ihre Datensätze bleiben, wie sie sind. „Aktualisieren“ übernimmt die Angaben des Inventars. Zeilen ohne diese Schaltfläche werden im Datensatz geklärt.",
+        "selectAll": "Alle Zeilen auswählen, die aktualisiert werden können"
       },
       "detail": {
         "installations": "Server",
@@ -1559,14 +1572,6 @@
       "asset": {
         "label": "Was die Inventare anders angeben",
         "differs": "{{source}} nennt {{read}} statt {{recorded}} ({{field}})."
-      },
-      "newApplication": {
-        "title": "Neue Anwendung",
-        "name": "Name",
-        "environments": "Umgebungen",
-        "environmentsHint": "In jeder wird eine Bereitstellung angelegt. Beim Anwenden werden die Server mit der Bereitstellung ihrer eigenen Umgebung verknüpft.",
-        "save": "Anlegen und wählen",
-        "failed": "Die Anwendung konnte nicht angelegt werden."
       }
     },
     "interfaces": {

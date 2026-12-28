@@ -4,7 +4,7 @@ The inventory import brings the software of your servers, with their exact versi
 
 The inventory comes from a file, from GLPI or from Netbox. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
 
-Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are three exceptions: **New application**, which creates the application at once, **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
+Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are three exceptions: **Update**, under **Differences**, which shows you what will change first, **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
 
 ## Where to find it
 
@@ -85,7 +85,7 @@ Under **Ready**, **Servers to update** lists the servers that already have a rec
 
 ### Waiting for a server
 
-Under **Ready**, **Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. **Apply** writes nothing for it, and does not count it. A link takes you to the servers to decide.
+Under **Ready**, **Waiting for a server** lists the software Kadratis recognised on servers you have not decided yet. The number on the **Ready** tab includes it. **Apply** writes nothing for it, and its own number leaves it out. A link takes you to the servers to decide.
 
 ### Set aside
 
@@ -95,7 +95,19 @@ What is set aside stays set aside in later imports, whatever its version, until 
 
 ### Differences
 
-**Differences** appears when the inventory and your records disagree. **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
+**Differences** appears when the inventory and your records disagree. **Apply** changes none of it: what a person entered stays until you say otherwise.
+
+When the inventory is right, click **Update** on the row, or tick several rows and click **Update** above the list. The **What will change** window shows what will be written. Click **Update** in the window to confirm.
+
+What **Update** does depends on the difference:
+
+- **Another version**: the server takes the version of the inventory. The next imports then keep it up to date.
+- **Another operating system**, **Another name**, **Another serial number**, **Another IP address**, **Another rack**: the record takes the value of the inventory.
+- **No longer read**, **No longer updated**: the software is removed from the server in Kadratis. It comes back if an import reads it again.
+- **Link deleted by a person**, **Operating system deleted by a person**: it is put back.
+- **No deployment for this server**: the deployment is created, and the server is linked to it.
+
+A row without **Update** is settled on the record itself: open the server, the technology or the application from the row. This is the case when several answers are possible, when a server is no longer read, and for the fields Netbox fills in.
 
 The list is read again at each import and each time a record changes. It keeps no past difference: a row leaves the list by itself once the record and the inventory agree, and a difference you leave as it is stays there, with its date.
 
@@ -107,7 +119,7 @@ An exact number left empty on the record is under **Ready**: see [Exact numbers]
 | **Several exact numbers read** | A link has the right version without its exact number, and the inventory reads several for it on the same server. The row gives them, and none is written: enter the right one on the server. |
 | **Another operating system** | The record of the server names another operating system, or a person entered another exact number for it. |
 | **No longer read** | The inventory had written this link, and no longer sees the software, or that version of it, on the server. The date says since when the software is gone. |
-| **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. Remove it from the server if it is wrong. |
+| **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
 | **Server no longer read** | GLPI, or a file loaded with **Report the servers missing from this file**, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
@@ -136,9 +148,9 @@ Your decisions are saved as you take them. You can leave the page and come back 
 
 Some software is one of your applications: a program written for you, or a service with its own owners. When it has no record yet, choose **New application** in the window that opens with **Choose** or **Choose something else**.
 
-Check the name and the environments. Kadratis proposes the environments of the servers that have the software. The application is created at once, with a deployment in each environment. The next **Apply** links the servers to it. You need the `applications:member` permission.
+To give it another name than the software, type the name in the search first. The row goes to **Ready**, like your other decisions. **Apply** then creates the application, with a deployment in the environment of each server that has the software, and links the servers to it. You need the `applications:member` permission.
 
-**New technology** is for software you follow by its versions and vulnerabilities. It is created by **Apply**.
+**New technology** is for software you follow by its versions and vulnerabilities. It is created by **Apply** too.
 
 ### Kad's check { #kad }
 
@@ -220,9 +232,9 @@ Load a new file, or read GLPI again, whenever you want fresh versions. Only what
 
 - **Updated operating system**: the server shows under **Ready**, in **Servers to update**, and **Apply** writes the new version.
 - **Updated software**: it goes to **Ready**, and **Apply** writes the new version on the server.
-- **Software that is gone**: the link stays on the record and shows under **Differences**. You decide whether to remove it.
-- **Links entered by a person**: an import only fills their [exact number](#exact-numbers) when it is empty, once you apply it. If the version differs, it shows under **Differences**.
-- **Technologies you removed from a server**: they do not come back on that server.
+- **Software that is gone**: the link stays on the record and shows under **Differences**. **Update** removes it.
+- **Links entered by a person**: an import only fills their [exact number](#exact-numbers) when it is empty, once you apply it. If the version differs, it shows under **Differences**, where **Update** takes the version of the inventory.
+- **Technologies you removed from a server**: they do not come back on that server, unless you click **Update** under **Differences**.
 - **What you set aside**: it stays aside.
 
 ## GLPI

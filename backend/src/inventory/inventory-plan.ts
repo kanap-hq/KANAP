@@ -182,6 +182,32 @@ export function planGroup(group: PlanGroup): GroupPlan {
   return plan;
 }
 
+/**
+ * What Apply writes when a person takes the inventory's word for a technology on a server: the links somebody
+ * else wrote become the inventory's, which then keeps them, and one a person deleted comes back. Null when that
+ * does not settle it, and the record does: another inventory wrote one of them, or no installation answers for it.
+ */
+export function takeOver(group: PlanGroup): GroupPlan | null {
+  const others = group.links.filter((link) => !speaksFor(group.source, link));
+  if (others.some(({ source }) => source === INVENTORY_LINK_SOURCE)) return null;
+  const labelOf = (item: PlanInstallation) => branchOf(group.versions, versionRead(group.versions, item).number, item.software_name)?.label ?? null;
+  const labels = new Map(group.installations.map((item) => [item.id, labelOf(item)]));
+  const read = new Set(Array.from(labels.values(), (label) => label?.toLowerCase() ?? ''));
+  // A link of a version nothing reads any more goes to a version it does not have yet.
+  const free = others.filter(({ label }) => !read.has(label?.toLowerCase() ?? ''));
+  const given = new Map(others.map((link) => [link.label?.toLowerCase() ?? '', link]));
+  for (const key of read) if (!given.has(key) && !group.links.some(({ label }) => (label?.toLowerCase() ?? '') === key) && free.length > 0) given.set(key, free.shift()!);
+  const plan = planGroup({
+    ...group, removed: false, beside: [],
+    links: group.links.map((link) => (others.includes(link) ? { ...link, source: INVENTORY_LINK_SOURCE, source_ref: group.source } : link)),
+    installations: group.installations.map((item) => {
+      const link = given.get(labels.get(item.id)?.toLowerCase() ?? '');
+      return link ? { ...item, link_id: link.id, left_link: null, applied_version: null } : item;
+    }),
+  });
+  return others.every((link) => plan.writes.some(({ link_id }) => link_id === link.id)) ? plan : null;
+}
+
 /** Whether an inventory follows the number of a link somebody else wrote: one filled it, a person applied it, and nobody wrote on the link since. */
 const followsNumber = (source: string, link: Pick<PlanLink, 'source' | 'source_ref' | 'filled'>): boolean =>
   !!link.filled && numberFromInventory(link) && (link.source_ref === source || (link.source_ref === FILE && source !== FILE));
@@ -235,7 +261,7 @@ const sameLabel = (a: string | null, b: string | null): boolean => (a?.toLowerCa
 
 /** Whether a link says something else than what the source writes. */
 export const rewrites = (source: string, versionId: string | null, number: string | null, link: PlanLink): boolean =>
-  link.technology_version_id !== versionId || link.installed_version !== number || link.source_ref !== source;
+  link.source !== INVENTORY_LINK_SOURCE || link.technology_version_id !== versionId || link.installed_version !== number || link.source_ref !== source;
 
 /** Whether a link somebody else wrote says what the inventory reads: the same branch, and the same number when it has one. */
 function agrees({ source, versions }: Pick<PlanGroup, 'source' | 'versions'>, item: PlanInstallation, link: PlanLink): boolean {

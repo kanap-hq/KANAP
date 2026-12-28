@@ -589,7 +589,8 @@ const withoutMissing = ({ missing_since: _, ...proposal }: Proposal): Proposal =
 /** The columns that say what a software becomes. */
 export function targetColumns(target: SoftwareTarget | null) {
   return {
-    target_kind: target?.kind ?? null,
+    // The table knows what is to create, and `target` as what.
+    target_kind: target?.kind === 'new_application' ? 'new' : target?.kind ?? null,
     target,
     technology_id: target?.kind === 'technology' ? target.id : null,
     application_id: target?.kind === 'application' ? target.id : null,

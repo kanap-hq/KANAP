@@ -170,7 +170,7 @@ Giving a machine the record of another one merges two servers: it is much worse 
 
 ${answerRule(language)}`;
 
-const TYPES = { technology: 'technology the company already follows', catalog: 'product of the catalog', cve_name: 'product published in the CVE list', application: 'application of the company', new: 'new product' } as const;
+const TYPES = { technology: 'technology the company already follows', catalog: 'product of the catalog', cve_name: 'product published in the CVE list', application: 'application of the company', new: 'new product', new_application: 'new application' } as const;
 /** The question, in words the model needs no glossary for. */
 const ASKED: Partial<Record<string, string>> = {
   several_candidates: 'several products have this name',

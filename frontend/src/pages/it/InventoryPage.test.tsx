@@ -227,30 +227,17 @@ describe('Inventory import', () => {
     expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'technology', id: 't1' } } }]);
   });
 
-  it('creates the application a software is, with a deployment where its servers are, then chooses it', async () => {
+  it('makes a software a new application, or a new technology, for Apply to create', async () => {
     web.get.mockResolvedValue({ data: { items: [] } });
-    web.post.mockImplementation(async (url: string) => {
-      if (url === '/applications') return { data: { id: 'app-9', name: 'Oddity', sequential_id: 'APP-9' } };
-      if (web.post.mock.calls.filter(([called]) => called === url).length === 1) throw new Error('refused');
-      return { data: { id: 'd1' } };
-    });
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for Oddity' }));
-    fireEvent.click(await screen.findByRole('option', { name: /New application.*Oddity/ }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'New application' }));
-    expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Oddity');
-    await waitFor(() => expect(dialog.getByRole('combobox', { name: 'Environments' })).toHaveTextContent('Prod'));
-    fireEvent.click(dialog.getByRole('button', { name: 'Create and choose' }));
-    // A refused deployment: the next try does not create the application twice.
-    expect(await dialog.findByRole('alert')).toBeInTheDocument();
-    fireEvent.click(dialog.getByRole('button', { name: 'Create and choose' }));
-    await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'application', id: 'app-9' } } }]));
-    expect(await screen.findByText('Oddity: application created and chosen')).toBeInTheDocument();
-    expect(web.post.mock.calls.map(([url, body]) => [url, body])).toEqual([
-      ['/applications', { name: 'Oddity', editor: 'Example Corp' }],
-      ['/applications/app-9/deployments', { environment: 'prod' }],
-      ['/applications/app-9/deployments', { environment: 'prod' }],
-    ]);
+    fireEvent.click(await screen.findByRole('option', { name: /New application.*Oddity.*Created by Apply/ }));
+    expect(await screen.findByText('Oddity: new application, created by Apply')).toBeInTheDocument();
+    expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'new_application', name: 'Oddity', editor: 'Example Corp' } } }]);
+    expect(web.post).not.toHaveBeenCalled();
+    // It is with the rest of what Apply writes.
+    fireEvent.click(await tab(/Ready \(1\)/));
+    expect(within(await rowOf('Oddity')).getByText('New application')).toBeInTheDocument();
   });
 
   it('chooses the record of a server among those that look like it, or creates it', async () => {
@@ -737,7 +724,7 @@ describe('Inventory import', () => {
     expect(await screen.findByText('Applied, SRV-DB-01, number 12 in the source → Applied, SRV-DB-01, number 40 in the source')).toBeInTheDocument();
   });
 
-  it('lists apart what waits for a decision on its servers, out of the count of Apply', async () => {
+  it('lists apart what waits for a decision on its servers, in the count of the tab and out of the one of Apply', async () => {
     server = new FakeInventory([
       aSoftware('r1', 'Apache', { state: 'ready', target: { kind: 'catalog', key: 'apache', name: 'Apache HTTP Server', editor: null } }),
       aSoftware('w1', 'nginx', { state: 'applied', reason: 'rule', pending: 3, servers: 3, servers_to_decide: 3, target: { kind: 'catalog', key: 'nginx', name: 'NGINX', editor: null } }),
@@ -746,7 +733,7 @@ describe('Inventory import', () => {
     show();
     await rowOf('SRV-01');
     expect(screen.getByRole('button', { name: 'Apply (1)' })).toBeInTheDocument();
-    fireEvent.click(await tab(/Ready \(1\)/));
+    fireEvent.click(await tab(/Ready \(2\)/));
     expect(await screen.findByText('Waiting for a server (1)')).toBeInTheDocument();
     await waitFor(() => expect(names()).toEqual(['Apache', 'nginx']));
     expect(within(await rowOf('nginx')).getByText('Waits for 3 servers to decide.')).toBeInTheDocument();
@@ -780,13 +767,13 @@ describe('Inventory import', () => {
     first.unmount();
     server.differences = [{
       kind: 'version_differs', server: { id: 'h1', name: 'SRV-01', asset: { id: 'a1', reference: 'AST-1', name: 'SRV-01' } }, technology: { id: 't1', reference: 'TEC-1', name: 'PHP' },
-      application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null,
+      application: null, recorded: { version: '8.3', installed_version: '8.3.1', source: 'manual' }, read: { version: '8.3.6' }, since: null, update: 'software:h1:t1',
     }, {
-      kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null,
+      kind: 'operating_system_removed', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't2', reference: 'TEC-2', name: 'Debian' }, application: null, recorded: null, read: { version: '13' }, since: null, update: 'system:h1',
     }, {
-      kind: 'numbers_differ', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13, 10.11.14' }, since: null,
+      kind: 'numbers_differ', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: { id: 't3', reference: 'TEC-3', name: 'MariaDB' }, application: null, recorded: { version: '10.11', installed_version: null, source: 'manual' }, read: { version: '10.11.13, 10.11.14' }, since: null, update: null,
     }, {
-      kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null,
+      kind: 'no_deployment', server: { id: 'h1', name: 'SRV-01', asset: null }, technology: null, application: { kind: 'application', withheld: true }, recorded: null, read: null, since: null, update: null,
     }];
     show();
     fireEvent.click(await tab(/Differences \(4\)/));
@@ -798,6 +785,25 @@ describe('Inventory import', () => {
     expect([number.getByText('Several exact numbers read'), number.getByText('10.11'), number.getByText('10.11.13, 10.11.14')]).toHaveLength(3);
     expect(screen.getByText('An application you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Operating system deleted by a person')).toBeInTheDocument();
+    // What is settled on the record has no gesture here.
+    expect(number.queryByRole('button', { name: /^Update/ })).not.toBeInTheDocument();
+    expect(number.queryByRole('checkbox')).not.toBeInTheDocument();
+
+    // One row: what will change first, then the record.
+    fireEvent.click(row.getByRole('button', { name: /^Update from the inventory: SRV-01, Another version/ }));
+    let dialog = within(await screen.findByRole('dialog', { name: 'What will change' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Update' })).toBeEnabled());
+    expect([sent('POST /inventory/preview'), sent('POST /inventory/apply')]).toEqual([[{ differences: ['software:h1:t1'] }], []]);
+    fireEvent.click(dialog.getByRole('button', { name: 'Update' }));
+    dialog = within(await screen.findByRole('dialog', { name: 'Records updated' }));
+    expect(sent('POST /inventory/apply')).toEqual([expect.objectContaining({ differences: ['software:h1:t1'] })]);
+    fireEvent.click(dialog.getByText('Close'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Several at once: those that can be.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all the rows that can be updated' }));
+    fireEvent.click(within(screen.getByText('2 selected').parentElement!).getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(sent('POST /inventory/preview')[1]).toEqual({ differences: ['software:h1:t1', 'system:h1'] }));
   });
 
   describe('GLPI beside the files', () => {

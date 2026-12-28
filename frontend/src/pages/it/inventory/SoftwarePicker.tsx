@@ -38,10 +38,9 @@ async function search(q: string, language: string, sources: { cveNames: boolean;
 }
 
 /** What a software is: its proposals, anything a search finds, a new technology or a new application. One answer for all of `rows`. */
-export default function SoftwarePicker({ rows, onPick, onNewApplication, onClose }: {
+export default function SoftwarePicker({ rows, onPick, onClose }: {
   rows: InventorySoftware[];
   onPick: (target: InventoryNamedTarget) => void;
-  onNewApplication: (name: string, editor: string | null) => void;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('it');
@@ -93,7 +92,7 @@ export default function SoftwarePicker({ rows, onPick, onNewApplication, onClose
         { key: 'new', label: t(`${K}picker.new`), choices: [
           { key: 'new', label: t(`${K}proposal.new`), detail: created(t(`${K}picker.newTechnologyHint`)), onPick: () => onPick({ kind: 'new', name: newName, editor }) },
           ...(applications ? [{
-            key: 'new-application', label: t(`${K}proposal.newApplication`), detail: created(t(`${K}picker.newApplicationHint`)), onPick: () => onNewApplication(newName, editor),
+            key: 'new-application', label: t(`${K}proposal.new_application`), detail: created(t(`${K}picker.newApplicationHint`)), onPick: () => onPick({ kind: 'new_application', name: newName, editor }),
           }] : []),
         ] },
       ]}

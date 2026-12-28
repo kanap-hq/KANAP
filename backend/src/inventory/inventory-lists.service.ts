@@ -14,7 +14,7 @@ import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
-import type { ApplicationRights, NamedApplication } from './inventory-applications';
+import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
@@ -849,13 +849,20 @@ export class InventoryListsService {
       if (!name) throw new BadRequestException('A name is required.');
       return await technologyNamed('lower(name) = lower($2)', name) ?? { kind: 'new', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher) };
     }
+    if (given.kind === 'new_application') {
+      const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
+      if (!name) throw new BadRequestException('A name is required.');
+      if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot create an application.');
+      const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(name.toLowerCase());
+      return known ? { kind: 'application', id: known } : { kind: 'new_application', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher) };
+    }
     if (given.kind === 'application') {
       const id = String(given.id ?? '');
       if (!UUID_RE.test(id) || !(await rights.named([id])).has(id)) throw new NotFoundException('Application not found');
       if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot change the servers of an application.');
       return { kind: 'application', id };
     }
-    throw new BadRequestException("target.kind must be 'technology', 'catalog', 'cve_name', 'new' or 'application'.");
+    throw new BadRequestException("target.kind must be 'technology', 'catalog', 'cve_name', 'new', 'new_application' or 'application'.");
   }
 
   /** What a server record needs and no inventory says. */
@@ -1034,13 +1041,14 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, completed, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
-  links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0,
+const countsOf = ({ servers, completed, updated, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
+  links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, links_removed: links?.removed ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0, applications_created: applications?.created ?? 0, deployments: applications?.deployments?.created ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });
 
-type Named = { applications: { assigned: number; items: Array<{ application: { kind: 'application'; id: string }; server: { id: string; name: string } }> } };
+type OfApplication = { application: { kind: 'application'; id: string } | Extract<SoftwareTarget, { kind: 'new_application' }> };
+type Named = { applications: { items: OfApplication[]; deployments?: { items: OfApplication[] } } };
 
 /** A page of what the inventories and the records say differently, the applications named as above. */
 export async function showDifferences(all: readonly Difference[], query: Record<string, unknown>, rights: ApplicationRights) {
@@ -1056,6 +1064,8 @@ export async function showDifferences(all: readonly Difference[], query: Record<
 
 /** A preview or a report as its reader may see it: the applications they do not read are not named. */
 export async function nameApplications<T extends Named>(report: T, rights: ApplicationRights) {
-  const names = await rights.named(report.applications.items.map(({ application }) => application.id));
-  return { ...report, applications: { ...report.applications, items: report.applications.items.map((item) => ({ ...item, application: shownApplication(names.get(item.application.id)) })) } };
+  const { items, deployments } = report.applications;
+  const names = await rights.named([...items, ...(deployments?.items ?? [])].flatMap(({ application }) => (application.kind === 'application' ? [application.id] : [])));
+  const named = <I extends OfApplication>(rows: readonly I[]) => rows.map((item) => ({ ...item, application: item.application.kind === 'application' ? shownApplication(names.get(item.application.id)) : item.application }));
+  return { ...report, applications: { ...report.applications, items: named(items), ...(deployments ? { deployments: { ...deployments, items: named(deployments.items) } } : {}) } };
 }

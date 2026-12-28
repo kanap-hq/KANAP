@@ -1,5 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ScheduledTasksModule } from '../admin/scheduled-tasks/scheduled-tasks.module';
+import { AppInstancesModule } from '../app-instances/app-instances.module';
+import { ApplicationsModule } from '../applications/applications.module';
 import { AppAssetAssignmentsModule } from '../app-asset-assignments/app-asset-assignments.module';
 import { AssetsModule } from '../assets/assets.module';
 import { AuditModule } from '../audit/audit.module';
@@ -24,7 +26,7 @@ import { InventoryReadingService } from './inventory-reading.service';
  * a source calls (a file, or GLPI in `glpi/`); the lists and the application serve every source.
  */
 @Module({
-  imports: [AppAssetAssignmentsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
+  imports: [AppAssetAssignmentsModule, AppInstancesModule, ApplicationsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
   providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
   exports: [InventoryKadService, InventoryReadingService, InventoryListsService, InventoryApplyService],

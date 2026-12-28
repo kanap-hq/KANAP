@@ -17,6 +17,7 @@ import { analyzeAfterLargeImport } from '../spend/budget-import-statistics';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
 import { GlpiInventoryService } from './glpi/glpi-inventory.service';
+import { UPDATE_KEY, UPDATES_MAX } from './difference-updates';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
@@ -43,6 +44,14 @@ function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
     if (!Array.isArray(value) || value.length === 0 || value.length > 5000 || !value.every((id) => UUID_RE.test(String(id)))) throw new BadRequestException(`${field} must be a list of identifiers.`);
     return Array.from(new Set(value.map(String)));
   };
+  const differences = body?.differences;
+  if (differences != null) {
+    if (!Array.isArray(differences) || differences.length === 0 || differences.length > UPDATES_MAX || !differences.every((key) => UPDATE_KEY.test(String(key)))) {
+      throw new BadRequestException(`differences must be a list of the \`update\` of at most ${UPDATES_MAX} differences.`);
+    }
+    if (body?.software_ids != null || body?.server_ids != null || body?.source != null) throw new BadRequestException('differences goes alone.');
+    return { differences: Array.from(new Set(differences.map(String))) };
+  }
   return { software_ids: ids(body?.software_ids, 'software_ids'), server_ids: ids(body?.server_ids, 'server_ids'), source: sourceOf(body?.source) };
 }
 

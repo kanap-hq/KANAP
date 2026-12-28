@@ -4,7 +4,7 @@ Der Inventarimport bringt die Software Ihrer Server mit den genauen Versionen in
 
 Das Inventar kommt aus einer Datei, aus GLPI oder aus Netbox. Kadratis erkennt die meiste Software selbst und fragt Sie nach dem Rest. Jede Frage kommt nur einmal: Ihre Antwort gilt auch für die nächsten Importe und die nächsten Versionen.
 
-Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Es gibt drei Ausnahmen: **Neue Anwendung**, womit die Anwendung sofort angelegt wird, **Jetzt stilllegen** bei einem Netbox-Objekt und die automatische Aktualisierung aus GLPI oder Netbox, sobald Sie sie einschalten.
+Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Es gibt drei Ausnahmen: **Aktualisieren** unter **Abweichungen**, das Ihnen zuerst zeigt, was sich ändert, **Jetzt stilllegen** bei einem Netbox-Objekt und die automatische Aktualisierung aus GLPI oder Netbox, sobald Sie sie einschalten.
 
 ## Wo Sie ihn finden
 
@@ -85,7 +85,7 @@ Unter **Bereit** listet **Zu aktualisierende Server** die Server auf, die bereit
 
 ### Warten auf einen Server
 
-Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadratis auf Servern erkannt hat, über die Sie noch nicht entschieden haben. **Anwenden** schreibt für sie nichts und zählt sie nicht mit. Ein Link führt zu den Servern, über die zu entscheiden ist.
+Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadratis auf Servern erkannt hat, über die Sie noch nicht entschieden haben. Die Zahl auf dem Tab **Bereit** enthält sie. **Anwenden** schreibt für sie nichts, und seine eigene Zahl lässt sie aus. Ein Link führt zu den Servern, über die zu entscheiden ist.
 
 ### Aussortiert
 
@@ -95,7 +95,19 @@ Was aussortiert ist, bleibt auch bei späteren Importen aussortiert, unabhängig
 
 ### Abweichungen
 
-**Abweichungen** erscheint, wenn das Inventar und Ihre Datensätze nicht übereinstimmen. **Anwenden** ändert daran nichts. Öffnen Sie den Server oder die Technologie aus der Zeile und berichtigen Sie den Datensatz, wenn das Inventar recht hat.
+**Abweichungen** erscheint, wenn das Inventar und Ihre Datensätze nicht übereinstimmen. **Anwenden** ändert daran nichts: Was eine Person erfasst hat, bleibt, bis Sie anders entscheiden.
+
+Wenn das Inventar recht hat, klicken Sie in der Zeile auf **Aktualisieren**, oder markieren Sie mehrere Zeilen und klicken Sie über der Liste auf **Aktualisieren**. Das Fenster **Was sich ändert** zeigt, was geschrieben wird. Klicken Sie im Fenster auf **Aktualisieren**, um zu bestätigen.
+
+Was **Aktualisieren** bewirkt, hängt von der Abweichung ab:
+
+- **Andere Version**: Der Server übernimmt die Version des Inventars. Die nächsten Importe halten sie dann aktuell.
+- **Anderes Betriebssystem**, **Anderer Name**, **Andere Seriennummer**, **Andere IP-Adresse**, **Anderes Rack**: Der Datensatz übernimmt den Wert des Inventars.
+- **Nicht mehr gelesen**, **Wird nicht mehr aktualisiert**: Die Software wird in Kadratis vom Server entfernt. Sie kommt zurück, wenn ein Import sie wieder liest.
+- **Verknüpfung von einer Person gelöscht**, **Betriebssystem von einer Person gelöscht**: Der Eintrag wird wiederhergestellt.
+- **Keine Bereitstellung für diesen Server**: Die Bereitstellung wird angelegt und der Server mit ihr verknüpft.
+
+Eine Zeile ohne **Aktualisieren** wird im Datensatz selbst geklärt: Öffnen Sie den Server, die Technologie oder die Anwendung aus der Zeile. Das gilt, wenn mehrere Antworten möglich sind, wenn ein Server nicht mehr gelesen wird, und für die Felder, die Netbox ausfüllt.
 
 Die Liste wird bei jedem Import und bei jeder Änderung eines Datensatzes neu gelesen. Vergangene Abweichungen behält sie nicht: Eine Zeile verschwindet von selbst, sobald Datensatz und Inventar übereinstimmen. Eine Abweichung, die Sie so lassen, bleibt mit ihrem Datum stehen.
 
@@ -107,7 +119,7 @@ Eine im Datensatz leer gelassene genaue Nummer steht unter **Bereit**: siehe [Ge
 | **Mehrere genaue Nummern gelesen** | Eine Verknüpfung hat die richtige Version ohne ihre genaue Nummer, und das Inventar liest auf demselben Server mehrere dafür. Die Zeile nennt sie, und keine wird geschrieben: Tragen Sie die richtige am Server ein. |
 | **Anderes Betriebssystem** | Der Datensatz des Servers nennt ein anderes Betriebssystem, oder eine Person hat dafür eine andere genaue Nummer eingetragen. |
 | **Nicht mehr gelesen** | Das Inventar hatte diese Verknüpfung geschrieben und sieht die Software oder diese Version davon nicht mehr auf dem Server. Das Datum zeigt, seit wann die Software fehlt. |
-| **Wird nicht mehr aktualisiert** | Das Inventar hatte diese Verknüpfung geschrieben, dann hat jemand die Entscheidung zur Software oder zum Server aufgehoben, sie aussortiert oder etwas anderes gewählt. Die Verknüpfung bleibt unverändert im Datensatz, und Importe ändern sie nicht mehr. Entfernen Sie sie vom Server, wenn sie falsch ist. |
+| **Wird nicht mehr aktualisiert** | Das Inventar hatte diese Verknüpfung geschrieben, dann hat jemand die Entscheidung zur Software oder zum Server aufgehoben, sie aussortiert oder etwas anderes gewählt. Die Verknüpfung bleibt unverändert im Datensatz, und Importe ändern sie nicht mehr. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
 | **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
 | **Server nicht mehr gelesen** | GLPI oder eine Datei, die mit **In dieser Datei fehlende Server melden** geladen wurde, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn noch führt. |
@@ -136,9 +148,9 @@ Ihre Entscheidungen werden sofort gespeichert. Sie können die Seite verlassen u
 
 Manche Software ist eine Ihrer Anwendungen: ein für Sie geschriebenes Programm oder ein Dienst mit eigenen Verantwortlichen. Wenn sie noch keinen Datensatz hat, wählen Sie **Neue Anwendung** in dem Fenster, das sich mit **Wählen** oder **Etwas anderes wählen** öffnet.
 
-Prüfen Sie den Namen und die Umgebungen. Kadratis schlägt die Umgebungen der Server vor, auf denen die Software läuft. Die Anwendung wird sofort angelegt, mit einer Bereitstellung in jeder Umgebung. Das nächste **Anwenden** verknüpft die Server mit ihr. Sie brauchen die Berechtigung `applications:member`.
+Soll sie anders heißen als die Software, geben Sie den Namen zuerst in die Suche ein. Die Zeile kommt nach **Bereit**, wie Ihre anderen Entscheidungen. **Anwenden** legt dann die Anwendung an, mit einer Bereitstellung in der Umgebung jedes Servers, auf dem die Software läuft, und verknüpft die Server mit ihr. Sie brauchen die Berechtigung `applications:member`.
 
-**Neue Technologie** ist für Software, die Sie über ihre Versionen und Schwachstellen verfolgen. Sie wird beim **Anwenden** angelegt.
+**Neue Technologie** ist für Software, die Sie über ihre Versionen und Schwachstellen verfolgen. Auch sie wird beim **Anwenden** angelegt.
 
 ### Die Prüfung durch Kad { #kad }
 
@@ -220,9 +232,9 @@ Laden Sie eine neue Datei oder lesen Sie GLPI erneut, wann immer Sie aktuelle Ve
 
 - **Aktualisiertes Betriebssystem**: Der Server erscheint unter **Bereit**, in **Zu aktualisierende Server**, und **Anwenden** schreibt die neue Version.
 - **Aktualisierte Software**: Sie wechselt zu **Bereit**, und **Anwenden** schreibt die neue Version auf den Server.
-- **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. Sie entscheiden, ob Sie sie entfernen.
-- **Von einer Person erfasste Verknüpfungen**: Ein Import trägt nur ihre [genaue Nummer](#genaue-nummern) ein, wenn sie leer ist und sobald Sie es anwenden. Weicht die Version ab, erscheint sie unter **Abweichungen**.
-- **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück.
+- **Verschwundene Software**: Die Verknüpfung bleibt im Datensatz und erscheint unter **Abweichungen**. **Aktualisieren** entfernt sie.
+- **Von einer Person erfasste Verknüpfungen**: Ein Import trägt nur ihre [genaue Nummer](#genaue-nummern) ein, wenn sie leer ist und sobald Sie es anwenden. Weicht die Version ab, erscheint sie unter **Abweichungen**, wo **Aktualisieren** die Version des Inventars übernimmt.
+- **Technologien, die Sie von einem Server entfernt haben**: Sie kommen auf diesem Server nicht zurück, außer Sie klicken unter **Abweichungen** auf **Aktualisieren**.
 - **Was Sie aussortiert haben**: Es bleibt aussortiert.
 
 ## GLPI

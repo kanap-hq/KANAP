@@ -48,7 +48,6 @@ import { INVENTORY_KEY, rowKeyOf, useInventoryDecisions, type DecisionStep } fro
 import { useReviewKeys } from './inventory/useReviewKeys';
 import { useSteadyRows } from './inventory/useSteadyRows';
 import KadProgress from './inventory/KadProgress';
-import NewApplicationDialog from './inventory/NewApplicationDialog';
 import NetboxReview from './netbox/NetboxReview';
 import { useNetboxStatus } from './netbox/useNetboxStatus';
 
@@ -63,7 +62,6 @@ const TABS: readonly Tab[] = ['to_decide', 'ready', 'set_aside', 'differences'];
 type Item = { kind: 'software'; row: InventorySoftware } | { kind: 'servers'; row: InventoryServer };
 type Asking =
   | { ask: 'software'; rows: InventorySoftware[] }
-  | { ask: 'application'; rows: InventorySoftware[]; name: string; editor: string | null }
   | { ask: 'server'; row: InventoryServer }
   /** The servers to create, and the rest of the group accepted with them. */
   | { ask: 'create'; rows: InventoryServer[]; steps: DecisionStep[]; notSent: InventorySkipped[] };
@@ -230,7 +228,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     enabled: listed && holds('servers'),
     placeholderData: (previous, query) => (query?.queryKey[3] === view ? keepPreviousData(previous) : undefined),
   });
-  // Recognised, and nothing to write before a decision on their servers: under what Apply writes, and out of its count.
+  // Recognised, and nothing to write before a decision on their servers: under what Apply writes, in the count of the tab and out of Apply's.
   const holdsWaiting = tab === 'ready' && (summary?.waiting_for_server ?? 0) > 0;
   const waitingParams: InventoryListParams = { ...softwareParams, state: 'applied', waiting: true, page: pages.waiting };
   const waitingQuery = useQuery({
@@ -363,11 +361,11 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     chosen.length === 1 ? t(`${K}done.${key}`, { name: chosen[0].row.name, ...values }) : t(`${K}done.${key}`, { count: changed, ...values })
   );
 
-  const linkTo = (rows: InventorySoftware[], target: InventoryNamedTarget, created = false) => {
+  const linkTo = (rows: InventorySoftware[], target: InventoryNamedTarget) => {
     setAsking(null);
     send(
       [{ kind: 'software', rows, decision: { action: 'link', target: targetRef(target) } }],
-      created ? () => t(`${K}done.application`, { name: target.name }) : said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
+      target.kind === 'new' || target.kind === 'new_application' ? () => t(`${K}done.${target.kind}`, { name: target.name }) : said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
     );
   };
   const accept = (chosen: Item[]) => {
@@ -468,6 +466,13 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     }
   };
 
+  const applied = () => {
+    forget();
+    void refresh(true);
+    // The records and what is read from them.
+    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^(asset|technolog|vulnerabilit|application)/.test(String(queryKey[0])) });
+  };
+
   // ---------- The screen ----------
   const count = (state: InventoryState) => (summary ? summary.software[state] + summary.servers[state] : 0);
   const toApply = count('ready') + toUpdate;
@@ -538,7 +543,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const body = () => {
     if (!summary) return null;
     if (!started) return <Empty action={sourceButton}>{glpi && !glpi.enabled ? <GlpiOff /> : t(glpi ? `${K}glpi.first` : `${K}empty.first`)}</Empty>;
-    if (tab === 'differences') return <DifferencesList source={only} />;
+    if (tab === 'differences') return <DifferencesList source={only} onUpdated={applied} />;
     if (listFailed) {
       return <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>;
     }
@@ -607,7 +612,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
             onTabChange={openTab}
             tabs={[
               { key: 'to_decide', label: t(`${K}tabs.to_decide`, { count: count('to_decide') }) },
-              { key: 'ready', label: t(`${K}tabs.ready`, { count: toApply }) },
+              { key: 'ready', label: t(`${K}tabs.ready`, { count: toApply + (summary.waiting_for_server ?? 0) }) },
               { key: 'set_aside', label: t(`${K}tabs.set_aside`, { count: count('set_aside') }) },
               ...(differences > 0 ? [{ key: 'differences', label: t(`${K}tabs.differences`, { count: differences }) }] : []),
             ]}
@@ -683,17 +688,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
         <SoftwarePicker
           rows={asking.rows}
           onClose={() => setAsking(null)}
-          onNewApplication={(name, editor) => setAsking({ ask: 'application', rows: asking.rows, name, editor })}
           onPick={(target) => linkTo(asking.rows, target)}
-        />
-      )}
-      {asking?.ask === 'application' && (
-        <NewApplicationDialog
-          rows={asking.rows}
-          name={asking.name}
-          editor={asking.editor}
-          onClose={() => setAsking(null)}
-          onCreated={(target) => linkTo(asking.rows, target, true)}
         />
       )}
       {asking?.ask === 'server' && (
@@ -732,12 +727,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
         <ApplyDialog
           source={only}
           onClose={() => setDialog(null)}
-          onApplied={() => {
-            forget();
-            void refresh(true);
-            // The records and what is read from them.
-            void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^(asset|technolog|vulnerabilit|application)/.test(String(queryKey[0])) });
-          }}
+          onApplied={applied}
         />
       )}
       <CsvImportDialog

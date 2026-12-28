@@ -4,7 +4,7 @@ L'import de l'inventaire apporte dans vos fiches les logiciels de vos serveurs, 
 
 L'inventaire vient d'un fichier, de GLPI ou de Netbox. Kadratis reconnaît seul la plupart des logiciels et vous interroge sur le reste. Chaque question vient une seule fois : votre réponse est gardée pour les prochains imports et les prochaines versions.
 
-Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Il y a trois exceptions : **Nouvelle application**, qui crée l'application tout de suite, **Retirer**, sur un objet Netbox, et la mise à jour automatique de GLPI ou de Netbox, une fois que vous l'avez activée.
+Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Il y a trois exceptions : **Mettre à jour**, dans **Différences**, qui vous montre d'abord ce qui va changer, **Retirer**, sur un objet Netbox, et la mise à jour automatique de GLPI ou de Netbox, une fois que vous l'avez activée.
 
 ## Où le trouver
 
@@ -85,7 +85,7 @@ Sous **Prêt**, **Serveurs à mettre à jour** liste les serveurs qui ont déjà
 
 ### En attente d'un serveur
 
-Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a reconnus sur des serveurs encore à décider. **Appliquer** n'écrit rien pour eux et ne les compte pas. Un lien mène aux serveurs à décider.
+Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a reconnus sur des serveurs encore à décider. Le nombre de l'onglet **Prêt** les comprend. **Appliquer** n'écrit rien pour eux, et son propre nombre les laisse de côté. Un lien mène aux serveurs à décider.
 
 ### Écarté
 
@@ -95,7 +95,19 @@ Ce qui est écarté le reste aux prochains imports, quelle que soit sa version, 
 
 ### Différences
 
-**Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien. Ouvrez le serveur ou la technologie depuis la ligne, et corrigez la fiche si l'inventaire a raison.
+**Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien : ce qu'une personne a saisi reste, jusqu'à ce que vous en décidiez autrement.
+
+Quand l'inventaire a raison, cliquez sur **Mettre à jour** sur la ligne, ou cochez plusieurs lignes et cliquez sur **Mettre à jour** au-dessus de la liste. La fenêtre **Ce qui va changer** montre ce qui sera écrit. Cliquez sur **Mettre à jour** dans la fenêtre pour confirmer.
+
+L'effet de **Mettre à jour** dépend de la différence :
+
+- **Autre version** : le serveur prend la version de l'inventaire. Les prochains imports la tiennent ensuite à jour.
+- **Autre système d'exploitation**, **Autre nom**, **Autre numéro de série**, **Autre adresse IP**, **Autre baie** : la fiche prend la valeur de l'inventaire.
+- **N'est plus lu**, **N'est plus mis à jour** : le logiciel est retiré du serveur dans Kadratis. Il revient si un import le lit de nouveau.
+- **Lien supprimé par une personne**, **Système supprimé par une personne** : il est remis.
+- **Aucun déploiement pour ce serveur** : le déploiement est créé, et le serveur y est relié.
+
+Une ligne sans **Mettre à jour** se règle sur la fiche elle-même : ouvrez le serveur, la technologie ou l'application depuis la ligne. C'est le cas quand plusieurs réponses sont possibles, quand un serveur n'est plus lu, et pour les champs que Netbox remplit.
 
 La liste est relue à chaque import et à chaque changement d'une fiche. Elle ne garde aucune différence passée : une ligne quitte la liste d'elle-même quand la fiche et l'inventaire concordent, et une différence que vous laissez telle quelle y reste, avec sa date.
 
@@ -107,7 +119,7 @@ Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros ex
 | **Plusieurs numéros exacts lus** | Un lien a la bonne version sans son numéro exact, et l'inventaire en lit plusieurs pour lui sur le même serveur. La ligne les donne, et aucun n'est écrit : saisissez le bon sur le serveur. |
 | **Autre système d'exploitation** | La fiche du serveur indique un autre système d'exploitation, ou une personne a saisi un autre numéro exact pour lui. |
 | **N'est plus lu** | L'inventaire avait écrit ce lien et ne voit plus le logiciel, ou cette version du logiciel, sur le serveur. La date dit depuis quand le logiciel a disparu. |
-| **N'est plus mis à jour** | L'inventaire avait écrit ce lien, puis quelqu'un a repris le logiciel ou le serveur, l'a écarté ou a choisi autre chose. Le lien reste tel quel sur la fiche, et les imports ne le modifient plus. Retirez-le du serveur s'il est faux. |
+| **N'est plus mis à jour** | L'inventaire avait écrit ce lien, puis quelqu'un a repris le logiciel ou le serveur, l'a écarté ou a choisi autre chose. Le lien reste tel quel sur la fiche, et les imports ne le modifient plus. |
 | **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
 | **Système supprimé par une personne** | De même, pour le système d'exploitation. |
 | **Serveur qui n'est plus lu** | GLPI, ou un fichier chargé avec **Signaler les serveurs absents de ce fichier**, ne mentionne plus celui-ci. **Toujours dans Netbox** veut dire que Netbox l'a encore. |
@@ -136,9 +148,9 @@ Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la pa
 
 Certains logiciels sont l'une de vos applications : un programme écrit pour vous, ou un service qui a ses propres responsables. Quand elle n'a pas encore de fiche, choisissez **Nouvelle application** dans la fenêtre qui s'ouvre avec **Choisir** ou **Choisir autre chose**.
 
-Vérifiez le nom et les environnements. Kadratis propose les environnements des serveurs qui ont ce logiciel. L'application est créée tout de suite, avec un déploiement dans chaque environnement. Le prochain **Appliquer** lui relie les serveurs. Il faut la permission `applications:member`.
+Pour lui donner un autre nom que celui du logiciel, tapez d'abord ce nom dans la recherche. La ligne passe dans **Prêt**, comme vos autres décisions. **Appliquer** crée ensuite l'application, avec un déploiement dans l'environnement de chaque serveur qui a ce logiciel, et lui relie les serveurs. Il faut la permission `applications:member`.
 
-**Nouvelle technologie** convient à un logiciel que vous suivez par ses versions et ses vulnérabilités. Elle est créée par **Appliquer**.
+**Nouvelle technologie** convient à un logiciel que vous suivez par ses versions et ses vulnérabilités. Elle est aussi créée par **Appliquer**.
 
 ### La vérification de Kad { #kad }
 
@@ -220,9 +232,9 @@ Chargez un nouveau fichier, ou relisez GLPI, quand vous voulez des versions à j
 
 - **Système d'exploitation mis à jour** : le serveur apparaît sous **Prêt**, dans **Serveurs à mettre à jour**, et **Appliquer** écrit la nouvelle version.
 - **Logiciels mis à jour** : ils passent dans **Prêt**, et **Appliquer** écrit la nouvelle version sur le serveur.
-- **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. Vous décidez de le retirer ou non.
-- **Liens saisis par une personne** : un import remplit seulement leur [numéro exact](#numeros-exacts) quand il est vide, une fois que vous l'appliquez. Si la version diffère, elle apparaît dans **Différences**.
-- **Technologies que vous avez retirées d'un serveur** : elles ne reviennent pas sur ce serveur.
+- **Logiciels disparus** : le lien reste sur la fiche et apparaît dans **Différences**. **Mettre à jour** le retire.
+- **Liens saisis par une personne** : un import remplit seulement leur [numéro exact](#numeros-exacts) quand il est vide, une fois que vous l'appliquez. Si la version diffère, elle apparaît dans **Différences**, où **Mettre à jour** prend la version de l'inventaire.
+- **Technologies que vous avez retirées d'un serveur** : elles ne reviennent pas sur ce serveur, sauf si vous cliquez sur **Mettre à jour** dans **Différences**.
 - **Ce que vous avez écarté** : cela reste écarté.
 
 ## GLPI

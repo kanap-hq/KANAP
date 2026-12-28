@@ -4,7 +4,7 @@ La importación del inventario lleva a sus fichas el software de sus servidores,
 
 El inventario viene de un archivo, de GLPI o de Netbox. Kadratis reconoce por sí solo la mayor parte del software y le pregunta por el resto. Cada pregunta llega una sola vez: su respuesta se conserva para las próximas importaciones y las próximas versiones.
 
-Nada de lo que hace en esta página cambia sus servidores, tecnologías o aplicaciones antes de pulsar **Aplicar**. Hay tres excepciones: **Aplicación nueva**, que crea la aplicación en el acto, **Retirar ya**, en un objeto de Netbox, y la actualización automática de GLPI o de Netbox, una vez que usted la activa.
+Nada de lo que hace en esta página cambia sus servidores, tecnologías o aplicaciones antes de pulsar **Aplicar**. Hay tres excepciones: **Actualizar**, en **Diferencias**, que primero le muestra qué va a cambiar, **Retirar ya**, en un objeto de Netbox, y la actualización automática de GLPI o de Netbox, una vez que usted la activa.
 
 ## Dónde encontrarla
 
@@ -85,7 +85,7 @@ En **Listo**, **Servidores por actualizar** enumera los servidores que ya tienen
 
 ### En espera de un servidor
 
-En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha reconocido en servidores aún por decidir. **Aplicar** no escribe nada para él ni lo cuenta. Un enlace lleva a los servidores por decidir.
+En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha reconocido en servidores aún por decidir. El número de la pestaña **Listo** lo incluye. **Aplicar** no escribe nada para él, y su propio número lo deja fuera. Un enlace lleva a los servidores por decidir.
 
 ### Descartado
 
@@ -95,7 +95,19 @@ Lo descartado sigue descartado en las próximas importaciones, sea cual sea su v
 
 ### Diferencias
 
-**Diferencias** aparece cuando el inventario y sus fichas no dicen lo mismo. **Aplicar** no cambia nada de ello. Abra el servidor o la tecnología desde la fila y corrija la ficha si el inventario tiene razón.
+**Diferencias** aparece cuando el inventario y sus fichas no dicen lo mismo. **Aplicar** no cambia nada de ello: lo que introdujo una persona se conserva hasta que usted decida otra cosa.
+
+Cuando el inventario tiene razón, haga clic en **Actualizar** en la fila, o marque varias filas y haga clic en **Actualizar** encima de la lista. La ventana **Qué va a cambiar** muestra lo que se escribirá. Haga clic en **Actualizar** en la ventana para confirmar.
+
+El efecto de **Actualizar** depende de la diferencia:
+
+- **Otra versión**: el servidor toma la versión del inventario. Las próximas importaciones la mantienen después al día.
+- **Otro sistema operativo**, **Otro nombre**, **Otro número de serie**, **Otra dirección IP**, **Otro rack**: la ficha toma el valor del inventario.
+- **Ya no se lee**, **Ya no se actualiza**: el software se quita del servidor en Kadratis. Vuelve si una importación lo lee de nuevo.
+- **Vínculo eliminado por una persona**, **Sistema eliminado por una persona**: se restablece.
+- **Ningún despliegue para este servidor**: se crea el despliegue y se vincula el servidor con él.
+
+Una fila sin **Actualizar** se resuelve en la propia ficha: abra el servidor, la tecnología o la aplicación desde la fila. Es el caso cuando hay varias respuestas posibles, cuando un servidor ya no se lee, y para los campos que Netbox completa.
 
 La lista se vuelve a leer en cada importación y en cada cambio de una ficha. No guarda las diferencias pasadas: una fila desaparece por sí sola cuando la ficha y el inventario coinciden, y una diferencia que usted deja como está sigue ahí, con su fecha.
 
@@ -107,7 +119,7 @@ Un número exacto que se dejó vacío en la ficha está en **Listo**: vea [Núme
 | **Varios números exactos leídos** | Un vínculo tiene la versión correcta sin su número exacto, y el inventario lee varios para él en el mismo servidor. La fila los da y no se escribe ninguno: introduzca el correcto en el servidor. |
 | **Otro sistema operativo** | La ficha del servidor indica otro sistema operativo, o una persona introdujo otro número exacto para él. |
 | **Ya no se lee** | El inventario había escrito este vínculo y ya no ve el software, o esa versión del software, en el servidor. La fecha indica desde cuándo falta el software. |
-| **Ya no se actualiza** | El inventario había escrito este vínculo y después alguien retomó el software o el servidor, lo descartó o eligió otra cosa. El vínculo se queda como estaba en la ficha, y las importaciones ya no lo cambian. Quítelo del servidor si es incorrecto. |
+| **Ya no se actualiza** | El inventario había escrito este vínculo y después alguien retomó el software o el servidor, lo descartó o eligió otra cosa. El vínculo se queda como estaba en la ficha, y las importaciones ya no lo cambian. |
 | **Vínculo eliminado por una persona** | Alguien quitó la tecnología del servidor y el inventario la sigue viendo. |
 | **Sistema eliminado por una persona** | Lo mismo, para el sistema operativo. |
 | **Servidor que ya no se lee** | GLPI, o un archivo cargado con **Señalar los servidores que faltan en este archivo**, ya no menciona este. **Sigue en Netbox** significa que Netbox todavía lo tiene. |
@@ -136,9 +148,9 @@ Sus decisiones se guardan a medida que las toma. Puede salir de la página y vol
 
 Algunos programas son una de sus aplicaciones: un programa escrito para usted, o un servicio con sus propios responsables. Cuando todavía no tiene ficha, elija **Aplicación nueva** en la ventana que se abre con **Elegir** o **Elegir otra cosa**.
 
-Compruebe el nombre y los entornos. Kadratis propone los entornos de los servidores que tienen ese programa. La aplicación se crea en el acto, con un despliegue en cada entorno. El próximo **Aplicar** vincula los servidores con ella. Necesita el permiso `applications:member`.
+Para darle un nombre distinto del programa, escriba primero ese nombre en la búsqueda. La fila pasa a **Listo**, como sus demás decisiones. **Aplicar** crea después la aplicación, con un despliegue en el entorno de cada servidor que tiene el programa, y vincula los servidores con ella. Necesita el permiso `applications:member`.
 
-**Tecnología nueva** sirve para un programa que usted sigue por sus versiones y sus vulnerabilidades. Se crea al **Aplicar**.
+**Tecnología nueva** sirve para un programa que usted sigue por sus versiones y sus vulnerabilidades. También se crea al **Aplicar**.
 
 ### La comprobación de Kad { #kad }
 
@@ -220,9 +232,9 @@ Cargue un nuevo archivo, o vuelva a leer GLPI, cuando quiera versiones al día. 
 
 - **Sistema operativo actualizado**: el servidor aparece en **Listo**, dentro de **Servidores por actualizar**, y **Aplicar** escribe la nueva versión.
 - **Software actualizado**: pasa a **Listo**, y **Aplicar** escribe la nueva versión en el servidor.
-- **Software desaparecido**: el vínculo se queda en la ficha y aparece en **Diferencias**. Usted decide si lo quita.
-- **Vínculos introducidos por una persona**: una importación solo completa su [número exacto](#numeros-exactos) cuando está vacío, una vez que usted lo aplica. Si la versión es distinta, aparece en **Diferencias**.
-- **Tecnologías que usted quitó de un servidor**: no vuelven a ese servidor.
+- **Software desaparecido**: el vínculo se queda en la ficha y aparece en **Diferencias**. **Actualizar** lo quita.
+- **Vínculos introducidos por una persona**: una importación solo completa su [número exacto](#numeros-exactos) cuando está vacío, una vez que usted lo aplica. Si la versión es distinta, aparece en **Diferencias**, donde **Actualizar** toma la versión del inventario.
+- **Tecnologías que usted quitó de un servidor**: no vuelven a ese servidor, salvo si usted hace clic en **Actualizar** en **Diferencias**.
 - **Lo que usted descartó**: sigue descartado.
 
 ## GLPI

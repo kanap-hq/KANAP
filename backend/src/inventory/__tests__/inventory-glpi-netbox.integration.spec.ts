@@ -95,6 +95,7 @@ async function eachSaysItsPart(world: GlpiWorld) {
   // Both values, in the lists and on the record.
   const shown = await differences(world);
   assert.deepEqual(shown.filter(([kind]) => kind !== 'link_removed'), [['address_differs', '10.30.0.5', '10.99.0.5', false], ['operating_system_netbox', 'Ubuntu 24.04', 'Ubuntu 22.04', false]]);
+  assert.deepEqual((await world.h.controller.differences({ limit: 200 }, world.ctx)).items.filter(({ kind }) => ['address_differs', 'operating_system_netbox'].includes(kind)).map(({ update }) => update), [null, null], 'what Netbox says of it is settled there');
   assert.deepEqual(await pageOf(world, app), { glpi: [{ field: 'address', recorded: '10.30.0.5', read: '10.99.0.5' }], netbox: [{ field: 'operating_system', recorded: 'Ubuntu 24.04', read: 'Ubuntu 22.04' }] });
 }
 

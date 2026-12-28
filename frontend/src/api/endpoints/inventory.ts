@@ -23,6 +23,8 @@ export type InventoryTarget =
   | { kind: 'catalog'; key: string; name: string; editor: string | null }
   | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
   | { kind: 'new'; name: string; editor: string | null }
+  /** An application Apply creates, with a deployment in the environment of each of its servers. */
+  | { kind: 'new_application'; name: string; editor: string | null }
   | InventoryApplicationTarget
   | InventoryWithheld;
 
@@ -174,7 +176,7 @@ export type InventoryTargetRef =
   | { kind: 'technology' | 'application'; id: string }
   | { kind: 'catalog'; key: string }
   | { kind: 'cve_name'; vendor: string; product: string }
-  | { kind: 'new'; name: string; editor: string | null };
+  | { kind: 'new' | 'new_application'; name: string; editor: string | null };
 
 export type InventorySoftwareDecision = { action: 'link'; target: InventoryTargetRef } | { action: 'accept' } | { action: 'set_aside' };
 export type InventoryServerDecision =
@@ -185,6 +187,8 @@ export type InventoryServerDecision =
 
 /** A row whose record said no: it is to decide again, or tried again by the next Apply for an operating system. */
 export type InventoryRefused = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
+
+type InventoryReportedApplication = InventoryApplicationTarget | InventoryWithheld | Extract<InventoryTarget, { kind: 'new_application' }>;
 
 /** What Apply does, or did. Each `items` holds the first hundred. */
 export type InventoryApplication = {
@@ -199,14 +203,21 @@ export type InventoryApplication = {
   technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
   versions: { created: number; items: Array<{ technology: string; label: string }> };
   /** `items`: the first hundred created, then the first hundred updated. Absent from the reports kept before, as those of the operating systems. */
-  links: { created: number; updated: number; unchanged: number; items?: Array<{ action: 'create' | 'update'; technology: string; version: string | null; server: string }> };
+  links: { created: number; updated: number; /** Taken off their server, from a difference. */ removed?: number; unchanged: number; items?: Array<{ action: 'create' | 'update' | 'remove'; technology: string; version: string | null; server: string }> };
   operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
-  applications: { assigned: number; withheld: number; items: Array<{ application: InventoryApplicationTarget | InventoryWithheld; server: { id: string; name: string } }> };
+  applications: {
+    assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string } }>;
+    /** Absent from the reports kept before, as `deployments`. */
+    created?: number; created_names?: string[];
+    deployments?: { created: number; items: Array<{ application: InventoryReportedApplication; environment: string }> };
+  };
   waiting: { software: number; servers: number; installations: number };
   differences: number;
   /** The records whose empty fields are filled. Absent from the reports kept before. */
   completed?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
+  /** The records whose fields take what the inventory says, from a difference. */
+  updated?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
   refused: { total: number; items: InventoryRefused[] };
 };
 export type InventoryPreview = InventoryApplication & { digest: string };
@@ -216,7 +227,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; servers_completed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };
@@ -243,6 +254,8 @@ export type InventoryDifference = {
   since: string | null;
   /** A server this source no longer reads, and Netbox still does. */
   in_netbox?: boolean;
+  /** What `apply` takes in `differences` to write what the inventory says. Null: it is settled on the record. */
+  update: string | null;
 };
 
 export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
@@ -282,6 +295,9 @@ export type InventoryServerDetail = InventoryServer & {
   history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
+/** What Apply is limited to: one source, or some differences (`InventoryDifference.update`, 500 at most). */
+export type InventoryScope = { source?: string; differences?: string[] };
+
 export const inventoryApi = {
   /** `source`: one source alone, here and in the routes below. */
   summary: (source?: string): Promise<InventorySummary> => api.get<InventorySummary>('/inventory/summary', source ? { params: { source } } : undefined),
@@ -311,9 +327,9 @@ export const inventoryApi = {
   differences: (params: { kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryPage<InventoryDifference>> =>
     api.get('/inventory/differences', { params }),
 
-  preview: (source?: string): Promise<InventoryPreview> => api.post('/inventory/preview', source ? { source } : {}),
+  preview: (scope: InventoryScope = {}): Promise<InventoryPreview> => api.post('/inventory/preview', scope),
 
-  apply: (digest: string, source?: string): Promise<InventoryApplied> => api.post('/inventory/apply', { digest, ...(source ? { source } : {}) }),
+  apply: (digest: string, scope: InventoryScope = {}): Promise<InventoryApplied> => api.post('/inventory/apply', { digest, ...scope }),
 
   reports: (params: { page?: number; limit?: number }): Promise<InventoryPage<InventoryReportRow>> => api.get('/inventory/reports', { params }),
 

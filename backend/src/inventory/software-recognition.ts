@@ -117,7 +117,7 @@ export const targetKey = (target: SoftwareTarget): string => {
   if (target.kind === 'catalog') return `catalog:${target.key}`;
   // The first bar ends the publisher's name.
   if (target.kind === 'cve_name') return `cve:${target.vendor.replace(/\|/g, '%7C')}|${target.product}`.toLowerCase();
-  return target.kind === 'new' ? `new:${target.name}`.toLowerCase() : `${target.kind}:${target.id}`;
+  return target.kind === 'new' || target.kind === 'new_application' ? `${target.kind}:${target.name}`.toLowerCase() : `${target.kind}:${target.id}`;
 };
 
 export type CandidateFacts = { same_publisher: boolean | null; exact_name: boolean };
