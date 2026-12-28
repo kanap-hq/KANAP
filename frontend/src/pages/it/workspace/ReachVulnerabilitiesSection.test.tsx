@@ -55,7 +55,7 @@ describe('ReachVulnerabilitiesSection', () => {
     // Abbreviated severity headers, the full name for screen readers and in the tooltip.
     const headers = within(table).getAllByRole('columnheader');
     expect(headers.map((th) => th.querySelector('[data-short]')?.textContent ?? th.textContent))
-      .toEqual(['Technology', 'Version', 'Crit.', 'High', 'Med.', 'Low', 'N/R', 'Total', '']);
+      .toEqual(['Software', 'Version', 'Crit.', 'High', 'Med.', 'Low', 'N/R', 'Total', '']);
     for (const name of ['Critical', 'High', 'Medium', 'Low', 'Not rated']) {
       expect(within(table).getByRole('columnheader', { name })).toBeTruthy();
     }
@@ -71,6 +71,18 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(count.textContent).toBe('8');
     expect(count.getAttribute('href')).toBe('/it/vulnerabilities?asset=AST-12');
     expect(screen.queryByTestId('reach-indirect')).toBeNull();
+  });
+
+  it('names the software of an application by the application, and filters the page on the software', () => {
+    renderSection({
+      data: {
+        rows: [row({ technology: { id: 'tech-9', kind: 'application', name: 'Grafana Enterprise', reference: null }, software_of: [{ id: 'a-4', reference: 'APP-4', name: 'Grafana' }] })],
+        totals: { open: 6, severe: 3, exploited_severe: 1 },
+      },
+    });
+    const line = within(screen.getByRole('table', { name: 'Vulnerabilities' })).getAllByRole('row')[1];
+    expect(line.textContent).toMatch(/^Grafana9/);
+    expect(within(line).getByRole('link', { name: 'See' }).getAttribute('href')).toBe('/it/vulnerabilities?asset=AST-12&technology=tech-9');
   });
 
   it('names the servers of an application, or says the line is only declared with the reminder', () => {

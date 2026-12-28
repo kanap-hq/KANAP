@@ -344,6 +344,8 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     menuKeys: ['nav:workspaces.itOperations', 'nav:sidebar.it.settings'],
     settingKeys: [
       'it:pages.netbox.mappings.operatingSystems',
+      'it:pages.settings.vulnerabilities.utilitiesInventoried',
+      'it:pages.settings.vulnerabilities.utilitiesAlert',
       'settings:notifications.emailNotifications',
       'it:pages.vulnerabilities.columns.severity',
       'it:pages.settings.vulnerabilities.mailToConfirm',

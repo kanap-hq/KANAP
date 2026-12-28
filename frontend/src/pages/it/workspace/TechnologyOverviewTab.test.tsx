@@ -280,7 +280,7 @@ describe('TechnologyOverviewTab', () => {
     const table = screen.getByRole('table', { name: 'Versions' });
     const column = within(table).getByRole('columnheader', { name: /Alerts/ });
     expect(within(column).queryByRole('switch')).toBeNull();
-    const hint = 'Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the technology setting unless a dot marks its own setting.';
+    const hint = 'Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the setting of the record unless a dot marks its own setting.';
     const info = within(column).getByRole('img', { name: hint });
     fireEvent.keyDown(document.body, { key: 'Tab' });
     act(() => info.focus());
@@ -304,7 +304,7 @@ describe('TechnologyOverviewTab', () => {
     const header = within(title).getByRole('switch', { name: 'Include in vulnerability alerts' });
     fireEvent.mouseOver(header);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Technology setting: it applies to versions without their own setting, to versions added later, and to links with no version.',
+      'Setting of the record: it applies to versions without their own setting, to versions added later, and to links with no version.',
     );
     const column = within(screen.getByRole('table', { name: 'Versions' })).getByRole('columnheader', { name: /Alerts/ });
     const info = within(column).getByRole('img');
@@ -652,7 +652,7 @@ describe('TechnologyOverviewTab', () => {
       { vendor: 'Microsoft', product: 'SQL Server 2017', version: '14' },
     ];
     const BARE = { ...TECHNOLOGY, cpe_products: [], cve_names: [] } as TechnologyDetail;
-    const WARNING = 'Without a CPE identifier or a CVE.org name, no vulnerability is looked up for this technology.';
+    const WARNING = 'Without a CPE identifier or a CVE.org name, no vulnerability is looked up for this software.';
     const UNMATCHED = 'These versions will not be matched to any vulnerability until the technology has an identifier.';
 
     function withCveNames(run: () => Promise<void> | void) {
@@ -700,7 +700,7 @@ describe('TechnologyOverviewTab', () => {
 
     it('names only the CPE identifiers without the CVE.org list', () => {
       renderTab(BARE);
-      expect(screen.getByText('Without a CPE identifier, no vulnerability is looked up for this technology.')).toBeInTheDocument();
+      expect(screen.getByText('Without a CPE identifier, no vulnerability is looked up for this software.')).toBeInTheDocument();
       expect(screen.queryByText(UNMATCHED)).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'CVE.org names' })).not.toBeInTheDocument();
     });

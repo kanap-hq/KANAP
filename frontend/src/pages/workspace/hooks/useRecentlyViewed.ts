@@ -22,6 +22,7 @@ export type RecentEntityType =
   | 'asset'
   | 'interface'
   | 'technology'
+  | 'utility'
   | 'connection'
   | 'contract'
   | 'task'
@@ -161,6 +162,12 @@ export const ENTITY_TYPE_CONFIG: Record<
     resource: 'infrastructure',
     icon: 'Layers',
     labelKey: 'dashboard.tiles.entityTypes.technology',
+  },
+  utility: {
+    route: (id, ref) => `/it/utilities/${ref || id}`,
+    resource: 'infrastructure',
+    icon: 'Handyman',
+    labelKey: 'dashboard.tiles.entityTypes.utility',
   },
   connection: {
     route: (id, ref) => `/it/connections/${ref || id}`,

@@ -13,6 +13,7 @@ import HubIcon from '@mui/icons-material/Hub';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import DnsIcon from '@mui/icons-material/Dns';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import GppMaybeOutlinedIcon from '@mui/icons-material/GppMaybeOutlined';
 import EventBusyIcon from '@mui/icons-material/EventBusy';
 import BusinessIcon from '@mui/icons-material/Business';
@@ -231,6 +232,7 @@ export default function Layout() {
   const itMenu: NavEntry[] = [
     { divider: t('nav:sidebar.it.sections.applications') },
     { to: '/it/applications', label: t('nav:sidebar.it.applications'), icon: <WorkOutlineIcon />, resource: 'applications' },
+    { to: '/it/utilities', label: t('nav:sidebar.it.utilities'), icon: <HandymanOutlinedIcon />, resource: 'infrastructure' },
     { to: '/it/interfaces', label: t('nav:sidebar.it.interfaces'), icon: <HubIcon />, resource: 'applications' },
     { to: '/it/interface-map', label: t('nav:sidebar.it.interfaceMap'), icon: <AccountTreeIcon />, resource: 'applications' },
     { divider: t('nav:sidebar.it.sections.infrastructure') },

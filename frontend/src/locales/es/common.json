@@ -486,6 +486,7 @@
         "asset": "Activo",
         "interface": "Interfaz",
         "technology": "Tecnología",
+        "utility": "Utilidad",
         "connection": "Conexión",
         "contract": "Contrato",
         "task": "Tarea",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} error",
       "netboxErrors_other": "{{count}} errores",
       "vulnerabilities": "Vulnerabilidades del parque",
-      "vulnerabilitiesSubtitle": "CVE por revisar en las tecnologías en servicio",
+      "vulnerabilitiesSubtitle": "CVE por revisar en el software en servicio",
       "vulnerabilitiesLines": {
         "applications_one": "aplicación de criticidad {{level}} con una CVE crítica o alta",
         "applications_other": "aplicaciones de criticidad {{level}} con una CVE crítica o alta",

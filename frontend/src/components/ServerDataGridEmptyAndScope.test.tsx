@@ -31,7 +31,7 @@ const page = (names: string[]) => ({ data: { items: names.map((name) => ({ id: n
 const t = ((key: string) => key) as any;
 
 function Grid(props: {
-  onGridApiReady?: (api: any) => void; withScope?: boolean; emptyState?: React.ReactNode; defaultFilterModel?: Record<string, unknown>;
+  onGridApiReady?: (api: any) => void; withScope?: boolean; emptyState?: React.ReactNode; filteredEmptyState?: React.ReactNode; defaultFilterModel?: Record<string, unknown>;
   extraNarrows?: boolean; onResetFilters?: () => void; resetSortOnReset?: boolean;
   renderLoadError?: (error: Error) => React.ReactNode | null; serverSort?: (sort: string) => string;
 }) {
@@ -49,6 +49,7 @@ function Grid(props: {
         statusScopeConfig={props.withScope ? { defaultScope: 'enabled' } : undefined}
         onGridApiReady={props.onGridApiReady}
         emptyState={props.emptyState}
+        filteredEmptyState={props.filteredEmptyState}
         initialState={props.defaultFilterModel ? { filter: { filterModel: props.defaultFilterModel } } : undefined}
         defaultFilterModel={props.defaultFilterModel}
         extraNarrows={props.extraNarrows}
@@ -104,6 +105,18 @@ describe('ServerDataGrid', () => {
       await act(async () => { gridApi.setFilterModel({ name: { filterType: 'text', type: 'contains', filter: 'zz' } }); });
       expect(await screen.findByText('common:filters.noResultsFiltered')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Create the first thing' })).not.toBeInTheDocument();
+      view.unmount();
+    }, 20_000);
+
+    it('says why a filtered list is empty when the page knows it, in place of the filtered line', async () => {
+      get.mockImplementation(async () => page([]));
+      let gridApi: any = null;
+      const view = render(<Grid emptyState="Nothing yet" filteredEmptyState={<button type="button">Show all</button>} onGridApiReady={(a) => { gridApi = a; }} />);
+      expect(await screen.findByText('Nothing yet')).toBeInTheDocument();
+      await act(async () => { gridApi.setFilterModel({ name: { filterType: 'text', type: 'contains', filter: 'zz' } }); });
+      expect(await screen.findByRole('button', { name: 'Show all' })).toBeInTheDocument();
+      expect(screen.queryByText('common:filters.noResultsFiltered')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'common:filters.clearAll' })).not.toBeInTheDocument();
       view.unmount();
     }, 20_000);
 

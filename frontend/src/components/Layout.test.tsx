@@ -1143,6 +1143,7 @@ describe('Layout IT menu', () => {
     expect(navTexts(container)).toEqual([
       'nav:sidebar.it.sections.applications',
       'nav:sidebar.it.applications',
+      'nav:sidebar.it.utilities',
       'nav:sidebar.it.interfaces',
       'nav:sidebar.it.interfaceMap',
       'nav:sidebar.it.sections.infrastructure',
@@ -1191,15 +1192,20 @@ describe('Layout IT menu', () => {
   });
 
   it('drops a section title when every entry of that section is hidden', () => {
+    access.grants = { locations: 'reader' };
+    const { container } = renderIt('/it/locations');
+
+    expect(navTexts(container)).toEqual(['nav:sidebar.it.sections.referenceData', 'nav:sidebar.it.locations']);
+  });
+
+  it('shows the utilities, not the applications, to an infrastructure reader', () => {
     access.grants = { infrastructure: 'reader' };
     const { container } = renderIt();
     const texts = navTexts(container);
 
-    expect(texts).not.toContain('nav:sidebar.it.sections.applications');
+    expect(texts.slice(0, 3)).toEqual(['nav:sidebar.it.sections.applications', 'nav:sidebar.it.utilities', 'nav:sidebar.it.sections.infrastructure']);
+    expect(screen.getByRole('link', { name: 'nav:sidebar.it.utilities' })).toHaveAttribute('href', '/it/utilities');
     expect(screen.queryByRole('link', { name: 'nav:sidebar.it.applications' })).not.toBeInTheDocument();
-    expect(texts).toContain('nav:sidebar.it.sections.infrastructure');
-    expect(texts).toContain('nav:sidebar.it.sections.referenceData');
-    expect(texts.indexOf('nav:sidebar.it.sections.infrastructure')).toBeLessThan(texts.indexOf('nav:sidebar.it.assets'));
   });
 
   it('leaves no section title when the only reachable page is settings', () => {
@@ -1210,12 +1216,12 @@ describe('Layout IT menu', () => {
     expect(container.querySelectorAll('.MuiListSubheader-root')).toHaveLength(0);
   });
 
-  it('hides the applications section when a scoped reader cannot see any of its entries', () => {
+  it('leaves the utilities alone in their section when a scoped reader cannot see the applications', () => {
     applicationVisibility.hasScopedApplicationReaderAccess = true;
     applicationVisibility.shouldHideApplications = true;
     const { container } = renderIt();
 
-    expect(navTexts(container)).not.toContain('nav:sidebar.it.sections.applications');
+    expect(navTexts(container).slice(0, 3)).toEqual(['nav:sidebar.it.sections.applications', 'nav:sidebar.it.utilities', 'nav:sidebar.it.sections.infrastructure']);
     expect(screen.queryByRole('link', { name: 'nav:sidebar.it.applications' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'nav:sidebar.it.interfaces' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'nav:sidebar.it.interfaceMap' })).not.toBeInTheDocument();

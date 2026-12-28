@@ -88,7 +88,7 @@ describe('VulnerabilitiesTile', () => {
     (apiClient.get as any).mockResolvedValue({ ...EMPTY, critical_published: { last_7_days: 0, last_30_days: 2 }, assets_with_severe: 4 });
     renderTile(mode);
     expect(await screen.findByText('Vulnerabilities in your estate')).toBeInTheDocument();
-    expect(screen.getByText('CVE to review on technologies in use')).toBeInTheDocument();
+    expect(screen.getByText('CVE to review on software in use')).toBeInTheDocument();
     const critical = await screen.findByRole('button', { name: '2 critical CVEs published in the last 30 days' });
     const assets = screen.getByRole('button', { name: '4 assets with a critical or high CVE' });
     const criticalCount = critical.querySelector('[data-count]')!;

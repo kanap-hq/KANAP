@@ -273,7 +273,7 @@ describe('TechnologyCveNames', () => {
     const link = within(section()).getByRole('link', { name: 'cve.org' });
     expect(link).toHaveAttribute('href', 'https://www.cve.org');
     expect(within(section()).getByText(/Type part of the product name: the list offers the exact names publishers write on their records, with their number of vulnerabilities\. A name must match the one on the record, in its Product status section on/)).toBeInTheDocument();
-    expect(within(section()).getByText(/A version limits the name to the technology versions whose label starts with it, e\.g\., 2019\./)).toBeInTheDocument();
+    expect(within(section()).getByText(/A version limits the name to the versions of the software whose label starts with it, e\.g\., 2019\./)).toBeInTheDocument();
   });
 
   it('offers no command to a reader', () => {

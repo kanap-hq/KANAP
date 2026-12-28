@@ -236,7 +236,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     } as any);
     renderSection(true);
     expect(await screen.findByText('Searching for vulnerabilities…')).toBeTruthy();
-    expect(screen.queryByText('No known vulnerability concerns this technology.')).toBeNull();
+    expect(screen.queryByText('No known vulnerability concerns this software.')).toBeNull();
     expect(screen.queryByRole('link', { name: 'See everything on the Vulnerabilities page' })).toBeNull();
   });
 
@@ -246,7 +246,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     } as any);
     renderSection(true);
     expect((await screen.findByTestId('technology-vulnerabilities-failed')).textContent).toBe('The search for vulnerabilities could not be completed.');
-    expect(screen.queryByText('No known vulnerability concerns this technology.')).toBeNull();
+    expect(screen.queryByText('No known vulnerability concerns this software.')).toBeNull();
     expect(screen.queryByText('Searching for vulnerabilities…')).toBeNull();
   });
 
@@ -268,17 +268,17 @@ describe('TechnologyVulnerabilitiesSection', () => {
   it('says in one line that nothing concerns the technology', async () => {
     getMock.mockResolvedValue({ data: summary({ versions: [], to_review: 0, cves: 0 }) } as any);
     renderSection(true);
-    expect(await screen.findByText('No known vulnerability concerns this technology.')).toBeTruthy();
+    expect(await screen.findByText('No known vulnerability concerns this software.')).toBeTruthy();
   });
 
   it.each([
-    ['unused', 'No server or application uses this technology yet.'],
-    ['no_version', 'Vulnerabilities are looked up by version, and this technology has none yet.'],
-    ['no_identifier', 'No vulnerability can be looked up: this technology has no identifier.'],
+    ['unused', 'No server or application uses this software yet.'],
+    ['no_version', 'Vulnerabilities are looked up by version, and this software has none yet.'],
+    ['no_identifier', 'No vulnerability can be looked up: this software has no identifier.'],
     ['collecting', 'Searching for vulnerabilities…'],
     ['failed', 'The search for vulnerabilities could not be completed.'],
     ['cve_org_not_read', 'The CVE.org feed has not been read yet.'],
-    ['retired', 'Retired technology: vulnerabilities are not looked up.'],
+    ['retired', 'Retired software: vulnerabilities are not looked up.'],
   ])('says why and never "none known" when the search state is %s', async (search, sentence) => {
     const zero = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
     getMock.mockResolvedValue({
@@ -286,7 +286,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     } as any);
     renderSection(false);
     expect(await screen.findByText(sentence)).toBeTruthy();
-    expect(screen.queryByText('No known vulnerability concerns this technology.')).toBeNull();
+    expect(screen.queryByText('No known vulnerability concerns this software.')).toBeNull();
     // No line of dots and no "0" next to the title: both would read as "none".
     expect(screen.queryByRole('table', { name: 'Vulnerabilities' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).not.toMatch(/^Vulnerabilities0/);
@@ -313,7 +313,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   it('says how many published CVE name a technology without a version', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'no_version', published_cves: 7, cves: 0, versions: [] }) } as any);
     renderSection(true, '/it/technologies/TEC-7/compliance');
-    expect(await screen.findByText('7 published vulnerabilities name this technology. Record a version to know which ones concern you.')).toBeTruthy();
+    expect(await screen.findByText('7 published vulnerabilities name this software. Record a version to know which ones concern you.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a version' })).toBeTruthy();
     // Not a count of vulnerabilities to review.
     expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).not.toMatch(/^Vulnerabilities7/);
@@ -411,7 +411,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
       { versions: [{ version_id: 'v-12', label: '12.0', open: { ...zero, critical: 2 }, total: 2 }] },
     );
     renderSection(false);
-    expect(await screen.findByText('No server or application uses this technology yet.')).toBeTruthy();
+    expect(await screen.findByText('No server or application uses this software yet.')).toBeTruthy();
     await screen.findByTestId('vulnerabilities-unused-title');
     expect(screen.queryByRole('link', { name: 'See' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'See everything on the Vulnerabilities page' })).toBeNull();
@@ -434,7 +434,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
   it('does not read published CVE without an identifier, or with every version in use', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [unusedVersion('v-12', '12.0')] }) } as any);
     renderSection(false);
-    expect(await screen.findByText('No vulnerability can be looked up: this technology has no identifier.')).toBeTruthy();
+    expect(await screen.findByText('No vulnerability can be looked up: this software has no identifier.')).toBeTruthy();
     expect(getMock).toHaveBeenCalledTimes(1);
   });
 

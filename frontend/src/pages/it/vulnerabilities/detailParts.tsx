@@ -1,6 +1,9 @@
 import React from 'react';
 import { Box, Link as MLink, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
+import { RelationRef } from '../../../components/workspace/RelationsTable';
+import TextTooltip from '../../../components/workspace/TextTooltip';
+import { otherApplications, type SoftwareRecordView } from '../../../utils/softwareRecord';
 
 // The side panel of the vulnerabilities page: shared by a vulnerability and by an update to make.
 
@@ -16,6 +19,22 @@ export function RecordLink({ to, children, quiet = false }: { to: string; childr
     >
       {children}
     </MLink>
+  );
+}
+
+/** The record of a software, by its reference and name; an application that shares it with others says how many. */
+export function SoftwareLink({ record }: { record: SoftwareRecordView }) {
+  const others = otherApplications(record);
+  const name = <>{record.reference && <><RelationRef>{record.reference}</RelationRef>{' '}</>}{record.name}</>;
+  return (
+    <>
+      {record.path ? <RecordLink to={record.path}>{name}</RecordLink> : <Box component="span" sx={{ fontSize: 13 }}>{name}</Box>}
+      {others && (
+        <TextTooltip title={others}>
+          <Box component="span" sx={{ ml: 0.5, fontSize: 13, color: 'kanap.text.secondary' }}>{`+${record.others.length}`}</Box>
+        </TextTooltip>
+      )}
+    </>
   );
 }
 

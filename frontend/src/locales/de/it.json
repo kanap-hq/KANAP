@@ -493,14 +493,14 @@
     },
     "vulnerabilities": {
       "title": "Schwachstellen",
-      "subtitle": "Veröffentlichte Schwachstellen (NVD), die die eingesetzten Technologien betreffen, und die Server und Anwendungen, die sie erreichen.",
+      "subtitle": "Veröffentlichte Schwachstellen (NVD), die die eingesetzte Software betreffen, und die Server und Anwendungen, die sie erreichen.",
       "total_one": "Gesamt: {{count, count}} Zeile ({{cves, count}} CVE)",
       "total_other": "Gesamt: {{count, count}} Zeilen ({{cves, count}} CVE)",
-      "searching_one": "Suche läuft für {{count, count}} Technologie: Die Liste ist unvollständig.",
-      "searching_other": "Suche läuft für {{count, count}} Technologien: Die Liste ist unvollständig.",
+      "searching_one": "Suche läuft für {{count, count}} Softwareprodukt: Die Liste ist unvollständig.",
+      "searching_other": "Suche läuft für {{count, count}} Softwareprodukte: Die Liste ist unvollständig.",
       "searchingPackages": "Suche läuft für die Linux-Pakete: Die Liste ist unvollständig.",
-      "searchingWithPackages_one": "Suche läuft für {{count, count}} Technologie und die Linux-Pakete: Die Liste ist unvollständig.",
-      "searchingWithPackages_other": "Suche läuft für {{count, count}} Technologien und die Linux-Pakete: Die Liste ist unvollständig.",
+      "searchingWithPackages_one": "Suche läuft für {{count, count}} Softwareprodukt und die Linux-Pakete: Die Liste ist unvollständig.",
+      "searchingWithPackages_other": "Suche läuft für {{count, count}} Softwareprodukte und die Linux-Pakete: Die Liste ist unvollständig.",
       "actions": {
         "changeState": "Status ändern",
         "changeStateSelected_one": "Status ändern ({{count}})",
@@ -547,16 +547,18 @@
       "versionNone": "Nicht erfasst",
       "versionNoneHint": "Keine Version erfasst: möglicherweise betroffen",
       "empty": {
-        "none": "Keine Schwachstelle zu prüfen. Schwachstellen erscheinen für Technologien mit CPE-Kennungen: Tragen Sie diese bei einer Technologie ein oder übernehmen Sie die Technologie aus dem Katalog.",
+        "none": "Keine Schwachstelle zu prüfen. Schwachstellen erscheinen für Software mit CPE-Kennungen: Tragen Sie diese im Datensatz ein oder übernehmen Sie die Software aus dem Katalog.",
         "filtered": "Keine Schwachstelle entspricht diesen Filtern.",
         "noneInAlerts": "Keine Schwachstelle ist in den Warnungen.",
-        "showExcluded": "Ausgeschlossene anzeigen"
+        "showExcluded": "Ausgeschlossene anzeigen",
+        "utilitiesNotInAlerts": "Die Dienstprogramme sind nicht in Ihren Warnungen.",
+        "showAll": "Alle anzeigen"
       },
       "columns": {
         "cve": "CVE",
         "severity": "Schweregrad",
         "summary": "Zusammenfassung",
-        "technology": "Technologie",
+        "technology": "Software",
         "servers": "Server",
         "applications": "Anwendungen",
         "state": "Status",
@@ -569,7 +571,8 @@
         "epss": "EPSS (%)",
         "editor": "Hersteller",
         "note": "Notiz",
-        "match": "Abgleich"
+        "match": "Abgleich",
+        "kind": "Typ"
       },
       "severities": {
         "critical": "Kritisch",
@@ -593,7 +596,7 @@
       },
       "detail": {
         "vector": "CVSS-Vektor",
-        "versions": "Technologien und Versionen",
+        "versions": "Software und Versionen",
         "servers": "Server",
         "applications": "Anwendungen",
         "noServers": "Kein Server trägt eine betroffene Version.",
@@ -636,7 +639,7 @@
       },
       "section": {
         "title": "Schwachstellen",
-        "empty": "Keine bekannte Schwachstelle betrifft diese Technologie.",
+        "empty": "Keine bekannte Schwachstelle betrifft diese Software.",
         "searching": "Suche nach Schwachstellen läuft…",
         "searchFailed": "Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.",
         "loadFailed": "Die Schwachstellen konnten nicht geladen werden.",
@@ -645,15 +648,15 @@
         "rematchFailed": "Der Abgleich konnte nicht ausgeführt werden. Versuchen Sie es erneut.",
         "see": "Ansehen",
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
-        "unused": "Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.",
-        "noVersion": "Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.",
-        "noVersionPublished_one": "{{count}} veröffentlichte Schwachstelle nennt diese Technologie. Erfassen Sie eine Version, um zu erfahren, ob sie Sie betrifft.",
-        "noVersionPublished_other": "{{count}} veröffentlichte Schwachstellen nennen diese Technologie. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.",
+        "unused": "Diese Software wird noch von keinem Server und keiner Anwendung verwendet.",
+        "noVersion": "Nach Schwachstellen wird je Version gesucht, und diese Software hat noch keine.",
+        "noVersionPublished_one": "{{count}} veröffentlichte Schwachstelle nennt diese Software. Erfassen Sie eine Version, um zu erfahren, ob sie Sie betrifft.",
+        "noVersionPublished_other": "{{count}} veröffentlichte Schwachstellen nennen diese Software. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.",
         "addVersion": "Version hinzufügen",
-        "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.",
+        "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Software hat keine Kennung.",
         "addIdentifier": "Kennung hinzufügen",
         "cveOrgNotRead": "Die CVE.org-Liste wurde noch nicht gelesen.",
-        "retired": "Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.",
+        "retired": "Software außer Betrieb: Nach Schwachstellen wird nicht gesucht.",
         "unusedVersions": "Nicht verwendete Versionen",
         "unusedVersionsHint": "Veröffentlichte Schwachstellen der Versionen, die kein Server und keine Anwendung verwendet. Sie lösen keine Warnung aus.",
         "publishedLoading": "Veröffentlichte Schwachstellen werden gelesen…",
@@ -868,7 +871,8 @@
         "countLink_one": "Die zu prüfende Schwachstelle auf der Seite Schwachstellen ansehen",
         "countLink_other": "Die {{count}} zu prüfenden Schwachstellen auf der Seite Schwachstellen ansehen",
         "excluded_one": "{{count, count}} Schwachstelle von den Warnungen ausgeschlossen",
-        "excluded_other": "{{count, count}} Schwachstellen von den Warnungen ausgeschlossen"
+        "excluded_other": "{{count, count}} Schwachstellen von den Warnungen ausgeschlossen",
+        "seeOf": "Schwachstellen von {{name}} ansehen"
       },
       "severeBadge": {
         "label_one": "{{count}} schwerwiegend",
@@ -885,7 +889,7 @@
       },
       "estateFilter": {
         "label": "Im Bestand im Einsatz",
-        "hint": "Technologie, die auf einem Asset in Betrieb installiert oder von einer Anwendung in Betrieb deklariert ist."
+        "hint": "Software, die auf einem Asset in Betrieb installiert ist oder von einer Anwendung in Betrieb verwendet wird."
       },
       "verdict": {
         "values": {
@@ -926,7 +930,7 @@
         "total_one": "Gesamt: {{count, count}} Update ({{closed, count}} von {{cves, count}} CVE behoben)",
         "total_other": "Gesamt: {{count, count}} Updates ({{closed, count}} von {{cves, count}} CVE behoben)",
         "columns": {
-          "subject": "Technologie oder Paket",
+          "subject": "Software oder Paket",
           "installed": "Installiert",
           "target": "Update auf",
           "supportEnd": "Supportende",
@@ -954,8 +958,8 @@
         "empty": {
           "none": "Nichts zu aktualisieren: In den Warnungen ist keine Schwachstelle zu prüfen.",
           "filtered": "Nichts zu aktualisieren mit diesen Filtern.",
-          "notSearched_one": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Technologie wurden noch nicht vollständig gesucht.",
-          "notSearched_other": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Technologien wurden noch nicht vollständig gesucht."
+          "notSearched_one": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Softwareprodukt wurden noch nicht vollständig gesucht.",
+          "notSearched_other": "Noch kein Update anzuzeigen: Die Schwachstellen von {{count, count}} Softwareprodukten wurden noch nicht vollständig gesucht."
         },
         "detail": {
           "moveTo": "Update auf {{version}}",
@@ -966,7 +970,7 @@
           "next_one": "{{version}} würde {{count, count}} weitere beheben",
           "next_other": "{{version}} würde {{count, count}} weitere beheben",
           "supportEnd": "Supportende von {{version}}: {{date}}",
-          "technology": "Technologie öffnen",
+          "technology": "Datensatz öffnen",
           "closed": "Behoben ({{count, count}})",
           "toConfirm": "Zu bestätigen ({{count, count}})",
           "left": "Bleiben offen ({{count, count}})",
@@ -1015,7 +1019,7 @@
         "inUpdates_one": "{{count, count}} weitere Schwachstelle in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
         "inUpdates_other": "{{count, count}} weitere Schwachstellen in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
         "seeUpdates": "Updates ansehen",
-        "noneElse": "Keine Schwachstelle an einer Technologie zu prüfen.",
+        "noneElse": "Keine Schwachstelle an anderer Software zu prüfen.",
         "notExamined_one": "Die Pakete von {{count, count}} Server werden nicht untersucht: Sein Datensatz nennt den Grund.",
         "notExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: Der jeweilige Datensatz nennt den Grund.",
         "containersNotExamined_one": "Die Pakete von {{count, count}} Container werden nicht untersucht: Der Datensatz seiner Anwendung nennt den Grund.",
@@ -1097,6 +1101,11 @@
           },
           "kernelUnknown": "Das Inventar sagt nicht, welcher Kernel läuft: Der neueste installierte wird untersucht ({{version}})."
         }
+      },
+      "kinds": {
+        "technology": "Technologie",
+        "utility": "Dienstprogramm",
+        "application": "Anwendung"
       }
     },
     "inventory": {
@@ -1923,7 +1932,11 @@
         "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
         "kadChecksImports": "{{agent}} prüft jeden Import",
         "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben",
-        "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs"
+        "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs",
+        "utilitiesInventoried": "Im Inventar gelesene Dienstprogramme erfassen",
+        "utilitiesInventoriedHint": "Chrome, 7-Zip, Agents. Sonst lässt der Import sie beiseite. Ihre aktuellen Datensätze bleiben",
+        "utilitiesAlert": "Dienstprogramme in die Schwachstellenwarnungen aufnehmen",
+        "utilitiesAlertHint": "Ihre Schwachstellen bleiben in jedem Fall sichtbar. Jeder Datensatz kann davon abweichen"
       },
       "loadFailed": "Fehler beim Laden der IT-Landschaft-Einstellungen.",
       "updateFailed": "Fehler beim Aktualisieren der Einstellungen",
@@ -3445,8 +3458,8 @@
         "cpeCount_other": "{{count, count}} CPE-Kennungen",
         "cveNameCount_one": "{{count, count}} CVE.org-Name",
         "cveNameCount_other": "{{count, count}} CVE.org-Namen",
-        "missing": "Ohne CPE-Kennung und ohne CVE.org-Namen wird für diese Technologie nach keiner Schwachstelle gesucht.",
-        "missingCpe": "Ohne CPE-Kennung wird für diese Technologie nach keiner Schwachstelle gesucht."
+        "missing": "Ohne CPE-Kennung und ohne CVE.org-Namen wird für diese Software nach keiner Schwachstelle gesucht.",
+        "missingCpe": "Ohne CPE-Kennung wird für diese Software nach keiner Schwachstelle gesucht."
       },
       "cpe": {
         "title": "CPE-Produktkennungen",
@@ -3483,7 +3496,7 @@
         "suggestionsFailed": "Die Vorschläge konnten nicht geladen werden.",
         "hint": "Geben Sie einen Teil des Produktnamens ein: Die Liste zeigt die genauen Namen, die die Hersteller in ihren Einträgen schreiben, mit der Zahl ihrer Schwachstellen. Ein Name muss mit dem des Eintrags übereinstimmen, im Abschnitt Product status auf",
         "site": "cve.org",
-        "versionHint": "Eine Version beschränkt den Namen auf die Versionen der Technologie, deren Bezeichnung damit beginnt, z. B. 2019."
+        "versionHint": "Eine Version beschränkt den Namen auf die Versionen der Software, deren Bezeichnung damit beginnt, z. B. 2019."
       },
       "versions": {
         "title": "Versionen",
@@ -3500,7 +3513,7 @@
           "noneKad": "{{agent}} kann danach suchen.",
           "askKad": "Mit {{agent}} ergänzen",
           "kadMark": "{{agent}}",
-          "kadWebHint": "{{agent}} sucht im Web mit dem Namen und dem Hersteller der Technologie.",
+          "kadWebHint": "{{agent}} sucht im Web mit dem Namen und dem Hersteller der Software.",
           "kadKnownHint": "{{agent}} antwortet aus eigenem Wissen, ohne Websuche.",
           "kadWeb": "{{agent}} hat im Web gesucht.",
           "kadKnown": "{{agent}} hat aus eigenem Wissen geantwortet, ohne Websuche.",
@@ -3543,13 +3556,13 @@
         "applications_one": "{{count}} Anwendung",
         "applications_other": "{{count}} Anwendungen",
         "alertsColumn": "Warnungen",
-        "alertsColumnHint": "Nimmt diese Version in die Schwachstellenwarnungen auf: die Seite Schwachstellen, die Zähler und die E-Mail mit der Zusammenfassung. Jede Version folgt der Einstellung der Technologie, außer ein Punkt kennzeichnet eine eigene Einstellung.",
+        "alertsColumnHint": "Nimmt diese Version in die Schwachstellenwarnungen auf: die Seite Schwachstellen, die Zähler und die E-Mail mit der Zusammenfassung. Jede Version folgt der Einstellung des Datensatzes, außer ein Punkt kennzeichnet eine eigene Einstellung.",
         "includeInAlerts": "In Schwachstellenwarnungen aufnehmen",
         "includeKnownServersInAlerts": "Server, deren genaue Version bekannt ist, in Schwachstellenwarnungen aufnehmen",
         "alertsFor": "Warnungen zu Schwachstellen für {{label}}",
         "alertsServicePacks_one": "Umfasst das Service Pack {{from}}",
         "alertsServicePacks_other": "Umfasst die Service Packs {{from}} bis {{to}}",
-        "alertsHint": "Einstellung der Technologie: gilt für Versionen ohne eigene Einstellung, für spätere Versionen und für Verknüpfungen ohne Version.",
+        "alertsHint": "Einstellung des Datensatzes: gilt für Versionen ohne eigene Einstellung, für spätere Versionen und für Verknüpfungen ohne Version.",
         "alertsOwn": "Eigene Einstellung dieser Version",
         "alertsConfirmTitle": "Warnungen zu Schwachstellen",
         "alertsReset_one": "{{count}} Version hat eine eigene Einstellung. Sie wird ersetzt.",
@@ -3579,7 +3592,7 @@
         "title": "Server",
         "add": "Hinzufügen",
         "search": "Server suchen",
-        "empty": "Kein Server trägt diese Technologie.",
+        "empty": "Kein Server trägt diese Software.",
         "hosted": "Gehostete Assets ({{count}})",
         "total": "Gesamt",
         "serverCount_one": "{{count}} Server",
@@ -3598,7 +3611,7 @@
           "operatingSystem": "Betriebssystem",
           "version": "Version",
           "via": "Über",
-          "viaHint": "Server, auf dem die Technologie installiert ist, bei einer abgeleiteten Zeile",
+          "viaHint": "Server, auf dem die Software installiert ist, bei einer abgeleiteten Zeile",
           "notes": "Notizen"
         }
       },
@@ -3638,7 +3651,7 @@
         "exactOther": "Diese Nummer scheint nicht zur Version {{version}} zu gehören."
       },
       "messages": {
-        "saveFailed": "Die Technologie konnte nicht gespeichert werden.",
+        "saveFailed": "Die Änderung konnte nicht gespeichert werden.",
         "createFailed": "Die Technologie konnte nicht erstellt werden.",
         "deleteFailed": "Die Technologie konnte nicht gelöscht werden.",
         "duplicateName": "Eine Technologie mit diesem Namen gibt es bereits.",
@@ -5107,5 +5120,40 @@
       "multiple": "mehrere",
       "dynamic_135": "135 + dynamisch"
     }
+  },
+  "utilities": {
+    "title": "Dienstprogramme",
+    "new": "Neues Dienstprogramm",
+    "empty": "Noch keine Dienstprogramme.",
+    "fallbackName": "Dienstprogramm ohne Namen",
+    "notFound": "Dienstprogramm nicht gefunden.",
+    "previous": "Vorheriges Dienstprogramm",
+    "next": "Nächstes Dienstprogramm",
+    "columns": {
+      "versions": "Versionen"
+    },
+    "versionCount_one": "{{count}} Version",
+    "versionCount_other": "{{count}} Versionen",
+    "notesPlaceholder": "z. B. Vom Hersteller installiert, im Juni zu entfernen",
+    "nameRequired": "Geben Sie dem Dienstprogramm einen Namen.",
+    "nameTaken": "Eine Technologie oder ein Dienstprogramm mit diesem Namen gibt es bereits.",
+    "createFailed": "Das Dienstprogramm konnte nicht erstellt werden.",
+    "saveFailed": "Das Dienstprogramm konnte nicht gespeichert werden.",
+    "deleteFailed": "Das Dienstprogramm konnte nicht gelöscht werden.",
+    "delete": {
+      "fromServers_one": "Es ist auf {{count}} Server installiert: Diese Verknüpfung wird mit gelöscht. Dies kann nicht rückgängig gemacht werden.",
+      "fromServers_other": "Es ist auf {{count}} Servern installiert: Diese Verknüpfungen werden mit gelöscht. Dies kann nicht rückgängig gemacht werden.",
+      "warning_one": "Dieses Dienstprogramm und seine Verknüpfungen mit Servern werden gelöscht.",
+      "warning_other": "Diese {{count}} Dienstprogramme und ihre Verknüpfungen mit Servern werden gelöscht.",
+      "warningCounted_one": "Dieses Dienstprogramm wird mit {{usages}} gelöscht.",
+      "warningCounted_other": "Diese {{count}} Dienstprogramme werden mit {{usages}} gelöscht.",
+      "toDelete_one": "{{count}} Dienstprogramm wird gelöscht:",
+      "toDelete_other": "{{count}} Dienstprogramme werden gelöscht:",
+      "deleted_one": "{{count}} Dienstprogramm gelöscht",
+      "deleted_other": "{{count}} Dienstprogramme gelöscht",
+      "title_one": "Ausgewähltes Dienstprogramm löschen",
+      "title_other": "{{count}} ausgewählte Dienstprogramme löschen"
+    },
+    "titleCount": "Dienstprogramme ({{count}})"
   }
 }

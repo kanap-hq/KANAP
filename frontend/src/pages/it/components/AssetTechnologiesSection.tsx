@@ -1,9 +1,10 @@
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
-import { Alert, Box, IconButton, Stack, Tooltip, useTheme } from '@mui/material';
+import { Alert, Box, IconButton, Link as MLink, Stack, Tooltip, useTheme } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { useLocale } from '../../../i18n/useLocale';
@@ -13,6 +14,10 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from './technologyLinkQueries';
+import VulnerabilityCountCell from '../../../components/vulnerabilities/VulnerabilityCountCell';
+import { otherApplications, softwareRecord, type SoftwareApplication } from '../../../utils/softwareRecord';
+import type { SoftwareKind } from '../../../utils/softwareKind';
+import type { ReachVulnerabilityRow } from '../workspace/ReachVulnerabilitiesSection';
 import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from './TechnologyVersionPicker';
 
 /** One row of `GET /assets/:id/technologies` (doc/api-reference.md, "From the asset's side"). */
@@ -23,6 +28,10 @@ export type AssetTechnologyRow = {
   technology_id: string;
   technology_name: string | null;
   technology_reference: string | null;
+  /** The software of the line: `kind` above is the kind of link. */
+  technology?: { kind?: SoftwareKind };
+  /** The applications this software is, among those the person reads; empty for a technology or a utility. */
+  software_of?: SoftwareApplication[];
   family: string | null;
   technology_version_id: string | null;
   version_label: string | null;
@@ -44,6 +53,12 @@ export const assetTechnologiesKey = (assetId: string) => ['asset-technologies', 
 
 const PAGE = 30;
 
+const kindOf = (row: AssetTechnologyRow): SoftwareKind => row.technology?.kind ?? 'technology';
+/** The record a line opens and is named by: the application, for the software it is. */
+const recordOf = (row: AssetTechnologyRow) => softwareRecord({
+  id: row.technology_id, kind: kindOf(row), reference: row.technology_reference, name: row.technology_name ?? '',
+}, row.software_of);
+
 type Props = {
   assetId: string;
   canManage: boolean;
@@ -51,6 +66,8 @@ type Props = {
   isServer?: boolean;
   /** The section title of the page around it (the asset's Technical tab), so it reads like its neighbours. */
   heading?: (title: string) => React.ReactNode;
+  /** The asset's vulnerabilities that count, and its reference for the Vulnerabilities page. Without it (feed off, asset retired) the utilities show none. */
+  vulnerabilities?: { rows: ReachVulnerabilityRow[]; assetReference: string } | null;
 };
 
 /**
@@ -59,8 +76,10 @@ type Props = {
  * platform underneath) waits under one folded line, left out of the count. The marked operating
  * system leads the list. Managers add a technology then its version, and change a version from
  * the version or from Edit. Each change is saved at once. One line when empty.
+ * The utilities wait under a folded line of their own, with their vulnerabilities. The software an
+ * application is shows under the application's name, and is changed on that application.
  */
-export default function AssetTechnologiesSection({ assetId, canManage, isServer = true, heading }: Props) {
+export default function AssetTechnologiesSection({ assetId, canManage, isServer = true, heading, vulnerabilities = null }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const theme = useTheme();
@@ -137,18 +156,25 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
   }, []);
 
   const items = data?.items ?? [];
-  const rows = items.filter((row) => !row.through_host);
+  const rows = items.filter((row) => !row.through_host && kindOf(row) !== 'utility');
+  const utilities = items.filter((row) => !row.through_host && kindOf(row) === 'utility');
   const platform = items.filter((row) => row.through_host);
   const dash = '—';
   const columns: Array<RelationsColumn<AssetTechnologyRow>> = [
-    { key: 'ref', header: t('workspace.asset.technologies.columns.ref'), width: 64, render: (row) => <RelationRef>{row.technology_reference ?? dash}</RelationRef> },
-    { key: 'name', header: t('workspace.asset.technologies.columns.name'), render: (row) => (
+    { key: 'ref', header: t('workspace.asset.technologies.columns.ref'), width: 64, render: (row) => <RelationRef>{recordOf(row).reference ?? dash}</RelationRef> },
+    { key: 'name', header: t('workspace.asset.technologies.columns.name'), render: (row) => {
+      const record = recordOf(row);
+      const others = otherApplications(record);
+      return (
       <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
-        <TextTooltip asChild title={row.technology_name ?? undefined}>
+        <TextTooltip asChild title={record.name || undefined}>
           <Box component="span" sx={{ flexShrink: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {row.technology_name ?? dash}
+            {record.name || dash}
           </Box>
         </TextTooltip>
+        {others && (
+          <TextTooltip title={others}><Box component="span" sx={{ color: 'kanap.text.tertiary', fontSize: 12 }}>{`+${record.others.length}`}</Box></TextTooltip>
+        )}
         {row.is_operating_system && (
           // In a narrow table the mark gives way before the name.
           <Box component="span" sx={{ color: 'kanap.text.tertiary', fontSize: 12, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -156,10 +182,12 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           </Box>
         )}
       </Box>
-    ) },
+      );
+    } },
     { key: 'family', header: t('workspace.asset.technologies.columns.family'), width: 180, hideOrder: 2,
       render: (row) => {
-        const family = row.family ? labelFor('technologyFamily', row.family) || row.family : dash;
+        // An application's software has no family that means anything on its record: the line says what it is.
+        const family = kindOf(row) === 'application' ? t('pages.vulnerabilities.kinds.application') : row.family ? labelFor('technologyFamily', row.family) || row.family : dash;
         return <TextTooltip title={family}>{family}</TextTooltip>;
       },
     },
@@ -183,7 +211,7 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           </>
         );
         const clip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
-        const editable = canManage && row.kind === 'installed' && !!row.link_id;
+        const editable = canManage && row.kind === 'installed' && !!row.link_id && kindOf(row) !== 'application';
         if (!editable) {
           return <TextTooltip asChild title={title}><Box component="span" sx={{ color, ...clip }}>{label}</Box></TextTooltip>;
         }
@@ -218,8 +246,57 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
       },
     },
   ];
+  // What the utilities raise in the alerts is counted; the others, out of them, open on the page.
+  const vulnerabilitiesColumn: RelationsColumn<AssetTechnologyRow> = {
+    key: 'vulnerabilities',
+    header: t('pages.technologies.columns.vulnerabilitiesShort'),
+    width: 120,
+    align: 'right',
+    render: (row) => {
+      if (!vulnerabilities) return null;
+      const counted = vulnerabilities.rows.find((line) => line.technology.id === row.technology_id && line.version_id === row.technology_version_id);
+      const page = `/it/vulnerabilities?asset=${encodeURIComponent(vulnerabilities.assetReference)}&technology=${encodeURIComponent(row.technology_reference ?? row.technology_id)}`;
+      if (counted) return <VulnerabilityCountCell count={counted.total} severe={counted.severe} to={page} />;
+      return (
+        <MLink
+          component={RouterLink}
+          to={`${page}&alerts=all`}
+          underline="hover"
+          onClick={(event: React.MouseEvent) => event.stopPropagation()}
+          aria-label={t('pages.vulnerabilities.reach.seeOf', { name: row.technology_name ?? '' })}
+          sx={{ fontSize: 13, color: 'kanap.text.secondary', '&:hover': { color: 'primary.main' } }}
+        >
+          {t('pages.vulnerabilities.section.see')}
+        </MLink>
+      );
+    },
+  };
+  // "Via" only when a row is deduced: a direct link has nothing there.
+  const withVia = (list: AssetTechnologyRow[]) => (list.some((row) => row.kind === 'carried') ? columns : columns.filter((column) => column.key !== 'via'));
   const title = t('workspace.asset.technologies.title');
   const searchLabel = t('workspace.asset.technologies.search');
+  const rowProps = {
+    rowKey: (row: AssetTechnologyRow) => `${row.kind}:${row.link_id ?? ''}:${row.technology_id}:${row.via_asset_id ?? ''}:${row.technology_version_id ?? ''}`,
+    rowHref: (row: AssetTechnologyRow) => recordOf(row).path,
+    onRemove: canManage ? (row: AssetTechnologyRow) => { void remove(row); } : undefined,
+    canRemove: (row: AssetTechnologyRow) => row.removable && !!row.link_id && kindOf(row) !== 'application',
+    removeLabel: (row: AssetTechnologyRow) => t('workspace.asset.technologies.remove', { name: row.technology_name ?? '' }),
+    action: canManage ? {
+      width: 32,
+      render: (row: AssetTechnologyRow) => (row.kind === 'installed' && row.link_id && kindOf(row) !== 'application' ? (
+        <Tooltip title={t('workspace.asset.technologies.edit')} enterTouchDelay={0}>
+          <IconButton
+            size="small"
+            aria-label={t('workspace.asset.technologies.editNamed', { name: row.technology_name ?? '' })}
+            onClick={(event) => openVersion(row, event.currentTarget)}
+            sx={{ p: '2px', color: 'kanap.text.tertiary' }}
+          >
+            <EditOutlinedIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      ) : null),
+    } : undefined,
+  };
 
   return (
     <Stack spacing={1}>
@@ -267,34 +344,25 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
         {data && rows.length === 0 && (
           <RelationsEmpty>{t(isServer ? 'workspace.asset.technologies.empty' : 'workspace.asset.technologies.emptyAsset')}</RelationsEmpty>
         )}
-        {items.length > 0 && (
+        {(rows.length > 0 || platform.length > 0) && (
           <RelationsTable
             ariaLabel={title}
-            // "Via" only when a row is deduced: a direct link has nothing there.
-            columns={items.some((row) => row.kind === 'carried') ? columns : columns.filter((column) => column.key !== 'via')}
+            columns={withVia([...rows, ...platform])}
             rows={rows}
             folded={platform.length > 0 ? { label: t('workspace.asset.technologies.platform', { count: platform.length }), rows: platform } : undefined}
-            rowKey={(row) => `${row.kind}:${row.link_id ?? ''}:${row.technology_id}:${row.via_asset_id ?? ''}:${row.technology_version_id ?? ''}`}
-            rowHref={(row) => `/it/technologies/${row.technology_reference ?? row.technology_id}`}
-            onRemove={canManage ? (row) => { void remove(row); } : undefined}
-            canRemove={(row) => row.removable && !!row.link_id}
-            removeLabel={(row) => t('workspace.asset.technologies.remove', { name: row.technology_name ?? '' })}
-            action={canManage ? {
-              width: 32,
-              render: (row) => (row.kind === 'installed' && row.link_id ? (
-                <Tooltip title={t('workspace.asset.technologies.edit')} enterTouchDelay={0}>
-                  <IconButton
-                    size="small"
-                    aria-label={t('workspace.asset.technologies.editNamed', { name: row.technology_name ?? '' })}
-                    onClick={(event) => openVersion(row, event.currentTarget)}
-                    sx={{ p: '2px', color: 'kanap.text.tertiary' }}
-                  >
-                    <EditOutlinedIcon sx={{ fontSize: 16 }} />
-                  </IconButton>
-                </Tooltip>
-              ) : null),
-            } : undefined}
+            {...rowProps}
           />
+        )}
+        {utilities.length > 0 && (
+          <Box data-testid="asset-utilities" sx={{ pt: 2 }}>
+            <RelationsTable
+              ariaLabel={t('utilities.title')}
+              columns={[...withVia(utilities).filter((column) => column.key !== 'family'), ...(vulnerabilities ? [vulnerabilitiesColumn] : [])]}
+              rows={[]}
+              folded={{ label: t('utilities.titleCount', { count: utilities.length }), rows: utilities }}
+              {...rowProps}
+            />
+          </Box>
         )}
       </RelationsSection>
     </Stack>

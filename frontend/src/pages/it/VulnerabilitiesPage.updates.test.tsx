@@ -160,10 +160,10 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         expect([total(), reads() - before], path).toEqual([alone, 0]);
 
         listAnswer({ technologies: 12 });
-        expect(total()).toBe(`${alone} · Search in progress for 12 technologies: the list is incomplete.`);
+        expect(total()).toBe(`${alone} · Search in progress for 12 software products: the list is incomplete.`);
         technologies = 1;
         await wait(5_100);
-        expect(total()).toBe(`${alone} · Search in progress for 1 technology: the list is incomplete.`);
+        expect(total()).toBe(`${alone} · Search in progress for 1 software product: the list is incomplete.`);
         // A minute later it is read less often.
         await wait(55_000);
         expect(reads() - before).toBe(12);
@@ -180,7 +180,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         listAnswer({ technologies: 0, packages: true });
         expect(total()).toBe(path === VIEW ? `${alone} · Search in progress for the Linux packages: the list is incomplete.` : alone);
         listAnswer({ technologies: 2, packages: true });
-        expect(total()).toBe(`${alone} · Search in progress for 2 technologies${path === VIEW ? ' and the Linux packages' : ''}: the list is incomplete.`);
+        expect(total()).toBe(`${alone} · Search in progress for 2 software products${path === VIEW ? ' and the Linux packages' : ''}: the list is incomplete.`);
         page.unmount();
       }
     } finally {
@@ -224,7 +224,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
 
   it('lists a package of a Linux distribution beside the technologies, with why a fix is not for everyone', async () => {
     renderPage();
-    expect(column('technology').headerName).toBe('Technology or package');
+    expect(column('technology').headerName).toBe('Software or package');
     expect(['technology', 'version', 'target', 'closed', 'exploited', 'severity', 'to_confirm', 'left', 'asset'].map((id) => cell(id, PACKAGE)))
       .toEqual(['openssl (Ubuntu 24.04)', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18', '6', '1', '4', '1', '2', '12']);
     const reserved = { ...PACKAGE, target: null, reason: 'reserved', closed: { total: 0, exploited: 0, severe: 0 } };
@@ -258,6 +258,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
   it('filters its first column by the technologies and by the packages, as its cells name them', async () => {
     getMock.mockImplementation(async (url: string) => {
       if (url === '/technologies') return { data: { items: [{ reference: 'TEC-1', name: 'Tomcat' }] } } as any;
+      if (url === '/utilities') return { data: { items: [] } } as any;
       if (url === '/vulnerabilities/filter-values') return { data: { package: ['openssl (Ubuntu 24.04)'] } } as any;
       return { data: { items: [] } } as any;
     });
@@ -309,7 +310,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     act(() => grid.props!.onListAnswer({ total: 4, packages_cves: 1200 }));
     const line = screen.getByTestId('vulnerabilities-aside');
     expect(line).toHaveTextContent('1,200 more vulnerabilities on Linux packages, listed by package to update');
-    expect(textOf(grid.props!.emptyState)).toBe('No vulnerability to review on a technology.');
+    expect(textOf(grid.props!.emptyState)).toBe('No vulnerability to review on other software.');
     fireEvent.click(within(line).getByRole('button', { name: 'See the updates' }));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities/updates'));
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
@@ -345,7 +346,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
       'bsdutils 1:2.38.1-5 · Debian 12 · to confirm · 1 server',
     ]);
     expect(screen.getByTestId('vulnerability-applications')).toHaveTextContent('Shop · openssl 3.3.4-r0 · nginx:1.27');
-    expect(screen.queryByText('Technologies and versions')).toBeNull();
+    expect(screen.queryByText('Software and versions')).toBeNull();
     expect(screen.getByTestId('vulnerability-servers')).toHaveTextContent('SRV-WEB-01 · openssl 3.0.13-0ubuntu3.4');
   });
 
@@ -396,6 +397,6 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     act(() => grid.props!.onListAnswer({ total: 0, not_searched: 0 }));
     expect(textOf(grid.props!.emptyState)).toBe('Nothing to update: no vulnerability is to review in the alerts.');
     act(() => grid.props!.onListAnswer({ total: 0, not_searched: 3 }));
-    expect(textOf(grid.props!.emptyState)).toBe('No update to show yet: the vulnerabilities of 3 technologies have not all been looked up.');
+    expect(textOf(grid.props!.emptyState)).toBe('No update to show yet: the vulnerabilities of 3 software products have not all been looked up.');
   });
 });

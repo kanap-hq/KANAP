@@ -486,6 +486,7 @@
         "asset": "Asset",
         "interface": "Interface",
         "technology": "Technology",
+        "utility": "Utility",
         "connection": "Connection",
         "contract": "Contract",
         "task": "Task",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} error",
       "netboxErrors_other": "{{count}} errors",
       "vulnerabilities": "Vulnerabilities in your estate",
-      "vulnerabilitiesSubtitle": "CVE to review on technologies in use",
+      "vulnerabilitiesSubtitle": "CVE to review on software in use",
       "vulnerabilitiesLines": {
         "applications_one": "{{level}} application with a critical or high CVE",
         "applications_other": "{{level}} applications with a critical or high CVE",

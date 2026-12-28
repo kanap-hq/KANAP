@@ -104,6 +104,7 @@ const PAGES: Page[] = [
   { name: 'DepartmentsPage', load: () => import('./DepartmentsPage') },
   { name: 'AssetsPage', load: () => import('./it/AssetsPage') },
   { name: 'TechnologiesPage', load: () => import('./it/TechnologiesPage') },
+  { name: 'UtilitiesPage', load: () => import('./it/UtilitiesPage') },
   { name: 'VulnerabilitiesPage', load: () => import('./it/VulnerabilitiesPage') },
   { name: 'AdministrationViewPage', load: () => import('./it/AdministrationViewPage') },
   { name: 'BudgetListPage', load: () => import('./budget/BudgetListPage') },

@@ -25,6 +25,7 @@ import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import PeopleIcon from '@mui/icons-material/People';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import { useRecentlyViewed, ENTITY_TYPE_CONFIG, RecentEntityType } from '../hooks/useRecentlyViewed';
 import { useAuth } from '../../../auth/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +59,7 @@ const ICON_COMPONENTS: Record<string, typeof FolderOpenIcon> = {
   LocalShipping: LocalShippingIcon,
   People: PeopleIcon,
   Layers: LayersOutlinedIcon,
+  Handyman: HandymanOutlinedIcon,
 };
 
 const MAX_TILE_ITEMS = 10;

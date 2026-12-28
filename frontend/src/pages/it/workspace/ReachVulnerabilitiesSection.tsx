@@ -10,10 +10,13 @@ import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
+import { softwareName, softwareRecord, type SoftwareApplication, type SoftwareSubject } from '../../../utils/softwareRecord';
 
 /** One technology and version of `GET /assets/:id/vulnerabilities` or `GET /applications/:id/vulnerabilities`. */
 export type ReachVulnerabilityRow = {
-  technology: { id: string; name: string; reference: string | null };
+  technology: SoftwareSubject;
+  /** The applications this software is; empty for a technology or a utility. */
+  software_of?: SoftwareApplication[];
   version_id: string | null;
   /** The version's label; null without a version. */
   label: string | null;
@@ -131,6 +134,9 @@ const wordWrapSx = { overflowWrap: 'normal', wordBreak: 'normal' } as const;
 
 /** The assets that carry an indirect line: `via_assets`, else the single `via`. */
 const viaOf = (row: ReachVulnerabilityRow) => (row.via_assets && row.via_assets.length > 0 ? row.via_assets : row.via ? [row.via] : []);
+
+/** The name of a line: the technology's, the utility's, or that of the application the software is. */
+const nameOf = (row: ReachVulnerabilityRow) => softwareName(softwareRecord(row.technology, row.software_of));
 
 const rowKey = (row: ReachVulnerabilityRow) => `${row.technology.id}:${row.version_id ?? 'none'}:${viaOf(row).map((asset) => asset.id).join('+')}`;
 
@@ -266,7 +272,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
     : `/it/vulnerabilities?${technologyParam(row)}`);
 
   const leading: Array<RelationsColumn<ReachVulnerabilityRow>> = [
-    { key: 'technology', header: t('pages.vulnerabilities.columns.technology'), wrap: true, render: (row) => row.technology.name },
+    { key: 'technology', header: t('pages.vulnerabilities.columns.technology'), wrap: true, render: nameOf },
     {
       key: 'version',
       header: t('pages.vulnerabilities.columns.version'),
@@ -357,7 +363,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   // Beside the "Through" column the table is tight: a long name is cut by the ellipsis, whole on hover,
   // and the counts keep their fixed room.
   const indirectLeading = leading.map((column) => (column.key === 'technology'
-    ? { ...column, wrap: false, render: (row: ReachVulnerabilityRow) => <TextTooltip title={row.technology.name}>{row.technology.name}</TextTooltip> }
+    ? { ...column, wrap: false, render: (row: ReachVulnerabilityRow) => <TextTooltip title={nameOf(row)}>{nameOf(row)}</TextTooltip> }
     : column));
   const indirectColumns = [...indirectLeading, viaColumn, ...counts(indirectPageOf)];
   const carried = kind === 'asset' ? data.indirect ?? [] : [];
