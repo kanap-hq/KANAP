@@ -21,7 +21,7 @@ import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
-import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
+import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
 import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
@@ -1788,6 +1788,8 @@ export class VulnerabilitiesService {
       collecting: products.some((product) => product.status === 'pending'),
       products,
       search,
+      // No version to judge: how many published CVE name the technology instead.
+      published_cves: search === 'no_version' ? await publishedNamingCount(mg, tech) : null,
       to_review: Number(rows[0]?.to_review ?? 0),
       excluded: Number(rows[0]?.excluded ?? 0),
       cves: Number(rows[0]?.cves ?? 0),

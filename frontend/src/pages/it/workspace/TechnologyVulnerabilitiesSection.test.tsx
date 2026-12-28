@@ -307,6 +307,15 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-versions');
   });
 
+  it('says how many published CVE name a technology without a version', async () => {
+    getMock.mockResolvedValue({ data: summary({ search: 'no_version', published_cves: 7, cves: 0, versions: [] }) } as any);
+    renderSection(true, '/it/technologies/TEC-7/compliance');
+    expect(await screen.findByText('7 published vulnerabilities name this technology. Record a version to know which ones concern you.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a version' })).toBeTruthy();
+    // Not a count of vulnerabilities to review.
+    expect(screen.getByRole('region', { name: 'Vulnerabilities' }).textContent).not.toMatch(/^Vulnerabilities7/);
+  });
+
   it('keeps the lines already found while the search is not complete', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'failed' }) } as any);
     renderSection(true);

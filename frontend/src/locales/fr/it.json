@@ -647,6 +647,8 @@
         "seeAll": "Tout voir dans la page Vulnérabilités",
         "unused": "Aucun serveur ni aucune application n'utilise encore cette technologie.",
         "noVersion": "Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore.",
+        "noVersionPublished_one": "{{count}} vulnérabilité publiée cite cette technologie. Renseignez une version pour savoir si elle vous concerne.",
+        "noVersionPublished_other": "{{count}} vulnérabilités publiées citent cette technologie. Renseignez une version pour savoir lesquelles vous concernent.",
         "addVersion": "Ajouter une version",
         "noIdentifier": "Aucune vulnérabilité ne peut être recherchée : cette technologie n'a pas d'identifiant.",
         "addIdentifier": "En ajouter un",
@@ -792,7 +794,9 @@
           }
         },
         "age": {
-          "line": "Données lues : {{list}}",
+          "line": "Données lues :\n{{list}}",
+          "warnings_one": "{{count}} source à vérifier",
+          "warnings_other": "{{count}} sources à vérifier",
           "item": "{{source}} le {{date}} à {{time}}",
           "scores": "scores {{source}} du {{date}}",
           "never": "{{source}} pas encore lue",

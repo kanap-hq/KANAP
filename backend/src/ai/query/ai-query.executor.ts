@@ -124,7 +124,7 @@ import { TechnologyCatalogService } from '../../technologies/catalog/technology-
 import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyLinksService } from '../../technologies/technology-links.service';
 import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
-import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
+import { publishedNamingCount, VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, type AiSupportGapRow } from './ai-support.query';
 import {
   findAiRole,
@@ -4612,6 +4612,8 @@ export class AiQueryExecutor {
       excluded_vulnerabilities: searchedCount(search, row.excluded_vulnerabilities),
       // What was searched (`vulnerability_search`); null while the vulnerability feed is off.
       vulnerability_search: search,
+      // With no version recorded, how many published flaws name the technology: which ones apply is not known.
+      ...(search === 'no_version' ? { published_vulnerabilities_any_version: await publishedNamingCount(context.manager, record) } : {}),
       // Published flaws of the versions nothing uses: read for information, nothing to review.
       unused_versions_published_vulnerabilities: published?.map(({ version_id: _version, ...version }) => version) ?? null,
       catalog_suggestion: suggestion ? { name: suggestion.name, publisher: suggestion.editor } : null,

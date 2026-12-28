@@ -306,7 +306,7 @@ Kadratis matches the technology again as soon as its identifiers, CVE.org names,
 - "Searching for vulnerabilities…": Kadratis is reading a new CPE product identifier from the NVD.
 - "The search for vulnerabilities could not be completed."
 - "The CVE.org feed has not been read yet."
-- "Vulnerabilities are looked up by version, and this technology has none yet." With the Member level on infrastructure, **Add a version** opens the versions table.
+- "Vulnerabilities are looked up by version, and this technology has none yet." When published vulnerabilities name it, the sentence gives their number instead: "7 published vulnerabilities name this technology. Record a version to know which ones concern you." With the Member level on infrastructure, **Add a version** opens the versions table.
 - "No server or application uses this technology yet."
 - "Retired technology: vulnerabilities are not looked up."
 

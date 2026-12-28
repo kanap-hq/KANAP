@@ -647,6 +647,8 @@
         "seeAll": "Alles auf der Seite Schwachstellen ansehen",
         "unused": "Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.",
         "noVersion": "Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.",
+        "noVersionPublished_one": "{{count}} veröffentlichte Schwachstelle nennt diese Technologie. Erfassen Sie eine Version, um zu erfahren, ob sie Sie betrifft.",
+        "noVersionPublished_other": "{{count}} veröffentlichte Schwachstellen nennen diese Technologie. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.",
         "addVersion": "Version hinzufügen",
         "noIdentifier": "Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.",
         "addIdentifier": "Kennung hinzufügen",
@@ -792,7 +794,9 @@
           }
         },
         "age": {
-          "line": "Gelesene Daten: {{list}}",
+          "line": "Gelesene Daten:\n{{list}}",
+          "warnings_one": "{{count}} Quelle zu prüfen",
+          "warnings_other": "{{count}} Quellen zu prüfen",
           "item": "{{source}} am {{date}} um {{time}}",
           "scores": "{{source}}-Scores vom {{date}}",
           "never": "{{source}} noch nicht gelesen",
