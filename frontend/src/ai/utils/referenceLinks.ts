@@ -18,6 +18,7 @@ const LINKED_REFERENCE_FAMILIES: Record<string, { entityType: string; resource: 
   AST: { entityType: 'assets', resource: 'infrastructure' },
   INT: { entityType: 'interfaces', resource: 'applications' },
   TEC: { entityType: 'technologies', resource: 'infrastructure' },
+  UTI: { entityType: 'utilities', resource: 'infrastructure' },
   INC: { entityType: 'incidents', resource: 'incidents' },
   CONN: { entityType: 'connections', resource: 'infrastructure' },
   LOC: { entityType: 'locations', resource: 'locations' },

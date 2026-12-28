@@ -281,7 +281,7 @@ describe('ChatMessageList', () => {
             id: 'assistant-1',
             role: 'assistant',
             content: [
-              'APP-36 runs on AST-4 (INT-7) at LOC-2 over CONN-9 and costs BL-113; see INC-26, T-8, PRJ-5, REQ-2, DOC-12, TEC-3, MEM-4 and CTR-5.',
+              'APP-36 runs on AST-4 (INT-7) at LOC-2 over CONN-9 and costs BL-113; see INC-26, T-8, PRJ-5, REQ-2, DOC-12, TEC-3, UTI-6, MEM-4 and CTR-5.',
               '',
               'Inline `APP-99`, already linked [T-115](/portfolio/tasks/task-115), CVE-2026-1234, XAPP-1, APP-1x and the server part APP-01.',
               '',
@@ -309,11 +309,12 @@ describe('ChatMessageList', () => {
     expect(hrefOf('REQ-2')).toBe('/portfolio/requests/REQ-2/summary');
     expect(hrefOf('DOC-12')).toBe('/knowledge/DOC-12');
     expect(hrefOf('TEC-3')).toBe('/it/technologies/TEC-3/overview');
+    expect(hrefOf('UTI-6')).toBe('/it/utilities/UTI-6');
     expect(hrefOf('MEM-4')).toBe('/portfolio/contributors/MEM-4/general');
     expect(hrefOf('T-115')).toBe('/portfolio/tasks/task-115/overview');
     // CTR-n is a contract reference: it opens the contract's page (lot R4), never a contributor.
     expect(hrefOf('CTR-5')).toBe('/ops/contracts/CTR-5/overview');
-    expect(screen.getAllByRole('link')).toHaveLength(15);
+    expect(screen.getAllByRole('link')).toHaveLength(16);
     expect(container.querySelector('code')?.textContent).toBe('APP-99');
     expect(container.querySelector('pre')?.textContent).toContain('INC-77');
     expect(container.textContent).toContain('CVE-2026-1234');

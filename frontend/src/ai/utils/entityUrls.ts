@@ -20,6 +20,7 @@ const ENTITY_URL_BUILDERS: Record<string, (id: string) => string> = {
   applications: (id) => `/it/applications/${id}`,
   assets: (id) => `/it/assets/${id}`,
   technologies: (id) => `/it/technologies/${id}`,
+  utilities: (id) => `/it/utilities/${id}`,
   incidents: (id) => `/it/incidents/${id}`,
   connections: (id) => `/it/connections/${id}`,
   interfaces: (id) => `/it/interfaces/${id}`,
@@ -61,7 +62,7 @@ export function isLinkableEntityType(entityType: string): boolean {
  *
  * Three kinds of prefixes coexist here:
  *   1. References numbered by `item_number`, which the backend's buildRef() writes (`T-5`, `SUP-3`):
- *      T, DOC, PRJ, REQ, INC, TEC, SUP, COMP, CTCT, DEPT, CTR, and the former budget prefixes OPX and
+ *      T, DOC, PRJ, REQ, INC, TEC, UTI, SUP, COMP, CTCT, DEPT, CTR, and the former budget prefixes OPX and
  *      CPX alone (`BL`, `OPX-n` and `CPX-n` are handled before this table). A number written with a leading zero (`@SUP-013`) is
  *      no reference of SUP, COMP, CTCT, DEPT or CTR and is searched as text.
  *   2. References stored as text on the record: APP, AST, CONN, INT, LOC (`APP-4`, `LOC-2`). The
@@ -76,6 +77,7 @@ const TYPE_PREFIX_TO_ENTITY_TYPE: Record<string, string> = {
   REQ: 'requests',
   INC: 'incidents',
   TEC: 'technologies',
+  UTI: 'utilities',
   OPX: 'budget_lines',
   CPX: 'budget_lines',
   SUP: 'suppliers',
