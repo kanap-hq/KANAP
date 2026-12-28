@@ -194,6 +194,8 @@ export type ServerDataGridProps<T> = {
    * filtered message and its way out.
    */
   emptyState?: React.ReactNode;
+  /** What a filtered empty list says when the page knows why, with its own way out. Default: the filtered message and Clear all. */
+  filteredEmptyState?: React.ReactNode;
   /** A class for one row, from its data (a muted row when it stays out of the alerts). */
   getRowClass?: (params: { data?: T }) => string | string[] | undefined;
   /**
@@ -613,6 +615,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   pageParams,
   setFilterExcludeMode = false,
   emptyState,
+  filteredEmptyState,
   footer,
   renderLoadError,
   serverSort,
@@ -1901,14 +1904,14 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
               zIndex: 1,
             }}
           >
-            {emptyResult === 'empty' && emptyState ? (
-              <Box sx={{ pointerEvents: 'auto' }}>{emptyState}</Box>
+            {(emptyResult === 'empty' ? emptyState : filteredEmptyState) ? (
+              <Box sx={{ pointerEvents: 'auto' }}>{emptyResult === 'empty' ? emptyState : filteredEmptyState}</Box>
             ) : (
               <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
                 {t(emptyResult === 'filtered' ? 'common:filters.noResultsFiltered' : 'common:filters.noResults')}
               </Typography>
             )}
-            {emptyResult === 'filtered' && (
+            {emptyResult === 'filtered' && !filteredEmptyState && (
               <Button size="small" onClick={clearSearchAndFilters} sx={{ pointerEvents: 'auto' }}>
                 {t('common:filters.clearAll')}
               </Button>

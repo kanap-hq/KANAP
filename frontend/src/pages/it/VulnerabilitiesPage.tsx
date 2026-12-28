@@ -1471,7 +1471,8 @@ export default function VulnerabilitiesPage() {
       colId: 'kind',
       valueGetter: (p: { data?: VulnerabilityRow }) => (p.data?.technology ? p.data.technology.kind ?? 'technology' : null),
       valueFormatter: (p: { value?: SoftwareKind | null }) => (p.value ? t(`pages.vulnerabilities.kinds.${p.value}`) : ''),
-      width: 110,
+      // The filter's "1 selected" and its icon, in the longest language.
+      width: 135,
       sortable: false,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
@@ -1644,6 +1645,16 @@ export default function VulnerabilitiesPage() {
 
   // The utilities stay out of the alerts until the settings say otherwise: the empty line names them.
   const utilitiesOnly = onlyUtilities(request?.params?.filters);
+
+  // An empty list whose rows wait outside the alerts, whatever filters it carries.
+  const outOfAlerts = excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
+    <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
+      <Typography sx={quietSx}>{t(utilitiesOnly ? 'pages.vulnerabilities.empty.utilitiesNotInAlerts' : 'pages.vulnerabilities.empty.noneInAlerts')}</Typography>
+      <Button size="small" onClick={() => setAlerts(utilitiesOnly ? 'all' : 'excluded')}>
+        {t(utilitiesOnly ? 'pages.vulnerabilities.empty.showAll' : 'pages.vulnerabilities.empty.showExcluded')}
+      </Button>
+    </Stack>
+  ) : undefined;
 
   const alertsFilter = (
     <Stack direction="row" spacing={0.75} alignItems="center">
@@ -1869,15 +1880,9 @@ export default function VulnerabilitiesPage() {
           scopeKeyRef.current = key;
         }}
         onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); noteAnswer(answer); }}
+        filteredEmptyState={outOfAlerts}
         emptyState={(
-          excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
-            <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
-              <Typography sx={quietSx}>{t(utilitiesOnly ? 'pages.vulnerabilities.empty.utilitiesNotInAlerts' : 'pages.vulnerabilities.empty.noneInAlerts')}</Typography>
-              <Button size="small" onClick={() => setAlerts(utilitiesOnly ? 'all' : 'excluded')}>
-                {t(utilitiesOnly ? 'pages.vulnerabilities.empty.showAll' : 'pages.vulnerabilities.empty.showExcluded')}
-              </Button>
-            </Stack>
-          ) : (
+          outOfAlerts ?? (
             <Typography sx={quietSx} data-testid="vulnerabilities-empty">
               {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || estate
                 ? t('pages.vulnerabilities.empty.filtered')

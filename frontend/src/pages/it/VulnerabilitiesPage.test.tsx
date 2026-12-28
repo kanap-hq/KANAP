@@ -185,7 +185,7 @@ describe('VulnerabilitiesPage', () => {
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
     expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'kind', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at', 'match_basis']);
     // The full publication date with a localized month and the year takes 35 more pixels, a CVE number of seven digits 20.
-    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1739);
+    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1764);
     expect(column('exploited').defaultHidden).toBe(true);
     expect(column('cvss_score').defaultHidden).toBe(true);
     expect(column('select')).toMatchObject({ suppressColumnsToolPanel: true, filter: false, sortable: false, width: 44 });
@@ -528,7 +528,8 @@ describe('VulnerabilitiesPage', () => {
     renderPage('/it/vulnerabilities?kind=utility', true);
     listed(0, JSON.stringify({ kind: { filterType: 'set', values: ['utility'] } }));
     await waitFor(() => expect(Children.count((grid.props!.emptyState as ReactElement<{ children: ReactNode }>).props.children)).toBe(2));
-    render(<ThemeProvider theme={createAppTheme('light')}>{grid.props!.emptyState}</ThemeProvider>);
+    // The grid shows it although a filter is on.
+    render(<ThemeProvider theme={createAppTheme('light')}>{grid.props!.filteredEmptyState}</ThemeProvider>);
     expect(screen.getByTestId('vulnerabilities-empty').textContent).toContain('The utilities are not in your alerts.');
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities?kind=utility&alerts=all'));
