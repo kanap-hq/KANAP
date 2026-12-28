@@ -37,10 +37,11 @@ async function search(q: string, language: string, sources: { cveNames: boolean;
   ];
 }
 
-/** What a software is: its proposals, anything a search finds, or a new technology. One answer for all of `rows`. */
-export default function SoftwarePicker({ rows, onPick, onClose }: {
+/** What a software is: its proposals, anything a search finds, a new technology or a new application. One answer for all of `rows`. */
+export default function SoftwarePicker({ rows, onPick, onNewApplication, onClose }: {
   rows: InventorySoftware[];
   onPick: (target: InventoryNamedTarget) => void;
+  onNewApplication: (name: string, editor: string | null) => void;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('it');
@@ -82,12 +83,19 @@ export default function SoftwarePicker({ rows, onPick, onClose }: {
           key: 'proposals',
           label: t(`${K}picker.proposals`),
           choices: one && !q ? first.candidates.map((candidate) => choice(candidate, `candidate:${candidate.choice}`, [
+            candidate.choice === first.suggested && first.decision_note,
             candidate.same_publisher === false && t(`${K}picker.otherPublisher`),
             (candidate.known_cves ?? 0) > 0 && t(`${K}picker.knownCves`, { count: candidate.known_cves ?? 0 }),
           ])) : [],
         },
         { key: 'results', label: t(`${K}picker.results`), choices: q.length >= 2 ? (found.data ?? []).map((target, index) => choice(target, `found:${index}`)) : [] },
-        { key: 'new', label: t(`${K}picker.new`), choices: [choice({ kind: 'new', name: newName, editor }, 'new')] },
+        { key: 'new', label: t(`${K}picker.new`), choices: [
+          choice({ kind: 'new', name: newName, editor }, 'new', [t(`${K}picker.newTechnologyHint`)]),
+          ...(applications ? [{
+            key: 'new-application', label: newName, detail: [t(`${K}proposal.newApplication`), t(`${K}picker.newApplicationHint`)].join(' · '),
+            onPick: () => onNewApplication(newName, editor),
+          }] : []),
+        ] },
       ]}
     />
   );

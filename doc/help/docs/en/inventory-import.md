@@ -4,7 +4,7 @@ The inventory import brings the software of your servers, with their exact versi
 
 The inventory comes from a file, from GLPI or from Netbox. Kadratis recognises most of the software by itself and asks you about the rest. Each question comes once: your answer is kept for the next imports and the next versions.
 
-Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are two exceptions: **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
+Nothing you do on this page changes your servers, technologies or applications before you press **Apply**. There are three exceptions: **New application**, which creates the application at once, **Retire now**, on a Netbox object, and the automatic update of GLPI or Netbox, once you turn it on.
 
 ## Where to find it
 
@@ -91,9 +91,13 @@ Under **Ready**, **Waiting for a server** lists the software Kadratis recognised
 
 **Set aside** holds what will not be written, grouped by reason. Click a group to open it. Kadratis sets aside by itself the components of the system, the applications shipped with it, updates, libraries, the everyday packages of Linux distributions and workstations.
 
+What is set aside stays set aside in later imports, whatever its version, until you take it back. A component Kad set aside is the exception: see [Kad's check](#kad).
+
 ### Differences
 
 **Differences** appears when the inventory and your records disagree. **Apply** changes none of it. Open the server or the technology from the row, and correct the record if the inventory is right.
+
+The list is read again at each import and each time a record changes. It keeps no past difference: a row leaves the list by itself once the record and the inventory agree, and a difference you leave as it is stays there, with its date.
 
 An exact number left empty on the record is under **Ready**: see [Exact numbers](#exact-numbers).
 
@@ -117,7 +121,7 @@ An exact number left empty on the record is under **Ready**: see [Exact numbers]
 | Gesture | Key | What it does |
 |---------|-----|--------------|
 | **Accept** | `A` | Takes the proposal shown. |
-| **Choose something else** | `C` | Opens the other proposals and a search in your technologies, your applications, the catalog and the names of CVE.org. You can also create a new technology. |
+| **Choose something else** | `C` | Opens the other proposals and a search in your technologies, your applications, the catalog and the names of CVE.org. You can also create a new technology or a [new application](#new-application). |
 | **Set aside** | `E` | Leaves the row out, now and at the next imports. |
 | **Undo** | `Z` | Puts back the last decision, then the one before it. |
 | **Take back** | | Cancels a decision under **Ready** or **Set aside**. The row goes back to what Kadratis had found. On a row Kadratis set aside itself, you choose what it is. |
@@ -128,9 +132,17 @@ Taking back, setting aside or changing a row already applied removes no link fro
 
 Your decisions are saved as you take them. You can leave the page and come back later. **Undo** works until you apply, load a file or leave the page. After that, use **Take back**.
 
+### New application { #new-application }
+
+Some software is one of your applications: a program written for you, or a service with its own owners. When it has no record yet, choose **New application** in the window that opens with **Choose** or **Choose something else**.
+
+Check the name and the environments. Kadratis proposes the environments of the servers that have the software. The application is created at once, with a deployment in each environment. The next **Apply** links the servers to it. You need the `applications:member` permission.
+
+**New technology** is for software you follow by its versions and vulnerabilities. It is created by **Apply**.
+
 ### Kad's check { #kad }
 
-When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: the page says how many rows are left. What it settles goes to **Ready** or **Set aside**, marked "Kad" with its reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of its decisions.
+When your workspace has the assistant, Kad goes through **To decide** after each import. You can keep working meanwhile: a banner above the lists says how many rows are left, then what Kad did once he has finished. What it settles goes to **Ready** or **Set aside**, marked "Kad" with its reason. Nothing is written on a record before **Apply**, and **Take back** undoes any of its decisions.
 
 Kad chooses among the proposals of a row, or sets aside a component whose name says what it is, such as a driver, an update or a library. It checks each choice twice. When it cannot settle a row, it leaves it to you and says what is missing.
 

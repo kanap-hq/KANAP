@@ -124,6 +124,8 @@ export type InventoryKad = {
   remaining: number;
   /** Why his last pass stopped before the end. */
   problem?: 'model' | 'quota' | 'budget' | 'stopped' | 'access' | 'setup' | null;
+  /** His last pass that reached the end: the rows he settled, and those he suggests an answer for. */
+  last?: { id: string; at: string; settled: number; suggested: number } | null;
 };
 
 export type InventorySummary = {
@@ -267,7 +269,8 @@ type HistoryState<T> = { state: string; decided_by: InventoryDecidedBy; note: st
 export type InventoryHistoryEntry<T> = { at: string; by: string | null; before: HistoryState<T> | null; after: HistoryState<T> | null };
 export type InventorySoftwareDetail = InventorySoftware & {
   installations: InventoryPage<{
-    server: { id: string; name: string; asset: InventoryAssetRef | null };
+    /** `environment`: the one of its record, or the one it will be created with. */
+    server: { id: string; name: string; asset: InventoryAssetRef | null; environment?: string | null };
     version: string | null;
     first_seen_at: string;
     missing_since: string | null;

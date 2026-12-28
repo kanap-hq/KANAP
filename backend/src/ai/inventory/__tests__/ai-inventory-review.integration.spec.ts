@@ -58,7 +58,8 @@ function play(world: World, model: Model | 'down', more: { source?: 'builtin' | 
 
 const runsOf = (world: World): Promise<any[]> =>
   world.mg.query(`SELECT * FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = 'inventory' ORDER BY created_at, id`, [world.tenantId]);
-const kadOf = async (world: World, ctx = world.ctx) => (await world.h.controller.summary(ctx)).kad;
+const stateOf = async (world: World, ctx = world.ctx) => (await world.h.controller.summary(ctx)).kad;
+const kadOf = async (world: World, ctx = world.ctx) => { const { last: _last, ...kad } = await stateOf(world, ctx); return kad; };
 const settings = (world: World, value: Record<string, unknown>) =>
   world.mg.query(`UPDATE tenants SET metadata = jsonb_build_object('it_ops', jsonb_build_object('vulnerabilities', $2::jsonb)) WHERE id = $1`, [world.tenantId, JSON.stringify(value)]);
 
@@ -80,6 +81,7 @@ async function testPass(world: World) {
   await read(world, hosts());
   assert.deepEqual(await kadOf(world), { state: 'running', remaining: 3, problem: null });
   assert.deepEqual((await runsOf(world)).map((run) => [run.status, run.user_id, run.trigger_kind]), [['queued', world.userId, 'human_user']]);
+  assert.equal((await stateOf(world)).last, null, 'no pass has ended yet');
   const before = await rowsOf(world);
   await work();
   const after = await rowsOf(world);
@@ -91,6 +93,8 @@ async function testPass(world: World) {
   ]);
   const [audited] = await world.mg.query(`SELECT source, source_ref, user_id FROM audit_log WHERE tenant_id = $1 AND table_name = 'inventory_software' AND record_id = $2`, [world.tenantId, suite.id]);
   const [run] = await runsOf(world);
+  const last = (await stateOf(world)).last;
+  assert.deepEqual([last?.id, last?.settled, last?.suggested, !!last?.at], [run.id, 2, 0, true], 'the screen says what he did');
   assert.deepEqual(audited, { source: 'ai_chat', source_ref: run.id, user_id: world.userId });
   assert.deepEqual([run.status, run.output_summary], ['completed', { asked: 3, decided: 2, left: 1, suggested: 0, unanswered: 0, calls: 3 }]);
   assert.deepEqual([Number(run.usage_json.total_tokens), Number(run.cost_json.estimated_cost_eur), run.cost_json.inventory.model], [3300, 0.0033, 'custom:played']);

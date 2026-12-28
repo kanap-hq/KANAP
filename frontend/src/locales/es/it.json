@@ -1214,6 +1214,15 @@
           "stopped": "{{agent}} no ha podido terminar: la comprobación se ha interrumpido.",
           "access": "{{agent}} ha tenido que parar: el asistente ya no estaba disponible. Decida usted las filas restantes.",
           "setup": "{{agent}} ha tenido que parar: el modelo de IA ya no está configurado. Decida usted las filas restantes."
+        },
+        "keepWorking": "Puede seguir trabajando.",
+        "done": {
+          "title": "{{agent}} ha terminado",
+          "settled_one": "{{count, count}} fila resuelta",
+          "settled_other": "{{count, count}} filas resueltas",
+          "suggested_one": "{{count, count}} sugerencia por confirmar",
+          "suggested_other": "{{count, count}} sugerencias por confirmar",
+          "nothing": "nada más que resolver, las filas restantes le corresponden a usted"
         }
       },
       "proposal": {
@@ -1235,7 +1244,8 @@
         "systemNew": "Sistema operativo: {{to}}",
         "completes": "Por completar: {{fields}}",
         "number": "Número exacto por completar: {{numbers}}",
-        "systemNumber": "{{from}}, número exacto por completar: {{numbers}}"
+        "systemNumber": "{{from}}, número exacto por completar: {{numbers}}",
+        "newApplication": "Aplicación nueva"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1283,7 +1293,8 @@
         "distribution_package": "Paquetes de la distribución",
         "operating_system": "Sistemas operativos",
         "workstation": "Equipos de usuario",
-        "other": "Otros motivos"
+        "other": "Otros motivos",
+        "hint": "Lo descartado sigue descartado en las próximas importaciones, hasta que usted lo retome."
       },
       "versions": {
         "unknown": "Versión no indicada",
@@ -1359,7 +1370,9 @@
         "retired": "Retirado",
         "otherPublisher": "Otro editor",
         "knownCves_one": "{{count, count}} vulnerabilidad",
-        "knownCves_other": "{{count, count}} vulnerabilidades"
+        "knownCves_other": "{{count, count}} vulnerabilidades",
+        "newTechnologyHint": "Un programa que se sigue por sus versiones y sus vulnerabilidades. Se crea al aplicar.",
+        "newApplicationHint": "Un servicio para los usuarios, con sus responsables y sus despliegues. Se crea ahora mismo."
       },
       "create": {
         "title_one": "Servidor nuevo: {{name}}",
@@ -1479,7 +1492,8 @@
           "address_differs": "Otra dirección IP",
           "rack_differs": "Otro rack"
         },
-        "stillInNetbox": "Sigue en Netbox"
+        "stillInNetbox": "Sigue en Netbox",
+        "hint": "Se vuelve a leer en cada importación y en cada cambio de una ficha. Una fila desaparece cuando la ficha y el inventario coinciden."
       },
       "detail": {
         "installations": "Servidores",
@@ -1544,6 +1558,14 @@
       "asset": {
         "label": "Lo que los inventarios indican de otro modo",
         "differs": "{{source}} indica {{read}} en lugar de {{recorded}} ({{field}})."
+      },
+      "newApplication": {
+        "title": "Aplicación nueva",
+        "name": "Nombre",
+        "environments": "Entornos",
+        "environmentsHint": "Se crea un despliegue en cada uno. Al aplicar, los servidores se vinculan al despliegue de su propio entorno.",
+        "save": "Crear y elegir",
+        "failed": "No se ha podido crear la aplicación."
       }
     },
     "interfaces": {

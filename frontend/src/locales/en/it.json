@@ -1214,6 +1214,15 @@
           "stopped": "{{agent}} was interrupted before the end.",
           "access": "{{agent}} stopped: the assistant was no longer available. The rows stay for you to decide.",
           "setup": "{{agent}} stopped: the AI model is no longer set up. The rows stay for you to decide."
+        },
+        "keepWorking": "You can keep working.",
+        "done": {
+          "title": "{{agent}} has finished",
+          "settled_one": "{{count, count}} row settled",
+          "settled_other": "{{count, count}} rows settled",
+          "suggested_one": "{{count, count}} suggestion to confirm",
+          "suggested_other": "{{count, count}} suggestions to confirm",
+          "nothing": "nothing more to settle, the remaining rows are yours to decide"
         }
       },
       "proposal": {
@@ -1235,7 +1244,8 @@
         "systemNew": "Operating system: {{to}}",
         "completes": "To complete: {{fields}}",
         "number": "Exact number to fill: {{numbers}}",
-        "systemNumber": "{{from}}, exact number to fill: {{numbers}}"
+        "systemNumber": "{{from}}, exact number to fill: {{numbers}}",
+        "newApplication": "New application"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1283,7 +1293,8 @@
         "distribution_package": "Packages of the distribution",
         "operating_system": "Operating systems",
         "workstation": "Workstations",
-        "other": "Other reasons"
+        "other": "Other reasons",
+        "hint": "What is set aside stays set aside in later imports, until you take it back."
       },
       "versions": {
         "unknown": "Version not given",
@@ -1359,7 +1370,9 @@
         "retired": "Retired",
         "otherPublisher": "Another publisher",
         "knownCves_one": "{{count, count}} vulnerability",
-        "knownCves_other": "{{count, count}} vulnerabilities"
+        "knownCves_other": "{{count, count}} vulnerabilities",
+        "newTechnologyHint": "A program followed by its versions and vulnerabilities. Created by Apply.",
+        "newApplicationHint": "A service for users, with its owners and its deployments. Created now."
       },
       "create": {
         "title_one": "New server: {{name}}",
@@ -1479,7 +1492,8 @@
           "address_differs": "Another IP address",
           "rack_differs": "Another rack"
         },
-        "stillInNetbox": "Still in Netbox"
+        "stillInNetbox": "Still in Netbox",
+        "hint": "Read again at each import and each time a record changes. A row leaves the list once the record and the inventory agree."
       },
       "detail": {
         "installations": "Servers",
@@ -1544,6 +1558,14 @@
       "asset": {
         "label": "What the inventories say otherwise",
         "differs": "{{source}} gives another {{field}}: {{read}} instead of {{recorded}}."
+      },
+      "newApplication": {
+        "title": "New application",
+        "name": "Name",
+        "environments": "Environments",
+        "environmentsHint": "One deployment is created in each. Apply links the servers to the deployment of their own environment.",
+        "save": "Create and choose",
+        "failed": "The application could not be created."
       }
     },
     "interfaces": {

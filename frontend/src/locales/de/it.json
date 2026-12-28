@@ -1214,6 +1214,15 @@
           "stopped": "{{agent}} konnte nicht fertig werden: Die Prüfung wurde unterbrochen.",
           "access": "{{agent}} musste aufhören: Der Assistent war nicht mehr verfügbar. Über die übrigen Zeilen entscheiden Sie.",
           "setup": "{{agent}} musste aufhören: Das KI-Modell ist nicht mehr eingerichtet. Über die übrigen Zeilen entscheiden Sie."
+        },
+        "keepWorking": "Sie können weiterarbeiten.",
+        "done": {
+          "title": "{{agent}} ist fertig",
+          "settled_one": "{{count, count}} Zeile geklärt",
+          "settled_other": "{{count, count}} Zeilen geklärt",
+          "suggested_one": "{{count, count}} Vorschlag zu bestätigen",
+          "suggested_other": "{{count, count}} Vorschläge zu bestätigen",
+          "nothing": "nichts weiter zu klären, die übrigen Zeilen entscheiden Sie"
         }
       },
       "proposal": {
@@ -1235,7 +1244,8 @@
         "systemNew": "Betriebssystem: {{to}}",
         "completes": "Zu ergänzen: {{fields}}",
         "number": "Genaue Nummer einzutragen: {{numbers}}",
-        "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}"
+        "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}",
+        "newApplication": "Neue Anwendung"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1283,7 +1293,8 @@
         "distribution_package": "Pakete der Distribution",
         "operating_system": "Betriebssysteme",
         "workstation": "Arbeitsplatzrechner",
-        "other": "Andere Gründe"
+        "other": "Andere Gründe",
+        "hint": "Was aussortiert ist, bleibt auch bei späteren Importen aussortiert, bis Sie es aufheben."
       },
       "versions": {
         "unknown": "Version nicht angegeben",
@@ -1359,7 +1370,9 @@
         "retired": "Außer Betrieb",
         "otherPublisher": "Anderer Hersteller",
         "knownCves_one": "{{count, count}} Schwachstelle",
-        "knownCves_other": "{{count, count}} Schwachstellen"
+        "knownCves_other": "{{count, count}} Schwachstellen",
+        "newTechnologyHint": "Ein Programm, das über seine Versionen und Schwachstellen verfolgt wird. Wird beim Anwenden angelegt.",
+        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen und Bereitstellungen. Wird sofort angelegt."
       },
       "create": {
         "title_one": "Neuer Server: {{name}}",
@@ -1479,7 +1492,8 @@
           "address_differs": "Andere IP-Adresse",
           "rack_differs": "Anderes Rack"
         },
-        "stillInNetbox": "Noch in Netbox"
+        "stillInNetbox": "Noch in Netbox",
+        "hint": "Wird bei jedem Import und bei jeder Änderung eines Datensatzes neu gelesen. Eine Zeile verschwindet, sobald Datensatz und Inventar übereinstimmen."
       },
       "detail": {
         "installations": "Server",
@@ -1544,6 +1558,14 @@
       "asset": {
         "label": "Was die Inventare anders angeben",
         "differs": "{{source}} nennt {{read}} statt {{recorded}} ({{field}})."
+      },
+      "newApplication": {
+        "title": "Neue Anwendung",
+        "name": "Name",
+        "environments": "Umgebungen",
+        "environmentsHint": "In jeder wird eine Bereitstellung angelegt. Beim Anwenden werden die Server mit der Bereitstellung ihrer eigenen Umgebung verknüpft.",
+        "save": "Anlegen und wählen",
+        "failed": "Die Anwendung konnte nicht angelegt werden."
       }
     },
     "interfaces": {

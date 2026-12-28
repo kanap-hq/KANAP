@@ -17,6 +17,8 @@ export type InventoryKadState = {
   /** The questions he has not looked at yet. */
   remaining: number;
   problem: KadProblem | null;
+  /** The last pass that reached the end: what he settled, and what he suggests for a person to confirm. */
+  last: { id: string; at: Date; settled: number; suggested: number } | null;
 };
 
 /** Who does the work: the assistant (`ai/inventory/`), which imports this module. */
@@ -53,13 +55,18 @@ export class InventoryKadService {
       `SELECT status, output_summary->>'problem' AS problem, output_summary->>'refused' AS refused FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = $2
         ORDER BY status IN ('queued', 'running') DESC, created_at DESC LIMIT 1`, [tenantId, KAD_INVENTORY_CHANNEL],
     );
-    if (refusal) return { state: 'unavailable', remaining: 0, problem: refusal === NOT_SET_UP && last?.refused === NOT_SET_UP ? 'setup' : null };
+    if (refusal) return { state: 'unavailable', remaining: 0, problem: refusal === NOT_SET_UP && last?.refused === NOT_SET_UP ? 'setup' : null, last: null };
     const running = last?.status === 'queued' || last?.status === 'running';
     const left = await remaining();
+    const [done]: Array<NonNullable<InventoryKadState['last']>> = await mg.query(
+      `SELECT id, completed_at AS at, COALESCE((output_summary->>'decided')::int, 0) AS settled, COALESCE((output_summary->>'suggested')::int, 0) AS suggested
+         FROM ai_runs WHERE tenant_id = $1 AND invocation_channel = $2 AND status = 'completed' AND completed_at IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [tenantId, KAD_INVENTORY_CHANNEL],
+    );
     return {
       state: running ? 'running' : await this.checksReadings(mg, tenantId) ? 'idle' : 'off',
       remaining: left,
       problem: !running && left > 0 ? KAD_PROBLEMS.find((problem) => problem === last?.problem) ?? null : null,
+      last: done ?? null,
     };
   }
 

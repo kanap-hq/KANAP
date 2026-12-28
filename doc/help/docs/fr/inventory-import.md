@@ -4,7 +4,7 @@ L'import de l'inventaire apporte dans vos fiches les logiciels de vos serveurs, 
 
 L'inventaire vient d'un fichier, de GLPI ou de Netbox. Kadratis reconnaît seul la plupart des logiciels et vous interroge sur le reste. Chaque question vient une seule fois : votre réponse est gardée pour les prochains imports et les prochaines versions.
 
-Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Il y a deux exceptions : **Retirer**, sur un objet Netbox, et la mise à jour automatique de GLPI ou de Netbox, une fois que vous l'avez activée.
+Rien de ce que vous faites sur cette page ne change vos serveurs, vos technologies ou vos applications avant que vous cliquiez sur **Appliquer**. Il y a trois exceptions : **Nouvelle application**, qui crée l'application tout de suite, **Retirer**, sur un objet Netbox, et la mise à jour automatique de GLPI ou de Netbox, une fois que vous l'avez activée.
 
 ## Où le trouver
 
@@ -91,9 +91,13 @@ Sous **Prêt**, **En attente d'un serveur** liste les logiciels que Kadratis a r
 
 **Écarté** contient ce qui ne sera pas écrit, regroupé par raison. Cliquez sur un groupe pour l'ouvrir. Kadratis écarte de lui-même les composants du système, les applications livrées avec lui, les mises à jour, les bibliothèques, les paquets courants des distributions Linux et les postes de travail.
 
+Ce qui est écarté le reste aux prochains imports, quelle que soit sa version, jusqu'à ce que vous le repreniez. Un composant écarté par Kad fait exception : voir [La vérification de Kad](#kad).
+
 ### Différences
 
 **Différences** apparaît quand l'inventaire et vos fiches ne disent pas la même chose. **Appliquer** n'y change rien. Ouvrez le serveur ou la technologie depuis la ligne, et corrigez la fiche si l'inventaire a raison.
+
+La liste est relue à chaque import et à chaque changement d'une fiche. Elle ne garde aucune différence passée : une ligne quitte la liste d'elle-même quand la fiche et l'inventaire concordent, et une différence que vous laissez telle quelle y reste, avec sa date.
 
 Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros exacts](#numeros-exacts).
 
@@ -117,7 +121,7 @@ Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros ex
 | Geste | Touche | Ce qu'il fait |
 |---------|-----|--------------|
 | **Accepter** | `A` | Prend la proposition affichée. |
-| **Choisir autre chose** | `C` | Ouvre les autres propositions et une recherche dans vos technologies, vos applications, le catalogue et les noms de CVE.org. Vous pouvez aussi créer une technologie. |
+| **Choisir autre chose** | `C` | Ouvre les autres propositions et une recherche dans vos technologies, vos applications, le catalogue et les noms de CVE.org. Vous pouvez aussi créer une technologie ou une [application](#new-application). |
 | **Écarter** | `E` | Laisse la ligne de côté, maintenant et aux prochains imports. |
 | **Annuler** | `Z` | Revient sur la dernière décision, puis sur la précédente. |
 | **Reprendre** | | Annule une décision dans **Prêt** ou **Écarté**. La ligne revient à ce que Kadratis avait trouvé. Sur une ligne écartée par Kadratis, vous choisissez ce que c'est. |
@@ -128,9 +132,17 @@ Reprendre, écarter ou modifier une ligne déjà appliquée ne retire aucun lien
 
 Vos décisions sont enregistrées au fur et à mesure. Vous pouvez quitter la page et revenir plus tard. **Annuler** fonctionne tant que vous n'avez pas appliqué, chargé un fichier ou quitté la page. Ensuite, utilisez **Reprendre**.
 
+### Nouvelle application { #new-application }
+
+Certains logiciels sont l'une de vos applications : un programme écrit pour vous, ou un service qui a ses propres responsables. Quand elle n'a pas encore de fiche, choisissez **Nouvelle application** dans la fenêtre qui s'ouvre avec **Choisir** ou **Choisir autre chose**.
+
+Vérifiez le nom et les environnements. Kadratis propose les environnements des serveurs qui ont ce logiciel. L'application est créée tout de suite, avec un déploiement dans chaque environnement. Le prochain **Appliquer** lui relie les serveurs. Il faut la permission `applications:member`.
+
+**Nouvelle technologie** convient à un logiciel que vous suivez par ses versions et ses vulnérabilités. Elle est créée par **Appliquer**.
+
 ### La vérification de Kad { #kad }
 
-Quand votre espace de travail a l'assistant, Kad parcourt **À décider** après chaque import. Vous pouvez continuer à travailler pendant ce temps : la page dit combien de lignes il reste. Ce qu'il tranche va dans **Prêt** ou **Écarté**, avec la mention « Kad » et sa raison. Rien n'est écrit sur une fiche avant **Appliquer**, et **Reprendre** annule n'importe laquelle de ses décisions.
+Quand votre espace de travail a l'assistant, Kad parcourt **À décider** après chaque import. Vous pouvez continuer à travailler pendant ce temps : un bandeau au-dessus des listes dit combien de lignes il reste, puis ce que Kad a fait quand il a terminé. Ce qu'il tranche va dans **Prêt** ou **Écarté**, avec la mention « Kad » et sa raison. Rien n'est écrit sur une fiche avant **Appliquer**, et **Reprendre** annule n'importe laquelle de ses décisions.
 
 Kad choisit parmi les propositions d'une ligne, ou écarte un composant dont le nom dit ce que c'est, comme un pilote, une mise à jour ou une bibliothèque. Il vérifie chaque choix deux fois. Quand il ne peut pas trancher une ligne, il vous la laisse et dit ce qui manque.
 

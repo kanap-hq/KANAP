@@ -200,8 +200,8 @@ export class InventoryListsService {
     const [row] = UUID_RE.test(id) ? await this.software(opts, { ids: [id] }) : [];
     if (!row) throw new NotFoundException('Software not found');
     const { page, limit } = pageOf(query);
-    const installations = await withoutNestedLoops<Array<{ host_id: string; name: string; asset_id: string | null; asset_reference: string | null; asset_name: string | null; version: string; first_seen_at: Date; missing_since: Date | null; applied: boolean; total: number }>>(mg,
-      `SELECT h.id AS host_id, h.external_name AS name, a.id AS asset_id, a.asset_reference, a.name AS asset_name, i.version, i.first_seen_at, i.missing_since,
+    const installations = await withoutNestedLoops<Array<{ host_id: string; name: string; asset_id: string | null; asset_reference: string | null; asset_name: string | null; environment: string | null; version: string; first_seen_at: Date; missing_since: Date | null; applied: boolean; total: number }>>(mg,
+      `SELECT h.id AS host_id, h.external_name AS name, a.id AS asset_id, a.asset_reference, a.name AS asset_name, COALESCE(a.environment, h.proposal->'asset'->>'environment') AS environment, i.version, i.first_seen_at, i.missing_since,
               (i.link_id IS NOT NULL OR i.assignment_id IS NOT NULL) AND NOT ${toWriteSql('i', '$5')} AS applied, count(*) OVER ()::int AS total
          FROM inventory_installations i
          JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id
@@ -214,7 +214,7 @@ export class InventoryListsService {
       ...shown,
       installations: {
         items: installations.map((item) => ({
-          server: { id: item.host_id, name: item.name, asset: item.asset_id ? { id: item.asset_id, reference: item.asset_reference, name: item.asset_name } : null },
+          server: { id: item.host_id, name: item.name, asset: item.asset_id ? { id: item.asset_id, reference: item.asset_reference, name: item.asset_name } : null, environment: item.environment },
           version: item.version || null, first_seen_at: item.first_seen_at, missing_since: item.missing_since, applied: item.applied,
         })),
         total: installations[0]?.total ?? 0, page, limit,

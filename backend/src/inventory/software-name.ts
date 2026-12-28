@@ -26,6 +26,8 @@ const DISTRIBUTIONS: Record<string, string> = {
 /** `Red Hat, Inc.`, `SUSE LLC <https://www.suse.com/>`: the distribution its first words name. */
 const distributionFormat = (brand: string): string | null =>
   Object.entries(DISTRIBUTIONS).find(([name]) => brand === name || brand.startsWith(`${name} `))?.[1] ?? null;
+/** Whether the words of a publisher name a distribution. */
+export const isDistribution = (brand: readonly string[]): boolean => distributionFormat(brand.join(' ')) !== null;
 
 /**
  * Who a package says it comes from: from Red Hat or AlmaLinux, from a vendor, from SUSE, or from another distribution

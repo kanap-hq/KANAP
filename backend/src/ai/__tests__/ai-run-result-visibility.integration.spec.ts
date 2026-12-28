@@ -948,6 +948,8 @@ const KEPT_COLUMN_FILES: Record<string, KeptColumnUse> = {
   // Kad's checks of an inventory: counts, and why a pass stopped.
   'ai/inventory/ai-inventory-review.service.ts': 'writes',
   'inventory/inventory-kad.service.ts': 'agent work',
+  // The versions Kad looks for: the technology asked about, and what the run cost.
+  'ai/technology-versions/ai-technology-versions.service.ts': 'writes',
 };
 
 function testEverySourceThatNamesAKeptColumnIsClassified() {

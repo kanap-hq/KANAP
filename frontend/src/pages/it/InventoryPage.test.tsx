@@ -227,6 +227,31 @@ describe('Inventory import', () => {
     expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'technology', id: 't1' } } }]);
   });
 
+  it('creates the application a software is, with a deployment where its servers are, then chooses it', async () => {
+    web.get.mockResolvedValue({ data: { items: [] } });
+    web.post.mockImplementation(async (url: string) => {
+      if (url === '/applications') return { data: { id: 'app-9', name: 'Oddity', sequential_id: 'APP-9' } };
+      if (web.post.mock.calls.filter(([called]) => called === url).length === 1) throw new Error('refused');
+      return { data: { id: 'd1' } };
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for Oddity' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Oddity.*New application/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New application' }));
+    expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Oddity');
+    await waitFor(() => expect(dialog.getByRole('combobox', { name: 'Environments' })).toHaveTextContent('Prod'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Create and choose' }));
+    // A refused deployment: the next try does not create the application twice.
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Create and choose' }));
+    await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'application', id: 'app-9' } } }]));
+    expect(web.post.mock.calls.map(([url, body]) => [url, body])).toEqual([
+      ['/applications', { name: 'Oddity', editor: 'Example Corp' }],
+      ['/applications/app-9/deployments', { environment: 'prod' }],
+      ['/applications/app-9/deployments', { environment: 'prod' }],
+    ]);
+  });
+
   it('chooses the record of a server among those that look like it, or creates it', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for SRV-LYO-01' }));
@@ -516,6 +541,21 @@ describe('Inventory import', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Let Kad check' }));
       expect(await screen.findByText('Kad is checking… 3 left')).toBeInTheDocument();
       expect(screen.queryByText(/Kad stopped/)).not.toBeInTheDocument();
+    });
+
+    it('says what he did once he has finished, however fast, until the person closes it', async () => {
+      const past = { id: 'run-1', at: '2026-12-26T10:00:00Z', settled: 9, suggested: 0 };
+      server.kad = { state: 'off', remaining: 3, last: past };
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Let Kad check' }));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      expect(await screen.findByText('Kad is checking… 3 left')).toBeInTheDocument();
+      expect(screen.queryByText(/Kad has finished/)).not.toBeInTheDocument();
+      server.kad = { state: 'off', remaining: 0, last: { id: 'run-2', at: '2026-12-26T11:00:00Z', settled: 2, suggested: 1 } };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+      expect(await screen.findByText('Kad has finished · 2 rows settled · 1 suggestion to confirm')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByText(/Kad has finished/)).not.toBeInTheDocument();
     });
 
     it('says that the AI model is no longer set up, with nothing to start', async () => {

@@ -39,15 +39,16 @@ export class InventoryNamesService {
     const ofTechnology = (row: TechnologyRow): SoftwareTarget => ({ kind: 'technology', id: row.id });
     const ofCatalog: RecognitionNames['ofCatalog'] = (key) => {
       const technology = adopted.get(key);
-      if (technology) return { target: ofTechnology(technology), sure: true };
       const product = products.find((entry) => entry.key === key);
+      const names = product ? namesOf(product) : [];
+      if (technology) return { target: ofTechnology(technology), sure: true, names };
       if (!product) return null;
       // Adopting an entry completes the technology typed under its name: only when it is the same product.
       const typed = byName.get(product.name.trim().toLowerCase());
       if (typed && (typed.catalog_key || !sameReadProduct(readProductName({ vendor: typed.editor, product: typed.name }), readProductName({ vendor: product.editor, product: product.name })))) {
-        return { target: ofTechnology(typed), sure: false };
+        return { target: ofTechnology(typed), sure: false, names };
       }
-      return { target: { kind: 'catalog', key, name: product.name, editor: product.editor }, sure: true };
+      return { target: { kind: 'catalog', key, name: product.name, editor: product.editor }, sure: true, names };
     };
 
     const suggest = catalogSuggester(products);

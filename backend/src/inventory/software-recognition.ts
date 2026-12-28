@@ -1,7 +1,7 @@
 import { isBareProductName, readProductName, sameReadProduct, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
-import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from './software-rules';
+import { PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES } from './software-rules';
 import type { SoftwareReason, SoftwareTarget } from './inventory.types';
-import { isPackage, type SoftwareIdentity } from './software-name';
+import { isDistribution, isPackage, type SoftwareIdentity } from './software-name';
 
 /** A product a software may be: a technology of the tenant, an entry of the catalog, a name of CVE.org or an application. */
 export type Named = { target: SoftwareTarget; read: ReadProductName; weight: number; /** Found by a resemblance: `read` is the software's name, not one the target bears. */ guess?: true };
@@ -106,8 +106,9 @@ export type RecognitionNames = {
   /**
    * The target of a catalog entry: the technology that carries it, or the entry; null when the catalog no
    * longer holds it. `sure` is false when a technology of the workspace has the name of the entry for another product.
+   * `names`: those of the entry, each with who publishes it.
    */
-  ofCatalog: (key: string) => { target: SoftwareTarget; sure: boolean } | null;
+  ofCatalog: (key: string) => { target: SoftwareTarget; sure: boolean; names: readonly ProductName[] } | null;
   /** The target of a published name, when the CVE.org list holds it. */
   ofCve: (vendor: string, product: string) => SoftwareTarget | null;
 };
@@ -135,14 +136,17 @@ export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, 
 /**
  * The targets of a list, each once, the heaviest first inside a tier. A published name is left out when a
  * technology or an entry already listed bears it, or another spelling of it is: `MySQL` of the catalog is
- * the `MySQL Server` of CVE.org, which writes its publisher `Oracle` and `Oracle Corporation`.
+ * the `MySQL Server` of CVE.org, which writes its publisher `Oracle` and `Oracle Corporation`. A record that
+ * names no publisher, or a distribution (`n/a / redis`, `Debian / redis`), speaks of the product of that name.
  */
 function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
   const kept = new Map<string, SoftwareTarget>();
   const borne: ReadProductName[] = [];
+  const saysWho = ({ brand }: ReadProductName) => brand.length > 0 && !isDistribution(brand);
   for (const tier of tiers) {
-    for (const { target, read, guess } of [...tier].sort((a, b) => b.weight - a.weight)) {
-      const twin = target.kind === 'cve_name' && read.brand.length > 0 && borne.some((other) => other.brand.length > 0 && sameReadProduct(other, read));
+    for (const { target, read, guess } of [...tier].sort((a, b) => Number(saysWho(b.read)) - Number(saysWho(a.read)) || b.weight - a.weight)) {
+      const name = saysWho(read) ? read : { brand: [], words: read.words };
+      const twin = target.kind === 'cve_name' && borne.some((other) => saysWho(other) && sameReadProduct(other, name));
       if (twin && !kept.has(targetKey(target))) continue;
       if (!guess && target.kind !== 'application') borne.push(read);
       if (!kept.has(targetKey(target))) kept.set(targetKey(target), target);
@@ -173,9 +177,12 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   }
 
   const suggested = names.suggested(software);
+  const entry = isPackage(software) ? null : names.ofCatalog(packagedProduct(software.name) ?? '');
+  const packaged = entry && { target: entry.target, sure: entry.sure && factsOf(software, entry.names).same_publisher === true };
+  const guesses = [suggested, packaged].flatMap((guess) => guess ?? []);
   const tiers = [
     { reason: 'technology_name' as const, found: names.technologies.sharing(read) },
-    { reason: 'catalog_name' as const, found: [...(suggested ? [{ target: suggested.target, read, weight: 1, guess: true as const }] : []), ...names.catalog.sharing(read)] },
+    { reason: 'catalog_name' as const, found: [...guesses.map(({ target }) => ({ target, read, weight: 1, guess: true as const })), ...names.catalog.sharing(read)] },
     { reason: 'cve_name' as const, found: names.cve.sharing(read) },
   ];
   const publisherKnown = read.brand.length > 0;
@@ -187,8 +194,9 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   for (const tier of tiers) {
     // The technologies of the workspace come before what a rule says of CVE.org.
     if (known && tier.reason !== 'technology_name') return ready(known, 'rule');
+    if (packaged?.sure && tier.reason !== 'technology_name') return ready(packaged.target, 'rule');
     // The spellings of one published name are one product; two technologies or two entries are not.
-    const same = tier.found.filter((name) => name.read.brand.length > 0 && (name.target !== suggested?.target || suggested.sure) && sameReadProduct(read, name.read));
+    const same = tier.found.filter((name) => name.read.brand.length > 0 && !guesses.some((guess) => guess.target === name.target && !guess.sure) && sameReadProduct(read, name.read));
     const targets = targetsOf(same);
     if (!publisherKnown) break;
     // A technology of the workspace has the name and no publisher, or another one: never a second one beside it unasked.

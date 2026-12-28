@@ -4,7 +4,7 @@ Der Inventarimport bringt die Software Ihrer Server mit den genauen Versionen in
 
 Das Inventar kommt aus einer Datei, aus GLPI oder aus Netbox. Kadratis erkennt die meiste Software selbst und fragt Sie nach dem Rest. Jede Frage kommt nur einmal: Ihre Antwort gilt auch für die nächsten Importe und die nächsten Versionen.
 
-Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Es gibt zwei Ausnahmen: **Jetzt stilllegen** bei einem Netbox-Objekt und die automatische Aktualisierung aus GLPI oder Netbox, sobald Sie sie einschalten.
+Nichts, was Sie auf dieser Seite tun, ändert Ihre Server, Technologien oder Anwendungen, bevor Sie auf **Anwenden** klicken. Es gibt drei Ausnahmen: **Neue Anwendung**, womit die Anwendung sofort angelegt wird, **Jetzt stilllegen** bei einem Netbox-Objekt und die automatische Aktualisierung aus GLPI oder Netbox, sobald Sie sie einschalten.
 
 ## Wo Sie ihn finden
 
@@ -91,9 +91,13 @@ Unter **Bereit** listet **Warten auf einen Server** die Software auf, die Kadrat
 
 **Aussortiert** enthält, was nicht geschrieben wird, gruppiert nach Grund. Klicken Sie auf eine Gruppe, um sie zu öffnen. Kadratis sortiert von selbst aus: Komponenten des Systems, mitgelieferte Anwendungen, Updates, Bibliotheken, die üblichen Pakete der Linux-Distributionen und Arbeitsplatzrechner.
 
+Was aussortiert ist, bleibt auch bei späteren Importen aussortiert, unabhängig von der Version, bis Sie es aufheben. Eine Ausnahme ist eine Komponente, die Kad aussortiert hat: siehe [Die Prüfung durch Kad](#kad).
+
 ### Abweichungen
 
 **Abweichungen** erscheint, wenn das Inventar und Ihre Datensätze nicht übereinstimmen. **Anwenden** ändert daran nichts. Öffnen Sie den Server oder die Technologie aus der Zeile und berichtigen Sie den Datensatz, wenn das Inventar recht hat.
+
+Die Liste wird bei jedem Import und bei jeder Änderung eines Datensatzes neu gelesen. Vergangene Abweichungen behält sie nicht: Eine Zeile verschwindet von selbst, sobald Datensatz und Inventar übereinstimmen. Eine Abweichung, die Sie so lassen, bleibt mit ihrem Datum stehen.
 
 Eine im Datensatz leer gelassene genaue Nummer steht unter **Bereit**: siehe [Genaue Nummern](#genaue-nummern).
 
@@ -117,7 +121,7 @@ Eine im Datensatz leer gelassene genaue Nummer steht unter **Bereit**: siehe [Ge
 | Aktion | Taste | Was sie bewirkt |
 |---------|-----|--------------|
 | **Annehmen** | `A` | Übernimmt den angezeigten Vorschlag. |
-| **Etwas anderes wählen** | `C` | Öffnet die anderen Vorschläge und eine Suche in Ihren Technologien, Ihren Anwendungen, dem Katalog und den Namen auf CVE.org. Sie können auch eine neue Technologie anlegen. |
+| **Etwas anderes wählen** | `C` | Öffnet die anderen Vorschläge und eine Suche in Ihren Technologien, Ihren Anwendungen, dem Katalog und den Namen auf CVE.org. Sie können auch eine neue Technologie oder eine [neue Anwendung](#new-application) anlegen. |
 | **Aussortieren** | `E` | Lässt die Zeile weg, jetzt und bei den nächsten Importen. |
 | **Rückgängig** | `Z` | Nimmt die letzte Entscheidung zurück, dann die davor. |
 | **Aufheben** | | Hebt eine Entscheidung unter **Bereit** oder **Aussortiert** auf. Die Zeile kehrt zu dem zurück, was Kadratis gefunden hatte. Bei einer Zeile, die Kadratis selbst aussortiert hat, wählen Sie, worum es sich handelt. |
@@ -128,9 +132,17 @@ Wenn Sie eine bereits angewendete Zeile aufheben, aussortieren oder ändern, wir
 
 Ihre Entscheidungen werden sofort gespeichert. Sie können die Seite verlassen und später zurückkommen. **Rückgängig** funktioniert, bis Sie anwenden, eine Datei laden oder die Seite verlassen. Danach verwenden Sie **Aufheben**.
 
+### Neue Anwendung { #new-application }
+
+Manche Software ist eine Ihrer Anwendungen: ein für Sie geschriebenes Programm oder ein Dienst mit eigenen Verantwortlichen. Wenn sie noch keinen Datensatz hat, wählen Sie **Neue Anwendung** in dem Fenster, das sich mit **Wählen** oder **Etwas anderes wählen** öffnet.
+
+Prüfen Sie den Namen und die Umgebungen. Kadratis schlägt die Umgebungen der Server vor, auf denen die Software läuft. Die Anwendung wird sofort angelegt, mit einer Bereitstellung in jeder Umgebung. Das nächste **Anwenden** verknüpft die Server mit ihr. Sie brauchen die Berechtigung `applications:member`.
+
+**Neue Technologie** ist für Software, die Sie über ihre Versionen und Schwachstellen verfolgen. Sie wird beim **Anwenden** angelegt.
+
 ### Die Prüfung durch Kad { #kad }
 
-Wenn Ihr Arbeitsbereich den Assistenten hat, geht Kad nach jedem Import **Zu entscheiden** durch. Sie können währenddessen weiterarbeiten: Die Seite zeigt, wie viele Zeilen noch übrig sind. Was er klärt, kommt unter **Bereit** oder **Aussortiert**, mit dem Vermerk „Kad“ und seiner Begründung. Vor dem **Anwenden** wird nichts in einen Datensatz geschrieben, und **Aufheben** nimmt jede seiner Entscheidungen zurück.
+Wenn Ihr Arbeitsbereich den Assistenten hat, geht Kad nach jedem Import **Zu entscheiden** durch. Sie können währenddessen weiterarbeiten: Ein Banner über den Listen zeigt, wie viele Zeilen noch übrig sind, und danach, was Kad getan hat. Was er klärt, kommt unter **Bereit** oder **Aussortiert**, mit dem Vermerk „Kad“ und seiner Begründung. Vor dem **Anwenden** wird nichts in einen Datensatz geschrieben, und **Aufheben** nimmt jede seiner Entscheidungen zurück.
 
 Kad wählt unter den Vorschlägen einer Zeile oder sortiert eine Komponente aus, deren Name sagt, was sie ist, etwa einen Treiber, ein Update oder eine Bibliothek. Er prüft jede Wahl zweimal. Wenn er eine Zeile nicht klären kann, überlässt er sie Ihnen und sagt, was fehlt.
 

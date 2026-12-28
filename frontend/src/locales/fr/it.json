@@ -1214,6 +1214,15 @@
           "stopped": "{{agent}} n’a pas pu finir : la vérification a été interrompue.",
           "access": "{{agent}} a dû s’arrêter : l’assistant n’était plus disponible. À vous de décider des lignes restantes.",
           "setup": "{{agent}} a dû s’arrêter : le modèle d’IA n’est plus configuré. À vous de décider des lignes restantes."
+        },
+        "keepWorking": "Vous pouvez continuer à travailler.",
+        "done": {
+          "title": "{{agent}} a terminé",
+          "settled_one": "{{count, count}} ligne réglée",
+          "settled_other": "{{count, count}} lignes réglées",
+          "suggested_one": "{{count, count}} suggestion à confirmer",
+          "suggested_other": "{{count, count}} suggestions à confirmer",
+          "nothing": "rien de plus à régler, les lignes restantes sont à vous"
         }
       },
       "proposal": {
@@ -1235,7 +1244,8 @@
         "systemNew": "Système d'exploitation : {{to}}",
         "completes": "À compléter : {{fields}}",
         "number": "Numéro exact à remplir : {{numbers}}",
-        "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}"
+        "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}",
+        "newApplication": "Nouvelle application"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1283,7 +1293,8 @@
         "distribution_package": "Paquets de la distribution",
         "operating_system": "Systèmes d’exploitation",
         "workstation": "Postes de travail",
-        "other": "Autres raisons"
+        "other": "Autres raisons",
+        "hint": "Ce qui est écarté le reste aux prochains imports, jusqu’à ce que vous le repreniez."
       },
       "versions": {
         "unknown": "Version non donnée",
@@ -1359,7 +1370,9 @@
         "retired": "Retiré",
         "otherPublisher": "Autre éditeur",
         "knownCves_one": "{{count, count}} vulnérabilité",
-        "knownCves_other": "{{count, count}} vulnérabilités"
+        "knownCves_other": "{{count, count}} vulnérabilités",
+        "newTechnologyHint": "Un logiciel suivi par ses versions et ses vulnérabilités. Créée par Appliquer.",
+        "newApplicationHint": "Un service rendu aux utilisateurs, avec ses responsables et ses déploiements. Créée tout de suite."
       },
       "create": {
         "title_one": "Nouveau serveur : {{name}}",
@@ -1479,7 +1492,8 @@
           "address_differs": "Autre adresse IP",
           "rack_differs": "Autre baie"
         },
-        "stillInNetbox": "Toujours dans Netbox"
+        "stillInNetbox": "Toujours dans Netbox",
+        "hint": "Relu à chaque import et à chaque changement d’une fiche. Une ligne quitte la liste quand la fiche et l’inventaire concordent."
       },
       "detail": {
         "installations": "Serveurs",
@@ -1544,6 +1558,14 @@
       "asset": {
         "label": "Ce que les inventaires disent d’autre",
         "differs": "{{source}} donne {{read}} au lieu de {{recorded}} ({{field}})."
+      },
+      "newApplication": {
+        "title": "Nouvelle application",
+        "name": "Nom",
+        "environments": "Environnements",
+        "environmentsHint": "Un déploiement est créé dans chacun. Appliquer relie les serveurs au déploiement de leur propre environnement.",
+        "save": "Créer et choisir",
+        "failed": "L’application n’a pas pu être créée."
       }
     },
     "interfaces": {

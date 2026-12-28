@@ -6,6 +6,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryGlpi,
+  type InventoryNamedTarget,
   type InventoryListParams,
   type InventoryNewAsset,
   type InventoryServer,
@@ -46,6 +47,8 @@ import { useCursorAmong, useRowCursor } from './inventory/useRowCursor';
 import { INVENTORY_KEY, rowKeyOf, useInventoryDecisions, type DecisionStep } from './inventory/useInventoryDecisions';
 import { useReviewKeys } from './inventory/useReviewKeys';
 import { useSteadyRows } from './inventory/useSteadyRows';
+import KadProgress from './inventory/KadProgress';
+import NewApplicationDialog from './inventory/NewApplicationDialog';
 import NetboxReview from './netbox/NetboxReview';
 import { useNetboxStatus } from './netbox/useNetboxStatus';
 
@@ -60,6 +63,7 @@ const TABS: readonly Tab[] = ['to_decide', 'ready', 'set_aside', 'differences'];
 type Item = { kind: 'software'; row: InventorySoftware } | { kind: 'servers'; row: InventoryServer };
 type Asking =
   | { ask: 'software'; rows: InventorySoftware[] }
+  | { ask: 'application'; rows: InventorySoftware[]; name: string; editor: string | null }
   | { ask: 'server'; row: InventoryServer }
   /** The servers to create, and the rest of the group accepted with them. */
   | { ask: 'create'; rows: InventoryServer[]; steps: DecisionStep[]; notSent: InventorySkipped[] };
@@ -185,6 +189,11 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   // Once he has run here, what he settled keeps its place until the list changes.
   const kadSeen = React.useRef(false);
   if (kadRuns) kadSeen.current = true;
+  // The pass the page already knew when it opened, or that the person closed: a later one says what it did.
+  const [knownPass, setKnownPass] = React.useState<string | null>();
+  const lastPass = kad?.last ?? null;
+  if (kad && knownPass === undefined) setKnownPass(lastPass?.id ?? null);
+  const ended = !kadRuns && knownPass !== undefined && lastPass && lastPass.id !== knownPass ? lastPass : null;
 
   const inGroups = tab === 'set_aside';
   const common: InventoryListParams = {
@@ -347,6 +356,13 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     chosen.length === 1 ? t(`${K}done.${key}`, { name: chosen[0].row.name, ...values }) : t(`${K}done.${key}`, { count: changed, ...values })
   );
 
+  const linkTo = (rows: InventorySoftware[], target: InventoryNamedTarget) => {
+    setAsking(null);
+    send(
+      [{ kind: 'software', rows, decision: { action: 'link', target: targetRef(target) } }],
+      said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
+    );
+  };
   const accept = (chosen: Item[]) => {
     const rows = softwareOf(chosen);
     const known = rows.filter(proposedChoice);
@@ -540,7 +556,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   // Without a model there is nothing to start, and the reason stays.
   const kadProblem = offersKad || (tab === 'to_decide' && kad?.problem === 'setup' && count('to_decide') > 0) ? kad?.problem : null;
   // An open group moves nothing: its search has its place from the start.
-  const hasToolbar = tab !== 'differences' && (inGroups || searches || kadRuns || offersKad || (tab === 'to_decide' && suggestedOnly) || chosen.length > 0);
+  const hasToolbar = tab !== 'differences' && (inGroups || searches || offersKad || (tab === 'to_decide' && suggestedOnly) || chosen.length > 0);
   const suggestedByKad = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
   const decidedByKad = (summary?.decided_by_kad.software ?? 0) + (summary?.decided_by_kad.servers ?? 0);
 
@@ -589,6 +605,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
               ...(differences > 0 ? [{ key: 'differences', label: t(`${K}tabs.differences`, { count: differences }) }] : []),
             ]}
           />
+          {kad && <KadProgress kad={kad} done={ended} onClose={() => setKnownPass(lastPass?.id ?? null)} />}
           {hasToolbar && (
             <Box sx={toolbarSx(chosen.length > 0)}>
               {chosen.length > 0 ? (
@@ -646,11 +663,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
                   )}
                 </>
               )}
-              {kadRuns && (
-                <Box component="span" role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
-                  {kad.remaining > 0 ? t(`${K}kad.remaining`, { count: kad.remaining }) : t(`${K}kad.running`)}
-                </Box>
-              )}
+              {inGroups && chosen.length === 0 && <Box component="span" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}groups.hint`)}</Box>}
               {tab === 'to_decide' && rowsShown && <Box sx={{ ml: 'auto' }}><KeysLegend /></Box>}
             </Box>
           )}
@@ -663,14 +676,17 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
         <SoftwarePicker
           rows={asking.rows}
           onClose={() => setAsking(null)}
-          onPick={(target) => {
-            const { rows } = asking;
-            setAsking(null);
-            send(
-              [{ kind: 'software', rows, decision: { action: 'link', target: targetRef(target) } }],
-              said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
-            );
-          }}
+          onNewApplication={(name, editor) => setAsking({ ask: 'application', rows: asking.rows, name, editor })}
+          onPick={(target) => linkTo(asking.rows, target)}
+        />
+      )}
+      {asking?.ask === 'application' && (
+        <NewApplicationDialog
+          rows={asking.rows}
+          name={asking.name}
+          editor={asking.editor}
+          onClose={() => setAsking(null)}
+          onCreated={(target) => linkTo(asking.rows, target)}
         />
       )}
       {asking?.ask === 'server' && (

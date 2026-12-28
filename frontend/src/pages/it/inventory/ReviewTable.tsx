@@ -133,7 +133,13 @@ function RowActions({ row, onAction }: { row: ReviewRow; onAction: (action: Revi
           {t(`${K}actions.retire`)}
         </Button>
       )}
-      {row.actions.includes('choose') && icon('choose', t(`${K}actions.choose`), t(`${K}actions.chooseRow`, { name: row.name }), SwapHorizIcon)}
+      {/* Nothing to accept: choosing is the way on. */}
+      {row.actions.includes('choose') && !row.actions.includes('accept') && !row.actions.includes('take_back') && (
+        <Button variant="action" size="small" aria-label={t(`${K}actions.chooseRow`, { name: row.name })} onClick={() => onAction('choose', row.key)}>
+          {t(`${K}actions.chooseSelected`)}
+        </Button>
+      )}
+      {row.actions.includes('choose') && (row.actions.includes('accept') || row.actions.includes('take_back')) && icon('choose', t(`${K}actions.choose`), t(`${K}actions.chooseRow`, { name: row.name }), SwapHorizIcon)}
       {row.actions.includes('set_aside') && icon('set_aside', t(`${K}actions.setAside`), t(`${K}actions.setAsideRow`, { name: row.name }), BlockIcon)}
     </Box>
   );

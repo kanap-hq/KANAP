@@ -43,7 +43,7 @@ export default function DifferencesList({ source }: { /** One source alone. */ s
   if (!list.data) return null;
   return (
     <>
-      <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 46 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, minHeight: 46 }}>
         <Select
           variant="standard"
           displayEmpty
@@ -55,6 +55,7 @@ export default function DifferencesList({ source }: { /** One source alone. */ s
           <MenuItem value="" sx={drawerMenuItemSx}>{t(`${K}differences.all`)}</MenuItem>
           {INVENTORY_DIFFERENCE_KINDS.map((value) => <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{t(`${K}differences.kinds.${value}`)}</MenuItem>)}
         </Select>
+        <Box component="span" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}differences.hint`)}</Box>
       </Box>
       {list.data.items.length === 0 ? <Typography sx={{ py: 4, fontSize: 13, color: 'kanap.text.tertiary' }}>{t(`${K}differences.empty`)}</Typography> : (
         <Box sx={reviewTableSx}>

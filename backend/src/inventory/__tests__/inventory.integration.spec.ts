@@ -95,7 +95,7 @@ async function testWholePath(world: World) {
   assert.equal((await names(world, 'applied')).length, 6);
   assert.equal((await controller.summary(world.ctx)).waiting_for_server, 0);
   const detail = await controller.softwareDetail(zip.id, {}, world.ctx);
-  assert.deepEqual([detail.state, detail.installations.total, detail.installations.items[0].applied, detail.history[0].by], ['applied', 1, true, 'Ada Martin']);
+  assert.deepEqual([detail.state, detail.installations.total, detail.installations.items[0].applied, detail.installations.items[0].server.environment, detail.history[0].by], ['applied', 1, true, 'prod', 'Ada Martin']);
   const reports = await controller.reports({ kind: 'apply' }, world.ctx);
   assert.equal(reports.total, 2);
   assert.equal((await controller.report(second.id!, world.ctx) as any).servers.created, 2);

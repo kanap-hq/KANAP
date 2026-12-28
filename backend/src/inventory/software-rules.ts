@@ -89,6 +89,12 @@ export const PACKAGE_RULES: readonly SoftwareRule[] = [
 
 const MICROSOFT = /^microsoft\b/;
 
+/** The product a name is the package of: a file or a connector may give `docker-ce` and not say that it is a package. */
+export function packagedProduct(name: string): string | null {
+  const outcome = ruleFor(PACKAGE_RULES, name, null)?.outcome;
+  return outcome && 'catalog' in outcome ? outcome.catalog : null;
+}
+
 /** Software that is not a package: Windows programs, and what was installed by hand on a Linux server. */
 export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   // The system itself: a server says it in its own field.
@@ -119,6 +125,7 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
     outcome: { set_aside: 'library' },
     examples: ['Microsoft .NET Host FX Resolver - 8.0.1 (x64)', 'Microsoft .NET Framework 4.8 Targeting Pack', 'Windows SDK AddOn'],
   },
+  { name: /^docker-(?:ce-cli|ce-rootless-extras|buildx-plugin|compose-plugin|model-plugin|scan-plugin)$/, outcome: { set_aside: 'library' }, examples: ['docker-ce-cli', 'Docker|docker-buildx-plugin'] },
   // Applications shipped with Windows that the source did not mark as such.
   {
     name: /^(?:photos|copilot|outlook for windows|microsoft edge for game bar|microsoft windows [a-z]+|microsoftcorporationii\..+|microsoftwindows\..+|microsoft\.[a-z0-9]+(?:\..+)?)$/,

@@ -113,7 +113,7 @@ function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applic
     technologies: new NameIndex(over.technologies ?? []), catalog: new NameIndex(entries), cve: new NameIndex(published), applications: new NameIndex(over.applications ?? []),
     ofCatalog: (wanted) => {
       const target = entries.find((entry) => entry.target.kind === 'catalog' && entry.target.key === wanted)?.target;
-      return target ? { target, sure: true } : null;
+      return target?.kind === 'catalog' ? { target, sure: true, names: [{ vendor: target.editor, product: target.name }] } : null;
     },
     ofCve: (vendor, product) => published.find(({ target }) => target.kind === 'cve_name' && target.vendor === vendor && target.product === product)?.target ?? null,
   };
@@ -159,6 +159,19 @@ const entry = { kind: 'catalog' as const, key: 'mysql', name: 'MySQL', editor: '
 assert.deepEqual(shown(names({ catalog: [named(entry, 'Oracle', 'MySQL'), named(entry, 'Oracle Corporation', 'MySQL Server')], cve: mysql })), ['catalog']);
 assert.deepEqual(shown(names({ catalog: [], technologies: [technology('t1', 'Oracle Corporation', 'MySQL Server')], cve: mysql })), ['technology']);
 assert.deepEqual(summary(read({ name: 'Data Hub' }, names({ catalog: [], cve: [cve('Contoso', 'Data Hub', 9), cve('Fabrikam', 'Data Hub', 4)] }))), ['to_decide', 'publisher_missing', 2], 'two publishers stay two answers');
+// A record that names no publisher, or a distribution, speaks of the product of that name; another publisher's does not.
+const redis = [cve('n/a', 'redis', 90), cve('Debian', 'redis', 80), cve('[UNKNOWN]', 'redis', 70), cve('redis', 'redis', 46), cve('@langchain', 'redis', 1)];
+const vendors = (given: RecognitionNames) => read({ name: 'redis' }, given).candidates.map((target) => (target.kind === 'cve_name' ? target.vendor : target.kind));
+assert.deepEqual(vendors(names({ catalog: [], technologies: [technology('t1', 'Redis', 'Redis')], cve: redis })), ['technology', '@langchain']);
+assert.deepEqual(vendors(names({ catalog: [], cve: redis })), ['redis', '@langchain']);
+assert.deepEqual(vendors(names({ catalog: [], cve: redis.slice(0, 1) })), ['n/a'], 'alone, it is the answer');
+// The name of a package, from a source that does not say it is one: sure with its publisher, a question without.
+const engine = names({ catalog: [catalog('docker-engine', 'Docker', 'Docker Engine')], cve: [] });
+assert.deepEqual(summary(read({ publisher: 'Docker', name: 'docker-ce' }, engine)), ['ready', 'rule', 1]);
+assert.deepEqual(summary(read({ publisher: 'Docker Inc.', name: 'docker-ce', version: '26.1.3' }, engine)), ['ready', 'rule', 1]);
+assert.deepEqual(summary(read({ name: 'docker-ce' }, engine)), ['to_decide', 'publisher_missing', 1]);
+assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'docker-ce' }, engine)), ['to_decide', 'publisher_differs', 1]);
+assert.deepEqual(summary(read({ publisher: 'Docker', name: 'docker-ce-cli' }, engine)), ['set_aside', 'library', 0]);
 // Read among the entries that share the end of a name, the answer is the one the whole catalog gives.
 const all = new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)().all();
 const suggest = catalogSuggester(all);

@@ -4,7 +4,7 @@ La importación del inventario lleva a sus fichas el software de sus servidores,
 
 El inventario viene de un archivo, de GLPI o de Netbox. Kadratis reconoce por sí solo la mayor parte del software y le pregunta por el resto. Cada pregunta llega una sola vez: su respuesta se conserva para las próximas importaciones y las próximas versiones.
 
-Nada de lo que hace en esta página cambia sus servidores, tecnologías o aplicaciones antes de pulsar **Aplicar**. Hay dos excepciones: **Retirar ya**, en un objeto de Netbox, y la actualización automática de GLPI o de Netbox, una vez que usted la activa.
+Nada de lo que hace en esta página cambia sus servidores, tecnologías o aplicaciones antes de pulsar **Aplicar**. Hay tres excepciones: **Aplicación nueva**, que crea la aplicación en el acto, **Retirar ya**, en un objeto de Netbox, y la actualización automática de GLPI o de Netbox, una vez que usted la activa.
 
 ## Dónde encontrarla
 
@@ -91,9 +91,13 @@ En **Listo**, **En espera de un servidor** enumera el software que Kadratis ha r
 
 **Descartado** contiene lo que no se escribirá, agrupado por motivo. Haga clic en un grupo para abrirlo. Kadratis descarta por sí solo los componentes del sistema, las aplicaciones incluidas en él, las actualizaciones, las bibliotecas, los paquetes habituales de las distribuciones de Linux y los equipos de usuario.
 
+Lo descartado sigue descartado en las próximas importaciones, sea cual sea su versión, hasta que usted lo retome. Un componente descartado por Kad es la excepción: consulte [La comprobación de Kad](#kad).
+
 ### Diferencias
 
 **Diferencias** aparece cuando el inventario y sus fichas no dicen lo mismo. **Aplicar** no cambia nada de ello. Abra el servidor o la tecnología desde la fila y corrija la ficha si el inventario tiene razón.
+
+La lista se vuelve a leer en cada importación y en cada cambio de una ficha. No guarda las diferencias pasadas: una fila desaparece por sí sola cuando la ficha y el inventario coinciden, y una diferencia que usted deja como está sigue ahí, con su fecha.
 
 Un número exacto que se dejó vacío en la ficha está en **Listo**: vea [Números exactos](#numeros-exactos).
 
@@ -117,7 +121,7 @@ Un número exacto que se dejó vacío en la ficha está en **Listo**: vea [Núme
 | Acción | Tecla | Qué hace |
 |---------|-----|--------------|
 | **Aceptar** | `A` | Toma la propuesta mostrada. |
-| **Elegir otra cosa** | `C` | Abre las demás propuestas y una búsqueda en sus tecnologías, sus aplicaciones, el catálogo y los nombres de CVE.org. También puede crear una tecnología nueva. |
+| **Elegir otra cosa** | `C` | Abre las demás propuestas y una búsqueda en sus tecnologías, sus aplicaciones, el catálogo y los nombres de CVE.org. También puede crear una tecnología nueva o una [aplicación nueva](#new-application). |
 | **Descartar** | `E` | Deja la fila fuera, ahora y en las próximas importaciones. |
 | **Deshacer** | `Z` | Revierte la última decisión y después la anterior. |
 | **Retomar** | | Anula una decisión en **Listo** o **Descartado**. La fila vuelve a lo que Kadratis había encontrado. En una fila descartada por Kadratis, usted elige qué es. |
@@ -128,9 +132,17 @@ Retomar, descartar o cambiar una fila ya aplicada no quita ningún vínculo de s
 
 Sus decisiones se guardan a medida que las toma. Puede salir de la página y volver más tarde. **Deshacer** funciona hasta que aplica, carga un archivo o sale de la página. Después, use **Retomar**.
 
+### Aplicación nueva { #new-application }
+
+Algunos programas son una de sus aplicaciones: un programa escrito para usted, o un servicio con sus propios responsables. Cuando todavía no tiene ficha, elija **Aplicación nueva** en la ventana que se abre con **Elegir** o **Elegir otra cosa**.
+
+Compruebe el nombre y los entornos. Kadratis propone los entornos de los servidores que tienen ese programa. La aplicación se crea en el acto, con un despliegue en cada entorno. El próximo **Aplicar** vincula los servidores con ella. Necesita el permiso `applications:member`.
+
+**Tecnología nueva** sirve para un programa que usted sigue por sus versiones y sus vulnerabilidades. Se crea al **Aplicar**.
+
 ### La comprobación de Kad { #kad }
 
-Cuando su espacio de trabajo tiene el asistente, Kad recorre **Por decidir** después de cada importación. Mientras tanto puede seguir trabajando: la página indica cuántas filas quedan. Lo que resuelve pasa a **Listo** o a **Descartado**, con la indicación «Kad» y su motivo. No se escribe nada en una ficha antes de **Aplicar**, y **Retomar** anula cualquiera de sus decisiones.
+Cuando su espacio de trabajo tiene el asistente, Kad recorre **Por decidir** después de cada importación. Mientras tanto puede seguir trabajando: un aviso encima de las listas indica cuántas filas quedan y, cuando Kad ha terminado, lo que ha hecho. Lo que resuelve pasa a **Listo** o a **Descartado**, con la indicación «Kad» y su motivo. No se escribe nada en una ficha antes de **Aplicar**, y **Retomar** anula cualquiera de sus decisiones.
 
 Kad elige entre las propuestas de una fila, o descarta un componente cuyo nombre dice lo que es, como un controlador, una actualización o una biblioteca. Comprueba cada elección dos veces. Cuando no puede resolver una fila, se la deja a usted e indica qué falta.
 
