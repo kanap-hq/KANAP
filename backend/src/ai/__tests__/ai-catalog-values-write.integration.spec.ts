@@ -418,6 +418,7 @@ async function testEveryWritableFieldIsRead(harness: Harness) {
       budget_lines: { nature: 'opex', product_name: 'Keys line', paying_company_id: s.companyId, account_id: s.accountId, currency: 'EUR', effective_start: '2026-01-01' },
       incidents: { title: 'Keys incident', severity: 'minor' },
       technologies: { name: 'Keys technology', family: 'database', from_catalog: false },
+      utilities: { name: 'Keys utility', from_catalog: false },
     };
     const missing: string[] = [];
     for (const entityType of AI_BUSINESS_RECORD_ENTITY_TYPES as string[]) {
