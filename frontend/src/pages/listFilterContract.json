@@ -621,7 +621,6 @@
     "filters": {
       "cve_id": "text",
       "severity": "set",
-      "match": "set",
       "exploited": "set",
       "cvss_score": "number",
       "epss": "number",
@@ -633,12 +632,12 @@
       "asset": "set",
       "application": "set",
       "state": "set",
-      "published_at": "date"
+      "published_at": "date",
+      "match": "set"
     },
     "fields": [
       "cve_id",
       "severity",
-      "match_basis",
       "exploited",
       "cvss_score",
       "epss",
@@ -649,7 +648,8 @@
       "editor",
       "state",
       "note",
-      "published_at"
+      "published_at",
+      "match_basis"
     ]
   },
   "/technologies/reports/administration/assets": {
