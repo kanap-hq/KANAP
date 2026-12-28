@@ -1451,6 +1451,8 @@
         "waiting": "Pas encore",
         "missing": "N’est plus lu",
         "history": "Décisions",
+        "softwareCount_one": "{{count, count}} logiciel lu",
+        "softwareCount_other": "{{count, count}} logiciels lus",
         "noHistory": "Personne ne l’a modifié.",
         "loadFailed": "Les détails n’ont pas pu être chargés.",
         "fqdn": "Nom complet",

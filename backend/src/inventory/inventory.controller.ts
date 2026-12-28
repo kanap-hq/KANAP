@@ -136,8 +136,8 @@ export class InventoryController {
   }
 
   @Get('servers/:id')
-  async serverDetail(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    return this.lists.serverDetail(id, optsOf(ctx), await rightsOf(ctx));
+  async serverDetail(@Param('id') id: string, @Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.serverDetail(id, query ?? {}, optsOf(ctx), await rightsOf(ctx));
   }
 
   @Get('differences')

@@ -35,7 +35,7 @@ async function testServerRefused(world: World) {
   assert.deepEqual([await applied(world, 'guer-1'), await applied(world, 'guer-2')], [['MariaDB'], ['Apache HTTP Server']]);
   const row = await serverNamed(world, 'guer-3');
   assert.deepEqual([row.state, row.reason, row.decision_note, row.for_person, row.asset], ['to_decide', 'refused', report.refused.items[0].message, true, null]);
-  assert.deepEqual((await world.h.controller.serverDetail(row.id, world.ctx)).history[0].after!.state, 'to_decide');
+  assert.deepEqual((await world.h.controller.serverDetail(row.id, {}, world.ctx)).history[0].after!.state, 'to_decide');
   assert.equal((await world.h.controller.reports({ kind: 'apply' }, world.ctx)).items[0].counts.refused, 1);
 
   // It stays the same question, and is written once answered.

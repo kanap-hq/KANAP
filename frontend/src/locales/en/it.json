@@ -1451,6 +1451,8 @@
         "waiting": "Not yet",
         "missing": "No longer read",
         "history": "Decisions",
+        "softwareCount_one": "{{count, count}} program read",
+        "softwareCount_other": "{{count, count}} programs read",
         "noHistory": "No one has changed it.",
         "loadFailed": "The details could not be loaded.",
         "fqdn": "Full name",

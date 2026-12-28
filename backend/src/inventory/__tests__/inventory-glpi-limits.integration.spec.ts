@@ -128,7 +128,7 @@ async function importedAgain(world: GlpiWorld) {
   assert.deepEqual(await linkOf(world, db), [{ number: String(back), name: 'db-01', state: 'linked' }]);
   await world.h.controller.apply({}, world.ctx);
   assert.deepEqual([await software(world, web), await software(world, db)], [[`${DATABASE} 8.4.4`], [`${DATABASE} 8.4.4`]]);
-  const { history } = await world.h.controller.serverDetail((await serverNamed(world, 'web-01')).id, world.ctx);
+  const { history } = await world.h.controller.serverDetail((await serverNamed(world, 'web-01')).id, {}, world.ctx);
   const moved = history.find((entry: any) => entry.after?.number)!;
   assert.deepEqual([(moved.before as any).number, (moved.after as any).number, (moved.after as any).asset.name], [rows['web-01'], String(again), 'web-01'], 'the history says it');
 

@@ -1451,6 +1451,8 @@
         "waiting": "Noch nicht",
         "missing": "Nicht mehr gelesen",
         "history": "Entscheidungen",
+        "softwareCount_one": "{{count, count}} Programm gelesen",
+        "softwareCount_other": "{{count, count}} Programme gelesen",
         "noHistory": "Niemand hat etwas geändert.",
         "loadFailed": "Die Details konnten nicht geladen werden.",
         "fqdn": "Vollständiger Name",

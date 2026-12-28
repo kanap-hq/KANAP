@@ -5,7 +5,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { inventoryApi, type InventoryServerDetail, type InventorySoftwareDetail } from '../../../api/endpoints/inventory';
 import { KanapDialog } from '../../../components/design';
-import { formatCount } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { K, osText, targetName } from './inventoryText';
@@ -42,9 +41,10 @@ export default function DetailDialog({ of, onClose }: { of: DetailOf; onClose: (
     placeholderData: keepPreviousData,
   });
   const server = useQuery({
-    queryKey: [...INVENTORY_KEY, 'server-detail', of.id],
-    queryFn: () => inventoryApi.serverDetail(of.id),
+    queryKey: [...INVENTORY_KEY, 'server-detail', of.id, page],
+    queryFn: () => inventoryApi.serverDetail(of.id, { page, limit: LIMIT }),
     enabled: of.kind === 'servers',
+    placeholderData: keepPreviousData,
   });
   const data: InventorySoftwareDetail | InventoryServerDetail | undefined = of.kind === 'software' ? software.data : server.data;
   const fact = (label: string, value: string | null | undefined) => (value ? (
@@ -69,8 +69,24 @@ export default function DetailDialog({ of, onClose }: { of: DetailOf; onClose: (
           {fact('fqdn', server.data.fqdn)}
           {fact('serial', server.data.serial)}
           {fact('kind', server.data.kind)}
-          {fact('software', formatCount(server.data.software, locale))}
         </Box>
+      )}
+      {server.data && server.data.installed.total > 0 && (
+        <Block title={t(`${K}detail.softwareCount`, { count: server.data.installed.total })}>
+          <Box component="table" sx={tableSx}>
+            <thead><tr><th>{t(`${K}detail.software`)}</th><th>{t(`${K}detail.version`)}</th><th>{t(`${K}detail.applied`)}</th></tr></thead>
+            <tbody>
+              {server.data.installed.items.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.name}</td>
+                  <td>{item.versions.join(', ')}</td>
+                  <td>{item.target ? targetName(t, item.target) : t(`${K}detail.states.${item.state}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Box>
+          <Pager page={page} limit={LIMIT} total={server.data.installed.total} onPage={setPage} />
+        </Block>
       )}
       {software.data && (
         <>

@@ -128,7 +128,7 @@ describe('Inventory import', () => {
       show();
       const grafana = await question('Grafana');
       expect([grafana.getByText('Is this Grafana?'), grafana.getByText('A close name.'), grafana.getByText('on 4 servers')]).toHaveLength(3);
-      expect(grafana.getAllByRole('button').slice(1).map((node) => node.textContent)).toEqual(['Yes, Grafana', 'Something else', 'Ignore']);
+      expect(grafana.getAllByRole('button').filter((node) => node.hasAttribute('data-answer')).map((node) => node.textContent)).toEqual(['Yes, Grafana', 'Something else', 'Ignore']);
       expect((await question('Nginx')).getByText('on SRV-01')).toBeInTheDocument();
       const oddity = await question('Oddity');
       expect(oddity.getByText('Kadratis does not know this name. It is…')).toBeInTheDocument();
@@ -137,6 +137,11 @@ describe('Inventory import', () => {
       const lyo = await question('SRV-LYO-01');
       expect(lyo.getByText('Is this your server LYO-01 (AST-7)?')).toBeInTheDocument();
       expect(lyo.getByText(/12 programs wait for this answer\./)).toBeInTheDocument();
+      fireEvent.click(lyo.getByRole('button', { name: '12 programs wait for this answer.' }));
+      const detail = within(await screen.findByRole('dialog'));
+      expect(await detail.findByRole('heading', { name: /programs? read$/ })).toBeInTheDocument();
+      expect(detail.getByRole('cell', { name: server.software[0].name })).toBeInTheDocument();
+      fireEvent.click(detail.getAllByRole('button', { name: 'Close' })[0]);
     });
 
     it('offers no new application to a person who cannot create one', async () => {

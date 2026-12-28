@@ -111,7 +111,10 @@ export class FakeInventory {
         installations: { items: [{ server: { id: 'h1', name: 'SRV-01', asset: null }, version: '1.0', first_seen_at: '2026-12-26T09:00:00Z', missing_since: null, applied: false }], total: 1, page: 1, limit: 50 },
       });
     }
-    if (detail) return ok({ ...this.servers.find(({ id }) => id === detail[2]), history: [] });
+    if (detail) {
+      const installed = this.software.map(({ id, name, publisher, state, target }) => ({ id, name, publisher, state, target, versions: ['1.0'] }));
+      return ok({ ...this.servers.find(({ id }) => id === detail[2]), installed: { items: installed, total: installed.length, page: 1, limit: 50 }, history: [] });
+    }
     const decision = /^POST \/inventory\/(software|servers)\/(decide|undo)$/.exec(route);
     if (decision) return ok(this.decide(decision[1] as 'software' | 'servers', decision[2] === 'undo', body));
     return { status: 404, data: { message: `No route ${route}` } };

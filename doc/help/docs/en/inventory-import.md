@@ -77,7 +77,7 @@ The import deletes no server, whether you tick the box or not.
 
 ## Your input { #your-input }
 
-**Your input** holds only what Kadratis does not know. Servers come first, then software, the most vulnerable first, then the [differences](#differences). Each row is a question, with the reason it is asked and its answers as buttons. Click the name of a server or a software to see its details and the decisions already taken.
+**Your input** holds only what Kadratis does not know. Servers come first, then software, the most vulnerable first, then the [differences](#differences). Each row is a question, with the reason it is asked and its answers as buttons. Click the name of a server or a software to see its details and the decisions already taken. A number of programs or servers opens its list.
 
 Without an answer, the row waits. Everything else can be written, and you can answer another day. Your answers are saved as you give them and kept for the next imports and the next versions.
 

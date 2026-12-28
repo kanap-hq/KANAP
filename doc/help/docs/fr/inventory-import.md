@@ -77,7 +77,7 @@ L'import n'efface aucun serveur, que la case soit cochée ou non.
 
 ## Votre avis { #your-input }
 
-**Votre avis** contient seulement ce que Kadratis ne sait pas. Les serveurs viennent en premier, puis les logiciels, les plus vulnérables d'abord, puis les [différences](#differences). Chaque ligne est une question, avec la raison pour laquelle elle est posée et ses réponses en boutons. Cliquez sur le nom d'un serveur ou d'un logiciel pour voir ses détails et les décisions déjà prises.
+**Votre avis** contient seulement ce que Kadratis ne sait pas. Les serveurs viennent en premier, puis les logiciels, les plus vulnérables d'abord, puis les [différences](#differences). Chaque ligne est une question, avec la raison pour laquelle elle est posée et ses réponses en boutons. Cliquez sur le nom d'un serveur ou d'un logiciel pour voir ses détails et les décisions déjà prises. Un nombre de logiciels ou de serveurs ouvre leur liste.
 
 Sans réponse, la ligne attend. Tout le reste peut s'écrire, et vous pouvez répondre un autre jour. Vos réponses sont enregistrées au fur et à mesure et gardées pour les prochains imports et les prochaines versions.
 

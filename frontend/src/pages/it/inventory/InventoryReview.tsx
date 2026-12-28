@@ -36,11 +36,10 @@ import { byKey, differencePage, differenceWords, type DifferenceRow } from './di
 import FileDrop from './FileDrop';
 import { GlpiOff, GlpiReadButton, GlpiSourceLine } from './GlpiSource';
 import {
-  ChangeGroup, ChangeRow, Changes, Empty, Fold, IMPORT_WIDTH, ImportHeader, KadMark, More, Nothing, Questions, ResultLine, Section, SourceText, Tag,
-  type Change, type Question,
+  type Change, ChangeGroup, ChangeRow, Changes, CountLink, Empty, Fold, IMPORT_WIDTH, ImportHeader, KadMark, More, Nothing, type Question, Questions, ResultLine, Section, SourceText, Tag,
 } from './importParts';
 import InventoryHistory from './InventoryHistory';
-import { serverQuestion, serversText, softwareQuestion, unreadableText, updatesText, versionsText } from './inventoryQuestions';
+import { namesServers, serverQuestion, serversText, softwareQuestion, unreadableText, updatesText, versionsText } from './inventoryQuestions';
 import { isWithheld, K, osText, reasonText, sourceName, sourceText, targetName, targetRef } from './inventoryText';
 import KadProgress from './KadProgress';
 import NewServers from './NewServers';
@@ -296,6 +295,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   // ---------- The rows ----------
   const stays = (kind: DecisionStep['kind']) => (row: { id: string }) => !leaving.has(rowKeyOf(kind, row.id));
   const open = (kind: 'software' | 'servers', row: { id: string; name: string }) => () => setDetail({ kind, id: row.id, name: row.name });
+  /** A number of servers opens their list; names say it all. */
+  const onServers = (row: InventorySoftware, text: string) => (row.servers > 0 && !namesServers(row) ? <CountLink onClick={open('software', row)}>{text}</CountLink> : text);
   const differenceRows = (rows: Parameters<typeof byKey>[0]) => byKey(rows).filter(({ row }) => !leaving.has(rowKeyOf('differences', row.key)));
   const questions: Question[] = [
     ...askedServers.rows.filter(stays('servers')).map((row): Question => ({
@@ -308,7 +309,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       }),
     })),
     ...askedSoftware.rows.filter(stays('software')).map((row): Question => ({
-      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), on: t(`${K}review.on`, { servers: serversText(t, row) }),
+      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), on: onServers(row, t(`${K}review.on`, { servers: serversText(t, row) })),
       ...softwareQuestion(t, row, applications, {
         accept: () => onSoftware(row, { action: 'accept' }, row.suggested === 'set_aside' ? 'ignored' : 'accepted'),
         link: (target) => linkTo(row, target),
@@ -371,7 +372,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
           {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
         </>
       ),
-      side: <>{serversText(t, row)}{row.decided_by === 'kad' && <>{' · '}{byKad(row)}</>}</>,
+      side: <>{onServers(row, serversText(t, row))}{row.decided_by === 'kad' && <>{' · '}{byKad(row)}</>}</>,
       actions: [correct(row)],
     };
   });
@@ -384,7 +385,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       actions: [back(() => (row.decided_by === 'rule' ? setAsking({ ask: 'server', row, settled: false }) : onServer(row, 'undo', 'takenBack')))],
     })),
     ...asideSoftware.rows.filter(stays('software')).map((row): Change => ({
-      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), to: why(row), side: serversText(t, row),
+      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), to: why(row), side: onServers(row, serversText(t, row)),
       actions: [back(() => (row.decided_by === 'rule' ? setAsking({ ask: 'software', row, settled: false }) : onSoftware(row, 'undo', 'takenBack')))],
     })),
     ...differenceRows(keptDifferences.rows).map((item): Change => {

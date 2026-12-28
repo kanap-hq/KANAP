@@ -184,7 +184,7 @@ async function testStatements(world: World) {
     const { items } = await controller.software({ limit: 200 }, world.ctx);
     await controller.softwareDetail(items[0].id, {}, world.ctx);
     for (const sort of ['name', 'software']) await controller.servers({ sort }, world.ctx);
-    await controller.serverDetail((await serverNamed(world, 'NANTES-DESK')).id, world.ctx);
+    await controller.serverDetail((await serverNamed(world, 'NANTES-DESK')).id, {}, world.ctx);
     await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: null } });
     await controller.undoSoftware({ ids: [(await softwareNamed(world, 'semaphore')).id] }, world.ctx);
     await apply(world);
@@ -543,7 +543,11 @@ async function testOneRecordForTwoSources(world: World) {
   const byHand = await asset(world, 'baden-1', { serial: 'SN-BADEN-7' });
   await controller.apply({ server_ids: [late] }, world.ctx);
   assert.equal(await shared([late]), byHand);
-  const seen = await controller.serverDetail(late, world.ctx);
+  const seen = await controller.serverDetail(late, {}, world.ctx);
+  const { items: installed, total } = seen.installed;
+  assert.deepEqual([total, installed.length > 0, installed.every(({ name, state }) => !!name && !!state)], [installed.length, true, true], 'what was read on it');
+  const { installed: next } = await controller.serverDetail(late, { limit: 1, page: 2 }, world.ctx);
+  assert.deepEqual([next.items.map(({ id }) => id), next.page, next.limit], [installed.slice(1, 2).map(({ id }) => id), 2, 1]);
   assert.deepEqual([seen.state, seen.reason, seen.decided_by], ['applied', 'serial', 'rule'], 'the rules gave it the record, not the person');
 
   // An application both sources see there is assigned once.
@@ -560,7 +564,7 @@ async function testOneRecordForTwoSources(world: World) {
   assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM app_asset_assignments WHERE tenant_id = $1`, [world.tenantId]))[0].n, 1);
 
   // In doubt nothing is created: the machine is a question again, for a person, with the record it may be.
-  const asked = async (which: string) => { const row = await controller.serverDetail(which, world.ctx); return [row.state, row.reason, row.for_person, row.candidates.length]; };
+  const asked = async (which: string) => { const row = await controller.serverDetail(which, {}, world.ctx); return [row.state, row.reason, row.for_person, row.candidates.length]; };
   const [long, short] = await both('surzur.example.test', { fqdn: 'surzur.example.test' }, 'surzur', {});
   await create(long, short);
   const doubt = await controller.preview({ server_ids: [long, short] }, world.ctx);
@@ -569,7 +573,7 @@ async function testOneRecordForTwoSources(world: World) {
   let before = await records();
   await controller.apply({ server_ids: [long, short], digest: doubt.digest }, world.ctx);
   assert.equal(await records(), before += 1);
-  const back = (await controller.serverDetail(long, world.ctx)).state === 'applied' ? short : long;
+  const back = (await controller.serverDetail(long, {}, world.ctx)).state === 'applied' ? short : long;
   assert.deepEqual(await asked(back), ['to_decide', 'short_name', true, 1]);
   assert.deepEqual((await controller.preview({}, world.ctx)).waiting, waiting, 'said before as after');
   // A person who has seen that record and still wants another one gets it.

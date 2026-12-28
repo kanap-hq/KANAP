@@ -77,7 +77,7 @@ La importación no elimina ningún servidor, esté o no marcada la casilla.
 
 ## Su respuesta { #your-input }
 
-**Su respuesta** contiene solo lo que Kadratis no sabe. Primero van los servidores, después el software, empezando por el más vulnerable, y después las [diferencias](#diferencias). Cada fila es una pregunta, con el motivo por el que se plantea y sus respuestas en botones. Haga clic en el nombre de un servidor o de un software para ver sus detalles y las decisiones ya tomadas.
+**Su respuesta** contiene solo lo que Kadratis no sabe. Primero van los servidores, después el software, empezando por el más vulnerable, y después las [diferencias](#diferencias). Cada fila es una pregunta, con el motivo por el que se plantea y sus respuestas en botones. Haga clic en el nombre de un servidor o de un software para ver sus detalles y las decisiones ya tomadas. Un número de programas o de servidores abre su lista.
 
 Sin respuesta, la fila espera. Todo lo demás se puede escribir, y usted puede responder otro día. Sus respuestas se guardan a medida que las da y se conservan para las próximas importaciones y las próximas versiones.
 

@@ -306,6 +306,8 @@ export type InventorySoftwareDetail = InventorySoftware & {
   history: Array<InventoryHistoryEntry<{ target: InventoryTarget | { kind: 'product'; name: string } | null }>>;
 };
 export type InventoryServerDetail = InventoryServer & {
+  /** What was read on it; what was left aside comes last. */
+  installed: InventoryPage<Pick<InventorySoftware, 'id' | 'name' | 'publisher' | 'state' | 'target'> & { versions: string[] }>;
   history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
@@ -325,7 +327,8 @@ export const inventoryApi = {
   softwareDetail: (id: string, params: { page?: number; limit?: number }): Promise<InventorySoftwareDetail> =>
     api.get<InventorySoftwareDetail>(`/inventory/software/${id}`, { params }),
 
-  serverDetail: (id: string): Promise<InventoryServerDetail> => api.get<InventoryServerDetail>(`/inventory/servers/${id}`),
+  serverDetail: (id: string, params: { page?: number; limit?: number }): Promise<InventoryServerDetail> =>
+    api.get<InventoryServerDetail>(`/inventory/servers/${id}`, { params }),
 
   /** `ids`: 500 at most, as for the three routes below. */
   decideSoftware: (ids: string[], decision: InventorySoftwareDecision, note?: string, choices?: InventoryChoices): Promise<InventoryDecisionAnswer<InventorySoftware>> =>

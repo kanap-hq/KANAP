@@ -30,6 +30,8 @@ export type Question = {
   href?: string;
   version?: string;
   on?: React.ReactNode;
+  /** Beside the reason: how much depends on the answer. It opens the same details as the name. */
+  waits?: string;
   /** The answer comes from Kad. */
   kad?: boolean;
   ask: string;
@@ -103,6 +105,11 @@ function Name({ name, onOpen, href, strong = false }: { name: string; onOpen?: (
   return <Box component="span" sx={{ ...weight, overflowWrap: 'anywhere' }}>{name}</Box>;
 }
 
+/** A number of things, which opens their list. */
+export function CountLink({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return <Box component="button" type="button" onClick={onClick} sx={{ ...rowActionSx, fontSize: 'inherit', color: 'inherit', textAlign: 'left', whiteSpace: 'normal', textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}>{children}</Box>;
+}
+
 const versionSx = { fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: 'kanap.text.secondary', overflowWrap: 'anywhere' } as const;
 
 export function Section({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
@@ -151,6 +158,7 @@ export function Questions({ rows, busy = false, children }: { rows: readonly Que
               {row.kad && <><KadMark />{' '}</>}
               <span>{row.ask}</span>
               {row.why && <Box component="span" sx={{ ml: 0.75, color: 'kanap.text.secondary' }}>{row.why}</Box>}
+              {row.waits && <Box component="span" sx={{ ml: 0.75, color: 'kanap.text.secondary' }}>{row.onOpen ? <CountLink onClick={row.onOpen}>{row.waits}</CountLink> : row.waits}</Box>}
             </Box>
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: { md: 'flex-end' }, maxWidth: { md: 520 } }}>

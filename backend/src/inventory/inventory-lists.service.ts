@@ -258,10 +258,31 @@ export class InventoryListsService {
     return { items: await this.showServers(rows.slice((page - 1) * limit, page * limit), opts, updates ?? (state === 'ready' && rows.length > 0 ? await this.applying.updates(opts, { source, ready: true }) : null)), total: rows.length, page, limit };
   }
 
-  async serverDetail(id: string, opts: InventoryOpts, rights: ApplicationRights) {
+  async serverDetail(id: string, query: Record<string, unknown>, opts: InventoryOpts, rights: ApplicationRights) {
+    const { manager: mg, tenantId } = opts;
     const [row] = UUID_RE.test(id) ? await this.servers(opts, [id]) : [];
     if (!row) throw new NotFoundException('Server not found');
-    return { ...(await this.showServers([row], opts))[0], history: await this.history('inventory_servers', id, opts, rights) };
+    const { page, limit } = pageOf(query);
+    // What waits for this server first, then what was left aside.
+    const found = await withoutNestedLoops<Array<{ software_id: string; versions: string[] | null; total: number }>>(mg,
+      `SELECT s.id AS software_id, array_agg(i.version ORDER BY i.version) FILTER (WHERE i.version <> '') AS versions, count(*) OVER ()::int AS total
+         FROM inventory_installations i JOIN inventory_software s ON s.tenant_id = i.tenant_id AND s.id = i.software_id
+        WHERE i.tenant_id = $1 AND i.host_id = $2 AND i.missing_since IS NULL
+        GROUP BY s.id ORDER BY s.state = 'set_aside', lower(s.name), s.id LIMIT $3 OFFSET $4`, [tenantId, id, limit, (page - 1) * limit],
+    );
+    const read = found.length === 0 ? [] : await this.software(opts, { ids: found.map((item) => item.software_id) });
+    const software = new Map((await this.showSoftware(read, opts, rights)).map((item) => [item.id, item]));
+    return {
+      ...(await this.showServers([row], opts))[0],
+      installed: {
+        items: found.flatMap(({ software_id, versions }) => {
+          const item = software.get(software_id);
+          return item ? [{ id: item.id, name: item.name, publisher: item.publisher, versions: versions ?? [], state: item.state, target: item.target }] : [];
+        }),
+        total: found[0]?.total ?? 0, page, limit,
+      },
+      history: await this.history('inventory_servers', id, opts, rights),
+    };
   }
 
   /** With `suggested`: the questions Kad has an answer to confirm for, as this person sees them. */

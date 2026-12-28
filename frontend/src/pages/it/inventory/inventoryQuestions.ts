@@ -19,10 +19,12 @@ export function unreadableText(t: TFunction, row: InventorySoftware): string {
   return versions && t(`${K}versions.unreadable`, { versions });
 }
 
-/** The servers a software is on: their names while they are few. */
-export function serversText(t: TFunction, { servers, server_names: names = [] }: InventorySoftware): string {
-  return servers > 0 && names.length === servers && servers <= 2 ? names.join(', ') : t(`${K}review.servers`, { count: servers });
+/** The servers a software is on: their names while they are few, their number otherwise. */
+export function serversText(t: TFunction, row: InventorySoftware): string {
+  return namesServers(row) ? row.server_names!.join(', ') : t(`${K}review.servers`, { count: row.servers });
 }
+
+export const namesServers = ({ servers, server_names: names = [] }: InventorySoftware): boolean => servers > 0 && names.length === servers && servers <= 2;
 
 /** Why it is asked: Kad's reason when the answer is his, what the rules saw otherwise. */
 function whyOf(t: TFunction, row: InventorySoftware | InventoryServer): string {
@@ -70,27 +72,28 @@ export function softwareQuestion(t: TFunction, row: InventorySoftware, applicati
 
 export type ServerAnswers = { accept: () => void; create: () => void; choose: () => void; ignore: () => void };
 
-export function serverQuestion(t: TFunction, row: InventoryServer, does: ServerAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
+export function serverQuestion(t: TFunction, row: InventoryServer, does: ServerAnswers): { kad: boolean; ask: string; why: string; waits?: string; answers: Answer[] } {
   const choice = proposedChoice(row);
   // A record another machine of the source has cannot be this one's too: the server refuses it.
   const first = row.candidates.find((candidate) => candidate.choice === choice && !candidate.taken);
   const why = join([
     whyOf(t, row),
     (row.netbox === 'unknown' || row.netbox === 'missing') && t(`${K}netbox.${row.netbox}`),
-    row.software > 0 && t(`${K}ask.waiting`, { count: row.software }),
   ]);
+  // What was left aside waits for nothing.
+  const waits = row.pending > 0 ? t(`${K}ask.waiting`, { count: row.pending }) : undefined;
   const create: Answer = { key: 'create', label: t(`${K}proposal.newServer`), onClick: does.create };
   const ignore: Answer = { key: 'ignore', label: t(`${K}actions.ignore`), onClick: does.ignore };
   if (row.suggested === SET_ASIDE) {
     return {
-      kad: true, ask: t(`${K}ask.ignore`), why,
+      kad: true, ask: t(`${K}ask.ignore`), why, waits,
       answers: [{ key: 'accept', label: t(`${K}ask.yesIgnore`), onClick: does.accept }, create, { key: 'choose', label: t(`${K}ask.known`), onClick: does.choose }],
     };
   }
-  if (!first) return { kad: false, ask: t(`${K}ask.noRecord`), why, answers: [create, { key: 'choose', label: t(`${K}ask.known`), onClick: does.choose }, ignore] };
+  if (!first) return { kad: false, ask: t(`${K}ask.noRecord`), why, waits, answers: [create, { key: 'choose', label: t(`${K}ask.known`), onClick: does.choose }, ignore] };
   const named = [first.name, first.reference && `(${first.reference})`].filter(Boolean).join(' ');
   return {
-    kad: !!row.suggested, ask: t(`${K}ask.isServer`, { name: named }), why,
+    kad: !!row.suggested, ask: t(`${K}ask.isServer`, { name: named }), why, waits,
     answers: [
       // The record often has the name of the machine: its reference says which one it is.
       { key: 'accept', label: t(`${K}ask.yes`, { name: first.reference ?? first.name }), onClick: does.accept },

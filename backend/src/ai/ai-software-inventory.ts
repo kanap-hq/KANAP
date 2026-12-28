@@ -69,7 +69,7 @@ export async function softwareInventoryAnswer({ lists, applying }: SoftwareInven
   switch (section) {
     case 'summary': return { ...await lists.summary(opts, rights, input.source), glpi: await glpiReading.view(manager, tenantId) };
     case 'software': return id ? lists.softwareDetail(id, query, opts, rights) : lists.listSoftware(query, opts, rights);
-    case 'servers': return id ? lists.serverDetail(id, opts, rights) : lists.listServers(query, opts);
+    case 'servers': return id ? lists.serverDetail(id, query, opts, rights) : lists.listServers(query, opts);
     case 'differences': return showDifferences(await applying.differences(opts, rights, input.source), { ...query, source: undefined }, rights);
     case 'preview': {
       const { digest: _digest, ...preview } = await nameApplications(await applying.preview({ source: input.source }, opts, rights), rights);

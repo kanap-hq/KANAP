@@ -77,7 +77,7 @@ Der Import löscht keinen Server, ob mit oder ohne Häkchen.
 
 ## Ihre Antwort { #your-input }
 
-**Ihre Antwort** enthält nur, was Kadratis nicht weiß. Zuerst kommen die Server, dann die Software, die mit den meisten Schwachstellen zuerst, dann die [Abweichungen](#abweichungen). Jede Zeile ist eine Frage, mit dem Grund, aus dem sie gestellt wird, und ihren Antworten als Schaltflächen. Klicken Sie auf den Namen eines Servers oder einer Software, um die Details und die bisherigen Entscheidungen zu sehen.
+**Ihre Antwort** enthält nur, was Kadratis nicht weiß. Zuerst kommen die Server, dann die Software, die mit den meisten Schwachstellen zuerst, dann die [Abweichungen](#abweichungen). Jede Zeile ist eine Frage, mit dem Grund, aus dem sie gestellt wird, und ihren Antworten als Schaltflächen. Klicken Sie auf den Namen eines Servers oder einer Software, um die Details und die bisherigen Entscheidungen zu sehen. Eine Anzahl von Programmen oder Servern öffnet deren Liste.
 
 Ohne Antwort wartet die Zeile. Alles andere kann geschrieben werden, und Sie können an einem anderen Tag antworten. Ihre Antworten werden sofort gespeichert und gelten auch für die nächsten Importe und die nächsten Versionen.
 
