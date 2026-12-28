@@ -629,6 +629,7 @@
       "external_facing": "Acceso externo",
       "first_name": "Nombre",
       "format": "Formato",
+      "former_reference": "Referencia anterior",
       "fte": "ETC",
       "go_live_date": "Fecha de puesta en servicio",
       "hosting_model": "Alojamiento",

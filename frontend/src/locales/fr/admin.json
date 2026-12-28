@@ -629,6 +629,7 @@
       "external_facing": "Exposition externe",
       "first_name": "Prénom",
       "format": "Format",
+      "former_reference": "Ancienne référence",
       "fte": "ETP",
       "go_live_date": "Date de mise en service",
       "hosting_model": "Hébergement",

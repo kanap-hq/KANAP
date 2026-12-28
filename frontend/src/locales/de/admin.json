@@ -629,6 +629,7 @@
       "external_facing": "Extern zugänglich",
       "first_name": "Vorname",
       "format": "Format",
+      "former_reference": "Frühere Referenz",
       "fte": "VZÄ",
       "go_live_date": "Datum der Inbetriebnahme",
       "hosting_model": "Hosting",
