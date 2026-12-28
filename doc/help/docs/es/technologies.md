@@ -349,7 +349,7 @@ Cuando no responde ninguna versión, o responden varias, la etiqueta se crea com
 
 Una versión como 13.2 designa una rama, y las correcciones salen con un número más largo, como 13.2.9. El vínculo entre una tecnología y un servidor o una aplicación puede llevar ese número: su versión exacta. Es opcional, y Kadratis evalúa entonces las vulnerabilidades con ella. Consulte [Versión exacta](vulnerabilities.md#exact-version).
 
-- **A mano**: abra el selector de versión del vínculo, en la tecnología, el servidor o la aplicación. Escriba el número en **Versión exacta**, bajo la lista de versiones, y pulse Intro o haga clic fuera del selector. Escape no cambia nada. Vacíe el campo para borrar el número. Cuando añada un vínculo, escriba el número antes de elegir la versión.
+- **A mano**: abra el selector de versión del vínculo, en la tecnología, el servidor o la aplicación. Escriba el número en **Versión exacta**, encima de la lista de versiones, y pulse Intro o haga clic fuera del selector. Escape no cambia nada. Vacíe el campo para borrar el número. Cuando añada un vínculo, escriba el número antes de elegir la versión.
 - **Por archivo**: use la columna `installed_version` de los [archivos de vínculos](#importar-y-exportar-vinculos). Para el sistema operativo de un servidor, el [archivo de activos](assets.md#importacionexportacion-csv) tiene la columna `operating_system_installed_version`. Una celda vacía conserva el número guardado, y `-` lo borra.
 - **Con Kad**: pida, por ejemplo, «Pon la versión exacta de PostgreSQL en AST-12 a 16.4». El cambio llega como una vista previa que usted aprueba.
 

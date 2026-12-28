@@ -349,7 +349,7 @@ When no version answers, or several, the label is created as a new version. `22.
 
 A version such as 13.2 names a branch, and fixes come out under a longer number, such as 13.2.9. The link between a technology and a server or an application can hold that number: its exact version. It is optional, and Kadratis then judges the vulnerabilities on it. See [Exact version](vulnerabilities.md#exact-version).
 
-- **By hand**: open the version picker of the link, on the technology, the server or the application. Type the number in **Exact version**, under the list of versions, then press Enter or click outside the picker. Escape changes nothing. Empty the field to clear the number. When you add a link, type the number before you pick the version.
+- **By hand**: open the version picker of the link, on the technology, the server or the application. Type the number in **Exact version**, above the list of versions, then press Enter or click outside the picker. Escape changes nothing. Empty the field to clear the number. When you add a link, type the number before you pick the version.
 - **By file**: use the `installed_version` column of the [links files](#import-and-export-links). For the operating system of a server, the [assets file](assets.md#csv-importexport) has the `operating_system_installed_version` column. An empty cell keeps the stored number, and `-` clears it.
 - **Through Kad**: ask, for example, "Set the exact version of PostgreSQL on AST-12 to 16.4". The change comes as a preview that you approve.
 

@@ -349,7 +349,7 @@ Quand aucune version ne répond, ou plusieurs, le libellé est créé comme une 
 
 Une version comme 13.2 désigne une branche, et les correctifs sortent sous un numéro plus long, comme 13.2.9. Le lien entre une technologie et un serveur ou une application peut porter ce numéro : sa version exacte. Elle est facultative, et Kadratis juge alors les vulnérabilités sur elle. Voir [Version exacte](vulnerabilities.md#exact-version).
 
-- **À la main** : ouvrez le choix de version du lien, sur la technologie, le serveur ou l'application. Tapez le numéro dans **Version exacte**, sous la liste des versions, puis appuyez sur Entrée ou cliquez en dehors. Échap ne change rien. Videz le champ pour effacer le numéro. Quand vous ajoutez un lien, tapez le numéro avant de choisir la version.
+- **À la main** : ouvrez le choix de version du lien, sur la technologie, le serveur ou l'application. Tapez le numéro dans **Version exacte**, au-dessus de la liste des versions, puis appuyez sur Entrée ou cliquez en dehors. Échap ne change rien. Videz le champ pour effacer le numéro. Quand vous ajoutez un lien, tapez le numéro avant de choisir la version.
 - **Par fichier** : utilisez la colonne `installed_version` des [fichiers de liens](#importer-et-exporter-les-liens). Pour le système d'exploitation d'un serveur, le [fichier des actifs](assets.md#importexport-csv) a la colonne `operating_system_installed_version`. Une cellule vide garde le numéro enregistré, et `-` l'efface.
 - **Avec Kad** : demandez par exemple « Mets la version exacte de PostgreSQL sur AST-12 à 16.4 ». La modification arrive sous forme d'aperçu que vous approuvez.
 
