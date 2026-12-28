@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +25,9 @@ vi.mock('../../components/ServerDataGrid', () => ({ default: (props: any) => { s
 vi.mock('../ForbiddenPage', () => ({ default: () => <div>forbidden</div> }));
 
 const show = () => render(
-  <ThemeProvider theme={createAppTheme('light')}><MemoryRouter><UtilitiesPage /></MemoryRouter></ThemeProvider>,
+  <QueryClientProvider client={new QueryClient()}>
+    <ThemeProvider theme={createAppTheme('light')}><MemoryRouter><UtilitiesPage /></MemoryRouter></ThemeProvider>
+  </QueryClientProvider>,
 );
 const cell = (field: string, data: unknown) => {
   const { cellRenderer: Cell } = seen.grid.columns.find((column: any) => column.field === field);

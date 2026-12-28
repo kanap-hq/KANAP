@@ -354,7 +354,7 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           />
         )}
         {utilities.length > 0 && (
-          <Box data-testid="asset-utilities" sx={{ mt: 1 }}>
+          <Box data-testid="asset-utilities" sx={{ pt: 2 }}>
             <RelationsTable
               ariaLabel={t('utilities.title')}
               columns={[...withVia(utilities).filter((column) => column.key !== 'family'), ...(vulnerabilities ? [vulnerabilitiesColumn] : [])]}
