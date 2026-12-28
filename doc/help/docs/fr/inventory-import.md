@@ -117,7 +117,7 @@ Quand l'inventaire et une fiche ne disent pas la même chose, c'est une question
 
 Quand vous prenez l'inventaire, la fiche change à la prochaine mise à jour. D'ici là, la ligne est sous **Fiches mises à jour**. Une fois que vous avez pris une version, les prochains imports la tiennent à jour.
 
-Quand vous gardez votre fiche, la question ne revient que si l'inventaire dit autre chose.
+Quand vous gardez votre fiche, la question ne revient que si l'inventaire ou votre fiche dit autre chose.
 
 ### La vérification de Kad { #kad }
 

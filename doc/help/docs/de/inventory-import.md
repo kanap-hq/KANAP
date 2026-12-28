@@ -117,7 +117,7 @@ Wenn das Inventar und ein Datensatz nicht übereinstimmen, ist das eine Frage wi
 
 Wenn Sie das Inventar übernehmen, ändert sich der Datensatz bei der nächsten Aktualisierung. Bis dahin steht die Zeile unter **Aktualisierte Datensätze**. Sobald Sie eine Version übernommen haben, halten die nächsten Importe sie aktuell.
 
-Wenn Sie Ihren Datensatz behalten, kommt die Frage nur zurück, wenn das Inventar etwas anderes sagt.
+Wenn Sie Ihren Datensatz behalten, kommt die Frage nur zurück, wenn das Inventar oder Ihr Datensatz etwas anderes sagt.
 
 ### Die Prüfung durch Kad { #kad }
 

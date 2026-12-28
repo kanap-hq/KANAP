@@ -117,7 +117,7 @@ Cuando el inventario y una ficha no dicen lo mismo, es una pregunta como las dem
 
 Cuando toma el inventario, la ficha cambia en la próxima actualización. Hasta entonces, la fila está en **Fichas actualizadas**. Una vez que ha tomado una versión, las próximas importaciones la mantienen al día.
 
-Cuando conserva su ficha, la pregunta solo vuelve si el inventario dice otra cosa.
+Cuando conserva su ficha, la pregunta solo vuelve si el inventario o su ficha dice otra cosa.
 
 ### La comprobación de Kad { #kad }
 

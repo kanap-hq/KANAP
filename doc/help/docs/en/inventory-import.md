@@ -117,7 +117,7 @@ When the inventory and a record disagree, that is a question like the others. Wh
 
 When you take the inventory, the record changes at the next update. Until then, the row is under **Records updated**. Once you have taken a version, the next imports keep it up to date.
 
-When you keep your record, the question comes back only if the inventory says something else.
+When you keep your record, the question comes back only if the inventory or your record says something else.
 
 ### Kad's check { #kad }
 
