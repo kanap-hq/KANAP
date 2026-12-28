@@ -1,11 +1,12 @@
 import React from 'react';
-import { Alert, MenuItem, Select, TextField } from '@mui/material';
+import { Alert, TextField } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { inventoryApi, type InventoryNamedTarget, type InventorySoftware } from '../../../api/endpoints/inventory';
 import { KanapDialog, PropertyRow } from '../../../components/design';
-import { drawerMenuItemSx } from '../../../theme/formSx';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
+import { drawerFieldValueSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { K } from './inventoryText';
 import { ENVIRONMENTS } from './NewServersDialog';
@@ -87,16 +88,17 @@ export default function NewApplicationDialog({ rows, name: initial, editor, onCr
         />
       </PropertyRow>
       <PropertyRow label={t(`${K}newApplication.environments`)} required hint={t(`${K}newApplication.environmentsHint`)}>
-        <Select
-          variant="standard"
+        <MultiChoiceField
+          size="small"
           fullWidth
-          multiple
-          value={environments}
-          onChange={(event) => setChosen(([] as string[]).concat(event.target.value))}
-          SelectDisplayProps={{ 'aria-label': t(`${K}newApplication.environments`) } as React.HTMLAttributes<HTMLDivElement>}
-        >
-          {ENVIRONMENTS.map((option) => <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>{t(option.labelKey)}</MenuItem>)}
-        </Select>
+          sx={drawerFieldValueSx}
+          options={ENVIRONMENTS}
+          value={ENVIRONMENTS.filter(({ value }) => environments.includes(value))}
+          onChange={(next) => setChosen(next.map(({ value }) => value))}
+          getOptionLabel={({ labelKey }) => t(labelKey)}
+          getOptionKey={({ value }) => value}
+          ariaLabel={t(`${K}newApplication.environments`)}
+        />
       </PropertyRow>
     </KanapDialog>
   );
