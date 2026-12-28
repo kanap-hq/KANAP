@@ -67,14 +67,14 @@ export function GlpiReadButton({ glpi, onRefused }: { glpi: InventoryGlpi; onRef
 }
 
 /** When GLPI was last read, what it held, and what that reading could not say. */
-export function GlpiSourceLine({ glpi, read, software }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined; /** How many software the reading holds. */ software: number }) {
+export function GlpiSourceLine({ glpi, read, held }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined; held: { servers: number; software: number } }) {
   const { t } = useTranslation(['it', 'errors']);
   const locale = useLocale();
   const { last } = glpi;
   const source = t(`${K}sources.glpi`);
   const lines = [
     read?.last_read_at
-      ? sourceText(t, { source, date: formatShortDateTime(read.last_read_at, locale), servers: read.servers, software })
+      ? sourceText(t, { source, date: formatShortDateTime(read.last_read_at, locale), ...held })
       : t(`${K}source.neverRead`, { source }),
     last.status === 'running' && t(`${K}glpi.running`),
     last.status === 'failure' && t(`${K}glpi.failed`, {

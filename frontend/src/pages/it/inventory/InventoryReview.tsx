@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Box, Button, TextField } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryApplied,
@@ -410,7 +410,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   // Without a model there is nothing to start, and the reason stays.
   const kadProblem = offersKad || (kad?.problem === 'setup' && asked > 0) ? kad?.problem : null;
   const label = source === 'glpi' ? sourceName(t, 'glpi') : read?.filename || t(`${K}review.yourFile`);
-  const softwareCount = summary ? Object.values(summary.software).reduce((sum, count) => sum + count, 0) : 0;
+  // What the last reading held: a file adds to the ones before, and the line names that file.
+  const held = read?.last_read ?? { servers: read?.servers ?? 0, software: summary ? Object.values(summary.software).reduce((sum, count) => sum + count, 0) : 0 };
 
   /** GLPI at another address: nothing is automatic before a person has confirmed its servers, even with nothing to write. */
   const confirms = !!glpi?.last.notices.some(({ code }) => code === 'apply_first');
@@ -560,9 +561,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       {summaryQuery.isError && !summary && (
         <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>
       )}
-      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read} software={softwareCount} />}
+      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read} held={held} />}
       {!glpi && read && !dropping && (
-        <SourceText>{sourceText(t, { source: label, date: formatShortDateTime(read.last_read_at, locale), servers: read.servers, software: softwareCount })}</SourceText>
+        <SourceText>{sourceText(t, { source: label, date: formatShortDateTime(read.last_read_at, locale), ...held })}</SourceText>
       )}
       {result && lines && <ResultLine onDetail={() => setReporting(true)} onClose={() => setResult(null)}>{resultText()}</ResultLine>}
       {notes.length > 0 && lines && <Alert severity="info" onClose={() => setNotes([])} sx={{ mt: 1.5 }}>{notes.map((note) => <div key={note}>{note}</div>)}</Alert>}

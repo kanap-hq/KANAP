@@ -51,6 +51,10 @@ async function testLoad(world: World) {
   // A complete file without a server: nobody applied it, it leaves the list.
   await load(world, csv('en', ROWS.slice(0, 2)), { dryRun: 'false', complete: 'true' });
   assert.equal((await world.h.controller.summary(world.ctx)).sources[0].servers, 1);
+  // A partial file adds to what is there: the source holds both, the last reading only what this file says.
+  await load(world, csv('en', [{ server: 'only-here', software: 'Tool' }]), { dryRun: 'false' });
+  const [source] = (await world.h.controller.summary(world.ctx)).sources;
+  assert.deepEqual([source.servers, source.last_read], [2, { servers: 1, software: 1 }]);
 }
 
 async function testRefusals(world: World) {

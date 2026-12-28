@@ -133,8 +133,8 @@ export type InventoryKad = {
 };
 
 export type InventorySummary = {
-  /** `filename`: the last file read, for the source `file`. */
-  sources: Array<{ source: string; last_read_at: string | null; filename?: string | null; servers: number; installations: number }>;
+  /** `filename`: the last file read, for the source `file`. `last_read`: what the last reading held, where `servers` counts everything the source has given. */
+  sources: Array<{ source: string; last_read_at: string | null; filename?: string | null; last_read?: { servers: number; software: number } | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
   /** Servers of `applied` whose record Apply changes, beside their software. */

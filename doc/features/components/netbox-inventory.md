@@ -8,7 +8,7 @@ This is not an AI feature. It has no feature flag and works in both deployment m
 
 - **Netbox is authoritative only for the fields it feeds**: name, host name and domain, serial number, manufacturer, model, rack, rack unit, primary IP, operating system, status and site. KANAP owns every other field.
 - **An empty Netbox value never blanks a KANAP value.**
-- **KANAP never deletes.** An object that disappears from Netbox becomes a `missing` record. Retiring the asset is a person's decision (`POST /netbox/records/:id/retire-asset`). A sync never writes the `retired` status.
+- **KANAP never deletes.** An object that disappears from Netbox becomes a `missing` record. What becomes of the asset is a person's answer: retired with the next manual run (`retire` of `POST /netbox/sync`), or kept (`POST /netbox/records/:id/keep`, `proposal.kept`, forgotten once Netbox lists the object again). A scheduled run never retires.
 - **One asset, one Netbox object.** A partial unique index (`idx_asset_external_links_one_live_per_asset`) allows one `linked` record per asset. Only a `linked` record owns its asset.
 - **The mapping is also the scope filter.** Netbox roles map to asset kinds, sites map to locations, and one reserved entry (`kanap:virtual-machines`) covers all virtual machines. An unmapped object is not imported.
 - **Status.** Netbox `planned`, `staged` and `inventory` map to `proposed`. `decommissioning` maps to `deprecated`. `offline`, `failed` and `paused` keep the lifecycle `active` and show as a notice (`netbox_status_attention`). The raw value is stored in `asset_external_links.external_status`. A move between `active`, `offline`, `failed` and `paused` therefore writes nothing to the asset.
@@ -41,7 +41,7 @@ A person settles an object with a decision: `link` to an asset, `create` a new o
 A manual run writes only what its preview listed.
 
 - `POST /netbox/sync/preview` is read-only. It returns one batch of at most 500 rows (`buildReviewBatch`). Out-of-scope objects are counted by reason and never listed. Rows are ordered decided, create, update, ambiguous, informative. Writes come before undecided objects so an undecided object cannot starve the batch.
-- `POST /netbox/sync` takes `reviewed: [{ external_type, external_id }]` and `decisions`. A creation or update outside `reviewed` is left untouched and counted as `deferred`. A request without `reviewed` writes nothing.
+- `POST /netbox/sync` takes `reviewed: [{ external_type, external_id }]` and `decisions`. A creation or update outside `reviewed` is left untouched and counted as `deferred`. A request without `reviewed` writes nothing. `ignore` needs no run: `POST /netbox/objects/ignore` keeps it at once. The screen is the one of the other inventories (`frontend/src/pages/it/netbox/NetboxReview.tsx`, built on `frontend/src/pages/it/inventory/importParts.tsx`): the questions, what will change, what is left aside, and one button that writes.
 - The first successful manual run that leaves nothing deferred opens the hourly scheduled run for the tenant (`metadata_json.first_manual_sync_at`). While `review_pending` is above zero, the scheduled run waits.
 - The scheduled run (`netbox-inventory-sync`, hourly, per-tenant `auto_sync` switch) has no reviewer. Once it is open, it also creates new Netbox objects without a preview. The IP suggestion is the only guard.
 - Frozen and trial-expired tenants are skipped by the scheduled run. The check does nothing on-premise.

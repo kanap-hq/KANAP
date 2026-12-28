@@ -213,6 +213,14 @@ describe('Inventory import', () => {
       await question('SRV-LYO-01');
     });
 
+    it('does not offer a record another machine of the source already has', async () => {
+      server = new FakeInventory([], [aServer('h1', 'SRV-LYO-01', { reason: 'record_taken', candidates: [{ ...CANDIDATE, taken: true }] })]);
+      show();
+      const row = await question('SRV-LYO-01');
+      expect(row.queryByRole('button', { name: /^Yes, AST-7/ })).toBeNull();
+      expect(row.getByRole('button', { name: /^New server/ })).toBeInTheDocument();
+    });
+
     it('says the links left on the records in a sentence of its own', async () => {
       server.leftLinks = 2;
       show();

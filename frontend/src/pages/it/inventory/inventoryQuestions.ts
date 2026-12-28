@@ -76,7 +76,8 @@ export type ServerAnswers = { accept: () => void; create: () => void; choose: ()
 
 export function serverQuestion(t: TFunction, row: InventoryServer, kadAnswers: boolean, does: ServerAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
   const choice = proposedChoice(row);
-  const first = row.candidates.find((candidate) => candidate.choice === choice);
+  // A record another machine of the source has cannot be this one's too: the server refuses it.
+  const first = row.candidates.find((candidate) => candidate.choice === choice && !candidate.taken);
   const why = join([
     whyOf(t, row, kadAnswers),
     (row.netbox === 'unknown' || row.netbox === 'missing') && t(`${K}netbox.${row.netbox}`),

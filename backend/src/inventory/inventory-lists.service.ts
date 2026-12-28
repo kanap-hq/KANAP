@@ -154,13 +154,16 @@ export class InventoryListsService {
       `WITH seen AS (${seenSql('$3')}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source, idsToFill(fills)],
     );
     const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
-    const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null; filename: string | null }>>(mg,
-      `SELECT h.source, count(*)::int AS servers,
+    const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null; filename: string | null; last_read: { servers: number; software: number } | null }>>(mg,
+      `SELECT h.*, r.created_at AS last_read_at, r.after_json->>'filename' AS filename,
+              CASE WHEN r.after_json->'counts' ? 'software' THEN jsonb_build_object('servers', r.after_json->'counts'->'servers', 'software', r.after_json->'counts'->'software') END AS last_read
+         FROM (SELECT h.source, count(*)::int AS servers,
               (SELECT count(*)::int FROM inventory_installations i JOIN asset_external_links o ON o.tenant_id = i.tenant_id AND o.id = i.host_id
-                WHERE i.tenant_id = $1 AND i.missing_since IS NULL AND o.source = h.source AND o.state <> 'missing') AS installations,
-              (SELECT max(l.created_at) FROM audit_log l WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source) AS last_read_at,
-              (SELECT l.after_json->>'filename' FROM audit_log l WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source ORDER BY l.created_at DESC LIMIT 1) AS filename
-         FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state <> 'missing' GROUP BY h.source ORDER BY h.source`,
+                WHERE i.tenant_id = $1 AND i.missing_since IS NULL AND o.source = h.source AND o.state <> 'missing') AS installations
+                 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state <> 'missing' GROUP BY h.source) h
+         LEFT JOIN LATERAL (SELECT l.created_at, l.after_json FROM audit_log l
+                             WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source ORDER BY l.created_at DESC LIMIT 1) r ON true
+        ORDER BY h.source`,
       [tenantId],
     );
     const [byKad]: Array<{ software: number; servers: number }> = await mg.query(
