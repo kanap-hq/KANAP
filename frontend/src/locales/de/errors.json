@@ -276,8 +276,6 @@
   "not_found": "Dieses Element existiert nicht mehr. Laden Sie die Seite neu, um die aktuelle Liste zu sehen.",
   "ASSET_IN_USE_one": "Dieses Asset wird noch verwendet: {{usages}}. Entfernen Sie es dort, bevor Sie es löschen.",
   "ASSET_IN_USE_other": "Dieses Asset wird noch verwendet: {{usages}}. Entfernen Sie es dort, bevor Sie es löschen.",
-  "APPLICATION_CONVERSION_MISSING_FILE": "Die Datei {{file}} fehlt im Speicher. Entfernen Sie sie aus der Anwendung und wandeln Sie dann erneut um.",
-  "APPLICATION_CONVERSION_REFUSED": "Diese Anwendung kann nicht in eine Technologie umgewandelt werden.",
   "INTERFACE_MIDDLEWARE_ETL_REQUIRED": "Aktivieren Sie „Datenintegration / ETL“ für {{middleware}}, bevor Sie die Anwendung als Middleware verwenden.",
   "APPLICATION_ETL_IN_USE_RESTRICTED": "Lassen Sie „Datenintegration / ETL“ aktiviert, solange die Anwendung als Middleware dient.",
   "APPLICATION_ETL_IN_USE": "Lassen Sie „Datenintegration / ETL“ aktiviert, solange die Anwendung als Middleware für {{records}} dient.",

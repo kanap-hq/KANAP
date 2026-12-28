@@ -16,6 +16,7 @@ import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessag
 import { catalogOptionLabel, offeredCatalogOptions } from '../../utils/catalogOffered';
 import { deleteFailureReason, refusalCounts } from '../../utils/deleteRefusal';
 import type { DeleteCheck } from '../../components/DeleteSelectedButton';
+import { movedSoftware, softwarePath } from '../../utils/softwareKind';
 import { getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
@@ -29,6 +30,7 @@ import TechnologyApplicationsTab, { countApplications, technologyApplicationsKey
 import TechnologyComplianceTab from './workspace/TechnologyComplianceTab';
 import TechnologyOperationsTab from './workspace/TechnologyOperationsTab';
 import TechnologyRelationsTab, { fetchTechnologyRelations, technologyRelationsCount, technologyRelationsKey } from './workspace/TechnologyRelationsTab';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
@@ -119,6 +121,12 @@ export default function TechnologyWorkspacePage() {
     placeholderData: (previous) => previous,
   });
   const technology = technologyQuery.data || null;
+  // The software changed kind since this address was kept: its page is elsewhere.
+  const moved = movedSoftware(technologyQuery.error);
+  const movedTo = moved ? softwarePath(moved.kind, moved.reference) : null;
+  React.useEffect(() => {
+    if (movedTo) navigate(movedTo, { replace: true });
+  }, [movedTo, navigate]);
   // The technology the address names, not the previous one kept on screen while the next one loads.
   const technologyMatchesRoute = !!technology && !technologyQuery.isPlaceholderData
     && (technology.id === routeId.toLowerCase() || technology.reference?.toUpperCase() === routeId.toUpperCase());
@@ -216,7 +224,7 @@ export default function TechnologyWorkspacePage() {
     return <Box sx={{ p: 2 }}><Alert severity="error">{t('workspace.technology.notFound')}</Alert></Box>;
   }
 
-  if (technologyQuery.isLoading && !technology) {
+  if ((technologyQuery.isLoading && !technology) || movedTo) {
     return (
       <Box sx={{ p: 2 }}>
         <LinearProgress sx={{ mb: 2 }} />
@@ -286,6 +294,12 @@ export default function TechnologyWorkspacePage() {
         )}
         actions={(
           <>
+            {technologyMatchesRoute && (
+              <ChangeTypeButton
+                items={[{ kind: 'technology', id: technology.id, reference: technology.reference, name: technology.name }]}
+                onChanged={({ changed: [record] }) => navigate(softwarePath(record.kind, record.reference ?? record.id), { replace: true })}
+              />
+            )}
             {canDelete && <TechnologyDeleteButton technology={technology} onDeleted={closeWorkspace} onError={setError} />}
             <TextTooltip asChild title={t('common:buttons.close')}>
               <IconButton aria-label={t('common:buttons.close')} onClick={closeWorkspace} size="small">

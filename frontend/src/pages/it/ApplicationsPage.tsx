@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import ForbiddenPage from '../ForbiddenPage';
 import { CsvExportDialogV2, CsvImportDialogV2 } from '../../components/csv';
 import DeleteSelectedButton from '../../components/DeleteSelectedButton';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import BulkEditButton from '../../components/bulk-edit/BulkEditButton';
 import BulkEditDialog from '../../components/bulk-edit/BulkEditDialog';
 import { BulkSelectionScope, bulkSelectionGridSx, useBulkSelection } from '../../components/bulk-edit/bulkSelection';
@@ -1211,6 +1212,16 @@ export default function ApplicationsPage() {
         <Button variant="action" onClick={() => void handleCopy()} disabled={selectedRows.length !== 1}>{t('pages.applications.copyItem')}</Button>
       )}
       {canEdit && <BulkEditButton count={bulk.count} onClick={() => setBulkOpen(true)} />}
+      {canAdmin && (
+        <ChangeTypeButton
+          list
+          items={selectedRows.map(({ id, sequential_id, name }) => ({ kind: 'application', id, reference: sequential_id ?? null, name }))}
+          onChanged={() => {
+            bulk.clear();
+            setRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
       {canAdmin && (
         <DeleteSelectedButton
           selectedRows={selectedRows}

@@ -276,8 +276,6 @@
   "not_found": "Este elemento ya no existe. Recargue la página para ver la lista actualizada.",
   "ASSET_IN_USE_one": "Este activo se usa en {{usages}}. Quítelo de allí antes de eliminarlo.",
   "ASSET_IN_USE_other": "Este activo se usa en {{usages}}. Quítelo de allí antes de eliminarlo.",
-  "APPLICATION_CONVERSION_MISSING_FILE": "El archivo {{file}} falta en el almacenamiento. Quítelo de la aplicación y vuelva a convertir.",
-  "APPLICATION_CONVERSION_REFUSED": "Esta aplicación no se puede convertir en tecnología.",
   "INTERFACE_MIDDLEWARE_ETL_REQUIRED": "Active «Integración de datos / ETL» en la ficha de {{middleware}} antes de usarla como middleware.",
   "APPLICATION_ETL_IN_USE_RESTRICTED": "Mantenga activa la opción «Integración de datos / ETL» mientras la aplicación sirva como middleware.",
   "APPLICATION_ETL_IN_USE": "Mantenga activa la opción «Integración de datos / ETL» mientras esta aplicación sirva como middleware para {{records}}.",

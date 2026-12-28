@@ -9,6 +9,7 @@ import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid'
 import { LinkCellRenderer } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteSelectedButton, { type DeleteCheck } from '../../components/DeleteSelectedButton';
 import CsvExportDialog from '../../components/csv/CsvExportDialog';
 import CsvImportDialog from '../../components/csv/CsvImportDialog';
@@ -330,6 +331,15 @@ export default function TechnologiesPage() {
       <Button variant="action" aria-haspopup="menu" onClick={(event) => setCsvMenu({ action: 'export', anchor: event.currentTarget })}>
         {t('pages.technologies.exportCsv')}
       </Button>
+      <ChangeTypeButton
+        list
+        items={selectedRows.map(({ id, reference, name }) => ({ kind: 'technology', id, reference, name }))}
+        onChanged={() => {
+          gridApiRef.current?.deselectAll();
+          setRefreshKey((k) => k + 1);
+        }}
+        onUndone={() => setRefreshKey((k) => k + 1)}
+      />
       {canAdmin && (
         <DeleteSelectedButton
           selectedRows={selectedRows}
@@ -378,7 +388,7 @@ export default function TechnologiesPage() {
           columnPreferencesKey="it-technologies"
           refreshKey={refreshKey}
           enableSearch
-          enableRowSelection={canAdmin}
+          enableRowSelection={canCreate}
           onSelectionChanged={setSelectedRows}
           onGridApiReady={(gridApi) => { gridApiRef.current = gridApi; }}
           emptyState={(

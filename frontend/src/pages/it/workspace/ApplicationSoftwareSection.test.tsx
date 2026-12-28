@@ -1,0 +1,116 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../i18n';
+import api from '../../../api';
+import { KanapDialogProvider } from '../../../components/design';
+import { NotifyProvider } from '../../../components/notify/NotifyProvider';
+import { createAppTheme } from '../../../config/ThemeContext';
+import ApplicationSoftwareSection from './ApplicationSoftwareSection';
+import { useApplicationSoftware, type ApplicationSoftware, type ApplicationSoftwareVersion } from './applicationSoftware';
+
+vi.mock('../../../api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { vulnerabilityFeed: true } } }) }));
+const mocked = vi.mocked(api);
+
+const TARGET = { kind: 'catalog', key: 'papercut' } as const;
+const suggested: ApplicationSoftware = { state: 'suggested', software: null, suggestion: { target: TARGET, name: 'PaperCut MF', editor: 'PaperCut' }, versions: [], servers: [] };
+const version = (over: Partial<ApplicationSoftwareVersion>): ApplicationSoftwareVersion => ({
+  link_id: 'l-1', asset: { id: 'srv-1', reference: 'AST-1', name: 'PRINT-1' }, label: '22.0', installed_version: '22.0.4', source: 'manual', source_ref: null, observed_at: null,
+  standard_support_end: '2020-01-31', extended_support_end: null, vulnerabilities: { open: 2, severe: 1 }, ...over,
+});
+const tracked: ApplicationSoftware = {
+  state: 'tracked',
+  software: { id: 's-1', name: 'PaperCut MF', editor: 'PaperCut', vulnerability_alerts: true, shared_with: [{ id: 'a-9', reference: 'APP-9', name: 'Print site B' }] },
+  suggestion: null,
+  versions: [version({}), version({ link_id: 'l-2', asset: null, label: '21.0', installed_version: null, vulnerabilities: { open: 0, severe: 0 }, standard_support_end: null })],
+  servers: [{ id: 'srv-1', reference: 'AST-1', name: 'PRINT-1' }, { id: 'srv-2', reference: 'AST-2', name: 'PRINT-2' }],
+};
+
+function Section({ canManage }: { canManage: boolean }) {
+  const { data } = useApplicationSoftware('app-1');
+  return data ? <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} /> : null;
+}
+let answer: ApplicationSoftware;
+async function show(data: ApplicationSoftware, canManage = true) {
+  answer = data;
+  mocked.get.mockImplementation(async (url: string) => (url.endsWith('/choices')
+    ? { data: { items: [{ target: { kind: 'cve_name', vendor: 'papercut', product: 'ng' }, name: 'PaperCut NG', editor: 'PaperCut', applications: [] }] } }
+    : { data: answer }) as never);
+  for (const verb of ['put', 'post', 'patch', 'delete'] as const) mocked[verb].mockImplementation(async () => ({ data: answer }) as never);
+  render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><NotifyProvider><KanapDialogProvider><Section canManage={canManage} /></KanapDialogProvider></NotifyProvider></MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+  return screen.findByRole('region', { name: 'Tracked software' });
+}
+
+describe('ApplicationSoftwareSection', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it('asks whether the application is the product recognised, follows it on yes, and takes it back', async () => {
+    await show(suggested);
+    expect(screen.getByText('Is it PaperCut MF, by PaperCut?')).toBeInTheDocument();
+    answer = tracked;
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, track it' }));
+    expect(await screen.findByText('PaperCut MF is tracked.')).toBeInTheDocument();
+    expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software', { target: TARGET });
+    expect(screen.getByRole('table', { name: 'Tracked software' })).toBeInTheDocument();
+    answer = suggested;
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software', { none: true }));
+    expect(await screen.findByText('Is it PaperCut MF, by PaperCut?')).toBeInTheDocument();
+  });
+
+  it('lists the versions on the servers, with their support and vulnerabilities, and who shares the software', async () => {
+    const section = await show(tracked);
+    const rows = within(screen.getByRole('table', { name: 'Tracked software' })).getAllByRole('row').slice(1);
+    expect(rows[0].textContent).toMatch(/^22\.0\.4PRINT-1By hand31 Jan 202$/);
+    expect(within(rows[0]).getByRole('link', { name: '2' })).toHaveAttribute('href', '/it/vulnerabilities?application=APP-1&technology=s-1');
+    expect(rows[1].textContent).toContain('No server');
+    expect(within(section).getByRole('link', { name: 'Print site B' })).toHaveAttribute('href', '/it/applications/APP-9');
+    fireEvent.click(within(section).getByRole('checkbox', { name: 'Include in vulnerability alerts' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/alerts', { enabled: false }));
+  });
+
+  it('adds a version on a server, and changes the one of the application itself', async () => {
+    await show(tracked);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a version' }));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Server' }));
+    fireEvent.click(screen.getByRole('option', { name: 'PRINT-2' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Version' }), { target: { value: ' 22.1 ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/applications/app-1/software/versions', { asset_id: 'srv-2', version: '22.1' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Change version 21.0, No server' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Version' }), { target: { value: '21.2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/applications/app-1/software/versions/l-2', { version: '21.2' }));
+  });
+
+  it('asks before another software replaces one that has versions', async () => {
+    await show(tracked);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Name or publisher' }), { target: { value: 'papercut' } });
+    fireEvent.click(await screen.findByRole('option', { name: /PaperCut NG/ }));
+    const question = await screen.findByRole('dialog', { name: /Track PaperCut NG instead/ });
+    expect(within(question).getByText('The 2 versions of PaperCut MF are removed from this application.')).toBeInTheDocument();
+    expect(mocked.put).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledWith('/applications/app-1/software', { target: { kind: 'cve_name', vendor: 'papercut', product: 'ng' } }));
+  });
+
+  it('shows a reader what is tracked, without anything to change', async () => {
+    const section = await show(tracked, false);
+    expect(within(section).queryByRole('button')).toBeNull();
+    expect(within(section).getByRole('checkbox')).toBeDisabled();
+  });
+});

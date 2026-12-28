@@ -64,7 +64,10 @@ import VulnerabilitySevereBadge, { highestSevereOf } from './workspace/Vulnerabi
 import PendingMetadata from './workspace/PendingMetadata';
 import { useFeatures } from '../../config/FeaturesContext';
 import CreateVersionDialog from './components/CreateVersionDialog';
-import ApplicationConvertButton from './components/ApplicationConvertButton';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
+import { movedSoftware, softwarePath } from '../../utils/softwareKind';
+import ApplicationSoftwareSection from './workspace/ApplicationSoftwareSection';
+import { useApplicationSoftware, type ApplicationSoftware } from './workspace/applicationSoftware';
 import ApplicationDeleteButton from './components/ApplicationDeleteButton';
 import { formatShortDate } from '../../lib/dateFormat';
 import { fetchApplicationIncidentsCount } from '../../utils/workspaceTabCounts';
@@ -102,6 +105,9 @@ type ApplicationDetail = {
   classification_review_reason?: string | null;
   classification_reviewed_at?: string | null;
   version: string | null;
+  /** What the application shows: the versions of its tracked software when it has some, else the typed one. */
+  shown_version?: string | null;
+  shown_end_of_support_date?: string | null;
   go_live_date: string | null;
   end_of_support_date: string | null;
   retired_date: string | null;
@@ -375,13 +381,17 @@ function ApplicationProperties({
   canManage,
   onPatch,
   onLocalUpdate,
+  versionsTracked = false,
 }: {
   app: ApplicationDetail;
   canManage: boolean;
   onPatch: (patch: Partial<ApplicationDetail>, applicationId?: string) => Promise<void>;
   onLocalUpdate: (updater: (prev: ApplicationDetail) => ApplicationDetail) => void;
+  /** Its tracked software has versions: they are the version of the application. */
+  versionsTracked?: boolean;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  const locale = useLocale();
   const feedback = useApplicationFeedback();
   const queryClient = useQueryClient();
   const { byField } = useItOpsEnumOptions();
@@ -519,16 +529,21 @@ function ApplicationProperties({
 
       <PropertyGroup>
         <PropertyRow label={t('workspace.application.overview.version')}>
-          <DeferredTextField
-            value={app.version || ''}
-            resetKey={app.id}
-            onSave={(value) => onPatch({ version: value || null }, app.id)}
-            variant="standard"
-            size="small"
-            fullWidth
-            disabled={!canManage}
-            sx={drawerFieldValueSx}
-          />
+          {versionsTracked ? (
+            // Read on its servers: it changes in the Operations tab. The typed one is kept, and shows again without them.
+            <TextTooltip title={t('applicationSoftware.shownVersion')}>{app.shown_version || t('common:selects.notSet')}</TextTooltip>
+          ) : (
+            <DeferredTextField
+              value={app.version || ''}
+              resetKey={app.id}
+              onSave={(value) => onPatch({ version: value || null }, app.id)}
+              variant="standard"
+              size="small"
+              fullWidth
+              disabled={!canManage}
+              sx={drawerFieldValueSx}
+            />
+          )}
         </PropertyRow>
         <ApplicationVersionLinks applicationId={app.id} />
         <PropertyRow label={t('workspace.application.overview.goLiveDate')}>
@@ -536,6 +551,11 @@ function ApplicationProperties({
         </PropertyRow>
         <PropertyRow label={t('workspace.application.overview.endOfSupport')}>
           <DateEUField label={t('workspace.application.overview.endOfSupport')} valueYmd={app.end_of_support_date || ''} onChangeYmd={(value) => { void onPatch({ end_of_support_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          {!app.end_of_support_date && app.shown_end_of_support_date && (
+            <TextTooltip title={t('applicationSoftware.shownEndOfSupport')}>
+              <Box component="span" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{formatShortDate(app.shown_end_of_support_date, locale)}</Box>
+            </TextTooltip>
+          )}
         </PropertyRow>
         <PropertyRow label={t('workspace.application.overview.retiredDate')}>
           <DateEUField label={t('workspace.application.overview.retiredDate')} valueYmd={app.retired_date || ''} onChangeYmd={(value) => { void onPatch({ retired_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
@@ -897,12 +917,15 @@ export function OperationsTab({
   canManage,
   onPatch,
   vulnerabilities,
+  software,
 }: {
   app: ApplicationDetail;
   canManage: boolean;
   onPatch: (patch: Partial<ApplicationDetail>, applicationId?: string) => Promise<void>;
   /** The application's vulnerabilities; absent while the feed is off or the application is out of service. */
   vulnerabilities?: ReachVulnerabilities | null;
+  /** The software the application is; absent until it is read. */
+  software?: ApplicationSoftware | null;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
@@ -957,11 +980,15 @@ export function OperationsTab({
           </Stack>
         </Stack>
       </Box>
+      {software && (
+        <ApplicationSoftwareSection key={app.id} applicationId={app.id} applicationReference={app.sequential_id || app.id} data={software} canManage={canManage} />
+      )}
       <ApplicationTechnologiesSection
         id={app.id}
-        after={vulnerabilities ? ({ recordOnServer }) => (
+        before={vulnerabilities ? ({ recordOnServer }) => (
           <ReachVulnerabilitiesSection
             data={vulnerabilities}
+            software={software}
             kind="application"
             subjectReference={app.sequential_id || app.id}
             applicationId={app.id}
@@ -1075,7 +1102,6 @@ export default function ApplicationWorkspacePage() {
   }, [params.tab]);
   const canManage = hasLevel('applications', 'member');
   const canDelete = hasLevel('applications', 'admin');
-  const canConvert = canDelete && hasLevel('infrastructure', 'member');
   const canCreateKnowledge = hasLevel('knowledge', 'member');
   // The incident count is its own read. Without the incidents reader level the page does not call it.
   const canReadIncidents = hasLevel('incidents', 'reader');
@@ -1098,6 +1124,14 @@ export default function ApplicationWorkspacePage() {
 
   const appQuery = useAppData(routeId, !isCreate && !!routeId);
   const app = appQuery.data || null;
+  // The application changed kind since this address was kept: its page is elsewhere.
+  const moved = movedSoftware(appQuery.error);
+  const movedTo = moved ? softwarePath(moved.kind, moved.reference) : null;
+  React.useEffect(() => {
+    if (movedTo) navigate(movedTo, { replace: true });
+  }, [movedTo, navigate]);
+  // The software it is: the Operations tab shows it, and the Version property says what it reads.
+  const software = useApplicationSoftware(isCreate ? undefined : app?.id).data ?? null;
   const { addToRecent } = useRecentlyViewed();
   React.useEffect(() => {
     if (!isCreate && app?.id && app?.name) addToRecent('application', app.id, app.name, app.sequential_id || undefined);
@@ -1229,7 +1263,15 @@ export default function ApplicationWorkspacePage() {
       try {
         const res = await api.patch<Partial<ApplicationDetail>>(`/applications/${current.id}`, patch);
         currentApp.current = { ...current, ...res.data };
-        updateApplicationCache((prev) => ({ ...prev, ...res.data }));
+        updateApplicationCache((prev) => ({
+          ...prev,
+          ...res.data,
+          // The typed value is the one shown: a version is typed only without a tracked one, a date typed wins.
+          ...('version' in patch ? { shown_version: patch.version } : {}),
+          ...('end_of_support_date' in patch ? { shown_end_of_support_date: patch.end_of_support_date } : {}),
+        }));
+        // Without a typed date, the tracked software says its own.
+        if (patch.end_of_support_date === null) void queryClient.invalidateQueries({ queryKey: ['application-workspace'] });
         await queryClient.invalidateQueries({ predicate: (query) => ['applications', 'app-filter-values', 'applications-filter-values', 'application-recovery-dependencies'].some((key) => String(query.queryKey[0]).startsWith(key)) });
       } catch (err: any) {
         classificationSaveFailed.current = true;
@@ -1318,7 +1360,7 @@ export default function ApplicationWorkspacePage() {
   // Creating an application takes the member level, as the server does.
   if (isCreate && !canManage) return <ForbiddenPage resource="applications" level="member" />;
 
-  if (!isCreate && appQuery.isLoading && !app) {
+  if (!isCreate && ((appQuery.isLoading && !app) || movedTo)) {
     return (
       <Box sx={{ p: 2 }}>
         <LinearProgress sx={{ mb: 2 }} />
@@ -1337,6 +1379,7 @@ export default function ApplicationWorkspacePage() {
   }
 
   const appReference = app?.sequential_id || null;
+  const shownVersion = app?.shown_version ?? app?.version ?? null;
   const deployments = app?.deployments || app?.instances || [];
   const deploymentCount = deployments.length;
   const interfaceCount = distinctInterfaceCount(interfacesQuery.data);
@@ -1443,9 +1486,9 @@ export default function ApplicationWorkspacePage() {
               </PortfolioMetadataItem>
             )}
             <ApplicationCriticalityMetadata criticality={app.criticality} disabled={!canManage} onCommit={(value) => patchApplication({ criticality: value })} />
-            {app.version && (
-              <PortfolioMetadataItem mono onClick={canManage ? () => { void copyReference(app.version || ''); } : undefined}>
-                v{app.version}
+            {shownVersion && (
+              <PortfolioMetadataItem mono onClick={canManage ? () => { void copyReference(shownVersion); } : undefined}>
+                v{shownVersion}
               </PortfolioMetadataItem>
             )}
             <PortfolioMetadataItem label={t('workspace.application.meta.goLive')}>
@@ -1476,11 +1519,10 @@ export default function ApplicationWorkspacePage() {
                 {t('workspace.application.createNewVersion')}
               </Button>
             )}
-            {!isCreate && canConvert && app && (
-              <ApplicationConvertButton
-                applicationId={app.id}
-                applicationName={app.name || t('workspace.application.untitled')}
-                onConverted={(technologyPath) => navigate(technologyPath)}
+            {!isCreate && !creation.beingCreated && canDelete && app && !appQuery.isPlaceholderData && (
+              <ChangeTypeButton
+                items={[{ kind: 'application', id: app.id, reference: appReference, name: app.name || t('workspace.application.untitled') }]}
+                onChanged={({ changed: [record] }) => navigate(softwarePath(record.kind, record.reference ?? record.id), { replace: true })}
               />
             )}
             {!isCreate && !creation.beingCreated && canDelete && app && (
@@ -1518,6 +1560,7 @@ export default function ApplicationWorkspacePage() {
             canManage={canManage}
             onPatch={patchApplication}
             onLocalUpdate={updateApplicationCache}
+            versionsTracked={(software?.versions.length ?? 0) > 0}
           />
         ) : <Box />}
       >
@@ -1576,6 +1619,7 @@ export default function ApplicationWorkspacePage() {
             canManage={canManage}
             onPatch={patchApplication}
             vulnerabilities={vulnerabilities}
+            software={software}
           />
         )}
 

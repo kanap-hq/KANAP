@@ -1051,6 +1051,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   // An application, as its page labels its fields.
   'applications.criticality': { key: 'it:classification.business_criticality', fallback: 'Business criticality' },
   'applications.classification_justification': { key: 'it:classification.justification', fallback: 'Justification' },
+  'applications.in_house': { key: 'it:applicationSoftware.markInHouse', fallback: 'Developed in house' },
   'applications.is_suite': { key: 'it:workspace.application.overview.canHaveChildApps', fallback: 'Can have child apps' },
   'applications.access_methods': { key: 'it:workspace.application.technical.accessMethods', fallback: 'Access methods' },
   'applications.go_live_date': { key: 'it:workspace.application.overview.goLiveDate', fallback: 'Go live date' },
@@ -1760,6 +1761,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   // A process's ISO 9001 type, as its properties panel names it.
   if (field === 'process_type' && context.table === 'business_processes') {
     return screenLabel(context, `master-data:businessProcesses.types.${code}`);
+  }
+  // What a software is: a change of type is a line of either record.
+  if (field === 'kind' && (context.table === 'technologies' || context.table === 'applications')) {
+    return screenLabel(context, `it:softwareType.types.${code}`);
   }
   if (field === 'kind' && context.table === 'assets') {
     return screenLabel(context, `auditLogs.values.assetKind.${code}`);
