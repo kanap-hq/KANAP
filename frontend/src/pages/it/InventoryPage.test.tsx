@@ -493,7 +493,7 @@ describe('Inventory import', () => {
       server.kad = { state: 'running', remaining: 1 };
       show();
       await screen.findByText('Kad is checking… 1 left');
-      server.software.push(SUGGESTED());
+      server.software.push({ ...SUGGESTED(), ruled: {} });
       server.kad = { state: 'idle', remaining: 0, last: { id: 'p1', settled: 2, suggested: 4 } as any };
       await act(async () => { await client.invalidateQueries({ queryKey: ['inventory', 'summary'] }); });
       expect(await screen.findByText('Kad has finished · 2 rows settled · 1 suggestion to confirm')).toBeInTheDocument();
