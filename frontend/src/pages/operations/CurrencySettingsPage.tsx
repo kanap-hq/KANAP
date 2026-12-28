@@ -911,7 +911,7 @@ function RateValue({ value, missing }: { value: number | null; missing: boolean 
   const locale = useLocale();
   if (value == null) {
     return (
-      <Box component="span" sx={missing ? { color: 'warning.main' } : undefined}>
+      <Box component="span" sx={missing ? { color: 'kanap.orangeText' } : undefined}>
         —
       </Box>
     );
@@ -1163,7 +1163,7 @@ function MissingRates({ missing, loading, error, canEdit, highlightKey, onEdit }
           >
             <Box
               component="span"
-              sx={{ fontFamily: 'monospace', color: 'warning.main', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+              sx={{ fontFamily: 'monospace', color: 'kanap.orangeText', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
             >
               {`${pair.currency} · ${pair.year}`}
             </Box>

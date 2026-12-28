@@ -117,7 +117,7 @@ export default function AmountEditor({ tab, i18nPrefix, disabled }: { tab: Budge
             {t('budgetTab.storedPeriod', { stored: storedText, proposed: proposedText })}
           </Typography>
         )}
-        {spreadBeyondItem && <Typography sx={{ ...captionSx, color: 'warning.main' }}>{t('budgetTab.beyondItemDates')}</Typography>}
+        {spreadBeyondItem && <Typography sx={{ ...captionSx, color: 'kanap.orangeText' }}>{t('budgetTab.beyondItemDates')}</Typography>}
       </Box>
     </Box>
   );

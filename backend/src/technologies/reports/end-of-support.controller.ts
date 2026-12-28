@@ -53,7 +53,7 @@ export class EndOfSupportController {
 
   /**
    * The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional (one type, or several
-   * comma separated), `?handling=none,requested,late` optional.
+   * comma separated), `?handling=none,requested,late,uncovered` optional.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')

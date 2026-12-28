@@ -58,7 +58,7 @@ function Days({ rows, highlight }: { rows: AnnualFunding[]; highlight?: number |
   const days = (n: number | null) => n == null ? DASH : formatDecimal(n, locale, 2);
   const diff = (n: number, budget: number | null) => {
     const delta = budget == null ? null : Math.round((n - budget) * 100) / 100 || 0;
-    return <td className="r"><Box color={delta && delta > 0 ? 'warning.main' : 'kanap.text.secondary'}>
+    return <td className="r"><Box color={delta && delta > 0 ? 'kanap.orangeText' : 'kanap.text.secondary'}>
       {delta && delta > 0 ? '+' : ''}{days(delta)}
     </Box></td>;
   };

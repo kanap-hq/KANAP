@@ -429,7 +429,8 @@
         "due": "Fällig am {{date}}",
         "noDue": "Kein Fälligkeitsdatum",
         "target": "Gewünscht bis {{date}}",
-        "noTarget": "Kein Wunschtermin"
+        "noTarget": "Kein Wunschtermin",
+        "uncovered": "Nicht abgedeckt"
       },
       "gaps": {
         "application_without_server": "Gehostete Anwendung ohne Server",
@@ -461,7 +462,10 @@
         "search": "Nach Name oder Referenz suchen",
         "attachFailed": "Die Zuordnung konnte nicht erstellt werden.",
         "detachFailed": "Die Zuordnung konnte nicht aufgehoben werden.",
-        "createdNotAttached": "{{name}} wurde erstellt, konnte aber nicht zugeordnet werden."
+        "createdNotAttached": "{{name}} wurde erstellt, konnte aber nicht zugeordnet werden.",
+        "linkFailed": "Die Server und Anwendungen konnten nicht verknüpft werden.",
+        "createdNotLinked": "{{name}} wurde erstellt und zugeordnet, aber die Server und Anwendungen konnten nicht verknüpft werden.",
+        "createFailed": "Das Erstellen ist fehlgeschlagen."
       },
       "actionCount": {
         "project_one": "{{count}} Projekt",
@@ -472,7 +476,20 @@
         "task_other": "{{count}} Aufgaben"
       },
       "hiddenCount_one": "{{count}} Element, auf das Sie keinen Zugriff haben",
-      "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben"
+      "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben",
+      "uncovered": "Nicht abgedeckte Server",
+      "uncoveredCount_one": "{{count}} Server nicht abgedeckt",
+      "uncoveredCount_other": "{{count}} Server nicht abgedeckt",
+      "dialog": {
+        "name": "Name",
+        "ticked": "{{ticked}} von {{total}}",
+        "dates": {
+          "task": "Fälligkeitsdatum",
+          "request": "Ziellieferdatum",
+          "project": "Frist"
+        },
+        "linkTitle": "Server und Anwendungen mit {{name}} verknüpfen"
+      }
     },
     "vulnerabilities": {
       "title": "Schwachstellen",
@@ -3788,6 +3805,7 @@
         "moveHopDown": "Hop nach unten verschieben",
         "moveDown": "Nach unten",
         "removeHop": "Hop entfernen",
+        "portPlaceholder": "z. B. 8443",
         "protocolsOverride": "Protokolle (überschrieben)",
         "notesPlaceholder": "z. B. übernimmt die TLS-Terminierung",
         "destinationPorts": "Ports des Zieldienstes: festgelegt in {{tab}}",

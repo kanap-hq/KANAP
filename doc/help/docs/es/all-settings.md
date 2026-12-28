@@ -13,7 +13,7 @@ La página Toda la configuración reúne, en una sola pantalla, cada página de 
 Las páginas se agrupan en este orden:
 
 - **Mi cuenta**: su perfil, las notificaciones, la apariencia, las aplicaciones conectadas y la disposición de su página de inicio.
-- **Un grupo por módulo**: Agentes IA, Portafolio, Panorama IT, Conocimiento y Presupuesto, en el orden de la barra superior.
+- **Un grupo por módulo**: Agentes IA, Panorama IT, Portafolio, Conocimiento y Presupuesto, en el orden de la barra superior.
 - **Administración**: usuarios, roles, acceso a los datos, registro de auditoría, facturación, autenticación, personalización, IA e integraciones.
 - **Instalación**: las páginas que configuran la propia instalación, como las tareas programadas. En una instalación en sus propios servidores, se muestran al rol Administrador; en el servicio en la nube, al administrador de la plataforma, en el host de la plataforma.
 - **Plataforma**: en el host de la plataforma del servicio en la nube, las páginas de administración de la plataforma.

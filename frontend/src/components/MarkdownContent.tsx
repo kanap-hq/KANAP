@@ -319,8 +319,14 @@ export function MarkdownContent({ content, variant = 'default', externalImages =
         ]}
         urlTransform={sanitizeUrl}
         components={{
+          // A reference (`T-15`) stays on one line, whatever the width of its table column.
           a: ({ node: _node, ...props }: any) => (
-            <a {...props} target="_blank" rel="noopener noreferrer" />
+            <a
+              {...props}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={typeof props.children === 'string' && /^[A-Z]{1,5}-\d+$/.test(props.children) ? { whiteSpace: 'nowrap' } : undefined}
+            />
           ),
           img: ({ node: _node, src, alt, ...props }: any) => {
             const source = typeof src === 'string' ? src : '';

@@ -8922,7 +8922,8 @@
     "handling": [
       "none",
       "requested",
-      "late"
+      "late",
+      "uncovered"
     ],
     "hiddenCategories": null,
     "horizon_months": null,

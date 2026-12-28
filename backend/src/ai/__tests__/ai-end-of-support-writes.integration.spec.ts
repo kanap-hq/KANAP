@@ -423,7 +423,7 @@ async function testConversions(harness: Harness, runner: QueryRunner, seed: Seed
 
   const read = await harness.executor.execute(await context(runner, seed), { entity_type: 'support_deadlines', filters: { actions: 'PRJ-12' }, limit: 30 });
   assert.deepEqual(read.items.map((item: any) => [item.ref, item.metadata.actions]), [['TEC-1', [
-    { type: 'project', reference: 'PRJ-12', name: 'Slow move', status: 'in_progress', end: seed.dates.slowEnd, from_type: 'request', from_reference: 'REQ-4' },
+    { type: 'project', reference: 'PRJ-12', name: 'Slow move', status: 'in_progress', end: seed.dates.slowEnd, server_count: 0, from_type: 'request', from_reference: 'REQ-4' },
   ]]]);
   await refuse({ item: 'PRJ-12' }, /Nothing to change: PRJ-12 - Slow move deals with this deadline .* came out of REQ-4, which is attached to it\.$/, 'nothing to attach again');
   await refuse({ item: 'PRJ-12', action: 'detach' }, /Detach REQ-4 instead\./, 'the request is the one attached');

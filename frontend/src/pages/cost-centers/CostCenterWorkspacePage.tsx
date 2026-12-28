@@ -1,3 +1,4 @@
+import CloseRecordButton from '../../components/workspace/CloseRecordButton';
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -380,9 +381,14 @@ export default function CostCenterWorkspacePage() {
       writing={creation.writing}
       done={!isCreate}
     />
-  ) : canDelete && data ? (
-    <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
-  ) : undefined;
+  ) : (
+    <>
+      {canDelete && data && (
+        <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
+      )}
+      <CloseRecordButton onClose={handleClose} />
+    </>
+  );
 
 
   if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${LIST_PATH}${listContext ? `?${listContext}` : ''}`} />;

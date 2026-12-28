@@ -386,6 +386,10 @@ async function testSupportDeadlinesMatchTheRoute(harness: Harness, runner: Query
   assert.ok(ai.items.every((item: any) => /^(?:APP|AST|TEC)-\d+$/.test(String(item.ref))), 'every subject carries its reference');
   assert.doesNotMatch(JSON.stringify(ai.items.map(({ id: _id, ...rest }: any) => rest)), UUID_IN_TEXT);
   assert.ok(ai.items.every((item: any) => /^\d{4}-\d{2}-\d{2}$/.test(item.metadata.date)), 'dates as YYYY-MM-DD');
+  // Found by the name a person gives it: the technology and its version together.
+  const versioned = ai.items.find((item: any) => item.metadata.version);
+  const named = await harness.executor.execute(context, { entity_type: 'support_deadlines', q: `${versioned.metadata.subject_name} ${versioned.metadata.version}`, filters: { horizon_months: ['12'] } });
+  assert.ok(named.items.length > 0 && named.items.some((item: any) => item.id === versioned.id));
 
   const onlyApplications = await harness.executor.execute(context, {
     entity_type: 'support_deadlines', filters: { horizon_months: ['12'], subject_type: ['application'] }, limit: 100,
@@ -462,9 +466,17 @@ async function testDeadlineActions(harness: Harness, runner: QueryRunner, s: See
 
   // REQ-3 was converted: its project answers, and says where it comes from.
   assert.deepEqual(row(all, 'TEC-1', '16').actions, [{
-    type: 'project', reference: 'PRJ-16', name: 'Database upgrade', status: 'in_progress', end: shift(s.dates.today, 28), from_type: 'request', from_reference: 'REQ-3',
+    type: 'project', reference: 'PRJ-16', name: 'Database upgrade', status: 'in_progress', end: shift(s.dates.today, 28), server_count: 0, from_type: 'request', from_reference: 'REQ-3',
   }]);
   assert.equal(row(all, 'TEC-1', '16').action_state, 'planned');
+
+  // Attached, and linked to none of the servers: every one is left out, and named.
+  const left = row(all, 'TEC-1', '16');
+  assert.ok(left.server_count > 0);
+  assert.deepEqual([left.uncovered_server_count, left.uncovered_servers], [left.server_count, left.servers]);
+  assert.deepEqual([row(all, 'APP-1').uncovered_server_count, row(all, 'APP-1').uncovered_servers], [null, null], 'an application is dealt with as a whole');
+  const short = await list('full', { uncovered_server_count: { op: 'gte', value: 1 }, action_state: ['planned'] });
+  assert.deepEqual([short.filters_ignored, short.items.map((item: any) => item.ref)], [[], ['TEC-1']]);
 
   // PRJ-14 ends after the date of APP-1 and is only linked: it neither counts nor makes it late.
   assert.equal(row(all, 'APP-1').other_actions, 'PRJ-14 Linked only');
@@ -511,7 +523,7 @@ async function testDeadlineActions(harness: Harness, runner: QueryRunner, s: See
     assert.deepEqual(hidden.action_types_read, [], user);
     assert.match(hidden.action_types_note, /not "none"/);
     assert.ok(hidden.items.length > 0 && hidden.items.every((item: any) => item.metadata.action_state === null && item.metadata.actions === null
-      && item.metadata.action_count === null && item.metadata.hidden_action_count === null && item.metadata.other_actions === null), `${user}: null, never "none"`);
+      && item.metadata.action_count === null && item.metadata.hidden_action_count === null && item.metadata.other_actions === null && item.metadata.uncovered_server_count === null), `${user}: null, never "none"`);
     const filtered = await list(user, { action_state: ['none'] });
     assert.deepEqual([filtered.total, filtered.action_types_read], [0, []]);
     assert.match(filtered.action_types_note, /tells nothing/);

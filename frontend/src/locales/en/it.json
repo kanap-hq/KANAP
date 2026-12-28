@@ -429,7 +429,8 @@
         "due": "Due {{date}}",
         "noDue": "No due date",
         "target": "Wanted by {{date}}",
-        "noTarget": "No target date"
+        "noTarget": "No target date",
+        "uncovered": "Not covered"
       },
       "gaps": {
         "application_without_server": "Hosted application without a server",
@@ -461,7 +462,10 @@
         "search": "Search by name or reference",
         "attachFailed": "The link could not be made.",
         "detachFailed": "The link could not be removed.",
-        "createdNotAttached": "{{name}} was created but could not be attached."
+        "createdNotAttached": "{{name}} was created but could not be attached.",
+        "linkFailed": "The servers and applications could not be linked.",
+        "createdNotLinked": "{{name}} was created and attached, but its servers and applications could not be linked.",
+        "createFailed": "The creation failed."
       },
       "actionCount": {
         "project_one": "{{count}} project",
@@ -472,7 +476,20 @@
         "task_other": "{{count}} tasks"
       },
       "hiddenCount_one": "{{count}} item you do not have access to",
-      "hiddenCount_other": "{{count}} items you do not have access to"
+      "hiddenCount_other": "{{count}} items you do not have access to",
+      "uncovered": "Servers not covered",
+      "uncoveredCount_one": "{{count}} server not covered",
+      "uncoveredCount_other": "{{count}} servers not covered",
+      "dialog": {
+        "name": "Name",
+        "ticked": "{{ticked}} of {{total}}",
+        "dates": {
+          "task": "Due date",
+          "request": "Target delivery date",
+          "project": "Deadline"
+        },
+        "linkTitle": "Link servers and applications to {{name}}"
+      }
     },
     "vulnerabilities": {
       "title": "Vulnerabilities",
@@ -3788,6 +3805,7 @@
         "moveHopDown": "Move hop down",
         "moveDown": "Move down",
         "removeHop": "Remove hop",
+        "portPlaceholder": "e.g., 8443",
         "protocolsOverride": "Protocols (override)",
         "notesPlaceholder": "e.g., handles TLS termination",
         "destinationPorts": "Destination service ports: defined in {{tab}}",

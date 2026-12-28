@@ -69,7 +69,7 @@ import ApplicationDeleteButton from './components/ApplicationDeleteButton';
 import { formatShortDate } from '../../lib/dateFormat';
 import { fetchApplicationIncidentsCount } from '../../utils/workspaceTabCounts';
 import { useLocale } from '../../i18n/useLocale';
-import ApplicationClassificationPanel, { HelpLabel, HelpTip, type RecoveryDependency } from './components/ApplicationClassificationPanel';
+import ApplicationClassificationPanel, { HelpLabel, HelpTip, rowSx as classificationRowSx, valueSx as classificationValueSx, type RecoveryDependency } from './components/ApplicationClassificationPanel';
 import ApplicationCriticalityMetadata from './components/ApplicationCriticalityMetadata';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
@@ -1010,9 +1010,6 @@ function ComplianceTab({
   });
   const residencyCodes = (app.data_residency || []).map((row) => row.country_iso);
   const selectedCountries = countryOptions.filter((option) => residencyCodes.includes(option.code));
-  const horizontalRowSx = { display: 'grid', gridTemplateColumns: '160px minmax(0, 1fr)', columnGap: '18px', alignItems: 'center' } as const;
-  const horizontalLabelSx = { pt: '3px' } as const;
-  const compactValueSx = { maxWidth: 360 } as const;
 
   return (
     <ApplicationClassificationPanel
@@ -1025,7 +1022,7 @@ function ComplianceTab({
       reviewing={reviewing}
       error={error}
     >
-        <PropertyRow label={<HelpLabel text="Data residency" help="Data residency help" />} sx={horizontalRowSx} labelSx={horizontalLabelSx} valueSx={compactValueSx}>
+        <PropertyRow label={<HelpLabel text="Data residency" help="Data residency help" />} sx={classificationRowSx} valueSx={classificationValueSx}>
           <MultiChoiceField<(typeof countryOptions)[number]>
             options={countryOptions}
             value={selectedCountries}

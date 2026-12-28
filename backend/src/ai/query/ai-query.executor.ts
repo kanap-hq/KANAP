@@ -2037,8 +2037,8 @@ export class AiQueryExecutor {
    */
   private deadlineActions(actions: DeadlineRow['actions']): AiEntityMetadataObject[] | null {
     if (!actions?.length) return null;
-    return actions.slice(0, SUPPORT_NAMES_MAX).map(({ type, reference, name, status, end, source }) => ({
-      type, reference, name, status, end, ...(source ? { from_type: source.type, from_reference: source.reference } : {}),
+    return actions.slice(0, SUPPORT_NAMES_MAX).map(({ type, reference, name, status, end, source, server_count }) => ({
+      type, reference, name, status, end, ...(server_count === null ? {} : { server_count }), ...(source ? { from_type: source.type, from_reference: source.reference } : {}),
     }));
   }
 
@@ -2074,6 +2074,8 @@ export class AiQueryExecutor {
         hidden_action_count: numericScalar(row.hidden_actions),
         actions: this.deadlineActions(row.actions),
         other_actions: this.namesText(row.other_actions?.map((action) => ({ name: `${action.reference} ${action.name}` })), 'action'),
+        uncovered_server_count: row.uncovered_servers ? row.uncovered_servers.length : null,
+        uncovered_servers: this.namesText(row.uncovered_servers, 'server'),
       },
     });
   }

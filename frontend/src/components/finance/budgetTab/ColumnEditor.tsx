@@ -188,7 +188,7 @@ export default function ColumnEditor({ tab, i18nPrefix, effectiveStart, endOfVal
     </Typography>
   );
   const waitingNote = waits && (
-    <Typography sx={{ ...captionSx, color: 'warning.main' }}>{t('budgetTab.conflict.waiting')}</Typography>
+    <Typography sx={{ ...captionSx, color: 'kanap.orangeText' }}>{t('budgetTab.conflict.waiting')}</Typography>
   );
 
   let body: React.ReactNode = null;

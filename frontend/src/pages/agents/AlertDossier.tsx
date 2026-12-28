@@ -20,7 +20,7 @@ import {
   type TicketWorkGroup,
 } from '../../components/agents/agentControlPrimitives';
 import { monitoringStatusSemanticColor } from '../../components/agents/monitoringTargeting';
-import { formatEuro } from '../../i18n/formatters';
+import { formatEuro, labelled } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { getDotColor } from '../../utils/statusColors';
 
@@ -103,7 +103,7 @@ function NeedsReviewText() {
   return (
     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flex: '0 0 auto' }}>
       <Box aria-hidden sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'warning.main', flex: '0 0 auto' }} />
-      <Typography sx={{ color: 'warning.main', fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
+      <Typography sx={{ color: 'kanap.orangeText', fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
         {t('monitor.needsReview')}
       </Typography>
     </Stack>
@@ -178,7 +178,7 @@ function AlertRow({
             : fields.clearedAt
               ? t('monitor.clearedAt', { when: formatDateTime(fields.clearedAt, locale) })
               : fields.lastDiagnosisAt
-                ? `${t('monitor.lastDiagnosis')}: ${formatDateTime(fields.lastDiagnosisAt, locale)}`
+                ? labelled(t('monitor.lastDiagnosis'), formatDateTime(fields.lastDiagnosisAt, locale), locale)
                 : ''}
         </Typography>
       </Stack>

@@ -93,6 +93,7 @@ function testThrowawayOnly() {
     'src/common/__tests__/startup-migrations-concurrency.spec.ts',
     'src/common/__tests__/startup-migrations-lock-session.spec.ts',
     'src/migrations/__tests__/interface-instances-migration.integration.spec.ts',
+    'src/migrations/__tests__/end-of-support-actions-migration.integration.spec.ts',
     'src/migrations/__tests__/interface-leg-routes.integration.spec.ts',
     'src/migrations/__tests__/interface-usage-status.integration.spec.ts',
     'src/migrations/__tests__/interface-treatment-owners.integration.spec.ts',

@@ -374,6 +374,7 @@ Después de la conversión:
 - la solicitud se convierte en un registro duradero de recepción y decisión
 - el proyecto resultante aparece en el grupo **Proyectos resultantes** de la solicitud
 - el proyecto parte de los procesos de negocio de la solicitud; un proceso quitado de uno de los dos sigue en el otro
+- las aplicaciones y los activos vinculados a la solicitud quedan también vinculados al proyecto; a partir de ahí, cada uno conserva sus propios vínculos
 - la evaluación se congela en la solicitud
 - la solicitud aún puede abrirse para auditoría, contexto y rastreo de conocimiento
 
@@ -396,4 +397,4 @@ Use exportar cuando necesite informes del portafolio o enriquecimiento sin conex
 - **Use la importación DOCX para contenido existente**: Si ya tiene una declaración de propósito o un registro de riesgos en un documento Word, use el botón **Importar** en el editor de Propósito o Riesgos y mitigaciones en lugar de copiar y pegar. La importación convierte el documento a markdown y le advierte si algún contenido no pudo trasladarse.
 - **Los filtros de alcance se mantienen**: La lista se abre en **Todas las solicitudes**. Kadratis recuerda su última elección de alcance, de modo que no necesita volver a seleccionarlo cada sesión.
 - **Las solicitudes convertidas están ocultas por defecto**: Si está buscando una solicitud que ya se convirtió en proyecto, añada **Convertida** al filtro de Estado en la lista.
-- **De tarea a solicitud**: Cuando una tarea revele una iniciativa más grande, use **Convertir en solicitud** desde el espacio de trabajo de la tarea. La nueva solicitud hereda el título, descripción (como Propósito), clasificación y adjuntos de la tarea, y muestra la **Tarea de origen** en su encabezado.
+- **De tarea a solicitud**: Cuando una tarea revele una iniciativa más grande, use **Convertir en solicitud** desde el espacio de trabajo de la tarea. La nueva solicitud hereda el título, descripción (como Propósito), clasificación, adjuntos, aplicaciones y activos de la tarea, y muestra la **Tarea de origen** en su encabezado.

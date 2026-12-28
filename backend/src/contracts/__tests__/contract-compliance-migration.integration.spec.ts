@@ -10,6 +10,7 @@ import { PortfolioProjectBusinessProcesses1856430000000 } from '../../migrations
 import { PortfolioCostLines1856510000000 } from '../../migrations/1856510000000-portfolio-cost-lines';
 import { PortfolioProjectCostBaselines1856520000000 } from '../../migrations/1856520000000-portfolio-project-cost-baselines';
 import { PortfolioRoadmapVersions1856570000000 } from '../../migrations/1856570000000-portfolio-roadmap-versions';
+import { EndOfSupportActions1856820000000 } from '../../migrations/1856820000000-end-of-support-actions';
 import { InterfaceJobRunnerServer1856730000000 } from '../../migrations/1856730000000-interface-job-runner-server';
 import { restoreSharedDefinitions } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
@@ -102,9 +103,11 @@ async function testDownUp(seeded: boolean) {
     // business_processes, the project's processes (1856430000000) that same key, and the entered
     // costs of projects (1856510000000), the photos of their budget (1856520000000) and the versions
     // of the roadmap (1856570000000) the projects' key 1854190000000 added, and the servers that run
-    // interface jobs (1856730000000) the assets' key it added too: migrations are undone newest first.
+    // interface jobs (1856730000000) the assets' key it added too, and the actions on an
+    // end of support (1856820000000) the requests' key: migrations are undone newest first.
     // 1856760000000 cannot be undone: the interface tables it dropped are put back first.
     await restoreSharedDefinitions(runner);
+    await new EndOfSupportActions1856820000000().down(runner);
     await new InterfaceJobRunnerServer1856730000000().down(runner);
     await new PortfolioRoadmapVersions1856570000000().down(runner);
     await new PortfolioProjectCostBaselines1856520000000().down(runner);

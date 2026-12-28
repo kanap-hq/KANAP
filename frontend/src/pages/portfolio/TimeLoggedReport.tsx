@@ -1,3 +1,4 @@
+import { labelled } from '../../i18n/formatters';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, Typography, useTheme } from '@mui/material';
 import InfoHint from '../../components/workspace/InfoHint';
@@ -264,9 +265,9 @@ export default function TimeLoggedReport() {
         return {
           title: row.label,
           content: [
-            `${projectName}: ${days(row.projectDays)}`,
-            `${otherName}: ${days(row.otherDays)}`,
-            `${t('reports.timeLogged.tiles.total')}: ${days(row.totalDays)}`,
+            labelled(projectName, days(row.projectDays), locale),
+            labelled(otherName, days(row.otherDays), locale),
+            labelled(t('reports.timeLogged.tiles.total'), days(row.totalDays), locale),
           ].join('<br/>'),
         };
       },

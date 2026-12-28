@@ -706,6 +706,7 @@ La nouvelle demande hérite des éléments suivants de la tâche d'origine :
 | Date d'échéance | Date de livraison cible |
 | Source, Catégorie, Stream, Société | Source, Catégorie, Stream, Société |
 | Pièces jointes | Pièces jointes (copiées) |
+| Applications, Actifs | Applications, Actifs (liés aux deux à partir de là) |
 
 La demande est créée avec un statut de **En attente de revue** et est liée en retour à la tâche d'origine. Une entrée d'historique est enregistrée à la fois sur la tâche (« Convertie en demande ») et sur la demande (« Créée à partir d'une tâche » avec un lien vers la tâche d'origine).
 

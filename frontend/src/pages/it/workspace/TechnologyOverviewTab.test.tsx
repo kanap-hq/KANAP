@@ -667,7 +667,7 @@ describe('TechnologyOverviewTab', () => {
         expect(toggle).toHaveTextContent(/^Vulnerability identifiers$/);
         const warning = screen.getByText(WARNING);
         const theme = createAppTheme(mode);
-        const expected = mode === 'dark' ? theme.palette.warning.main : theme.palette.warning.dark;
+        const expected = theme.palette.kanap.orangeText;
         const probe = document.createElement('span');
         probe.style.color = expected;
         expect(getComputedStyle(warning).color).toBe(probe.style.color);

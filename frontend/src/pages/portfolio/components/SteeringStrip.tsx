@@ -88,7 +88,7 @@ type Figure = { key: string; label: string; to: string | null; tone?: Tone };
 // dark strip surface fell under the readable contrast, and these zeros still have to be read.
 const TONE_COLOR: Record<Tone, string> = {
   neutral: 'kanap.text.primary',
-  attention: 'warning.main',
+  attention: 'kanap.orangeText',
   muted: 'kanap.text.secondary',
 };
 

@@ -12,6 +12,8 @@ export type DateOrder = {
   /** A date as text that compares in order; null when there is none. */
   read: (value: unknown) => string | null;
   message: (first: string, last: string) => string;
+  /** The last date tells what happened: it cannot be ahead of now. Same shape of refusal as the order. */
+  ahead?: { code: string; message: (last: string) => string };
 };
 
 /** The minute of an instant: the screen's fields hold no seconds, a stamp of the server does. */
@@ -44,6 +46,10 @@ export const INCIDENT_DATES: DateOrder = {
   last: 'resolved_at',
   read: minuteOf,
   message: (first, last) => `The incident cannot be resolved (${last} UTC) before it is detected (${first} UTC).`,
+  ahead: {
+    code: 'incident_resolved_in_future',
+    message: (last) => `The incident cannot be resolved in the future (${last} UTC).`,
+  },
 };
 
 type Dated = Record<string, unknown> | object | null | undefined;
@@ -62,10 +68,24 @@ function wrongOrder(order: DateOrder, next: Dated, stored?: Dated): { first: str
   return { first, last };
 }
 
+/** The clocks of a browser and of the server may differ by this much. */
+const CLOCK_TOLERANCE_MS = 5 * 60_000;
+
+/** The last date when a write puts it ahead of now; as above, a date the write leaves as stored passes. */
+function aheadOfNow(order: DateOrder, next: Dated, stored?: Dated): string | null {
+  if (!order.ahead) return null;
+  const read = (record: Dated) => order.read((record as Record<string, unknown> | null | undefined)?.[order.last]);
+  const last = read(next);
+  if (!last || last <= order.read(new Date(Date.now() + CLOCK_TOLERANCE_MS))!) return null;
+  return stored && last === read(stored) ? null : last;
+}
+
 /** 400 with the order's code when the record's resulting dates are in the wrong order. */
 export function assertDateOrder(order: DateOrder, next: Dated, stored?: Dated): void {
   const dates = wrongOrder(order, next, stored);
   if (dates) throw new BadRequestException({ code: order.code, message: order.message(dates.first, dates.last), params: dates });
+  const ahead = aheadOfNow(order, next, stored);
+  if (ahead) throw new BadRequestException({ code: order.ahead!.code, message: order.ahead!.message(ahead), params: { last: ahead } });
 }
 
 /**
@@ -83,6 +103,8 @@ export function refuseWrongDateOrder(order: DateOrder, rows: CsvImportRow[], ope
     };
     const next = { [order.first]: resulting(order.first), [order.last]: resulting(order.last) };
     const dates = wrongOrder(order, next, row.existingEntity);
+    const ahead = dates ? null : aheadOfNow(order, next, row.existingEntity);
+    if (ahead) row.errors.push({ row: row.rowNumber, column: order.last, message: order.ahead!.message(ahead), code: order.ahead!.code });
     if (!dates) continue;
     row.errors.push({
       row: row.rowNumber,

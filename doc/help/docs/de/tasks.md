@@ -706,6 +706,7 @@ Die neue Anfrage erbt Folgendes von der ursprünglichen Aufgabe:
 | Fälligkeitsdatum | Ziel-Lieferdatum |
 | Quelle, Kategorie, Stream, Unternehmen | Quelle, Kategorie, Stream, Unternehmen |
 | Anhänge | Anhänge (kopiert) |
+| Anwendungen, Assets | Anwendungen, Assets (ab dann mit beiden verknüpft) |
 
 Die Anfrage wird mit dem Status **Wartet auf Überprüfung** erstellt und ist mit der ursprünglichen Aufgabe verknüpft. Ein Historie-Eintrag wird sowohl auf der Aufgabe („In Anfrage umgewandelt") als auch auf der Anfrage („Erstellt aus Aufgabe" mit einem Link zur ursprünglichen Aufgabe) aufgezeichnet.
 

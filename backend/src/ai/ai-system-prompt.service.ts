@@ -4,7 +4,7 @@ import {
   estimateTokenCount,
   type AiContextBudgetSectionBreakdown,
 } from './ai-context-budget.helper';
-import type { AiContextProfile } from './ai-context-profile';
+import { rankToolsForProfile, type AiContextProfile } from './ai-context-profile';
 import type { LocalizedBudgetColumnAiContext } from '../budget-columns/budget-column-labels';
 import type { AnalyticsDimensionsPromptContext } from './ai-analytics-dimensions-context';
 import { isoDateTimeInTimeZone, knownTimeZone } from '../common/csv-sheet';
@@ -513,14 +513,6 @@ export class AiSystemPromptService {
     addSection('write_rights', 'Rights for refusals', writeRightsText(params.writeRights));
 
     if (params.availableTools.length > 0) {
-      const toolLines = params.availableTools.map(
-        (t) => `- **${t.name}** [${t.category}]: ${t.description}`,
-      );
-      addSection(
-        'available_tools',
-        'Available tools',
-        'Available tools:\n' + toolLines.join('\n'),
-      );
       addSection(
         'tool_result_contract',
         'Tool result contract',
@@ -621,6 +613,17 @@ export class AiSystemPromptService {
         `- Use web_search when the user asks about current facts, software versions, EOL dates, vendor information, or anything that requires up-to-date knowledge beyond the ${PRODUCT_NAME} database.\n` +
         '- **Privacy rule for web_search**: NEVER include internal identifiers in web search queries — no internal hostnames, project names, asset names, team names, UUIDs, or other confidential data. ' +
         'Formulate queries using only generic, publicly meaningful terms (e.g., search for "Windows Server 2019 end of life" not "SRV-PROD-042 end of life").',
+      );
+    }
+
+    // Names only: each definition, sent beside the prompt, carries its description. The list changes
+    // with the profile, so it follows the rules the profiles share and leaves them cached.
+    if (params.availableTools.length > 0) {
+      addSection(
+        'available_tools',
+        'Available tools',
+        'Available tools, the most useful for this request first (each tool definition says what it does):\n'
+        + rankToolsForProfile(params.availableTools, profile).map((tool) => `- ${tool.name} [${tool.category}]`).join('\n'),
       );
     }
 

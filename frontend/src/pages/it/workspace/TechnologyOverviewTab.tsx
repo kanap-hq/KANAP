@@ -1092,7 +1092,7 @@ function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveN
             mt: 0.5,
             fontSize: 12,
             lineHeight: 1.4,
-            color: theme.palette.mode === 'dark' ? theme.palette.warning.main : theme.palette.warning.dark,
+            color: theme.palette.kanap.orangeText,
           })}
         >
           <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flex: '0 0 auto' }} />

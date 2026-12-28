@@ -460,6 +460,7 @@
   "planned_end_before_start": "The planned end cannot come before the planned start. To move both dates later, change the end first.",
   "task_due_before_start": "The due date cannot come before the start date. To move both dates later, change the due date first.",
   "incident_resolved_before_detected": "The resolution cannot come before the detection.",
+  "incident_resolved_in_future": "The resolution cannot be in the future.",
   "suite_has_children_one": "Detach the child application first.",
   "suite_has_children_other": "Detach the {{count}} child applications first.",
   "suite_cycle": "This application already contains {{name}}: it cannot belong to it.",
