@@ -90,11 +90,11 @@ const BORN_EMPTY_AFTER_THE_COPIES: Record<string, string[]> = {
  * 1856580000000 introduced their companies. Migration 1856600000000 backfills interface instances
  * from existing bindings without writing history entries for them. No writer recorded the network
  * links of a binding before the interface commands that hand the interface as their parent. The jobs
- * and their message links were born with 1856770000000, which writes no history entry for them, and
- * the actions on an end of support with 1856820000000.
+ * and their message links were born with 1856770000000, which writes no history entry for them, the
+ * actions on an end of support with 1856820000000, and the containers of an application with 1856880000000.
  */
 const NEW_PARENT_ONLY_LABELS: Record<string, string[]> = {
-  applications: ['app_instance_companies'],
+  applications: ['app_instance_companies', 'application_sboms'],
   portfolio_projects: ['end_of_support_actions'],
   portfolio_requests: ['end_of_support_actions'],
   tasks: ['end_of_support_actions'],

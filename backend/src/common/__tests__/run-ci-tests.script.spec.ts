@@ -105,7 +105,6 @@ function testThrowawayOnly() {
     'src/interface-files/__tests__/interface-tenant-transfer.integration.spec.ts',
     'src/ai/__tests__/ai-document-draft.integration.spec.ts',
     'src/knowledge/__tests__/document-draft-publish.integration.spec.ts',
-    'src/migrations/__tests__/end-of-support-actions-migration.integration.spec.ts',
     'src/inventory/__tests__/inventory-http.integration.spec.ts',
   ];
   for (const file of expectedMarked) {
