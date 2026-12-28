@@ -361,9 +361,9 @@ Cuando confirma, la versión escrita en la aplicación se registra en cada uno d
 
 **Lo que muestra la sección**: el nombre y el editor del software, las demás aplicaciones que lo siguen (**También lo sigue**), y una línea por versión, con su servidor, el día en que se leyó (**A mano** para una versión que usted escribió), su fin de soporte y sus vulnerabilidades. Una [importación del inventario](inventory-import.md) mantiene al día las versiones.
 
-- **Añadir una versión** registra una versión en un servidor, o sin servidor. La cruz al final de una línea la quita.
-- **Cambiar** reemplaza el software, y **Dejar de seguir** lo quita. Ambos le piden confirmación, porque las versiones registradas para esta aplicación también se van. Un servidor compartido con otra aplicación que sigue el mismo software conserva su versión.
-- **Incluir en las alertas de vulnerabilidad** está activado por defecto. Desactívelo para dejar este software fuera de los recuentos y de los correos. Consulte [Alertas](vulnerabilities.md#alertas).
+- **Añadir una versión** registra una versión en un servidor, o sin servidor. La cruz al final de una línea la quita. Cuando la aplicación deja un servidor, su software también lo deja, salvo si otra aplicación desplegada en él sigue el mismo software. Un servidor fuera de servicio conserva el suyo.
+- **Cambiar** reemplaza el software, y **Dejar de seguir** lo quita. Ambos le piden confirmación, porque las versiones registradas para esta aplicación también se van. Un servidor compartido con otra aplicación que sigue el mismo software conserva su versión. Después de **Dejar de seguir**, la [importación del inventario](inventory-import.md) mantiene al día los despliegues y solo vuelve a seguir un software cuando alguien ha elegido uno. Después de **Cambiar**, la importación siguiente escribe las versiones en el nuevo software.
+- **Incluir en las alertas de vulnerabilidad** está activado por defecto. Desactívelo para dejar este software fuera de los recuentos y de los correos. Consulte [Alertas](vulnerabilities.md#alertas). Esta opción vale para todas las aplicaciones que siguen el software. Cuando usted no ve algunas de ellas, su número aparece bajo el interruptor.
 
 Las versiones aparecen entonces en la lista, en la cabecera, en el panel de propiedades y en la exportación. Cuando importa un archivo que exportó, estas versiones se quedan como están.
 
@@ -907,7 +907,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) lee la versión, la fecha de puesta en servicio, la fecha de fin de soporte y la fecha de retirada de cada aplicación. Filtra, ordena y agrupa las aplicaciones según estas fechas. Su lista conserva las aplicaciones retiradas, mientras que el informe [Fin de soporte](end-of-support.md) solo conserva las que están en servicio.
 
-Kad lee el [software seguido](#tracked-software) de una aplicación, con sus versiones y sus vulnerabilidades, y lo elige por usted en una vista previa que usted aprueba.
+Kad lee el [software seguido](#tracked-software) de una aplicación, con sus versiones y sus vulnerabilidades. En una vista previa que usted aprueba, elige ese software, deja de seguirlo, indica que la aplicación está desarrollada internamente, o cambia sus versiones y sus alertas. Reemplazar el software o dejar de seguirlo no se puede deshacer, porque se quitan sus versiones.
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión, su versión exacta y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 

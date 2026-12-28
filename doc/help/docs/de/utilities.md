@@ -113,7 +113,7 @@ Für ein Dienstprogramm geht keine E-Mail hinaus, auch wenn es in den Warnungen 
 
 Wählen Sie den neuen Typ. Bevor Sie bestätigen, sagt das Fenster, was bleibt, was an den neuen Eintrag geht, was nicht mehr sichtbar ist und was verloren geht. Wenn Sie mehrere Einträge ändern, behalten diejenigen, die sich nicht ändern lassen, ihren Typ, mit dem Grund, und die anderen werden geändert.
 
-In jedem Fall bleiben die Versionen, die Server, die Schwachstellen mit Ihren Entscheidungen und der Verlauf. Der Eintrag erhält eine neue Referenz, und Links zur alten öffnen den neuen Eintrag. Die Änderung steht im Verlauf.
+In jedem Fall bleiben die Versionen, die Server, die Schwachstellen mit Ihren Entscheidungen und der Verlauf. Der Eintrag erhält eine neue Referenz, und Links zur alten öffnen den neuen Eintrag. Die Änderung steht im Verlauf. Der [Inventarimport](inventory-import.md) folgt dem Eintrag: Der nächste aktualisiert ihn unter seinem neuen Typ.
 
 ### Zwischen Technologie und Dienstprogramm
 
@@ -132,18 +132,23 @@ Kadratis legt eine Anwendung an, und der Eintrag wird zu ihrer [verfolgten Softw
 - Kadratis legt eine Bereitstellung pro Umgebung der Server an.
 - Sie ergänzen noch die Kritikalität und die Unternehmen sowie die Verantwortlichen, wenn es keine gab.
 - Die Familie, der Hosting-Typ und die Nachfolgetechnologie einer Technologie sind nicht mehr sichtbar.
+- Technologien, die diese als Nachfolgetechnologie angaben, haben keine mehr. **Rückgängig** stellt diese Verknüpfung nicht wieder her.
 
 ### Von einer Anwendung
 
 Die Anwendung wird gelöscht, und ihre Software wird zu einer Technologie oder einem Dienstprogramm. **Diese Änderung lässt sich nicht rückgängig machen.** Das Fenster sagt es zuerst.
 
 - **Was an den neuen Eintrag geht**: die Verantwortlichen, Supportkontakte, Verträge, Budgetzeilen, Projekte, Links, Dokumente und Vorfälle. Bei einem Dienstprogramm bleiben sie erhalten, ohne angezeigt zu werden, und die Vorfälle behalten ihre Verknüpfung damit.
-- **Die Versionen**: Die verfolgte Software behält ihre Versionen. Hatte die Anwendung keine verfolgte Software, wird die bei ihr eingegebene Version auf den Servern ihrer aktiven Bereitstellungen erfasst.
+- **Der Name**: Der neue Eintrag übernimmt den Namen der verfolgten Software, oder den der Anwendung, wenn es keine gibt.
+- **Die Versionen**: Die verfolgte Software behält ihre Versionen. Ist keine bekannt oder hatte die Anwendung keine verfolgte Software, wird die bei der Anwendung eingegebene Version auf den Servern ihrer aktiven Bereitstellungen erfasst.
 - **Was verloren geht**: Bereitstellungen und Umgebungen, Zugehörigkeit zu einer Suite, Vorgänger und Nachfolger, Datenresidenz, die nutzenden Unternehmen und Abteilungen, Links ohne Adresse, Wissensverknüpfungen, verknüpfte Aufgaben und Anfragen, Geschäftsprozesse, Container, die Technologien, von denen sie abhängt, und die anwendungsspezifischen Felder (Kritikalität, Kategorie, Benutzer, Zugriffsarten, personenbezogene Daten).
 - **Verwaltete Dokumente** bleiben in ihrer Bibliothek, bei den nicht abgelegten Dokumenten.
 - **Zu einer Technologie**: Wählen Sie eine Familie. Der Hosting-Typ kommt von den Standorten der Server, sonst **On-Premise**. Ohne Server ist es der der Anwendung, sonst **SaaS**. Sie können ihn danach ändern.
 
-Verfolgen andere Anwendungen dieselbe Software, bleiben sie damit verknüpft und deklarieren sie von da an.
+Mehrere Anwendungen können dieselbe Software verfolgen:
+
+- **Sie ändern sie zusammen**: Sie werden zu einem einzigen Eintrag, unter dem Namen der verfolgten Software. Das Fenster sagt es in der Zeile **Ein Eintrag**.
+- **Sie ändern nur einige davon**: Die anderen bleiben Anwendungen. Sie behalten ihre Verknüpfung mit der Software und deklarieren sie von da an.
 
 ### Wenn die Änderung abgelehnt wird { #refusals }
 
@@ -174,7 +179,7 @@ Um ein einzelnes beiseitegelassenes Werkzeug zu behalten, verwenden Sie **Aufheb
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest die Dienstprogramme und legt sie mit Ihrer Genehmigung an, ändert und löscht sie und ändert den Typ eines Eintrags. Fragen Sie zum Beispiel: „Welche Server haben 7-Zip, und in welcher Version?“ oder „Ändere TEC-29 in ein Dienstprogramm.“
+[Kad](ai-assistant.md) liest die Dienstprogramme und legt sie mit Ihrer Genehmigung an, ändert und löscht sie und ändert den Typ eines Eintrags. Fragen Sie zum Beispiel: „Welche Server haben 7-Zip, und in welcher Version?“ oder „Ändere TEC-29 in ein Dienstprogramm.“ Tragen eine Anwendung und eine Technologie denselben Namen, fragt Kad, welche gemeint ist. Wie auf dem Bildschirm lässt sich die Änderung einer Anwendung in eine Technologie oder ein Dienstprogramm nicht rückgängig machen.
 
 ## Tipps
 

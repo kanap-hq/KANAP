@@ -157,6 +157,8 @@ Un software que crea la actualización tiene un menú para su tipo: **Aplicació
 
 Un software que se une a una de sus aplicaciones pasa a ser su [software seguido](applications.md#tracked-software). La actualización vincula el servidor con la aplicación y registra la versión. Necesita el permiso `applications:member`.
 
+Después de **Dejar de seguir** en una aplicación, la importación continúa sus despliegues, y no le sigue ningún software hasta que alguien elige uno. Después de un cambio de software, la importación siguiente escribe las versiones en el nuevo.
+
 Si no quiere registrar las utilidades, haga clic en **Dejar de registrar las utilidades** en el grupo **Utilidades**. Necesita el derecho de administrar la configuración del panorama IT (`settings:admin`), y el botón aparece cuando se siguen las vulnerabilidades. Las utilidades nuevas se dejan entonces de lado, en **Utilidades, que usted no registra**. Las que ya tiene siguen al día. **Retomar** registra una sola, y **Volver a registrar las utilidades** las recupera todas.
 
 Después de la actualización, **Ver las utilidades** abre su lista. Consulte [Utilidades](utilities.md).

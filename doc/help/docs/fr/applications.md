@@ -361,9 +361,9 @@ Quand vous confirmez, la version saisie sur l'application est renseignée sur ch
 
 **Ce que montre la section** : le nom et l'éditeur du logiciel, les autres applications qui le suivent (**Suivi aussi par**), et une ligne par version, avec son serveur, le jour où elle a été relevée (**À la main** pour une version que vous avez saisie), sa fin de support et ses vulnérabilités. Un [import de l'inventaire](inventory-import.md) tient les versions à jour.
 
-- **Ajouter une version** renseigne une version sur un serveur, ou sans serveur. La croix au bout d'une ligne la retire.
-- **Modifier** remplace le logiciel, et **Ne plus suivre** le retire. Les deux vous demandent de confirmer, car les versions renseignées pour cette application partent aussi. Un serveur partagé avec une autre application qui suit le même logiciel garde sa version.
-- **Inclure dans les alertes de vulnérabilité** est activé par défaut. Désactivez-le pour laisser ce logiciel hors des compteurs et des e-mails. Voir [Alertes](vulnerabilities.md#alertes).
+- **Ajouter une version** renseigne une version sur un serveur, ou sans serveur. La croix au bout d'une ligne la retire. Quand l'application quitte un serveur, son logiciel le quitte aussi, sauf si une autre application qui suit le même logiciel y est déployée. Un serveur hors service garde le sien.
+- **Modifier** remplace le logiciel, et **Ne plus suivre** le retire. Les deux vous demandent de confirmer, car les versions renseignées pour cette application partent aussi. Un serveur partagé avec une autre application qui suit le même logiciel garde sa version. Après **Ne plus suivre**, l'[import de l'inventaire](inventory-import.md) continue de tenir les déploiements à jour et ne suit de nouveau un logiciel qu'une fois que quelqu'un en a choisi un. Après **Modifier**, l'import suivant écrit les versions sur le nouveau logiciel.
+- **Inclure dans les alertes de vulnérabilité** est activé par défaut. Désactivez-le pour laisser ce logiciel hors des compteurs et des e-mails. Voir [Alertes](vulnerabilities.md#alertes). Ce choix vaut pour toutes les applications qui suivent le logiciel. Quand vous ne voyez pas certaines d'entre elles, leur nombre s'affiche sous l'interrupteur.
 
 Les versions s'affichent alors dans la liste, dans l'en-tête, dans le panneau des propriétés et dans l'export. Quand vous importez un fichier que vous avez exporté, ces versions restent telles quelles.
 
@@ -907,7 +907,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) lit la version, la date de mise en service, la date de fin de support et la date de retrait de chaque application. Il filtre, trie et regroupe les applications selon ces dates. Sa liste garde les applications retirées, alors que le rapport [Fins de support](end-of-support.md) ne garde que celles en service.
 
-Kad lit le [logiciel suivi](#tracked-software) d'une application, avec ses versions et ses vulnérabilités, et le choisit pour vous dans un aperçu que vous approuvez.
+Kad lit le [logiciel suivi](#tracked-software) d'une application, avec ses versions et ses vulnérabilités. Dans un aperçu que vous approuvez, il choisit ce logiciel, cesse de le suivre, indique que l'application est développée en interne, ou change ses versions et ses alertes. Remplacer le logiciel ou cesser de le suivre ne s'annule pas, car ses versions sont retirées.
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version, sa version exacte et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 
