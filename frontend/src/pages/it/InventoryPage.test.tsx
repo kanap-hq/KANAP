@@ -11,7 +11,7 @@ import { aDifference, aServer, aSoftware, FakeInventory, PROPOSED } from '../../
 import InventoryPage from './InventoryPage';
 
 const net = vi.hoisted(() => ({ server: null as null | { handle: (...args: any[]) => { status: number; data: any } } }));
-const access = vi.hoisted(() => ({ infrastructure: 'admin' as 'admin' | 'reader', applications: true, cveNames: true, aiSettings: true }));
+const access = vi.hoisted(() => ({ infrastructure: 'admin' as 'admin' | 'reader', applications: true, settings: true, cveNames: true, aiSettings: true }));
 
 vi.mock('../../api/client', () => {
   const call = async (method: string, url: string, params?: any, body?: any) => {
@@ -28,12 +28,12 @@ vi.mock('../../api/client', () => {
   };
 });
 /** The searches of the picker and the file import. */
-const web = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const web = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock('../../api', () => ({ default: web, api: web }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (resource: string, level: string) => (resource === 'applications' ? access.applications : resource !== 'infrastructure' || level !== 'admin' || access.infrastructure === 'admin') }),
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => (resource === 'applications' ? access.applications : resource === 'settings' ? access.settings : resource !== 'infrastructure' || level !== 'admin' || access.infrastructure === 'admin') }),
 }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, importXlsx: true, aiSettings: true } } }) }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, vulnerabilityFeed: true, importXlsx: true, aiSettings: true } } }) }));
 vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: { surfaces: { settings: { available: access.aiSettings } } } }) }));
 const enums = vi.hoisted(() => ({
   settings: null, byField: { serverKind: [{ code: 'virtual', label: 'Virtual machine' }] }, labelFor: (_field: string, code: string) => (code === 'virtual' ? 'Virtual machine' : code), entityName: () => '',
@@ -86,10 +86,11 @@ const REDIS = (more: Parameters<typeof aSoftware>[2] = {}) => aSoftware('r1', 'r
 describe('Inventory import', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
-    Object.assign(access, { infrastructure: 'admin', applications: true, cveNames: true, aiSettings: true });
+    Object.assign(access, { infrastructure: 'admin', applications: true, settings: true, cveNames: true, aiSettings: true });
     places.list = [{ id: 'loc-1' }, { id: 'loc-2' }];
     web.get.mockReset().mockResolvedValue({ data: { items: [] } });
     web.post.mockReset();
+    web.patch.mockReset().mockImplementation(async (_url: string, body: { utilities_inventoried: boolean }) => { server.utilities = body.utilities_inventoried; return { data: body }; });
     server = new FakeInventory([GRAFANA(), NGINX(), ODDITY(), REDIS()], [LYO(), NEW()]);
   });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -107,7 +108,7 @@ describe('Inventory import', () => {
     expect(questions()).toEqual(['SRV-LYO-01', 'Grafana', 'Nginx', 'Oddity']);
     await heading('What will change (2)');
     expect(screen.getByRole('group', { name: 'New servers (1)' })).toBeInTheDocument();
-    expect(group('Software (1)').getByText('Redis')).toBeInTheDocument();
+    expect(group('Technologies (1)').getByText('Redis')).toBeInTheDocument();
     expect(await change('redis-server')).toHaveTextContent('redis-server7.2.4→RedisTEC-26SRV-01Change');
     expect(await writeButton(2)).toBeEnabled();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
@@ -131,9 +132,9 @@ describe('Inventory import', () => {
       expect(grafana.getAllByRole('button').filter((node) => node.hasAttribute('data-answer')).map((node) => node.textContent)).toEqual(['Yes, Grafana', 'Something else', 'Ignore']);
       expect((await question('Nginx')).getByText('on SRV-01')).toBeInTheDocument();
       const oddity = await question('Oddity');
-      expect(oddity.getByText('Kadratis does not know this name. It is…')).toBeInTheDocument();
-      expect(oddity.getAllByRole('button').slice(1).map((node) => node.textContent)).toEqual(['An application', 'A technology', 'Already in Kadratis…', 'Ignore']);
-      expect(oddity.getByText('Publisher: Oddity Maintainers')).toBeInTheDocument();
+      expect(oddity.getByText('A utility?')).toBeInTheDocument();
+      expect(oddity.getAllByRole('button').slice(1).map((node) => node.textContent)).toEqual(['Yes, a utility', 'Something else', 'Ignore']);
+      expect(oddity.getByText('No known product has this name. Publisher: Oddity Maintainers')).toBeInTheDocument();
       const lyo = await question('SRV-LYO-01');
       expect(lyo.getByText('Is this your server LYO-01 (AST-7)?')).toBeInTheDocument();
       expect(lyo.getByText(/12 programs wait for this answer\./)).toBeInTheDocument();
@@ -147,7 +148,8 @@ describe('Inventory import', () => {
     it('offers no new application to a person who cannot create one', async () => {
       access.applications = false;
       show();
-      expect((await question('Oddity')).queryByRole('button', { name: /^An application/ })).not.toBeInTheDocument();
+      await answer('Oddity', 'Something else');
+      expect((await screen.findAllByRole('option')).map((node) => node.firstChild?.textContent)).toEqual(['New technology', 'New utility']);
     });
 
     it('moves an accepted row to what will change, and Undo brings the question back', async () => {
@@ -156,7 +158,7 @@ describe('Inventory import', () => {
       expect(await screen.findByText('Grafana: accepted')).toBeInTheDocument();
       await heading('What will change (3)');
       expect(questions()).not.toContain('Grafana');
-      expect(await change('Grafana')).toHaveTextContent('new technology');
+      expect(within(await change('Grafana')).getByRole('combobox', { name: 'Type of Grafana' })).toHaveTextContent('New technology');
       expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s1'], decision: { action: 'accept' }, choices: { s1: 'cve:s1' } }]);
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await question('Grafana');
@@ -166,9 +168,9 @@ describe('Inventory import', () => {
 
     it('takes an answer back from its own row', async () => {
       show();
-      await answer('Oddity', 'An application');
-      const row = await change('Oddity');
-      await waitFor(() => expect(row).toHaveTextContent('new application'));
+      await answer('Oddity', 'Something else');
+      fireEvent.click(await screen.findByRole('option', { name: /^New application/ }));
+      expect(within(await change('Oddity')).getByRole('combobox')).toHaveTextContent('New application');
       expect(sent('POST /inventory/software/decide')[0]).toMatchObject({ decision: { action: 'link', target: { kind: 'new_application', name: 'Oddity', editor: 'Example Corp' } } });
       fireEvent.click(within(await change('Oddity')).getByRole('button', { name: 'Undo: Oddity' }));
       await question('Oddity');
@@ -346,6 +348,114 @@ describe('Inventory import', () => {
       await writeButton(1);
       fireEvent.click(within(await change('SRV-PAR-02')).getByRole('button', { name: 'Change: SRV-PAR-02' }));
       expect(await screen.findByRole('dialog', { name: 'Which server is SRV-PAR-02?' })).toBeInTheDocument();
+    });
+  });
+
+  describe('the types', () => {
+    const CATALOG = (id: string, name: string, more: Parameters<typeof aSoftware>[2] = {}) => aSoftware(id, name, { state: 'ready', reason: 'rule', target: { kind: 'catalog', key: name.toLowerCase(), name, editor: 'Example Corp', as: 'technology' }, ...more });
+    const CHROME = () => aSoftware('u1', 'Google Chrome', { state: 'ready', reason: 'cve_name', target: { kind: 'cve_name', vendor: 'google', product: 'chrome', name: 'Google Chrome', editor: 'Google', as: 'utility' } });
+    const PRTG = () => aSoftware('a1', 'PRTG Network Monitor', { state: 'ready', reason: 'application_name', target: { kind: 'application', id: 'app1', reference: 'APP-26', name: 'PRTG' } });
+    beforeEach(() => { server = new FakeInventory([CHROME(), PRTG(), CATALOG('t1', 'MariaDB')], []); });
+    const choose = async (name: string, option: string) => {
+      fireEvent.mouseDown(await screen.findByRole('combobox', { name: `Type of ${name}` }));
+      fireEvent.click(await screen.findByRole('option', { name: option }));
+    };
+
+    it('groups what changes by type, and says a record that exists by its reference alone', async () => {
+      show();
+      await heading('What will change (3)');
+      expect(screen.getAllByRole('group').map((node) => node.getAttribute('aria-label'))).toEqual(['Applications (1)', 'Technologies (1)', 'Utilities (1)']);
+      expect(group('Applications (1)').getByText('APP-26')).toBeInTheDocument();
+      expect(group('Applications (1)').queryByRole('combobox')).not.toBeInTheDocument();
+      expect(group('Utilities (1)').getByRole('combobox')).toHaveTextContent('New utility');
+    });
+
+    it('changes the type of a new line, which Undo puts back', async () => {
+      show();
+      await choose('Google Chrome', 'New application');
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{
+        ids: ['u1'], decision: { action: 'link', target: { kind: 'new_application', name: 'Google Chrome', editor: 'Google', product: { kind: 'cve_name', vendor: 'google', product: 'chrome' } } },
+      }]));
+      expect(await screen.findByRole('group', { name: 'Applications (2)' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: /^Utilities/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByRole('group', { name: 'Utilities (1)' })).toBeInTheDocument();
+      await choose('MariaDB', 'New utility');
+      await waitFor(() => expect(sent('POST /inventory/software/decide')[1]).toEqual({ ids: ['t1'], decision: { action: 'link', target: { kind: 'catalog', key: 'mariadb', as: 'utility' } } }));
+    });
+
+    it('offers no application to a person who cannot create one, and shows why Kad chose a type', async () => {
+      access.applications = false;
+      Object.assign(server.software[0], { decided_by: 'kad', decision_note: 'A browser, installed for administration.' });
+      show();
+      expect(await change('Google Chrome')).toHaveTextContent('Kad A browser, installed for administration.');
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Type of Google Chrome' }));
+      expect((await screen.findAllByRole('option')).map((node) => node.textContent)).toEqual(['New technology', 'New utility']);
+    });
+
+    it('stops recording utilities from their group, with Undo, and records them again from what is left aside', async () => {
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Stop recording utilities' }));
+      expect(await screen.findByText('Utilities will no longer be recorded. You can change this in the settings.')).toBeInTheDocument();
+      expect(web.patch).toHaveBeenCalledWith('/it-ops/settings/vulnerabilities', { utilities_inventoried: false });
+      await heading('What will change (2)');
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await heading('What will change (3)');
+      expect(web.patch).toHaveBeenLastCalledWith('/it-ops/settings/vulnerabilities', { utilities_inventoried: true });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop recording utilities' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'See what is left aside (1)' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Utilities, which you do not record/ }));
+      // One of them alone, then all.
+      expect(await screen.findByRole('button', { name: 'Take back: Google Chrome' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Record utilities again' }));
+      await heading('What will change (3)');
+    });
+
+    it('takes back one utility among those left aside', async () => {
+      server.utilities = false;
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'See what is left aside (1)' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Utilities, which you do not record/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Take back: Google Chrome' }));
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['u1'], decision: { action: 'link', target: { kind: 'cve_name', vendor: 'google', product: 'chrome', as: 'utility' } } }]));
+    });
+
+    it('leaves the setting to the people who may change it', async () => {
+      access.settings = false;
+      show();
+      await screen.findByRole('group', { name: 'Utilities (1)' });
+      expect(screen.queryByRole('button', { name: 'Stop recording utilities' })).not.toBeInTheDocument();
+    });
+
+    it('confirms the utility Kad suggests, or records one he did not see', async () => {
+      server = new FakeInventory([ODDITY(), aSoftware('s9', 'Npcap OEM', { candidates: [], reason: 'unknown', known_cves: null, suggested: 'utility', decision_note: 'A packet capture library.' })], []);
+      show();
+      expect((await question('Npcap OEM')).getByText('A packet capture library. Publisher: Example Corp')).toBeInTheDocument();
+      await answer('Npcap OEM', 'Yes, a utility');
+      await answer('Oddity', 'Yes, a utility');
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([
+        { ids: ['s9'], decision: { action: 'accept' }, choices: { s9: 'utility' } },
+        { ids: ['s3'], decision: { action: 'link', target: { kind: 'new', name: 'Oddity', editor: 'Example Corp', as: 'utility' } } },
+      ]));
+      expect(await screen.findByRole('group', { name: 'Utilities (2)' })).toBeInTheDocument();
+    });
+
+    it('says the workstations left aside beside the reading, and takes them back', async () => {
+      server.servers = [aServer('w1', 'DESK-01', { state: 'set_aside', reason: 'workstation', os: { name: 'Windows 11', version: null, build: null } })].map((row) => ({ ...row, ruled: { ...row } }));
+      show();
+      expect(await screen.findByText(/1 Windows 11 workstation left aside/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Take back: Workstations' }));
+      await screen.findByRole('group', { name: 'New servers (1)' });
+      expect(sent('POST /inventory/servers/decide')).toEqual([{ ids: ['w1'], decision: { action: 'create' } }]);
+      expect(screen.getByText('1 workstation taken back')).toBeInTheDocument();
+    });
+
+    it('says what was made of each type, and leads to the utilities', async () => {
+      show();
+      fireEvent.click(await writeButton(3));
+      expect(await screen.findByText('Kadratis is up to date: 3 programs linked (1 new technology, 1 new utility).')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'See the utilities' })).toHaveAttribute('href', '/it/utilities');
     });
   });
 
@@ -556,7 +666,7 @@ describe('Inventory import', () => {
       await writeButton(2);
       await answer('Grafana', 'Yes, Grafana');
       fireEvent.click(screen.getByRole('button', { name: /^Update Kadratis/ }));
-      expect(await screen.findByText(/^Kadratis is up to date: 1 server created, 2 programs linked\./)).toBeInTheDocument();
+      expect(await screen.findByText(/^Kadratis is up to date: 1 server created, 2 programs linked \(1 new technology\)\./)).toBeInTheDocument();
       expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v2', source: 'file' }]);
     });
 

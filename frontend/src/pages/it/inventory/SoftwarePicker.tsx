@@ -16,17 +16,20 @@ type CatalogEntry = { key: string; name: string; editor: string | null };
 type CveName = { vendor: string; product: string; name: string; editor: string | null; technology: { id: string; reference: string; name: string } | null };
 type Application = { id: string; name: string; sequential_id?: string | null };
 
-/** What the search finds: technologies, the catalog, the names of CVE.org, then the applications the person may write. */
+/** What the search finds: technologies, utilities, the catalog, the names of CVE.org, then the applications the person may write. */
 async function search(q: string, language: string, sources: { cveNames: boolean; applications: boolean }): Promise<InventoryNamedTarget[]> {
-  const [technologies, catalog, cveNames, applications] = await Promise.all([
-    api.get<{ items?: Technology[] }>('/technologies', { params: { q, limit: FOUND, sort: 'name:ASC' } }).then(({ data }) => data.items ?? []),
+  const records = (path: string) => api.get<{ items?: Technology[] }>(path, { params: { q, limit: FOUND, sort: 'name:ASC' } }).then(({ data }) => data.items ?? []);
+  const [technologies, utilities, catalog, cveNames, applications] = await Promise.all([
+    records('/technologies'),
+    records('/utilities'),
     api.get<{ items?: CatalogEntry[] }>('/technologies/catalog', { params: { q, language } }).then(({ data }) => data.items ?? []),
     sources.cveNames ? api.get<{ items?: CveName[] }>('/technologies/cve-names', { params: { q } }).then(({ data }) => data.items ?? []) : [],
     sources.applications ? api.get<{ items?: Application[] }>('/applications', { params: { q, limit: FOUND, sort: 'name:ASC' } }).then(({ data }) => data.items ?? []) : [],
   ]);
-  const known = new Set(technologies.map(({ id }) => id));
+  const known = new Set([...technologies, ...utilities].map(({ id }) => id));
   return [
     ...technologies.map(({ id, reference, name, editor }) => ({ kind: 'technology' as const, id, reference, name, editor })),
+    ...utilities.map(({ id, reference, name, editor }) => ({ kind: 'technology' as const, as: 'utility' as const, id, reference, name, editor })),
     ...applications.map(({ id, name, sequential_id }) => ({ kind: 'application' as const, id, reference: sequential_id ?? null, name })),
     ...catalog.slice(0, FOUND).map(({ key, name, editor }) => ({ kind: 'catalog' as const, key, name, editor })),
     ...cveNames.filter(({ technology }) => !technology || !known.has(technology.id)).map(({ vendor, product, name, editor, technology }) => (
@@ -37,7 +40,7 @@ async function search(q: string, language: string, sources: { cveNames: boolean;
   ];
 }
 
-/** What a software is: its proposals, anything a search finds, a new technology or a new application. */
+/** What a software is: its proposals, anything a search finds, or a new record of one of the three types. */
 export default function SoftwarePicker({ row, onPick, onIgnore, onClose }: {
   row: InventorySoftware;
   onPick: (target: InventoryNamedTarget) => void;
@@ -89,7 +92,8 @@ export default function SoftwarePicker({ row, onPick, onIgnore, onClose }: {
         },
         { key: 'results', label: t(`${K}picker.results`), choices: q.length >= 2 ? (found.data ?? []).map((target, index) => choice(target, `found:${index}`)) : [] },
         { key: 'new', label: t(`${K}picker.new`), choices: [
-          { key: 'new', label: t(`${K}proposal.new`), detail: created(t(`${K}picker.newTechnologyHint`)), onPick: () => onPick({ kind: 'new', name: newName, editor }) },
+          { key: 'new', label: t(`${K}proposal.new`), detail: created(t(`${K}picker.newTechnologyHint`)), onPick: () => onPick({ kind: 'new', name: newName, editor, as: 'technology' }) },
+          { key: 'new-utility', label: t(`${K}proposal.new_utility`), detail: created(t(`${K}picker.newUtilityHint`)), onPick: () => onPick({ kind: 'new', name: newName, editor, as: 'utility' }) },
           ...(applications ? [{
             key: 'new-application', label: t(`${K}proposal.new_application`), detail: created(t(`${K}picker.newApplicationHint`)), onPick: () => onPick({ kind: 'new_application', name: newName, editor }),
           }] : []),

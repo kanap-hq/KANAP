@@ -1107,7 +1107,11 @@
         "servers_one": "{{count, count}} Server",
         "servers_other": "{{count, count}} Server",
         "software_one": "{{count, count}} Programm",
-        "software_other": "{{count, count}} Programme"
+        "software_other": "{{count, count}} Programme",
+        "workstations_one": "{{count, count}} Arbeitsplatzrechner ausgelassen",
+        "workstations_other": "{{count, count}} Arbeitsplatzrechner ausgelassen",
+        "workstationsOf_one": "{{count, count}} Arbeitsplatzrechner mit {{system}} ausgelassen",
+        "workstationsOf_other": "{{count, count}} Arbeitsplatzrechner mit {{system}} ausgelassen"
       },
       "sources": {
         "file": "Datei",
@@ -1181,8 +1185,9 @@
         "number": "Genaue Nummer einzutragen: {{numbers}}",
         "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}",
         "new_application": "Neue Anwendung",
-        "newTechnologyTag": "neue Technologie",
-        "newApplicationTag": "neue Anwendung"
+        "utility": "Vorhandenes Dienstprogramm",
+        "new_utility": "Neues Dienstprogramm",
+        "typeOf": "Typ von {{name}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1196,7 +1201,7 @@
         "target_deleted": "Das verknüpfte Element wurde gelöscht.",
         "refused": "Der Datensatz hat es abgelehnt.",
         "rule": "Kadratis bekannt.",
-        "technology_name": "Gleicher Name und Hersteller wie Ihre Technologie.",
+        "technology_name": "Gleicher Name und Hersteller wie Ihr Datensatz.",
         "catalog_name": "Gleicher Name und Hersteller im Katalog.",
         "cve_name": "Gleicher Name und Hersteller auf CVE.org.",
         "person": "Entschieden von {{name}}.",
@@ -1219,7 +1224,9 @@
         "fqdn": "Gleicher vollständiger Name.",
         "name": "Gleicher Name.",
         "workstation": "Ein Arbeitsplatzrechner.",
-        "same_name": "Zwei Maschinen des Inventars haben diesen Namen."
+        "same_name": "Zwei Maschinen des Inventars haben diesen Namen.",
+        "application_name": "Gleicher Name wie Ihre Anwendung.",
+        "utility": "Ein Dienstprogramm, und Sie erfassen diese nicht."
       },
       "groups": {
         "person": "Von einer Person ignoriert",
@@ -1233,7 +1240,8 @@
         "workstation": "Arbeitsplatzrechner",
         "other": "Andere Gründe",
         "hint": "Was beiseitegelassen ist, bleibt es auch bei späteren Importen, bis Sie es zurückholen.",
-        "kept_as_is": "Unverändert beibehaltene Datensätze"
+        "kept_as_is": "Unverändert beibehaltene Datensätze",
+        "utility": "Dienstprogramme, die Sie nicht erfassen"
       },
       "versions": {
         "unreadable": "{{versions}}: keine Versionsnummer, ignoriert",
@@ -1255,7 +1263,12 @@
         "newServer": "{{name}}: neuer Server",
         "taken": "{{name}}: Der Datensatz folgt dem Inventar",
         "keptAsIs": "{{name}}: Ihr Datensatz bleibt, wie er ist",
-        "willRetire": "{{name}}: Der Datensatz wird außer Betrieb gesetzt"
+        "willRetire": "{{name}}: Der Datensatz wird außer Betrieb gesetzt",
+        "new_utility": "{{name}}: neues Dienstprogramm",
+        "utilitiesLeft": "Dienstprogramme werden nicht mehr erfasst. Sie können das in den Einstellungen ändern.",
+        "utilitiesListed": "Dienstprogramme werden wieder erfasst.",
+        "workstations_one": "{{count, count}} Arbeitsplatzrechner übernommen",
+        "workstations_other": "{{count, count}} Arbeitsplatzrechner übernommen"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",
@@ -1281,7 +1294,7 @@
       },
       "picker": {
         "serverTitle": "Welcher Server ist {{name}}?",
-        "searchSoftware": "Technologie oder Anwendung",
+        "searchSoftware": "Technologie, Dienstprogramm oder Anwendung",
         "searchServer": "Name oder Referenz des Servers",
         "proposals": "Vorschläge",
         "results": "Ergebnisse",
@@ -1300,11 +1313,12 @@
         "otherPublisher": "Anderer Hersteller",
         "knownCves_one": "{{count, count}} Schwachstelle",
         "knownCves_other": "{{count, count}} Schwachstellen",
-        "newTechnologyHint": "Ein Programm, das über seine Versionen und Schwachstellen verfolgt wird.",
-        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen und einer Bereitstellung in der Umgebung jedes Servers.",
+        "newTechnologyHint": "Andere Anwendungen hängen davon ab: Datenbank, Webserver, Sprache.",
+        "newApplicationHint": "Ihre Teams nutzen sie und Sie verwalten sie: Verantwortliche, Budget, Bereitstellungen.",
         "softwareTitle": "Was ist {{name}}?",
         "otherwise": "Oder",
-        "ignoreHint": "Die Zeile kommt zu dem, was beiseitegelassen ist. Sie können sie später zurückholen."
+        "ignoreHint": "Die Zeile kommt zu dem, was beiseitegelassen ist. Sie können sie später zurückholen.",
+        "newUtilityHint": "Ein gängiges Werkzeug auf Ihren Servern: erfassen und überwachen, mehr nicht."
       },
       "create": {
         "kind": "Typ",
@@ -1329,8 +1343,8 @@
         "technologies_other": "Technologien angelegt",
         "versions_one": "Version hinzugefügt",
         "versions_other": "Versionen hinzugefügt",
-        "linksCreated_one": "Verknüpfung zwischen einem Server und einer Technologie angelegt",
-        "linksCreated_other": "Verknüpfungen zwischen Servern und Technologien angelegt",
+        "linksCreated_one": "Programm einem Server hinzugefügt",
+        "linksCreated_other": "Programme Servern hinzugefügt",
         "linksUpdated_one": "Verknüpfung aktualisiert",
         "linksUpdated_other": "Verknüpfungen aktualisiert",
         "operatingSystems_one": "Betriebssystem aktualisiert",
@@ -1359,7 +1373,9 @@
         "deployments_one": "Bereitstellung angelegt",
         "deployments_other": "Bereitstellungen angelegt",
         "retired_one": "Datensatz außer Betrieb gesetzt",
-        "retired_other": "Datensätze außer Betrieb gesetzt"
+        "retired_other": "Datensätze außer Betrieb gesetzt",
+        "utilities_one": "Dienstprogramm angelegt",
+        "utilities_other": "Dienstprogramme angelegt"
       },
       "reports": {
         "read": "{{source}} gelesen",
@@ -1530,28 +1546,30 @@
         "forAll": "Für alle",
         "several": "Mehrere Werte",
         "choose": "Auswählen",
-        "confirm": "Diese Server bestätigen"
+        "confirm": "Diese Server bestätigen",
+        "leaveUtilities": "Dienstprogramme nicht mehr erfassen",
+        "listUtilities": "Dienstprogramme wieder erfassen"
       },
       "ask": {
         "is": "Ist das {{name}}?",
         "yes": "Ja, {{name}}",
         "ignore": "Ignorieren?",
         "yesIgnore": "Ja, ignorieren",
-        "unknown": "Kadratis kennt diesen Namen nicht. Es ist…",
-        "what": "Was ist das?",
-        "application": "Eine Anwendung",
-        "technology": "Eine Technologie",
         "known": "Schon in Kadratis…",
         "isServer": "Ist das Ihr Server {{name}}?",
         "noRecord": "Welcher Server ist das?",
         "waiting_one": "{{count, count}} Programm wartet auf diese Antwort.",
-        "waiting_other": "{{count, count}} Programme warten auf diese Antwort."
+        "waiting_other": "{{count, count}} Programme warten auf diese Antwort.",
+        "utility": "Ein Dienstprogramm?",
+        "yesUtility": "Ja, ein Dienstprogramm"
       },
       "groupsOfChanges": {
         "created": "Neue Server ({{count, count}})",
         "linked": "Server, die schon in Kadratis sind ({{count, count}})",
         "updated": "Aktualisierte Datensätze ({{count, count}})",
-        "software": "Software ({{count, count}})"
+        "application": "Anwendungen ({{count, count}})",
+        "technology": "Technologien ({{count, count}})",
+        "utility": "Dienstprogramme ({{count, count}})"
       },
       "result": {
         "done": "Kadratis ist auf dem neuesten Stand: {{what}}.",
@@ -1573,7 +1591,14 @@
         "assetsUpdated_one": "{{count, count}} Datensatz aktualisiert",
         "assetsUpdated_other": "{{count, count}} Datensätze aktualisiert",
         "assetsRetired_one": "{{count, count}} Datensatz außer Betrieb gesetzt",
-        "assetsRetired_other": "{{count, count}} Datensätze außer Betrieb gesetzt"
+        "assetsRetired_other": "{{count, count}} Datensätze außer Betrieb gesetzt",
+        "applications_one": "{{count, count}} neue Anwendung",
+        "applications_other": "{{count, count}} neue Anwendungen",
+        "technologies_one": "{{count, count}} neue Technologie",
+        "technologies_other": "{{count, count}} neue Technologien",
+        "utilities_one": "{{count, count}} neues Dienstprogramm",
+        "utilities_other": "{{count, count}} neue Dienstprogramme",
+        "seeUtilities": "Dienstprogramme anzeigen"
       }
     },
     "interfaces": {

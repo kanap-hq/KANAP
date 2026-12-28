@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Box, Button, TextField } from '@mui/material';
+import { Alert, Box, Button, MenuItem, Select, TextField } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -17,8 +17,10 @@ import {
   type InventoryPreview,
   type InventoryServer,
   type InventorySoftware,
+  type InventorySoftwareType,
   type InventorySummary,
 } from '../../../api/endpoints/inventory';
+import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import { KanapDialog, WorkingLabel } from '../../../components/design';
 import { HistoryPanelButton } from '../../../components/history/RecordHistoryButton';
@@ -28,19 +30,20 @@ import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { useLocationOptions } from '../../../hooks/useLocationOptions';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
-import { tealLinkSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, inlineControlSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { softwareListPath } from '../../../utils/softwareKind';
 import ApplicationSummary from './ApplicationSummary';
 import DetailDialog, { type DetailOf } from './DetailDialog';
 import { byKey, differencePage, differenceWords, type DifferenceRow } from './differenceText';
 import FileDrop from './FileDrop';
 import { GlpiOff, GlpiReadButton, GlpiSourceLine } from './GlpiSource';
 import {
-  type Change, ChangeGroup, ChangeRow, Changes, CountLink, Empty, Fold, IMPORT_WIDTH, ImportHeader, KadMark, More, Nothing, type Question, Questions, ResultLine, Section, SourceText, Tag,
+  type Change, ChangeGroup, ChangeRow, Changes, CountLink, Empty, Fold, IMPORT_WIDTH, ImportHeader, KadMark, More, Nothing, type Question, Questions, ResultLine, rowActionSx, Section, SourceText, Tag,
 } from './importParts';
 import InventoryHistory from './InventoryHistory';
 import { namesServers, serverQuestion, serversText, softwareQuestion, unreadableText, updatesText, versionsText } from './inventoryQuestions';
-import { isWithheld, K, osText, reasonText, sourceName, sourceText, targetName, targetRef } from './inventoryText';
+import { asType, isNewTarget, isWithheld, K, NEW_UTILITY, type NewTarget, osText, publisherName, reasonText, SET_ASIDE, sourceName, sourceText, targetName, targetRef, typeOf } from './inventoryText';
 import KadProgress from './KadProgress';
 import NewServers from './NewServers';
 import NewServersDialog from './NewServersDialog';
@@ -53,9 +56,15 @@ import { useRows } from './useRows';
 /** The most the server gives at once: to read a whole list. */
 const ALL = 200;
 const KAD_POLL_MS = 3000;
+/** What the software becomes, in the order of its groups. */
+const TYPES = ['application', 'technology', 'utility'] as const;
+const VULNERABILITY_SETTINGS = '/it-ops/settings/vulnerabilities';
 const LIST_KEY = [...INVENTORY_KEY, 'list'] as const;
 /** The lines the inventory and the records keep saying differently, among what is left aside. */
 const KEPT = 'kept_as_is';
+
+/** The words of a new record, by its type: in its menu, and in the notice of a choice. */
+const NEW_AS: Record<InventorySoftwareType, 'new' | 'new_utility' | 'new_application'> = { application: 'new_application', technology: 'new', utility: 'new_utility' };
 
 const idOf = ({ id }: { id: string }) => id;
 /** Two versions of one technology on a machine are two rows of one key. */
@@ -87,6 +96,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const { config } = useFeatures();
   const { hasLevel } = useAuth();
   const applications = hasLevel('applications', 'member');
+  /** Whether this person may say that new utilities are listed, or not. */
+  const setsUtilities = config.features.vulnerabilityFeed && hasLevel('settings', 'admin');
   const locations = useLocationOptions();
   const [searchParams] = useSearchParams();
 
@@ -147,7 +158,12 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const created = useRows(...listOf('created', { ...byName, state: 'ready', action: 'create' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
   const linked = useRows(...listOf('linked', { ...byName, state: 'ready', action: 'link' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
   const updated = useRows(...listOf('updated', { ...byName, state: 'applied', updates: true }, inventoryApi.listServers), idOf, some(toUpdate));
-  const software = useRows(...listOf('software', { ...bySoftware, state: 'ready' }, inventoryApi.listSoftware), idOf, some(summary?.software.ready));
+  const ofType = (type: InventorySoftwareType) => listOf(`software-${type}`, { ...bySoftware, state: 'ready', type }, inventoryApi.listSoftware);
+  const software = {
+    application: useRows(...ofType('application'), idOf, some(summary?.ready_types.application)),
+    technology: useRows(...ofType('technology'), idOf, some(summary?.ready_types.technology)),
+    utility: useRows(...ofType('utility'), idOf, some(summary?.ready_types.utility)),
+  };
   const aside = (kind: 'software' | 'servers') => started && asideOpen && !!reason && reason !== KEPT && some(summary?.set_aside_reasons[kind][reason]);
   const asideServers = useRows(...listOf('aside-servers', { ...byName, state: 'set_aside', reason: reason ?? undefined }, inventoryApi.listServers), idOf, aside('servers'));
   const asideSoftware = useRows(...listOf('aside-software', { ...bySoftware, state: 'set_aside', reason: reason ?? undefined }, inventoryApi.listSoftware), idOf, aside('software'));
@@ -202,7 +218,33 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   );
   const linkTo = (row: InventorySoftware, target: InventoryNamedTarget) => {
     setAsking(null);
-    onSoftware(row, { action: 'link', target: targetRef(target) }, target.kind === 'new' || target.kind === 'new_application' ? target.kind : 'chosen', { target: targetName(t, target) });
+    onSoftware(row, { action: 'link', target: targetRef(target) }, isNewTarget(target) ? NEW_AS[typeOf(target)] : 'chosen', { target: targetName(t, target) });
+  };
+  /** Whether new utilities are listed: the choice of the settings, taken where they show. */
+  const listUtilities = async (listed: boolean, undone = false) => {
+    setRefusal(null);
+    try {
+      await api.patch(VULNERABILITY_SETTINGS, { utilities_inventoried: listed });
+      if (!undone) notify({ message: t(`${K}done.${listed ? 'utilitiesListed' : 'utilitiesLeft'}`), undo: () => listUtilities(!listed, true) });
+      setReason(null);
+      void queryClient.invalidateQueries({ queryKey: ['it-ops-settings', 'vulnerabilities'] });
+      await refresh();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}refusal.failed`)));
+    }
+  };
+  /** The workstations left aside, back with their software. */
+  const takeWorkstations = async () => {
+    setWorking(true);
+    try {
+      const rows = await readAll(inventoryApi.listServers, { source, state: 'set_aside', reason: 'workstation' });
+      send([{ kind: 'servers', rows, decision: { action: 'create' } }], said('workstations', null));
+      await settled();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
+    } finally {
+      setWorking(false);
+    }
   };
   const create = (row: InventoryServer) => {
     // The server proposes the type, the environment and the site; without any site there is nothing to propose.
@@ -310,8 +352,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     })),
     ...askedSoftware.rows.filter(stays('software')).map((row): Question => ({
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), on: onServers(row, t(`${K}review.on`, { servers: serversText(t, row) })),
-      ...softwareQuestion(t, row, applications, {
-        accept: () => onSoftware(row, { action: 'accept' }, row.suggested === 'set_aside' ? 'ignored' : 'accepted'),
+      ...softwareQuestion(t, row, {
+        accept: () => onSoftware(row, { action: 'accept' }, row.suggested === SET_ASIDE ? 'ignored' : row.suggested === NEW_UTILITY ? NEW_AS.utility : 'accepted'),
         link: (target) => linkTo(row, target),
         choose: () => setAsking({ ask: 'software', row, settled: false }),
         ignore: () => onSoftware(row, { action: 'set_aside' }, 'ignored'),
@@ -359,23 +401,42 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       };
     }),
   ];
-  const softwareRows = software.rows.filter(stays('software')).map((row): Change => {
+  /** The type of a record to create, changed on the line. */
+  const typeMenu = (row: InventorySoftware, target: NewTarget) => {
+    const type = typeOf(target);
+    return (
+      <Select
+        variant="standard"
+        value={type}
+        onChange={(event) => linkTo(row, asType(target, event.target.value as InventorySoftwareType))}
+        SelectDisplayProps={{ 'aria-label': t(`${K}proposal.typeOf`, { name: row.name }) } as React.HTMLAttributes<HTMLDivElement>}
+        sx={{ ...inlineControlSx, ml: 1, fontSize: 12 }}
+      >
+        {TYPES.filter((one) => one !== 'application' || applications || type === one).map((one) => <MenuItem key={one} value={one} sx={drawerMenuItemSx}>{t(`${K}proposal.${NEW_AS[one]}`)}</MenuItem>)}
+      </Select>
+    );
+  };
+  const softwareChange = (row: InventorySoftware): Change => {
     const { target, fills } = row;
-    const fresh = target && !isWithheld(target) && !('reference' in target);
+    const fresh = isNewTarget(target);
     const filled = fills?.total ? [t(`${K}proposal.number`, { numbers: fills.items.map(({ number }) => number).join(', ') }), fills.total > fills.items.length && t(`${K}versions.more`, { count: fills.total - fills.items.length })].filter(Boolean).join(' · ') : null;
+    // On a new record his reason is read at once: it says the type too.
+    const reasoned = fresh && row.decided_by === 'kad' && row.decision_note;
     return {
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), note: unreadableText(t, row) || null,
       to: target && (
         <>
           {targetName(t, target)}
-          {fresh ? <Tag>{t(`${K}proposal.${target.kind === 'new_application' ? 'newApplicationTag' : 'newTechnologyTag'}`)}</Tag> : 'reference' in target && target.reference && <Tag>{target.reference}</Tag>}
+          {fresh ? typeMenu(row, target) : 'reference' in target && target.reference && <Tag>{target.reference}</Tag>}
           {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
+          {reasoned && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}><KadMark /> {reasoned}</Box>}
         </>
       ),
-      side: <>{onServers(row, serversText(t, row))}{row.decided_by === 'kad' && <>{' · '}{byKad(row)}</>}</>,
+      side: <>{onServers(row, serversText(t, row))}{row.decided_by === 'kad' && !reasoned && <>{' · '}{byKad(row)}</>}</>,
       actions: [correct(row)],
     };
-  });
+  };
+  const softwareRows = Object.fromEntries(TYPES.map((type) => [type, software[type].rows.filter(stays('software')).map(softwareChange)])) as Record<InventorySoftwareType, Change[]>;
   const back = (onClick: () => void) => ({ key: 'back', label: t(`${K}actions.takeBack`), onClick });
   const why = (row: InventoryServer | InventorySoftware) => (row.reason === 'person' ? reasonText(t, row) : row.decision_note);
   /** What a rule left aside comes back by saying what it is. */
@@ -386,7 +447,10 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     })),
     ...asideSoftware.rows.filter(stays('software')).map((row): Change => ({
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), to: why(row), side: onServers(row, serversText(t, row)),
-      actions: [back(() => (row.decided_by === 'rule' ? setAsking({ ask: 'software', row, settled: false }) : onSoftware(row, 'undo', 'takenBack')))],
+      actions: [back(() => (
+        // One utility among those left aside: this one is recorded, the others stay there.
+        row.reason === NEW_UTILITY ? linkTo(row, row.target && !isWithheld(row.target) ? row.target : { kind: 'new', name: row.name, editor: publisherName(row.publisher) || null, as: 'utility' })
+          : row.decided_by === 'rule' ? setAsking({ ask: 'software', row, settled: false }) : onSoftware(row, 'undo', 'takenBack')))],
     })),
     ...differenceRows(keptDifferences.rows).map((item): Change => {
       const words = differenceWords(t, locale, item);
@@ -395,12 +459,16 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   ];
 
   // ---------- The screen ----------
-  const lists = [askedServers, askedSoftware, askedDifferences, created, linked, updated, software, takenDifferences];
+  const lists = [askedServers, askedSoftware, askedDifferences, created, linked, updated, ...Object.values(software), takenDifferences];
   const failed = lists.some((list) => list.failed) || differenceCounts.isError;
-  const loaded = started && !!differenceCounts.data && lists.every((list) => list.ready);
+  const allRead = started && !!differenceCounts.data && lists.every((list) => list.ready);
+  // Once shown, the page stays while the first row of a list is read: an answer given meanwhile must reach its button.
+  const [shown, setShown] = React.useState(false);
+  if (allRead && !shown) setShown(true);
+  const loaded = started && (allRead || shown);
   const asked = (summary ? summary.software.to_decide + summary.servers.to_decide : 0) + differs.open;
   const askedFound = q ? askedServers.total + askedSoftware.total + askedDifferences.total : asked;
-  const changesFound = q ? created.total + linked.total + updated.total + software.total + takenDifferences.total : toWrite;
+  const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total : toWrite;
   const left = (summary ? summary.software.set_aside + summary.servers.set_aside : 0) + differs.keep;
   const suggested = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
   const waitsForKad = kadRuns && !peeking;
@@ -424,12 +492,15 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     if (!result) return null;
     const { report } = result;
     const refusedOf = (...kinds: string[]) => report.refused.items.filter(({ kind }) => kinds.includes(kind)).length;
-    const parts = ([
-      ['serversCreated', report.servers.created],
-      ['serversLinked', report.servers.linked],
-      ['software', Math.max(0, result.software - refusedOf('software'))],
-      ['records', Math.max(0, result.updates - refusedOf('operating_system', 'difference'))],
-    ] as const).filter(([, count]) => count > 0).map(([key, count]) => t(`${K}result.${key}`, { count }));
+    const said = (counts: ReadonlyArray<readonly [string, number]>) => counts.filter(([, count]) => count > 0).map(([key, count]) => t(`${K}result.${key}`, { count }));
+    // The new records are among the software linked: how many of each type.
+    const made = said([['applications', report.applications.created ?? 0], ['technologies', report.technologies.created], ['utilities', report.utilities?.created ?? 0]]);
+    const linkedSoftware = said([['software', Math.max(0, result.software - refusedOf('software'))]]).map((text) => (made.length > 0 ? `${text} (${made.join(', ')})` : text));
+    const parts = [
+      ...said([['serversCreated', report.servers.created], ['serversLinked', report.servers.linked]]),
+      ...linkedSoftware,
+      ...said([['records', Math.max(0, result.updates - refusedOf('operating_system', 'difference'))]]),
+    ];
     return [
       parts.length > 0 ? t(`${K}result.done`, { what: parts.join(', ') }) : t(`${K}result.nothing`),
       report.refused.total > 0 && t(`${K}result.refused`, { count: report.refused.total }),
@@ -456,7 +527,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       { key: 'created', count: created.total, rows: newRows.length },
       { key: 'linked', count: linked.total, rows: linkedRows.length },
       { key: 'updated', count: updated.total + takenDifferences.total, rows: updatedRows.length },
-      { key: 'software', count: software.total, rows: softwareRows.length },
+      ...TYPES.map((type) => ({ key: type as string, count: software[type].total, rows: softwareRows[type].length })),
     ].filter(({ rows }) => rows > 0);
     const title = (key: string) => t(`${K}groupsOfChanges.${key}`, { count: groups.find((group) => group.key === key)?.count ?? 0 });
     const shows = (key: string) => groups.some((group) => group.key === key);
@@ -517,7 +588,18 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
               )}
               {shows('linked') && <ChangeGroup title={title('linked')}>{linkedRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(linked)}</ChangeGroup>}
               {shows('updated') && <ChangeGroup title={title('updated')}>{updatedRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(updated)}{nextOf(takenDifferences)}</ChangeGroup>}
-              {shows('software') && <ChangeGroup title={title('software')}>{softwareRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(software)}</ChangeGroup>}
+              {TYPES.filter(shows).map((type) => (
+                <ChangeGroup
+                  key={type}
+                  title={title(type)}
+                  action={type === 'utility' && setsUtilities && summary.utilities_inventoried
+                    ? <Box component="button" type="button" disabled={working || writing} onClick={() => { void listUtilities(false); }} sx={rowActionSx}>{t(`${K}review.leaveUtilities`)}</Box>
+                    : undefined}
+                >
+                  {softwareRows[type].map((row) => <ChangeRow key={row.key} row={row} />)}
+                  {nextOf(software[type])}
+                </ChangeGroup>
+              ))}
             </Changes>
           </Section>
         )}
@@ -532,6 +614,11 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
               open={reason}
               onOpen={setReason}
             >
+              {reason === NEW_UTILITY && setsUtilities && !summary.utilities_inventoried && (
+                <Box sx={{ px: 1.75, py: 0.5, fontSize: 13 }}>
+                  <Box component="button" type="button" disabled={working || writing} onClick={() => { void listUtilities(true); }} sx={tealLinkSx}>{t(`${K}review.listUtilities`)}</Box>
+                </Box>
+              )}
               {asideRows.length > 0
                 ? asideRows.map((row) => <ChangeRow key={row.key} row={row} />)
                 : [asideServers, asideSoftware, keptDifferences].every((list) => list.ready) && q ? <Box sx={{ px: 1.75, fontSize: 13, color: 'kanap.text.tertiary' }}>{t(`${K}empty.noMatch`)}</Box> : null}
@@ -543,6 +630,13 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     );
   };
 
+  const { total: desks = 0, systems = [] } = summary?.workstations ?? {};
+  const desksLine = desks > 0 && (
+    <>
+      {' · '}{systems.length === 1 ? t(`${K}source.workstationsOf`, { count: desks, system: systems[0] }) : t(`${K}source.workstations`, { count: desks })}{' '}
+      <Box component="button" type="button" disabled={working || writing} aria-label={`${t(`${K}actions.takeBack`)}: ${t(`${K}groups.workstation`)}`} onClick={() => { void takeWorkstations(); }} sx={{ ...tealLinkSx, fontSize: 13 }}>{t(`${K}actions.takeBack`)}</Box>
+    </>
+  );
   const lines = started && !dropping;
   const searches = lines && loaded && !failed && (!!typed || asked + toWrite > 10 || asideOpen);
   return (
@@ -561,11 +655,11 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       {summaryQuery.isError && !summary && (
         <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>
       )}
-      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read} held={held} />}
+      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read} held={held} aside={desksLine} />}
       {!glpi && read && !dropping && (
-        <SourceText>{sourceText(t, { source: label, date: formatShortDateTime(read.last_read_at, locale), ...held })}</SourceText>
+        <SourceText>{sourceText(t, { source: label, date: formatShortDateTime(read.last_read_at, locale), ...held })}{desksLine}</SourceText>
       )}
-      {result && lines && <ResultLine onDetail={() => setReporting(true)} onClose={() => setResult(null)}>{resultText()}</ResultLine>}
+      {result && lines && <ResultLine link={(result.report.utilities?.created ?? 0) > 0 ? { to: softwareListPath('utility'), label: t(`${K}result.seeUtilities`) } : null} onDetail={() => setReporting(true)} onClose={() => setResult(null)}>{resultText()}</ResultLine>}
       {notes.length > 0 && lines && <Alert severity="info" onClose={() => setNotes([])} sx={{ mt: 1.5 }}>{notes.map((note) => <div key={note}>{note}</div>)}</Alert>}
       {refusal && <Alert severity="warning" onClose={() => setRefusal(null)} sx={{ mt: 1.5 }}>{refusal}</Alert>}
       {searches && (

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { InventoryNamedTarget, InventoryServer, InventorySoftware } from '../../../api/endpoints/inventory';
 import type { Answer } from './importParts';
-import { K, proposedChoice, publisherName, reasonText, SET_ASIDE } from './inventoryText';
+import { K, NEW_UTILITY, proposedChoice, publisherName, reasonText, SET_ASIDE } from './inventoryText';
 
 /** The questions of a software and of a server, in plain words, with what each answer does. */
 
@@ -34,7 +34,7 @@ function whyOf(t: TFunction, row: InventorySoftware | InventoryServer): string {
 
 export type SoftwareAnswers = { accept: () => void; link: (target: InventoryNamedTarget) => void; choose: () => void; ignore: () => void };
 
-export function softwareQuestion(t: TFunction, row: InventorySoftware, applications: boolean, does: SoftwareAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
+export function softwareQuestion(t: TFunction, row: InventorySoftware, does: SoftwareAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
   const ignore: Answer = { key: 'ignore', label: t(`${K}actions.ignore`), onClick: does.ignore };
   const kad = !!row.suggested;
   if (row.suggested === SET_ASIDE) {
@@ -57,14 +57,13 @@ export function softwareQuestion(t: TFunction, row: InventorySoftware, applicati
     };
   }
   const editor = publisherName(row.publisher) || null;
-  const known = row.reason !== 'unknown';
+  // Nothing places it: most often a small tool.
   return {
-    kad, ask: t(`${K}ask.${known ? 'what' : 'unknown'}`),
-    why: join([known && whyOf(t, row), withheld && `${withheld}.`, editor && t(`${K}picker.publisher`, { name: editor })]),
+    kad, ask: t(`${K}ask.utility`),
+    why: join([whyOf(t, row), withheld && `${withheld}.`, editor && t(`${K}picker.publisher`, { name: editor })]),
     answers: [
-      ...(applications ? [{ key: 'application', label: t(`${K}ask.application`), onClick: () => does.link({ kind: 'new_application', name: row.name, editor }) }] : []),
-      { key: 'technology', label: t(`${K}ask.technology`), onClick: () => does.link({ kind: 'new', name: row.name, editor }) },
-      { key: 'choose', label: t(`${K}ask.known`), onClick: does.choose },
+      { key: 'utility', label: t(`${K}ask.yesUtility`), onClick: () => (row.suggested === NEW_UTILITY ? does.accept() : does.link({ kind: 'new', name: row.name, editor, as: 'utility' })) },
+      { key: 'choose', label: t(`${K}actions.other`), onClick: does.choose },
       ignore,
     ],
   };

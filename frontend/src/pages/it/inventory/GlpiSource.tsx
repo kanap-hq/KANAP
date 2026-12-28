@@ -67,7 +67,7 @@ export function GlpiReadButton({ glpi, onRefused }: { glpi: InventoryGlpi; onRef
 }
 
 /** When GLPI was last read, what it held, and what that reading could not say. */
-export function GlpiSourceLine({ glpi, read, held }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined; held: { servers: number; software: number } }) {
+export function GlpiSourceLine({ glpi, read, held, aside }: { /** The machines left aside, with the way to take them back. */ aside?: React.ReactNode; glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined; held: { servers: number; software: number } }) {
   const { t } = useTranslation(['it', 'errors']);
   const locale = useLocale();
   const { last } = glpi;
@@ -86,7 +86,7 @@ export function GlpiSourceLine({ glpi, read, held }: { glpi: InventoryGlpi; read
   ];
   return (
     <SourceText status>
-      {lines.filter(Boolean).map((line) => <div key={String(line)}>{line}</div>)}
+      {lines.filter(Boolean).map((line, index) => <div key={String(line)}>{line}{index === 0 && aside}</div>)}
       {/* Without a server, the empty list says it. */}
       {!glpi.enabled && read && <div><GlpiOff /></div>}
     </SourceText>

@@ -1107,7 +1107,11 @@
         "servers_one": "{{count, count}} server",
         "servers_other": "{{count, count}} servers",
         "software_one": "{{count, count}} program",
-        "software_other": "{{count, count}} programs"
+        "software_other": "{{count, count}} programs",
+        "workstations_one": "{{count, count}} workstation left aside",
+        "workstations_other": "{{count, count}} workstations left aside",
+        "workstationsOf_one": "{{count, count}} {{system}} workstation left aside",
+        "workstationsOf_other": "{{count, count}} {{system}} workstations left aside"
       },
       "sources": {
         "file": "File",
@@ -1181,8 +1185,9 @@
         "number": "Exact number to fill: {{numbers}}",
         "systemNumber": "{{from}}, exact number to fill: {{numbers}}",
         "new_application": "New application",
-        "newTechnologyTag": "new technology",
-        "newApplicationTag": "new application"
+        "utility": "Existing utility",
+        "new_utility": "New utility",
+        "typeOf": "Type of {{name}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1196,7 +1201,7 @@
         "target_deleted": "What it was linked to has been deleted.",
         "refused": "Its record refused it.",
         "rule": "Known to Kadratis.",
-        "technology_name": "Same name and publisher as your technology.",
+        "technology_name": "Same name and publisher as your record.",
         "catalog_name": "Same name and publisher in the catalog.",
         "cve_name": "Same name and publisher on CVE.org.",
         "person": "Decided by {{name}}.",
@@ -1219,7 +1224,9 @@
         "fqdn": "Same full name.",
         "name": "Same name.",
         "workstation": "A workstation.",
-        "same_name": "Two machines of the inventory have this name."
+        "same_name": "Two machines of the inventory have this name.",
+        "application_name": "Same name as your application.",
+        "utility": "A utility, and you do not record them."
       },
       "groups": {
         "person": "Ignored by a person",
@@ -1233,7 +1240,8 @@
         "workstation": "Workstations",
         "other": "Other reasons",
         "hint": "What is left aside stays there in later imports, until you take it back.",
-        "kept_as_is": "Records kept as they are"
+        "kept_as_is": "Records kept as they are",
+        "utility": "Utilities, which you do not record"
       },
       "versions": {
         "unreadable": "{{versions}}: not a version number, ignored",
@@ -1255,7 +1263,12 @@
         "newServer": "{{name}}: new server",
         "taken": "{{name}}: the record will follow the inventory",
         "keptAsIs": "{{name}}: your record stays as it is",
-        "willRetire": "{{name}}: the record will be retired"
+        "willRetire": "{{name}}: the record will be retired",
+        "new_utility": "{{name}}: new utility",
+        "utilitiesLeft": "Utilities will no longer be recorded. You can change this in the settings.",
+        "utilitiesListed": "Utilities are recorded again.",
+        "workstations_one": "{{count, count}} workstation taken back",
+        "workstations_other": "{{count, count}} workstations taken back"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",
@@ -1281,7 +1294,7 @@
       },
       "picker": {
         "serverTitle": "Which server is {{name}}?",
-        "searchSoftware": "Technology or application",
+        "searchSoftware": "Technology, utility or application",
         "searchServer": "Server name or reference",
         "proposals": "Proposals",
         "results": "Results",
@@ -1300,11 +1313,12 @@
         "otherPublisher": "Another publisher",
         "knownCves_one": "{{count, count}} vulnerability",
         "knownCves_other": "{{count, count}} vulnerabilities",
-        "newTechnologyHint": "A program followed by its versions and vulnerabilities.",
-        "newApplicationHint": "A service for users, with its owners and a deployment in the environment of each server.",
+        "newTechnologyHint": "Other applications depend on it: database, web server, language.",
+        "newApplicationHint": "Your teams use it and you manage it: owners, budget, deployments.",
         "softwareTitle": "What is {{name}}?",
         "otherwise": "Otherwise",
-        "ignoreHint": "It goes to what is left aside. You can take it back later."
+        "ignoreHint": "It goes to what is left aside. You can take it back later.",
+        "newUtilityHint": "A common tool installed on your servers, to record and to watch, nothing more."
       },
       "create": {
         "kind": "Type",
@@ -1329,8 +1343,8 @@
         "technologies_other": "technologies created",
         "versions_one": "version added",
         "versions_other": "versions added",
-        "linksCreated_one": "link created between a server and a technology",
-        "linksCreated_other": "links created between servers and technologies",
+        "linksCreated_one": "program added to a server",
+        "linksCreated_other": "programs added to servers",
         "linksUpdated_one": "link updated",
         "linksUpdated_other": "links updated",
         "operatingSystems_one": "operating system updated",
@@ -1359,7 +1373,9 @@
         "deployments_one": "deployment created",
         "deployments_other": "deployments created",
         "retired_one": "record retired",
-        "retired_other": "records retired"
+        "retired_other": "records retired",
+        "utilities_one": "utility created",
+        "utilities_other": "utilities created"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1530,28 +1546,30 @@
         "forAll": "For all of them",
         "several": "Several values",
         "choose": "Choose",
-        "confirm": "Confirm these servers"
+        "confirm": "Confirm these servers",
+        "leaveUtilities": "Stop recording utilities",
+        "listUtilities": "Record utilities again"
       },
       "ask": {
         "is": "Is this {{name}}?",
         "yes": "Yes, {{name}}",
         "ignore": "Ignore it?",
         "yesIgnore": "Yes, ignore",
-        "unknown": "Kadratis does not know this name. It is…",
-        "what": "What is it?",
-        "application": "An application",
-        "technology": "A technology",
         "known": "Already in Kadratis…",
         "isServer": "Is this your server {{name}}?",
         "noRecord": "Which server is it?",
         "waiting_one": "{{count, count}} program waits for this answer.",
-        "waiting_other": "{{count, count}} programs wait for this answer."
+        "waiting_other": "{{count, count}} programs wait for this answer.",
+        "utility": "A utility?",
+        "yesUtility": "Yes, a utility"
       },
       "groupsOfChanges": {
         "created": "New servers ({{count, count}})",
         "linked": "Servers already in Kadratis ({{count, count}})",
         "updated": "Records updated ({{count, count}})",
-        "software": "Software ({{count, count}})"
+        "application": "Applications ({{count, count}})",
+        "technology": "Technologies ({{count, count}})",
+        "utility": "Utilities ({{count, count}})"
       },
       "result": {
         "done": "Kadratis is up to date: {{what}}.",
@@ -1573,7 +1591,14 @@
         "assetsUpdated_one": "{{count, count}} record updated",
         "assetsUpdated_other": "{{count, count}} records updated",
         "assetsRetired_one": "{{count, count}} record retired",
-        "assetsRetired_other": "{{count, count}} records retired"
+        "assetsRetired_other": "{{count, count}} records retired",
+        "applications_one": "{{count, count}} new application",
+        "applications_other": "{{count, count}} new applications",
+        "technologies_one": "{{count, count}} new technology",
+        "technologies_other": "{{count, count}} new technologies",
+        "utilities_one": "{{count, count}} new utility",
+        "utilities_other": "{{count, count}} new utilities",
+        "seeUtilities": "See the utilities"
       }
     },
     "interfaces": {

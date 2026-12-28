@@ -1107,7 +1107,11 @@
         "servers_one": "{{count, count}} serveur",
         "servers_other": "{{count, count}} serveurs",
         "software_one": "{{count, count}} logiciel",
-        "software_other": "{{count, count}} logiciels"
+        "software_other": "{{count, count}} logiciels",
+        "workstations_one": "{{count, count}} poste de travail laissé de côté",
+        "workstations_other": "{{count, count}} postes de travail laissés de côté",
+        "workstationsOf_one": "{{count, count}} poste {{system}} laissé de côté",
+        "workstationsOf_other": "{{count, count}} postes {{system}} laissés de côté"
       },
       "sources": {
         "file": "Fichier",
@@ -1181,8 +1185,9 @@
         "number": "Numéro exact à remplir : {{numbers}}",
         "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}",
         "new_application": "Nouvelle application",
-        "newTechnologyTag": "nouvelle technologie",
-        "newApplicationTag": "nouvelle application"
+        "utility": "Utilitaire existant",
+        "new_utility": "Nouvel utilitaire",
+        "typeOf": "Type de {{name}}"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1196,7 +1201,7 @@
         "target_deleted": "Ce à quoi il était lié a été supprimé.",
         "refused": "Sa fiche l’a refusé.",
         "rule": "Connu de Kadratis.",
-        "technology_name": "Même nom et même éditeur que votre technologie.",
+        "technology_name": "Même nom et même éditeur que votre fiche.",
         "catalog_name": "Même nom et même éditeur dans le catalogue.",
         "cve_name": "Même nom et même éditeur sur CVE.org.",
         "person": "Décidé par {{name}}.",
@@ -1219,7 +1224,9 @@
         "fqdn": "Même nom complet.",
         "name": "Même nom.",
         "workstation": "Un poste de travail.",
-        "same_name": "Deux machines de l’inventaire portent ce nom."
+        "same_name": "Deux machines de l’inventaire portent ce nom.",
+        "application_name": "Même nom que votre application.",
+        "utility": "Un utilitaire, et vous ne les recensez pas."
       },
       "groups": {
         "person": "Ignorés par une personne",
@@ -1233,7 +1240,8 @@
         "workstation": "Postes de travail",
         "other": "Autres raisons",
         "hint": "Ce qui est laissé de côté le reste aux prochains imports, jusqu’à ce que vous le repreniez.",
-        "kept_as_is": "Fiches gardées telles quelles"
+        "kept_as_is": "Fiches gardées telles quelles",
+        "utility": "Utilitaires, que vous ne recensez pas"
       },
       "versions": {
         "unreadable": "{{versions}} : pas un numéro de version, ignoré",
@@ -1255,7 +1263,12 @@
         "newServer": "{{name}} : nouveau serveur",
         "taken": "{{name}} : la fiche suivra l’inventaire",
         "keptAsIs": "{{name}} : votre fiche reste telle quelle",
-        "willRetire": "{{name}} : la fiche sera retirée"
+        "willRetire": "{{name}} : la fiche sera retirée",
+        "new_utility": "{{name}} : nouvel utilitaire",
+        "utilitiesLeft": "Les utilitaires ne seront plus recensés. Le choix se retrouve dans les paramètres.",
+        "utilitiesListed": "Les utilitaires sont de nouveau recensés.",
+        "workstations_one": "{{count, count}} poste repris",
+        "workstations_other": "{{count, count}} postes repris"
       },
       "refusal": {
         "title_one": "{{count, count}} laissé tel quel : {{reasons}}.",
@@ -1281,7 +1294,7 @@
       },
       "picker": {
         "serverTitle": "Quel serveur est {{name}} ?",
-        "searchSoftware": "Technologie ou application",
+        "searchSoftware": "Technologie, utilitaire ou application",
         "searchServer": "Nom ou référence du serveur",
         "proposals": "Propositions",
         "results": "Résultats",
@@ -1300,11 +1313,12 @@
         "otherPublisher": "Autre éditeur",
         "knownCves_one": "{{count, count}} vulnérabilité",
         "knownCves_other": "{{count, count}} vulnérabilités",
-        "newTechnologyHint": "Un logiciel suivi par ses versions et ses vulnérabilités.",
-        "newApplicationHint": "Un service rendu aux utilisateurs, avec ses responsables et un déploiement dans l’environnement de chaque serveur.",
+        "newTechnologyHint": "D’autres applications en dépendent : base de données, serveur web, langage.",
+        "newApplicationHint": "Vos équipes s’en servent et vous la gérez : responsables, budget, déploiements.",
         "softwareTitle": "Qu’est-ce que {{name}} ?",
         "otherwise": "Sinon",
-        "ignoreHint": "La ligne rejoint ce qui est laissé de côté. Vous pourrez la reprendre."
+        "ignoreHint": "La ligne rejoint ce qui est laissé de côté. Vous pourrez la reprendre.",
+        "newUtilityHint": "Un outil courant, installé sur vos serveurs : à recenser et à surveiller, sans plus."
       },
       "create": {
         "kind": "Type",
@@ -1329,8 +1343,8 @@
         "technologies_other": "technologies créées",
         "versions_one": "version ajoutée",
         "versions_other": "versions ajoutées",
-        "linksCreated_one": "lien créé entre un serveur et une technologie",
-        "linksCreated_other": "liens créés entre des serveurs et des technologies",
+        "linksCreated_one": "logiciel ajouté à un serveur",
+        "linksCreated_other": "logiciels ajoutés à des serveurs",
         "linksUpdated_one": "lien mis à jour",
         "linksUpdated_other": "liens mis à jour",
         "operatingSystems_one": "système d’exploitation mis à jour",
@@ -1359,7 +1373,9 @@
         "deployments_one": "déploiement créé",
         "deployments_other": "déploiements créés",
         "retired_one": "fiche retirée",
-        "retired_other": "fiches retirées"
+        "retired_other": "fiches retirées",
+        "utilities_one": "utilitaire créé",
+        "utilities_other": "utilitaires créés"
       },
       "reports": {
         "read": "Lecture de {{source}}",
@@ -1530,28 +1546,30 @@
         "forAll": "Pour tous",
         "several": "Plusieurs valeurs",
         "choose": "Choisir",
-        "confirm": "Confirmer ces serveurs"
+        "confirm": "Confirmer ces serveurs",
+        "leaveUtilities": "Ne plus recenser les utilitaires",
+        "listUtilities": "Recenser de nouveau les utilitaires"
       },
       "ask": {
         "is": "Est-ce {{name}} ?",
         "yes": "Oui, {{name}}",
         "ignore": "L’ignorer ?",
         "yesIgnore": "Oui, ignorer",
-        "unknown": "Kadratis ne connaît pas ce nom. C’est…",
-        "what": "Qu’est-ce que c’est ?",
-        "application": "Une application",
-        "technology": "Une technologie",
         "known": "Déjà dans Kadratis…",
         "isServer": "Est-ce votre serveur {{name}} ?",
         "noRecord": "Quel serveur est-ce ?",
         "waiting_one": "{{count, count}} logiciel attend cette réponse.",
-        "waiting_other": "{{count, count}} logiciels attendent cette réponse."
+        "waiting_other": "{{count, count}} logiciels attendent cette réponse.",
+        "utility": "Un utilitaire ?",
+        "yesUtility": "Oui, un utilitaire"
       },
       "groupsOfChanges": {
         "created": "Nouveaux serveurs ({{count, count}})",
         "linked": "Serveurs déjà dans Kadratis ({{count, count}})",
         "updated": "Fiches mises à jour ({{count, count}})",
-        "software": "Logiciels ({{count, count}})"
+        "application": "Applications ({{count, count}})",
+        "technology": "Technologies ({{count, count}})",
+        "utility": "Utilitaires ({{count, count}})"
       },
       "result": {
         "done": "Kadratis est à jour : {{what}}.",
@@ -1573,7 +1591,14 @@
         "assetsUpdated_one": "{{count, count}} fiche mise à jour",
         "assetsUpdated_other": "{{count, count}} fiches mises à jour",
         "assetsRetired_one": "{{count, count}} fiche retirée",
-        "assetsRetired_other": "{{count, count}} fiches retirées"
+        "assetsRetired_other": "{{count, count}} fiches retirées",
+        "applications_one": "{{count, count}} nouvelle application",
+        "applications_other": "{{count, count}} nouvelles applications",
+        "technologies_one": "{{count, count}} nouvelle technologie",
+        "technologies_other": "{{count, count}} nouvelles technologies",
+        "utilities_one": "{{count, count}} nouvel utilitaire",
+        "utilities_other": "{{count, count}} nouveaux utilitaires",
+        "seeUtilities": "Voir les utilitaires"
       }
     },
     "interfaces": {
