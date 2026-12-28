@@ -15,7 +15,7 @@ Your records change only with this button. There is one exception: the automatic
 
 - Path: **IT Landscape > Inventory import**, in the **Infrastructure** group, under **Assets**
 - Route: `/it/inventory`
-- Permission: `infrastructure:admin`, to see the page and for everything it does. To link software to one of your applications, you also need `applications:member`.
+- Permission: `infrastructure:admin`, to see the page and for everything it does. To link software to one of your applications, you also need `applications:member`. To stop or resume recording utilities, you need `settings:admin`.
 
 An application you cannot read shows as "An application you cannot see". Someone who can see it answers that row.
 
@@ -49,7 +49,7 @@ Write one row per software and server. Only the **Server** column is required. A
 | **Server ID** | Its identifier in your inventory tool. It recognises the server from one file to the next, even after a rename. |
 | **Full name (FQDN)** | For example `srv-app-01.example.com`. It recognises the server when there is no identifier. |
 | **Serial number** | The surest way to find the server among your assets. |
-| **Machine type** | For example `server` or `laptop`. It sets workstations apart. |
+| **Machine type** | For example `server` or `laptop`. It sets workstations apart. Windows 10 and 11 machines are workstations, whatever this column says. |
 | **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. For Linux, the build is the running kernel, as `uname -r` gives it. |
 | **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. A text such as `latest` or `installed` is not a version number: see [Versions without a number](#versions-without-a-number). |
 | **Package format** | For a Linux package: `deb`, `rpm` or `apk`. With it, and every package of the server in the file, the [Linux packages](vulnerabilities.md#linux-packages) are examined one by one. |
@@ -93,13 +93,13 @@ The software of a server that waits for an answer waits with it.
 
 ### Software
 
-When Kadratis has a proposal, it asks you to confirm it. **Something else** opens the other proposals and a search in your technologies, your applications, the catalog and the names of CVE.org.
+Kadratis gives each software one of the [three types](utilities.md#three-types): application, technology or utility. A product of the catalog is a technology. Agents, browsers, office and administration tools are utilities. Software with the name of one of your applications joins that application.
 
-When it does not know the name, you say what it is:
+Kadratis asks you only about the software it cannot place:
 
-- **An application**: a program written for you, or a service with its own owners. The update creates the application, with a deployment in the environment of each server that has the software, and links the servers to it. You need the `applications:member` permission.
-- **A technology**: software you follow by its versions and vulnerabilities. The update creates it too.
-- **Already in Kadratis…**: opens the search. To create an application or a technology under another name, type that name there first.
+- **When it has a product to propose**, it asks you to confirm it.
+- **When it does not know the name**, it asks "A utility?". **Yes, a utility** creates one.
+- **Something else** opens the other proposals and a search in your technologies, utilities and applications, the catalog and the names of CVE.org. You can also create a new technology, application or utility there. To give it another name, type that name first. A new application gets a deployment in the environment of each server that has the software, and needs the `applications:member` permission.
 - **Ignore**: leaves the software aside, now and at the next imports.
 
 ### Differences
@@ -125,7 +125,7 @@ When your workspace has the assistant, Kad goes through the questions after each
 
 What Kad settles joins **What will change** or what is left aside, with the mark "Kad" and its reason. Nothing is written before **Update Kadratis**, and you can correct any of its answers.
 
-It chooses among the proposals of a row, or leaves aside a component whose name says what it is, such as a driver, an update or a library. It checks each choice twice. When a doubt remains, such as another publisher or a machine that may be a test one, it suggests an answer: the question stays, with the mark "Kad" and its reason. **Accept the 6 suggestions of Kad** accepts them all together. Without a suggestion, the question says what is missing.
+It chooses among the proposals of a row, or leaves aside a component whose name says what it is, such as a driver, an update or a library. It checks each choice twice. When a doubt remains, such as another publisher or a machine that may be a test one, it suggests an answer: the question stays, with the mark "Kad" and its reason. **Accept the 6 suggestions of Kad** accepts them all together. Without a suggestion, the question says what is missing. It also proposes the type of the software, with its reason.
 
 Some decisions are always yours:
 
@@ -145,15 +145,27 @@ The AI model receives the publisher, name, versions and systems of a software, a
 - **New servers**: each one has a type, an environment and a location, proposed from the inventory, your last choices and your other servers. Change them on the row, or for every new server on the line **For all of them**. **Change** links the server to a record you already have. **Ignore** leaves it aside, with its software.
 - **Servers already in Kadratis**: the record each server was recognised as, and why.
 - **Records updated**: a new operating system or exact number on a server you already have, and the differences where you took the inventory.
-- **Software**: what each software becomes, with the servers it is on. What the update creates is marked "new technology" or "new application".
+- **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities).
 
 **Change** corrects what Kadratis or Kad found. **Undo** cancels your own answer.
 
 When you change or ignore software already written on your servers, its links stay. Kadratis then asks you whether to remove them.
 
+### The type of each software { #utilities }
+
+Software that the update creates has a menu for its type: **New application**, **New technology** or **New utility**. Kadratis proposes one. Change it before you update, and the import keeps your choice.
+
+Software that joins one of your applications becomes its [tracked software](applications.md#tracked-software). The update links the server to the application and records the version. You need the `applications:member` permission.
+
+If you do not want to record utilities, click **Stop recording utilities** in the **Utilities** group. You need the right to administer the IT settings (`settings:admin`), and the button shows when vulnerabilities are followed. New utilities are then left aside, under **Utilities, which you do not record**. The ones you already have stay up to date. **Take back** records a single one, and **Record utilities again** brings them all back.
+
+After the update, **See the utilities** opens their list. See [Utilities](utilities.md).
+
 ### What is left aside
 
 **See what is left aside (128)**, at the bottom of the page, shows what will not be written, grouped by reason. Kadratis leaves aside by itself the components of the system, the applications shipped with it, updates, libraries, the everyday packages of Linux distributions and workstations. The only workstations it reads are those that already have a record in your assets.
+
+**Workstations**: a machine that runs Windows 10 or 11 is a workstation. The line under the title counts them, for example "3 Windows 11 workstations left aside", with **Take back**. Use it when some of these machines act as servers: they are then read like the others. When there are more than 200, their software comes with the next reading.
 
 What is left aside stays there in later imports, whatever its version, until you click **Take back**. On a row Kadratis left aside itself, you then choose what it is. A component Kad left aside is looked at again when an import finds a product it could be.
 

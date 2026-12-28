@@ -121,6 +121,7 @@ plugins:
             Connections: Connexions
             Connection Map: Carte des connexions
             Applications: Applications
+            Utilities: Utilitaires
             Interfaces: Interfaces
             Interface Map: Carte des interfaces
             Incidents: Incidents
@@ -229,6 +230,7 @@ plugins:
             Connections: Verbindungen
             Connection Map: Verbindungskarte
             Applications: Anwendungen
+            Utilities: Dienstprogramme
             Interfaces: Schnittstellen
             Interface Map: Schnittstellenkarte
             Incidents: Vorfälle
@@ -337,6 +339,7 @@ plugins:
             Connections: Conexiones
             Connection Map: Mapa de conexiones
             Applications: Aplicaciones
+            Utilities: Utilidades
             Interfaces: Interfaces
             Interface Map: Mapa de interfaces
             Incidents: Incidentes
@@ -446,6 +449,7 @@ nav:
   - IT Landscape:
     - Applications:
       - Applications: applications.md
+      - Utilities: utilities.md
       - Interfaces: interfaces.md
       - Interface Map: interface-map.md
     - Infrastructure:

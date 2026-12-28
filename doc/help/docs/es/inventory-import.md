@@ -15,7 +15,7 @@ Sus fichas solo cambian con este botón. Hay una excepción: la actualización a
 
 - Ruta: **Panorama IT > Importación del inventario**, en el grupo **Infraestructura**, debajo de **Activos**
 - Dirección: `/it/inventory`
-- Permiso: `infrastructure:admin`, para ver la página y para todo lo que permite. Para vincular software a una de sus aplicaciones, también necesita `applications:member`.
+- Permiso: `infrastructure:admin`, para ver la página y para todo lo que permite. Para vincular software a una de sus aplicaciones, también necesita `applications:member`. Para dejar de registrar las utilidades o volver a registrarlas, necesita `settings:admin`.
 
 Una aplicación que no puede leer aparece como «Una aplicación que no puede ver». Esa fila la responde alguien que pueda verla.
 
@@ -49,7 +49,7 @@ Escriba una fila por software y servidor. Solo la columna **Servidor** es obliga
 | **ID del servidor** | Su identificador en su herramienta de inventario. Permite reconocer el servidor de un archivo a otro, incluso si cambia de nombre. |
 | **Nombre completo (FQDN)** | Por ejemplo, `srv-app-01.example.com`. Permite reconocer el servidor cuando no hay identificador. |
 | **Número de serie** | La forma más segura de encontrar el servidor entre sus activos. |
-| **Tipo de máquina** | Por ejemplo, `servidor` o `portátil`. Distingue los equipos de usuario. |
+| **Tipo de máquina** | Por ejemplo, `servidor` o `portátil`. Distingue los equipos de usuario. Las máquinas con Windows 10 y 11 son equipos de usuario, diga lo que diga esta columna. |
 | **Sistema operativo**, **Versión del sistema**, **Compilación del sistema** | El sistema operativo del servidor, con su número exacto. En Linux, la compilación es el kernel en ejecución, tal como lo da `uname -r`. |
 | **Editor**, **Software (nombre)**, **Versión** | Lo que está instalado, tal como lo escribe su herramienta. Indique el número de versión completo: con él se comparan las vulnerabilidades. Un texto como `latest` o `installed` no es un número de versión: vea [Versiones sin número](#versiones-sin-numero). |
 | **Formato del paquete** | Para un paquete de Linux: `deb`, `rpm` o `apk`. Con él, y si el archivo contiene todos los paquetes del servidor, los [paquetes Linux](vulnerabilities.md#linux-packages) se examinan uno por uno. |
@@ -93,13 +93,13 @@ El software de un servidor que espera una respuesta espera con él.
 
 ### Software
 
-Cuando Kadratis tiene una propuesta, le pide que la confirme. **Otra cosa** abre las demás propuestas y una búsqueda en sus tecnologías, sus aplicaciones, el catálogo y los nombres de CVE.org.
+Kadratis da a cada software uno de los [tres tipos](utilities.md#three-types): aplicación, tecnología o utilidad. Un producto del catálogo es una tecnología. Los agentes, los navegadores, las herramientas de oficina y de administración son utilidades. Un software con el nombre de una de sus aplicaciones se une a esa aplicación.
 
-Cuando no conoce el nombre, usted dice qué es:
+Kadratis solo le pregunta por el software que no sabe situar:
 
-- **Una aplicación**: un programa escrito para usted, o un servicio con sus propios responsables. La actualización crea la aplicación, con un despliegue en el entorno de cada servidor que tiene el programa, y vincula los servidores con ella. Necesita el permiso `applications:member`.
-- **Una tecnología**: un programa que usted sigue por sus versiones y sus vulnerabilidades. La actualización también la crea.
-- **Ya está en Kadratis…**: abre la búsqueda. Para crear una aplicación o una tecnología con otro nombre, escriba primero ese nombre ahí.
+- **Cuando tiene un producto que proponer**, le pide que lo confirme.
+- **Cuando no conoce el nombre**, pregunta «¿Una utilidad?». **Sí, una utilidad** crea una.
+- **Otra cosa** abre las demás propuestas y una búsqueda en sus tecnologías, sus utilidades, sus aplicaciones, el catálogo y los nombres de CVE.org. Ahí también puede crear una tecnología, una aplicación o una utilidad. Para darle otro nombre, escriba primero ese nombre. Una aplicación nueva recibe un despliegue en el entorno de cada servidor que tiene el software, y requiere el permiso `applications:member`.
 - **Ignorar**: deja el software de lado, ahora y en las próximas importaciones.
 
 ### Diferencias
@@ -125,7 +125,7 @@ Cuando su espacio de trabajo tiene el asistente, Kad recorre las preguntas despu
 
 Lo que Kad resuelve pasa a **Lo que va a cambiar** o a lo que se deja de lado, con la marca «Kad» y su motivo. No se escribe nada antes de **Actualizar Kadratis**, y usted puede corregir cualquiera de sus respuestas.
 
-Elige entre las propuestas de una fila, o deja de lado un componente cuyo nombre dice lo que es, como un controlador, una actualización o una biblioteca. Comprueba cada elección dos veces. Cuando queda una duda, como otro editor o una máquina que puede ser de prueba, sugiere una respuesta: la pregunta se queda, con la marca «Kad» y su motivo. **Aceptar las 6 sugerencias de Kad** las acepta todas juntas. Sin sugerencia, la pregunta indica qué falta.
+Elige entre las propuestas de una fila, o deja de lado un componente cuyo nombre dice lo que es, como un controlador, una actualización o una biblioteca. Comprueba cada elección dos veces. Cuando queda una duda, como otro editor o una máquina que puede ser de prueba, sugiere una respuesta: la pregunta se queda, con la marca «Kad» y su motivo. **Aceptar las 6 sugerencias de Kad** las acepta todas juntas. Sin sugerencia, la pregunta indica qué falta. También propone el tipo de un software, con su motivo.
 
 Algunas decisiones son siempre de usted:
 
@@ -145,15 +145,27 @@ El modelo de IA recibe el editor, el nombre, las versiones y los sistemas de un 
 - **Servidores nuevos**: cada uno tiene un tipo, un entorno y una ubicación, propuestos según el inventario, sus últimas elecciones y sus demás servidores. Cámbielos en la fila, o para todos los servidores nuevos en la fila **Para todos**. **Modificar** vincula el servidor con una ficha que ya tiene. **Ignorar** lo deja de lado, con su software.
 - **Servidores que ya están en Kadratis**: la ficha reconocida para cada servidor, y por qué.
 - **Fichas actualizadas**: un sistema operativo o un número exacto nuevo en un servidor que ya tiene, y las diferencias en las que usted tomó el inventario.
-- **Software**: en qué se convierte cada software, con los servidores donde está. Lo que crea la actualización lleva la indicación «tecnología nueva» o «aplicación nueva».
+- **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities).
 
 **Modificar** corrige lo que Kadratis o Kad ha encontrado. **Deshacer** anula su propia respuesta.
 
 Cuando modifica o ignora un software ya escrito en sus servidores, sus vínculos se quedan. Kadratis le pregunta entonces si hay que quitarlos.
 
+### El tipo de cada software { #utilities }
+
+Un software que crea la actualización tiene un menú para su tipo: **Aplicación nueva**, **Tecnología nueva** o **Utilidad nueva**. Kadratis propone uno. Cámbielo antes de actualizar, y la importación recuerda su elección.
+
+Un software que se une a una de sus aplicaciones pasa a ser su [software seguido](applications.md#tracked-software). La actualización vincula el servidor con la aplicación y registra la versión. Necesita el permiso `applications:member`.
+
+Si no quiere registrar las utilidades, haga clic en **Dejar de registrar las utilidades** en el grupo **Utilidades**. Necesita el derecho de administrar la configuración del panorama IT (`settings:admin`), y el botón aparece cuando se siguen las vulnerabilidades. Las utilidades nuevas se dejan entonces de lado, en **Utilidades, que usted no registra**. Las que ya tiene siguen al día. **Retomar** registra una sola, y **Volver a registrar las utilidades** las recupera todas.
+
+Después de la actualización, **Ver las utilidades** abre su lista. Consulte [Utilidades](utilities.md).
+
 ### Lo que se deja de lado
 
 **Ver lo que se deja de lado (128)**, al final de la página, muestra lo que no se escribirá, agrupado por motivo. Kadratis deja de lado por sí solo los componentes del sistema, las aplicaciones incluidas en él, las actualizaciones, las bibliotecas, los paquetes habituales de las distribuciones de Linux y los equipos de usuario. Solo lee los equipos de usuario que ya tienen una ficha en sus activos.
+
+**Equipos de usuario**: una máquina con Windows 10 u 11 es un equipo de usuario. La línea bajo el título los cuenta, por ejemplo «3 equipos Windows 11 apartados», con **Retomar**. Úselo cuando algunas de estas máquinas hacen de servidores: entonces se leen como las demás. Por encima de 200, su software llega con la lectura siguiente.
 
 Lo que se deja de lado sigue así en las próximas importaciones, sea cual sea su versión, hasta que usted haga clic en **Retomar**. En una fila que Kadratis dejó de lado por sí solo, usted elige entonces qué es. Un componente que Kad dejó de lado se vuelve a examinar cuando una importación encuentra un producto que podría ser.
 

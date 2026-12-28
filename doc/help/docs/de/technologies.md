@@ -4,17 +4,18 @@ Technologien erfassen, was die IT betreibt oder abonniert, damit Anwendungen fun
 
 ## Was eine Technologie ist
 
-Kadratis beschreibt Ihre Landschaft in drei Bereichen:
+Kadratis beschreibt Ihre Landschaft in vier Bereichen:
 
 | Bereich | Was er enthält | Beispiele |
 |---|---|---|
 | **Anwendungen** | Womit die Fachbereiche arbeiten | ERP, CRM, Lohnabrechnung, Intranet |
 | **Technologien** | Was die IT für diese Anwendungen betreibt oder abonniert | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **[Dienstprogramme](utilities.md)** | Gängige Werkzeuge auf den Servern | Browser, 7-Zip, Backup-Agenten |
 | **Assets** | Wo es läuft | Server, virtuelle Maschinen, Cluster, Cloud-Datenbanken |
 
 Ein Server trägt Technologien. Eine Anwendung wird auf Servern gehostet und hängt von Technologien ab.
 
-Erfassen Sie als Anwendung, was Sie als Service verwalten, mit Verantwortlichen, Kritikalität, Verträgen und Kosten. Erfassen Sie als Technologie ein Produkt, das auf Ihren Servern installiert ist und über seine Versionen, Supportende-Daten und Schwachstellen verfolgt wird. In einer Technologie selbst arbeitet selten jemand, doch andere Anwendungen fallen aus oder werden angreifbar, wenn sie ausfällt. Ein Produkt kann beides sein: siehe VMware vSphere unten.
+Erfassen Sie als Anwendung, was Sie als Service verwalten, mit Verantwortlichen, Kritikalität, Verträgen und Kosten. Erfassen Sie als Technologie ein Produkt, das auf Ihren Servern installiert ist und über seine Versionen, Supportende-Daten und Schwachstellen verfolgt wird. In einer Technologie selbst arbeitet selten jemand, doch andere Anwendungen fallen aus oder werden angreifbar, wenn sie ausfällt. Ein Produkt kann beides sein: siehe VMware vSphere unten. Ein Werkzeug, von dem nichts abhängt, ist ein Dienstprogramm: siehe [Die drei Typen](utilities.md#three-types).
 
 Einige Beispiele:
 
@@ -39,7 +40,7 @@ Wenn Kadratis die CVE.org-Liste erhält, zeigt die Suche auch **Weitere auf CVE.
 
 Für jedes andere Produkt klicken Sie auf **Eine Technologie erfassen, die nicht im Katalog steht**. Füllen Sie aus:
 
-- **Name** (Pflichtfeld): eindeutig unter Ihren Technologien.
+- **Name** (Pflichtfeld): eindeutig unter Ihren Technologien und Dienstprogrammen.
 - **Familie**: die Art der Technologie (Datenbank, Hypervisor, Verzeichnis und Identität usw.).
 - **Hersteller**: Die Vorschläge stammen aus Ihren anderen Technologien und aus dem Katalog, sodass derselbe Hersteller eine einzige Schreibweise behält.
 - **Hosting-Typ**: wo die Technologie läuft. Standardmäßig **On-Premise**. Siehe [Hosting-Typ](#hosting-typ).
@@ -103,6 +104,7 @@ Wenn Schwachstellen verfolgt werden, öffnet die Spalte **Hersteller** auch die 
 
 - **Neue Technologie** (`infrastructure:member`).
 - **Verknüpfungen importieren** (`infrastructure:member`) und **Verknüpfungen exportieren**: Laden Sie die Verknüpfungen zwischen Technologien und Servern oder Anwendungen als CSV-Datei oder Excel-Arbeitsmappe hoch oder herunter. Siehe [Verknüpfungen importieren und exportieren](#verknupfungen-importieren-und-exportieren).
+- **Typ ändern** (`infrastructure:member`): macht aus den ausgewählten Technologien Dienstprogramme oder Anwendungen. Siehe [Den Typ ändern](utilities.md#change-type).
 - **Löschen** der ausgewählten Zeilen (`infrastructure:admin`). Die Bestätigung zählt, was mitgelöscht wird: Verknüpfungen zu Servern und Anwendungen, Verträge, Budgetzeilen, Projekte, Vorfälle und Dokumente.
 
 ---
@@ -117,6 +119,7 @@ Der Arbeitsbereich hat eine Kopfzeile, rechts einen Eigenschaftenbereich und sie
 - **Referenz**: zum Kopieren anklicken.
 - **Lebenszyklus**: zum Ändern anklicken. Eine ausgemusterte Technologie wird beim Suchen nach einer zu verknüpfenden Technologie nicht mehr angeboten.
 - **Familie**.
+- **Typ ändern** (`infrastructure:member`): siehe [Den Typ ändern](#changing-type).
 - **Löschen**, ein Papierkorbsymbol (`infrastructure:admin`): Die Bestätigung nennt, was mit der Technologie gelöscht wird.
 
 ### Eigenschaftenbereich
@@ -304,15 +307,15 @@ Sind die Technologie oder einige ihrer Versionen außerhalb der Warnungen, sagt 
 
 Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-Namen, Versionen, Server oder Anwendungen ändern. **Aktualisieren** (`infrastructure:member`) startet den Vergleich von Hand.
 
-„Keine bekannte Schwachstelle betrifft diese Technologie.“ erscheint nur nach einer erfolgreichen Suche. Andernfalls sagt der Abschnitt, was fehlt:
+„Keine bekannte Schwachstelle betrifft diese Software.“ erscheint nur nach einer erfolgreichen Suche. Andernfalls sagt der Abschnitt, was fehlt:
 
-- „Es kann nach keiner Schwachstelle gesucht werden: Diese Technologie hat keine Kennung.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Kennung hinzufügen** die [Kennungen](#schwachstellenkennungen).
+- „Es kann nach keiner Schwachstelle gesucht werden: Diese Software hat keine Kennung.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Kennung hinzufügen** die [Kennungen](#schwachstellenkennungen).
 - „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
 - „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
 - „Die CVE.org-Liste wurde noch nicht gelesen.“
-- „Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.“ Wenn veröffentlichte Schwachstellen sie nennen, gibt der Satz stattdessen ihre Anzahl an: „7 veröffentlichte Schwachstellen nennen diese Technologie. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle. **Versionen vorschlagen** daneben bietet Versionen zum Anhaken an.
-- „Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.“
-- „Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
+- „Nach Schwachstellen wird je Version gesucht, und diese Software hat noch keine.“ Wenn veröffentlichte Schwachstellen sie nennen, gibt der Satz stattdessen ihre Anzahl an: „7 veröffentlichte Schwachstellen nennen diese Software. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle. **Versionen vorschlagen** daneben bietet Versionen zum Anhaken an.
+- „Diese Software wird noch von keinem Server und keiner Anwendung verwendet.“
+- „Software außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
 
 ### Beziehungen
 
@@ -419,7 +422,7 @@ Eine große Datei braucht Zeit zum Laden und hält die Verknüpfungen ihrer Tech
 
 ## Wo Technologien erscheinen
 
-- **Anwendungen**: Der Abschnitt **Technologien** oben im Reiter Betrieb listet, wovon eine Anwendung abhängt. Siehe [Anwendungen](applications.md#operations).
+- **Anwendungen**: Der Abschnitt **Technologien** im Reiter Betrieb listet, wovon eine Anwendung abhängt. Siehe [Anwendungen](applications.md#operations).
 - **Assets**: Der Abschnitt **Technologien** im Reiter Betrieb eines Assets listet, was der Server trägt, sein Betriebssystem zuerst. Siehe [Assets](assets.md#operations).
 - **Verträge**, **Budgetzeilen** und **Vorfälle**: ein Feld **Technologien** im Reiter **Verknüpfungen** der Verträge und Budgetzeilen und im Reiter **Beziehungen** der Vorfälle, für Benutzer, die die Infrastruktur lesen dürfen.
 - Bericht **Supportende**: die Versionen, die ihr Supportende erreichen, Betriebssysteme eingeschlossen, was sie betreffen, und die Projekte, Anfragen und Aufgaben, die sie behandeln. Siehe [Supportende](end-of-support.md).
@@ -428,9 +431,9 @@ Eine große Datei braucht Zeit zum Laden und hält die Verknüpfungen ihrer Tech
 - **Kontakte**: Der Abschnitt **Verwendet in** eines Kontakts listet die Technologien, die er betreut. Siehe [Kontakte](contacts.md#wo-kontakte-verwendet-werden).
 - **Suche**: Die globale Suche und die `@`-Erwähnungen des Assistenten finden Technologien über Name und Referenz (`@TEC-4`).
 
-## Eine Anwendung umwandeln
+## Den Typ ändern { #changing-type }
 
-Ein als Anwendung angelegter Eintrag kann in Wirklichkeit eine Technologie sein, etwa eine Datenbank-Engine oder ein Verzeichnisdienst. Öffnen Sie die Anwendung und verwenden Sie **In Technologie umwandeln**. Siehe [Anwendungen](applications.md#eine-anwendung-in-eine-technologie-umwandeln).
+Ein als Anwendung angelegter Eintrag kann in Wirklichkeit eine Technologie sein, etwa eine Datenbank-Engine oder ein Verzeichnisdienst. Eine Technologie kann in Wirklichkeit ein [Dienstprogramm](utilities.md) sein oder eine Anwendung, die Ihre Teams verwalten. Öffnen Sie den Eintrag und verwenden Sie **Typ ändern**, oder haken Sie mehrere Einträge in der Liste an. Die Versionen, die Server und die Schwachstellen mit Ihren Entscheidungen bleiben. Ein Betriebssystem bleibt eine Technologie. Was an den neuen Eintrag geht und was verloren geht, steht unter [Den Typ ändern](utilities.md#change-type).
 
 ## Den Assistenten fragen
 
@@ -447,6 +450,7 @@ Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änder
 - Weblinks hinzufügen, ändern oder entfernen.
 - Die genaue Version der Technologie auf einem Server oder einer Anwendung erfassen, ändern oder löschen. Beim Betriebssystem eines Servers ändert Kad sie im Datensatz des Servers.
 - Schwachstellenwarnungen ein- oder ausschalten, für die Technologie oder für eine Version.
+- Ihren Typ ändern, zum Beispiel in ein Dienstprogramm.
 
 Kad nennt die Familie, den Lebenszyklus und die anderen Listenwerte in Ihrer Sprache und lehnt einen Wert ab, der auf mehrere passt. Es lehnt einen Namen ab, den zwei Benutzer oder zwei Kontakte tragen, und zwei Links mit derselben Adresse. Fragen Sie zum Beispiel: „Übernimm PostgreSQL aus dem Kadratis-Katalog“, „Füge TEC-3 die Version 17 hinzu“, „Füge Camille Roux als Business-Verantwortliche von PostgreSQL hinzu“, „Füge den Kontakt Oracle Support zum Support von TEC-3 hinzu“, „Füge PostgreSQL den Link zu den Versionshinweisen https://www.postgresql.org/docs/release/ hinzu“ oder „Nimm die Version 14 von TEC-3 aus den Warnungen“.
 

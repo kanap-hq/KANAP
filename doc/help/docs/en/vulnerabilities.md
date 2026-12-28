@@ -1,6 +1,6 @@
 # Vulnerabilities
 
-The Vulnerabilities page lists the published vulnerabilities (CVE) that concern the versions of your technologies in use, and what each one reaches: the servers that carry a concerned version and the applications that use it. You review each vulnerability and record what you did about it.
+The Vulnerabilities page lists the published vulnerabilities (CVE) that concern the versions of the software you use, and what each one reaches: the servers that carry a concerned version and the applications that use it. You review each vulnerability and record what you did about it. The software is your [technologies](technologies.md), your [utilities](utilities.md) and the [tracked software](applications.md#tracked-software) of your applications.
 
 Open it from **IT Landscape > Vulnerabilities**, in the **Operations** group. You need `infrastructure:reader` to view it and `infrastructure:member` to change a state. The application counts and lists appear only if you can also read applications.
 
@@ -91,14 +91,15 @@ A server or an application can record the exact version installed, for example 1
 
 ## Alerts
 
-Each technology and each version is in the vulnerability alerts or out of them. You choose on the technology, in its versions table: the **Include in vulnerability alerts** switch sets the technology, and the **Alerts** column holds a switch per version. See [Vulnerability alerts](technologies.md#vulnerability-alerts). A version follows the setting of its technology unless it has its own. A server or an application that names no version follows the technology.
+Each technology and each version is in the vulnerability alerts or out of them. You choose on the technology, in its versions table: the **Include in vulnerability alerts** switch sets the technology, and the **Alerts** column holds a switch per version. See [Vulnerability alerts](technologies.md#vulnerability-alerts). A version follows the setting of its technology unless it has its own. A server or an application that names no version follows the technology. A [utility](utilities.md#alerts) has the same switches on its record. An application has one switch, for its [tracked software](applications.md#tracked-software).
 
-Two kinds of technologies are out of the alerts by default:
+Three kinds of software are out of the alerts by default:
 
 - **Operating systems**: without the exact version of a server, an operating system would raise a very large number of vulnerabilities. The [servers whose exact version is known](#known-servers) can count all the same. The CVE.org list adds many more: the publishers of operating systems list the whole version as concerned.
 - **Cloud services run by a provider**: a technology hosted in the public cloud or as SaaS, or a catalog entry the provider runs. The provider patches an online service, so its vulnerabilities call for no action on your side. A technology in a private cloud stays in the alerts.
+- **Utilities**: the vulnerabilities of common tools are many and rarely urgent. An administrator can include all the utilities in the [IT landscape settings](it-ops-settings.md#vulnerabilities).
 
-You can include them again on the technology. To follow a single version of an operating system, for example the one your most exposed servers run, first turn off the switch of the technology, then turn on the one of that version in the **Alerts** column. The other versions stay out of the alerts.
+You can include them again on their record. To follow a single version of an operating system, for example the one your most exposed servers run, first turn off the switch of the technology, then turn on the one of that version in the **Alerts** column. The other versions stay out of the alerts.
 
 On SUSE Linux Enterprise Server, turning the switch of a base version also turns the switches of its service packs the same way, and a service pack can then be changed on its own.
 
@@ -124,7 +125,7 @@ A vulnerability reaches a server or an application through direct links only, ev
 
 - **Server**: the technology and the version are recorded on the server itself. A retired server is not counted.
 - **Cluster**: what is recorded on the cluster itself, plus what is recorded on its members in service. A cluster counts the vulnerabilities of its members, in its list column, its badge and its record. Filtering this page on a cluster shows the rows of its members too.
-- **Application**: the application declares the technology and the version, or one of its deployment servers has them recorded on itself. An application assigned to a cluster counts the cluster and its members in service. A technology both declared and hosted counts once. A disabled application, or one whose disable date has passed, is not counted.
+- **Application**: the application declares the technology and the version, or one of its deployment servers has them recorded on itself. An application assigned to a cluster counts the cluster and its members in service. A technology both declared and hosted counts once. A disabled application, or one whose disable date has passed, is not counted. The [tracked software](applications.md#tracked-software) of the application counts too. The utilities installed on its servers, and the software other applications track on them, count on the server only.
 
 The counts per server and per application, in the lists, on the records, on the dashboard and in Kad, follow the same rules:
 
@@ -160,9 +161,10 @@ The information icon beside the title of the page says when Kadratis last read e
 | **Score** | The CVSS score. Hidden by default |
 | **EPSS (%)** | The probability of exploitation within the next 30 days, as a percentage in the language of your screen. For example, 15.3%. The side panel adds the percentile |
 | **Summary** | The description of the vulnerability |
-| **Technology** | The concerned technology |
+| **Software** | The concerned software, with its reference. The tracked software of an application shows under the name of the application, with "+1" when another application tracks it too |
+| **Type** | **Technology**, **Utility** or **Application**. See [The three types](utilities.md#three-types) |
 | **Version** | The concerned version. **Not recorded** when a server or an application uses the technology without naming its version: the row is then potentially concerned |
-| **Publisher** | The technology's publisher. Hidden by default |
+| **Publisher** | The publisher of the software. Hidden by default |
 | **Servers** | How many servers in service have this version recorded on themselves, as the [technologies list](technologies.md) counts them. Clusters and the servers that run inside another one are not counted. See [What Kadratis counts](#what-kanap-counts) |
 | **Applications** | How many applications declare this version, or run on a server that has it recorded |
 | **Source** | The sources that matched the row: **NVD**, **Publisher** (the record the publisher released on CVE.org), or both |
@@ -171,15 +173,15 @@ The information icon beside the title of the page says when Kadratis last read e
 | **Published** | The publication date |
 | **Match** | What is not certain about the row: **Sources disagree**, **To confirm** (version not comparable) or **Potential** (no version recorded). It is empty when the version is in the published range. A row that no longer matches is greyed and says **Ruled out** when a source decided it, or **No longer matches** otherwise, for example when the version is no longer in use. While a source leaves a doubt, a question mark beside the **Version** says why on hover. Hover over the value to read the full reason, who decided and when. The column's filter names each case in full, **Concerned** included |
 
-**Filters**: each column has its own filter under its header. **Servers** and **Applications** list the servers and the applications a vulnerability reaches by direct links: search one by name or reference and tick one or several. Several values keep the rows of any of them, and a filter in both columns keeps the rows that match both. The **Applications** filter needs the right to read applications. **Severity**, **Technology**, **Version**, **Publisher**, **Source**, **Match**, **State** and **Exploited** offer checkboxes (**Version** offers **Not recorded** too, **Exploited** offers **Yes** and **No**), **Score** a number, **EPSS (%)** a minimum percentage from 0 to 100, **Published** a date, **CVE** and **Summary** a text. **Source** offers **NVD**, **Publisher** and **Both**: a row that both sources matched stays under each of them, and **Both** keeps only these rows. Rows still **To review** that no longer match show only when you tick **Ruled out** or **No longer matches** under **Match**. The export and a change of state in bulk follow it, as they follow the other column filters. The search box above the grid matches the CVE identifier, the summary and the technology name.
+**Filters**: each column has its own filter under its header. **Servers** and **Applications** list the servers and the applications a vulnerability reaches by direct links: search one by name or reference and tick one or several. Several values keep the rows of any of them, and a filter in both columns keeps the rows that match both. The **Applications** filter needs the right to read applications. **Severity**, **Software**, **Type**, **Version**, **Publisher**, **Source**, **Match**, **State** and **Exploited** offer checkboxes (**Version** offers **Not recorded** too, **Exploited** offers **Yes** and **No**), **Score** a number, **EPSS (%)** a minimum percentage from 0 to 100, **Published** a date, **CVE** and **Summary** a text. **Source** offers **NVD**, **Publisher** and **Both**: a row that both sources matched stays under each of them, and **Both** keeps only these rows. Rows still **To review** that no longer match show only when you tick **Ruled out** or **No longer matches** under **Match**. The export and a change of state in bulk follow it, as they follow the other column filters. The search box above the grid matches the CVE identifier, the summary and the name of the software.
 
-**Sort** by **Exploited**, **Severity**, **Score**, **EPSS (%)**, **Published**, **CVE** or **Technology**. The list opens with actively exploited vulnerabilities first, then the most severe. The column chooser shows or hides columns, and the grid remembers your choice.
+**Sort** by **Exploited**, **Severity**, **Score**, **EPSS (%)**, **Published**, **CVE** or **Software**. The list opens with actively exploited vulnerabilities first, then the most severe. The column chooser shows or hides columns, and the grid remembers your choice.
 
-**Links**: the page reads its filters from its address, so you can share a filtered list. `?technology=TEC-4` keeps one technology, `?version=none` the rows without a recorded version, `?state=all` every state, `?published=30d` the vulnerabilities published within the last 30 days (`7d`, `30d`, `90d`, `1y` or `older1y`, as the **Published** filter), `?period=30` the same through the filter of the **Published** column, `?alerts=excluded` or `?alerts=all` the rows out of the alerts, `?exploited=1` the actively exploited vulnerabilities, `?match=ruled_out` the ruled-out rows. The link of the emails uses `period`.
+**Links**: the page reads its filters from its address, so you can share a filtered list. `?technology=TEC-4` keeps one technology (`UTI-3` one utility), `?kind=utility,application` one or several types, `?version=none` the rows without a recorded version, `?state=all` every state, `?published=30d` the vulnerabilities published within the last 30 days (`7d`, `30d`, `90d`, `1y` or `older1y`, as the **Published** filter), `?period=30` the same through the filter of the **Published** column, `?alerts=excluded` or `?alerts=all` the rows out of the alerts, `?exploited=1` the actively exploited vulnerabilities, `?match=ruled_out` the ruled-out rows. The link of the emails uses `period`.
 
 **Asset and application**: `?asset=AST-12` opens the page with the filter of the **Servers** column set on one asset, and `?application=APP-4` with the filter of the **Applications** column set on one application, by direct links (see [What Kadratis counts](#what-kanap-counts)). The lists of assets and applications and their records open the page this way. Clear the column filter to see the other rows. You need to be able to read the application to filter on it.
 
-**In use in the estate**: `?estate=1` keeps the vulnerabilities of the technologies installed on an asset in service or declared by an application in service. The links of the dashboard's **Vulnerabilities in your estate** tile to CVEs open the page with it. A line above the grid shows **In use in the estate · remove**. **remove** clears it.
+**In use in the estate**: `?estate=1` keeps the vulnerabilities of the software installed on an asset in service or used by an application in service. The links of the dashboard's **Vulnerabilities in your estate** tile to CVEs open the page with it. A line above the grid shows **In use in the estate · remove**. **remove** clears it.
 
 **Reset filters** also clears these two filters. The export and a change of state in bulk follow them.
 
@@ -191,7 +193,7 @@ There is one line per technology, version and exact number installed. Two server
 
 | Column | What it shows |
 |---|---|
-| **Technology or package** | The technology or the [package](#packages-of-linux-servers) to update. The filter of the column lists both |
+| **Software or package** | The software or the [package](#packages-of-linux-servers) to update. The filter of the column lists both |
 | **Installed** | The version in place, with its [exact number](#exact-version) when it is recorded, for example `13.2.1` or `10.0.20348.2000 (2022)`. **Not recorded** when no version is named |
 | **Update to** | The version to move to. `13.2.9` alone stays in the version installed. `8.2 (8.2.37)` names another version, then its number |
 | **Closed** | How many vulnerabilities the update closes |
@@ -243,7 +245,7 @@ Once a server is updated, record its new exact version. The vulnerabilities it c
 - **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
 - **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
 - **Servers and containers not examined**: a line above the grid gives the number of servers and containers whose packages are listed and not examined. The record of the server or of the application says why.
-- **Technologies still being looked up**: when nothing shows and some technologies have not all been looked up, the empty view says how many. While a search is in progress, the line at the bottom of both views says for how many technologies, and whether it concerns the Linux packages: until it ends, the list and its export are incomplete.
+- **Software still being looked up**: when nothing shows and some of the software has not all been looked up, the empty view says how many. While a search is in progress, the line at the bottom of both views says for how many software products, and whether it concerns the Linux packages: until it ends, the list and its export are incomplete.
 
 ## Changing the state of several rows
 
@@ -256,13 +258,13 @@ With `infrastructure:member`, tick the rows to change. The box in the header sel
 
 Before you confirm, the window says how many rows the change touches, on how many vulnerabilities. A row found after this count stays as it is. Above 5,000 rows, narrow the filters or select fewer rows.
 
-For example, to mark every unrecorded version of PostgreSQL as not affected: filter **Technology** on PostgreSQL and **Version** on **Not recorded**, tick the header box, click **Change state**, choose **Not affected** and write the reason in the note.
+For example, to mark every unrecorded version of PostgreSQL as not affected: filter **Software** on PostgreSQL and **Version** on **Not recorded**, tick the header box, click **Change state**, choose **Not affected** and write the reason in the note.
 
 ## Reviewing a vulnerability
 
 Click a row to open its vulnerability in a side panel. Its header stays in view with the CVE identifier, the severity, the information icon when the score comes from the publisher, and the alert icon when the vulnerability is actively exploited. **Close** (the cross) or Escape closes the panel. The panel covers every technology and version the vulnerability concerns. You see, in this order:
 
-- **Technologies and versions**: each concerned version, with its **State** and a note. Under each version, the badges of the sources that matched it, and a line that says which source decided, since when, and the version that fixes the vulnerability when the source names it. For example: "Ruled out by CVE.org on 27 Dec 26: fixed in 13.2.9". **Why this row** opens the criteria of each source in plain words, each line starting with its source, for example "NVD: CPE identifier a:apache:tomcat: versions before 9.0.99" or "CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0 to 9.0.98 affected". When two sources disagree, the line under the version names both. **Why this row** is then already open, and shows the reading of each one.
+- **Software and versions**: each concerned version, with its **State** and a note. Under each version, the badges of the sources that matched it, and a line that says which source decided, since when, and the version that fixes the vulnerability when the source names it. For example: "Ruled out by CVE.org on 27 Dec 26: fixed in 13.2.9". **Why this row** opens the criteria of each source in plain words, each line starting with its source, for example "NVD: CPE identifier a:apache:tomcat: versions before 9.0.99" or "CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0 to 9.0.98 affected". When two sources disagree, the line under the version names both. **Why this row** is then already open, and shows the reading of each one.
 - The description, cut at three lines (**See more** shows the rest), the CVSS vector and the reference links (publisher advisories, patches).
 - **Sources**: the state of the vulnerability at the NVD (**analyzed**, **awaiting analysis**, **not analyzed**, **rejected**, or **not linked to this product yet**), with a link to its NVD page. When Kadratis has read the publisher's record, a second line gives who released it and when, its last update, and **See on CVE.org**.
 - **Exploitation**, when a catalog, an EPSS score or a European identifier is known. See [Exploitation](#exploitation).
@@ -307,7 +309,7 @@ The email to the IT owners announces an exploited vulnerability of any severity,
 
 ## Export
 
-**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order. The separator of the CSV file and the name of the sheet follow the language of your screen. The column titles and the fixed values are in English in every language. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range` (empty on screen), `To confirm: the sources disagree` (**Sources disagree**), `Version not comparable` (**To confirm**), `Version unknown` (**Potential**), `Ruled out` or `No longer matches`. Its **State** column gives `To review`, `Handled` or `Not affected`. The **Source** column gives `NVD`, `CVE.org` or `Kadratis`, separated by commas when several sources matched the row. Above 10,000 vulnerabilities, narrow the filters first.
+**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order. The separator of the CSV file and the name of the sheet follow the language of your screen. The column titles and the fixed values are in English in every language. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range` (empty on screen), `To confirm: the sources disagree` (**Sources disagree**), `Version not comparable` (**To confirm**), `Version unknown` (**Potential**), `Ruled out` or `No longer matches`. Its **State** column gives `To review`, `Handled` or `Not affected`. The **Source** column gives `NVD`, `CVE.org` or `Kadratis`, separated by commas when several sources matched the row. The last two columns are `Type` and `Software of`, which names the applications that track the software. Above 10,000 vulnerabilities, narrow the filters first.
 
 ## Email notifications
 
@@ -318,12 +320,13 @@ After each check, the IT owners of a technology receive one email about its new 
 - **How much**: 25 lines at most, one per technology and vulnerability, then a link to the page, filtered on the vulnerabilities published within the last 30 days.
 - **How often**: each person hears about a vulnerability on a technology once for each version. A server that moves to another version that is still concerned sends nothing, nor does an exact version you enter for a server already announced. A version that becomes concerned at a check, for example because a first fix was incomplete, is announced. A vulnerability not announced at its check is never announced later. A ruled-out row that matches again is announced a second time only when an email had told you it was ruled out. If the vulnerability became known to be exploited in the meantime, one email says so. When a vulnerability you were told about is ruled out, the next email says so in one line.
 
-The recipients are the IT owners of the technology whose account is enabled and who can read the infrastructure. Each one can turn these emails off under **Technology notifications** in their notification settings. See [My account](my-account.md#notifications). No email goes out while email is not configured on your installation.
+The recipients are the IT owners of the technology whose account is enabled and who can read the infrastructure. For the tracked software of an application, they are the IT owners of the applications in service that track it. A utility has no owner: no email goes out for it. Each one can turn these emails off under **Technology notifications** in their notification settings. See [My account](my-account.md#notifications). No email goes out while email is not configured on your installation.
 
 ## Where vulnerabilities also appear
 
 - **Technologies list**: the **Vulnerabilities to review** column, in orange when some are critical or high. See [Technologies](technologies.md#working-with-the-list).
 - **Technology workspace**: the **Vulnerabilities** section of the Compliance tab. See [Technologies](technologies.md#vulnerabilities).
+- **Utility record**: the **Vulnerabilities** section. See [Utilities](utilities.md#record).
 - **Assets and applications lists**: the **Vulnerabilities to review** column. See [Assets](assets.md#working-with-the-list) and [Applications](applications.md#working-with-the-list).
 - **Asset and application records**: the **Vulnerabilities** section and the badge of severe vulnerabilities in the header. See [Assets](assets.md#operations) and [Applications](applications.md#operations).
 - **Dashboard**: the **Vulnerabilities in your estate** tile. See [My dashboard](my-dashboard.md#vulnerabilities).

@@ -4,17 +4,18 @@ Las tecnologías registran lo que el departamento de TI ejecuta o contrata para 
 
 ## Qué es una tecnología
 
-Kadratis describe su panorama en tres bloques:
+Kadratis describe su panorama en cuatro bloques:
 
 | Bloque | Qué contiene | Ejemplos |
 |---|---|---|
 | **Aplicaciones** | Con lo que trabajan las áreas de negocio | ERP, CRM, nómina, intranet |
 | **Tecnologías** | Lo que TI ejecuta o contrata para esas aplicaciones | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **[Utilidades](utilities.md)** | Las herramientas comunes instaladas en los servidores | Navegadores, 7-Zip, agentes de copia de seguridad |
 | **Activos** | Dónde se ejecuta | Servidores, máquinas virtuales, clústeres, bases de datos en la nube |
 
 Un servidor lleva tecnologías. Una aplicación se aloja en servidores y depende de tecnologías.
 
-Registre como aplicación lo que gestiona como un servicio, con sus responsables, su criticidad, sus contratos y sus costes. Registre como tecnología un producto instalado en sus servidores, seguido por sus versiones, sus fechas de fin de soporte y sus vulnerabilidades. Rara vez alguien trabaja en una tecnología en sí, y sin embargo otras aplicaciones caen o quedan expuestas cuando ella cae. Un mismo producto puede ser ambas cosas: consulte VMware vSphere más abajo.
+Registre como aplicación lo que gestiona como un servicio, con sus responsables, su criticidad, sus contratos y sus costes. Registre como tecnología un producto instalado en sus servidores, seguido por sus versiones, sus fechas de fin de soporte y sus vulnerabilidades. Rara vez alguien trabaja en una tecnología en sí, y sin embargo otras aplicaciones caen o quedan expuestas cuando ella cae. Un mismo producto puede ser ambas cosas: consulte VMware vSphere más abajo. Una herramienta de la que nada depende es una utilidad: consulte [Los tres tipos](utilities.md#three-types).
 
 Algunos ejemplos:
 
@@ -39,7 +40,7 @@ Cuando Kadratis recibe la lista CVE.org, la búsqueda también muestra **Otros p
 
 Para cualquier otro producto, haga clic en **Introducir una tecnología que no está en el catálogo**. Complete:
 
-- **Nombre** (obligatorio): único entre sus tecnologías.
+- **Nombre** (obligatorio): único entre sus tecnologías y sus utilidades.
 - **Familia**: el tipo de tecnología (base de datos, hipervisor, directorio e identidad, etc.).
 - **Editor**: las sugerencias vienen de sus otras tecnologías y del catálogo, para que un mismo editor conserve una sola grafía.
 - **Tipo de alojamiento**: dónde se ejecuta la tecnología. **Local** por defecto. Consulte [Tipo de alojamiento](#tipo-de-alojamiento).
@@ -103,6 +104,7 @@ Cuando se siguen las vulnerabilidades, la columna **Editor** también abre la p�
 
 - **Nueva tecnología** (`infrastructure:member`).
 - **Importar vínculos** (`infrastructure:member`) y **Exportar vínculos**: cargue o descargue en un archivo CSV o un libro de Excel los vínculos entre las tecnologías y los servidores o las aplicaciones. Consulte [Importar y exportar vínculos](#importar-y-exportar-vinculos).
+- **Cambiar de tipo** (`infrastructure:member`): cambia las tecnologías seleccionadas a utilidades o a aplicaciones. Consulte [Cambiar de tipo](utilities.md#change-type).
 - **Eliminar** las filas seleccionadas (`infrastructure:admin`). La confirmación cuenta lo que se va con ellas: vínculos con servidores y aplicaciones, contratos, líneas presupuestarias, proyectos, incidentes y documentos.
 
 ---
@@ -117,6 +119,7 @@ El espacio de trabajo tiene una cabecera, un panel de propiedades a la derecha y
 - **Referencia**: haga clic para copiarla.
 - **Ciclo de vida**: haga clic para cambiarlo. Una tecnología retirada ya no se ofrece cuando busca una para vincular.
 - **Familia**.
+- **Cambiar de tipo** (`infrastructure:member`): consulte [Cambiar de tipo](#changing-type).
 - **Eliminar**, un icono de papelera (`infrastructure:admin`): la confirmación nombra lo que se va con la tecnología.
 
 ### Panel de propiedades
@@ -304,15 +307,15 @@ Cuando la tecnología o algunas de sus versiones están fuera de las alertas, un
 
 Kadratis vuelve a cotejar la tecnología en cuanto cambian sus identificadores, nombres CVE.org, versiones, servidores o aplicaciones. **Actualizar** (`infrastructure:member`) lanza la comparación a mano.
 
-«Ninguna vulnerabilidad conocida afecta a esta tecnología.» solo aparece después de una búsqueda que se completó. En los demás casos, la sección dice lo que falta:
+«Ninguna vulnerabilidad conocida afecta a este software.» solo aparece después de una búsqueda que se completó. En los demás casos, la sección dice lo que falta:
 
-- «No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.» Con el nivel Miembro en la infraestructura, **Añadir uno** abre los [identificadores](#identificadores-de-vulnerabilidad).
+- «No se puede buscar ninguna vulnerabilidad: este software no tiene identificador.» Con el nivel Miembro en la infraestructura, **Añadir uno** abre los [identificadores](#identificadores-de-vulnerabilidad).
 - «Búsqueda de vulnerabilidades en curso…»: Kadratis está leyendo un nuevo identificador de producto CPE en la NVD.
 - «La búsqueda de vulnerabilidades no se ha podido completar.»
 - «La lista de CVE.org aún no se ha leído.»
-- «Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.» Cuando hay vulnerabilidades publicadas que la mencionan, la frase da su número: «7 vulnerabilidades publicadas mencionan esta tecnología. Indique una versión para saber cuáles le afectan.» Con el nivel Miembro en infraestructura, **Añadir una versión** abre la tabla de versiones. **Proponer versiones**, al lado, ofrece versiones para marcar.
-- «Ningún servidor ni aplicación usa todavía esta tecnología.»
-- «Tecnología retirada: no se buscan vulnerabilidades.»
+- «Las vulnerabilidades se buscan por versión, y este software aún no tiene ninguna.» Cuando hay vulnerabilidades publicadas que la mencionan, la frase da su número: «7 vulnerabilidades publicadas mencionan este software. Indique una versión para saber cuáles le afectan.» Con el nivel Miembro en infraestructura, **Añadir una versión** abre la tabla de versiones. **Proponer versiones**, al lado, ofrece versiones para marcar.
+- «Ningún servidor ni aplicación usa todavía este software.»
+- «Software retirado: no se buscan vulnerabilidades.»
 
 ### Relaciones
 
@@ -419,7 +422,7 @@ Un archivo grande tarda en cargarse y retiene los vínculos de sus tecnologías 
 
 ## Dónde aparecen las tecnologías
 
-- **Aplicaciones**: la sección **Tecnologías**, arriba en la pestaña Operaciones, lista aquello de lo que depende una aplicación. Consulte [Aplicaciones](applications.md#operations).
+- **Aplicaciones**: la sección **Tecnologías** de la pestaña Operaciones lista aquello de lo que depende una aplicación. Consulte [Aplicaciones](applications.md#operations).
 - **Activos**: la sección **Tecnologías** de la pestaña Operaciones de un activo lista lo que lleva el servidor, con su sistema operativo primero. Consulte [Activos](assets.md#operations).
 - **Contratos**, **líneas presupuestarias** e **incidentes**: un campo **Tecnologías** en su pestaña Relaciones, para los usuarios que pueden leer la infraestructura.
 - Informe **Fin de soporte**: las versiones que llegan a su fin de soporte, sistemas operativos incluidos, lo que afectan, y los proyectos, solicitudes y tareas que se ocupan de ellas. Consulte [Fin de soporte](end-of-support.md).
@@ -428,9 +431,9 @@ Un archivo grande tarda en cargarse y retiene los vínculos de sus tecnologías 
 - **Contactos**: la sección **Usado en** de un contacto lista las tecnologías a las que da soporte. Consulte [Contactos](contacts.md#donde-se-usan-los-contactos).
 - **Búsqueda**: la búsqueda global y las menciones `@` del asistente encuentran las tecnologías por nombre y por referencia (`@TEC-4`).
 
-## Convertir una aplicación
+## Cambiar de tipo { #changing-type }
 
-Una ficha creada como aplicación puede ser en realidad una tecnología, por ejemplo un motor de base de datos o un directorio. Abra la aplicación y use **Convertir en tecnología**. Consulte [Aplicaciones](applications.md#convertir-una-aplicacion-en-tecnologia).
+Una ficha creada como aplicación puede ser en realidad una tecnología, por ejemplo un motor de base de datos o un directorio. Una tecnología puede ser en realidad una [utilidad](utilities.md), o una aplicación que gestionan sus equipos. Abra la ficha y use **Cambiar de tipo**, o marque varias fichas en la lista. Las versiones, los servidores y las vulnerabilidades con sus decisiones se conservan. Un sistema operativo sigue siendo una tecnología. Consulte [Cambiar de tipo](utilities.md#change-type) para saber lo que pasa a la nueva ficha y lo que se pierde.
 
 ## Preguntar al asistente
 
@@ -447,6 +450,7 @@ Con el nivel Miembro en la infraestructura, Kad también escribe, y cada cambio 
 - Añadir, cambiar o quitar enlaces web.
 - Registrar, cambiar o borrar la versión exacta de la tecnología en un servidor o una aplicación. Para el sistema operativo de un servidor, Kad la cambia en la ficha del servidor.
 - Activar o desactivar las alertas de vulnerabilidad, para la tecnología o para una versión.
+- Cambiar su tipo, por ejemplo a utilidad.
 
 Kad nombra la familia, el ciclo de vida y los demás valores de lista en su idioma, y rechaza un valor que coincide con varios. Rechaza un nombre que llevan dos usuarios o dos contactos, y dos enlaces con la misma dirección. Pregunte, por ejemplo: «Adopta PostgreSQL del catálogo de Kadratis», «Añade la versión 17 a TEC-3», «Añade a Camille Roux como responsable de negocio de PostgreSQL», «Añade el contacto Oracle Support al soporte de TEC-3», «Añade a PostgreSQL el enlace de las notas de versión https://www.postgresql.org/docs/release/» o «Excluye la versión 14 de TEC-3 de las alertas».
 

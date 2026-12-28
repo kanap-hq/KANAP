@@ -245,6 +245,8 @@ With the Member level on Knowledge, Kad creates a document, changes its text and
 
 With the Member level on infrastructure, Kad creates a technology, adopts it from the Kadratis catalog, creates it from a name published on CVE.org or completes a technology typed by hand, including under another name when its page proposes the entry. For a catalog entry already in your technologies, even renamed, Kad prepares no second technology: it names yours with its reference and current name, and offers to open or change it. It changes its fields, adds versions and changes their dates, links it to applications and servers, moves the links of a typed version to the catalog version, adds or removes its owners, support contacts and web links, and turns its vulnerability alerts on or off, for the whole technology or one version. Linking an application also needs the right to read applications. Adding a support contact needs the right to read contacts. Ask Kad to undo a change it made in the conversation: it prepares a preview that puts things back. Creating or adopting a technology and moving links to a catalog version cannot be undone, and a version added along the way stays. Deleting a technology or a version, attachments, vulnerability identifiers and running the vulnerability matching again (**Refresh**) stay on the screens. See [Ask the assistant](technologies.md#ask-the-assistant).
 
+Kad also reads the [utilities](utilities.md) and the [tracked software](applications.md#tracked-software) of applications and, with your approval, creates, changes and deletes a utility, changes the type of a record, and chooses the tracked software of an application.
+
 With the same level, when vulnerabilities are followed, Kad changes the state of vulnerabilities to **To review**, **Handled** or **Not affected**, with a note if you give one. Name a CVE to change all its rows, add a technology or a technology and a version to narrow it, or describe the rows with the filters of the page. One change covers 5,000 rows at most, as on the page. The preview says how many rows and CVE change. **Accepted** is not a state: Kad offers **Handled** with a note, or **Not affected**. Ask Kad to undo the change in the conversation. Ask, for example: "Mark CVE-2024-3094 as not affected on TEC-3, the package is not installed". See [Ask the assistant](vulnerabilities.md#ask-the-assistant).
 
 With **Member** access to Applications, ask Kad to add, change or remove [instances](interfaces.md#instances) and their flows. You can move an instance to another environment and keep its deployments. The preview shows changes to applicable mapping rules and any differences between environments.
@@ -301,6 +303,7 @@ Kad needs the level the screen asks for:
 | Document | Knowledge administrator, with the right to write in its library |
 | Budget line | Budget administrator |
 | Connection | Infrastructure member |
+| [Utility](utilities.md) | Infrastructure administrator |
 | Interface | Applications administrator |
 
 When your data access is limited to some companies or cost centers, Kad deletes no contacts and no budget lines, as on the screens.

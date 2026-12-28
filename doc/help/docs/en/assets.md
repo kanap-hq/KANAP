@@ -229,7 +229,7 @@ The Overview tab is the asset's home page.
 
 ### Operations { #operations }
 
-The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, the technologies it carries and their vulnerabilities. It opens once the asset is created.
+The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, the technologies and utilities it carries, and their vulnerabilities. It opens once the asset is created.
 
 **Cluster**, at the top of the tab:
 
@@ -268,6 +268,10 @@ On a cluster, when an application is assigned directly to each of its members in
 
 The notes of an installation are changed from the technology's **Servers** tab. See [Technologies](technologies.md#servers).
 
+The [tracked software](applications.md#tracked-software) of an application shows in this table too, under the name and the reference of the application, with **Application** as its family. Change its version on the application.
+
+**Utilities (n)**, a closed line under the table, holds the [utilities](utilities.md) installed on this asset. Click it to see their reference, name and version. When vulnerabilities are followed, the last column gives the vulnerabilities to review that are in the alerts. For a utility out of the alerts, **See** opens the [Vulnerabilities](vulnerabilities.md) page with all of them. They add nothing to the counts of the asset while they are out of the alerts.
+
 #### Operating system
 
 A server has one operating system: a technology of the **Operating system** family, with its version.
@@ -284,11 +288,11 @@ The operating system shows in the **OS** column of the list, in the cluster memb
 
 #### Vulnerabilities
 
-When vulnerabilities are followed, the last section of the tab lists the vulnerabilities still to review on the technologies recorded on this asset, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per technology and version:
+When vulnerabilities are followed, the last section of the tab lists the vulnerabilities still to review on the software recorded on this asset, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per software and version:
 
 | Column | What it shows |
 |---|---|
-| **Technology**, **Version** | The technology and its version. **Version not recorded (potentially concerned)** when the asset names no version |
+| **Software**, **Version** | The software and its version. **Version not recorded (potentially concerned)** when the asset names no version |
 | **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
 | **Total** | The distinct vulnerabilities still to review on this line |
 
