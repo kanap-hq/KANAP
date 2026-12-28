@@ -138,8 +138,8 @@ async function main() {
     // No cacheable prefix: the system prompt as it is, cached by the automatic breakpoint only.
     assert.equal(bodies.at(-1)!.system, 'You are a test.');
 
-    // Tools, then the fixed part of the system prompt with its own breakpoint, then the person
-    // and the clock, then the history under the automatic breakpoint: three breakpoints of four.
+    // Tools, then the fixed part of the system prompt with its own breakpoint, then the person,
+    // then the history under the automatic breakpoint: three breakpoints of four.
     // The one on the last tool keeps the definitions when the fixed part changes with the request.
     await run({
       systemPrompt: 'Fixed rules.\n\nTenant and current user context: Alex, 20:41.',

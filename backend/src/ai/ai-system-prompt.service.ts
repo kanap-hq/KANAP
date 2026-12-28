@@ -7,7 +7,7 @@ import {
 import { rankToolsForProfile, type AiContextProfile } from './ai-context-profile';
 import type { LocalizedBudgetColumnAiContext } from '../budget-columns/budget-column-labels';
 import type { AnalyticsDimensionsPromptContext } from './ai-analytics-dimensions-context';
-import { isoDateTimeInTimeZone, knownTimeZone } from '../common/csv-sheet';
+import { knownTimeZone } from '../common/csv-sheet';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { bulkEditToolRule } from './mutation/ai-bulk-edit';
 import { AGENT_NAME, PRODUCT_NAME, workspaceDisplayName } from '../config/product';
@@ -354,8 +354,9 @@ export class AiSystemPromptService {
     const addSection = (key: string, label: string, text: string) => {
       sections.push({ key, label, text });
     };
-    // The person and the clock come last, after every fixed section, so that the prompt
-    // caches of the providers reuse the fixed part across turns, conversations and people.
+    // The person comes last, after every fixed section, so that the prompt caches of the providers
+    // reuse the fixed part across conversations and people. No clock here: each message of the person
+    // carries its own date (`withSentAt`), so the prompt is the same at the next question.
     let contextSection: PromptSection | null = null;
     const finish = (): BuiltSystemPrompt => {
       const cacheablePrefix = sections.map((section) => section.text).join('\n\n');
@@ -373,9 +374,6 @@ export class AiSystemPromptService {
     const tenantName = workspaceDisplayName(normalizePromptValue(params.tenantName));
     const profile = params.contextProfile ?? defaultContextProfile();
     const timeZone = knownTimeZone(params.timeZone) ?? 'UTC';
-    // To the minute: a clock to the second would make the prompt different on every call.
-    const now = new Date(Math.floor(Date.now() / 60_000) * 60_000);
-    const localTime = isoDateTimeInTimeZone(now, timeZone) ?? now.toISOString();
     const availableToolNames = new Set(params.availableTools.map((tool) => tool.name));
     const writePreviewTools = params.availableTools.filter(
       (tool): tool is AiToolListItemDto & { write_preview: NonNullable<AiToolListItemDto['write_preview']> } =>
@@ -403,9 +401,7 @@ export class AiSystemPromptService {
         .map((role) => normalizePromptValue(role))
         .filter((role): role is string => typeof role === 'string' && role.length > 0),
       team: normalizePromptValue(params.currentUser.teamName),
-      today: localTime.slice(0, 10),
       time_zone: timeZone,
-      local_time: localTime,
       ...(params.budgetColumns?.length
         ? {
           budget_columns: params.budgetColumns.map(budgetColumnPromptEntry),
@@ -445,7 +441,10 @@ export class AiSystemPromptService {
           : params.analyticsDimensions
             ? `\nThis workspace has no enabled analytics dimensions. An administrator can add one under ${aiScreenName(['masterData', 'analyticsDimensions'], params.currentUser.screenLanguage ?? null)}.`
             : '') +
-        '\n`time_zone` is the user time zone; `today` and `local_time` are the current date and time there. ' +
+        '\n`time_zone` is the user time zone. ' +
+        `${PRODUCT_NAME} opens each message of the user with the date and time it was sent, in that zone, in square brackets. ` +
+        'The latest one is now: "today", "this week", "overdue" and every relative date are counted from it, never from an earlier message. ' +
+        'The user does not see these brackets: never write one and never mention them. ' +
         'Date-time values in tool results are written in `time_zone` with an explicit UTC offset ' +
         '(for example 2026-06-02T07:50:00+02:00): quote them as given. ' +
         'If a value carries another offset (including `Z`), convert it to `time_zone` before quoting. ' +

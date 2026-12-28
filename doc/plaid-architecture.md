@@ -89,8 +89,11 @@ The orchestrator:
 - executes each tool call through `AiCapabilityDispatcherService`
 - writes every date-time value in a tool result in the user's time zone with an
   explicit offset (`2026-06-02T07:50:00+02:00`); date-only values keep their
-  calendar day, and the system prompt gives the zone, the local date, and the
-  local time
+  calendar day
+- opens each message of the person with the date and time it was sent, in their
+  zone (`ai-message-date.util.ts`). The system prompt gives the zone and no clock,
+  so it and the earlier messages stay the same at the next question and the
+  providers reuse them from their prompt cache
 - injects tool results, preview events, context items, activity events, and final
   assistant text back into the stream
 

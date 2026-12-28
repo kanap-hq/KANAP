@@ -1114,6 +1114,32 @@ async function testTableAttachmentsReachTheModelAsTheirSummary() {
   assert.equal(context.history.attachment_count, 3);
 }
 
+// The next question sends the instructions and the earlier messages unchanged, so that the providers
+// reuse them: only the new messages are added.
+async function testTheNextQuestionKeepsTheEarlierMessagesUnchanged() {
+  const first = { id: 'msg-1', role: 'user', content: 'Combien de tâches en retard ?', created_at: '2026-12-27T23:30:00.000Z' };
+  const ask = async (historyMessages: any[]) => {
+    const { orchestrator, recordedRequests } = createOrchestrator({ historyMessages });
+    await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      conversationId: 'conv-1',
+      userMessage: historyMessages.at(-1).content,
+      timeZone: 'Europe/Paris',
+    }));
+    return recordedRequests[0];
+  };
+  const one = await ask([first]);
+  const two = await ask([
+    first,
+    { id: 'msg-2', role: 'assistant', content: 'Trois.', created_at: '2026-12-27T23:30:09.000Z' },
+    { id: 'msg-3', role: 'user', content: 'Et cette semaine ?', created_at: '2026-12-28T08:05:00.000Z' },
+  ]);
+  const users = (request: any) => request.messages.filter((message: any) => message.role === 'user').map((message: any) => message.content);
+  assert.deepEqual(users(one), ['[Monday 2026-12-28T00:30+01:00] Combien de tâches en retard ?']);
+  assert.deepEqual(users(two), [...users(one), '[Monday 2026-12-28T09:05+01:00] Et cette semaine ?']);
+  assert.equal(two.systemPrompt, one.systemPrompt);
+}
+
 async function testPersistedDeepSeekReasoningContentIsReplayedOnSecondTurn() {
   const { orchestrator, recordedRequests } = createOrchestrator({
     providerId: 'custom',
@@ -5398,6 +5424,7 @@ async function run() {
   await testDeepSeekReasoningContentIsReplayedForToolContinuation();
   await testDeepSeekReasoningContentIsReplayedForEverySplitToolCall();
   await testReasoningContentIsNotReplayedForNonDeepSeekEndpoint();
+  await testTheNextQuestionKeepsTheEarlierMessagesUnchanged();
   await testPersistedDeepSeekReasoningContentIsReplayedOnSecondTurn();
   await testTableAttachmentsReachTheModelAsTheirSummary();
   await testPersistedDeepSeekToolCallWithoutReasoningIsSkippedOnReplay();
