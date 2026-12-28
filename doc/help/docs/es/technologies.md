@@ -109,7 +109,7 @@ Cuando se siguen las vulnerabilidades, la columna **Editor** también abre la p�
 
 ## El espacio de trabajo de la tecnología
 
-El espacio de trabajo tiene una cabecera, un panel de propiedades a la derecha y siete pestañas: **Resumen**, **Servidores**, **Aplicaciones**, **Operaciones**, **Cumplimiento**, **Relaciones** e **Historial** (los cambios hechos en la tecnología, consulte [Historial de los registros](record-history.md)). Las pestañas **Servidores**, **Aplicaciones** y **Relaciones** muestran su número en una insignia.
+El espacio de trabajo tiene una cabecera, un panel de propiedades a la derecha y siete pestañas: **Vista general**, **Servidores**, **Aplicaciones**, **Operaciones**, **Cumplimiento**, **Relaciones** e **Historial** (los cambios hechos en la tecnología, consulte [Historial de los registros](record-history.md)). Las pestañas **Servidores**, **Aplicaciones** y **Relaciones** muestran su número en una insignia.
 
 ### Cabecera
 
@@ -187,9 +187,9 @@ Una distribución Linux del catálogo muestra una línea bajo la tabla: «Este d
 
 La comprobación añade las nuevas versiones, identificadores de producto CPE y nombres CVE.org del producto, y actualiza las fechas de fin de soporte, los identificadores y los nombres que el catálogo cambió. Nunca sobrescribe un valor que usted cambió, y nunca vuelve a crear una versión, un identificador o un nombre que usted eliminó. Una versión que registró antes de que el catálogo la conociera se vincula a él cuando las etiquetas coinciden, y se rellenan sus fechas vacías.
 
-Dos líneas de la pestaña **Resumen** conectan con el catálogo lo que usted introdujo a mano. Aparecen con el nivel Miembro en la infraestructura:
+Dos líneas de la pestaña **Vista general** conectan con el catálogo lo que usted introdujo a mano. Aparecen con el nivel Miembro en la infraestructura:
 
-- **Una tecnología que se parece a una entrada del catálogo**: en la parte superior de las pestañas **Resumen** y **Cumplimiento**, por ejemplo «Esta tecnología se parece a VMware vSphere (Broadcom) en el catálogo.» **Vincular** añade los identificadores y las versiones que le faltan, con sus fechas, así como el editor y la descripción cuando están vacíos. La tecnología conserva su nombre, su familia, su tipo de alojamiento y sus vínculos. Cuando varias entradas podrían encajar, no aparece nada.
+- **Una tecnología que se parece a una entrada del catálogo**: en la parte superior de las pestañas **Vista general** y **Cumplimiento**, por ejemplo «Esta tecnología se parece a VMware vSphere (Broadcom) en el catálogo.» **Vincular** añade los identificadores y las versiones que le faltan, con sus fechas, así como el editor y la descripción cuando están vacíos. La tecnología conserva su nombre, su familia, su tipo de alojamiento y sus vínculos. Cuando varias entradas podrían encajar, no aparece nada.
 - **Vínculos en una versión introducida a mano que el catálogo tiene con una etiqueta parecida**: debajo de las versiones, por ejemplo «En 22.04: 3 servidores. El catálogo tiene 22.04 LTS.» **Mover a 22.04 LTS** los mueve con sus notas. Las decisiones y las notas sobre sus vulnerabilidades les siguen. Un servidor o una aplicación que ya está vinculado a la versión del catálogo conserva ese vínculo, y se quita el de la versión introducida a mano. El vínculo conservado reúne entonces las dos notas, una detrás de otra (un mismo texto una sola vez), y recibe la marca de sistema operativo. Un vínculo conserva su versión exacta cuando es un número de la versión del catálogo. El vínculo conservado toma la del otro cuando no tiene ninguna. Cuando las dos difieren, conserva la suya y anota la otra en sus notas. Cuando las dos notas son demasiado largas juntas, no se mueve nada: acorte primero una. La versión introducida a mano se queda en la tabla, y las aplicaciones que usted no puede leer se quedan en ella. El historial muestra el movimiento.
 
 #### Identificadores de vulnerabilidad
