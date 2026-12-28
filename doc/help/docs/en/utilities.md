@@ -134,6 +134,13 @@ Kadratis creates an application, and the record becomes its [tracked software](a
 - The family, the hosting type and the replacement of a technology no longer show.
 - The technologies that named this one as their replacement no longer have one. **Undo** does not bring this link back.
 
+When **an application already has this name** and tracks no software, Kadratis creates none: the record becomes the tracked software of that application. The window names it.
+
+- The application keeps its own fields. The description, notes and recovery values of the record no longer show.
+- The owners, contracts, incidents and other links of the record are added to those of the application.
+- The servers it is not on yet join the deployment of their environment. Kadratis creates the deployments that are missing.
+- **This change cannot be undone.**
+
 ### From an application
 
 The application is deleted, and its software becomes a technology or a utility. **This change cannot be undone.** The window says so first.
@@ -156,6 +163,7 @@ The window gives the reason. A record keeps its type in these cases:
 
 - **Operating system**: it stays a technology.
 - **Name or catalog product already taken** by a record of the new type.
+- **Application of this name that already tracks a software**, to an application: click **Stop tracking** in that application first, or delete the record.
 - **Technology or utility declared by applications**, to an application: remove these links first.
 - **Application used by interfaces**: it is the source, the target or the middleware of an interface, or interface flows go through its deployments.
 - **Suite** that holds applications.
@@ -164,7 +172,7 @@ The window gives the reason. A record keeps its type in these cases:
 
 ### Undoing
 
-After the change, the notice offers **Undo** for a few seconds. It is not offered when an application was deleted, nor after a change to an application when you do not have the right to delete applications. Between technology and utility, you can also change the type back at any time.
+After the change, the notice offers **Undo** for a few seconds. It is not offered when an application was deleted, when the record joined an application, nor after a change to an application when you do not have the right to delete applications. Between technology and utility, you can also change the type back at any time.
 
 ## No longer recording utilities { #stop }
 

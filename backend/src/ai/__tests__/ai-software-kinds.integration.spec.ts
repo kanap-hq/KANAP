@@ -376,6 +376,29 @@ async function oneSoftwareForTwo(harness: Harness) {
   });
 }
 
+/** A technology of the name of an application: the card names the application it joins, which gets what is known of it. */
+async function joinsAnApplication(harness: Harness) {
+  const { run, done } = assistant(harness);
+  await harness.inSpace(async (runner, space) => {
+    await openAi(runner, space);
+    const ctx = await person(runner, space, ALL);
+    const veeam = await software(runner, space.tenantId, 'Veeam');
+    const installed = await version(runner, space.tenantId, veeam, '12.1');
+    await install(runner, space.tenantId, await server(runner, space.tenantId, 'srv-bck-1'), veeam, installed);
+    await vulnerability(runner, space.tenantId, veeam, installed, 'CVE-2099-10021');
+    const app = await application(runner, space.tenantId, 'Veeam', { sequential_id: 'APP-61' });
+    const card = await run(ctx, 'change_software_type', { records: [{ ref: 'Veeam', type: 'technology' }], to: 'application' });
+    assert.match(text(card), /APP-61 - Veeam, which has this name and keeps its own fields/);
+    assert.match(text(card), /The application is already there: this change cannot be undone/);
+    await assertCardLanguages(harness, runner, card, /which has this name|already there|Joins/);
+    await done(ctx, card);
+    assert.equal(await kindOf(runner, veeam), 'application');
+    const { items } = await run(ctx, 'query_entities', { entity_type: 'vulnerabilities' });
+    assert.match(JSON.stringify(items), /APP-61/);
+    assert.equal(Number((await runner.query(`SELECT count(*) AS n FROM application_technologies WHERE tenant_id = $1 AND application_id = $2`, [space.tenantId, app]))[0].n), 1);
+  });
+}
+
 void runOn('ai-software-kinds.integration.spec', [
   ['a technology, a utility and a tracked software of one name are told apart', sameNamesAreToldApart],
   ['a utility is created, changed, tracked, linked and deleted', utilityWrites],
@@ -383,4 +406,5 @@ void runOn('ai-software-kinds.integration.spec', [
   ['the type of a software changes as the card said', typeChange],
   ['the software of an application', applicationSoftware],
   ['one software for two applications', oneSoftwareForTwo],
+  ['a technology joins the application of its name', joinsAnApplication],
 ]);

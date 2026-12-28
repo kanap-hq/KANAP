@@ -134,6 +134,13 @@ Kadratis crée une application, et la fiche devient son [logiciel suivi](applica
 - La famille, le type d'hébergement et la remplaçante d'une technologie n'apparaissent plus.
 - Les technologies qui désignaient celle-ci comme leur remplaçante n'en ont plus. **Annuler** ne rétablit pas ce lien.
 
+Quand **une application porte déjà ce nom** et ne suit aucun logiciel, Kadratis n'en crée pas : la fiche devient le logiciel suivi de cette application. La fenêtre la nomme.
+
+- L'application garde ses propres champs. La description, les notes et les valeurs de reprise de la fiche n'apparaissent plus.
+- Les responsables, les contrats, les incidents et les autres liens de la fiche s'ajoutent à ceux de l'application.
+- Les serveurs où elle n'est pas encore rejoignent le déploiement de leur environnement. Kadratis crée les déploiements qui manquent.
+- **Ce changement ne s'annule pas.**
+
 ### Depuis une application
 
 L'application est supprimée, et son logiciel devient une technologie ou un utilitaire. **Ce changement ne s'annule pas.** La fenêtre le dit d'abord.
@@ -156,6 +163,7 @@ La fenêtre donne la raison. Une fiche garde son type dans ces cas :
 
 - **Système d'exploitation** : il reste une technologie.
 - **Nom ou produit du catalogue déjà pris** par une fiche du nouveau type.
+- **Application de ce nom qui suit déjà un logiciel**, vers une application : cliquez d'abord sur **Ne plus suivre** dans cette application, ou supprimez la fiche.
 - **Technologie ou utilitaire que des applications déclarent**, vers une application : retirez d'abord ces liens.
 - **Application utilisée par des interfaces** : elle est source, cible ou middleware d'une interface, ou des flux d'interface passent par ses déploiements.
 - **Suite** qui contient des applications.
@@ -164,7 +172,7 @@ La fenêtre donne la raison. Une fiche garde son type dans ces cas :
 
 ### Annuler
 
-Après le changement, le message propose **Annuler** pendant quelques secondes. Il ne le propose pas quand une application a été supprimée, ni après un changement en application si vous n'avez pas le droit de supprimer des applications. Entre technologie et utilitaire, vous pouvez aussi revenir au type précédent à tout moment.
+Après le changement, le message propose **Annuler** pendant quelques secondes. Il ne le propose pas quand une application a été supprimée, quand la fiche a rejoint une application, ni après un changement en application si vous n'avez pas le droit de supprimer des applications. Entre technologie et utilitaire, vous pouvez aussi revenir au type précédent à tout moment.
 
 ## Ne plus recenser les utilitaires { #stop }
 

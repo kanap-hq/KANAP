@@ -5114,6 +5114,8 @@
       "one": "{{name}}, der Name der verfolgten Software",
       "several": "{{from}} wird zu {{to}}"
     },
+    "joins_one": "{{names}}: gleicher Name, die Anwendung behält ihre eigenen Felder",
+    "joins_other": "{{names}}: gleiche Namen, die Anwendungen behalten ihre eigenen Felder",
     "action": "Typ ändern",
     "actionSeveral": "Typ ändern ({{count}})",
     "title": "Typ von {{name}} ändern",
@@ -5139,6 +5141,7 @@
     "rows": {
       "together": "Ein Eintrag",
       "name": "Name",
+      "joins": "Kommt zu",
       "kept": "Bleibt",
       "movedToApplication": "Geht an die Anwendung",
       "movedToRecord": "Geht an den neuen Eintrag",
@@ -5181,6 +5184,8 @@
     "deletesApplication_one": "Die Anwendung wird gelöscht: Diese Änderung lässt sich nicht rückgängig machen.",
     "deletesApplication_other": "Die {{count}} Anwendungen werden gelöscht: Diese Änderung lässt sich nicht rückgängig machen.",
     "notUndoable": "Sie können diese Änderung nicht rückgängig machen: Dafür ist das Recht nötig, eine Anwendung zu löschen.",
+    "joinsForGood_one": "Die Anwendung gibt es bereits: Diese Änderung lässt sich nicht rückgängig machen.",
+    "joinsForGood_other": "Die Anwendungen gibt es bereits: Diese Änderung lässt sich nicht rückgängig machen.",
     "refused_one": "Dieser Eintrag behält seinen Typ:",
     "refused_other": "{{count}} Einträge behalten ihren Typ:",
     "refusals": {
@@ -5194,6 +5199,7 @@
       "declared_by_one": "{{count}} Anwendung deklariert diesen Eintrag: Entfernen Sie zuerst diese Verknüpfung.",
       "declared_by_other": "{{count}} Anwendungen deklarieren diesen Eintrag: Entfernen Sie zuerst diese Verknüpfungen.",
       "name_taken": "{{space}} trägt bereits diesen Namen.",
+      "application_follows": "Die Anwendung mit diesem Namen verfolgt bereits eine Software. Klicken Sie in dieser Anwendung zuerst auf „Nicht mehr verfolgen“ oder löschen Sie diesen Eintrag.",
       "catalog_taken": "{{space}} verfolgt dieses Katalogprodukt bereits.",
       "interfaces_one": "Sie ist Quelle oder Ziel von {{count}} Schnittstelle.",
       "interfaces_other": "Sie ist Quelle oder Ziel von {{count}} Schnittstellen.",
@@ -5229,6 +5235,7 @@
       "criticality": "Cyber-Kritikalität",
       "recovery": "Wiederherstellung (Welle, RTO, RPO)",
       "support_notes": "Support-Notizen",
+      "notes": "Notizen",
       "family": "Familie",
       "hosting_type": "Hosting-Typ",
       "replaced_by": "Nachfolgetechnologie",

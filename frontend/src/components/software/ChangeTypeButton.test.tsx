@@ -21,7 +21,7 @@ const ZIP: TypeChangeItem = { kind: 'technology', id: 't-5', reference: 'TEC-5',
 const ERP: TypeChangeItem = { kind: 'application', id: 'a-1', reference: 'APP-1', name: 'ERP' };
 
 const preview = (item: TypeChangeItem, over: Partial<TypeChangePreview> = {}): TypeChangePreview => ({
-  ...item, new_name: null, joined_with: [], kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
+  ...item, new_name: null, joins: null, joined_with: [], kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
   deployments: 0, to_complete: [], new_reference: 'UTI-4', refusals: [], undoable: true, ...over,
 });
 const changed = (item: TypeChangeItem, to: TypeChangeItem): TypeChangeResult['changed'][number] => ({ ...to, from: item });
@@ -72,6 +72,20 @@ describe('ChangeTypeButton', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(onUndone).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'technology', items: [{ kind: 'utility', id: 't-4' }] });
+  });
+
+  it('names the application a record joins, and says that it is for good', async () => {
+    answers([preview(PAPERCUT, { joins: { id: 'a-7', reference: 'APP-7', name: 'PaperCut' }, hidden: { notes: 1, family: 1 }, new_reference: 'APP-7', undoable: false })],
+      { changed: [changed(PAPERCUT, { kind: 'application', id: 'a-7', reference: 'APP-7', name: 'PaperCut' })] });
+    const { dialog, onChanged } = open([PAPERCUT]);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Application/ }));
+    expect(await within(dialog).findByText('The application is already there: this change cannot be undone.')).toBeInTheDocument();
+    expect(row(dialog, 'Joins')).toBe('APP-7 PaperCut, which has this name and keeps its own fields');
+    expect(row(dialog, 'No longer shown on its page')).toBe('notes, family');
+    expect(row(dialog, 'Reference')).toBe('TEC-4 becomes APP-7. Old links lead to it.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to application' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('says before that a deleted application does not come back, asks a family, and offers no Undo', async () => {

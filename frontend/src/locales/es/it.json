@@ -5114,6 +5114,8 @@
       "one": "{{name}}, el nombre del software seguido",
       "several": "{{from}} pasa a ser {{to}}"
     },
+    "joins_one": "{{names}}, que tiene este nombre y conserva sus propios campos",
+    "joins_other": "{{names}}, que tienen estos nombres y conservan sus propios campos",
     "action": "Cambiar de tipo",
     "actionSeveral": "Cambiar de tipo ({{count}})",
     "title": "Cambiar el tipo de {{name}}",
@@ -5139,6 +5141,7 @@
     "rows": {
       "together": "Una sola ficha",
       "name": "Nombre",
+      "joins": "Se une a",
       "kept": "Se conserva",
       "movedToApplication": "Pasa a la aplicación",
       "movedToRecord": "Pasa a la nueva ficha",
@@ -5181,6 +5184,8 @@
     "deletesApplication_one": "La aplicación se elimina: este cambio no se puede deshacer.",
     "deletesApplication_other": "Las {{count}} aplicaciones se eliminan: este cambio no se puede deshacer.",
     "notUndoable": "No podrá deshacer este cambio: hace falta el derecho a eliminar una aplicación.",
+    "joinsForGood_one": "La aplicación ya existe: este cambio no se puede deshacer.",
+    "joinsForGood_other": "Las aplicaciones ya existen: este cambio no se puede deshacer.",
     "refused_one": "Esta ficha conserva su tipo:",
     "refused_other": "{{count}} fichas conservan su tipo:",
     "refusals": {
@@ -5194,6 +5199,7 @@
       "declared_by_one": "{{count}} aplicación la declara: quite primero este vínculo.",
       "declared_by_other": "{{count}} aplicaciones la declaran: quite primero estos vínculos.",
       "name_taken": "{{space}} ya tiene este nombre.",
+      "application_follows": "La aplicación con este nombre ya sigue un software. Haga clic primero en «Dejar de seguir» en esa aplicación, o elimine esta ficha.",
       "catalog_taken": "{{space}} ya sigue este producto del catálogo.",
       "interfaces_one": "Es origen o destino de {{count}} interfaz.",
       "interfaces_other": "Es origen o destino de {{count}} interfaces.",
@@ -5229,6 +5235,7 @@
       "criticality": "criticidad cibernética",
       "recovery": "recuperación (ola, RTO, RPO)",
       "support_notes": "notas de soporte",
+      "notes": "notas",
       "family": "familia",
       "hosting_type": "tipo de alojamiento",
       "replaced_by": "reemplazo",

@@ -19,7 +19,7 @@ import {
 const KINDS: readonly SoftwareKind[] = ['application', 'technology', 'utility'];
 
 /** Values of the record itself: there is one of each, so no count is said. */
-const FIELDS = new Set(['description', 'criticality', 'recovery', 'support_notes', 'family', 'hosting_type', 'replaced_by', 'predecessor']);
+const FIELDS = new Set(['description', 'criticality', 'recovery', 'support_notes', 'notes', 'family', 'hosting_type', 'replaced_by', 'predecessor']);
 
 /** The counts of several records in one; `hiddenFromReader` when a module the person cannot read holds some. */
 function sum(counts: TypeChangeCounts[]) {
@@ -96,6 +96,7 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
   const documents = total((preview) => preview.unlinked.managed_documents);
   const together = records.filter(({ joined_with }) => joined_with.length > 0);
   const renamed = previews.filter(({ new_name }) => new_name);
+  const joined = previews.flatMap(({ joins }) => (joins ? [[joins.reference, joins.name].filter(Boolean).join(' ')] : []));
   const toComplete = Array.from(new Set(previews.flatMap((preview) => preview.to_complete))).filter((key) => key !== 'family');
   const rows: Array<[string, React.ReactNode]> = [
     ...(together.length ? [['together', together.map(({ name, joined_with, new_reference }) => (
@@ -103,6 +104,7 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
     ...(renamed.length ? [['name', previews.length === 1
       ? t('it:softwareType.newName.one', { name: renamed[0].new_name })
       : renamed.map(({ name, new_name }) => t('it:softwareType.newName.several', { from: name, to: new_name })).join(', ')] as [string, string]] : []),
+    ...(joined.length ? [['joins', t('it:softwareType.joins', { count: joined.length, names: joined.join(', ') })] as [string, string]] : []),
     ['kept', kept.join(', ')],
     ...(moved.length ? [[to === 'application' ? 'movedToApplication' : 'movedToRecord', moved.join(', ')] as [string, string]] : []),
     ...(deployments > 0 ? [['created', t('it:softwareType.deployments', { count: deployments })] as [string, string]] : []),
@@ -149,7 +151,7 @@ export type ChangeTypeDialogProps = {
 /**
  * "Change type" of a technology, a utility or an application, one or several at once: the types the
  * person may give, what the change keeps, hides, moves and loses, and what refuses it. The change is
- * undone from its notice, except when it deletes an application: the window says it first.
+ * undone from its notice, except when it deletes an application or joins one: the window says it first.
  */
 export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUndone }: ChangeTypeDialogProps) {
   const { t } = useTranslation(['it', 'common']);
@@ -185,6 +187,7 @@ export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUn
   const accepted = previews?.filter(({ refusals }) => refusals.length === 0) ?? [];
   const needsFamily = accepted.some(({ to_complete }) => to_complete.includes('family'));
   const deletesApplications = accepted.filter(({ kind }) => kind === 'application').length;
+  const joins = accepted.filter((preview) => preview.joins).length;
 
   const undo = async (bodies: TypeChangeResult['undo']) => {
     let kept: TypeChangeResult['refused'] = [];
@@ -296,6 +299,7 @@ export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUn
           <Effects previews={accepted} to={to} t={t} />
           {deletesApplications > 0
             ? <Typography sx={{ mt: 2, fontSize: 13, fontWeight: 500 }}>{t('it:softwareType.deletesApplication', { count: deletesApplications })}</Typography>
+            : joins > 0 ? <Typography sx={{ mt: 2, fontSize: 13, fontWeight: 500 }}>{t('it:softwareType.joinsForGood', { count: joins })}</Typography>
             : accepted.some(({ undoable }) => !undoable) && (
               <Typography sx={{ mt: 2, fontSize: 13, color: 'kanap.text.secondary' }}>{t('it:softwareType.notUndoable')}</Typography>
             )}

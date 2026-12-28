@@ -134,6 +134,13 @@ Kadratis legt eine Anwendung an, und der Eintrag wird zu ihrer [verfolgten Softw
 - Die Familie, der Hosting-Typ und die Nachfolgetechnologie einer Technologie sind nicht mehr sichtbar.
 - Technologien, die diese als Nachfolgetechnologie angaben, haben keine mehr. **Rückgängig** stellt diese Verknüpfung nicht wieder her.
 
+Wenn **eine Anwendung diesen Namen bereits trägt** und keine Software verfolgt, legt Kadratis keine an: Der Eintrag wird zur verfolgten Software dieser Anwendung. Das Fenster nennt sie.
+
+- Die Anwendung behält ihre eigenen Felder. Die Beschreibung, die Notizen und die Wiederherstellungswerte des Eintrags sind nicht mehr sichtbar.
+- Die Verantwortlichen, die Verträge, die Vorfälle und die anderen Verknüpfungen des Eintrags kommen zu denen der Anwendung hinzu.
+- Server, auf denen sie noch nicht bereitgestellt ist, kommen zur Bereitstellung ihrer Umgebung. Fehlende Bereitstellungen legt Kadratis an.
+- **Diese Änderung lässt sich nicht rückgängig machen.**
+
 ### Von einer Anwendung
 
 Die Anwendung wird gelöscht, und ihre Software wird zu einer Technologie oder einem Dienstprogramm. **Diese Änderung lässt sich nicht rückgängig machen.** Das Fenster sagt es zuerst.
@@ -156,6 +163,7 @@ Das Fenster nennt den Grund. Ein Eintrag behält seinen Typ in diesen Fällen:
 
 - **Betriebssystem**: Es bleibt eine Technologie.
 - **Name oder Katalogprodukt bereits vergeben** an einen Eintrag des neuen Typs.
+- **Anwendung dieses Namens, die bereits eine Software verfolgt**, zu einer Anwendung: Klicken Sie in dieser Anwendung zuerst auf **Nicht mehr verfolgen** oder löschen Sie den Eintrag.
 - **Technologie oder Dienstprogramm, das Anwendungen deklarieren**, zu einer Anwendung: Entfernen Sie zuerst diese Verknüpfungen.
 - **Von Schnittstellen verwendete Anwendung**: Sie ist Quelle, Ziel oder Middleware einer Schnittstelle, oder Schnittstellenflüsse laufen über ihre Bereitstellungen.
 - **Suite**, die Anwendungen enthält.
@@ -164,7 +172,7 @@ Das Fenster nennt den Grund. Ein Eintrag behält seinen Typ in diesen Fällen:
 
 ### Rückgängig machen
 
-Nach der Änderung bietet die Meldung einige Sekunden lang **Rückgängig** an. Sie bietet es nicht an, wenn eine Anwendung gelöscht wurde, und auch nicht nach einer Änderung in eine Anwendung, wenn Sie nicht das Recht haben, Anwendungen zu löschen. Zwischen Technologie und Dienstprogramm können Sie den Typ auch jederzeit zurückändern.
+Nach der Änderung bietet die Meldung einige Sekunden lang **Rückgängig** an. Sie bietet es nicht an, wenn eine Anwendung gelöscht wurde oder der Eintrag zu einer Anwendung hinzukam, und auch nicht nach einer Änderung in eine Anwendung, wenn Sie nicht das Recht haben, Anwendungen zu löschen. Zwischen Technologie und Dienstprogramm können Sie den Typ auch jederzeit zurückändern.
 
 ## Dienstprogramme nicht mehr erfassen { #stop }
 

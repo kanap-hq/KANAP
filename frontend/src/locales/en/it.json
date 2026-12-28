@@ -5114,6 +5114,8 @@
       "one": "{{name}}, the name of the tracked software",
       "several": "{{from}} becomes {{to}}"
     },
+    "joins_one": "{{names}}, which has this name and keeps its own fields",
+    "joins_other": "{{names}}, which have these names and keep their own fields",
     "action": "Change type",
     "actionSeveral": "Change type ({{count}})",
     "title": "Change the type of {{name}}",
@@ -5139,6 +5141,7 @@
     "rows": {
       "together": "One record",
       "name": "Name",
+      "joins": "Joins",
       "kept": "Kept",
       "movedToApplication": "Moves to the application",
       "movedToRecord": "Moves to the new record",
@@ -5181,6 +5184,8 @@
     "deletesApplication_one": "The application is deleted: this change cannot be undone.",
     "deletesApplication_other": "The {{count}} applications are deleted: this change cannot be undone.",
     "notUndoable": "You will not be able to undo this change: it takes the right to delete an application.",
+    "joinsForGood_one": "The application is already there: this change cannot be undone.",
+    "joinsForGood_other": "The applications are already there: this change cannot be undone.",
     "refused_one": "This record keeps its type:",
     "refused_other": "{{count}} records keep their type:",
     "refusals": {
@@ -5194,6 +5199,7 @@
       "declared_by_one": "{{count}} application declares it: remove this link first.",
       "declared_by_other": "{{count}} applications declare it: remove these links first.",
       "name_taken": "{{space}} already has this name.",
+      "application_follows": "The application of this name already tracks a software. Click “Stop tracking” in that application first, or delete this record.",
       "catalog_taken": "{{space}} already follows this catalog product.",
       "interfaces_one": "It is the source or target of {{count}} interface.",
       "interfaces_other": "It is the source or target of {{count}} interfaces.",
@@ -5229,6 +5235,7 @@
       "criticality": "cyber criticality",
       "recovery": "recovery (wave, RTO, RPO)",
       "support_notes": "support notes",
+      "notes": "notes",
       "family": "family",
       "hosting_type": "hosting type",
       "replaced_by": "replacement",

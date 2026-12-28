@@ -134,6 +134,13 @@ Kadratis crea una aplicación, y la ficha pasa a ser su [software seguido](appli
 - La familia, el tipo de alojamiento y el reemplazo de una tecnología ya no aparecen.
 - Las tecnologías que indicaban esta como su reemplazo ya no tienen ninguno. **Deshacer** no recupera ese vínculo.
 
+Cuando **una aplicación ya tiene este nombre** y no sigue ningún software, Kadratis no crea ninguna: la ficha pasa a ser el software seguido de esa aplicación. La ventana la nombra.
+
+- La aplicación conserva sus propios campos. La descripción, las notas y los valores de recuperación de la ficha ya no aparecen.
+- Los responsables, los contratos, los incidentes y los demás vínculos de la ficha se añaden a los de la aplicación.
+- Los servidores donde aún no está se unen al despliegue de su entorno. Kadratis crea los despliegues que faltan.
+- **Este cambio no se puede deshacer.**
+
 ### Desde una aplicación
 
 La aplicación se elimina, y su software pasa a ser una tecnología o una utilidad. **Este cambio no se puede deshacer.** La ventana lo dice primero.
@@ -156,6 +163,7 @@ La ventana da el motivo. Una ficha conserva su tipo en estos casos:
 
 - **Sistema operativo**: sigue siendo una tecnología.
 - **Nombre o producto del catálogo ya usado** por una ficha del nuevo tipo.
+- **Aplicación con este nombre que ya sigue un software**, hacia una aplicación: haga clic primero en **Dejar de seguir** en esa aplicación, o elimine la ficha.
 - **Tecnología o utilidad que declaran aplicaciones**, hacia una aplicación: quite primero esos vínculos.
 - **Aplicación usada por interfaces**: es origen, destino o middleware de una interfaz, o hay flujos de interfaz que pasan por sus despliegues.
 - **Suite** que contiene aplicaciones.
@@ -164,7 +172,7 @@ La ventana da el motivo. Una ficha conserva su tipo en estos casos:
 
 ### Deshacer
 
-Después del cambio, el mensaje ofrece **Deshacer** durante unos segundos. No lo ofrece cuando se eliminó una aplicación, ni después de un cambio a aplicación si usted no tiene derecho a eliminar aplicaciones. Entre tecnología y utilidad, también puede volver al tipo anterior en cualquier momento.
+Después del cambio, el mensaje ofrece **Deshacer** durante unos segundos. No lo ofrece cuando se eliminó una aplicación, cuando la ficha se unió a una aplicación, ni después de un cambio a aplicación si usted no tiene derecho a eliminar aplicaciones. Entre tecnología y utilidad, también puede volver al tipo anterior en cualquier momento.
 
 ## Dejar de registrar las utilidades { #stop }
 

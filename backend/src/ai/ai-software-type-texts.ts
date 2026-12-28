@@ -10,6 +10,8 @@ type Texts = { [key: string]: string | Texts };
 export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
   en: {
     softwareType: {
+      joins_one: '{{names}}, which has this name and keeps its own fields',
+      joins_other: '{{names}}, which have these names and keep their own fields',
       rows: {
         kept: 'Kept',
         movedToApplication: 'Moves to the application',
@@ -22,6 +24,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         reference: 'Reference',
         together: 'One record',
         name: 'Name',
+        joins: 'Joins',
       },
       together: '{{names}} are the same software and become one record: {{reference}}.',
       newName: {
@@ -60,6 +63,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       deletesApplication_one: 'The application is deleted: this change cannot be undone.',
       deletesApplication_other: 'The {{count}} applications are deleted: this change cannot be undone.',
       notUndoable: 'You will not be able to undo this change: it takes the right to delete an application.',
+      joinsForGood_one: 'The application is already there: this change cannot be undone.',
+      joinsForGood_other: 'The applications are already there: this change cannot be undone.',
       refused_one: 'This record keeps its type:',
       refused_other: '{{count}} records keep their type:',
       refusals: {
@@ -73,6 +78,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} application declares it: remove this link first.',
         declared_by_other: '{{count}} applications declare it: remove these links first.',
         name_taken: '{{space}} already has this name.',
+        application_follows: 'The application of this name already tracks a software. Click “Stop tracking” in that application first, or delete this record.',
         catalog_taken: '{{space}} already follows this catalog product.',
         interfaces_one: 'It is the source or target of {{count}} interface.',
         interfaces_other: 'It is the source or target of {{count}} interfaces.',
@@ -108,6 +114,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         criticality: 'cyber criticality',
         recovery: 'recovery (wave, RTO, RPO)',
         support_notes: 'support notes',
+        notes: 'notes',
         family: 'family',
         hosting_type: 'hosting type',
         replaced_by: 'replacement',
@@ -151,6 +158,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
   },
   fr: {
     softwareType: {
+      joins_one: '{{names}}, qui porte ce nom et garde ses propres champs',
+      joins_other: '{{names}}, qui portent ces noms et gardent leurs propres champs',
       rows: {
         kept: 'Gardé',
         movedToApplication: "Passe à l'application",
@@ -163,6 +172,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         reference: 'Référence',
         together: 'Une seule fiche',
         name: 'Nom',
+        joins: 'Rejoint',
       },
       together: '{{names}} sont le même logiciel et deviennent une seule fiche : {{reference}}.',
       newName: {
@@ -201,6 +211,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       deletesApplication_one: "L'application est supprimée : ce changement ne s'annule pas.",
       deletesApplication_other: "Les {{count}} applications sont supprimées : ce changement ne s'annule pas.",
       notUndoable: 'Vous ne pourrez pas annuler ce changement : il faut pour cela le droit de supprimer une application.',
+      joinsForGood_one: 'L\'application existe déjà : ce changement ne s\'annule pas.',
+      joinsForGood_other: 'Les applications existent déjà : ce changement ne s\'annule pas.',
       refused_one: 'Cette fiche garde son type :',
       refused_other: '{{count}} fiches gardent leur type :',
       refusals: {
@@ -214,6 +226,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: "{{count}} application la déclare : retirez d'abord ce lien.",
         declared_by_other: "{{count}} applications la déclarent : retirez d'abord ces liens.",
         name_taken: '{{space}} porte déjà ce nom.',
+        application_follows: 'L\'application de ce nom suit déjà un logiciel. Cliquez d\'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.',
         catalog_taken: '{{space}} suit déjà ce produit du catalogue.',
         interfaces_one: 'Elle est source ou cible de {{count}} interface.',
         interfaces_other: 'Elle est source ou cible de {{count}} interfaces.',
@@ -249,6 +262,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         criticality: 'criticité cyber',
         recovery: 'reprise (vague, RTO, RPO)',
         support_notes: 'notes de support',
+        notes: 'notes',
         family: 'famille',
         hosting_type: "type d'hébergement",
         replaced_by: 'remplaçante',
@@ -292,6 +306,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
   },
   de: {
     softwareType: {
+      joins_one: '{{names}}: gleicher Name, die Anwendung behält ihre eigenen Felder',
+      joins_other: '{{names}}: gleiche Namen, die Anwendungen behalten ihre eigenen Felder',
       rows: {
         kept: 'Bleibt',
         movedToApplication: 'Geht an die Anwendung',
@@ -304,6 +320,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         reference: 'Referenz',
         together: 'Ein Eintrag',
         name: 'Name',
+        joins: 'Kommt zu',
       },
       together: '{{names}} sind dieselbe Software und werden zu einem Eintrag: {{reference}}.',
       newName: {
@@ -342,6 +359,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       deletesApplication_one: 'Die Anwendung wird gelöscht: Diese Änderung lässt sich nicht rückgängig machen.',
       deletesApplication_other: 'Die {{count}} Anwendungen werden gelöscht: Diese Änderung lässt sich nicht rückgängig machen.',
       notUndoable: 'Sie können diese Änderung nicht rückgängig machen: Dafür ist das Recht nötig, eine Anwendung zu löschen.',
+      joinsForGood_one: 'Die Anwendung gibt es bereits: Diese Änderung lässt sich nicht rückgängig machen.',
+      joinsForGood_other: 'Die Anwendungen gibt es bereits: Diese Änderung lässt sich nicht rückgängig machen.',
       refused_one: 'Dieser Eintrag behält seinen Typ:',
       refused_other: '{{count}} Einträge behalten ihren Typ:',
       refusals: {
@@ -355,6 +374,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} Anwendung deklariert diesen Eintrag: Entfernen Sie zuerst diese Verknüpfung.',
         declared_by_other: '{{count}} Anwendungen deklarieren diesen Eintrag: Entfernen Sie zuerst diese Verknüpfungen.',
         name_taken: '{{space}} trägt bereits diesen Namen.',
+        application_follows: 'Die Anwendung mit diesem Namen verfolgt bereits eine Software. Klicken Sie in dieser Anwendung zuerst auf „Nicht mehr verfolgen“ oder löschen Sie diesen Eintrag.',
         catalog_taken: '{{space}} verfolgt dieses Katalogprodukt bereits.',
         interfaces_one: 'Sie ist Quelle oder Ziel von {{count}} Schnittstelle.',
         interfaces_other: 'Sie ist Quelle oder Ziel von {{count}} Schnittstellen.',
@@ -390,6 +410,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         criticality: 'Cyber-Kritikalität',
         recovery: 'Wiederherstellung (Welle, RTO, RPO)',
         support_notes: 'Support-Notizen',
+        notes: 'Notizen',
         family: 'Familie',
         hosting_type: 'Hosting-Typ',
         replaced_by: 'Nachfolgetechnologie',
@@ -433,6 +454,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
   },
   es: {
     softwareType: {
+      joins_one: '{{names}}, que tiene este nombre y conserva sus propios campos',
+      joins_other: '{{names}}, que tienen estos nombres y conservan sus propios campos',
       rows: {
         kept: 'Se conserva',
         movedToApplication: 'Pasa a la aplicación',
@@ -445,6 +468,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         reference: 'Referencia',
         together: 'Una sola ficha',
         name: 'Nombre',
+        joins: 'Se une a',
       },
       together: '{{names}} son el mismo software y pasan a ser una sola ficha: {{reference}}.',
       newName: {
@@ -483,6 +507,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       deletesApplication_one: 'La aplicación se elimina: este cambio no se puede deshacer.',
       deletesApplication_other: 'Las {{count}} aplicaciones se eliminan: este cambio no se puede deshacer.',
       notUndoable: 'No podrá deshacer este cambio: hace falta el derecho a eliminar una aplicación.',
+      joinsForGood_one: 'La aplicación ya existe: este cambio no se puede deshacer.',
+      joinsForGood_other: 'Las aplicaciones ya existen: este cambio no se puede deshacer.',
       refused_one: 'Esta ficha conserva su tipo:',
       refused_other: '{{count}} fichas conservan su tipo:',
       refusals: {
@@ -496,6 +522,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} aplicación la declara: quite primero este vínculo.',
         declared_by_other: '{{count}} aplicaciones la declaran: quite primero estos vínculos.',
         name_taken: '{{space}} ya tiene este nombre.',
+        application_follows: 'La aplicación con este nombre ya sigue un software. Haga clic primero en «Dejar de seguir» en esa aplicación, o elimine esta ficha.',
         catalog_taken: '{{space}} ya sigue este producto del catálogo.',
         interfaces_one: 'Es origen o destino de {{count}} interfaz.',
         interfaces_other: 'Es origen o destino de {{count}} interfaces.',
@@ -531,6 +558,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         criticality: 'criticidad cibernética',
         recovery: 'recuperación (ola, RTO, RPO)',
         support_notes: 'notas de soporte',
+        notes: 'notas',
         family: 'familia',
         hosting_type: 'tipo de alojamiento',
         replaced_by: 'reemplazo',

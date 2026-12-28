@@ -45,13 +45,13 @@ type Subject = TypeChangeItem & { label: string };
 const ENTITY_TYPES: Record<SoftwareKind, string> = { application: 'applications', technology: 'technologies', utility: 'utilities' };
 
 /** Values of the record itself: there is one of each, so no count is said. */
-const FIELDS: ReadonlySet<string> = new Set(['description', 'criticality', 'recovery', 'support_notes', 'family', 'hosting_type', 'replaced_by', 'predecessor']);
+const FIELDS: ReadonlySet<string> = new Set(['description', 'criticality', 'recovery', 'support_notes', 'notes', 'family', 'hosting_type', 'replaced_by', 'predecessor']);
 
 const labelOf = (item: { reference?: string | null; name?: string | null }) => [item.reference, item.name].filter(Boolean).join(' - ');
 
 /** What the approval holds to: everything the card said, except the vulnerabilities, which the feeds move by themselves. */
 const fingerprint = (previews: readonly TypeChangePreview[]) => JSON.stringify(previews.map(({ kept, name, ...preview }) => [
-  preview.kind, preview.id, preview.reference, name, preview.new_name, preview.joined_with.map(({ id }) => id).sort(), kept.versions, kept.servers, kept.applications,
+  preview.kind, preview.id, preview.reference, name, preview.new_name, preview.joins?.id ?? null, preview.joined_with.map(({ id }) => id).sort(), kept.versions, kept.servers, kept.applications,
   ...[preview.hidden, preview.moved, preview.lost].map((counts) => Object.entries(counts).sort(([a], [b]) => a.localeCompare(b))),
   preview.unlinked.managed_documents, preview.deployments, preview.to_complete, preview.new_reference, preview.refusals, preview.undoable,
 ]));
@@ -96,7 +96,7 @@ function named(language: AiWriteLanguage, counts: ReadonlyArray<Record<string, n
 @Injectable()
 export class ChangeSoftwareTypeAiMutationOperation implements AiMutationOperation<ChangeSoftwareTypeInput> {
   readonly toolName = TOOL;
-  readonly description = 'Create a preview to change the type of one or several software records: a technology, a utility or an application. The card says what each keeps, hides, moves and loses, and what refuses the change. Requires explicit user approval before execution. Turning an application into something else deletes the application and cannot be undone.';
+  readonly description = 'Create a preview to change the type of one or several software records: a technology, a utility or an application. The card says what each keeps, hides, moves and loses, and what refuses the change. Requires explicit user approval before execution. Turning an application into something else deletes the application and cannot be undone. A record that becomes an application joins the application that already has its name, if any: that cannot be undone either.';
   readonly inputSchema = ChangeSoftwareTypeInputSchema;
   readonly inputSummary = {
     records: 'The records: TEC-n, UTI-n or APP-n, the UUID or the exact name, with `type` when several records have the name.',
@@ -181,6 +181,8 @@ export class ChangeSoftwareTypeAiMutationOperation implements AiMutationOperatio
     const deployments = total((item) => item.deployments);
     const documents = total((item) => item.unlinked.managed_documents);
     const complete = Array.from(new Set(previews.flatMap((item) => item.to_complete))).filter((key) => key !== 'family');
+    const joined = previews.flatMap(({ joins }) => (joins ? [labelOf(joins)] : []));
+    if (joined.length) row('joins', text('rows.joins'), text('joins', { count: joined.length, names: joined.join(', ') }));
     row('kept', text('rows.kept'), kept.join(', '));
     if (moved.length) row('moved', text(to === 'application' ? 'rows.movedToApplication' : 'rows.movedToRecord'), moved.join(', '));
     if (deployments) row('created', text('rows.created'), text('deployments', { count: deployments }));
@@ -210,7 +212,7 @@ export class ChangeSoftwareTypeAiMutationOperation implements AiMutationOperatio
         .map((item) => `- ${escapeMarkdownLabel(labelOf(item))}: ${item.refusals.map((refusal) => escapeMarkdownLabel(refusalText(language, refusal, to))).join(' ')}`)
         .join('\n'), null, 'markdown');
     }
-    const undo = leaving ? text('deletesApplication', { count: leaving }) : previews.some(({ undoable }) => !undoable) ? text('notUndoable') : null;
+    const undo = leaving ? text('deletesApplication', { count: leaving }) : joined.length ? text('joinsForGood', { count: joined.length }) : previews.some(({ undoable }) => !undoable) ? text('notUndoable') : null;
     if (undo) row('undo', { en: 'Undo', fr: 'Annulation', de: 'Rückgängig machen', es: 'Deshacer' }[language], undo);
 
     const [verb, noun] = reverse ? ['Change back', 'Type restored'] : ['Change', 'Type changed'];

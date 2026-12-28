@@ -235,14 +235,89 @@ async function testRefusalsInABatch(harness: Harness) {
     const toUtility = await svc.change({ to: 'utility', items: items.slice(1) }, opts);
     assert.deepEqual(toUtility.changed.map(({ name }: any) => name), ['Grafana', 'Zabbix server']);
     assert.equal((await svc.change({ to: 'utility', items: items.slice(1, 2) }, opts)).refused.length, 1);
-    // The name of an application of the workspace is taken too.
-    await application(runner, tenantId, 'Jira');
+    // An application of this name follows a software already: which of the two is not for this change to say.
+    await track(runner, tenantId, await application(runner, tenantId, 'Jira'), await software(runner, tenantId, 'Jira', { kind: 'application' }));
     const jira = await software(runner, tenantId, 'jira');
-    assert.deepEqual((await svc.change({ to: 'application', items: [{ kind: 'technology', id: jira }] }, opts)).refused[0].refusals, [{ reason: 'name_taken', count: 1 }]);
+    assert.deepEqual((await svc.change({ to: 'application', items: [{ kind: 'technology', id: jira }] }, opts)).refused[0].refusals, [{ reason: 'application_follows', count: 1 }]);
+    // Two applications of this name: neither is chosen.
+    await application(runner, tenantId, 'Mattermost');
+    await application(runner, tenantId, 'mattermost ');
+    const twice = await software(runner, tenantId, 'Mattermost');
+    assert.deepEqual((await svc.preview({ to: 'application', items: [{ kind: 'technology', id: twice }] }, opts)).items[0].refusals, [{ reason: 'name_taken', count: 2 }]);
+  });
+}
+
+/** The workspace has it twice, as an application and as a technology: the technology becomes the software of that application. */
+async function testJoinsTheApplicationOfItsName(harness: Harness) {
+  await harness.inSpace(async (runner, space) => {
+    const { tenantId, userId } = space;
+    const svc = harness.get(SoftwareTypeChangeService);
+    const opts = { manager: runner.manager, tenantId, userId };
+    const technology = await fullTechnology(harness, runner, space);
+    const app = await application(runner, tenantId, 'postgresql');
+    await runner.query(`UPDATE applications SET notes = 'Ours.', version = '14', in_house = true WHERE tenant_id = $1 AND id = $2`, [tenantId, app]);
+    const [{ reference }] = await runner.query(`SELECT sequential_id AS reference FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, app]);
+    // It is on one of the nodes already, it declares the technology with two versions, and has one of its links.
+    const production = await deploy(runner, tenantId, app, 'prod', [technology.nodes[0]]);
+    const versions = (await runner.query(`SELECT id FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, technology.id])).map(({ id }: any) => id);
+    for (const id of versions) await runner.query(`INSERT INTO application_technologies (tenant_id, application_id, technology_id, technology_version_id) VALUES ($1, $2, $3, $4)`, [tenantId, app, technology.id, id]);
+    await runner.query(`INSERT INTO application_links (tenant_id, application_id, description, url) VALUES ($1, $2, 'Wiki', 'https://wiki.example/pg')`, [tenantId, app]);
+
+    const body = { to: 'application', items: [{ kind: 'technology', id: technology.id }] };
+    const [preview] = (await svc.preview(body, opts)).items;
+    assert.deepEqual(preview.refusals, []);
+    assert.deepEqual(preview.joins, { id: app, reference, name: 'postgresql' });
+    assert.deepEqual([preview.new_reference, preview.undoable, preview.to_complete, preview.kept.applications, preview.deployments], [reference, false, [], 0, 1]);
+    assert.deepEqual(Object.keys(preview.hidden).sort(), ['description', 'family', 'hosting_type', 'notes', 'recovery', 'support_notes']);
+
+    const before = await whole(runner, tenantId, technology.id);
+    const result = await svc.change(body, opts);
+    assert.deepEqual([result.refused, result.undo], [[], []]);
+    assert.deepEqual([result.changed[0].id, result.changed[0].reference], [app, reference]);
+    assert.equal(Number((await runner.query(`SELECT count(*) AS n FROM applications WHERE tenant_id = $1`, [tenantId]))[0].n), 1);
+    const [own] = await runner.query(`SELECT name, notes, in_house FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, app]);
+    assert.deepEqual(own, { name: 'postgresql', notes: 'Ours.', in_house: false });
+
+    // Its versions, its servers and what was decided stay on it; one line says whose software it is.
+    const after = await whole(runner, tenantId, technology.id);
+    for (const table of ['asset_technologies', 'technology_versions', 'technology_vulnerabilities'] as const) assert.deepEqual((after as any)[table], (before as any)[table], table);
+    assert.equal((after as any).application_technologies.length, 1);
+    assert.equal((await readSoftware(runner.manager, tenantId, technology.id, ['application'])).id, technology.id);
+
+    // The cluster joins the deployment that was there, the test server gets one.
+    const instances = await runner.query(`SELECT id, environment FROM app_instances WHERE tenant_id = $1 AND application_id = $2 ORDER BY environment`, [tenantId, app]);
+    assert.deepEqual(instances.map(({ environment }: any) => environment), ['prod', 'test']);
+    assert.equal(instances[0].id, production);
+    const placed = await runner.query(`SELECT app_instance_id, asset_id FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = ANY($2::uuid[])`, [tenantId, instances.map(({ id }: any) => id)]);
+    // The row of the cluster takes the place of that of its member, as everywhere.
+    assert.deepEqual(placed.map(({ asset_id }: any) => asset_id).sort(), [technology.cluster, technology.test].sort());
+
+    const held = async (table: string) => Number((await runner.query(`SELECT count(*) AS n FROM ${table} WHERE tenant_id = $1 AND application_id = $2`, [tenantId, app]))[0].n);
+    assert.deepEqual([await held('application_owners'), await held('application_contracts'), await held('application_spend_items'), await held('application_projects'), await held('application_links'), await held('application_attachments'), await held('incident_applications')], [2, 1, 2, 1, 1, 1, 1]);
+    await svc.settleFiles(result.files, true);
+  });
+}
+
+/** Nothing said which version it is, except the application: it says it on the servers. */
+async function testJoinedVersion(harness: Harness) {
+  await harness.inSpace(async (runner, { tenantId, userId }) => {
+    const svc = harness.get(SoftwareTypeChangeService);
+    const opts = { manager: runner.manager, tenantId, userId };
+    const [placed, alone] = [await software(runner, tenantId, 'Veeam'), await software(runner, tenantId, 'PRTG', { kind: 'utility' })];
+    await install(runner, tenantId, await server(runner, tenantId, 'BCK-01'), placed, null);
+    const [veeam, prtg] = [await application(runner, tenantId, 'Veeam'), await application(runner, tenantId, 'PRTG')];
+    await runner.query(`UPDATE applications SET version = '12.1' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, [veeam, prtg]]);
+    const result = await svc.change({ to: 'application', items: [{ kind: 'technology', id: placed }, { kind: 'utility', id: alone }] }, opts);
+    assert.deepEqual(result.changed.map(({ id }: any) => id), [veeam, prtg]);
+    const said = (table: string, id: string) => runner.query(`SELECT v.label FROM ${table} l JOIN technology_versions v ON v.tenant_id = l.tenant_id AND v.id = l.technology_version_id WHERE l.tenant_id = $1 AND l.technology_id = $2`, [tenantId, id]);
+    assert.deepEqual([await said('asset_technologies', placed), await said('application_technologies', placed)], [[{ label: '12.1' }], []]);
+    assert.deepEqual([await said('asset_technologies', alone), await said('application_technologies', alone)], [[], [{ label: '12.1' }]]);
   });
 }
 
 void runOn('software type round trip', [
+  ['a technology joins the application of its name', testJoinsTheApplicationOfItsName],
+  ['the version an application joined says', testJoinedVersion],
   ['a technology becomes an application and comes back the same', testTechnologyToApplicationAndBack],
   ['a technology becomes a utility and comes back the same', testTechnologyToUtilityAndBack],
   ['the software of an application becomes the technology', testTrackedApplication],

@@ -5114,6 +5114,8 @@
       "one": "{{name}}, le nom du logiciel suivi",
       "several": "{{from}} devient {{to}}"
     },
+    "joins_one": "{{names}}, qui porte ce nom et garde ses propres champs",
+    "joins_other": "{{names}}, qui portent ces noms et gardent leurs propres champs",
     "action": "Changer de type",
     "actionSeveral": "Changer de type ({{count}})",
     "title": "Changer {{name}} de type",
@@ -5139,6 +5141,7 @@
     "rows": {
       "together": "Une seule fiche",
       "name": "Nom",
+      "joins": "Rejoint",
       "kept": "Gardé",
       "movedToApplication": "Passe à l'application",
       "movedToRecord": "Passe à la nouvelle fiche",
@@ -5181,6 +5184,8 @@
     "deletesApplication_one": "L'application est supprimée : ce changement ne s'annule pas.",
     "deletesApplication_other": "Les {{count}} applications sont supprimées : ce changement ne s'annule pas.",
     "notUndoable": "Vous ne pourrez pas annuler ce changement : il faut pour cela le droit de supprimer une application.",
+    "joinsForGood_one": "L'application existe déjà : ce changement ne s'annule pas.",
+    "joinsForGood_other": "Les applications existent déjà : ce changement ne s'annule pas.",
     "refused_one": "Cette fiche garde son type :",
     "refused_other": "{{count}} fiches gardent leur type :",
     "refusals": {
@@ -5194,6 +5199,7 @@
       "declared_by_one": "{{count}} application la déclare : retirez d'abord ce lien.",
       "declared_by_other": "{{count}} applications la déclarent : retirez d'abord ces liens.",
       "name_taken": "{{space}} porte déjà ce nom.",
+      "application_follows": "L'application de ce nom suit déjà un logiciel. Cliquez d'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.",
       "catalog_taken": "{{space}} suit déjà ce produit du catalogue.",
       "interfaces_one": "Elle est source ou cible de {{count}} interface.",
       "interfaces_other": "Elle est source ou cible de {{count}} interfaces.",
@@ -5229,6 +5235,7 @@
       "criticality": "criticité cyber",
       "recovery": "reprise (vague, RTO, RPO)",
       "support_notes": "notes de support",
+      "notes": "notes",
       "family": "famille",
       "hosting_type": "type d'hébergement",
       "replaced_by": "remplaçante",
