@@ -3490,7 +3490,16 @@
           "older_one": "Show {{count, count}} older version",
           "older_other": "Show {{count, count}} older versions",
           "add": "Add ({{count, count}})",
-          "loadFailed": "The versions could not be read."
+          "loadFailed": "The versions could not be read.",
+          "noneKad": "{{agent}} can look for some.",
+          "askKad": "Complete with {{agent}}",
+          "kadMark": "{{agent}}",
+          "kadWebHint": "{{agent}} searches the web with the technology's name and publisher.",
+          "kadKnownHint": "{{agent}} answers from what it knows, without searching the web.",
+          "kadWeb": "{{agent}} searched the web.",
+          "kadKnown": "{{agent}} answered from what it knows, without searching the web.",
+          "kadNone": "No other version found.",
+          "kadCheck": "Check these versions before you add them."
         },
         "empty": "No version yet.",
         "label": "Version",

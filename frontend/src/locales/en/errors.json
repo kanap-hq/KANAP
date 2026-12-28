@@ -499,6 +499,8 @@
   "AI_MCP_WRITE_UNAVAILABLE": "MCP access is read only. Make changes on the screens or with {{agent}}.",
   "AI_INCLUDED_MODEL_NOT_ACCEPTED": "The included model needs an administrator's confirmation in Administration > {{agent}} before it can be used.",
   "AI_INCLUDED_QUOTA_USED": "The included messages of this month are used up. They are available again next month.",
+  "AI_NO_ANSWER": "{{agent}} could not answer. Try again in a moment.",
+  "AI_DAILY_LIMIT_REACHED": "{{agent}} has reached its limit of the day for this search in this workspace. Try again tomorrow.",
   "AI_ATTACHMENT_TYPE": "{{agent}} accepts images (PNG, JPG, GIF, WEBP), Excel workbooks (.xlsx) and CSV files.",
   "AI_TABLE_TOO_LARGE": "This file is larger than {{max}} MB.",
   "AI_TABLE_TOO_MANY_ROWS": "This file has more than {{max}} rows.",

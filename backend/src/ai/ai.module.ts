@@ -30,6 +30,8 @@ import { SuppliersModule } from '../suppliers/suppliers.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { TenantsModule } from '../tenants/tenants.module';
 import { TasksModule } from '../tasks/tasks.module';
+import { AiTechnologyVersionsController } from './technology-versions/ai-technology-versions.controller';
+import { AiTechnologyVersionsService } from './technology-versions/ai-technology-versions.service';
 import { AiInventoryReviewService } from './inventory/ai-inventory-review.service';
 import { InventoryModule } from '../inventory/inventory.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
@@ -316,6 +318,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     McpOAuthMetadataController,
     McpOAuthController,
     AiSearchController,
+    AiTechnologyVersionsController,
     AiAgentControlController,
   ],
   providers: [
@@ -439,6 +442,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     AiReadonlyDiagnosticWorkflowService,
     AiAgentLlmClient,
     AiInventoryReviewService,
+    AiTechnologyVersionsService,
     AiAgentActionPlannerService,
     AiAgentPromptCompilerService,
     AiSharedContextProfileService,

@@ -10,7 +10,10 @@ import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDi
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 const LABELS = ['12.0', '11.0', '10.0', '9.0', '8.0', '7.0', '6.0', '5.5', '5.4', '2.5', '1.1', '1.0'];
-const answer = (labels: string[]) => vi.mocked(api.get).mockResolvedValue({ data: { versions: labels.map((label) => ({ label })) } } as never);
+type Kad = { available: boolean; web_search: boolean };
+const answer = (labels: string[], kad: Kad = { available: false, web_search: false }) => vi.mocked(api.get).mockImplementation(async (url: string) => (
+  { data: url === '/ai/technology-versions' ? kad : { versions: labels.map((label) => ({ label })) } }) as never);
+const askKad = { name: /^Complete with / };
 
 function open() {
   const onClose = vi.fn();
@@ -59,7 +62,7 @@ describe('TechnologyVersionSuggestionsDialog', () => {
   });
 
   it('reads again after a failure, and keeps what is ticked when the addition is refused', async () => {
-    vi.mocked(api.get).mockRejectedValueOnce(new Error('down'));
+    vi.mocked(api.get).mockRejectedValue(new Error('down'));
     const { onClose } = open();
     await screen.findByText(/The versions could not be read\./);
     answer(['9.0']);
@@ -70,5 +73,50 @@ describe('TechnologyVersionSuggestionsDialog', () => {
     await screen.findByRole('alert');
     expect(screen.getByLabelText('9.0')).toBeChecked();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('puts the versions Kad finds in the same list, marked and with their source, and writes nothing before Add', async () => {
+    answer(['9.0', '8.0'], { available: true, web_search: true });
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { web_search: true, versions: [{ label: '10.1', source_url: 'https://www.vendor.example/notes' }, { label: '8.5', source_url: null }] } } as never);
+    open();
+    fireEvent.click(await screen.findByRole('button', askKad));
+    await screen.findByText(/searched the web\.$/);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^10\.1.+vendor\.example$/), '9.0', expect.stringMatching(/^8\.5.+/), '8.0']);
+    expect(screen.getByRole('link', { name: 'vendor.example' })).toHaveAttribute('href', 'https://www.vendor.example/notes');
+    expect(screen.getAllByRole('checkbox').every((box) => !(box as HTMLInputElement).checked)).toBe(true);
+    expect(screen.queryByRole('button', askKad)).not.toBeInTheDocument();
+    for (const label of ['8.0', '10.1']) fireEvent.click(screen.getByLabelText(label));
+    fireEvent.click(screen.getByRole('button', { name: 'Add (2)' }));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/technologies/tech-1/versions/bulk', { labels: ['10.1', '8.0'] }));
+  });
+
+  it('leads to Kad when nothing is cited, and says when he answered without the web', async () => {
+    answer([], { available: true, web_search: false });
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { web_search: false, versions: [{ label: '3.0', source_url: null }] } } as never);
+    open();
+    await screen.findByText(/give no version to suggest\. .+ can look for some\./);
+    fireEvent.click(screen.getByRole('button', askKad));
+    await screen.findByText(/without searching the web\. Check these versions before you add them\./);
+    expect(screen.getByLabelText('3.0')).not.toBeChecked();
+  });
+
+  it('says that Kad failed, lets the person ask again, then that he found nothing', async () => {
+    answer(['9.0'], { available: true, web_search: true });
+    vi.mocked(api.post).mockRejectedValueOnce({ response: { status: 502, data: { code: 'AI_NO_ANSWER', message: 'x' } } });
+    open();
+    fireEvent.click(await screen.findByRole('button', askKad));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not answer\. Try again in a moment\./);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { web_search: true, versions: [] } } as never);
+    fireEvent.click(screen.getByRole('button', askKad));
+    await screen.findByText(/No other version found\./);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('has no Kad button when the assistant is not available', async () => {
+    answer(['9.0']);
+    open();
+    await screen.findByLabelText('9.0');
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/ai/technology-versions'));
+    expect(screen.queryByRole('button', askKad)).not.toBeInTheDocument();
   });
 });

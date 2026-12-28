@@ -70,6 +70,7 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/ai-conversations.controller.ts', member: 'AiConversationsController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['create', 'getMessages', 'getPreviews', 'list', 'remove', 'rename', 'uploadInlineAttachment', 'viewInlineAttachment'] },
   { file: 'ai/ai-mcp.controller.ts', member: 'AiMcpController', site: 'skip_tenant_transaction', class: 'applies', reason: `${RUN_WITH_CONTEXT}; GET and DELETE answer 405 without the database` , routes: ['handleDelete', 'handleGet', 'handlePost', 'listAudit'] },
   { file: 'ai/ai-search.controller.ts', member: 'AiSearchController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['searchEntities'] },
+  { file: 'ai/technology-versions/ai-technology-versions.controller.ts', member: 'AiTechnologyVersionsController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['state', 'suggest'] },
 
   // Capabilities, MCP keys and connections: no table of the budget block.
   { file: 'ai/ai-capabilities.controller.ts', member: 'AiCapabilitiesController', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'reads the AI settings and the person\'s permissions' , routes: ['getCapabilities'] },

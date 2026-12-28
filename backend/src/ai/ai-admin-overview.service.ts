@@ -4,6 +4,7 @@ import { toCount as toNumber } from '../common/to-count';
 import { llmCostEur } from './ai-llm-cost.util';
 import { AiModelResolverService } from './ai-model-resolver.service';
 import { KAD_INVENTORY_CHANNEL } from '../inventory/inventory-kad.service';
+import { KAD_VERSIONS_CHANNEL } from './technology-versions/ai-technology-versions.service';
 
 export type AiAdminOverviewAgentUsage = {
   agent_definition_id: string;
@@ -243,18 +244,18 @@ export class AiAdminOverviewService {
       [tenantId],
     );
 
-    // Kad's passes on an inventory: the assistant's own work, counted with its messages.
-    const [inventory = {}]: Array<Record<string, unknown>> = await manager.query(
+    // Kad's passes on an inventory and the versions he looks for: the assistant's own work, counted with its messages.
+    const [ownWork = {}]: Array<Record<string, unknown>> = await manager.query(
       `
       SELECT
         COALESCE(SUM((cost_json->>'estimated_cost_eur')::numeric) FILTER (WHERE started_at >= date_trunc('month', now())), 0) AS cost_current_month_eur,
         COALESCE(SUM((cost_json->>'estimated_cost_eur')::numeric) FILTER (WHERE started_at >= now() - interval '30 days'), 0) AS cost_last_30_days_eur
       FROM ai_runs
       WHERE tenant_id = $1
-        AND invocation_channel = $2
+        AND invocation_channel = ANY($2::text[])
         AND started_at >= LEAST(date_trunc('month', now()), now() - interval '30 days')
       `,
-      [tenantId, KAD_INVENTORY_CHANNEL],
+      [tenantId, [KAD_INVENTORY_CHANNEL, KAD_VERSIONS_CHANNEL]],
     );
 
     const totals = totalsRows[0] ?? {};
@@ -282,8 +283,8 @@ export class AiAdminOverviewService {
       toNumber(last30Days.unrecorded_output_tokens),
       chatPrices,
     );
-    const chatCostMonth = roundCost(toNumber(currentMonth.recorded_cost_eur) + estimatedChatMonth + toNumber(inventory.cost_current_month_eur));
-    const chatCost30d = roundCost(toNumber(last30Days.recorded_cost_eur) + estimatedChat30d + toNumber(inventory.cost_last_30_days_eur));
+    const chatCostMonth = roundCost(toNumber(currentMonth.recorded_cost_eur) + estimatedChatMonth + toNumber(ownWork.cost_current_month_eur));
+    const chatCost30d = roundCost(toNumber(last30Days.recorded_cost_eur) + estimatedChat30d + toNumber(ownWork.cost_last_30_days_eur));
     const agentsCostMonth = agentCostRows.reduce((sum: number, row: Record<string, unknown>) => sum + toNumber(row.cost_current_month_eur), 0);
     const agentsCost30d = agentCostRows.reduce((sum: number, row: Record<string, unknown>) => sum + toNumber(row.cost_last_30_days_eur), 0);
 

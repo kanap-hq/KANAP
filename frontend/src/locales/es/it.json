@@ -3490,7 +3490,16 @@
           "older_one": "Mostrar {{count, count}} versión anterior",
           "older_other": "Mostrar {{count, count}} versiones anteriores",
           "add": "Añadir ({{count, count}})",
-          "loadFailed": "No se pudieron leer las versiones."
+          "loadFailed": "No se pudieron leer las versiones.",
+          "noneKad": "{{agent}} puede buscarlas.",
+          "askKad": "Completar con {{agent}}",
+          "kadMark": "{{agent}}",
+          "kadWebHint": "{{agent}} busca en la web con el nombre y el editor de la tecnología.",
+          "kadKnownHint": "{{agent}} responde según sus conocimientos, sin buscar en la web.",
+          "kadWeb": "{{agent}} ha buscado en la web.",
+          "kadKnown": "{{agent}} ha respondido según sus conocimientos, sin buscar en la web.",
+          "kadNone": "No se ha encontrado ninguna otra versión.",
+          "kadCheck": "Compruebe estas versiones antes de añadirlas."
         },
         "empty": "Aún no hay versiones.",
         "label": "Versión",
