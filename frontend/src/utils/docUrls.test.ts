@@ -21,6 +21,11 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/ops/budget/BL-12/history', 'de')).toBe('https://doc.kadratis.com/de/record-history/');
   });
 
+  it('opens the utilities manual on the list and on a record', () => {
+    expect(getDocUrl('/it/utilities')).toBe('https://doc.kadratis.com/utilities/');
+    expect(getDocUrl('/it/utilities/UTI-29', 'fr')).toBe('https://doc.kadratis.com/fr/utilities/');
+  });
+
   it('opens the technologies manual, and the report its own page', () => {
     expect(getDocUrl('/it/technologies')).toBe('https://doc.kadratis.com/technologies/');
     expect(getDocUrl('/it/technologies/TEC-4/overview', 'de')).toBe('https://doc.kadratis.com/de/technologies/');

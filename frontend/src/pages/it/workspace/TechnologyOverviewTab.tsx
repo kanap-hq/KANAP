@@ -121,6 +121,11 @@ export type TechnologyDetail = {
   support_notes?: string | null;
 };
 
+/** What the versions and the identifiers read: a technology or a utility, whose routes are the same. */
+export type SoftwareRecord = Pick<TechnologyDetail,
+  'id' | 'editor' | 'versions' | 'cpe_products' | 'cve_names' | 'catalog_key' | 'catalog_security_tracker' | 'catalog_without_versions'
+  | 'vulnerability_alerts' | 'system_alerts'> & { lifecycle?: string };
+
 export type TechnologyPatch = Partial<Pick<TechnologyDetail,
   'name' | 'editor' | 'family' | 'admin_zone' | 'hosting_type' | 'lifecycle' | 'description' | 'notes' | 'cpe_products' | 'cve_names' | 'replaced_by_id'
   | 'cyber_criticality' | 'recovery_wave' | 'rto_minutes' | 'rpo_minutes' | 'support_notes'>>;
@@ -130,7 +135,7 @@ export type TechnologyPatch = Partial<Pick<TechnologyDetail,
 export const CPE_PRODUCT_PATTERN = /^[aoh]:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}$/;
 export const CPE_DICTIONARY_URL = 'https://nvd.nist.gov/products/cpe/search';
 
-function SectionLabel({ children, action, hint }: { children: React.ReactNode; action?: React.ReactNode; hint?: string }) {
+export function SectionLabel({ children, action, hint }: { children: React.ReactNode; action?: React.ReactNode; hint?: string }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
       <Typography component="h2" sx={(theme) => ({ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: theme.palette.kanap.text.primary })}>
@@ -646,8 +651,9 @@ const catalogSourceLinkSx = {
   '&:hover': { color: 'kanap.teal', textDecoration: 'underline', textUnderlineOffset: '2px' },
 } as const;
 
-function VersionsTable({ technology, canManage, onChanged, onError }: {
-  technology: TechnologyDetail;
+/** The versions, their ends of support and their alerts (a technology or a utility). */
+export function VersionsTable({ technology, canManage, onChanged, onError }: {
+  technology: SoftwareRecord;
   canManage: boolean;
   onChanged: () => Promise<void>;
   onError: (message: string) => void;
@@ -1124,15 +1130,13 @@ function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveN
   );
 }
 
-/** The Overview tab: description, notes, CPE product identifiers, CVE.org names and versions. */
-export default function TechnologyOverviewTab({ technology, canManage, onPatch, onVersionsChanged, onError }: {
-  technology: TechnologyDetail;
+/** What the vulnerabilities of a technology or a utility are matched on: CPE identifiers and CVE.org names. */
+export function TechnologyIdentifiers({ technology, canManage, onPatch }: {
+  technology: SoftwareRecord;
   canManage: boolean;
-  onPatch: (patch: TechnologyPatch) => void | Promise<void>;
-  onVersionsChanged: () => Promise<void>;
-  onError: (message: string) => void;
+  onPatch: (patch: Pick<TechnologyPatch, 'cpe_products' | 'cve_names'>) => void | Promise<void>;
 }) {
-  const { t } = useTranslation(['it', 'common']);
+  const { t } = useTranslation('it');
   const { config } = useFeatures();
   const cveNamesShown = config.features.cveNames === true;
   const vulnerabilityFeed = config.features.vulnerabilityFeed === true;
@@ -1145,6 +1149,41 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
   const [openState, setOpenState] = React.useState(() => ({ id: technology.id, open: !hasIdentifiers }));
   if (openState.id !== technology.id) setOpenState({ id: technology.id, open: !hasIdentifiers });
   const identifiersOpen = openState.id === technology.id ? openState.open : !hasIdentifiers;
+  return (
+    <VulnerabilityIdentifiers
+      open={identifiersOpen}
+      onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}
+      cpeCount={cpeCount}
+      cveNameCount={cveNameCount}
+      cveNamesShown={cveNamesShown}
+      warn={vulnerabilityFeed}
+    >
+      <Box>
+        <SectionLabel>{t('workspace.technology.cpe.title')}</SectionLabel>
+        <CpeProducts values={technology.cpe_products || []} canManage={canManage} onChange={(cpe_products) => onPatch({ cpe_products })} />
+      </Box>
+      {cveNamesShown && (
+        <TechnologyCveNames
+          technologyId={technology.id}
+          names={technology.cve_names ?? []}
+          cpeProducts={technology.cpe_products ?? []}
+          canManage={canManage}
+          onChange={(cve_names) => onPatch({ cve_names })}
+        />
+      )}
+    </VulnerabilityIdentifiers>
+  );
+}
+
+/** The Overview tab: description, notes, CPE product identifiers, CVE.org names and versions. */
+export default function TechnologyOverviewTab({ technology, canManage, onPatch, onVersionsChanged, onError }: {
+  technology: TechnologyDetail;
+  canManage: boolean;
+  onPatch: (patch: TechnologyPatch) => void | Promise<void>;
+  onVersionsChanged: () => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const { t } = useTranslation(['it', 'common']);
   return (
     <Stack spacing={3.5}>
       <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
@@ -1174,28 +1213,7 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
           onError={onError}
         />
       )}
-      <VulnerabilityIdentifiers
-        open={identifiersOpen}
-        onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}
-        cpeCount={cpeCount}
-        cveNameCount={cveNameCount}
-        cveNamesShown={cveNamesShown}
-        warn={vulnerabilityFeed}
-      >
-        <Box>
-          <SectionLabel>{t('workspace.technology.cpe.title')}</SectionLabel>
-          <CpeProducts values={technology.cpe_products || []} canManage={canManage} onChange={(cpe_products) => onPatch({ cpe_products })} />
-        </Box>
-        {cveNamesShown && (
-          <TechnologyCveNames
-            technologyId={technology.id}
-            names={technology.cve_names ?? []}
-            cpeProducts={technology.cpe_products ?? []}
-            canManage={canManage}
-            onChange={(cve_names) => onPatch({ cve_names })}
-          />
-        )}
-      </VulnerabilityIdentifiers>
+      <TechnologyIdentifiers technology={technology} canManage={canManage} onPatch={onPatch} />
       <Box>
         <SectionLabel>{t('workspace.technology.fields.notes')}</SectionLabel>
         <AutosaveText

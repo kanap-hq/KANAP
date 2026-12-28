@@ -51,11 +51,11 @@ export type TechnologyRow = {
 };
 
 /**
- * The CVE still to review of a technology, the critical or high ones in orange: a link to the
- * Vulnerabilities page filtered on the technology. Without any identifier nothing was looked up:
+ * The CVE still to review of a technology or a utility, the critical or high ones in orange: a link to the
+ * Vulnerabilities page filtered on it (on every row for one out of the alerts, which it hides by default). Without any identifier nothing was looked up:
  * the cell says so instead of staying blank.
  */
-function VulnerabilitiesCell({ data }: ICellRendererParams<TechnologyRow, any>) {
+export function VulnerabilitiesCell({ data }: ICellRendererParams<any, any>) {
   const { t } = useTranslation(['it']);
   if (!data) return null;
   if (!data.vulnerabilities_to_review && data.cpe_products?.length === 0 && data.cve_names?.length === 0) {
@@ -65,13 +65,13 @@ function VulnerabilitiesCell({ data }: ICellRendererParams<TechnologyRow, any>) 
     <VulnerabilityCountCell
       count={data.vulnerabilities_to_review}
       severe={data.vulnerabilities_severe}
-      to={`/it/vulnerabilities?technology=${encodeURIComponent(data.reference || data.id)}`}
+      to={`/it/vulnerabilities?technology=${encodeURIComponent(data.reference || data.id)}${data.vulnerability_alerts === false ? '&alerts=all' : ''}`}
     />
   );
 }
 
 /** While the vulnerability feed is on, an editor leads to the Vulnerabilities page filtered on it. */
-function EditorVulnerabilitiesCell({ value }: ICellRendererParams<TechnologyRow, any>) {
+export function EditorVulnerabilitiesCell({ value }: ICellRendererParams<any, any>) {
   if (!value) return null;
   return (
     <TextTooltip asChild title={String(value)}>

@@ -58,6 +58,7 @@ function renderAt(path: string) {
 const INFRASTRUCTURE_SCREENS = [
   '/it/technologies',
   '/it/technologies/end-of-support',
+  '/it/utilities',
   '/it/vulnerabilities',
   '/it/administration-view',
 ];

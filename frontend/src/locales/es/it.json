@@ -493,14 +493,14 @@
     },
     "vulnerabilities": {
       "title": "Vulnerabilidades",
-      "subtitle": "Vulnerabilidades publicadas (NVD) que afectan a las tecnologías en uso, y los servidores y aplicaciones a los que llegan.",
+      "subtitle": "Vulnerabilidades publicadas (NVD) que afectan al software en uso, y los servidores y aplicaciones a los que llegan.",
       "total_one": "Total: {{count, count}} fila ({{cves, count}} CVE)",
       "total_other": "Total: {{count, count}} filas ({{cves, count}} CVE)",
-      "searching_one": "Búsqueda en curso para {{count, count}} tecnología: la lista está incompleta.",
-      "searching_other": "Búsqueda en curso para {{count, count}} tecnologías: la lista está incompleta.",
+      "searching_one": "Búsqueda en curso para {{count, count}} producto de software: la lista está incompleta.",
+      "searching_other": "Búsqueda en curso para {{count, count}} productos de software: la lista está incompleta.",
       "searchingPackages": "Búsqueda en curso para los paquetes Linux: la lista está incompleta.",
-      "searchingWithPackages_one": "Búsqueda en curso para {{count, count}} tecnología y los paquetes Linux: la lista está incompleta.",
-      "searchingWithPackages_other": "Búsqueda en curso para {{count, count}} tecnologías y los paquetes Linux: la lista está incompleta.",
+      "searchingWithPackages_one": "Búsqueda en curso para {{count, count}} producto de software y los paquetes Linux: la lista está incompleta.",
+      "searchingWithPackages_other": "Búsqueda en curso para {{count, count}} productos de software y los paquetes Linux: la lista está incompleta.",
       "actions": {
         "changeState": "Cambiar el estado",
         "changeStateSelected_one": "Cambiar el estado ({{count}})",
@@ -547,7 +547,7 @@
       "versionNone": "Sin registrar",
       "versionNoneHint": "Ninguna versión registrada: potencialmente afectada",
       "empty": {
-        "none": "Ninguna vulnerabilidad por revisar. Las vulnerabilidades aparecen para las tecnologías que indican sus identificadores CPE: complételos en una tecnología o adóptela desde el catálogo.",
+        "none": "Ninguna vulnerabilidad por revisar. Las vulnerabilidades aparecen para el software que indica sus identificadores CPE: complételos en una ficha o adopte el software desde el catálogo.",
         "filtered": "Ninguna vulnerabilidad coincide con estos filtros.",
         "noneInAlerts": "Ninguna vulnerabilidad está en las alertas.",
         "showExcluded": "Mostrar las excluidas"
@@ -556,7 +556,7 @@
         "cve": "CVE",
         "severity": "Gravedad",
         "summary": "Resumen",
-        "technology": "Tecnología",
+        "technology": "Software",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "state": "Estado",
@@ -593,7 +593,7 @@
       },
       "detail": {
         "vector": "Vector CVSS",
-        "versions": "Tecnologías y versiones",
+        "versions": "Software y versiones",
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "noServers": "Ningún servidor tiene una versión afectada.",
@@ -636,7 +636,7 @@
       },
       "section": {
         "title": "Vulnerabilidades",
-        "empty": "Ninguna vulnerabilidad conocida afecta a esta tecnología.",
+        "empty": "Ninguna vulnerabilidad conocida afecta a este software.",
         "searching": "Búsqueda de vulnerabilidades en curso…",
         "searchFailed": "La búsqueda de vulnerabilidades no se ha podido completar.",
         "loadFailed": "No se pudieron cargar las vulnerabilidades.",
@@ -645,15 +645,15 @@
         "rematchFailed": "No se pudo realizar el cotejo. Inténtelo de nuevo.",
         "see": "Ver",
         "seeAll": "Ver todo en la página Vulnerabilidades",
-        "unused": "Ningún servidor ni aplicación usa todavía esta tecnología.",
-        "noVersion": "Las vulnerabilidades se buscan por versión, y esta tecnología aún no tiene ninguna.",
-        "noVersionPublished_one": "{{count}} vulnerabilidad publicada menciona esta tecnología. Indique una versión para saber si le afecta.",
-        "noVersionPublished_other": "{{count}} vulnerabilidades publicadas mencionan esta tecnología. Indique una versión para saber cuáles le afectan.",
+        "unused": "Ningún servidor ni aplicación usa todavía este software.",
+        "noVersion": "Las vulnerabilidades se buscan por versión, y este software aún no tiene ninguna.",
+        "noVersionPublished_one": "{{count}} vulnerabilidad publicada menciona este software. Indique una versión para saber si le afecta.",
+        "noVersionPublished_other": "{{count}} vulnerabilidades publicadas mencionan este software. Indique una versión para saber cuáles le afectan.",
         "addVersion": "Añadir una versión",
-        "noIdentifier": "No se puede buscar ninguna vulnerabilidad: esta tecnología no tiene identificador.",
+        "noIdentifier": "No se puede buscar ninguna vulnerabilidad: este software no tiene identificador.",
         "addIdentifier": "Añadir uno",
         "cveOrgNotRead": "La lista de CVE.org aún no se ha leído.",
-        "retired": "Tecnología retirada: no se buscan vulnerabilidades.",
+        "retired": "Software retirado: no se buscan vulnerabilidades.",
         "unusedVersions": "Versiones sin uso",
         "unusedVersionsHint": "Vulnerabilidades publicadas de las versiones que ningún servidor ni aplicación usa. No generan ninguna alerta.",
         "publishedLoading": "Leyendo las vulnerabilidades publicadas…",
@@ -885,7 +885,7 @@
       },
       "estateFilter": {
         "label": "En uso en el parque",
-        "hint": "Tecnología instalada en un activo en servicio o declarada por una aplicación en servicio."
+        "hint": "Software instalado en un activo en servicio o usado por una aplicación en servicio."
       },
       "verdict": {
         "values": {
@@ -926,7 +926,7 @@
         "total_one": "Total: {{count, count}} actualización ({{closed, count}} de {{cves, count}} CVE corregidas)",
         "total_other": "Total: {{count, count}} actualizaciones ({{closed, count}} de {{cves, count}} CVE corregidas)",
         "columns": {
-          "subject": "Tecnología o paquete",
+          "subject": "Software o paquete",
           "installed": "Instalada",
           "target": "Actualizar a",
           "supportEnd": "Fin de soporte",
@@ -954,8 +954,8 @@
         "empty": {
           "none": "Nada que actualizar: no hay ninguna vulnerabilidad por revisar en las alertas.",
           "filtered": "Nada que actualizar con estos filtros.",
-          "notSearched_one": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} tecnología.",
-          "notSearched_other": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} tecnologías."
+          "notSearched_one": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} producto de software.",
+          "notSearched_other": "Aún no hay actualizaciones que mostrar: no se han buscado todas las vulnerabilidades de {{count, count}} productos de software."
         },
         "detail": {
           "moveTo": "Actualizar a {{version}}",
@@ -966,7 +966,7 @@
           "next_one": "{{version}} corregiría {{count, count}} más",
           "next_other": "{{version}} corregiría {{count, count}} más",
           "supportEnd": "Fin de soporte de {{version}}: {{date}}",
-          "technology": "Abrir la tecnología",
+          "technology": "Abrir la ficha",
           "closed": "Corregidas ({{count, count}})",
           "toConfirm": "Por confirmar ({{count, count}})",
           "left": "Siguen abiertas ({{count, count}})",
@@ -1015,7 +1015,7 @@
         "inUpdates_one": "{{count, count}} vulnerabilidad más en paquetes Linux, agrupada por paquete por actualizar",
         "inUpdates_other": "{{count, count}} vulnerabilidades más en paquetes Linux, agrupadas por paquete por actualizar",
         "seeUpdates": "Ver las actualizaciones",
-        "noneElse": "Ninguna vulnerabilidad por revisar en una tecnología.",
+        "noneElse": "Ninguna vulnerabilidad por revisar en otro software.",
         "notExamined_one": "Los paquetes de {{count, count}} servidor no se examinan: su ficha indica el motivo.",
         "notExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: la ficha de cada uno indica el motivo.",
         "containersNotExamined_one": "Los paquetes de {{count, count}} contenedor no se examinan: la ficha de su aplicación indica el motivo.",
@@ -3445,8 +3445,8 @@
         "cpeCount_other": "{{count, count}} identificadores CPE",
         "cveNameCount_one": "{{count, count}} nombre de CVE.org",
         "cveNameCount_other": "{{count, count}} nombres de CVE.org",
-        "missing": "Sin identificador CPE ni nombre de CVE.org, no se busca ninguna vulnerabilidad para esta tecnología.",
-        "missingCpe": "Sin identificador CPE, no se busca ninguna vulnerabilidad para esta tecnología."
+        "missing": "Sin identificador CPE ni nombre de CVE.org, no se busca ninguna vulnerabilidad para este software.",
+        "missingCpe": "Sin identificador CPE, no se busca ninguna vulnerabilidad para este software."
       },
       "cpe": {
         "title": "Identificadores de producto CPE",
@@ -3483,7 +3483,7 @@
         "suggestionsFailed": "No se pudieron cargar las sugerencias.",
         "hint": "Escriba parte del nombre del producto: la lista propone los nombres exactos que los editores escriben en sus fichas, con su número de vulnerabilidades. Un nombre debe ser idéntico al de la ficha, en su sección Product status en",
         "site": "cve.org",
-        "versionHint": "Una versión limita el nombre a las versiones de la tecnología cuya etiqueta empieza por ella, p. ej., 2019."
+        "versionHint": "Una versión limita el nombre a las versiones del software cuya etiqueta empieza por ella, p. ej., 2019."
       },
       "versions": {
         "title": "Versiones",
@@ -3500,7 +3500,7 @@
           "noneKad": "{{agent}} puede buscarlas.",
           "askKad": "Completar con {{agent}}",
           "kadMark": "{{agent}}",
-          "kadWebHint": "{{agent}} busca en la web con el nombre y el editor de la tecnología.",
+          "kadWebHint": "{{agent}} busca en la web con el nombre y el editor del software.",
           "kadKnownHint": "{{agent}} responde según sus conocimientos, sin buscar en la web.",
           "kadWeb": "{{agent}} ha buscado en la web.",
           "kadKnown": "{{agent}} ha respondido según sus conocimientos, sin buscar en la web.",
@@ -3543,13 +3543,13 @@
         "applications_one": "{{count}} aplicación",
         "applications_other": "{{count}} aplicaciones",
         "alertsColumn": "Alertas",
-        "alertsColumnHint": "Incluye esta versión en las alertas de vulnerabilidad: la página Vulnerabilidades, los contadores y el correo de resumen. Cada versión sigue el ajuste de la tecnología, salvo que un punto señale un ajuste propio.",
+        "alertsColumnHint": "Incluye esta versión en las alertas de vulnerabilidad: la página Vulnerabilidades, los contadores y el correo de resumen. Cada versión sigue el ajuste de la ficha, salvo que un punto señale un ajuste propio.",
         "includeInAlerts": "Incluir en las alertas de vulnerabilidad",
         "includeKnownServersInAlerts": "Incluir en las alertas de vulnerabilidad los servidores cuya versión exacta se conoce",
         "alertsFor": "Alertas de vulnerabilidad de {{label}}",
         "alertsServicePacks_one": "Incluye el service pack {{from}}",
         "alertsServicePacks_other": "Incluye los service packs {{from}} a {{to}}",
-        "alertsHint": "Ajuste de la tecnología: se aplica a las versiones sin ajuste propio, a las versiones futuras y a los vínculos sin versión.",
+        "alertsHint": "Ajuste de la ficha: se aplica a las versiones sin ajuste propio, a las versiones futuras y a los vínculos sin versión.",
         "alertsOwn": "Ajuste propio de esta versión",
         "alertsConfirmTitle": "Alertas de vulnerabilidad",
         "alertsReset_one": "{{count}} versión tiene un ajuste propio. Se sustituirá.",
@@ -3579,7 +3579,7 @@
         "title": "Servidores",
         "add": "Añadir",
         "search": "Buscar servidores",
-        "empty": "Ningún servidor lleva esta tecnología.",
+        "empty": "Ningún servidor lleva este software.",
         "hosted": "Activos alojados ({{count}})",
         "total": "Total",
         "serverCount_one": "{{count}} servidor",
@@ -3598,7 +3598,7 @@
           "operatingSystem": "Sistema operativo",
           "version": "Versión",
           "via": "Vía",
-          "viaHint": "Servidor en el que está instalada la tecnología, en una fila deducida",
+          "viaHint": "Servidor en el que está instalado el software, en una fila deducida",
           "notes": "Notas"
         }
       },
@@ -3638,7 +3638,7 @@
         "exactOther": "Este número no parece ser de la versión {{version}}."
       },
       "messages": {
-        "saveFailed": "No se pudo guardar la tecnología.",
+        "saveFailed": "No se pudo guardar el cambio.",
         "createFailed": "No se pudo crear la tecnología.",
         "deleteFailed": "No se pudo eliminar la tecnología.",
         "duplicateName": "Ya existe una tecnología con este nombre.",
@@ -5106,6 +5106,40 @@
     "connectionTypePorts": {
       "multiple": "varios",
       "dynamic_135": "135 + dinámicos"
+    }
+  },
+  "utilities": {
+    "title": "Utilidades",
+    "new": "Nueva utilidad",
+    "empty": "Aún no hay utilidades.",
+    "fallbackName": "Utilidad sin nombre",
+    "notFound": "Utilidad no encontrada.",
+    "previous": "Utilidad anterior",
+    "next": "Utilidad siguiente",
+    "columns": {
+      "versions": "Versiones"
+    },
+    "versionCount_one": "{{count}} versión",
+    "versionCount_other": "{{count}} versiones",
+    "notesPlaceholder": "p. ej., Instalado por el editor, retirar en junio",
+    "nameRequired": "Indique el nombre de la utilidad.",
+    "nameTaken": "Ya existe una tecnología o una utilidad con este nombre.",
+    "createFailed": "No se pudo crear la utilidad.",
+    "saveFailed": "No se pudo guardar la utilidad.",
+    "deleteFailed": "No se pudo eliminar la utilidad.",
+    "delete": {
+      "fromServers_one": "Está instalada en {{count}} servidor: este vínculo también se elimina. Esta acción no se puede deshacer.",
+      "fromServers_other": "Está instalada en {{count}} servidores: estos vínculos también se eliminan. Esta acción no se puede deshacer.",
+      "warning_one": "Esta utilidad y sus vínculos con servidores se eliminarán.",
+      "warning_other": "Estas {{count}} utilidades y sus vínculos con servidores se eliminarán.",
+      "warningCounted_one": "Esta utilidad se eliminará con {{usages}}.",
+      "warningCounted_other": "Estas {{count}} utilidades se eliminarán con {{usages}}.",
+      "toDelete_one": "Se eliminará {{count}} utilidad:",
+      "toDelete_other": "Se eliminarán {{count}} utilidades:",
+      "deleted_one": "{{count}} utilidad eliminada",
+      "deleted_other": "{{count}} utilidades eliminadas",
+      "title_one": "Eliminar la utilidad seleccionada",
+      "title_other": "Eliminar las {{count}} utilidades seleccionadas"
     }
   }
 }

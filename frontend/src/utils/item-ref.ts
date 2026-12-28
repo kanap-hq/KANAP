@@ -1,4 +1,4 @@
-const PREFIXES = { task: 'T', project: 'PRJ', request: 'REQ', document: 'DOC', asset: 'AST', application: 'APP', location: 'LOC', connection: 'CONN', interface: 'INT', opex: 'OPX', capex: 'CPX', budget: 'BL', incident: 'INC', contributor: 'MEM', technology: 'TEC', supplier: 'SUP', company: 'COMP', contact: 'CTCT', department: 'DEPT', contract: 'CTR' } as const;
+const PREFIXES = { task: 'T', project: 'PRJ', request: 'REQ', document: 'DOC', asset: 'AST', application: 'APP', location: 'LOC', connection: 'CONN', interface: 'INT', opex: 'OPX', capex: 'CPX', budget: 'BL', incident: 'INC', contributor: 'MEM', technology: 'TEC', utility: 'UTI', supplier: 'SUP', company: 'COMP', contact: 'CTCT', department: 'DEPT', contract: 'CTR' } as const;
 type ItemType = keyof typeof PREFIXES;
 
 export function formatItemRef(type: ItemType, itemNumber: number): string {
@@ -27,6 +27,7 @@ export function buildItemPath(type: ItemType, idOrRef: string): string {
     incident: '/it/incidents',
     contributor: '/portfolio/contributors',
     technology: '/it/technologies',
+    utility: '/it/utilities',
     company: '/master-data/companies',
     department: '/master-data/departments',
     contract: '/ops/contracts',

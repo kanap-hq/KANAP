@@ -13,6 +13,7 @@ describe('invalidateTechnologyLinks', () => {
       ['technology-servers', 't1'],
       ['technology-workspace', 'TEC-3'],
       ['technologies', {}],
+      ['utilities', {}],
       ['vulnerabilities', 'application', 'app-1'],
       ['asset-relations-tab', 'a1'],
       ['contracts', {}],
@@ -22,7 +23,7 @@ describe('invalidateTechnologyLinks', () => {
     const stale = keys.filter((key) => client.getQueryState(key)?.isInvalidated).map((key) => key[0]);
     expect(stale).toEqual([
       'asset-technologies', 'asset-impact', 'application-relations', 'application-workspace-relations-count',
-      'technology-servers', 'technology-workspace', 'technologies', 'vulnerabilities',
+      'technology-servers', 'technology-workspace', 'technologies', 'utilities', 'vulnerabilities',
     ]);
   });
 });

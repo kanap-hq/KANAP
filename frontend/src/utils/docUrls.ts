@@ -58,6 +58,7 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/it\/incidents/, 'incidents'],
   [/^\/it\/technologies\/[^/]+/, 'technologies'],
   [/^\/it\/technologies/, 'technologies'],
+  [/^\/it\/utilities/, 'utilities'],
   // IT settings: the Netbox tab opens the Netbox manual, the lists tab this one.
   [/^\/it\/settings\/netbox(?:\/|$)/, 'netbox'],
   [/^\/it\/settings/, 'it-ops-settings'],

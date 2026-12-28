@@ -101,10 +101,15 @@ type Props = {
   technologyId: string;
   /** `infrastructure:member`: may match the technology again. */
   canEdit: boolean;
+  /** The page that holds the versions and the identifiers: the technology's Overview tab without it, a utility's own page. */
+  recordPath?: string;
 };
 
+/** On the page that already shows them, the versions or the identifiers come into view: its address alone moves nothing. */
+const reveal = (anchor: string) => document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' });
+
 /**
- * The vulnerabilities of a technology, for its Compliance tab: one line per version in use, with
+ * The vulnerabilities of a technology (its Compliance tab) or of a utility (its page): one line per version in use, with
  * its servers, the CVE still to review in one column per severity, and their total. Under their own
  * title come the versions nothing uses, with their published CVE by severity, read apart and after
  * (no alert, no counter). That title folds them, on every technology, and the browser keeps the choice. "See" opens the Vulnerabilities page on an installed version that has a
@@ -114,7 +119,7 @@ type Props = {
  * A member can match the technology again.
  * Renders nothing while the vulnerability feed is off (`features.vulnerabilityFeed`).
  */
-export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit }: Props) {
+export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit, recordPath }: Props) {
   const { t } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const location = useLocation();
@@ -162,7 +167,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const technologyRef = data?.technology?.reference ?? data?.technology?.id ?? technologyId;
   const banner = alertsBanner(data, t);
   // The address keeps the list context of the workspace (its search), as its other links do.
-  const overviewHref = `/it/technologies/${encodeURIComponent(technologyRef)}/overview${location.search}`;
+  const overviewHref = `${recordPath ?? `/it/technologies/${encodeURIComponent(technologyRef)}/overview`}${location.search}`;
   const settingsHref = `${overviewHref}#${TECHNOLOGY_VERSIONS_ANCHOR}`;
   const pageBase = `/it/vulnerabilities?technology=${encodeURIComponent(technologyRef)}`;
   // The page opens on "To review" and "In alerts" by default: what the line of a version in the alerts
@@ -299,7 +304,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           {canEdit && (
             <>
               {' '}
-              <Link component={RouterLink} to={settingsHref} underline="hover">
+              <Link component={RouterLink} to={settingsHref} underline="hover" onClick={() => reveal(TECHNOLOGY_VERSIONS_ANCHOR)}>
                 {t('pages.vulnerabilities.section.alerts.set')}
               </Link>
             </>
@@ -327,7 +332,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           {search === 'no_version' && canEdit && (
             <>
               {' '}
-              <Link component={RouterLink} to={settingsHref} underline="hover">
+              <Link component={RouterLink} to={settingsHref} underline="hover" onClick={() => reveal(TECHNOLOGY_VERSIONS_ANCHOR)}>
                 {t('pages.vulnerabilities.section.addVersion')}
               </Link>
               {' · '}
@@ -339,7 +344,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           {search === 'no_identifier' && canEdit && (
             <>
               {' '}
-              <Link component={RouterLink} to={`${overviewHref}#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`} underline="hover">
+              <Link component={RouterLink} to={`${overviewHref}#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`} underline="hover" onClick={() => reveal(TECHNOLOGY_IDENTIFIERS_ANCHOR)}>
                 {t('pages.vulnerabilities.section.addIdentifier')}
               </Link>
             </>

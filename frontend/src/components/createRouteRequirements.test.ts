@@ -30,6 +30,7 @@ const PAGE_PREFIXES: Record<string, string> = {
   'pages/it/IncidentWorkspacePage.tsx': '/it/incidents',
   'pages/it/InterfaceWorkspacePage.tsx': '/it/interfaces',
   'pages/it/LocationWorkspacePage.tsx': '/it/locations',
+  'pages/it/UtilityWorkspacePage.tsx': '/it/utilities',
   'pages/portfolio/ProjectWorkspacePage.tsx': '/portfolio/projects',
   'pages/portfolio/RequestWorkspacePage.tsx': '/portfolio/requests',
   'pages/tasks/TaskWorkspacePage.tsx': '/portfolio/tasks',

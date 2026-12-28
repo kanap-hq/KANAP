@@ -87,6 +87,8 @@ const AssetWorkspacePage = React.lazy(() => import('./pages/it/AssetWorkspacePag
 const TechnologiesPage = React.lazy(() => import('./pages/it/TechnologiesPage'));
 const AdministrationViewPage = React.lazy(() => import('./pages/it/AdministrationViewPage'));
 const TechnologyWorkspacePage = React.lazy(() => import('./pages/it/TechnologyWorkspacePage'));
+const UtilitiesPage = React.lazy(() => import('./pages/it/UtilitiesPage'));
+const UtilityWorkspacePage = React.lazy(() => import('./pages/it/UtilityWorkspacePage'));
 const EndOfSupportReportPage = React.lazy(() => import('./pages/it/EndOfSupportReportPage'));
 const InventoryPage = React.lazy(() => import('./pages/it/InventoryPage'));
 const VulnerabilitiesPage = React.lazy(() => import('./pages/it/VulnerabilitiesPage'));
@@ -283,6 +285,8 @@ function AppRoutes() {
           <Route path="/it/technologies/:id" element={<TechnologyWorkspacePage />} />
           <Route path="/it/technologies/:id/:tab" element={<TechnologyWorkspacePage />} />
           <Route path="/it/technologies/end-of-support" element={<EndOfSupportReportPage />} />
+          <Route path="/it/utilities" element={<UtilitiesPage />} />
+          <Route path="/it/utilities/:id" element={<UtilityWorkspacePage />} />
           <Route path="/it/inventory" element={<InventoryPage />} />
           <Route path="/it/administration-view" element={<AdministrationViewPage />} />
           {config.features.vulnerabilityFeed && <Route path="/it/vulnerabilities" element={<VulnerabilitiesPage />} />}

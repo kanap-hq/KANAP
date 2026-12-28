@@ -614,6 +614,22 @@
       "vulnerabilities_to_review"
     ]
   },
+  "/utilities": {
+    "params": {},
+    "filters": {
+      "reference": "text",
+      "name": "text",
+      "editor": "set"
+    },
+    "fields": [
+      "reference",
+      "name",
+      "editor",
+      "versions",
+      "servers",
+      "vulnerabilities_to_review"
+    ]
+  },
   "/vulnerabilities": {
     "params": {
       "alerts": "included"

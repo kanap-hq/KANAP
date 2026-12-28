@@ -286,9 +286,10 @@ export default function ProtectedRoute() {
       interfaces: 'applications',
       'interface-map': 'applications',
       netbox: 'infrastructure',
-      // Technologies, their end of support, vulnerabilities, the inventory and the administration view are
+      // Technologies, utilities, their end of support, vulnerabilities, the inventory and the administration view are
       // infrastructure screens: their API asks for that right.
       technologies: 'infrastructure',
+      utilities: 'infrastructure',
       vulnerabilities: 'infrastructure',
       inventory: 'infrastructure',
       'administration-view': 'infrastructure',

@@ -486,6 +486,7 @@
         "asset": "Asset",
         "interface": "Schnittstelle",
         "technology": "Technologie",
+        "utility": "Dienstprogramm",
         "connection": "Verbindung",
         "contract": "Vertrag",
         "task": "Aufgabe",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} Fehler",
       "netboxErrors_other": "{{count}} Fehler",
       "vulnerabilities": "Schwachstellen im Bestand",
-      "vulnerabilitiesSubtitle": "Zu prüfende CVEs in eingesetzten Technologien",
+      "vulnerabilitiesSubtitle": "Zu prüfende CVEs in eingesetzter Software",
       "vulnerabilitiesLines": {
         "applications_one": "Anwendung der Kritikalität {{level}} mit einer kritischen oder hohen CVE",
         "applications_other": "Anwendungen der Kritikalität {{level}} mit einer kritischen oder hohen CVE",
