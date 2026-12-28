@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AppInstance } from './app-instance.entity';
@@ -27,6 +27,7 @@ import {
   type CompanyRemoval,
   type InterfaceParents,
 } from '../applications/application-company-removal';
+import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
 import { assertInterfaceWriter, invalid, stable } from '../interface-bindings/interface-instance-commands.service';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -105,6 +106,7 @@ export class AppInstancesService {
     @InjectRepository(AppAssetAssignment) private readonly assignments: Repository<AppAssetAssignment>,
     private readonly audit: AuditService,
     private readonly itOpsSettings: ItOpsSettingsService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {}
 
   private getRepo(manager?: EntityManager) {
@@ -389,6 +391,7 @@ export class AppInstancesService {
       audit: this.audit,
       userId: guided.userId,
       source: audit,
+      cpeEvents: this.cpeEvents,
       deleteInterfaces: async () => {
         throw new Error('A deployment\'s removal deletes no interface.');
       },

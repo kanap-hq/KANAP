@@ -16,9 +16,10 @@ import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { everyKind, kindAnd, softwareReference, softwareReferenceSql, type RecordKind, type SoftwareKind } from '../technologies/software-kind';
 import { fieldKey, forgetAnswers, keptAnswers, linkKey, missingKey, netboxSystemKey, numbersKey, softwareKey, systemKey, valueOf, type DifferenceAnswer, type KeptAnswer } from './difference-answers';
 import { applicationsNamed, type ApplicationRights } from './inventory-applications';
+import { followingNothing, forgetLinks, lockInventory } from './inventory-memory';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
-import { connectionsFirst, filledNumber, filledNumbers, FOLLOWED, LEFT_UTILITY, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, TRACKED, VERSION_WRITTEN, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
-import { auditedServer, auditedSoftware, lockInventory, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
+import { appliedTo, connectionsFirst, filledNumber, filledNumbers, FOLLOWED, FOLLOWS_NOTHING, LEFT_UTILITY, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, TRACKED, VERSION_WRITTEN, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
+import { auditedServer, auditedSoftware, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type ApplicationTarget, type InventoryOpts, type InventorySource, type SoftwareProduct, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp, replacePrimaryIpAddress } from '../netbox/netbox-mapper';
@@ -356,15 +357,15 @@ export class InventoryApplyService {
     );
     return new Set(rows.flatMap(({ applied_to, link, deployment }) => {
       if (!applied_to.includes('|application:')) return [applied_to];
-      const versioned = applied_to.endsWith(VERSION_WRITTEN);
-      return [...(link && versioned ? [applied_to] : []), ...(deployment ? [versioned ? applied_to.slice(0, -VERSION_WRITTEN.length) : applied_to] : [])];
+      return [...(link && applied_to.endsWith(VERSION_WRITTEN) ? [applied_to] : []), ...(deployment ? [appliedTo(applied_to)] : [])];
     }));
   }
 
   /**
    * The version of each application on the machines where it has its deployment, or gets it now: the software it
    * follows, or the product Apply makes it from. None for one the person may not write, nor for one made in
-   * house, which nobody publishes. Without a person, only what an application follows already.
+   * house, which nobody publishes, nor for one a person chose to follow nothing for (`FOLLOWS_NOTHING`). Without a
+   * person, only what an application follows already.
    */
   private async followed(mg: EntityManager, tenantId: string, groups: readonly SoftwareGroup[], assignments: readonly Assignment[], rights: ApplicationRights, decided?: boolean): Promise<SoftwareGroup[]> {
     if (groups.length === 0 || !rights.write) return [];
@@ -372,7 +373,7 @@ export class InventoryApplyService {
     const readable = await rights.named(ids);
     const tracked = ids.length === 0 ? [] : await this.names.tracked(mg, tenantId);
     const house: Array<{ id: string }> = await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND in_house`, [tenantId, ids]);
-    const inHouse = new Set(house.map(({ id }) => id));
+    const unfollowed = new Set([...house.map(({ id }) => id), ...await followingNothing(mg, tenantId)]);
     const placed = new Map(assignments.map((item) => [item.rows, item.state]));
     return groups.flatMap((group): SoftwareGroup[] => {
       const { host, target, installations } = group;
@@ -382,7 +383,7 @@ export class InventoryApplyService {
       const state = placed.get(installations);
       if (state && state !== 'write' && state !== 'assigned' && !installations.some((row) => row.link_id)) return [];
       const own = tracked.find(({ application_id }) => application_id === id);
-      if (!own && (decided || (id && inHouse.has(id)))) return [];
+      if (!own && (decided || (id && unfollowed.has(id)))) return [];
       const product = productFor(installations);
       const software = own ?? tracked.find((row) => isProduct(row, product));
       return [{ host, installations, target: software ? { kind: 'technology', id: software.id } : product, of: { target, attach: !own } }];
@@ -1161,10 +1162,7 @@ export class InventoryApplyService {
   private async dropLinks({ drops }: State, { manager: mg, tenantId, userId = null, audit }: InventoryOpts): Promise<void> {
     if (drops.length === 0) return;
     const ids = drops.map(({ id }) => id);
-    await mg.query(
-      `UPDATE inventory_installations SET link_id = NULL, applied_version = CASE WHEN assignment_id IS NOT NULL THEN applied_version END,
-              applied_to = CASE WHEN assignment_id IS NOT NULL THEN replace(applied_to, '${VERSION_WRITTEN}', '') END WHERE tenant_id = $1 AND (link_id = ANY($2::uuid[]) OR applied_to IN (SELECT 'link:' || d FROM unnest($2::uuid[]) AS d))`, [tenantId, ids],
-    );
+    await forgetLinks(mg, tenantId, ids);
     const gone: Array<{ row: Record<string, unknown> & { technology_id: string } }> = await mg.query(
       `WITH d AS (DELETE FROM asset_technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND source = '${INVENTORY_LINK_SOURCE}' RETURNING *) SELECT to_jsonb(d) AS row FROM d ORDER BY id`, [tenantId, ids],
     );
@@ -1181,9 +1179,11 @@ export class InventoryApplyService {
   }
 
   private async writeAssignments(state: State, { manager: mg, tenantId, userId = null }: InventoryOpts, refused: Refusal[]): Promise<void> {
+    if (state.assignments.length === 0) return;
+    const unfollowed = await followingNothing(mg, tenantId);
     const keep = (item: Assignment, assignmentId: string | null) => mg.query(
-      `UPDATE inventory_installations SET assignment_id = $3, applied_version = version, applied_to = CASE WHEN applied_to = $4 || '${VERSION_WRITTEN}' THEN applied_to ELSE $4 END WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-      [tenantId, item.installations, assignmentId, writtenFor(item.host, { kind: 'application', id: item.application_id! })],
+      `UPDATE inventory_installations SET assignment_id = $3, applied_version = version, applied_to = CASE WHEN applied_to = $4 || '${VERSION_WRITTEN}' THEN applied_to ELSE $4 || $5 END WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      [tenantId, item.installations, assignmentId, writtenFor(item.host, { kind: 'application', id: item.application_id! }), unfollowed.has(item.application_id!) ? FOLLOWS_NOTHING : ''],
     );
     for (const item of state.assignments) if (item.state === 'removed' && !item.settled) await keep(item, null);
     const wanted = state.assignments.filter((item) => item.state === 'write' || item.state === 'assigned');

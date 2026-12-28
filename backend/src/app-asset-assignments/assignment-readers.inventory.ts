@@ -28,7 +28,7 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'effective',
     reason: 'The Deployments and Operations tabs and the connection map preselection read effective rows; create, update and delete write the stored rows.',
   },
-  'src/applications/application-software.ts': { status: 'effective', reason: 'The servers the software an application is runs on: its versions, the version and the end of support the application shows.' },
+  'src/applications/application-software.ts': { status: 'effective', reason: 'The servers the software an application is runs on: its versions, the version and the end of support the application shows, and the servers it leaves with its deployments.' },
   'src/applications/applications-csv.service.ts': {
     status: 'direct',
     reason: 'Builds the Deployments tab\'s service for the import of the Deployments column (its repositories); reads no row itself.',
@@ -64,6 +64,7 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
   'src/locations/location-relations.ts': { status: 'effective', reason: 'The applications of a location\'s Relations tab and its badge.' },
   'src/knowledge/knowledge.service.ts': { status: 'effective', reason: 'The context sources of an application (its servers) and of an asset (its applications).' },
   'src/ai/ai-entity.service.ts': { status: 'effective', reason: 'The assistant\'s context: the servers of an application, the applications of an asset.' },
+  'src/technologies/software-applications.ts': { status: 'effective', reason: 'The applications the software of a server line is: those that run on that server.' },
   'src/technologies/software-type-change.service.ts': {
     status: 'effective',
     reason: 'An application that becomes a technology or a utility installs it on its effective servers, clusters excluded (a cluster gives its members); the preview counts and the hosting type follow the same set. The other way, a member its cluster already covers is not assigned again.',
@@ -101,6 +102,7 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'direct',
     reason: 'The audit log detail names the deployment an audit row of an assignment holds (its id in the payload); the file reads no assignment row.',
   },
+  'src/inventory/inventory-type-change.ts': { status: 'effective', reason: 'The deployment on each server of a software that becomes an application, that the inventory remembers from then on.' },
   'src/inventory/inventory-apply.service.ts': { status: 'effective', reason: 'Whether an application already runs on a server, by itself or through its cluster, before an inventory assigns it.' },
   'src/inventory/inventory-lists.service.ts': { status: 'direct', reason: 'whether an assignment the inventory wrote is still one of the application the software becomes' },
 };

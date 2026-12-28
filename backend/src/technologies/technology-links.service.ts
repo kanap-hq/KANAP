@@ -340,7 +340,7 @@ export class TechnologyLinksService {
    * The technologies of an asset: installed on it (removable) and carried to it (with `via`). A
    * retired asset carries nothing: it lists its own links only, to be seen and removed. The utilities
    * and the software of the applications are there too: `technology.kind` tells them, and `software_of`
-   * names the applications a software is, among those `applications` lets the caller read.
+   * names the applications a software is there, among those `applications` lets the caller read.
    */
   async technologiesOfAsset(assetId: string, opts: LinkOpts, applications: ApplicationsReach = null) {
     const { manager: mg, tenantId } = opts;
@@ -356,8 +356,9 @@ export class TechnologyLinksService {
     );
     const rows = [...await this.reach.technologiesOfAssets(mg, tenantId, [asset.id]), ...retired];
     const items = await this.presentReaching(mg, tenantId, rows, 'asset');
-    const softwareOf = await applicationsOfSoftware(mg, tenantId, items.map((item) => item.technology_id), applications);
-    return { items: items.map((item) => ({ ...item, software_of: softwareOf.get(item.technology_id) ?? [] })) };
+    const softwareOf = await applicationsOfSoftware(mg, tenantId, items.map((item) => (
+      { software: item.technology_id, servers: item.kind === 'installed' ? [asset.id] : (item.via_assets ?? []).map(({ id }) => id) })), applications);
+    return { items: items.map((item, at) => ({ ...item, software_of: softwareOf[at] })) };
   }
 
   /**

@@ -31,6 +31,7 @@ import { operatingSystemLabelSql } from '../technologies/operating-system-codes'
 import type { NotificationsService } from '../notifications/notifications.service';
 import { Asset } from './asset.entity';
 import { AssetClusterMember } from './asset-cluster-member.entity';
+import { leaveServers } from '../applications/application-software';
 import { AssetsCrudService } from './services/assets-crud.service';
 import type { AssetsValidationService } from './services/assets-validation.service';
 import {
@@ -1518,5 +1519,8 @@ export const assetCsvConfig: CsvEntityConfig = {
       await operatingSystems.setOperatingSystem(context.manager, context.tenantId, entity.id, resolved && { ...resolved, installed_version: number }, 'import', context.userId, context.audit);
     }
     await writeClusterMemberships(entities, context);
+    // The file may retire a cluster, which then passes no deployment on.
+    await leaveServers(context.manager, context.tenantId, entities.flatMap(({ id }) => (id ? [String(id)] : [])),
+      { audit: new AuditService(context.manager.getRepository(AuditLog)), userId: context.userId ?? null, source: context.audit });
   },
 };

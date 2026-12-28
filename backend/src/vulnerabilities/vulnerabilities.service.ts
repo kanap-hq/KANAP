@@ -426,7 +426,7 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Technol
     const entry = byTech.get(r.technology_id) ?? {
       technology_id: r.technology_id,
       kind: r.technology_kind,
-      software_of: softwareOf.get(r.technology_id) ?? [],
+      software_of: [],
       reference: softwareReference(r.technology_kind, r.technology_item_number),
       name: r.technology_name,
       editor: r.editor,
@@ -439,10 +439,12 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Technol
     const matches = (everyReading ? MATCH_SOURCES : sortedSources(r.match_sources))
       .flatMap((source) => (source === 'kadratis' ? vendorMatches(r, prepared.vendor) : prepared[source]));
     entry.versions.push({ ...presentRow(r), matches });
+    for (const one of softwareOf.get(rowKey(r.technology_id, r.technology_version_id)) ?? []) if (!entry.software_of.some(({ id }) => id === one.id)) entry.software_of.push(one);
     byTech.set(r.technology_id, entry);
   }
   const list = Array.from(byTech.values());
   for (const t of list) {
+    t.software_of.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id));
     // Newest number first (`version-order.ts`), the unknown version last.
     t.versions.sort((a, b) => (a.version_label == null ? 1 : 0) - (b.version_label == null ? 1 : 0)
       || compareVersionLabels(a.version_label, b.version_label));
@@ -1186,9 +1188,12 @@ export class VulnerabilitiesService {
     return { rows, subjects };
   }
 
-  /** The applications that the software of these rows is, among those the user reads. */
-  private softwareOf(mg: EntityManager, tenantId: string, rows: Row[], applications: ApplicationsAccess) {
-    return applicationsOfSoftware(mg, tenantId, rows.filter((r) => r.technology_kind === 'application').map((r) => r.technology_id), applications);
+  /** The applications the software of each row is where its version is (`reach`), among those the user reads, by `rowKey`. */
+  private async softwareOf(mg: EntityManager, tenantId: string, rows: Row[], reach: Pick<Awaited<ReturnType<VulnerabilitiesService['reachOf']>>, 'installed' | 'apps'>, applications: ApplicationsAccess): Promise<Map<string, SoftwareApplication[]>> {
+    const software = new Map(rows.filter((r) => r.technology_kind === 'application').map((r) => [rowKey(r.technology_id, r.technology_version_id), r.technology_id]));
+    const ids = (links: LinksByKey | null, key: string) => (links?.get(key) ?? []).map(({ id }) => id);
+    const named = await applicationsOfSoftware(mg, tenantId, Array.from(software, ([key, id]) => ({ software: id, servers: ids(reach.installed, key), applications: ids(reach.apps, key) })), applications);
+    return new Map(Array.from(software.keys(), (key, at) => [key, named[at]]));
   }
 
   /** Those of these applications the user reads. */
@@ -1375,13 +1380,13 @@ export class VulnerabilitiesService {
     // total, never 0, or the grid would empty itself.
     if (rows.length === 0) return { items: [], total, cves, limit, offset, rows: [] as GridRow[] };
     const reach = await this.reachOf(mg, tenantId, rows, applications);
-    const softwareOf = await this.softwareOf(mg, tenantId, rows, applications);
+    const softwareOf = await this.softwareOf(mg, tenantId, rows, reach, applications);
     const items = rows.map((r) => ({
       id: r.id,
       ...presentCve(r),
       technology: { id: r.technology_id, kind: r.technology_kind, reference: softwareReference(r.technology_kind, r.technology_item_number), name: r.technology_name },
       /** The applications this software is, among those the user reads; empty for a technology or a utility. */
-      software_of: softwareOf.get(r.technology_id) ?? [],
+      software_of: softwareOf.get(rowKey(r.technology_id, r.technology_version_id)) ?? [],
       editor: r.editor,
       /** The version's label; null: none recorded, potentially concerned. */
       version: r.version_label,
@@ -1506,7 +1511,7 @@ export class VulnerabilitiesService {
     const packages = await packagesWithCve(mg, tenantId, cveId);
     if (!cve || (rows.length === 0 && packages.length === 0)) throw new NotFoundException('Vulnerability not found');
     const concerned = rows.filter((r) => !isRuledOut(r));
-    const direct = await this.reachOf(mg, tenantId, concerned, applications);
+    const direct = await this.reachOf(mg, tenantId, rows, applications);
     const packaged = await this.packagedReach(mg, tenantId, packages.flatMap(({ asset_ids }) => asset_ids), packages.flatMap(({ sbom_ids }) => sbom_ids), applications);
     const reach = await this.graphReach(mg, tenantId, concerned, applications);
     const versionOf = new Map(concerned.map((r) => [rowKey(r.technology_id, r.technology_version_id), r]));
@@ -1603,7 +1608,7 @@ export class VulnerabilitiesService {
       reference_urls: cve.reference_urls ?? [],
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
-      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds), await this.softwareOf(mg, tenantId, rows, applications)),
+      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds), await this.softwareOf(mg, tenantId, rows, direct, applications)),
       /** The packages to update that have it, of the Linux servers and of the containers of the applications the user reads. */
       packages: packages.map(({ asset_ids, sbom_ids, ...line }) => ({ ...line, servers: asset_ids.length, containers: applications ? sbom_ids.filter((id) => packaged.containers.has(id)).length : null })),
       ...this.counts(concerned, direct, concerns, packaged),

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../../audit/audit.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
+import { forgetApplicationVersions, lockInventory } from '../../inventory/inventory-memory';
 import { InventoryNamesService } from '../../inventory/inventory-names.service';
 import { branchOf, type PlanVersion } from '../../inventory/inventory-plan';
 import type { SoftwareTarget } from '../../inventory/inventory.types';
@@ -20,7 +21,7 @@ import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../../vulnerabilities/cve-names.service';
 import { countColumnsSql, countingLinkSql, linkNamesRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { Application } from '../application.entity';
-import { applicationSoftwareServersSql, dropUnusedSoftware, trackedSoftware, type TrackedSoftware } from '../application-software';
+import { applicationSoftwareServersSql, deployedServers, dropUnusedSoftware, leaveServers, trackedSoftware, type TrackedSoftware } from '../application-software';
 import { lockApplications } from '../applications-delete.service';
 import { ApplicationsBaseService } from './applications-base.service';
 
@@ -50,7 +51,8 @@ export type ApplicationSoftwareVersion = {
 
 export type ApplicationSoftware = {
   state: 'tracked' | 'suggested' | 'untracked' | 'in_house';
-  software: Pick<TrackedSoftware, 'id' | 'name' | 'editor' | 'catalog_key' | 'cve_names' | 'vulnerability_alerts'> & { shared_with: ApplicationName[] } | null;
+  /** `shared_with`: the other applications that are this software and that the person sees; `shared_with_hidden`: how many more there are. */
+  software: Pick<TrackedSoftware, 'id' | 'name' | 'editor' | 'catalog_key' | 'cve_names' | 'vulnerability_alerts'> & { shared_with: ApplicationName[]; shared_with_hidden: number } | null;
   suggestion: { target: ApplicationSoftwareTarget; name: string; editor: string | null } | null;
   versions: ApplicationSoftwareVersion[];
   /** Its deployment servers, where a version is added; empty without a tracked software. */
@@ -88,16 +90,21 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     return this.read(await this.ensureApp(idOrRef, opts.manager, opts.accessScope), opts);
   }
 
-  /** `{ target }`, `{ in_house: true }` or `{ none: true }`: one of them. */
+  /**
+   * `{ target }`, `{ in_house: true }` or `{ none: true }`: one of them. What the import wrote was for the former
+   * software: it writes the versions it reads on the new one, and none while the application follows nothing.
+   */
   async set(idOrRef: string, body: { target?: unknown; in_house?: unknown; none?: unknown }, opts: ApplicationSoftwareOpts): Promise<ApplicationSoftware> {
     const { manager: mg, tenantId } = opts;
     if ([body?.target !== undefined, body?.in_house === true, body?.none === true].filter(Boolean).length !== 1) {
       throw new BadRequestException('Give a target, in_house or none.');
     }
+    await lockInventory(mg, tenantId);
     const app = await this.lock(idOrRef, opts);
     const before = await trackedSoftware(mg, tenantId, app.id);
     const wanted = body.target === undefined ? null : await this.softwareOf(body.target, app, opts);
     if (before && before.id !== wanted) await this.stopFollowing(app.id, before, opts);
+    if (!wanted || before?.id !== wanted) await forgetApplicationVersions(mg, tenantId, app.id, body.none === true);
     await this.setInHouse(app.id, body.in_house === true, opts);
     if (wanted && before?.id !== wanted) await this.follow(app, wanted, opts);
     return this.read(app, opts);
@@ -195,9 +202,13 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     return { manager, tenantId, userId: userId ?? null, audit, kind: 'application' };
   }
 
-  /** The application, held for the time of the write: one tracked software at most. */
+  /**
+   * The application, held for the time of the write: one tracked software at most. The workspace first, as the creation
+   * of an application and the change of type: a software this write creates takes it too.
+   */
   private async lock(idOrRef: string, opts: ApplicationSoftwareOpts): Promise<Application> {
     const { id } = await this.ensureApp(idOrRef, opts.manager, opts.accessScope);
+    await opts.manager.query('SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE', [opts.tenantId]);
     await lockApplications(opts.manager, [id]);
     return this.ensureApp(id, opts.manager, opts.accessScope);
   }
@@ -272,20 +283,10 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
   /** The application is that software no longer: it leaves the servers no other application has it on, and goes when nobody follows it. */
   private async stopFollowing(applicationId: string, software: TrackedSoftware, opts: ApplicationSoftwareOpts): Promise<void> {
     const { manager: mg, tenantId, userId } = opts;
-    const others: Array<{ application_id: string }> = await mg.query(
-      `SELECT application_id FROM application_technologies WHERE tenant_id = $1 AND technology_id = $2 AND application_id <> $3`, [tenantId, software.id, applicationId],
-    );
-    if (others.length > 0) {
-      const alone: Array<{ id: string }> = await mg.query(
-        `SELECT l.id FROM asset_technologies l WHERE l.tenant_id = $1 AND l.technology_id = $2 AND l.asset_id IN (${applicationSoftwareServersSql('$1', '$3::uuid')})
-            AND NOT EXISTS (SELECT 1 FROM application_technologies o WHERE o.tenant_id = $1 AND o.technology_id = $2 AND o.application_id <> $3
-                              AND l.asset_id IN (${applicationSoftwareServersSql('$1', 'o.application_id')})) ORDER BY l.id`,
-        [tenantId, software.id, applicationId],
-      );
-      for (const { id } of alone) await this.links.removeAssetLink(software.id, id, this.linkOpts(opts));
-    }
+    const write = { audit: this.audit, userId: userId ?? null, cpeEvents: this.cpeEvents, source: opts.audit };
     await this.links.setApplicationTechnology(applicationId, software.id, false, {}, this.linkOpts(opts));
-    await dropUnusedSoftware(mg, tenantId, [software.id], { audit: this.audit, userId: userId ?? null });
+    await dropUnusedSoftware(mg, tenantId, [software.id], write);
+    await leaveServers(mg, tenantId, await deployedServers(mg, tenantId, applicationId), write);
   }
 
   /** `6.5.2` on a software whose versions are 6.4 and 6.5: the version 6.5, and the exact number. Null without a version. */
@@ -311,8 +312,12 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     }
     const { id, name, editor, catalog_key, cve_names, vulnerability_alerts } = software;
     const shared_with = ((await this.applicationsOf([id], opts)).get(id) ?? []).filter((other) => other.id !== app.id);
+    // The alerts are the software's: whoever turns them off knows how many other applications they are for.
+    const [{ others }]: Array<{ others: number }> = await mg.query(
+      `SELECT count(DISTINCT application_id)::int AS others FROM application_technologies WHERE tenant_id = $1 AND technology_id = $2 AND application_id <> $3`, [tenantId, id, app.id],
+    );
     const servers = (await this.links.deploymentServersOfApplication(app.id, this.linkOpts(opts))).map(({ asset_id, name: server, asset_reference }) => ({ id: asset_id, reference: asset_reference, name: server }));
-    return { state: 'tracked', software: { id, name, editor, catalog_key, cve_names, vulnerability_alerts, shared_with }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers };
+    return { state: 'tracked', software: { id, name, editor, catalog_key, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers };
   }
 
   /** The applications that follow each of these software, among those the person sees. */

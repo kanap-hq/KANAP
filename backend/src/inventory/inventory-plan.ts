@@ -102,10 +102,24 @@ export const writtenOnceSql = (i: string): string => `(${i}.link_id IS NOT NULL 
  * a link, a person deleted that version: it is not written there again. An application developed in house has none.
  */
 export const VERSION_WRITTEN = '|version';
+/**
+ * What it ends with on the servers of an application a person chose to follow no software for: the import goes on with
+ * its deployments, and gives it a software again only once a person chooses one.
+ */
+export const FOLLOWS_NOTHING = '|unfollowed';
+/** What `applied_to` names, without what it ends with. */
+export const appliedTo = (text: string): string => text.replace(/\|(?:version|unfollowed)$/, '');
+/**
+ * Forgets the version written for a row of `inventory_installations`, in SQL: whoever removed it, it was no answer to
+ * what the import reads, which writes it again. The deployment of an application, and its removal, stay as they are.
+ */
+export const forgetVersionSql = (ending: '' | typeof FOLLOWS_NOTHING = ''): string => `link_id = NULL,
+  applied_version = CASE WHEN applied_to LIKE '%|application:%' THEN applied_version END,
+  applied_to = CASE WHEN applied_to LIKE '%|application:%' THEN regexp_replace(applied_to, '\\|(version|unfollowed)$', '') || '${ending}' END`;
 /** `isPending`, in SQL, for a row of `inventory_installations` not missing. An application on its server still waits for its version. */
 export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL
   WHEN ${i}.link_id IS NOT NULL THEN ${i}.applied_version <> ${i}.version
-  ELSE ${i}.assignment_id IS NOT NULL AND ${i}.applied_to NOT LIKE '%${VERSION_WRITTEN}' AND NOT EXISTS (
+  ELSE ${i}.assignment_id IS NOT NULL AND ${i}.applied_to NOT LIKE '%${VERSION_WRITTEN}' AND ${i}.applied_to NOT LIKE '%${FOLLOWS_NOTHING}' AND NOT EXISTS (
     SELECT 1 FROM inventory_software house JOIN applications owned ON owned.tenant_id = house.tenant_id AND owned.id = house.application_id AND owned.in_house
      WHERE house.tenant_id = ${i}.tenant_id AND house.id = ${i}.software_id) END)`;
 

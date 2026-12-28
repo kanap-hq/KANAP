@@ -14,7 +14,7 @@ import { withSavepoint } from '../common/savepoint.util';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
 import { assertNoHiddenLinks, hiddenLinksRefusals } from '../data-access/hidden-links';
 import { APPLICATION_INTERFACE_USES } from './application-interface-uses';
-import { dropUnusedSoftware, trackedSoftware } from './application-software';
+import { deployedServers, dropUnusedSoftware, leaveServers, trackedSoftware } from './application-software';
 
 @Injectable()
 export class ApplicationsDeleteService extends BaseDeleteService<Application> {
@@ -146,9 +146,15 @@ export class ApplicationsDeleteService extends BaseDeleteService<Application> {
     }
 
     const software = await trackedSoftware(manager, app.tenant_id, applicationId);
+    const servers = software ? await deployedServers(manager, app.tenant_id, applicationId) : [];
     // Delete the base application row (child rows cascade via FKs)
     await appRepo.delete({ id: applicationId, tenant_id: app.tenant_id });
-    if (software) await dropUnusedSoftware(manager, app.tenant_id, [software.id], { audit: this.audit, userId: opts?.userId ?? null });
+    if (software) {
+      const write = { audit: this.audit, userId: opts?.userId ?? null, cpeEvents: this.cpeEvents };
+      await dropUnusedSoftware(manager, app.tenant_id, [software.id], write);
+      // Another application is this software too: it stays where that one is deployed.
+      await leaveServers(manager, app.tenant_id, servers, write);
+    }
 
     // Audit
     if (!opts?.skipAudit) {

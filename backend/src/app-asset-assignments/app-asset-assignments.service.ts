@@ -1,5 +1,5 @@
 import { deploymentPieces, readDeploymentDesignations } from '../app-instances/deployment-designation';
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { AppAssetAssignment } from './app-asset-assignment.entity';
@@ -12,6 +12,8 @@ import {
   applicationParticipantCondition,
   ParticipationAccessScope,
 } from '../auth/business-contributor-scope';
+import { leaveServers } from '../applications/application-software';
+import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
 import { effectiveAssignmentsSql, groupableAssignmentsSql, ViaCluster } from './effective-assignments';
 import {
@@ -90,6 +92,7 @@ export class AppAssetAssignmentsService {
     @InjectRepository(Asset) private readonly assets: Repository<Asset>,
     private readonly audit: AuditService,
     private readonly itOpsSettings: ItOpsSettingsService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {}
 
   private getRepo(manager?: EntityManager) {
@@ -538,6 +541,7 @@ export class AppAssetAssignmentsService {
       { table: 'app_asset_assignments', recordId: saved.id, action: 'update', before, after: saved, userId },
       { manager: mg },
     );
+    if (saved.asset_id !== before.asset_id) await leaveServers(mg, tenantId, [before.asset_id], { audit: this.audit, userId, cpeEvents: this.cpeEvents });
     return { ...saved, absorbed };
   }
 
@@ -670,6 +674,7 @@ export class AppAssetAssignmentsService {
       { table: 'app_asset_assignments', recordId: assignmentId, action: 'delete', before: assignment, after: null, userId },
       { manager: mg },
     );
+    await leaveServers(mg, tenantId, [assignment.asset_id], { audit: this.audit, userId, cpeEvents: this.cpeEvents });
     return { deleted: true };
   }
 

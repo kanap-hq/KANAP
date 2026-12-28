@@ -20,7 +20,8 @@ const UNIQUE: Array<[name: string, columns: string, where: string]> = [
  * `applications.in_house`: developed by the organisation, so no vulnerability is published under its name.
  *
  * The search index gives a utility its own family, and the software of an application none: the
- * application is what a person looks for. A row that changes kind leaves the family it was in.
+ * application is what a person looks for. A row that changes kind leaves the family it was in, and the
+ * incidents linked to it are found by its new reference.
  *
  * Rerun-safe. `down()` turns the utilities back into technologies and removes the software of the
  * applications, which had no row before.
@@ -43,11 +44,11 @@ export class SoftwareKinds1856910000000 implements MigrationInterface {
     await runner.query(`CREATE INDEX IF NOT EXISTS idx_technologies_tenant_kind ON technologies (tenant_id, kind)`);
     await runner.query(`CREATE INDEX IF NOT EXISTS idx_technologies_tenant_former_reference ON technologies (tenant_id, former_reference) WHERE former_reference IS NOT NULL`);
     for (const table of ['technologies', 'applications']) await syncUpdatedAtTrigger(runner, table);
-    await runner.query(refreshFunction(true));
+    for (const statement of [refreshFunction(true), ...incidentSearch(true)]) await runner.query(statement);
   }
 
   async down(runner: QueryRunner): Promise<void> {
-    await runner.query(refreshFunction(false));
+    for (const statement of [refreshFunction(false), ...incidentSearch(false)]) await runner.query(statement);
     // The rows of every workspace: no tenant is set here, and the policy would hide them all.
     await runner.query(`ALTER TABLE technologies NO FORCE ROW LEVEL SECURITY`);
     await runner.query(`ALTER TABLE technologies DISABLE ROW LEVEL SECURITY`);
@@ -65,6 +66,9 @@ export class SoftwareKinds1856910000000 implements MigrationInterface {
       await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenant_id]);
       await runner.query(`DELETE FROM search_index WHERE tenant_id = $1 AND entity_type = 'utilities'`, [tenant_id]);
       await runner.query(`SELECT search_index_refresh_technologies($1::uuid, $2::uuid[])`, [tenant_id, ids]);
+      await runner.query(
+        `SELECT search_index_refresh_incidents($1::uuid, ARRAY(SELECT DISTINCT incident_id FROM incident_technologies WHERE tenant_id = $1::uuid AND technology_id = ANY($2::uuid[])))`, [tenant_id, ids],
+      );
     }
     await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
     for (const [name] of UNIQUE) await runner.query(`DROP INDEX IF EXISTS ${name}`);
@@ -131,4 +135,115 @@ AS $function$
       source_updated_at = EXCLUDED.source_updated_at,
       indexed_at = EXCLUDED.indexed_at;
   $function$`;
+}
+
+/**
+ * What the search of an incident reads of the software linked to it, as `1856030000000` left it: its name and its
+ * reference, `UTI-n` for a utility. It follows a change of kind like a change of name.
+ */
+function incidentSearch(kinds: boolean): string[] {
+  const reference = kinds ? `CASE tec.kind WHEN 'technology' THEN 'TEC-' WHEN 'utility' THEN 'UTI-' END` : `'TEC-'`;
+  const columns = ['name', 'item_number', ...(kinds ? ['kind'] : [])];
+  return [
+    `CREATE OR REPLACE FUNCTION search_index_refresh_incidents(p_tenant uuid, p_ids uuid[] DEFAULT NULL)
+  RETURNS void AS $fn$
+    DELETE FROM search_index si_del
+    WHERE si_del.tenant_id = p_tenant
+      AND si_del.entity_type = 'incidents'
+      AND (p_ids IS NULL OR si_del.entity_id = ANY(p_ids))
+      AND NOT EXISTS (
+        SELECT 1 FROM incidents src
+        WHERE src.id = si_del.entity_id AND src.tenant_id = p_tenant
+      );
+    INSERT INTO search_index (
+      tenant_id, entity_type, entity_id, ref_prefix, ref_number,
+      label, summary, status, extra_json, search_vector, source_updated_at, indexed_at
+    )
+    SELECT i.tenant_id,
+           'incidents',
+           i.id,
+           'INC',
+           i.item_number,
+           i.title,
+           i.description,
+           i.status,
+           jsonb_build_object('severity', i.severity, 'category', i.category),
+           search_index_tsv('A', CONCAT_WS(' ', 'INC-' || i.item_number::text, i.title))
+             || search_index_tsv('B', CONCAT_WS(' ', i.description))
+             || search_index_tsv('C', CONCAT_WS(' ', i.source_ref, d.content_plain, (
+        SELECT string_agg(CONCAT_WS(' ', a.name, a.asset_reference, a.hostname, a.fqdn), ' ' ORDER BY a.id)
+        FROM incident_assets ia
+        JOIN assets a
+          ON a.id = ia.asset_id
+         AND a.tenant_id = ia.tenant_id
+        WHERE ia.tenant_id = i.tenant_id
+          AND ia.incident_id = i.id
+      ), (
+        SELECT string_agg(CONCAT_WS(' ', app.name, app.sequential_id), ' ' ORDER BY app.id)
+        FROM incident_applications iap
+        JOIN applications app
+          ON app.id = iap.application_id
+         AND app.tenant_id = iap.tenant_id
+        WHERE iap.tenant_id = i.tenant_id
+          AND iap.incident_id = i.id
+      ), (
+        SELECT string_agg(CONCAT_WS(' ', tec.name, ${reference} || tec.item_number::text), ' ' ORDER BY tec.id)
+        FROM incident_technologies it
+        JOIN technologies tec
+          ON tec.id = it.technology_id
+         AND tec.tenant_id = it.tenant_id
+        WHERE it.tenant_id = i.tenant_id
+          AND it.incident_id = i.id
+      ))),
+           i.updated_at,
+           now()
+    FROM incidents i
+    LEFT JOIN integrated_document_bindings b
+      ON b.tenant_id = i.tenant_id
+     AND b.source_entity_type = 'incidents'
+     AND b.source_entity_id = i.id
+     AND b.slot_key = 'review'
+    LEFT JOIN documents d
+      ON d.id = b.document_id
+     AND d.tenant_id = b.tenant_id
+    WHERE i.tenant_id = p_tenant
+      AND (p_ids IS NULL OR i.id = ANY(p_ids))
+    ON CONFLICT (tenant_id, entity_type, entity_id) DO UPDATE SET
+      ref_prefix = EXCLUDED.ref_prefix,
+      ref_number = EXCLUDED.ref_number,
+      label = EXCLUDED.label,
+      summary = EXCLUDED.summary,
+      status = EXCLUDED.status,
+      extra_json = EXCLUDED.extra_json,
+      search_vector = EXCLUDED.search_vector,
+      source_updated_at = EXCLUDED.source_updated_at,
+      indexed_at = EXCLUDED.indexed_at;
+  $fn$ LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp`,
+    `CREATE OR REPLACE FUNCTION search_index_sync_incident_technologies_on_technology()
+  RETURNS trigger AS $fn$
+  DECLARE
+    k_incidents uuid[];
+  BEGIN
+    IF ${columns.map((column) => `NEW.${column} IS NOT DISTINCT FROM OLD.${column}`).join(' AND ')} THEN
+      RETURN NULL;
+    END IF;
+
+    SELECT array_agg(DISTINCT link.incident_id)
+      INTO k_incidents
+    FROM incident_technologies link
+    WHERE link.tenant_id = NEW.tenant_id
+      AND link.technology_id = NEW.id;
+
+    IF k_incidents IS NOT NULL THEN
+      PERFORM search_index_refresh_incidents(NEW.tenant_id, k_incidents);
+    END IF;
+    RETURN NULL;
+  END
+  $fn$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp`,
+    `DROP TRIGGER IF EXISTS trg_search_index_incident_technologies_on_technology ON technologies`,
+    `CREATE TRIGGER trg_search_index_incident_technologies_on_technology
+  AFTER UPDATE OF ${columns.join(', ')} ON technologies
+  FOR EACH ROW
+  EXECUTE FUNCTION search_index_sync_incident_technologies_on_technology()`,
+  ];
 }

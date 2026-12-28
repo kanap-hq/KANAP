@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
-import type { AuditService } from '../audit/audit.service';
+import type { AuditEntry, AuditService, AuditSourceOptions } from '../audit/audit.service';
+import { forgetLinks } from '../inventory/inventory-memory';
 import { versionSupportSql } from '../technologies/reports/version-support';
 import { kindAnd } from '../technologies/software-kind';
 import type { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
@@ -12,11 +13,12 @@ import { versionOrderSql } from '../technologies/version-order';
  * The software an application is: a row of `technologies` of kind `application`, that one line of
  * `application_technologies` names. An application has one at most (its writers hold the row of the
  * application), several applications may be the same software, and a software no application is any
- * more goes, with its versions and its links.
+ * more goes, with its versions and its links. It is on the servers where one of them is deployed, and on
+ * no other (`leaveServers`).
  */
 
 /** What a write of this module needs to be audited, and the vulnerabilities matched again. */
-export type SoftwareWrite = { audit: AuditService; userId: string | null; cpeEvents?: TechnologyCpeEvents; source?: { source: string; sourceRef: string | null } };
+export type SoftwareWrite = { audit: Pick<AuditService, 'log' | 'logMany'>; userId: string | null; cpeEvents?: TechnologyCpeEvents; source?: AuditSourceOptions };
 
 /**
  * The servers in service of the deployments in service of an application. Its own status is left out:
@@ -104,6 +106,48 @@ export async function dropUnusedSoftware(mg: EntityManager, tenantId: string, id
   for (const row of gone) {
     await write.audit.log({ table: 'technologies', recordId: row.id, action: 'delete', before: row, after: null, userId: write.userId, ...write.source }, { manager: mg });
   }
+}
+
+/** The servers an application is deployed on, those of its clusters included, whatever the state of its deployments. */
+export async function deployedServers(mg: EntityManager, tenantId: string, applicationId: string): Promise<string[]> {
+  const rows: Array<{ asset_id: string }> = await mg.query(
+    `SELECT DISTINCT asset_id FROM (${effectiveAssignmentsSql({ tenant: '$1', applications: 'ARRAY[$2::uuid]' })}) e`, [tenantId, applicationId],
+  );
+  return rows.map(({ asset_id }) => asset_id);
+}
+
+/**
+ * These servers may have lost a deployment (a cluster: its members too): the software of an application leaves those
+ * where no application that follows it is deployed any more. Every path that takes a deployment, a server or a software
+ * away calls it once that is written. The import writes the version again where the application comes back
+ * (`forgetLinks`). A server out of service keeps what it has.
+ */
+export async function leaveServers(mg: EntityManager, tenantId: string, assetIds: readonly string[], write: SoftwareWrite): Promise<void> {
+  if (assetIds.length === 0) return;
+  const left: Array<{ id: string }> = await mg.query(
+    `WITH held AS MATERIALIZED (
+       SELECT l.id, l.asset_id, l.technology_id FROM asset_technologies l
+         JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['application'])}
+         JOIN assets s ON s.tenant_id = l.tenant_id AND s.id = l.asset_id AND ${assetInServiceSql('s')}
+        WHERE l.tenant_id = $1 AND (l.asset_id = ANY($2::uuid[])
+           OR l.asset_id IN (SELECT m.asset_id FROM asset_cluster_members m WHERE m.tenant_id = $1 AND m.cluster_id = ANY($2::uuid[]))))
+     SELECT h.id FROM held h WHERE NOT EXISTS (
+       SELECT 1 FROM (${effectiveAssignmentsSql({ tenant: '$1', assets: 'ARRAY(SELECT asset_id FROM held)' })}) e
+         JOIN app_instances i ON i.tenant_id = $1 AND i.id = e.app_instance_id
+         JOIN application_technologies f ON f.tenant_id = $1 AND f.application_id = i.application_id
+        WHERE e.asset_id = h.asset_id AND f.technology_id = h.technology_id)
+      ORDER BY h.id`,
+    [tenantId, assetIds],
+  );
+  if (left.length === 0) return;
+  const ids = left.map(({ id }) => id);
+  await forgetLinks(mg, tenantId, ids);
+  const gone: Array<{ row: Record<string, unknown> & { technology_id: string } }> = await mg.query(
+    `WITH d AS (DELETE FROM asset_technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) RETURNING *) SELECT to_jsonb(d) AS row FROM d ORDER BY id`, [tenantId, ids],
+  );
+  await write.audit.logMany(gone.map(({ row }): AuditEntry => (
+    { table: 'asset_technologies', recordId: row.technology_id, action: 'delete', before: row, after: null, userId: write.userId, ...write.source })), { manager: mg });
+  for (const technologyId of new Set(gone.map(({ row }) => row.technology_id))) await write.cpeEvents?.emit({ manager: mg, tenantId, technologyId, products: [] });
 }
 
 /**

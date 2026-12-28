@@ -17,6 +17,7 @@ import { operatingSystemLabelSql } from '../../technologies/operating-system-cod
 import { installedVersionNeedsSystem, installedVersionOf, operatingSystemNumbersOf } from '../../technologies/installed-version';
 import { inventoryDisagreements } from '../../inventory/server-disagreements';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
+import { leaveServers } from '../../applications/application-software';
 import { assertAssetFqdnFree, assertAssetNameFree, assetBadRequest, assetNameKey, lockAssetNames } from '../asset-rules';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { AssetsValidationService } from './assets-validation.service';
@@ -454,6 +455,8 @@ export class AssetsCrudService extends AssetsBaseService {
     );
     // Retired or back in service: its technologies are matched again with the vulnerabilities.
     if (before.status !== saved.status) await this.cpeEvents?.emitForSubjects(opts?.manager ?? repo.manager, tenant, 'asset', [saved.id]);
+    // A cluster passes its deployments on while it is in service; a server back in service may have lost its own meanwhile.
+    if (before.status !== saved.status) await leaveServers(this.getManager(opts), tenant, [saved.id], { audit: this.audit, userId, cpeEvents: this.cpeEvents, source: this.auditSource(opts) });
     // The operating system is a link of its own: its change writes the asset's history entry
     // (asset_technologies), which dates it (audit/record-dating.ts).
     await this.applyOperatingSystem(tenant, saved.id, body, userId, opts);
@@ -627,6 +630,7 @@ export class AssetsCrudService extends AssetsBaseService {
         },
         { manager: trx },
       );
+      await leaveServers(trx, tenant, existingMembers.filter((id) => !normalizedIds.includes(id)), { audit: this.audit, userId, cpeEvents: this.cpeEvents, source: this.auditSource(opts) });
     });
 
     return this.listClusterMembers(clusterId, { manager: mg, tenantId: tenant });

@@ -11,6 +11,7 @@ import { InventoryNamesService } from './inventory-names.service';
 import {
   boundedText, INVENTORY_HOST_TYPE, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type InventoryDecider, type InventoryHost, type InventoryOpts, type InventorySource, type SoftwareTarget,
 } from './inventory.types';
+import { lockInventory } from './inventory-memory';
 import { writtenOnceSql } from './inventory-plan';
 import { withoutNestedLoops } from './inventory-statement';
 import { newServerDefaults, type NewAsset } from './new-server';
@@ -80,11 +81,6 @@ export const auditedSoftware = ({ name, publisher, state, target, decided_as, de
 export const HOSTS_PER_BATCH = 100;
 /** Up to so many workstations left aside, their software is read with them (`workstations`). */
 export const WORKSTATIONS_READ = 200;
-
-/** Readings, decisions and applications of one tenant run one after the other. */
-export async function lockInventory(mg: EntityManager, tenantId: string): Promise<void> {
-  await mg.query(`SELECT pg_advisory_xact_lock(hashtext('software-inventory:' || $1))`, [tenantId]);
-}
 
 const stable = (value: unknown): string => JSON.stringify(value, (_, item) => (
   item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));

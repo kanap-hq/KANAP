@@ -1,3 +1,4 @@
+import { kindAnd } from '../technologies/software-kind';
 import { OnboardingAngle } from './onboarding-paths';
 
 /**
@@ -12,8 +13,8 @@ const EVIDENCE: Readonly<Record<string, string>> = {
   own_contract: `EXISTS (SELECT 1 FROM contracts WHERE tenant_id = $1)`,
   own_sites: `EXISTS (SELECT 1 FROM locations WHERE tenant_id = $1)`,
   own_applications: `EXISTS (SELECT 1 FROM applications WHERE tenant_id = $1)`,
-  // Technologies linked to an application.
-  own_technologies: `EXISTS (SELECT 1 FROM application_technologies WHERE tenant_id = $1)`,
+  // Technologies linked to an application: the software it is, which it follows, is none of them.
+  own_technologies: `EXISTS (SELECT 1 FROM application_technologies l JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['technology'])} WHERE l.tenant_id = $1)`,
   own_assets: `EXISTS (SELECT 1 FROM assets WHERE tenant_id = $1)`,
   // The step ends with the request converted into a project.
   own_request: `EXISTS (SELECT 1 FROM portfolio_requests WHERE tenant_id = $1 AND status = 'converted')`,

@@ -23,6 +23,8 @@ import { resolveBusinessContributorScopeForUser } from '../auth/business-contrib
 import { outOfRuleSql, readInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { dropUnboundMessageLists } from '../interfaces/interface-messages';
+import type { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
+import { leaveServers } from './application-software';
 import { RecordInUseException } from '../common/record-in-use';
 import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permissions/permissions.service';
 
@@ -965,6 +967,7 @@ export async function runCompanyRemoval(
     userId: string | null;
     source: AuditSourceOptions;
     deleteInterfaces: (ids: string[]) => Promise<void>;
+    cpeEvents?: TechnologyCpeEvents;
   },
 ): Promise<void> {
   const deletedIds = (type: CompanyRemovalItem['type']) => removal.items
@@ -1021,6 +1024,7 @@ export async function runCompanyRemoval(
     for (const before of deployments) {
       entries.push({ table: 'app_instances', recordId: before.id, action: 'delete', before, parent: { table: 'applications', id: before.application_id } });
     }
+    await leaveServers(mg, tenantId, assignments.map((row: { asset_id: string }) => row.asset_id), deps);
   }
   for (const type of ['deployment', 'interface'] as const) {
     const changed = removal.items.filter((item) => item.type === type && item.action === 'remove_companies');

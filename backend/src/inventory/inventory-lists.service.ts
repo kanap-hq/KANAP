@@ -21,8 +21,9 @@ import { applicationsNamed, type ApplicationRights, type NamedApplication } from
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
+import { lockInventory } from './inventory-memory';
 import { filledNumbers, isVersionName, LEFT_UTILITY, LET_GO, operatingSystemOf, pendingSql, TRACKED } from './inventory-plan';
-import { auditedServer, auditedSoftware, decidedProducts, InventoryReadingService, lockInventory, targetColumns, writeSoftware, type Proposal, type Suggestion } from './inventory-reading.service';
+import { auditedServer, auditedSoftware, decidedProducts, InventoryReadingService, targetColumns, writeSoftware, type Proposal, type Suggestion } from './inventory-reading.service';
 import {
   boundedText, INVENTORY_LIMITS, INVENTORY_DECIDERS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, INVENTORY_SOURCES, INVENTORY_STATES, NEW_UTILITY, SERVER_REASONS, SOFTWARE_REASONS, SOFTWARE_TYPES, type InventoryDecider, type InventoryOpts, type InventorySource, type SoftwareProduct, type SoftwareTarget, type SoftwareType,
 } from './inventory.types';
