@@ -260,6 +260,7 @@ assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'netbeans', version: 
 assert.equal(read({ publisher: 'Ubuntu', name: 'netbeans', version: '12.1-3' }).state, 'to_decide');
 for (const version of ['n/a', 'Unknown', '-', 'N.A.']) assert.equal(softwareVersion({ name: 'Tool', version }), null, version);
 assert.equal(softwareVersion({ name: 'Tool', version: '1.0' }), '1.0');
+assert.deepEqual(['ad 8.0.6', 'Version 2.1', '15 SP5', 'U3m'].map((version) => softwareVersion({ name: 'Tool', version })), ['8.0.6', '2.1', '15 SP5', 'U3m']);
 assert.deepEqual(summary(read({ name: 'Ubuntu 24.04.4 LTS', version: '24.04.4 LTS (Noble Numbat)' })), ['set_aside', 'operating_system', 0]);
 // The agent of the inventory, whose package the distribution did not build: a utility.
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['ready', 'rule', 1]);

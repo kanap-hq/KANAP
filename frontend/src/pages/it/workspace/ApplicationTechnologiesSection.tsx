@@ -206,9 +206,9 @@ export default function ApplicationTechnologiesSection({
           const numbers = (row.installed_versions ?? []).join(', ');
           return row.versions.length > 0 || numbers
             ? (
-              <TextTooltip title={[row.versions.join(', '), numbers].filter(Boolean).join(' · ')}>
+              <TextTooltip title={Array.from(new Set([row.versions.join(', '), numbers])).filter(Boolean).join(' · ')}>
                 {row.versions.length > 0 ? row.versions.join(', ') : dash}
-                <InstalledNumber value={numbers} />
+                <InstalledNumber value={numbers} label={row.versions.join(', ')} />
               </TextTooltip>
             )
             : <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
@@ -223,7 +223,7 @@ export default function ApplicationTechnologiesSection({
             {declarations.map((declaration, index) => (
               <React.Fragment key={declaration.link_id}>
                 {index > 0 && ', '}
-                <TextTooltip asChild title={[declaration.version_label, declaration.installed_version].filter(Boolean).join(' · ') || t('workspace.application.relations.versionUnknown')}>
+                <TextTooltip asChild title={Array.from(new Set([declaration.version_label, declaration.installed_version])).filter(Boolean).join(' · ') || t('workspace.application.relations.versionUnknown')}>
                   <Box
                     component="button"
                     type="button"
@@ -235,7 +235,7 @@ export default function ApplicationTechnologiesSection({
                     sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
                   >
                     {declaration.version_label ?? dash}
-                    <InstalledNumber value={declaration.installed_version} />
+                    <InstalledNumber value={declaration.installed_version} label={declaration.version_label} />
                   </Box>
                 </TextTooltip>
               </React.Fragment>

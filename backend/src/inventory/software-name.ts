@@ -116,5 +116,6 @@ const NO_VERSION = /^(?:n\/?a|n\.a\.|none|null|nil|unknown|undefined|not (?:avai
 /** The version as a link keeps it; null when the source gives none. */
 export function softwareVersion(seen: InventorySoftware): string | null {
   const version = boundedText(seen.version, INVENTORY_LIMITS.version);
-  return version && NO_VERSION.test(version) ? null : version;
+  // A word before the number is not a part of it: AnyDesk writes `ad 8.0.6`.
+  return version && NO_VERSION.test(version) ? null : version?.replace(/^[a-z]+\.?\s+(?=\d+(?:\.\d+)+$)/i, '') ?? null;
 }

@@ -19,9 +19,9 @@ export type NumberChange = { installed_version: string | null };
 /** The longest exact number the server accepts (`INSTALLED_VERSION_MAX`). */
 const INSTALLED_VERSION_MAX = 100;
 
-/** The exact number beside a version, in grey; nothing when the link has none. */
-export function InstalledNumber({ value }: { value?: string | null }) {
-  return value ? <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{value}</Box></> : null;
+/** The exact number beside a version (`label`), in grey; nothing when the link has none, or the version is that number. */
+export function InstalledNumber({ value, label }: { value?: string | null; label?: string | null }) {
+  return value && value !== label ? <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{value}</Box></> : null;
 }
 
 type Props = {
@@ -176,7 +176,7 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           )}
           {holder && (
             <MenuItem role="option" aria-selected={false} onClick={() => pickNumber(holder)} sx={itemSx}>
-              <span>{holder.label}<InstalledNumber value={typed} /></span>
+              <span>{holder.label}<InstalledNumber value={typed} label={holder.label} /></span>
             </MenuItem>
           )}
           {matches.map((version) => (

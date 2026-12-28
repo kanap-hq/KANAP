@@ -166,9 +166,9 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
   };
   const versionText = (row: TechnologyApplicationRow) => (row.version_label || row.installed_version
     ? (
-      <TextTooltip title={[row.version_label, row.installed_version].filter(Boolean).join(' · ')}>
+      <TextTooltip title={Array.from(new Set([row.version_label, row.installed_version])).filter(Boolean).join(' · ')}>
         {row.version_label ?? tertiary(dash)}
-        <InstalledNumber value={row.installed_version} />
+        <InstalledNumber value={row.installed_version} label={row.version_label} />
       </TextTooltip>
     )
     : tertiary(dash, t('workspace.technology.versionPicker.unknown')));

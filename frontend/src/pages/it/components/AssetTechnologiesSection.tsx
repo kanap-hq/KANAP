@@ -202,12 +202,12 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           extendedEnd ? t('workspace.asset.technical.extendedSupportEnds', { date: formatSupportDate(extendedEnd, locale) }) : '',
         ].filter(Boolean).join(' / ');
         // The label leads the hint, so a clipped version stays readable on hover.
-        const title = [row.version_label, row.installed_version, hint].filter(Boolean).join(' · ')
+        const title = Array.from(new Set([row.version_label, row.installed_version, hint])).filter(Boolean).join(' · ')
           || t('workspace.technology.versionPicker.unknown');
         const label = (
           <>
             {row.version_label ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box>}
-            <InstalledNumber value={row.installed_version} />
+            <InstalledNumber value={row.installed_version} label={row.version_label} />
           </>
         );
         const clip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;

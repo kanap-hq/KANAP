@@ -170,10 +170,10 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const versionClip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
   const versionText = (row: TechnologyServerRow) => (
-    <TextTooltip asChild title={[row.version_label, row.installed_version].filter(Boolean).join(' · ') || t('workspace.technology.versionPicker.unknown')}>
+    <TextTooltip asChild title={Array.from(new Set([row.version_label, row.installed_version])).filter(Boolean).join(' · ') || t('workspace.technology.versionPicker.unknown')}>
       <Box component="span" sx={row.version_label ? versionClip : { ...versionClip, color: 'kanap.text.tertiary' }}>
         {row.version_label ?? dash}
-        <InstalledNumber value={row.installed_version} />
+        <InstalledNumber value={row.installed_version} label={row.version_label} />
       </Box>
     </TextTooltip>
   );

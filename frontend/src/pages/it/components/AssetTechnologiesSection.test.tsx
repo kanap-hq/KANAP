@@ -83,6 +83,12 @@ beforeEach(() => {
 });
 
 describe('AssetTechnologiesSection', () => {
+  it('writes once a version that is its own number, and the number beside another', async () => {
+    renderSection([{ ...ROWS[0], version_label: '8.0.36', installed_version: '8.0.36' }, { ...ROWS[1], installed_version: '8.0.3' }]);
+    expect((await screen.findByText('8.0.36')).closest('tr, [role="row"]')?.textContent?.match(/8\.0\.36/g)).toHaveLength(1);
+    expect(screen.getByText('8.0.3')).toBeInTheDocument();
+  });
+
   it('lists the installed and carried technologies with family, version and the server they come from', async () => {
     renderSection();
     const table = await screen.findByRole('table', { name: `${K}.title` });
