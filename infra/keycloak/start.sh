@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the development Keycloak (compose.yml) in HTTPS, with a certificate signed by a development
-# certificate authority made on the first run (certs/, never committed). KEYCLOAK_VERSION picks another
-# version. The realms are imported again at each start: a change made in the console is lost.
+# certificate authority made on the first run (certs/, never committed). The image is pinned in
+# compose.yml. The realms are imported again at each start: a change made in the console is lost.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p certs
