@@ -375,7 +375,10 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
       side: failed ? t(`${N}review.failedBefore`, { reason: notice(failed.message) }) : decision ? null : how,
       actions: decision ? [{ key: 'cancel', label: t(`${K}actions.cancel`), onClick: () => takeBack(row, nameOf(t, row)) }]
         // An object an earlier run linked is settled: only its changes show.
-        : row.matched_by === 'link' ? [] : [{ key: 'edit', label: t(`${K}actions.edit`), onClick: choose(row, true) }],
+        : row.matched_by === 'link' ? [] : [
+          { key: 'edit', label: t(`${K}actions.edit`), onClick: choose(row, true) },
+          ...(creates ? [{ key: 'ignore', label: t(`${K}actions.ignore`), onClick: () => ignore(row) }] : []),
+        ],
     };
   };
   const recordNames = new Map([...(ambiguousRecords ?? []), ...(errorRecords ?? [])].map((record) => [rowKey(record), record]));

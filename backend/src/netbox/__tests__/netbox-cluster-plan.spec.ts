@@ -244,7 +244,7 @@ function plan(objects: ReturnType<typeof vm>[], assets: ExistingAsset[], cluster
   assert.equal(byName('pma-app-01').action, 'unchanged');
   // A new machine is created, then attached.
   assert.equal(byName('new-app-01').action, 'create');
-  assert.deepEqual(byName('new-app-01').diffs, [{ field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
+  assert.deepEqual(byName('new-app-01').diffs.filter(({ field }) => field === 'cluster'), [{ field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
   assert.deepEqual(result.writes.get('vm:55')?.cluster, { assetId: PARIS, netboxName: 'Paris vSphere' });
   // One notice per Netbox cluster, not one per machine.
   assert.deepEqual(

@@ -832,8 +832,12 @@ export function planNetboxSync(input: {
     if (resolution?.kind === 'conflict') write.subLocation = null;
 
     if (!write.assetId) {
-      // A new machine shows the cluster it joins, its only diff.
-      rows.push({ ...base, action: 'create', diffs: attachment.diff ? [attachment.diff] : base.diffs, warnings });
+      // What a new asset starts with, as the review shows it: its type, its site and the cluster it joins.
+      const starts = [
+        { field: 'kind', before: null, after: optionLabel(write.asset.kind, catalogs.assetKinds) },
+        { field: 'location', before: null, after: catalogs.locations.find((entry) => entry.id === write.asset.location_id)?.name ?? null },
+      ].filter(({ after }) => after);
+      rows.push({ ...base, action: 'create', diffs: [...starts, ...(attachment.diff ? [attachment.diff] : [])], warnings });
       counts.create += 1;
       continue;
     }

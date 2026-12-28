@@ -237,7 +237,8 @@ async function main() {
       assert.equal(byName('pma-app-01'), undefined);
       assert.deepEqual(shown.notices.map((notice) => [notice.code, notice.params.value]), [['cluster_not_mapped', 'Parma vSphere']]);
       assert.equal(byName('new-app-01')?.action, 'create');
-      assert.deepEqual(byName('new-app-01')?.diffs, [{ field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
+      // What it starts with: its type, its site and the cluster it joins.
+      assert.deepEqual(byName('new-app-01')?.diffs, [{ field: 'kind', before: null, after: 'Virtual machine' }, { field: 'location', before: null, after: 'Paris DC' }, { field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
       // A preview writes nothing.
       assert.deepEqual(await relations(a.tenantId), ['PAR-VSPHERE-CL01 > gou-app-01', 'PAR-VSPHERE-CL01 > par-app-02']);
     }

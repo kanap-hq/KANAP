@@ -415,6 +415,16 @@ describe('Netbox in the inventory import', () => {
   });
 
   describe('what will change', () => {
+    it('says what a new asset starts with, and ignores it from its row', async () => {
+      planned({ rows: [object('90', 'par-new-01', { diffs: [{ field: 'kind', before: null, after: 'Server' }, { field: 'location', before: null, after: 'Paris DC' }] })] });
+      show();
+      const row = within(await change('par-new-01'));
+      expect(row.getByText('Server · Paris DC')).toBeInTheDocument();
+      fireEvent.click(row.getByRole('button', { name: 'Ignore: par-new-01' }));
+      expect(await screen.findByText('par-new-01: ignored')).toBeInTheDocument();
+      expect(sent('POST /netbox/objects/ignore')).toEqual([{ external_type: 'device', external_id: '90' }]);
+    });
+
     it('groups what will happen, with the values that change and how a record was found', async () => {
       await open();
       expect(screen.getByRole('heading', { name: 'What will change (2)' })).toBeInTheDocument();
