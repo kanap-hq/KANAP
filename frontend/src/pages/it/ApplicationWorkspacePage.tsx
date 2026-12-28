@@ -67,7 +67,7 @@ import CreateVersionDialog from './components/CreateVersionDialog';
 import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import { movedSoftware, softwarePath } from '../../utils/softwareKind';
 import ApplicationSoftwareSection from './workspace/ApplicationSoftwareSection';
-import { useApplicationSoftware, type ApplicationSoftware } from './workspace/applicationSoftware';
+import { useApplicationSoftware, useSoftwareCountsWith, type ApplicationSoftware } from './workspace/applicationSoftware';
 import ApplicationDeleteButton from './components/ApplicationDeleteButton';
 import { formatShortDate } from '../../lib/dateFormat';
 import { fetchApplicationIncidentsCount } from '../../utils/workspaceTabCounts';
@@ -1180,6 +1180,8 @@ export default function ApplicationWorkspacePage() {
     enabled: vulnerabilityFeed && !isCreate && !!app?.id,
     refetchInterval: (query) => reachVulnerabilitiesRefetchMs(query.state.data),
   });
+  // The tracked software counts the same vulnerabilities per version: read again when these change.
+  useSoftwareCountsWith(app?.id, vulnerabilitiesQuery.data);
   // Out of service (`totals: null`): nothing counts, the section and the badge disappear.
   const vulnerabilities = vulnerabilityFeed && !isCreate && vulnerabilitiesQuery.data?.totals ? vulnerabilitiesQuery.data : null;
   // The metadata bar appears in one go: hidden on its line until the vulnerabilities have arrived,

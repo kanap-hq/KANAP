@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import React from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../api';
 
 type RecordName = { id: string; reference: string | null; name: string };
@@ -41,6 +42,19 @@ export const useApplicationSoftware = (applicationId: string | undefined) => use
   queryFn: async () => (await api.get<ApplicationSoftware>(`/applications/${applicationId}/software`)).data,
   enabled: !!applicationId,
 });
+
+/** Reads the tracked software again each time another answer arrives on the vulnerabilities of the same application: a search that ends, a decision. */
+export function useSoftwareCountsWith(applicationId: string | undefined, vulnerabilities: unknown) {
+  const client = useQueryClient();
+  const read = React.useRef<{ applicationId?: string; vulnerabilities?: unknown }>({});
+  React.useEffect(() => {
+    const before = read.current;
+    read.current = { applicationId, vulnerabilities };
+    if (applicationId && before.applicationId === applicationId && before.vulnerabilities && vulnerabilities && before.vulnerabilities !== vulnerabilities) {
+      void client.invalidateQueries({ queryKey: applicationSoftwareKey(applicationId) });
+    }
+  }, [applicationId, client, vulnerabilities]);
+}
 
 /** The number read on the server (`6.5.2`), else the version it is on (`6.5`). */
 export const shownVersion = ({ installed_version, label }: Pick<ApplicationSoftwareVersion, 'installed_version' | 'label'>) => installed_version ?? label;

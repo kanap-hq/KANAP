@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,7 +10,7 @@ import { KanapDialogProvider } from '../../../components/design';
 import { NotifyProvider } from '../../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../../config/ThemeContext';
 import ApplicationSoftwareSection from './ApplicationSoftwareSection';
-import { useApplicationSoftware, type ApplicationSoftware, type ApplicationSoftwareVersion } from './applicationSoftware';
+import { useApplicationSoftware, useSoftwareCountsWith, type ApplicationSoftware, type ApplicationSoftwareVersion } from './applicationSoftware';
 
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { vulnerabilityFeed: true } } }) }));
@@ -30,8 +30,12 @@ const tracked: ApplicationSoftware = {
   servers: [{ id: 'srv-1', reference: 'AST-1', name: 'PRINT-1' }, { id: 'srv-2', reference: 'AST-2', name: 'PRINT-2' }],
 };
 
+let found: (answer: unknown) => void;
 function Section({ canManage }: { canManage: boolean }) {
   const { data } = useApplicationSoftware('app-1');
+  const [vulnerabilities, setVulnerabilities] = React.useState<unknown>({ pending: true });
+  found = setVulnerabilities;
+  useSoftwareCountsWith('app-1', vulnerabilities);
   return data ? <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} /> : null;
 }
 let answer: ApplicationSoftware;
@@ -77,6 +81,14 @@ describe('ApplicationSoftwareSection', () => {
     expect(within(section).getByRole('link', { name: 'Print site B' })).toHaveAttribute('href', '/it/applications/APP-9');
     fireEvent.click(within(section).getByRole('checkbox', { name: 'Include in vulnerability alerts' }));
     await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/alerts', { enabled: false }));
+  });
+
+  it('counts what the search has just found, without a reload', async () => {
+    const section = await show({ ...tracked, versions: [version({ vulnerabilities: { open: 0, severe: 0 } })] });
+    expect(within(section).queryByText('9')).toBeNull();
+    answer = { ...tracked, versions: [version({ vulnerabilities: { open: 9, severe: 4 } })] };
+    act(() => found({ pending: false }));
+    expect(await within(section).findByText(/^9/)).toBeInTheDocument();
   });
 
   it('counts beside the alerts the applications the person does not see', async () => {
