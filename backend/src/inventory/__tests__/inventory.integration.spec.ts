@@ -23,7 +23,7 @@ const machines = () => [
   ], { kind: 'QEMU', fqdn: 'nantes-web.example.test' }, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' }),
   host('nantes-files', [software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21'), software('Ubuntu', 'adduser', '3.137ubuntu1')], { kind: 'QEMU' }, { name: 'Ubuntu 24.04.4 LTS', version: '24.04.4' }),
   host('NANTES-DESK', [
-    software('Mozilla', 'Mozilla Thunderbird (x64 fr)', '140.2.0'), software('Contoso', 'Contoso Billing', '4.2'), software('Igor Pavlov', '7-Zip 24.08 (x64)', '24.08'),
+    software('Mozilla', 'Mozilla Thunderbird (x64 fr)', '140.2.0'), software('Contoso', 'Contoso Billing', '4.2'), software('Dana Reyes', 'Shelf Packer 24.08 (x64)', '24.08'),
     software('Microsoft Corporation', 'Security Update for Windows (KB5000001)', null, { component: 'update' }), software('Microsoft Corporation', 'Photos', '2024.1', { component: 'built_in' }),
   ], { kind: 'Desktop' }, { name: 'Microsoft Windows 11 Pro', version: '25H2', build: '26200.9711' }),
 ];
@@ -32,7 +32,7 @@ const machines = () => [
 async function testWholePath(world: World) {
   const { controller } = world.h;
   const desk = await asset(world, 'nantes-desk');
-  await published(world.mg, '7-Zip', '7-Zip', 3);
+  await published(world.mg, 'Shelf Packer', 'Shelf Packer', 3);
   await browsers(world);
   const before = await rowsOf(world);
   const counts = await read(world, machines());
@@ -56,10 +56,10 @@ async function testWholePath(world: World) {
   assert.deepEqual([waiting.total, waiting.items.map(({ name }) => name)], [3, ['apache2', 'mariadb-server', 'php8.3']]);
   assert.deepEqual(waiting.items.map(({ publisher }) => publisher), [null, null, null], 'the distribution of one server is not the publisher of a package');
   assert.equal((await controller.software({ waiting: 'true', state: 'ready' }, world.ctx)).total, 0);
-  assert.deepEqual(await names(world, 'to_decide'), ['7-Zip', 'Contoso Billing', 'semaphore']);
+  assert.deepEqual(await names(world, 'to_decide'), ['Contoso Billing', 'semaphore', 'Shelf Packer']);
   assert.deepEqual(await names(world, 'set_aside'), ['adduser', 'libssl3t64', 'Photos', 'Security Update for Windows (KB5000001)']);
-  const zip = await softwareNamed(world, '7-Zip');
-  assert.deepEqual([zip.reason, zip.candidates[0].kind, zip.known_cves, zip.servers], ['publisher_differs', 'cve_name', 3, 1]);
+  const packer = await softwareNamed(world, 'Shelf Packer');
+  assert.deepEqual([packer.reason, packer.candidates[0].kind, packer.known_cves, packer.servers], ['publisher_differs', 'cve_name', 3, 1]);
   assert.equal((await softwareNamed(world, 'libssl3t64')).reason, 'library');
   // The workstation has its record.
   assert.deepEqual([(await serverNamed(world, 'nantes-web')).state, (await serverNamed(world, 'nantes-web')).reason], ['to_decide', 'unknown_server']);
@@ -76,7 +76,7 @@ async function testWholePath(world: World) {
   const report = await apply(world, { digest: first.digest });
   assert.ok(report.id);
   assert.deepEqual(await linksOf(world, desk), [
-    { technology: 'Thunderbird', version: '140.2', number: '140.2.0', source: 'agent:file', os: false },
+    { technology: 'Mozilla Thunderbird', version: '140.2', number: '140.2.0', source: 'agent:file', os: false },
     { technology: 'Windows', version: '11', number: '10.0.26200.9711', source: 'agent:file', os: true },
   ]);
 
@@ -86,7 +86,7 @@ async function testWholePath(world: World) {
   await decideServer(world, 'nantes-web', createHere(world));
   await decideServer(world, 'nantes-files', createHere(world));
   assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'php8.3'], 'their servers are known now');
-  await decide(world, '7-Zip', { action: 'accept' });
+  await decide(world, 'Shelf Packer', { action: 'accept' });
   await decide(world, 'semaphore', { action: 'link', target: { kind: 'new', name: 'Semaphore UI', editor: 'Semaphore' } });
   await decide(world, 'Contoso Billing', { action: 'set_aside' });
   const second = await apply(world);
@@ -99,7 +99,7 @@ async function testWholePath(world: World) {
   assert.deepEqual([(await names(world, 'ready')).length, (await names(world, 'to_decide')).length], [0, 0]);
   assert.equal((await names(world, 'applied')).length, 6);
   assert.equal((await controller.summary(world.ctx)).waiting_for_server, 0);
-  const detail = await controller.softwareDetail(zip.id, {}, world.ctx);
+  const detail = await controller.softwareDetail(packer.id, {}, world.ctx);
   assert.deepEqual([detail.state, detail.installations.total, detail.installations.items[0].applied, detail.installations.items[0].server.environment, detail.history[0].by], ['applied', 1, true, 'prod', 'Ada Martin']);
   const reports = await controller.reports({ kind: 'apply' }, world.ctx);
   assert.equal(reports.total, 2);
@@ -131,7 +131,7 @@ async function testNextPasses(world: World) {
   const edges = async () => (await linksOf(world, srv)).filter((row) => row.technology === 'Microsoft Edge').map((row) => [row.version, row.number]);
   // Two versions of one software on a server are two links.
   assert.deepEqual(await edges(), [['138.0', '138.0.3351.55'], ['140.0', '140.0.3485.54']]);
-  const [thunderbird] = await world.mg.query(`SELECT at.id FROM asset_technologies at JOIN technologies t ON t.id = at.technology_id WHERE at.asset_id = $1 AND t.name = 'Thunderbird'`, [srv]);
+  const [thunderbird] = await world.mg.query(`SELECT at.id FROM asset_technologies at JOIN technologies t ON t.id = at.technology_id WHERE at.asset_id = $1 AND t.name = 'Mozilla Thunderbird'`, [srv]);
 
   // One is updated, the other is gone; its link stays until a person removes it.
   await read(world, [...at(['140.0.3485.66'], [software('Mozilla', 'Mozilla Thunderbird', '141.0')]), db]);
@@ -139,9 +139,9 @@ async function testNextPasses(world: World) {
   assert.deepEqual(await difference(world), [['software_missing', 'brest-app', 'Microsoft Edge']]);
   const report = await apply(world);
   assert.deepEqual([report.links.updated, report.links.created, report.differences], [2, 0, 1]);
-  assert.deepEqual(report.links.items.map(({ action, technology: of, version, server }) => [action, of, version, server]).sort(), [['update', 'Microsoft Edge', '140.0.3485.66', 'brest-app'], ['update', 'Thunderbird', '141.0', 'brest-app']], 'by name');
+  assert.deepEqual(report.links.items.map(({ action, technology: of, version, server }) => [action, of, version, server]).sort(), [['update', 'Microsoft Edge', '140.0.3485.66', 'brest-app'], ['update', 'Mozilla Thunderbird', '141.0', 'brest-app']], 'by name');
   assert.deepEqual(await edges(), [['138.0', '138.0.3351.55'], ['140.0', '140.0.3485.66']]);
-  const followed = (await linksOf(world, srv)).filter((row) => row.technology === 'Thunderbird');
+  const followed = (await linksOf(world, srv)).filter((row) => row.technology === 'Mozilla Thunderbird');
   assert.deepEqual(followed.map((row) => [row.version, row.number]), [['141.0', '141.0']]);
   assert.equal((await world.mg.query(`SELECT id FROM asset_technologies WHERE id = $1`, [thunderbird.id])).length, 1, 'the same link, its version changed');
 
@@ -149,7 +149,7 @@ async function testNextPasses(world: World) {
   await world.mg.query(`DELETE FROM asset_technologies WHERE id = $1`, [thunderbird.id]);
   assert.deepEqual((await difference(world)).map(([kind]) => kind).sort(), ['link_removed', 'software_missing']);
   assert.equal((await apply(world)).id, null);
-  assert.equal((await linksOf(world, srv)).some((row) => row.technology === 'Thunderbird'), false);
+  assert.equal((await linksOf(world, srv)).some((row) => row.technology === 'Mozilla Thunderbird'), false);
 
   // A complete reading without a machine signals it; its record and its links stay.
   await read(world, at(['140.0.3485.66']));
@@ -349,7 +349,7 @@ async function testWithoutCveList(world: World) {
     assert.deepEqual([apache.known_cves, apache.known_exploited, apache.to_confirm], [null, null, true]);
     assert.equal((await apply(world)).links.created, 1);
   });
-  assert.equal((await mg.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1 AND name = 'Thunderbird'`, [world.tenantId]))[0].n, 0);
+  assert.equal((await mg.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1 AND name LIKE '%Thunderbird'`, [world.tenantId]))[0].n, 0);
 }
 
 /** Decisions: one or many, taken back, kept from one reading to the next, and the reasons nothing was done. */

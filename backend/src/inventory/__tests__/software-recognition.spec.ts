@@ -29,6 +29,8 @@ assert.equal(nameWithoutVariant('Python 3.12.1 Core Interpreter (64-bit)', '3.12
 assert.equal(nameWithoutVariant('Microsoft .NET Runtime - 8.0.1 (x64)', '64.4.1'), 'Microsoft .NET Runtime');
 assert.equal(nameWithoutVariant('Microsoft Office LTSC Professional Plus 2024 - fr-fr', '16.0.17932.21222'), 'Microsoft Office LTSC Professional Plus 2024');
 assert.equal(nameWithoutVariant('PostgreSQL 16', '16.2-1'), 'PostgreSQL');
+assert.equal(nameWithoutVariant('PuTTY release 0.76 (64-bit)', '0.76.0.0'), 'PuTTY');
+assert.equal(nameWithoutVariant('Adobe Acrobat Reader - Français', '23.006.20320'), 'Adobe Acrobat Reader');
 assert.equal(nameWithoutVariant('7-Zip 24.08 (x64)', '24.08'), '7-Zip');
 assert.equal(nameWithoutVariant('Notepad++ (64-bit x64)', '8.6.2'), 'Notepad++');
 assert.equal(nameWithoutVariant('Apache Tomcat 9.0 (remove only)', '9.0.85'), 'Apache Tomcat');
@@ -118,6 +120,7 @@ function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applic
       const target = entries.find((entry) => entry.target.kind === 'catalog' && entry.target.key === wanted)?.target;
       return target?.kind === 'catalog' ? { target, sure: true, names: [{ vendor: target.editor, product: target.name }] } : null;
     },
+    cveList: published.length > 0,
     ofCve: (vendor, product) => published.find(({ target }) => target.kind === 'cve_name' && target.vendor === vendor && target.product === product)?.target ?? null,
   };
 }
@@ -132,7 +135,14 @@ assert.deepEqual(read({ publisher: 'Ubuntu', name: 'apache2', version: '2.4.58-1
 // In doubt, a question: no publisher, another one, two products, a name that only starts alike, nothing known.
 assert.deepEqual(summary(read({ name: 'semaphore', version: '2.18.20' })), ['to_decide', 'publisher_missing', 1]);
 assert.deepEqual(summary(read({ publisher: 'KeePassXC Team', name: 'KeePassXC', version: '2.7.12' })), ['to_decide', 'publisher_differs', 1]);
-assert.deepEqual(summary(read({ publisher: 'Nmap Project', name: 'Npcap OEM', version: '1.60' })), ['to_decide', 'unknown', 0]);
+assert.deepEqual(read({ publisher: 'Nmap Project', name: 'Npcap OEM', version: '1.60' }).target, { kind: 'new', name: 'Npcap OEM', editor: 'Nmap Project', as: 'utility' }, 'a common utility nobody publishes under');
+assert.deepEqual(summary(read({ publisher: 'Martin Prikryl', name: 'WinSCP 6.1.2', version: '6.1.2' }, names({ cve: [] }))), ['to_decide', 'unknown', 0], 'without the CVE.org list, nobody knows whether it has a name');
+assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Weighing client', version: '2.1' })), ['to_decide', 'unknown', 0], 'one word of a name does not say the product is known');
+const zip = { publisher: 'Igor Pavlov', name: '7-Zip 23.01 (x64)', version: '23.01' };
+const forks = [cve('mcmilk', '7-Zip', 8), cve('7-Zip', '7-Zip', 20)];
+assert.deepEqual(read(zip, names({ cve: forks })).target, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip', name: '7-Zip', editor: '7-Zip', as: 'utility' }, 'its author is not a doubt');
+assert.deepEqual(summary(read({ ...zip, publisher: 'Contoso' }, names({ cve: forks }))), ['to_decide', 'publisher_differs', 2]);
+assert.deepEqual((read({ publisher: 'Veeam Software Group GmbH', name: 'Veeam Agent for Microsoft Windows' }, names({ cve: [cve('Veeam', 'Agent for Microsoft Windows', 3)] })).target as { name?: string }).name, 'Veeam Agent for Microsoft Windows', 'named as the servers write it');
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome Beta', version: '1' })), ['to_decide', 'name_close', 1]);
 // Another publisher's product that shares a word such as `server` or `windows` is no candidate: accepting a page of questions would take it.
 const absurd = names({ catalog: [catalog('couchbase', 'Couchbase', 'Couchbase Server'), catalog('windows', 'Microsoft', 'Windows'), catalog('backup-exec', 'Veritas', 'Backup Exec')], technologies: [technology('t1', 'Northwind', 'Northwind Monitoring')] });

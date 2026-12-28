@@ -1,6 +1,6 @@
 import { isBareProductName, readProductName, sameReadProduct, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
 import type { RecordKind } from '../technologies/software-kind';
-import { PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
+import { isKnownUtility, PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
 import type { ApplicationTarget, SoftwareProduct, SoftwareReason, SoftwareTarget } from './inventory.types';
 import { isDistribution, isPackage, type SoftwareIdentity } from './software-name';
 
@@ -116,6 +116,8 @@ export type RecognitionNames = {
    * `names`: those of the entry, each with who publishes it.
    */
   ofCatalog: (key: string) => { target: SoftwareTarget; sure: boolean; names: readonly ProductName[] } | null;
+  /** Whether the CVE.org list is there: what it does not name is then known to have no name. */
+  cveList: boolean;
   /** The target of a published name, when the CVE.org list holds it. */
   ofCve: (vendor: string, product: string) => SoftwareTarget | null;
 };
@@ -237,8 +239,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames, s
   const publisherKnown = read.brand.length > 0;
   const alike = targetsOf(...tiers.map((tier) => tier.found.filter((name) => related(read, name))));
   const ruled = rule && 'cve' in rule.outcome && rule.outcome.cve ? names.ofCve(rule.outcome.cve.vendor, rule.outcome.cve.product) : null;
-  // The technology is named as the servers write it, not as CVE.org keeps it.
-  const known = ruled?.kind === 'cve_name' ? { ...ruled, name: software.name } : ruled;
+  const known = ruled && inItsOwnWriting(ruled);
   if (rule && 'client' in rule.outcome) {
     const { name, editor } = rule.outcome.client;
     const client = readProductName({ vendor: editor, product: name });
@@ -266,11 +267,12 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames, s
   }
   if (alike.length > 0) return ask(publisherKnown ? 'publisher_differs' : 'publisher_missing', alike);
   const close = targetsOf(names.technologies.startOf(read), names.catalog.startOf(read), names.cve.startOf(read));
-  return close.length > 0 ? ask('name_close', close) : ask('unknown', []);
+  if (close.length > 0) return ask('name_close', close);
+  return names.cveList && isKnownUtility(software.name) ? ready({ kind: 'new', name: software.name, editor: software.publisher }, 'rule') : ask('unknown', []);
 
-  /** `KeePassXC`, where CVE.org says `keepassxc`. */
+  /** Named as the servers write it: `Veeam Agent for Microsoft Windows`, where CVE.org keeps `Agent for Microsoft Windows` of Veeam. */
   function inItsOwnWriting(target: SoftwareTarget): SoftwareTarget {
-    return target.kind === 'cve_name' && target.name.toLowerCase() === software.name.toLowerCase() ? { ...target, name: software.name } : target;
+    return target.kind === 'cve_name' ? { ...target, name: software.name } : target;
   }
   function ask(reason: SoftwareReason, candidates: SoftwareTarget[], applications = sameNamed()): Recognition {
     const only = candidates.length === 1 ? productOf(candidates[0]) : null;

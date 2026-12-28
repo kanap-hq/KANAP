@@ -30,6 +30,9 @@ const product = (catalog: string, name: RegExp, ...examples: string[]): Software
 
 const client = (name: RegExp, editor: string, target: string, ...examples: string[]): SoftwareRule => ({ name, outcome: { client: { name: target, editor } }, examples });
 
+/** A tool whose publisher is its author on a machine, and the project on CVE.org. */
+const tool = (vendor: string, project: string, name: RegExp, publisher: RegExp, ...examples: string[]): SoftwareRule => ({ name, publisher, outcome: { cve: { vendor, product: project } }, examples });
+
 /** Packages of a distribution that are a product of their own. Every other package is set aside. */
 export const PACKAGE_RULES: readonly SoftwareRule[] = [
   product('apache-http-server', /^(?:apache2|httpd)$/, 'apache2', 'httpd'),
@@ -145,6 +148,15 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   { name: /^(?:apache )?tomcat(?: \d+(?:\.\d+)?)?$/, publisher: /^(?:the )?apache\b/, outcome: { catalog: 'tomcat' }, examples: ['The Apache Software Foundation|Apache Tomcat 9.0 (remove only)', 'The Apache Software Foundation|Apache Tomcat'] },
   // CVE.org keeps the bare name for the Edge that ended in 2021.
   { name: /^microsoft edge$/, publisher: MICROSOFT, outcome: { cve: { vendor: 'Microsoft', product: 'Microsoft Edge (Chromium-based)' } }, examples: ['Microsoft Corporation|Microsoft Edge'] },
+  tool('7-Zip', '7-Zip', /^7-?zip$/, /^igor pavlov\b/, 'Igor Pavlov|7-Zip 23.01 (x64)'),
+  tool('PuTTY', 'PuTTY', /^putty$/, /^simon tatham\b/, 'Simon Tatham|PuTTY release 0.76 (64-bit)'),
+  tool('filezilla-project', 'FileZilla Client', /^filezilla(?: client)?$/, /^tim kosse\b/, 'Tim Kosse|FileZilla 3.62.2', 'Tim Kosse|FileZilla Client 3.62.2'),
+  tool('KeePass', 'KeePass', /^keepass(?: password safe)?$/, /^dominik reichl\b/, 'Dominik Reichl|KeePass Password Safe 2.53'),
+  tool('IrfanView', 'IrfanView', /^irfanview$/, /^irfan skiljan\b/, 'Irfan Skiljan|IrfanView 4.60 (64-bit)'),
+  tool('PeaZip', 'PeaZip', /^peazip$/, /^giorgio tani\b/, 'Giorgio Tani|PeaZip 9.0.0 (WIN64)'),
+  tool('Heidisql', 'HeidiSQL', /^heidisql$/, /^ansgar becker\b/, 'Ansgar Becker|HeidiSQL 12.5.0.6677'),
+  tool('sumatrapdfreader', 'sumatrapdf', /^sumatrapdf$/, /^krzysztof kowalczyk\b/, 'Krzysztof Kowalczyk|SumatraPDF'),
+  tool('MRemoteNG', 'MRemoteNG', /^mremoteng$/, /^next generation software\b/, 'Next Generation Software|mRemoteNG'),
   // The program of a workstation has the name of the server it talks to: two products, only one with the server's flaws.
   client(/^nextcloud$/, 'Nextcloud', 'Nextcloud Desktop', 'Nextcloud GmbH|Nextcloud'),
   client(/^owncloud$/, 'ownCloud', 'ownCloud Desktop', 'ownCloud GmbH|ownCloud'),
@@ -155,6 +167,9 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   client(/^bitwarden$/, 'Bitwarden', 'Bitwarden Desktop', 'Bitwarden Inc.|Bitwarden'),
   client(/^zimbra$/, 'Zimbra', 'Zimbra Desktop', 'Zimbra'),
   client(/^jitsi(?: meet)?$/, '8x8', 'Jitsi Meet Desktop', '8x8 Inc.|Jitsi Meet'),
+  { name: /^zabbix[- ]agent ?2$/, outcome: { cve: { vendor: 'Zabbix', product: 'Zabbix agent 2 (MSI packages)' } }, examples: ['Zabbix SIA|Zabbix Agent 2 (64-bit)'] },
+  { name: /^zabbix[- ]agent$/, outcome: { cve: { vendor: 'Zabbix', product: 'Zabbix agent (MSI packages)' } }, examples: ['Zabbix SIA|Zabbix Agent (64-bit)'] },
+  { name: /^crowdstrike windows sensor$/, publisher: /^crowdstrike\b/, outcome: { cve: { vendor: 'CrowdStrike', product: 'Falcon sensor for Windows' } }, examples: ['CrowdStrike, Inc.|CrowdStrike Windows Sensor'] },
   { name: /^glpi[- ]agent$/, outcome: { cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['GLPI Agent 1.7'] },
 ];
 
@@ -168,13 +183,15 @@ export function ruleFor(rules: readonly SoftwareRule[], name: string, publisher:
 /** The names of CVE.org the rules lead to. */
 export const RULED_CVE_PRODUCTS: readonly string[] = [...PACKAGE_RULES, ...SOFTWARE_RULES].flatMap(({ outcome }) => ('cve' in outcome && outcome.cve ? [outcome.cve.product] : []));
 
-export type TypeRule = { /** On the name of the product, in lower case. */ name: RegExp; type: RecordKind; examples: readonly string[] };
+/** `open`: the rule reads one word of the name, which places a product and does not say that it is known. */
+export type TypeRule = { /** On the name of the product, in lower case. */ name: RegExp; type: RecordKind; examples: readonly string[]; open?: boolean };
 const utility = (name: RegExp, ...examples: string[]): TypeRule => ({ name, type: 'utility', examples });
+const utilityByWord = (name: RegExp, ...examples: string[]): TypeRule => ({ ...utility(name, ...examples), open: true });
 
 /** What a product is before its place in the catalog says it: what one installs on a server to work on it, and no application depends on. */
 export const TYPE_RULES: readonly TypeRule[] = [
   // The agents, first: the one of a monitoring platform is not the platform.
-  utility(/\bagent\b/, 'GLPI Agent', 'Zabbix Agent 2', 'Veeam Agent for Microsoft Windows', 'Cortex XDR agent'),
+  utilityByWord(/\bagent\b/, 'GLPI Agent', 'Zabbix Agent 2', 'Veeam Agent for Microsoft Windows', 'Cortex XDR agent'),
   utility(/^(?:vmware tools|open-vm-tools|qemu guest agent|virtio-win.*|.*guest additions)$/, 'VMware Tools', 'open-vm-tools', 'Oracle VM VirtualBox Guest Additions'),
   utility(/^microsoft defender antivirus$/, 'Microsoft Defender Antivirus'),
   // Browsers.
@@ -190,8 +207,14 @@ export const TYPE_RULES: readonly TypeRule[] = [
   utility(/^(?:wireshark|npcap\b.*|winpcap|nmap|advanced ip scanner|iperf3?|curl|wget|winget|microsoft visual studio code|visual studio code|git|tortoise(?:git|svn)|postman)$/, 'Wireshark', 'Npcap OEM', 'Nmap', 'Microsoft Visual Studio Code', 'Git', 'TortoiseGit'),
   utility(/^(?:pgadmin(?: \d+)?|dbeaver\b.*|heidisql|mysql workbench|(?:microsoft )?sql server management studio|azure data studio|sql developer|robo 3t|mongodb compass)$/, 'pgAdmin', 'pgAdmin 4', 'DBeaver', 'HeidiSQL', 'SQL Server Management Studio', 'MySQL Workbench'),
   // The client of a product is never its server.
-  utility(/\b(?:client|viewer|desktop)$/, 'Nextcloud Desktop', 'Seafile Client', 'Docker Desktop', 'UltraVNC Viewer'),
+  utilityByWord(/\b(?:client|viewer|desktop)$/, 'Nextcloud Desktop', 'Seafile Client', 'Docker Desktop', 'UltraVNC Viewer'),
 ];
 
 /** The type of a product by its name, when a shipped rule says it. */
 export const typeRuleFor = (name: string): TypeRule | null => TYPE_RULES.find((rule) => rule.name.test(name.trim().toLowerCase())) ?? null;
+
+/** Whether the shipped rules know this name as that of a common utility: nothing to ask, even when no publisher of vulnerabilities names it. */
+export const isKnownUtility = (name: string): boolean => {
+  const rule = typeRuleFor(name);
+  return rule?.type === 'utility' && !rule.open;
+};

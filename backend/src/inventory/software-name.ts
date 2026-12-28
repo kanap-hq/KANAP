@@ -78,9 +78,9 @@ const compact = (text: string) => text.replace(/\s+/g, ' ').replace(/\s+([,;)])/
 export function nameWithoutVariant(name: string, version: string | null): string {
   let text = compact(name.replace(/[([]([^()[\]]*)[)\]]/g, (whole, inside: string) => (
     /^(?:remove only|user|per-user)$/i.test(inside.trim()) || inside.split(/[\s,;/]+/).filter(Boolean).every((word) => VARIANT_WORD.test(word)) ? ' ' : whole)));
-  text = text.replace(new RegExp(`\\s+-\\s+(?:${LANGUAGES})-[a-z]{2,4}$`, 'i'), '');
+  text = text.replace(new RegExp(`\\s+-\\s+(?:(?:${LANGUAGES})-[a-z]{2,4}|${LANGUAGE_NAMES})$`, 'i'), '');
   // A dotted number is a version wherever it stands; one glued to a word (`python3.12`) is a part of the name.
-  text = compact(text.replace(/(^|\s)(?:version\s+|v)?\d+(?:\.\d+)+[\w.+-]*(?=\s|$)/gi, ' '));
+  text = compact(text.replace(/(^|\s)(?:version\s+|release\s+|v)?\d+(?:\.\d+)+[\w.+-]*(?=\s|$)/gi, ' '));
   text = text.replace(/\s+(?:x64|x86|amd64|arm64|64-?bits?|32-?bits?)$/i, '').replace(/\s+update\s+\d+$/i, '');
   const major = /^v?(\d+)/i.exec(version ?? '')?.[1];
   if (major) text = text.replace(new RegExp(`\\s+(?:version\\s+|v)?${major}$`, 'i'), '');

@@ -82,6 +82,8 @@ export class InventoryNamesService {
       application: (id) => { const row = known.get(id); return row ? { id, editor: row.editor, in_house: row.in_house, tracks: tracking.has(id) } : null; },
       followers: (product) => tracked.filter((row) => isProduct(row, product)).map(({ application_id }) => application_id),
       ofCatalog,
+      // The names the rules lead to are always looked for: none of them, and the list is off or not read yet.
+      cveList: published.length > 0,
       ofCve: (vendor, product) => {
         const held = technologies.find((row) => pairs(row.cve_names).some((name) => cveNameKey(name.vendor) === cveNameKey(vendor) && cveNameKey(name.product) === cveNameKey(product)));
         const found = published.find((name) => cveNameKey(name.vendor) === cveNameKey(vendor) && cveNameKey(name.product) === cveNameKey(product));
