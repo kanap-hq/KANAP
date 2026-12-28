@@ -19,6 +19,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { releaseOrphanedManagedDocuments } from '../knowledge/integrated-document-orphans';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { defaultVulnerabilityAlerts, OPERATING_SYSTEM_CATALOG_KEYS } from '../vulnerabilities/vulnerability-alerts';
+import { readVulnerabilitySettings } from '../vulnerabilities/vulnerability-settings.service';
 import { openRowSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
 import { isActiveHostingType, isCloudHostingType, resolveHostingType } from './hosting-type';
 import { isSoftwareKind, kindAnd, namespaceOf, SOFTWARE_KINDS, softwareReference, type RecordKind, type SoftwareKind } from './software-kind';
@@ -427,8 +428,8 @@ export class SoftwareTypeChangeService {
       ...values,
       kind,
       ...(row.vulnerability_alerts_chosen ? {} : {
-        // A utility starts out of the alerts (`utilities_alert`).
-        vulnerability_alerts: kind !== 'utility' && defaultVulnerabilityAlerts({
+        vulnerability_alerts: defaultVulnerabilityAlerts({
+          kind, utilitiesAlert: kind === 'utility' && (await readVulnerabilitySettings(mg, tenantId)).utilities_alert,
           family: next.family, catalogKey: next.catalog_key, cloudService: isCloudHostingType(hostingTypes, next.hosting_type),
         }),
       }),

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ApplicationSoftwareService } from '../applications/services';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
-import { everyKind, type RecordKind, type SoftwareKind } from '../technologies/software-kind';
+import { SOFTWARE_KINDS, type RecordKind } from '../technologies/software-kind';
 import { TechnologiesService } from '../technologies/technologies.service';
+import { readSoftware } from '../technologies/technology-rows';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
 import type { InventoryOpts, SoftwareProduct } from './inventory.types';
 
@@ -26,7 +27,7 @@ export class SoftwareRecords {
     // Two names may lead to one record, the second once the first is there.
     const { technology, completes, name } = (await this.names.resolver(opts.manager, opts.tenantId))(product);
     if (technology && !completes) return technology;
-    const context = { ...opts, kind: technology ? await this.kindOf(technology, opts) : kind };
+    const context = { ...opts, kind };
     if (product.kind === 'catalog') return (await this.catalog.adopt(product.key, context)).technology.id;
     return (await this.technologies.create({ name, editor: product.editor, ...(cveNames ? { cve_names: cveNames } : {}) } as Parameters<TechnologiesService['create']>[0], context)).id;
   }
@@ -39,11 +40,7 @@ export class SoftwareRecords {
 
   /** A version of any of the three kinds. */
   async version(softwareId: string, label: string, opts: InventoryOpts): Promise<string> {
-    return (await this.technologies.createVersion(softwareId, { label }, { ...opts, kind: await this.kindOf(softwareId, opts) })).id;
-  }
-
-  private async kindOf(id: string, { manager, tenantId }: InventoryOpts): Promise<SoftwareKind | undefined> {
-    const [row]: Array<{ kind: SoftwareKind }> = await manager.query(`SELECT kind FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('it is written as what it is')}`, [tenantId, id]);
-    return row?.kind;
+    const { kind } = await readSoftware(opts.manager, opts.tenantId, softwareId, SOFTWARE_KINDS);
+    return (await this.technologies.createVersion(softwareId, { label }, { ...opts, kind })).id;
   }
 }

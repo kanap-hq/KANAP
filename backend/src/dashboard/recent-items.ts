@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
+import { kindAnd } from '../technologies/software-kind';
 
 /**
  * The "Recently viewed" check: the entries of the list a browser keeps (`useRecentlyViewed`),
@@ -20,7 +21,8 @@ const TABLES: Record<string, { table: string; where?: string }> = {
   application: { table: 'applications' },
   asset: { table: 'assets' },
   interface: { table: 'interfaces' },
-  technology: { table: 'technologies' },
+  technology: { table: 'technologies', where: kindAnd(null, ['technology']) },
+  utility: { table: 'technologies', where: kindAnd(null, ['utility']) },
   connection: { table: 'connections' },
   contract: { table: 'contracts' },
   company: { table: 'companies' },

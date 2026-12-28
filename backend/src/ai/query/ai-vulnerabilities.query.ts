@@ -4,7 +4,6 @@ import { applicationParticipantCondition } from '../../auth/business-contributor
 import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { throwFeatureDisabled } from '../../common/feature-gates';
 import { gridTextClause } from '../../technologies/technologies.service';
-import { technologyReference } from '../../technologies/technology-rows';
 import { versionOrderSql } from '../../technologies/version-order';
 import { packagesInServiceSql } from '../../vulnerabilities/linux-packages/package-counts';
 import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
@@ -42,6 +41,7 @@ import { cumulativeMonthSql } from '../../vulnerabilities/windows-cumulative-upd
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import type { AiVulnerabilityFeed } from './ai-filter.types';
 import type { AiApplicationsReach } from './ai-technologies.query';
+import { everyKind, softwareReference, softwareReferenceSql, type SoftwareKind } from '../../technologies/software-kind';
 
 /**
  * The vulnerabilities as the assistant and the MCP server read them (`query_entities`,
@@ -103,7 +103,7 @@ function reachByRowSql(links: string, tenant: string, ids?: string): string {
   return `WITH vrr AS MATERIALIZED (
             SELECT vrt.id, vrt.tenant_id, vrt.technology_id, vrt.technology_version_id, vrt.cleared_versions AS cleared, ${countedNumbersSql(a)} AS counted
               FROM technology_vulnerabilities vrt
-              JOIN technologies vrtt ON vrtt.tenant_id = vrt.tenant_id AND vrtt.id = vrt.technology_id
+              JOIN technologies vrtt ON vrtt.tenant_id = vrt.tenant_id AND vrtt.id = vrt.technology_id${everyKind('the reach of the rows of the three kinds')}
               LEFT JOIN technology_versions vrtv ON vrtv.tenant_id = vrt.tenant_id AND vrtv.id = vrt.technology_version_id
              WHERE vrt.tenant_id = ${tenant}${ids ? ` AND vrt.id = ANY(${ids}::uuid[])` : ''}),
           vrk AS MATERIALIZED (
@@ -357,7 +357,7 @@ export type AiVulnerabilityRow = {
   epss: number | null;
   state: string;
   note: string | null;
-  /** The technology's reference (`TEC-n`) and name. */
+  /** Its reference (`TEC-n`, `UTI-n` for a utility) and name; the name twice for the software of an application, which has no reference. */
   technology: string;
   technology_name: string;
   /** The version's label; null: none recorded, the CVE potentially concerns it. */
@@ -493,7 +493,7 @@ export async function listAiVulnerabilities(
        SELECT tv.id, tv.tenant_id, tv.technology_id, tv.technology_version_id, tv.cve_id,
               ${EFFECTIVE_SUMMARY} AS summary, ${EFFECTIVE_SEVERITY} AS severity, ${EFFECTIVE_SCORE} AS cvss_score,
               ${SCORE_SOURCE_SQL} AS score_source, ${exploitedSql('c')} AS exploited, c.epss,
-              tv.state, tv.note, ('TEC-' || t.item_number) AS technology, t.name AS technology_name, v.label AS version,
+              tv.state, tv.note, COALESCE(${softwareReferenceSql('t')}, t.name) AS technology, t.name AS technology_name, v.label AS version,
               tv.match_sources, ${rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })} AS alerts,
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
@@ -600,16 +600,16 @@ export async function readAiTechnologySearches(
   const model = filterModels(filters).technology;
   if (!model) return [];
   const values = setModel('technology', model).values.map((value) => value.toUpperCase());
-  const rows: Array<{ id: string; item_number: number; name: string }> = await mg.query(
-    `SELECT id, item_number, name FROM technologies
-      WHERE tenant_id = $1
-        AND (upper('TEC-' || item_number) = ANY($2::text[]) OR upper(id::text) = ANY($2::text[]) OR upper(name) = ANY($2::text[]))
-      ORDER BY item_number
+  const rows: Array<{ id: string; kind: SoftwareKind; item_number: number; name: string }> = await mg.query(
+    `SELECT t.id, t.kind, t.item_number, t.name FROM technologies t
+      WHERE t.tenant_id = $1${everyKind('a filter on vulnerabilities names any of the three')}
+        AND (${softwareReferenceSql('t')} = ANY($2::text[]) OR upper(t.id::text) = ANY($2::text[]) OR upper(t.name) = ANY($2::text[]))
+      ORDER BY t.item_number
       LIMIT 50`,
     [tenantId, values],
   );
   const states = await vulnerabilitySearchStates(mg, tenantId, rows.map((row) => row.id));
-  return rows.map((row) => ({ technology: technologyReference(row.item_number)!, technology_name: row.name, vulnerability_search: states.get(row.id)! }));
+  return rows.map((row) => ({ technology: softwareReference(row.kind, row.item_number) ?? row.name, technology_name: row.name, vulnerability_search: states.get(row.id)! }));
 }
 
 const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };

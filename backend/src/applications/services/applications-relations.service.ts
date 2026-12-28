@@ -35,12 +35,12 @@ import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { TechnologyLinksService, type DeploymentServer, type LinkInput } from '../../technologies/technology-links.service';
-import { technologyReference } from '../../technologies/technology-rows';
 import { mostPressingSupport, versionSupportOf, type VersionSupport } from '../../technologies/reports/version-support';
 import { type IncidentViewer, taskIncidentVisibilitySql } from '../../incidents/incident-visibility';
 import { IncidentRelationsService } from '../../incidents/services/incident-relations.service';
 import { hiddenContractCount } from '../../data-access/hidden-links';
 import { moduleRightRequired } from '../../auth/module-right-required';
+import { kindAnd, RECORD_KINDS, softwareReference, type RecordKind, type SoftwareKind } from '../../technologies/software-kind';
 
 /** At most this many suggestions per rule. */
 export const SUGGESTIONS_PER_RULE = 20;
@@ -129,6 +129,8 @@ export type RelationSuggestion = {
  */
 export type RelatedTechnology = {
   id: string;
+  /** A utility the application declares stays listed: `UTI-n`, on its own page. */
+  kind: SoftwareKind;
   reference: string | null;
   name: string | null;
   family: string | null;
@@ -290,10 +292,10 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
    * badge does not count these rows.
    */
   private async listTechnologies(mg: EntityManager, tenantId: string, appId: string, linkOpts: { manager: EntityManager; tenantId: string; userId: string | null }) {
-    const declared: Array<{ id: string; technology_id: string; technology_version_id: string | null; name: string; item_number: number | null; family: string | null; version_label: string | null; installed_version: string | null }> = await mg.query(
-      `SELECT d.id, d.technology_id, d.technology_version_id, t.name, t.item_number, t.family, v.label AS version_label, d.installed_version
+    const declared: Array<{ id: string; technology_id: string; technology_version_id: string | null; kind: RecordKind; name: string; item_number: number | null; family: string | null; version_label: string | null; installed_version: string | null }> = await mg.query(
+      `SELECT d.id, d.technology_id, d.technology_version_id, t.kind, t.name, t.item_number, t.family, v.label AS version_label, d.installed_version
          FROM application_technologies d
-         JOIN technologies t ON t.id = d.technology_id AND t.tenant_id = d.tenant_id
+         JOIN technologies t ON t.id = d.technology_id AND t.tenant_id = d.tenant_id${kindAnd('t', RECORD_KINDS)}
          LEFT JOIN technology_versions v ON v.id = d.technology_version_id AND v.tenant_id = d.tenant_id
         WHERE d.tenant_id = $1 AND d.application_id = $2`,
       [tenantId, appId],
@@ -302,7 +304,7 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
     const support = await versionSupportOf(mg, tenantId, [...declared, ...hosted].map((row) => row.technology_version_id));
     return mergeTechnologies([
       ...declared.map((row): TechnologyMergeRow => ({
-        technology_id: row.technology_id, technology_name: row.name, technology_reference: technologyReference(row.item_number), family: row.family,
+        technology_id: row.technology_id, technology_name: row.name, technology_reference: softwareReference(row.kind, row.item_number), technology: { kind: row.kind }, family: row.family,
         kind: 'declared', version_label: row.version_label,
         asset_id: null, asset_name: null, via_asset_name: null, link_id: row.id, technology_version_id: row.technology_version_id,
         installed_version: row.installed_version,
@@ -685,7 +687,7 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
 type ReachingRow = Awaited<ReturnType<TechnologyLinksService['technologiesOfApplication']>>['items'][number];
 type TechnologyMergeRow = Pick<ReachingRow,
   'technology_id' | 'technology_name' | 'technology_reference' | 'family' | 'kind' | 'version_label' | 'asset_id' | 'asset_name' | 'via_asset_name'>
-  & { asset_reference?: string | null }
+  & { asset_reference?: string | null; technology?: { kind: SoftwareKind } }
   & { link_id?: string | null; technology_version_id?: string | null; installed_version?: string | null };
 
 /**
@@ -700,7 +702,7 @@ export function mergeTechnologies(rows: TechnologyMergeRow[], support: Map<strin
     let tech = byId.get(row.technology_id);
     if (!tech) {
       tech = {
-        id: row.technology_id, reference: row.technology_reference ?? null, name: row.technology_name, family: row.family,
+        id: row.technology_id, kind: row.technology?.kind ?? 'technology', reference: row.technology_reference ?? null, name: row.technology_name, family: row.family,
         declared: false, hosted: false, versions: [], installed_versions: [], version_unknown: false,
         standard_support_end: null, extended_support_end: null, support_end: null, support_state: null, via: [], declarations: [],
         versionSet: new Set(), viaSet: new Set(), numberSet: new Set(), supports: [],

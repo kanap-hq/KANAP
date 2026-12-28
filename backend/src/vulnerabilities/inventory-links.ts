@@ -2,6 +2,7 @@ import { numberFromInventorySql } from '../common/link-provenance';
 import { inServiceSql } from '../technologies/technology-reach.service';
 import { answeredByPackagesSql } from './linux-packages/package-counts';
 import { KADRATIS_SOURCE } from './vendor-fixes';
+import { saidByOwnServersSql } from './vulnerability-reach-counts';
 
 /**
  * The links a software inventory writes (`source` `agent` and a `source_ref`) are no news by themselves:
@@ -18,7 +19,7 @@ export const LAST_RUN = `SELECT (cursor->>'completed_run_at')::timestamptz FROM 
 export const writtenAtSql = (link: string) =>
   `min(CASE WHEN (${link}.source = 'agent' AND ${link}.source_ref IS NOT NULL) OR ${numberFromInventorySql(link)} THEN COALESCE(${link}.observed_at, ${link}.created_at) ELSE '-infinity' END)`;
 
-/** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at), each number of a version once per kind of link. A link the packages of its server answer for is not in use. */
+/** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at), each number of a version once per kind of link. A link the packages of its server answer for is not in use, nor the link of an application without version when its servers say it (`saidByOwnServersSql`). */
 export const linksInUseSql = (tenant: string, technologies: string) => `
          SELECT at.technology_id, at.technology_version_id, at.installed_version, max(at.created_at) AS linked_at, ${writtenAtSql('at')} AS written_at FROM asset_technologies at
            JOIN assets a ON a.tenant_id = ${tenant} AND a.id = at.asset_id AND a.status IS DISTINCT FROM 'retired'
@@ -28,6 +29,7 @@ export const linksInUseSql = (tenant: string, technologies: string) => `
          SELECT d.technology_id, d.technology_version_id, d.installed_version, max(d.created_at), ${writtenAtSql('d')} FROM application_technologies d
           WHERE d.tenant_id = ${tenant} AND d.technology_id = ANY(${technologies})
             AND EXISTS (SELECT 1 FROM applications ap WHERE ap.tenant_id = ${tenant} AND ap.id = d.application_id AND ${inServiceSql('ap')})
+            AND NOT ${saidByOwnServersSql('d', { tenant, technologies })}
           GROUP BY 1, 2, 3`;
 
 /**

@@ -9,9 +9,10 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
 import { cveNameMatches } from '../../vulnerabilities/cve-record';
 import { defaultVulnerabilityAlerts } from '../../vulnerabilities/vulnerability-alerts';
+import { readVulnerabilitySettings } from '../../vulnerabilities/vulnerability-settings.service';
 import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../hosting-type';
-import { kindAnd, namespaceOf, type SoftwareKind } from '../software-kind';
-import { readSoftware, technologyReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
+import { everyKind, kindAnd, namespaceOf, RECORD_KINDS, softwareReference, type RecordKind, type SoftwareKind } from '../software-kind';
+import { readSoftware, recordReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
 import { catalogFamilyForTenant, completeTypedVersion, lowerSorted, mergeProduct, offeredState, validCatalogVersion, valuesOf } from './catalog-releases';
 // The JSON file has its own name: under ts-node, Node resolves `./x` to `x.json` before `x.ts`.
 import * as shipped from './technologies.catalog.json';
@@ -258,8 +259,8 @@ export class TechnologyCatalogService {
    */
   async notAdopted(filters: { q?: string; family?: string; language?: unknown; attach?: { key: string; technologyId: string } }, opts: Opts) {
     const language = await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, filters.language);
-    const rows: Array<{ id: string; catalog_key: string | null; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
-      `SELECT id, catalog_key, name, item_number, description FROM technologies WHERE tenant_id = $1`,
+    const rows: Array<{ id: string; kind: RecordKind; catalog_key: string | null; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
+      `SELECT id, kind, catalog_key, name, item_number, description FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`,
       [opts.tenantId],
     );
     const versionRows: Array<{ technology_id: string; label: string }> = await opts.manager.query(
@@ -274,12 +275,12 @@ export class TechnologyCatalogService {
     }
     const keys = new Set(rows.map((row) => row.catalog_key).filter(Boolean));
     const names = new Set(rows.filter((row) => row.catalog_key).map((row) => row.name.trim().toLowerCase()));
-    const adoptedByKey = new Map<string, { id: string; reference: string }>();
+    const adoptedByKey = new Map<string, { id: string; kind: RecordKind; reference: string }>();
     for (const row of rows) {
       if (!row.catalog_key) continue;
-      const reference = technologyReference(row.item_number);
+      const reference = softwareReference(row.kind, row.item_number);
       if (!reference) continue;
-      adoptedByKey.set(row.catalog_key, { id: row.id, reference });
+      adoptedByKey.set(row.catalog_key, { id: row.id, kind: row.kind, reference });
     }
     const completesByName = new Map<string, { ref: string; id: string; labels: Set<string>; description: string | null }>();
     // `attach`: the hand-typed technology that entry would complete whatever its name (the proposal).
@@ -287,7 +288,7 @@ export class TechnologyCatalogService {
     for (const row of rows) {
       if (row.catalog_key) continue;
       const completion = {
-        ref: technologyReference(row.item_number)!,
+        ref: softwareReference(row.kind, row.item_number)!,
         id: row.id,
         labels: new Set((labelsByTechnology.get(row.id) ?? []).map((label) => label.trim().toLowerCase())),
         description: row.description,
@@ -352,6 +353,7 @@ export class TechnologyCatalogService {
           family: resolved,
           family_label: technologyFamilies.find((option) => option.code === resolved)?.label ?? resolved,
           reference: tech.reference,
+          kind: tech.kind,
           id: tech.id,
         }];
       }).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
@@ -394,7 +396,9 @@ export class TechnologyCatalogService {
    */
   async adopt(key: string, opts: Opts & { language?: unknown; expect?: AdoptExpectation; into?: string }) {
     const { manager: mg, tenantId, kind = 'technology' } = opts;
-    const read = (id: string, lock = false) => readSoftware(mg, tenantId, id, [kind], lock);
+    // A record that is a technology or a utility is completed as what it is.
+    const kinds = namespaceOf(kind);
+    const read = (id: string, lock = false) => readSoftware(mg, tenantId, id, kinds, lock);
     const shippedEntry = this.byKey.get(String(key || '').trim());
     if (!shippedEntry) throw new NotFoundException('Catalog entry not found');
     const product = (await this.effectiveProducts(mg, [shippedEntry.key])).get(shippedEntry.key)!;
@@ -427,7 +431,7 @@ export class TechnologyCatalogService {
 
     const existing: Array<{ id: string; catalog_key: string | null }> = await mg.query(
       `SELECT id, catalog_key FROM technologies
-        WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND (catalog_key = $2 OR ${opts.into ? 'id = $3' : 'lower(name) = lower($3)'})
+        WHERE tenant_id = $1 AND (catalog_key = $2 OR ${opts.into ? 'id = $3' : 'lower(name) = lower($3)'})${kindAnd(null, kinds)}
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, opts.into ?? product.name],
     );
@@ -437,15 +441,15 @@ export class TechnologyCatalogService {
     // The card announced a new record: a record of this name or this catalog key means the screen
     // adopted or typed it between the preview and the approval. Nothing is written.
     if (opts.expect?.mode === 'create' && existing[0]) {
-      throw new ConflictException(`A technology of this name appeared after the preview was created: TEC-${(
-        await mg.query(`SELECT item_number FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND id = $2`, [tenantId, existing[0].id])
-      )[0]?.item_number ?? '?'}.`);
+      throw new ConflictException(`A technology of this name appeared after the preview was created: ${(
+        await recordReference(mg, tenantId, await read(existing[0].id))
+      )}.`);
     }
     // The card announced the hand-typed record it completes: the row is still there, still without a
     // catalog key, still under the same name, and it is the one the card named.
     if (opts.expect?.mode === 'complete') {
       const target: Array<{ id: string; catalog_key: string | null; name: string }> = await mg.query(
-        `SELECT id, catalog_key, name FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND id = $2 FOR NO KEY UPDATE`,
+        `SELECT id, catalog_key, name FROM technologies WHERE tenant_id = $1 AND id = $2${kindAnd(null, kinds)} FOR NO KEY UPDATE`,
         [tenantId, opts.expect.technologyId],
       );
       const row = target[0];
@@ -461,7 +465,7 @@ export class TechnologyCatalogService {
     if (existing[0]?.catalog_key === product.key) {
       // Adopted already: nothing is added, so a version the tenant deleted does not come back.
       const tech = await read(existing[0].id);
-      return { ok: true, created: false, versions_added: 0, technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) } };
+      return { ok: true, created: false, versions_added: 0, technology: { id: tech.id, kind: tech.kind, name: tech.name, reference: softwareReference(tech.kind, tech.item_number) } };
     } else if (existing[0]) {
       technologyId = existing[0].id;
       const before = await read(technologyId, true);
@@ -479,7 +483,7 @@ export class TechnologyCatalogService {
                 vulnerability_alerts = vulnerability_alerts AND $9::boolean,
                 -- The default of the entry replaces a "yes": it is no longer anybody's choice.
                 vulnerability_alerts_chosen = vulnerability_alerts_chosen AND (NOT vulnerability_alerts OR $9::boolean)
-          WHERE tenant_id = $1 AND id = $2`,
+          WHERE tenant_id = $1 AND id = $2${everyKind('the row read above')}`,
         [tenantId, technologyId, product.key, product.cpe_products, JSON.stringify(mergedNames(before.cve_names)), product.editor, description, stateFor(before.cpe_products, heldNames),
           defaultVulnerabilityAlerts({ catalogKey: product.key })],
       );
@@ -495,7 +499,9 @@ export class TechnologyCatalogService {
         `INSERT INTO technologies (tenant_id, item_number, kind, name, editor, family, hosting_type, catalog_key, cpe_products, cve_names, description, catalog_state, vulnerability_alerts)
          VALUES ($1, $2, $13, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12) RETURNING id`,
         [tenantId, itemNumber, product.name, product.editor, family, hostingType, product.key, product.cpe_products, JSON.stringify(mergedNames([])), description, stateFor([], []),
-          kind !== 'utility' && defaultVulnerabilityAlerts({
+          defaultVulnerabilityAlerts({
+            kind,
+            utilitiesAlert: kind === 'utility' && (await readVulnerabilitySettings(mg, tenantId)).utilities_alert,
             family,
             catalogKey: product.key,
             cloudService: product.mode === 'subscribed' || isCloudHostingType(settings.hostingTypes, hostingType),
@@ -543,7 +549,7 @@ export class TechnologyCatalogService {
       ok: true,
       created,
       versions_added: inserted.length,
-      technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
+      technology: { id: tech.id, kind: tech.kind, name: tech.name, reference: softwareReference(tech.kind, tech.item_number) },
     };
   }
 
@@ -556,7 +562,7 @@ export class TechnologyCatalogService {
     const { manager: mg, tenantId } = opts;
     const read = (): Promise<TechnologyVersionRow[]> => mg.query(
       `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2 ORDER BY v.id FOR UPDATE OF v`,
       [tenantId, technologyId],
     );
@@ -585,7 +591,7 @@ export class TechnologyCatalogService {
     if (Object.keys(memos).length > 0) {
       await mg.query(
         `UPDATE technologies SET catalog_state = jsonb_set(catalog_state, '{versions}', (catalog_state -> 'versions') || $3::jsonb)
-          WHERE tenant_id = $1 AND id = $2`,
+          WHERE tenant_id = $1 AND id = $2${everyKind('the row read above')}`,
         [tenantId, technologyId, JSON.stringify(memos)],
       );
     }

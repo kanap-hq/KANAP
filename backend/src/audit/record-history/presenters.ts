@@ -2545,6 +2545,8 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     .filter((change) => change.field !== 'middleware_application_ids' && !followsLegs(row, change));
   // An id list has no field line: each middleware application added or removed is one event.
   if (row.table_name === 'interfaces') return [...middlewareChanges(row, ctx), ...changes];
+  // The page a record was created on says its type.
+  if (row.table_name === 'technologies' && row.action === 'create') return changes.filter((change) => change.field !== 'kind');
   // An application's page shows its lifecycle only: a creation leaves out the status every one starts with.
   if (row.table_name === 'applications' && row.action === 'create') return changes.filter((change) => !(change.field === 'status' && change.after === 'enabled'));
   return changes;

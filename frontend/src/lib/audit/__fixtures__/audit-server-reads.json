@@ -412,12 +412,15 @@
       "go_live_date": null,
       "hosting_model": null,
       "id": null,
+      "in_house": null,
       "is_suite": null,
+      "kind": null,
       "last_dr_test": null,
       "licensing": null,
       "lifecycle": null,
       "links": null,
       "mfa_supported": null,
+      "moved": null,
       "name": null,
       "notes": null,
       "owners": null,
@@ -1829,15 +1832,18 @@
       "description_updated": null,
       "editor": null,
       "family": null,
+      "former_reference": null,
       "hosting_type": null,
       "id": null,
       "item_number": null,
+      "kind": null,
       "lifecycle": null,
       "mode": null,
       "moved": null,
       "name": null,
       "notes": null,
       "recovery_wave": null,
+      "reference": null,
       "replaced_by_id": "technology",
       "rpo_minutes": null,
       "rto_minutes": null,
@@ -2897,8 +2903,14 @@
       "id": {
         "kind": "id"
       },
+      "in_house": {
+        "kind": "boolean"
+      },
       "is_suite": {
         "kind": "boolean"
+      },
+      "kind": {
+        "kind": "payload"
       },
       "last_dr_test": {
         "kind": "date"
@@ -2927,6 +2939,9 @@
       },
       "mfa_supported": {
         "kind": "boolean"
+      },
+      "moved": {
+        "kind": "payload"
       },
       "name": {
         "kind": "text"
@@ -8119,6 +8134,9 @@
           "web_server": "Web server"
         }
       },
+      "former_reference": {
+        "kind": "text"
+      },
       "hosting_type": {
         "kind": "code",
         "values": [
@@ -8142,6 +8160,14 @@
       },
       "item_number": {
         "kind": "integer"
+      },
+      "kind": {
+        "kind": "code",
+        "values": [
+          "application",
+          "technology",
+          "utility"
+        ]
       },
       "lifecycle": {
         "kind": "code",
@@ -8186,6 +8212,9 @@
           "priority": "V2 — Priority activities",
           "vital": "V1 — Vital activities"
         }
+      },
+      "reference": {
+        "kind": "payload"
       },
       "replaced_by_id": {
         "kind": "reference",

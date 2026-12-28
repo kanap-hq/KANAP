@@ -21,8 +21,9 @@ import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDepl
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { matchVersionLabel } from './version-label-match';
 import { versionOrderSql } from './version-order';
-import { readSoftware, readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
-import { SOFTWARE_KINDS, type SoftwareKind } from './software-kind';
+import { readSoftware, readTechnology, resolveVersionLabel, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
+import { everyKind, RECORD_KINDS, softwareReference, SOFTWARE_KINDS, type SoftwareKind } from './software-kind';
+import { applicationsOfSoftware } from './software-applications';
 
 export type LinkOpts = {
   manager: EntityManager;
@@ -30,9 +31,11 @@ export type LinkOpts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
-  /** What the links are of; a technology when left out. The application's tracked software writes its own this way. */
+  /** What the links are of: a technology or a utility when left out. The software of an application is always named. */
   kind?: SoftwareKind;
 };
+
+const trackedKinds = (opts: Pick<LinkOpts, 'kind'>): readonly SoftwareKind[] => (opts.kind ? [opts.kind] : RECORD_KINDS);
 
 /**
  * `keepExistingProvenance`: an existing link keeps its source, reference and observation date.
@@ -262,7 +265,7 @@ export class TechnologyLinksService {
    */
   async assetsOfTechnology(idOrRef: string, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts));
     const retired: ReachedAsset[] = await mg.query(
       `SELECT at.technology_id, at.asset_id, NULL::uuid AS via_asset_id, at.technology_version_id, at.installed_version, at.id AS link_id, at.source, 0 AS depth,
               false AS through_host
@@ -335,9 +338,11 @@ export class TechnologyLinksService {
 
   /**
    * The technologies of an asset: installed on it (removable) and carried to it (with `via`). A
-   * retired asset carries nothing: it lists its own links only, to be seen and removed.
+   * retired asset carries nothing: it lists its own links only, to be seen and removed. The utilities
+   * and the software of the applications are there too: `technology.kind` tells them, and `software_of`
+   * names the applications a software is, among those `applications` lets the caller read.
    */
-  async technologiesOfAsset(assetId: string, opts: LinkOpts) {
+  async technologiesOfAsset(assetId: string, opts: LinkOpts, applications: ApplicationsReach = null) {
     const { manager: mg, tenantId } = opts;
     const asset = await this.readAsset(mg, tenantId, assetId);
     const retired: ReachingTechnology[] = await mg.query(
@@ -350,7 +355,9 @@ export class TechnologyLinksService {
       [tenantId, asset.id],
     );
     const rows = [...await this.reach.technologiesOfAssets(mg, tenantId, [asset.id]), ...retired];
-    return { items: await this.presentReaching(mg, tenantId, rows, 'asset') };
+    const items = await this.presentReaching(mg, tenantId, rows, 'asset');
+    const softwareOf = await applicationsOfSoftware(mg, tenantId, items.map((item) => item.technology_id), applications);
+    return { items: items.map((item) => ({ ...item, software_of: softwareOf.get(item.technology_id) ?? [] })) };
   }
 
   /**
@@ -368,7 +375,7 @@ export class TechnologyLinksService {
     write: LinkWriteOptions = {},
   ) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const asset = await this.readAsset(mg, tenantId, assetId);
     const versionId = await versionOfInput(mg, tenantId, tech.id, body ?? {}, this.versionAudit(opts));
     return this.upsertLink('asset', tech.id, asset.id, versionId, linkValuesOf(body), provenance, opts, write);
@@ -381,7 +388,7 @@ export class TechnologyLinksService {
 
   async removeAssetLink(idOrRef: string, linkId: string, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     return this.deleteLinkRow('asset', tech.id, linkId, opts);
   }
 
@@ -409,8 +416,8 @@ export class TechnologyLinksService {
    */
   async applicationsOfTechnology(idOrRef: string, opts: LinkOpts, applications: ApplicationsReach) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
-    const technology = { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) };
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts));
+    const technology = { id: tech.id, name: tech.name, reference: softwareReference(tech.kind, tech.item_number) };
     if (!applications) return { technology, items: null };
     const all = await this.reach.applicationsOfTechnologies(mg, tenantId, [tech.id]);
     const visible = await this.visibleApplicationIds(mg, tenantId, all.map((r) => r.application_id), applications.scope);
@@ -596,7 +603,7 @@ export class TechnologyLinksService {
     applications: { scope?: ParticipationAccessScope },
   ): Promise<{ ok: true; changed: boolean; removed: RemovedDeclaration[] }> {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const appId = uuidOrThrow(applicationId, 'Application not found.');
     const visible = await this.visibleApplicationIds(mg, tenantId, [appId], applications.scope);
     if (!visible.has(appId)) throw new BadRequestException('Application not found.');
@@ -631,13 +638,15 @@ export class TechnologyLinksService {
   /**
    * The technologies of an application, for its Relations tab: declared (removable, with the link)
    * and hosted (through a server, "via" the asset that carries it; not removable). The application
-   * must exist in the tenant; its visibility (participation scope) is the caller's check.
+   * must exist in the tenant; its visibility (participation scope) is the caller's check. A utility
+   * it declares is listed; the software it is has its own place on the record, and is not.
    */
   async technologiesOfApplication(applicationId: string, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
     const appId = await this.readApplicationId(mg, tenantId, applicationId);
     const rows = await this.reach.technologiesOfApplications(mg, tenantId, [appId]);
-    return { items: await this.presentReaching(mg, tenantId, rows, 'application') };
+    const items = await this.presentReaching(mg, tenantId, rows, 'application');
+    return { items: items.filter((item) => item.technology.kind !== 'application') };
   }
 
   /**
@@ -657,7 +666,7 @@ export class TechnologyLinksService {
   ): Promise<{ ok: true; changed: boolean; link_id?: string | null }> {
     const { manager: mg, tenantId } = opts;
     const appId = await this.readApplicationId(mg, tenantId, applicationId);
-    const tech = await readSoftware(mg, tenantId, technologyIdOrRef, [opts.kind ?? 'technology'], true);
+    const tech = await readSoftware(mg, tenantId, technologyIdOrRef, add ? [opts.kind ?? 'technology'] : trackedKinds(opts), true);
     if (!add) {
       const removed = await this.deleteDeclarations(mg, tenantId, tech.id, appId);
       if (removed.length) {
@@ -968,7 +977,7 @@ export class TechnologyLinksService {
    * the caller's reach; `applications_hidden` says that others exist, which stay where they are.
    */
   async versionMoves(idOrRef: string, opts: LinkOpts, applications: ApplicationsReach) {
-    const tech = await readTechnology(opts.manager, opts.tenantId, idOrRef);
+    const tech = await readSoftware(opts.manager, opts.tenantId, idOrRef, trackedKinds(opts));
     return { moves: await this.pendingVersionMoves(opts.manager, opts.tenantId, tech.id, applications) };
   }
 
@@ -982,7 +991,7 @@ export class TechnologyLinksService {
    */
   async moveToVersion(idOrRef: string, body: { from_version_id?: unknown; to_version_id?: unknown }, opts: LinkOpts, applications: ApplicationsReach) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     // Before the rows, as the deletion of a version: not while a matching writes vulnerability rows.
     await lockTechnologyMatching(mg, tenantId, tech.id);
     const move = (await this.pendingVersionMoves(mg, tenantId, tech.id, applications))
@@ -1232,7 +1241,7 @@ export class TechnologyLinksService {
    */
   private async updateLink(side: LinkSide, idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const id = uuidOrThrow(linkId, 'Link not found.');
     const table = `${side}_technologies`;
     const rows: Array<{ id: string; [key: string]: unknown }> = await mg.query(
@@ -1335,8 +1344,8 @@ export class TechnologyLinksService {
 
   private async presentReaching(mg: EntityManager, tenantId: string, rows: ReachingTechnology[], subject: LinkSide) {
     const techIds = Array.from(new Set(rows.map((r) => r.technology_id)));
-    const techs: Array<{ id: string; name: string; item_number: number; family: string; editor: string | null; hosting_type: string }> = techIds.length
-      ? await mg.query(`SELECT id, name, item_number, family, editor, hosting_type FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, techIds])
+    const techs: Array<{ id: string; kind: SoftwareKind; name: string; item_number: number; family: string; editor: string | null; hosting_type: string }> = techIds.length
+      ? await mg.query(`SELECT id, kind, name, item_number, family, editor, hosting_type FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${everyKind('each line says its kind')}`, [tenantId, techIds])
       : [];
     const byId = new Map(techs.map((t) => [t.id, t]));
     const assets = await this.assetLabels(mg, tenantId, rows.flatMap((r) => [r.asset_id, r.via_asset_id, ...(r.via_asset_ids ?? [])]));
@@ -1345,6 +1354,8 @@ export class TechnologyLinksService {
     const notes = await this.linkNotes(mg, tenantId, subject, rows.map((r) => (r.kind === 'installed' || r.kind === 'declared' ? r.link_id : null)));
     const items = rows.map((r) => {
       const tech = byId.get(r.technology_id);
+      const kind = tech?.kind ?? 'technology';
+      const reference = softwareReference(kind, tech?.item_number);
       const removable = (subject === 'asset' && r.kind === 'installed') || (subject === 'application' && r.kind === 'declared');
       return {
         kind: r.kind,
@@ -1352,7 +1363,9 @@ export class TechnologyLinksService {
         link_id: removable ? r.link_id : null,
         technology_id: r.technology_id,
         technology_name: tech?.name ?? null,
-        technology_reference: technologyReference(tech?.item_number),
+        technology_reference: reference,
+        // `kind` above is the kind of link: the software says its own here.
+        technology: { id: r.technology_id, kind, reference, name: tech?.name ?? null },
         family: tech?.family ?? null,
         editor: tech?.editor ?? null,
         hosting_type: tech?.hosting_type ?? null,

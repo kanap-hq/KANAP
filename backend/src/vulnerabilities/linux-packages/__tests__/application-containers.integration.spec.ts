@@ -95,7 +95,7 @@ async function testAnApplication(world: World) {
   assert.deepEqual([list.items.map((item) => [item.package!.name, item.servers, item.containers, item.applications]), list.cves, list.containers_not_examined], [[['openssl', 0, 1, 1]], 2, 0]);
   const panel = await s.updates.detail({ update: list.items[0].id }, s.opts, ALL);
   assert.deepEqual([panel.servers_list, panel.applications_list!.map((one: any) => one.name), panel.containers_list!.map((one) => [one.name, one.application_id])], [[], ['Shop'], [['nginx', shop]]]);
-  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers,Why to confirm\r?\n[^\n]*openssl[^\n]*,1,\r?\n?$/);
+  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers,Why to confirm,Type,Software of\r?\n[^\n]*openssl[^\n]*,1,,Package,\r?\n?$/);
   const flaw = await s.list.detail(cve(1), s.opts, ALL);
   assert.deepEqual([flaw.servers, flaw.applications, flaw.packages.map((line) => [line.name, line.servers, line.containers]), flaw.applications_list!.map((one) => [one.name, one.kind, one.container_name, one.technology_name])],
     [0, 1, [['openssl', 0, 1]], [['Shop', 'container', 'nginx:1.27-alpine', 'openssl']]]);

@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { isPaddedReferenceNumber, parseItemNumber } from './parse-item-number';
+import { kindAnd } from '../technologies/software-kind';
 
 export type EntityType =
   | 'task' | 'request' | 'project' | 'document' | 'spend' | 'capex' | 'incident' | 'contributor' | 'technology'
@@ -181,7 +182,7 @@ export async function resolveToUuid(
     capex: CAPEX_BY_NUMBER,
     incident: 'SELECT id FROM incidents WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',
     contributor: 'SELECT id FROM portfolio_team_member_configs WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',
-    technology: 'SELECT id FROM technologies WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',
+    technology: `SELECT id FROM technologies WHERE tenant_id = app_current_tenant() AND item_number = $1${kindAnd(null, ['technology'])} LIMIT 1`,
     supplier: 'SELECT id FROM suppliers WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',
     company: 'SELECT id FROM companies WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',
     contact: 'SELECT id FROM contacts WHERE tenant_id = app_current_tenant() AND item_number = $1 LIMIT 1',

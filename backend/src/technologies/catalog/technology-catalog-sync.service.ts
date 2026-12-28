@@ -20,6 +20,7 @@ import { TechnologyCpeEvents } from '../technology-cpe-events';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
 import { TechnologyCatalogService, type CatalogLanguage, type CatalogProduct } from './technology-catalog.service';
 import { TRAILING_SLASHES } from '../../common/text-scan';
+import { everyKind } from '../software-kind';
 
 export const CATALOG_SYNC_TASK_NAME = 'technology-catalog';
 export const ENDOFLIFE_DEFAULT_BASE_URL = 'https://endoflife.date/api/v1';
@@ -450,7 +451,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
     const keys = new Set<string>();
     for (const tenantId of await this.tenantIds()) {
       const rows: Array<{ catalog_key: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
-        `SELECT DISTINCT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL`,
+        `SELECT DISTINCT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL${everyKind('the versions and dates of every software come from its entry')}`,
         [tenantId],
       ));
       for (const row of rows) keys.add(row.catalog_key);
@@ -669,7 +670,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`technology-catalog-sync:${tenantId}`]);
     const technologies: TechnologyRow[] = await mg.query(
       `SELECT id, catalog_key, cpe_products, cve_names, description, catalog_state FROM technologies
-        WHERE tenant_id = $1 AND catalog_key = ANY($2::text[]) ORDER BY id FOR UPDATE`,
+        WHERE tenant_id = $1 AND catalog_key = ANY($2::text[])${everyKind('the versions and dates of every software come from its entry')} ORDER BY id FOR UPDATE`,
       [tenantId, keys],
     );
     if (technologies.length === 0) return result;
@@ -969,9 +970,9 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
                     )) AS description_applied
                FROM jsonb_to_recordset($2::jsonb) AS u(id uuid, cpe_added jsonb, cpe_removed jsonb, cve_names jsonb, description text,
                                                        description_mode text, description_seen text, description_language text, state jsonb)
-               JOIN technologies t2 ON t2.tenant_id = $1 AND t2.id = u.id
+               JOIN technologies t2 ON t2.tenant_id = $1 AND t2.id = u.id${everyKind('the rows read above')}
            ) AS u
-          WHERE t.tenant_id = $1 AND t.id = u.id
+          WHERE t.tenant_id = $1 AND t.id = u.id${everyKind('the rows read above')}
          RETURNING t.id AS technology_id, u.description_applied, u.description_mode
          )
          SELECT technology_id, description_applied, description_mode FROM changed`,

@@ -12,14 +12,13 @@ import { fixMulterFilename } from '../common/upload';
 import { newStoredFile } from '../common/storage/storage-key';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
-import { kindAnd, namespaceOf, RECORD_KINDS, type SoftwareKind } from './software-kind';
 import { TechnologyReachService } from './technology-reach.service';
 import { sortVersions } from './version-order';
 import { DEFAULT_TECHNOLOGY_HOSTING_TYPE, isCloudHostingType, resolveHostingType } from './hosting-type';
 import { normalizeCveNames, sortCveNames } from '../vulnerabilities/cve-affected-rules';
 import { assertWebLinkUrl } from '../common/web-link-url';
 import { defaultVulnerabilityAlerts, undecidedSystem } from '../vulnerabilities/vulnerability-alerts';
-import { systemAlertsOf } from '../vulnerabilities/vulnerability-settings.service';
+import { systemAlertsOf, readVulnerabilitySettings } from '../vulnerabilities/vulnerability-settings.service';
 import { SERVICE_PACK_PRODUCTS, servicePackAlertTargets } from '../vulnerabilities/vulnerability-rules';
 import { countingRowSql, rowJoinsSql, severeSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
 import { withoutIdentifierSql } from '../vulnerabilities/vulnerability-search-state';
@@ -31,7 +30,6 @@ import {
   optionalText,
   readSoftware,
   readTechnology,
-  technologyReference,
   TECHNOLOGY_COLUMNS,
   textList,
   UUID_RE,
@@ -39,6 +37,7 @@ import {
   type TechnologyRow,
   type TechnologyVersionRow,
 } from './technology-rows';
+import { everyKind, kindAnd, namespaceOf, RECORD_KINDS, softwareReference, softwareReferenceSql, type RecordKind, type SoftwareKind } from './software-kind';
 
 export type Opts = {
   manager: EntityManager;
@@ -46,9 +45,25 @@ export type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
-  /** What the record created or read is. Left out: a technology, or either of the two records for a version added. */
+  /**
+   * What the record is. Left out, the record and the lists are those of the technologies, and the
+   * tracking (versions, vulnerability alerts) takes a technology or a utility.
+   */
   kind?: SoftwareKind;
 };
+
+/** The kinds a call on the record itself takes, and those a call on its tracking takes. */
+const recordKinds = (opts: Pick<Opts, 'kind'>): readonly SoftwareKind[] => [opts.kind ?? 'technology'];
+const trackedKinds = (opts: Pick<Opts, 'kind'>): readonly SoftwareKind[] => (opts.kind ? [opts.kind] : RECORD_KINDS);
+
+/** What a utility has of the fields of a technology: it is tracked, and nothing more is kept on it. */
+const UTILITY_FIELDS = ['name', 'editor', 'notes', 'cve_names', 'cpe_products', 'vulnerability_alerts'] as const;
+
+/** The body of a write, without the fields the kind does not have (ignored, as any unknown field). */
+function fieldsOf(kind: SoftwareKind, body: TechnologyInput): TechnologyInput {
+  if (kind !== 'utility' || !body) return body;
+  return Object.fromEntries(UTILITY_FIELDS.filter((key) => body[key] !== undefined).map((key) => [key, body[key]]));
+}
 
 /** The most versions one request adds. */
 const VERSIONS_AT_ONCE = 200;
@@ -121,7 +136,7 @@ const IDENTIFIER_COLUMN = 'vulnerabilities_to_review';
 type GridColumn = (typeof GRID_SET_COLUMNS)[number] | typeof IDENTIFIER_COLUMN;
 
 /** Columns the list grid filters with a text filter, and what they compare. */
-const GRID_TEXT_COLUMNS: Record<string, string> = { name: 't.name', reference: `('TEC-' || t.item_number)` };
+const GRID_TEXT_COLUMNS: Record<string, string> = { name: 't.name', reference: softwareReferenceSql('t') };
 
 export function gridTextModel(raw: unknown, column: string): { type?: string; filter?: unknown } | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
@@ -222,7 +237,7 @@ function listScope(query: Record<string, any>, tenantId: string) {
   const q = String(query.q ?? '').trim().slice(0, 100);
   if (q) {
     const needle = bind(`%${escapeLikePattern(q)}%`);
-    where.push(`(t.name ILIKE ${needle} OR t.editor ILIKE ${needle} OR ('TEC-' || t.item_number) ILIKE ${needle})`);
+    where.push(`(t.name ILIKE ${needle} OR t.editor ILIKE ${needle} OR ${softwareReferenceSql('t')} ILIKE ${needle})`);
   }
   // `sort` takes a field (`name`) with `direction`, or the grid's `field:DIR` (`name:DESC`).
   const [sortField, sortDirection] = String(query.sort ?? 'name').split(':');
@@ -292,7 +307,7 @@ export class TechnologiesService {
                  ORDER BY lower(u.last_name), lower(u.first_name), u.id
               ) AS it_owner_names
          FROM technologies t
-        WHERE ${where}
+        WHERE ${where}${kindAnd('t', recordKinds(opts))}
         ORDER BY ${orderBy}
         LIMIT ${bind(limit)} OFFSET ${bind(offset)}`,
       params,
@@ -324,17 +339,17 @@ export class TechnologiesService {
   async listIds(query: Record<string, any>, opts: Opts) {
     const { manager: mg, tenantId } = opts;
     const { where, orderBy, params } = listScope(query, tenantId);
-    const rows: Array<{ id: string; item_number: number; total: string }> = await mg.query(
-      `SELECT t.id, t.item_number, count(*) OVER () AS total
+    const rows: Array<{ id: string; kind: SoftwareKind; item_number: number; total: string }> = await mg.query(
+      `SELECT t.id, t.kind, t.item_number, count(*) OVER () AS total
          FROM technologies t
-        WHERE ${where}
+        WHERE ${where}${kindAnd('t', recordKinds(opts))}
         ORDER BY ${orderBy}
         LIMIT 10000`,
       params,
     );
     return {
       ids: rows.map((row) => row.id),
-      refs: rows.map((row) => technologyReference(row.item_number)),
+      refs: rows.map((row) => softwareReference(row.kind, row.item_number)),
       total: Number(rows[0]?.total ?? 0),
     };
   }
@@ -342,12 +357,14 @@ export class TechnologiesService {
   /** The record: the technology, its versions, its owners and the technology it is replaced by. */
   async get(idOrRef: string, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const row = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology']);
+    const row = await readSoftware(mg, tenantId, idOrRef, recordKinds(opts));
     const versions = await this.listVersionsOf(mg, tenantId, row.id);
-    const owners = await this.listOwnersOf(mg, tenantId, row.id);
+    // What a technology had and a utility does not show is kept, for the day it is a technology again.
+    const governed = row.kind === 'technology';
+    const owners = governed ? await this.listOwnersOf(mg, tenantId, row.id) : [];
     const systemAlerts = await systemAlertsOf(mg, tenantId, row);
-    const replacedBy: Array<{ id: string; name: string; item_number: number }> = row.replaced_by_id
-      ? await mg.query(`SELECT id, name, item_number FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, row.replaced_by_id])
+    const replacedBy: Array<{ id: string; kind: RecordKind; name: string; item_number: number }> = governed && row.replaced_by_id
+      ? await mg.query(`SELECT id, kind, name, item_number FROM technologies WHERE tenant_id = $1 AND id = $2${kindAnd(null, RECORD_KINDS)}`, [tenantId, row.replaced_by_id])
       : [];
     return {
       ...this.present(row),
@@ -355,19 +372,21 @@ export class TechnologiesService {
       system_alerts: systemAlerts,
       versions,
       owners,
-      replaced_by: replacedBy[0] ? { id: replacedBy[0].id, name: replacedBy[0].name, reference: technologyReference(replacedBy[0].item_number) } : null,
+      replaced_by: replacedBy[0] ? { id: replacedBy[0].id, kind: replacedBy[0].kind, name: replacedBy[0].name, reference: softwareReference(replacedBy[0].kind, replacedBy[0].item_number) } : null,
     };
   }
 
   present(row: TechnologyRow) {
-    return { ...row, reference: technologyReference(row.item_number) };
+    return { ...row, reference: softwareReference(row.kind, row.item_number) };
   }
 
   // ==================== CREATE AND UPDATE ====================
 
-  async create(body: TechnologyInput, opts: Opts) {
+  /** A technology, or the kind `opts.kind` names. */
+  async create(input: TechnologyInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const { kind = 'technology' } = opts;
+    const kind = opts.kind ?? 'technology';
+    const body = fieldsOf(kind, input);
     const values = await this.validate(body, null, opts);
     if (!values.name) throw new BadRequestException('Name is required.');
     const settings = await this.itOps.getSettingsForWrite(tenantId, mg);
@@ -384,16 +403,18 @@ export class TechnologiesService {
       values.vulnerability_alerts = body.vulnerability_alerts;
       values.vulnerability_alerts_chosen = true;
     } else {
-      values.vulnerability_alerts = kind !== 'utility' && defaultVulnerabilityAlerts({
+      values.vulnerability_alerts = defaultVulnerabilityAlerts({
+        kind,
+        utilitiesAlert: kind === 'utility' && (await readVulnerabilitySettings(mg, tenantId)).utilities_alert,
         family: typeof values.family === 'string' ? values.family : 'other',
         cloudService: isCloudHostingType(settings.hostingTypes, values.hosting_type as string | null),
       });
     }
     const itemNumber = await allocateItemNumbers('technology', tenantId, 1, mg);
-    const columns = ['tenant_id', 'item_number', 'kind', ...Object.keys(values)];
+    const columns = Object.keys(values);
     const params = [tenantId, itemNumber, kind, ...Object.values(values)];
     const [created]: Array<{ id: string }> = await mg.query(
-      `INSERT INTO technologies (${columns.join(', ')}) VALUES (${columns.map((key, i) => bindColumn(key, i + 1)).join(', ')}) RETURNING id`,
+      `INSERT INTO technologies (tenant_id, item_number, kind, ${columns.join(', ')}) VALUES ($1, $2, $3, ${columns.map((key, i) => bindColumn(key, i + 4)).join(', ')}) RETURNING id`,
       params,
     );
     const row = await readSoftware(mg, tenantId, created.id, [kind]);
@@ -402,25 +423,26 @@ export class TechnologiesService {
     return this.get(row.id, opts);
   }
 
-  async update(idOrRef: string, body: TechnologyInput, opts: Opts) {
+  async update(idOrRef: string, input: TechnologyInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
+    const body = fieldsOf(opts.kind ?? 'technology', input);
     // The tenant row before the technology row, as every writer of catalog codes takes them: the
     // settings read of `validate` then never waits for a settings save while holding this row.
     if (SETTINGS_FIELDS.some((key) => body?.[key] !== undefined)) await this.itOps.lockSettingsForWrite(tenantId, mg);
-    const before = await readTechnology(mg, tenantId, idOrRef, true);
+    const before = await readSoftware(mg, tenantId, idOrRef, recordKinds(opts), true);
     const values = await this.validate(body, before, opts);
     if ('name' in values) {
       if (!values.name) throw new BadRequestException('Name is required.');
-      await this.assertNameFree(mg, tenantId, values.name as string, before.id);
+      await this.assertNameFree(mg, tenantId, values.name as string, before.id, before.kind);
     }
     const keys = Object.keys(values);
     if (keys.length) {
       await mg.query(
         `UPDATE technologies SET ${keys.map((key, i) => `${key} = ${bindColumn(key, i + 3)}`).join(', ')}
-          WHERE tenant_id = $1 AND id = $2`,
+          WHERE tenant_id = $1 AND id = $2${everyKind('the row read above')}`,
         [tenantId, before.id, ...Object.values(values)],
       );
-      const after = await readTechnology(mg, tenantId, before.id);
+      const after = await readSoftware(mg, tenantId, before.id, [before.kind]);
       await this.audit.log({ table: 'technologies', recordId: before.id, action: 'update', before, after, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
       await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: before.id, products: addedCpeProducts(before.cpe_products, after.cpe_products) });
     }
@@ -438,9 +460,9 @@ export class TechnologiesService {
    */
   async setVulnerabilityAlerts(idOrRef: string, enabled: unknown, opts: Opts, dryRun = false, chosen = true) {
     if (enabled !== true && enabled !== false) throw new BadRequestException('enabled must be true or false.');
-    const { manager: mg, tenantId, kind = 'technology' } = opts;
+    const { manager: mg, tenantId } = opts;
     if (dryRun) {
-      const tech = await readSoftware(mg, tenantId, idOrRef, [kind]);
+      const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts));
       const [{ versions_reset }] = await mg.query(
         `SELECT count(*)::int AS versions_reset FROM technology_versions
           WHERE tenant_id = $1 AND technology_id = $2 AND vulnerability_alerts IS NOT NULL`,
@@ -448,12 +470,12 @@ export class TechnologiesService {
       );
       return { versions_reset: Number(versions_reset) };
     }
-    const before = await readSoftware(mg, tenantId, idOrRef, [kind], true);
+    const before = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     // The column is not a key: NO KEY UPDATE lets a matching that inserts rows naming these
     // versions (foreign key checks take KEY SHARE) go on.
     const exceptions: TechnologyVersionRow[] = await mg.query(
       `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2 AND v.vulnerability_alerts IS NOT NULL
         ORDER BY v.id
         FOR NO KEY UPDATE OF v`,
@@ -462,10 +484,10 @@ export class TechnologiesService {
     const undecided = undecidedSystem(before);
     if (before.vulnerability_alerts !== enabled || undecided || !chosen) {
       await mg.query(
-        `UPDATE technologies SET vulnerability_alerts = $3, vulnerability_alerts_chosen = $4 WHERE tenant_id = $1 AND id = $2`,
+        `UPDATE technologies SET vulnerability_alerts = $3, vulnerability_alerts_chosen = $4 WHERE tenant_id = $1 AND id = $2${everyKind('the row read above')}`,
         [tenantId, before.id, enabled, chosen],
       );
-      const after = await readSoftware(mg, tenantId, before.id, [kind]);
+      const after = await readSoftware(mg, tenantId, before.id, [before.kind]);
       // The history says "none" for a system nobody decided on, so that a chosen "no" shows as a change.
       const said = (row: TechnologyRow) => (undecidedSystem(row) ? { ...row, vulnerability_alerts: null } : row);
       await this.audit.log(
@@ -484,7 +506,7 @@ export class TechnologiesService {
       );
       const cleared: TechnologyVersionRow[] = await mg.query(
         `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-           JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+           JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
           WHERE v.tenant_id = $1 AND v.technology_id = $2 AND v.id = ANY($3::uuid[])`,
         [tenantId, before.id, ids],
       );
@@ -566,10 +588,10 @@ export class TechnologiesService {
   async assertNoReplacementCycle(mg: EntityManager, tenantId: string, technologyId: string, replacementId: string) {
     const rows = await mg.query(
       `WITH RECURSIVE chain AS (
-         SELECT t.id, t.replaced_by_id, 1 AS depth FROM technologies t WHERE t.tenant_id = $1 AND t.id = $2
+         SELECT t.id, t.replaced_by_id, 1 AS depth FROM technologies t WHERE t.tenant_id = $1 AND t.id = $2${everyKind('a chain of replacements, whatever its links became')}
          UNION ALL
          SELECT t.id, t.replaced_by_id, c.depth + 1
-           FROM chain c JOIN technologies t ON t.tenant_id = $1 AND t.id = c.replaced_by_id
+           FROM chain c JOIN technologies t ON t.tenant_id = $1 AND t.id = c.replaced_by_id${everyKind('a chain of replacements, whatever its links became')}
           WHERE c.depth < 100
        )
        SELECT 1 FROM chain WHERE id = $3 LIMIT 1`,
@@ -580,11 +602,11 @@ export class TechnologiesService {
 
   /** The unique-name rule, for a preview that checks before the service does. */
   async assertNameFree(mg: EntityManager, tenantId: string, name: string, exceptId: string | null, kind: SoftwareKind = 'technology') {
-    const rows = await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)`,
+    const rows: Array<{ kind: SoftwareKind }> = await mg.query(
+      `SELECT kind FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)${kindAnd(null, namespaceOf(kind))}`,
       [tenantId, name, exceptId],
     );
-    if (rows.length) throw duplicateNameException('A technology with this name already exists.');
+    if (rows.length) throw duplicateNameException(`A ${rows[0].kind === 'utility' ? 'utility' : 'technology'} with this name already exists.`);
   }
 
   // ==================== EDITORS ====================
@@ -603,7 +625,7 @@ export class TechnologiesService {
       const key = field === 'editor' ? 'lower(editor)' : field;
       const rows: Array<{ value: string | null }> = await opts.manager.query(
         `SELECT DISTINCT ON (${key}) ${field} AS value FROM technologies
-          WHERE tenant_id = $1 ORDER BY ${key} NULLS LAST, ${field}`,
+          WHERE tenant_id = $1${kindAnd(null, recordKinds(opts))} ORDER BY ${key} NULLS LAST, ${field}`,
         [opts.tenantId],
       );
       out[field] = rows.map((row) => row.value);
@@ -618,7 +640,7 @@ export class TechnologiesService {
   async editors(q: string, extra: string[], opts: Opts): Promise<{ items: string[] }> {
     const rows: Array<{ editor: string }> = await opts.manager.query(
       `SELECT DISTINCT ON (lower(editor)) editor FROM technologies
-        WHERE tenant_id = $1 AND editor IS NOT NULL ORDER BY lower(editor), editor`,
+        WHERE tenant_id = $1 AND editor IS NOT NULL${kindAnd(null, RECORD_KINDS)} ORDER BY lower(editor), editor`,
       [opts.tenantId],
     );
     const seen = new Set<string>();
@@ -638,7 +660,7 @@ export class TechnologiesService {
   // ==================== VERSIONS ====================
 
   async listVersions(idOrRef: string, opts: Opts) {
-    const row = await readTechnology(opts.manager, opts.tenantId, idOrRef);
+    const row = await readSoftware(opts.manager, opts.tenantId, idOrRef, trackedKinds(opts));
     return { items: await this.listVersionsOf(opts.manager, opts.tenantId, row.id) };
   }
 
@@ -655,7 +677,7 @@ export class TechnologiesService {
               (SELECT count(*)::int FROM asset_technologies a WHERE a.tenant_id = v.tenant_id AND a.technology_version_id = v.id AND a.technology_id = v.technology_id) AS servers,
               (SELECT count(*)::int FROM application_technologies a WHERE a.tenant_id = v.tenant_id AND a.technology_version_id = v.id AND a.technology_id = v.technology_id) AS applications
          FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2
         ORDER BY v.id`,
       [tenantId, technologyId],
@@ -673,7 +695,7 @@ export class TechnologiesService {
   /** The versions the published CVE cite and the technology does not have, newest first: offered to be added. */
   async citedVersions(idOrRef: string, opts: Opts): Promise<{ versions: Array<{ label: string }> }> {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts));
     const labels = labelsNotRecorded(await citedVersions(mg, tech), await this.versionLabels(mg, tenantId, tech.id));
     return { versions: labels.map((label) => ({ label })) };
   }
@@ -684,7 +706,7 @@ export class TechnologiesService {
 
   async createVersion(idOrRef: string, body: VersionInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readSoftware(mg, tenantId, idOrRef, opts.kind ? [opts.kind] : RECORD_KINDS, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const values = this.validateVersion(body);
     if (!values.label) throw new BadRequestException('Label is required.');
     await this.assertLabelFree(mg, tenantId, tech.id, values.label as string, null);
@@ -698,7 +720,7 @@ export class TechnologiesService {
     const { manager: mg, tenantId } = opts;
     if (!Array.isArray(labels) || labels.length === 0 || !labels.every((label) => typeof label === 'string')) throw new BadRequestException('labels must be a list of versions.');
     if (labels.length > VERSIONS_AT_ONCE) throw new BadRequestException(`At most ${VERSIONS_AT_ONCE} versions at once.`);
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const recorded = await this.versionLabels(mg, tenantId, tech.id);
     const added: TechnologyVersionRow[] = [];
     for (const label of labels) {
@@ -732,7 +754,7 @@ export class TechnologiesService {
     opts: Opts,
   ): Promise<TechnologyVersionRow & { updated_versions?: TechnologyVersionRow[] }> {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const before = await this.readVersion(mg, tenantId, tech.id, versionId);
     const values = this.validateVersion(body);
     if ('label' in values) {
@@ -788,7 +810,7 @@ export class TechnologiesService {
     if (!products.some((product) => SERVICE_PACK_PRODUCTS.has(String(product).toLowerCase()))) return [];
     const rows: TechnologyVersionRow[] = await mg.query(
       `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2 AND v.id <> $3
         ORDER BY v.id`,
       [tenantId, tech.id, rootId],
@@ -803,7 +825,7 @@ export class TechnologiesService {
     );
     const written: TechnologyVersionRow[] = await mg.query(
       `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2 AND v.id = ANY($3::uuid[])
         ORDER BY v.id`,
       [tenantId, tech.id, ids],
@@ -830,7 +852,7 @@ export class TechnologiesService {
    */
   async deleteVersion(idOrRef: string, versionId: string, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, trackedKinds(opts), true);
     const before = await this.readVersion(mg, tenantId, tech.id, versionId);
     // Not while a matching writes rows that name this version (they would wait on each other).
     await lockTechnologyMatching(mg, tenantId, tech.id);
@@ -881,7 +903,7 @@ export class TechnologiesService {
     if (!UUID_RE.test(id)) throw new NotFoundException('Version not found');
     const rows: TechnologyVersionRow[] = await mg.query(
       `SELECT ${VERSION_COLUMNS} FROM technology_versions v
-         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the versions of the row read above')}
         WHERE v.tenant_id = $1 AND v.technology_id = $2 AND v.id = $3`,
       [tenantId, technologyId, id],
     );

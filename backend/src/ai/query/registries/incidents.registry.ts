@@ -6,6 +6,7 @@ import {
   incidentDaySql,
 } from '../../../incidents/incident-sql';
 import { AiEntityFilterRegistry } from '../ai-filter.types';
+import { kindAnd, RECORD_KINDS } from '../../../technologies/software-kind';
 
 export const incidentsRegistry: AiEntityFilterRegistry = {
   entityType: 'incidents',
@@ -288,7 +289,7 @@ export const incidentsRegistry: AiEntityFilterRegistry = {
              ON incident_technology_link.incident_id = i.id AND incident_technology_link.tenant_id = i.tenant_id`,
           `JOIN technologies incident_technology
              ON incident_technology.id = incident_technology_link.technology_id
-            AND incident_technology.tenant_id = incident_technology_link.tenant_id`,
+            AND incident_technology.tenant_id = incident_technology_link.tenant_id${kindAnd('incident_technology', RECORD_KINDS)}`,
         ],
       },
       detected_month: { expression: INCIDENT_DETECTED_MONTH_SQL },

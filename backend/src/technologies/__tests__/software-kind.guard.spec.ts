@@ -10,55 +10,6 @@ import { everyKind, kindAnd, softwareNumberOf, softwareReference, softwareRefere
 // it reads them all and why (`everyKind`), once per mention. Otherwise a list of technologies shows the
 // utilities, and the software of the applications, without a word.
 
-/** Files whose statements are not read yet. It only ever gets shorter. */
-const PENDING = new Set<string>([
-  'ai/ai-entity-reference.util.ts',
-  'ai/ai-entity.service.ts',
-  'ai/mutation/ai-business-record-mutation-support.service.ts',
-  'ai/mutation/ai-technology-mutation-support.service.ts',
-  'ai/mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation.ts',
-  'ai/query/ai-contract-coverage.ts',
-  'ai/query/ai-technologies.query.ts',
-  'ai/query/ai-vulnerabilities.query.ts',
-  'ai/query/registries/incidents.registry.ts',
-  'ai/query/registries/technologies.registry.ts',
-  'ai/query/registries/technology-versions.registry.ts',
-  'applications/services/applications-relations.service.ts',
-  'assets/services/asset-impact.service.ts',
-  'audit/audit-linked-records.ts',
-  'common/relations/related-objects.ts',
-  'common/resolve-item-id.ts',
-  'contacts/contact-usages.ts',
-  'contracts/contract-relations.ts',
-  'incidents/services/incident-relations.service.ts',
-  'incidents/services/incidents.service.ts',
-  'spend/item-technologies.ts',
-  'spend/item-workspace.util.ts',
-  'technologies/catalog/catalog-suggestion.ts',
-  'technologies/catalog/technology-catalog-sync.service.ts',
-  'technologies/catalog/technology-catalog.service.ts',
-  'technologies/operating-system-codes.ts',
-  'technologies/operating-system.service.ts',
-  'technologies/reports/administration-view.service.ts',
-  'technologies/reports/end-of-support.service.ts',
-  'technologies/technologies-delete.service.ts',
-  'technologies/technologies.service.ts',
-  'technologies/technology-links-csv.service.ts',
-  'technologies/technology-links.service.ts',
-  'technologies/technology-reach.service.ts',
-  'vulnerabilities/cve-names.service.ts',
-  'vulnerabilities/nvd-feed.service.ts',
-  'vulnerabilities/vendor-fixes.ts',
-  'vulnerabilities/vulnerabilities.service.ts',
-  'vulnerabilities/vulnerability-match.service.ts',
-  'vulnerabilities/vulnerability-notifications.service.ts',
-  'vulnerabilities/vulnerability-reach-counts.ts',
-  'vulnerabilities/vulnerability-reach.service.ts',
-  'vulnerabilities/vulnerability-search-state.ts',
-  'vulnerabilities/vulnerability-settings.service.ts',
-  'vulnerabilities/vulnerability-updates.service.ts',
-]);
-
 const MENTION = /\b(?:FROM|JOIN|INTO|UPDATE|USING)\s+(?:ONLY\s+)?technologies\b/g;
 /** `kindAnd(…)`, `everyKind(…)`, or the column named by an INSERT. A condition written by hand does not count: other tables have a `kind`. */
 const SAID = /\b(?:kindAnd|everyKind)\(|INTO\s+technologies\s*\([^)]*\bkind\b/g;
@@ -113,11 +64,7 @@ assert.match(softwareReferenceSql('t'), /WHEN 'technology' THEN 'TEC-'.*WHEN 'ut
 
 const root = backendPath('src');
 const offenders = sources(root).flatMap((file) => silentStatements(path.relative(root, file), fs.readFileSync(file, 'utf8')));
-const files = new Set(offenders.map(({ file }) => file));
-if (process.env.LIST_PENDING) console.log(Array.from(files).sort().map((file) => `  '${file}',`).join('\n'));
-const said = offenders.filter(({ file }) => !PENDING.has(file)).map(({ file, line, text }) => `${file}:${line}: ${text}`);
+const said = offenders.map(({ file, line, text }) => `${file}:${line}: ${text}`);
 assert.deepEqual(said, [], `say which kinds of software these statements read (technologies/software-kind.ts):\n${said.join('\n')}`);
-const settled = Array.from(PENDING).filter((file) => !files.has(file));
-assert.deepEqual(settled, [], `these files say their kinds now, take them out of PENDING:\n${settled.join('\n')}`);
 
-console.log(`software-kind.guard: ok, ${PENDING.size} files still to read`);
+console.log('software-kind.guard: ok');

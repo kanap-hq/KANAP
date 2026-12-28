@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
+import { kindAnd } from '../../technologies/software-kind';
 
 /**
  * What contracts cover, read for the assistant from the contracts' side: their applications
@@ -25,7 +26,7 @@ const COVERED_SQL: Record<ContractCoveredFamily, { select: string; from: string 
   },
   technologies: {
     select: `CASE WHEN r.item_number IS NULL THEN NULL ELSE 'TEC-' || r.item_number END AS reference, r.name`,
-    from: `technology_contracts l JOIN technologies r ON r.tenant_id = l.tenant_id AND r.id = l.technology_id`,
+    from: `technology_contracts l JOIN technologies r ON r.tenant_id = l.tenant_id AND r.id = l.technology_id${kindAnd('r', ['technology'])}`,
   },
 };
 

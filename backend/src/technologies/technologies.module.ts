@@ -24,6 +24,8 @@ import { OperatingSystemService } from './operating-system.service';
 import { TechnologyLinksCsvService } from './technology-links-csv.service';
 import { TechnologyLinksService } from './technology-links.service';
 import { TechnologyReachService } from './technology-reach.service';
+import { UtilitiesController } from './utilities.controller';
+import { UtilitiesService } from './utilities.service';
 import { EndOfSupportController } from './reports/end-of-support.controller';
 import { DeadlineActionLinksService } from './reports/deadline-action-links.service';
 import { EndOfSupportService } from './reports/end-of-support.service';
@@ -42,7 +44,7 @@ import { EndOfSupportService } from './reports/end-of-support.service';
 @Module({
   imports: [AppAssetAssignmentsModule, AppInstancesModule, TechnologyCpeEventsModule, AuditModule, PermissionsModule, forwardRef(() => UsersModule), StorageModule, ItOpsSettingsModule, CurrencyModule, IncidentsModule, forwardRef(() => ApplicationsModule), ScheduledTasksModule],
   // The report's controller first: its static paths are registered before `technologies/:id`.
-  controllers: [EndOfSupportController, TechnologiesController, SoftwareTypeChangeController],
+  controllers: [EndOfSupportController, TechnologiesController, UtilitiesController, SoftwareTypeChangeController],
   providers: [
     TechnologiesService,
     TechnologyLinksService,
@@ -51,6 +53,7 @@ import { EndOfSupportService } from './reports/end-of-support.service';
     TechnologyReachService,
     TechnologiesRelationsService,
     TechnologiesDeleteService,
+    UtilitiesService,
     TechnologyCatalogService,
     CveNamesService,
     TechnologyCatalogSyncService,

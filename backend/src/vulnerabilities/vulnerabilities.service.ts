@@ -12,7 +12,7 @@ import type { CsvLanguage } from '../common/csv-sheet/types';
 import { typedTextRows, writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { packagedNumber } from '../technologies/package-version';
-import { readTechnology, technologyReference, UUID_RE } from '../technologies/technology-rows';
+import { readSoftware, UUID_RE } from '../technologies/technology-rows';
 import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
 import { gridTextClause, gridTextModel } from '../technologies/technologies.service';
 import { TechnologyReachService } from '../technologies/technology-reach.service';
@@ -34,6 +34,8 @@ import { MATCH_SOURCES, NOT_RATED, severityOf, VULNERABILITY_STATES, type MatchB
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 import { cumulativeMonthSql } from './windows-cumulative-updates';
+import { everyKind, isSoftwareKind, softwareReference, softwareReferenceSql, SOFTWARE_KINDS, type SoftwareKind } from '../technologies/software-kind';
+import { applicationsOfSoftware, type SoftwareApplication } from '../technologies/software-applications';
 
 /** The sheet of the vulnerabilities workbook. */
 const VULNERABILITIES_SHEET: Record<CsvLanguage, string> = { en: 'Vulnerabilities', fr: 'Vulnérabilités', de: 'Schwachstellen', es: 'Vulnerabilidades' };
@@ -202,6 +204,7 @@ type Row = {
   /** The versions newly concerned that put the row back to review; null when a person chose its state. */
   reopened_for: Array<string | null> | null;
   technology_name: string;
+  technology_kind: SoftwareKind;
   technology_item_number: number;
   editor: string | null;
   version_label: string | null;
@@ -417,12 +420,14 @@ function vendorMatches(row: Row, vendor: TechnologyMatches['vendor']): FeedMatch
 }
 
 /** Rows of one CVE grouped per technology, versions by label (unknown version last). */
-function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, TechnologyMatches>) {
-  const byTech = new Map<string, { technology_id: string; reference: string | null; name: string; editor: string | null; versions: Array<ReturnType<typeof presentRow> & { matches: FeedMatch[] }> }>();
+function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, TechnologyMatches>, softwareOf: Map<string, SoftwareApplication[]>) {
+  const byTech = new Map<string, { technology_id: string; kind: SoftwareKind; software_of: SoftwareApplication[]; reference: string | null; name: string; editor: string | null; versions: Array<ReturnType<typeof presentRow> & { matches: FeedMatch[] }> }>();
   for (const r of rows) {
     const entry = byTech.get(r.technology_id) ?? {
       technology_id: r.technology_id,
-      reference: technologyReference(r.technology_item_number),
+      kind: r.technology_kind,
+      software_of: softwareOf.get(r.technology_id) ?? [],
+      reference: softwareReference(r.technology_kind, r.technology_item_number),
       name: r.technology_name,
       editor: r.editor,
       versions: [],
@@ -838,7 +843,7 @@ export class VulnerabilitiesService {
       const ids: string[] = [];
       for (const ref of technologies) {
         try {
-          ids.push((await readTechnology(mg, tenantId, ref)).id);
+          ids.push((await readSoftware(mg, tenantId, ref, SOFTWARE_KINDS)).id);
         } catch (error) {
           if (error instanceof NotFoundException) throw new BadRequestException(`technology ${ref} is not a technology of this workspace.`);
           throw error;
@@ -894,7 +899,7 @@ export class VulnerabilitiesService {
   /**
    * The filters of the page on the packages to update of the Linux servers (`package-updates.ts`): the
    * conditions on their flaws, the text looked for, and the servers and containers of each filter on assets or
-   * applications. Null under a filter on what a package does not have (a technology, its editor, its
+   * applications. Null under a filter on what a package does not have (a technology, its kind, its editor, its
    * version, the source of a row): no package meets it.
    */
   async packageFilters(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<PackageFilters | null> {
@@ -903,10 +908,10 @@ export class VulnerabilitiesService {
     const flaws = ['severity', 'cve_id', 'summary', 'cvss_score', 'epss', 'exploited', 'published_at'];
     if ([filters.technology, filters.editor, filters.source].some((value) => commaList(value).length > 0)) return null;
     // An unknown column is ignored, as it is for the rows (`gridClauses`).
-    if (['editor', 'version', 'source', 'match'].some((key) => grid[key] != null)) return null;
+    if (['editor', 'version', 'source', 'match', 'kind'].some((key) => grid[key] != null)) return null;
     // The column holds the technologies and the packages ticked: without a package, no line of theirs.
     const ticked = grid.technology && (Array.isArray(grid.technology.values) ? grid.technology.values.map((value: unknown) => String(value).trim()) : []);
-    const named: string[] | null = ticked ? ticked.filter((value: string) => value && !UUID_RE.test(value) && !/^TEC-\d+$/i.test(value)) : null;
+    const named: string[] | null = ticked ? ticked.filter((value: string) => value && !UUID_RE.test(value) && !/^(TEC|UTI)-\d+$/i.test(value)) : null;
     if (named?.length === 0) return null;
     const params: unknown[] = [tenantId];
     const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
@@ -938,7 +943,8 @@ export class VulnerabilitiesService {
 
   /**
    * The list grid's filter model (lots T6b, T6c), on rows: set filters on `severity` (`unknown`: not rated), `state`,
-   * `editor` (without case), `technology` (id or `TEC-n`; another one, such as a package, matches no row) and
+   * `editor` (without case), `technology` (id, `TEC-n` or `UTI-n`; another one, such as a package, matches no row),
+   * `kind` (`technology`, `utility`, `application`: `software-kind.ts`) and
    * `version` (labels, `null` for the rows without version), text filters on `cve_id` and
    * `summary`, a number filter on `cvss_score` and `epss`, a date filter on `published_at`, a set
    * filter on `exploited` (`yes` / `no`; an unknown value matches nothing; `yes` and `no`
@@ -988,9 +994,11 @@ export class VulnerabilitiesService {
       if (technologies.length === 0) out.push('false');
       else {
         const p = push(technologies.map((v) => v.toUpperCase()));
-        out.push(`(upper(t.id::text) = ANY(${p}::text[]) OR ('TEC-' || t.item_number) = ANY(${p}::text[]))`);
+        out.push(`(upper(t.id::text) = ANY(${p}::text[]) OR ${softwareReferenceSql('t')} = ANY(${p}::text[]))`);
       }
     }
+    const kinds = setValues('kind');
+    if (kinds) out.push(kinds.some(isSoftwareKind) ? `t.kind = ANY(${push(kinds.filter(isSoftwareKind))}::text[])` : 'false');
     // Unknown references, or applications the user does not read, are left out; none left: nothing matches.
     for (const kind of ['asset', 'application'] as const) {
       const refs = setValues(kind);
@@ -1052,7 +1060,7 @@ export class VulnerabilitiesService {
     const map = new Map<string, TechnologyMatches>();
     if (technologyIds.length === 0) return map;
     const techs: Array<{ id: string; cpe_products: string[] | null; cve_names: unknown; catalog_key: string | null }> = await mg.query(
-      `SELECT id, cpe_products, cve_names, catalog_key FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      `SELECT id, cpe_products, cve_names, catalog_key FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${everyKind('what matched the CVE')}`,
       [tenantId, technologyIds],
     );
     const criteria: NvdCriterion[] = await mg.query(
@@ -1083,7 +1091,7 @@ export class VulnerabilitiesService {
   /** The rows with their technology, CVE and version (`v`, none for the rows without version). */
   private readonly rowsFrom = `
     FROM technology_vulnerabilities tv
-    JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+    JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id${everyKind('the page lists the three kinds, each with its own')}
     JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
     LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
     LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id`;
@@ -1091,7 +1099,7 @@ export class VulnerabilitiesService {
   private readonly rowColumns = `tv.id, tv.technology_id, tv.technology_version_id, tv.cve_id, tv.state, tv.note, tv.match_basis, tv.matching,
     tv.detected_at, tv.state_changed_at, CASE WHEN ${reopenedRowSql('tv')} THEN ${numberNamesSql('tv.newly_concerned_versions')} END AS reopened_for,
     NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS state_changed_by_name,
-    t.name AS technology_name, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
+    t.name AS technology_name, t.kind AS technology_kind, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
     v.cpe_version AS version_cpe, v.catalog_key AS version_catalog_key,
     ${ROW_ALERTS} AS alerts, tv.cleared_versions, ${countedNumbersSql()} AS counted_versions, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version,
     ${cumulativeMonthSql('tv')} AS verdict_update_month`;
@@ -1176,6 +1184,11 @@ export class VulnerabilitiesService {
       }
     }
     return { rows, subjects };
+  }
+
+  /** The applications that the software of these rows is, among those the user reads. */
+  private softwareOf(mg: EntityManager, tenantId: string, rows: Row[], applications: ApplicationsAccess) {
+    return applicationsOfSoftware(mg, tenantId, rows.filter((r) => r.technology_kind === 'application').map((r) => r.technology_id), applications);
   }
 
   /** Those of these applications the user reads. */
@@ -1362,10 +1375,13 @@ export class VulnerabilitiesService {
     // total, never 0, or the grid would empty itself.
     if (rows.length === 0) return { items: [], total, cves, limit, offset, rows: [] as GridRow[] };
     const reach = await this.reachOf(mg, tenantId, rows, applications);
+    const softwareOf = await this.softwareOf(mg, tenantId, rows, applications);
     const items = rows.map((r) => ({
       id: r.id,
       ...presentCve(r),
-      technology: { id: r.technology_id, reference: technologyReference(r.technology_item_number), name: r.technology_name },
+      technology: { id: r.technology_id, kind: r.technology_kind, reference: softwareReference(r.technology_kind, r.technology_item_number), name: r.technology_name },
+      /** The applications this software is, among those the user reads; empty for a technology or a utility. */
+      software_of: softwareOf.get(r.technology_id) ?? [],
       editor: r.editor,
       /** The version's label; null: none recorded, potentially concerned. */
       version: r.version_label,
@@ -1391,6 +1407,7 @@ export class VulnerabilitiesService {
   /**
    * The values of the page's filters (`fields`, comma separated). `version`: the labels of the
    * versions the other filters reach, newest number first, `null` last when a row has no version.
+   * `kind`: the kinds of software they reach (technology, utility, application), in that order.
    * `package`: the packages to update, `openssl (Ubuntu 24.04)`, which the technology filter takes beside the technologies.
    * `asset` and `application`: the assets and applications with at least one vulnerability that
    * counts (`vulnerability-reach-counts.ts`: to review, in the alerts, direct links, in service),
@@ -1414,26 +1431,31 @@ export class VulnerabilitiesService {
       );
       out.package = packages.map(({ value }) => value).sort();
     }
-    if (!fields.includes('version')) return out;
-    // The column's own filter does not narrow its values.
-    let grid = query.filters;
-    try {
-      const model = typeof grid === 'string' ? JSON.parse(grid) : grid;
-      if (model && typeof model === 'object') {
-        const { version: _own, ...others } = model as Record<string, unknown>;
-        grid = JSON.stringify(others);
+    for (const field of ['version', 'kind'] as const) {
+      if (!fields.includes(field)) continue;
+      // The column's own filter does not narrow its values.
+      let grid = query.filters;
+      try {
+        const model = typeof grid === 'string' ? JSON.parse(grid) : grid;
+        if (model && typeof model === 'object') {
+          const { [field]: _own, ...others } = model as Record<string, unknown>;
+          grid = JSON.stringify(others);
+        }
+      } catch {
+        grid = undefined;
       }
-    } catch {
-      grid = undefined;
+      const params: unknown[] = [tenantId];
+      const where = await this.filterSql(mg, tenantId, { ...query, filters: grid }, params, applications);
+      const rows: Array<{ value: string | null }> = await mg.query(
+        `SELECT DISTINCT ${field === 'version' ? 'v.label' : 't.kind'} AS value ${this.rowsFrom} WHERE tv.tenant_id = $1 ${where}`,
+        params,
+      );
+      const values = rows.map((r) => r.value);
+      // Newest number first (`version-order.ts`), as the grid; null last.
+      out[field] = field === 'version'
+        ? values.sort((a, b) => (a == null ? 1 : 0) - (b == null ? 1 : 0) || compareVersionLabels(a, b))
+        : SOFTWARE_KINDS.filter((kind) => values.includes(kind));
     }
-    const params: unknown[] = [tenantId];
-    const where = await this.filterSql(mg, tenantId, { ...query, filters: grid }, params, applications);
-    const rows: Array<{ value: string | null }> = await mg.query(
-      `SELECT DISTINCT v.label AS value ${this.rowsFrom} WHERE tv.tenant_id = $1 ${where}`,
-      params,
-    );
-    // Newest number first (`version-order.ts`), as the grid; null last.
-    out.version = rows.map((r) => r.value).sort((a, b) => (a == null ? 1 : 0) - (b == null ? 1 : 0) || compareVersionLabels(a, b));
     return out;
   }
 
@@ -1581,7 +1603,7 @@ export class VulnerabilitiesService {
       reference_urls: cve.reference_urls ?? [],
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
-      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds)),
+      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds), await this.softwareOf(mg, tenantId, rows, applications)),
       /** The packages to update that have it, of the Linux servers and of the containers of the applications the user reads. */
       packages: packages.map(({ asset_ids, sbom_ids, ...line }) => ({ ...line, servers: asset_ids.length, containers: applications ? sbom_ids.filter((id) => packaged.containers.has(id)).length : null })),
       ...this.counts(concerned, direct, concerns, packaged),
@@ -1594,7 +1616,7 @@ export class VulnerabilitiesService {
   /** The vulnerabilities of one technology, one item per version and CVE, most severe first. */
   async ofTechnology(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
     const rows = await this.rowsOf(mg, tenantId, `AND tv.technology_id = $2`, [tenantId, tech.id]);
     const cves = await this.cves(mg, Array.from(new Set(rows.map((r) => r.cve_id))));
     const rank: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, none: 1 };
@@ -1604,7 +1626,7 @@ export class VulnerabilitiesService {
         || b.cve_id.localeCompare(a.cve_id));
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     return {
-      technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
+      technology: { id: tech.id, kind: tech.kind, name: tech.name, reference: softwareReference(tech.kind, tech.item_number) },
       technology_alerts: tech.vulnerability_alerts,
       system_alerts: await systemAlertsOf(mg, tenantId, tech),
       ...counts,
@@ -1633,7 +1655,7 @@ export class VulnerabilitiesService {
    */
   async summary(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     const products = await this.productStates(mg, tech.cpe_products);
     const search = (await vulnerabilitySearchStates(mg, tenantId, [tech.id])).get(tech.id) as VulnerabilitySearchState;
@@ -1679,7 +1701,7 @@ export class VulnerabilitiesService {
            FROM (
              SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
                FROM technology_vulnerabilities tv
-               JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+               JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id${everyKind('the software read above')}
                LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
                LEFT JOIN vulnerability_cves c ON c.cve_id = tv.cve_id
                LEFT JOIN vulnerability_cve_records r ON r.cve_id = c.cve_id
@@ -1705,7 +1727,7 @@ export class VulnerabilitiesService {
                 (${vulnerabilityAlertsSql('v', 't')} OR COALESCE(ag.alerts, false)) AS alerts,
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id = v.id) AS installed
            FROM technology_versions v
-           JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+           JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the software read above')}
            LEFT JOIN agg ag ON ag.technology_version_id = v.id
           WHERE v.tenant_id = $1 AND v.technology_id = $3
        ),
@@ -1714,7 +1736,7 @@ export class VulnerabilitiesService {
                 EXISTS (SELECT 1 FROM in_use iu WHERE iu.technology_version_id IS NULL) AS installed
            FROM technologies t
            LEFT JOIN agg ag ON ag.technology_version_id IS NULL
-          WHERE t.tenant_id = $1 AND t.id = $3
+          WHERE t.tenant_id = $1 AND t.id = $3${everyKind('the software read above')}
             AND (EXISTS (SELECT 1 FROM asset_technologies at
                           WHERE at.tenant_id = $1 AND at.technology_id = $3 AND at.technology_version_id IS NULL)
               OR EXISTS (SELECT 1 FROM application_technologies ad
@@ -1781,7 +1803,7 @@ export class VulnerabilitiesService {
       unknown: Number(row.unknown),
     });
     return {
-      technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) },
+      technology: { id: tech.id, kind: tech.kind, name: tech.name, reference: softwareReference(tech.kind, tech.item_number) },
       technology_alerts: tech.vulnerability_alerts,
       system_alerts: await systemAlertsOf(mg, tenantId, tech),
       ...counts,
@@ -1816,7 +1838,7 @@ export class VulnerabilitiesService {
    */
   async publishedForUnused(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
     const identifiers = { products: productsOf(tech.cpe_products), names: readCveNames(tech.cve_names), catalogKey: tech.catalog_key };
     if (tech.lifecycle === 'retired' || (identifiers.products.length === 0 && identifiers.names.length === 0)) return { versions: [] };
     const unused: Array<JudgedVersion & { id: string }> = await mg.query(
@@ -1852,7 +1874,7 @@ export class VulnerabilitiesService {
                          WHERE tv.tenant_id = v.tenant_id AND tv.technology_id = v.technology_id AND tv.technology_version_id = v.id
                            AND ${openRowSql('tv')} AND cardinality(tv.alerting_versions) > 0)) AS alerts
                  FROM technology_versions v
-                 JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id
+                 JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${everyKind('the software read above')}
                 WHERE v.tenant_id = $1 AND v.technology_id = $2) a`,
       [tenantId, technologyId],
     );
@@ -1886,7 +1908,7 @@ export class VulnerabilitiesService {
    */
   async update(idOrRef: string, cveIdRaw: string, body: Record<string, unknown>, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
     const cveId = cveIdOrThrow(cveIdRaw);
     const patch: { state?: VulnerabilityState; note?: string | null } = {};
     if (body.state !== undefined) {
@@ -2055,7 +2077,7 @@ export class VulnerabilitiesService {
   /** Matches the technology again with the cache, under a lock of its row. */
   async rematch(idOrRef: string, opts: VulnOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS, true);
     const result = await this.matcher.matchTenant(mg, tenantId, tech.id);
     // Its products the feed never collected are collected once this transaction has committed, in
     // the background (then matched).
@@ -2077,7 +2099,8 @@ export class VulnerabilitiesService {
     format?: F,
   ): Promise<ListExportFile<F>> {
     const { items } = await this.listRows(filters, opts, applications, false);
-    const headers = ['CVE', 'Severity', 'Score', 'Published', 'Technology reference', 'Technology', 'Publisher', 'Version', 'Match', 'Source', 'State', 'Note', 'Servers', 'Applications', 'Exploited', 'KEV added', 'Ransomware', 'EPSS', 'EPSS percentile', 'EUVD', 'Alerts'];
+    const headers = ['CVE', 'Severity', 'Score', 'Published', 'Technology reference', 'Technology', 'Publisher', 'Version', 'Match', 'Source', 'State', 'Note', 'Servers', 'Applications', 'Exploited', 'KEV added', 'Ransomware', 'EPSS', 'EPSS percentile', 'EUVD', 'Alerts', 'Type', 'Software of'];
+    const kindLabel: Record<SoftwareKind, string> = { technology: 'Technology', utility: 'Utility', application: 'Application' };
     const basisLabel: Record<MatchBasis, string> = {
       version_in_range: 'Version in range',
       sources_disagree: 'To confirm: the sources disagree',
@@ -2107,6 +2130,8 @@ export class VulnerabilitiesService {
       item.epss_percentile == null ? '' : String(item.epss_percentile),
       item.euvd_id ?? '',
       item.alerts ? 'yes' : 'no',
+      kindLabel[item.technology.kind],
+      item.software_of.map((application) => [application.reference, application.name].filter(Boolean).join(' ')).join('; '),
     ]);
     const fileFormat = format ?? ('csv' as F);
     return writeListExport({

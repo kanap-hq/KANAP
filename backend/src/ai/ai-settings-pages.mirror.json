@@ -2404,6 +2404,30 @@
           }
         },
         {
+          "key": "it:pages.settings.vulnerabilities.utilitiesInventoried",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Record the utilities read in the inventory",
+            "fr": "Recenser les utilitaires lus dans l'inventaire",
+            "de": "Im Inventar gelesene Dienstprogramme erfassen",
+            "es": "Registrar las utilidades leídas en el inventario"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.utilitiesAlert",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Include the utilities in vulnerability alerts",
+            "fr": "Inclure les utilitaires dans les alertes de vulnérabilité",
+            "de": "Dienstprogramme in die Schwachstellenwarnungen aufnehmen",
+            "es": "Incluir las utilidades en las alertas de vulnerabilidad"
+          }
+        },
+        {
           "key": "settings:notifications.emailNotifications",
           "installation": false,
           "open": null,

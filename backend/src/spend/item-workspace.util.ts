@@ -3,6 +3,7 @@ import { deriveStatusFromDisabledAt, StatusState } from '../common/status';
 import type { CostCenterKind } from '../cost-centers/cost-center.entity';
 import { AmountScope } from './amounts-write.util';
 import { linkedLineOf } from './budget-nature';
+import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 
 /**
  * What the OPEX and CAPEX workspaces read besides the line itself, in one
@@ -176,7 +177,7 @@ export async function countItemRelations(
          WHERE l.tenant_id = $1 AND l.${t.applications.fk} = $2)::int AS applications,
        (SELECT count(*) FROM ${t.projects.table} l JOIN portfolio_projects p ON p.tenant_id = l.tenant_id AND p.id = l.project_id
          WHERE l.tenant_id = $1 AND l.${t.projects.fk} = $2)::int AS projects,
-       (SELECT count(*) FROM technology_spend_items l JOIN technologies x ON x.tenant_id = l.tenant_id AND x.id = l.technology_id
+       (SELECT count(*) FROM technology_spend_items l JOIN technologies x ON x.tenant_id = l.tenant_id AND x.id = l.technology_id${kindAnd('x', RECORD_KINDS)}
          WHERE l.tenant_id = $1 AND l.spend_item_id = $2)::int AS technologies,
        (SELECT count(*) FROM asset_spend_items l JOIN assets a ON a.tenant_id = l.tenant_id AND a.id = l.asset_id
          WHERE l.tenant_id = $1 AND l.spend_item_id = $2${assetNature})::int AS assets,

@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { AmountScope } from './amounts-write.util';
 import { natureAnd, type BudgetNature } from './budget-nature';
 import { assertLinesEditable } from '../data-access/line-write-checks';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql, type RecordKind } from '../technologies/software-kind';
 
 /**
  * Technologies linked to an OPEX or CAPEX line, from the line's side, on the model of its
@@ -34,13 +35,13 @@ export type ItemTechnologiesDeps = {
   audit: Pick<AuditService, 'log'>;
 };
 
-export type ItemTechnology = { id: string; name: string; reference: string };
+export type ItemTechnology = { id: string; kind: RecordKind; name: string; reference: string };
 
 export async function listItemTechnologies(manager: EntityManager, item: TechnologiesItem): Promise<{ items: ItemTechnology[] }> {
   const rows: ItemTechnology[] = await manager.query(
-    `SELECT t.id, t.name, 'TEC-' || t.item_number AS reference
+    `SELECT t.id, t.kind, t.name, ${softwareReferenceSql('t')} AS reference
        FROM ${LINKS} l
-       JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
+       JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', RECORD_KINDS)}
       WHERE l.tenant_id = $1 AND l.spend_item_id = $2
       ORDER BY t.name ASC, t.id ASC`,
     [item.tenant_id, item.id],
@@ -75,8 +76,9 @@ export async function replaceItemTechnologies(
     throw new NotFoundException(t.itemNotFound);
   }
   if (nextIds.length) {
+    // A utility too: one linked as a technology comes back with the whole set.
     const found: Array<{ id: string }> = await manager.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      `SELECT id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${kindAnd(null, RECORD_KINDS)}`,
       [item.tenant_id, nextIds],
     );
     if (found.length !== nextIds.length) throw new BadRequestException(TECHNOLOGIES_NOT_FOUND);

@@ -101,6 +101,7 @@ const APPLICATION_FIELDS: HistoryFields = {
   retired_date: shown(),
   predecessor_id: shown('application'),
   is_suite: shown(),
+  in_house: shown(),
   criticality: shown(),
   cyber_criticality: shown(),
   data_class: shown(),

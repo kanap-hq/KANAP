@@ -1031,6 +1031,7 @@ export type VulnerabilityDigestItem = {
   score: number | null;
   summary: string | null;
   technologyName: string;
+  /** Empty for the software of an application, which has none. */
   technologyReference: string;
   /** The concerned versions; null is a link that names no version (potentially concerned). */
   versions: Array<string | null>;
@@ -1085,7 +1086,7 @@ export function buildVulnerabilityDigestEmail(params: {
       + (ruledOutMore > 0 ? interpolate(s.ruledOutMore, { count: ruledOutMore }) : ''),
   });
   const rows = shown.map((item) => buildItemRow(
-    `<span style="font-family:${EMAIL_MONO_FONT};">${escapeHtml(item.cveId)}</span> · ${escapeHtml(item.technologyReference)} ${escapeHtml(item.technologyName)}`,
+    `<span style="font-family:${EMAIL_MONO_FONT};">${escapeHtml(item.cveId)}</span> · ${escapeHtml([item.technologyReference, item.technologyName].filter(Boolean).join(' '))}`,
     [escapeHtml(severityOf(item)), escapeHtml(versionsOf(item)), shortSummary(item.summary) ? escapeHtml(shortSummary(item.summary)) : null]
       .filter(Boolean)
       .join('<br>'),
@@ -1107,7 +1108,7 @@ export function buildVulnerabilityDigestEmail(params: {
   const text = joinTextBlocks([
     intro,
     ...shown.map((item) => [
-      `${item.cveId} · ${item.technologyReference} ${item.technologyName}`,
+      `${item.cveId} · ${[item.technologyReference, item.technologyName].filter(Boolean).join(' ')}`,
       severityOf(item),
       versionsOf(item),
     ].join(' · ')),

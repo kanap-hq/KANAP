@@ -4,6 +4,7 @@ import { branchWithoutFix, fixInBranch, type VendorFix } from './kadratis-feed-f
 import { KADRATIS_FEED_KEYS } from './kadratis-feed-keys';
 import { installedVersion, type CatalogBranches } from './vulnerability-arbitration';
 import type { MatchVersion } from './vulnerability-rules';
+import { everyKind } from '../technologies/software-kind';
 
 /** The row of the Kadratis advisories feed in `vulnerability_feed_sources`, and its name in the matching. */
 export const KADRATIS_SOURCE = 'kadratis';
@@ -101,7 +102,7 @@ export async function vendorFixesByRow(mg: Pick<EntityManager, 'query'>, tenantI
   const rows: Array<{ id: string; product: string } & MatchVersion> = await mg.query(
     `SELECT tv.id, t.catalog_key AS product, v.label, v.cpe_version, v.catalog_key
        FROM technology_vulnerabilities tv
-       JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id
+       JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id${everyKind('the rows of the CVE')}
        LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
       WHERE tv.tenant_id = $1 AND tv.cve_id = $2 AND t.catalog_key IS NOT NULL`,
     [tenantId, cveId],

@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import type { LinkSource } from '../common/link-provenance';
 import { deploymentPieces, readDeploymentDesignations } from '../app-instances/deployment-designation';
+import { everyKind, kindAnd } from './software-kind';
 
 /** The pieces of a deployment's label a hosted row carries beside its environment (`deploymentPieces`). */
 export type ReachDeployment = NonNullable<ReturnType<typeof deploymentPieces>>;
@@ -256,6 +257,19 @@ export function inServiceSql(application: string, instance?: string): string {
   return instance ? `(${active(application)} AND ${active(instance)})` : `(${active(application)})`;
 }
 
+/**
+ * The software `software` of a server speaks for the application `application` that runs there: a
+ * technology does, and what the application itself is (`application_technologies` names it). A utility of
+ * the server does not, nor the software another application of the same server is. One rule for the
+ * reach, the counters and the lists; what is no row of `technologies` (a package) is left as it is.
+ */
+export function hostedForApplicationSql(tenant: string, software: string, application: string): string {
+  return `NOT EXISTS (SELECT 1 FROM technologies hk
+                        WHERE hk.tenant_id = ${tenant} AND hk.id = ${software}${kindAnd('hk', ['utility', 'application'])}
+                          AND NOT (hk.kind = 'application' AND EXISTS (SELECT 1 FROM application_technologies hd
+                                    WHERE hd.tenant_id = ${tenant} AND hd.application_id = ${application} AND hd.technology_id = ${software})))`;
+}
+
 /** A hosting: the instance `i` and its application, both in service. */
 const HOSTING_IN_SERVICE = `JOIN applications ap ON ap.tenant_id = $1 AND ap.id = i.application_id AND ${inServiceSql('ap', 'i')}`;
 /** A declaration `d` whose application is in service. */
@@ -372,9 +386,10 @@ export class TechnologyReachService {
              JOIN eff x ON x.asset_id = r.asset_id
              JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
              ${HOSTING_IN_SERVICE}
-            WHERE r.depth = 0
+            WHERE (r.depth = 0
                OR NOT EXISTS (SELECT 1 FROM eff y
-                               WHERE y.app_instance_id = x.app_instance_id AND y.asset_id = ANY(r.path) AND y.asset_id <> r.asset_id)
+                               WHERE y.app_instance_id = x.app_instance_id AND y.asset_id = ANY(r.path) AND y.asset_id <> r.asset_id))
+              AND ${hostedForApplicationSql('$1', 'r.technology_id', 'i.application_id')}
             ORDER BY r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on, r.through_host, r.depth
          ) h
        UNION ALL
@@ -466,10 +481,11 @@ export class TechnologyReachService {
            FROM servers s
            JOIN up u ON u.asset_id = s.asset_id
            JOIN asset_technologies at ON at.tenant_id = $1 AND at.asset_id = u.carrier_id
-          WHERE u.depth = 0
+          WHERE (u.depth = 0
              OR NOT EXISTS (SELECT 1 FROM servers s2
                              WHERE s2.app_instance_id = s.app_instance_id
-                               AND s2.asset_id = ANY(u.path) AND s2.asset_id <> s.asset_id)
+                               AND s2.asset_id = ANY(u.path) AND s2.asset_id <> s.asset_id))
+            AND ${hostedForApplicationSql('$1', 'at.technology_id', 's.application_id')}
           ORDER BY s.app_instance_id, s.asset_id, at.id, u.depth
        )
        SELECT c.application_id AS subject_id, c.technology_id, 'hosted' AS kind, c.technology_version_id, c.installed_version,
@@ -522,6 +538,7 @@ export class TechnologyReachService {
                JOIN (${effectiveAssignmentsSql({ tenant: '$1' })}) x ON x.tenant_id = $1 AND x.asset_id = r.asset_id
                JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
                ${HOSTING_IN_SERVICE}
+              WHERE ${hostedForApplicationSql('$1', 'r.technology_id', 'i.application_id')}
              UNION ALL
              SELECT d.technology_id, d.application_id FROM application_technologies d
               WHERE d.tenant_id = $1 AND d.technology_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}
@@ -562,7 +579,7 @@ export class TechnologyReachService {
          LEFT JOIN servers s ON s.technology_id = t.id
          LEFT JOIN apps a ON a.technology_id = t.id
          LEFT JOIN versions v ON v.technology_id = t.id
-        WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])`,
+        WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])${everyKind('the counters of the rows the caller read')}`,
       [tenantId, technologyIds],
     );
     for (const row of rows) {

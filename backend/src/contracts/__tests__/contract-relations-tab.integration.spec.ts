@@ -233,8 +233,8 @@ async function testPayload() {
     ]);
     assert.match(seed.assets.alpha.reference, /^AST-\d+$/);
     assert.deepEqual(res.technologies, [
-      { id: seed.techs.alpha.id, reference: 'TEC-1', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
-      { id: seed.techs.mid.id, reference: 'TEC-2', name: 'Mid tech', family: 'runtime', vendor: null },
+      { id: seed.techs.alpha.id, reference: 'TEC-1', kind: 'technology', name: 'Alpha tech', family: 'database', vendor: 'Oracle' },
+      { id: seed.techs.mid.id, reference: 'TEC-2', kind: 'technology', name: 'Mid tech', family: 'runtime', vendor: null },
     ]);
 
     const byId = new Map(res.suggestions.map((row) => [row.id, row]));

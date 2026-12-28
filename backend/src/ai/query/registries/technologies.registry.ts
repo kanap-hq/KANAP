@@ -9,6 +9,7 @@ import {
   technologyServerFiguresJoin,
   technologySupportStatusSql,
 } from '../ai-technologies.query';
+import { kindAnd } from '../../../technologies/software-kind';
 
 /**
  * Technologies (lot C2b): read through `listAiTechnologies` (`ai-technologies.query.ts`), which
@@ -227,13 +228,15 @@ export const technologiesRegistry: AiEntityFilterRegistry = {
   aggregate: {
     baseTable: 'technologies',
     alias: 't',
+    // The utilities and the software of the applications are no technology.
+    baseWhere: `t.kind = 'technology'`,
     groupFields: {
       family: { expression: 't.family' },
       // Grouped without case, as the publisher filter compares: one group per publisher, named by
       // its first spelling in binary order (capitals first).
       publisher: {
         expression: `(SELECT min(pt.editor COLLATE "C") FROM technologies pt
-                       WHERE pt.tenant_id = t.tenant_id AND lower(pt.editor) = lower(t.editor))`,
+                       WHERE pt.tenant_id = t.tenant_id AND lower(pt.editor) = lower(t.editor)${kindAnd('pt', ['technology'])})`,
       },
       hosting_type: { expression: 't.hosting_type' },
       lifecycle: { expression: 't.lifecycle' },

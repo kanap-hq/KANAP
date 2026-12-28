@@ -114,6 +114,7 @@ export const EXPORT_RESOURCE_KEYS: Readonly<Record<string, string>> = {
   'technologies/reports/administration': 'administrationView',
   'technologies/reports/end-of-support': 'endOfSupportReport',
   users: 'users',
+  utilities: 'utilities',
   vulnerabilities: 'vulnerabilities',
   'vulnerabilities/updates': 'vulnerabilityUpdates',
   'working-day-profiles': 'workingDayCalendars',
