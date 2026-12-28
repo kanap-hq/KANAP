@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, CircularProgress, MenuItem, MenuList, Popover, TextField } from '@mui/material';
+import { Box, CircularProgress, MenuItem, MenuList, Popover, TextField, type Theme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { fieldResetSx } from '../../../theme/formSx';
 import { ofAnotherVersion, type VersionPrefixes } from './installedVersionFit';
@@ -43,6 +43,17 @@ type Props = {
   onClose: () => void;
 };
 
+/** Both fields of the panel look like fields: the number has to be seen as one to type. */
+const fieldSx = (theme: Theme) => ({
+  px: 0.75,
+  py: 0.375,
+  border: 1,
+  borderColor: theme.palette.kanap.border.default,
+  borderRadius: 0.75,
+  bgcolor: theme.palette.kanap.bg.composer,
+  '& input': { fontSize: 13, py: 0.25 },
+});
+
 const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.primary' } as const;
 
 /**
@@ -52,7 +63,7 @@ const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.prima
  * the same label without case, `22.04` for `22.04 LTS`, `2022 Datacenter` for `2022`): that version
  * is offered, never the creation the server would not make. Enter takes it, else the first version
  * that contains the text; it creates the label typed only when no version matches.
- * Under the list, the exact number installed: saved with the version chosen, or alone (Enter, or a
+ * Between the field and the list, the exact number installed: saved with the version chosen, or alone (Enter, or a
  * click away) on a link that exists. Escape leaves the link as it is. A number that reads as one of
  * another version (`ofAnotherVersion`) is said in one line, and saved all the same.
  */
@@ -114,19 +125,41 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           if (event.key === 'Enter') { event.preventDefault(); submit(); }
         }}
         inputProps={{ 'aria-label': label, role: 'combobox', 'aria-expanded': true }}
-        sx={[fieldResetSx, (theme) => ({
-          mb: 0.75,
-          px: 0.75,
-          py: 0.375,
-          borderRadius: 0.75,
-          bgcolor: theme.palette.kanap.bg.composer,
-          '& input': { fontSize: 13, py: 0.25 },
-        })]}
+        sx={[fieldResetSx, fieldSx, { mb: 0.75 }]}
       />
+      <Box
+        component="label"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75, pl: 0.75, fontSize: 12, color: 'kanap.text.secondary' }}
+      >
+        <Box component="span" sx={{ flexShrink: 0 }}>{t('workspace.technology.versionPicker.exact')}</Box>
+        <TextField
+          fullWidth
+          size="small"
+          variant="standard"
+          placeholder={t('workspace.technology.versionPicker.exactPlaceholder')}
+          value={number}
+          onChange={(event) => setNumber(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            // A version typed or a link to create: Enter takes the version, the number with it.
+            if (typed) submit();
+            else if (onNumber) saveNumber();
+            else listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+          }}
+          inputProps={{ maxLength: INSTALLED_VERSION_MAX }}
+          sx={[fieldResetSx, fieldSx]}
+        />
+      </Box>
+      {isOther && (
+        <Box role="status" sx={{ mb: 0.75, px: 0.75, fontSize: 12, color: 'kanap.text.tertiary' }}>
+          {t('workspace.technology.versionPicker.exactOther', { version: version.label })}
+        </Box>
+      )}
       {!versions ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={18} /></Box>
       ) : (
-        <MenuList ref={listRef} role="listbox" aria-label={label} dense disablePadding sx={{ py: 0.25, maxHeight: 300, overflowY: 'auto' }}>
+        <MenuList ref={listRef} role="listbox" aria-label={label} dense disablePadding sx={{ py: 0.25, maxHeight: 260, overflowY: 'auto' }}>
           {!typed && (
             <MenuItem role="option" aria-selected={current === null} selected={current === null} onClick={() => pick({ technology_version_id: null })} sx={{ ...itemSx, color: 'kanap.text.secondary' }}>
               {t('workspace.technology.versionPicker.unknown')}
@@ -150,35 +183,6 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
             </MenuItem>
           )}
         </MenuList>
-      )}
-      <Box
-        component="label"
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75, pt: 0.75, px: 0.75, borderTop: 1, borderColor: 'kanap.border.soft', fontSize: 12, color: 'kanap.text.secondary' }}
-      >
-        <Box component="span" sx={{ flexShrink: 0 }}>{t('workspace.technology.versionPicker.exact')}</Box>
-        <TextField
-          fullWidth
-          size="small"
-          variant="standard"
-          placeholder={t('workspace.technology.versionPicker.exactPlaceholder')}
-          value={number}
-          onChange={(event) => setNumber(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            // A version typed or a link to create: Enter takes the version, the number with it.
-            if (typed) submit();
-            else if (onNumber) saveNumber();
-            else listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
-          }}
-          inputProps={{ maxLength: INSTALLED_VERSION_MAX }}
-          sx={[fieldResetSx, { '& input': { fontSize: 13, py: 0.25 } }]}
-        />
-      </Box>
-      {isOther && (
-        <Box role="status" sx={{ mt: 0.25, px: 0.75, fontSize: 12, color: 'kanap.text.tertiary' }}>
-          {t('workspace.technology.versionPicker.exactOther', { version: version.label })}
-        </Box>
       )}
     </Popover>
   );
