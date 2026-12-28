@@ -6286,6 +6286,52 @@
       }
     }
   ],
+  "inventory_differences": [
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "version_differs",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": "00000000-0000-4000-8000-000000000003",
+        "application_id": null,
+        "recorded_value": "8.3.1",
+        "inventory_value": "8.3.6",
+        "answer": null
+      },
+      "after": {
+        "difference": "version_differs",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": "00000000-0000-4000-8000-000000000003",
+        "application_id": null,
+        "recorded_value": "8.3.1",
+        "inventory_value": "8.3.6",
+        "answer": "take"
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "no_deployment",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "take"
+      },
+      "after": {
+        "difference": "no_deployment",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "keep"
+      }
+    }
+  ],
   "inventory_software": [
     {
       "action": "update",

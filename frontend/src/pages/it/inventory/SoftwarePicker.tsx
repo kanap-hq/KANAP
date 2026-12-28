@@ -37,10 +37,12 @@ async function search(q: string, language: string, sources: { cveNames: boolean;
   ];
 }
 
-/** What a software is: its proposals, anything a search finds, a new technology or a new application. One answer for all of `rows`. */
-export default function SoftwarePicker({ rows, onPick, onClose }: {
-  rows: InventorySoftware[];
+/** What a software is: its proposals, anything a search finds, a new technology or a new application. */
+export default function SoftwarePicker({ row, onPick, onIgnore, onClose }: {
+  row: InventorySoftware;
   onPick: (target: InventoryNamedTarget) => void;
+  /** Present where the row has no such answer beside it. */
+  onIgnore?: () => void;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('it');
@@ -57,22 +59,19 @@ export default function SoftwarePicker({ rows, onPick, onClose }: {
     placeholderData: (previous) => previous,
   });
 
-  const [first] = rows;
-  const one = rows.length === 1;
   const choice = (target: InventoryNamedTarget, key: string, more: Array<string | null | false> = []): Choice => ({
     key,
     label: target.name,
     detail: [targetKind(t, target), 'editor' in target && publisherName(target.editor) ? t(`${K}picker.publisher`, { name: publisherName(target.editor) }) : null, ...more].filter(Boolean).join(' · '),
     onPick: () => onPick(target),
   });
-  const newName = q || first.name;
-  // A publisher common to every row, or none: a new technology does not take one at random.
-  const editor = rows.every(({ publisher }) => publisher === first.publisher) ? publisherName(first.publisher) || null : null;
+  const newName = q || row.name;
+  const editor = publisherName(row.publisher) || null;
   const created = (hint: string) => [newName, editor && t(`${K}picker.publisher`, { name: editor }), hint].filter(Boolean).join(' · ');
   return (
     <ChoiceDialog
-      title={t(`${K}picker.softwareTitle`, { count: rows.length, name: first.name })}
-      subtitle={one ? [first.versions.map(({ version }) => version).filter(Boolean).join(', '), publisherName(first.publisher)].filter(Boolean).join(' · ') : undefined}
+      title={t(`${K}picker.softwareTitle`, { name: row.name })}
+      subtitle={[row.versions.map(({ version }) => version).filter(Boolean).join(', '), publisherName(row.publisher)].filter(Boolean).join(' · ') || undefined}
       searchLabel={t(`${K}picker.searchSoftware`)}
       onSearch={setQ}
       searching={found.isFetching}
@@ -82,8 +81,8 @@ export default function SoftwarePicker({ rows, onPick, onClose }: {
         {
           key: 'proposals',
           label: t(`${K}picker.proposals`),
-          choices: one && !q ? first.candidates.map((candidate) => choice(candidate, `candidate:${candidate.choice}`, [
-            candidate.choice === first.suggested && first.decision_note,
+          choices: !q ? row.candidates.map((candidate) => choice(candidate, `candidate:${candidate.choice}`, [
+            candidate.choice === row.suggested && row.decision_note,
             candidate.same_publisher === false && t(`${K}picker.otherPublisher`),
             (candidate.known_cves ?? 0) > 0 && t(`${K}picker.knownCves`, { count: candidate.known_cves ?? 0 }),
           ])) : [],
@@ -95,6 +94,7 @@ export default function SoftwarePicker({ rows, onPick, onClose }: {
             key: 'new-application', label: t(`${K}proposal.new_application`), detail: created(t(`${K}picker.newApplicationHint`)), onPick: () => onPick({ kind: 'new_application', name: newName, editor }),
           }] : []),
         ] },
+        { key: 'ignore', label: t(`${K}picker.otherwise`), choices: onIgnore ? [{ key: 'ignore', label: t(`${K}actions.ignore`), detail: t(`${K}picker.ignoreHint`), onPick: onIgnore }] : [] },
       ]}
     />
   );

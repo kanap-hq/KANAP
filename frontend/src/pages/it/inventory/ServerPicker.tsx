@@ -28,7 +28,7 @@ export function serverProposals(t: TFunction, row: InventoryServer): Proposal[] 
 }
 
 /** Which record a machine is: those that look like it, any a search finds, or a new one. */
-export default function ServerPicker({ name, title, subtitle, searchLabel, proposals, clusters = false, newLabel, onPick, onCreate, onClose }: {
+export default function ServerPicker({ name, title, subtitle, searchLabel, proposals, clusters = false, newLabel, onPick, onCreate, onIgnore, onClose }: {
   name: string;
   title: string;
   subtitle?: string;
@@ -40,6 +40,8 @@ export default function ServerPicker({ name, title, subtitle, searchLabel, propo
   onPick: (asset: InventoryAssetRef) => void;
   /** Absent when a new record is what is proposed already. */
   onCreate?: () => void;
+  /** Present where the row has no such answer beside it. */
+  onIgnore?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation('it');
@@ -76,6 +78,7 @@ export default function ServerPicker({ name, title, subtitle, searchLabel, propo
           })) : [],
         },
         { key: 'new', label: t(`${K}picker.new`), choices: onCreate ? [{ key: 'new', label: name, detail: newLabel, onPick: onCreate }] : [] },
+        { key: 'ignore', label: t(`${K}picker.otherwise`), choices: onIgnore ? [{ key: 'ignore', label: t(`${K}actions.ignore`), detail: t(`${K}picker.ignoreHint`), onPick: onIgnore }] : [] },
       ]}
     />
   );

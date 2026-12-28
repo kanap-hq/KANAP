@@ -1169,7 +1169,7 @@ export class InventoryApplyService {
     }
     await writeAuditLogs(mg, kept.map((key) => {
       const [{ kind, answer: before, server, technology, application_id, recorded, read }] = rows.get(key)!;
-      const said = { difference: kind, asset_id: server.asset?.id ?? null, technology_id: technology?.id ?? null, application_id, recorded: recorded?.version ?? null, read: read?.version ?? null };
+      const said = { difference: kind, asset_id: server.asset?.id ?? null, technology_id: technology?.id ?? null, application_id, recorded_value: recorded?.installed_version ?? recorded?.version ?? null, inventory_value: read?.version ?? null };
       return { table: 'inventory_differences', recordId: (server.id ?? server.asset!.id), action: 'update' as const, before: { ...said, answer: before }, after: { ...said, answer }, userId, ...audit };
     }));
     return { updated: kept.length, skipped };

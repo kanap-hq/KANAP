@@ -1,0 +1,619 @@
+import React from 'react';
+import { Alert, Box, Button, TextField } from '@mui/material';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import {
+  inventoryApi,
+  type InventoryApplied,
+  type InventoryDifferenceAnswer,
+  type InventoryDifferencePage,
+  type InventoryGlpi,
+  type InventoryListParams,
+  type InventoryNamedTarget,
+  type InventoryNewAsset,
+  type InventoryPage,
+  type InventoryPreview,
+  type InventoryServer,
+  type InventorySoftware,
+  type InventorySummary,
+} from '../../../api/endpoints/inventory';
+import { useAuth } from '../../../auth/AuthContext';
+import { KanapDialog, WorkingLabel } from '../../../components/design';
+import { HistoryPanelButton } from '../../../components/history/RecordHistoryButton';
+import { useNotify } from '../../../components/notify/NotifyProvider';
+import { useFeatures } from '../../../config/FeaturesContext';
+import useDebouncedValue from '../../../hooks/useDebouncedValue';
+import { useLocationOptions } from '../../../hooks/useLocationOptions';
+import { useLocale } from '../../../i18n/useLocale';
+import { formatShortDateTime } from '../../../lib/dateFormat';
+import { tealLinkSx } from '../../../theme/formSx';
+import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import ApplicationSummary from './ApplicationSummary';
+import DetailDialog, { type DetailOf } from './DetailDialog';
+import { byKey, differencePage, differenceWords, type DifferenceRow } from './differenceText';
+import FileDrop from './FileDrop';
+import { GlpiOff, GlpiReadButton, GlpiSourceLine } from './GlpiSource';
+import {
+  ChangeGroup, ChangeRow, Changes, Empty, Fold, IMPORT_WIDTH, ImportHeader, KadMark, More, Nothing, Questions, ResultLine, Section, SourceText, Tag,
+  type Change, type Question,
+} from './importParts';
+import InventoryHistory from './InventoryHistory';
+import { serverQuestion, serversText, softwareQuestion, unreadableText, updatesText, versionsText } from './inventoryQuestions';
+import { isWithheld, K, osText, reasonText, sourceName, sourceText, targetName, targetRef } from './inventoryText';
+import KadProgress from './KadProgress';
+import NewServers from './NewServers';
+import NewServersDialog from './NewServersDialog';
+import ServerPicker, { serverProposals } from './ServerPicker';
+import SetAsideGroups from './SetAsideGroups';
+import SoftwarePicker from './SoftwarePicker';
+import { grouped, INVENTORY_KEY, PREVIEW_KEY, rowKeyOf, useInventoryDecisions, type DecisionStep } from './useInventoryDecisions';
+import { useRows } from './useRows';
+
+/** The most the server gives at once: to read a whole list. */
+const ALL = 200;
+const KAD_POLL_MS = 3000;
+const LIST_KEY = [...INVENTORY_KEY, 'list'] as const;
+/** The lines the inventory and the records keep saying differently, among what is left aside. */
+const KEPT = 'kept_as_is';
+
+const idOf = ({ id }: { id: string }) => id;
+const differenceId = ({ kind, server, key, technology }: { kind: string; key: string; server: { id: string | null }; technology: { id: string } | null }) => [kind, key, server.id, technology?.id].join('|');
+
+/** Every row of a list, on screen or not. */
+async function readAll<T>(read: (params: InventoryListParams) => Promise<InventoryPage<T>>, params: InventoryListParams): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const found = await read({ ...params, page, limit: ALL });
+    rows.push(...found.items);
+    if (found.items.length === 0 || page * found.limit >= found.total) return rows;
+  }
+}
+
+type Asking = { ask: 'software'; row: InventorySoftware; settled: boolean } | { ask: 'server'; row: InventoryServer; settled: boolean } | { ask: 'create'; row: InventoryServer };
+/** What was on screen when the button was pressed, and what the server answered. */
+type Result = { software: number; updates: number; report: InventoryApplied };
+
+/**
+ * A file or GLPI, on one screen: what Kadratis asks, what will change, what is left aside. The answers
+ * are kept as they are given; one button writes everything that is ready. `glpi`: the state of its reading.
+ */
+export default function InventoryReview({ sources, source, glpi }: { sources: React.ReactNode; source: 'file' | 'glpi'; glpi?: InventoryGlpi }) {
+  const { t } = useTranslation(['it', 'errors', 'common']);
+  const locale = useLocale();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
+  const { config } = useFeatures();
+  const { hasLevel } = useAuth();
+  const applications = hasLevel('applications', 'member');
+  const locations = useLocationOptions();
+  const [searchParams] = useSearchParams();
+
+  // ---------- What the person looks at ----------
+  const [typed, setTyped] = React.useState('');
+  const q = useDebouncedValue(typed.trim(), 250);
+  const [asideOpen, setAsideOpen] = React.useState(searchParams.get('list') === 'set_aside');
+  const [reason, setReason] = React.useState<string | null>(null);
+  const [asking, setAsking] = React.useState<Asking | null>(null);
+  const [detail, setDetail] = React.useState<DetailOf | null>(null);
+  /** The place of another file, over the lists. */
+  const [dropping, setDropping] = React.useState(false);
+  const [notes, setNotes] = React.useState<string[]>([]);
+  /** The questions, while Kad is still answering some. */
+  const [peeking, setPeeking] = React.useState(false);
+  const [startingKad, setStartingKad] = React.useState(false);
+  const [working, setWorking] = React.useState(false);
+  const [writing, setWriting] = React.useState(false);
+  const [result, setResult] = React.useState<Result | null>(null);
+  const [reporting, setReporting] = React.useState(false);
+
+  const { leaving, refusal, setRefusal, decide, forget, refresh, settled } = useInventoryDecisions();
+  const readAgain = React.useCallback(() => {
+    forget();
+    setResult(null);
+    setPeeking(false);
+    void refresh();
+  }, [forget, refresh]);
+
+  // ---------- What the server says ----------
+  const summaryKey = [...INVENTORY_KEY, 'summary', source];
+  const summaryQuery = useQuery({
+    queryKey: summaryKey,
+    queryFn: () => inventoryApi.summary(source),
+    refetchInterval: (query) => (query.state.data?.kad?.state === 'running' ? KAD_POLL_MS : false),
+  });
+  const summary = summaryQuery.data;
+  const kad = summary?.kad;
+  const kadRuns = kad?.state === 'running';
+  // The pass the page already knew when it opened, or that the person closed: a later one says what it did.
+  const [knownPass, setKnownPass] = React.useState<string | null>();
+  const lastPass = kad?.last ?? null;
+  if (kad && knownPass === undefined) setKnownPass(lastPass?.id ?? null);
+  const ended = !kadRuns && knownPass !== undefined && lastPass && lastPass.id !== knownPass ? lastPass : null;
+
+  const read = summary?.sources.find((one) => one.source === source);
+  const started = !!read;
+  const toUpdate = summary?.servers_to_update ?? 0;
+  const common: InventoryListParams = { source, ...(q ? { q } : {}) };
+  const bySoftware = { ...common, sort: config.features.cveNames ? 'vulnerabilities' as const : 'servers' as const, direction: 'desc' as const };
+  const byName = { ...common, sort: 'name' as const, direction: 'asc' as const };
+  const some = (count: number | undefined) => started && (count ?? 0) > 0;
+
+  /** One list of the server, for these parameters. */
+  const listOf = <T,>(name: string, params: InventoryListParams, read: (params: InventoryListParams) => Promise<InventoryPage<T>>) => ([[...LIST_KEY, name, params], (page: { page: number; limit: number }) => read({ ...params, ...page })] as const);
+  const askedServers = useRows(...listOf('questions-servers', { ...byName, state: 'to_decide' }, inventoryApi.listServers), idOf, some(summary?.servers.to_decide));
+  const askedSoftware = useRows(...listOf('questions-software', { ...bySoftware, state: 'to_decide' }, inventoryApi.listSoftware), idOf, some(summary?.software.to_decide));
+  const created = useRows(...listOf('created', { ...byName, state: 'ready', action: 'create' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
+  const linked = useRows(...listOf('linked', { ...byName, state: 'ready', action: 'link' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
+  const updated = useRows(...listOf('updated', { ...byName, state: 'applied', updates: true }, inventoryApi.listServers), idOf, some(toUpdate));
+  const software = useRows(...listOf('software', { ...bySoftware, state: 'ready' }, inventoryApi.listSoftware), idOf, some(summary?.software.ready));
+  const aside = (kind: 'software' | 'servers') => started && asideOpen && !!reason && reason !== KEPT && some(summary?.set_aside_reasons[kind][reason]);
+  const asideServers = useRows(...listOf('aside-servers', { ...byName, state: 'set_aside', reason: reason ?? undefined }, inventoryApi.listServers), idOf, aside('servers'));
+  const asideSoftware = useRows(...listOf('aside-software', { ...bySoftware, state: 'set_aside', reason: reason ?? undefined }, inventoryApi.listSoftware), idOf, aside('software'));
+  const differencesOf = (answer: 'open' | InventoryDifferenceAnswer) => ({ page, limit }: InventoryListParams) => inventoryApi.differences({ answer, source, ...(q ? { q } : {}), page, limit });
+  // The counts alone, whatever is searched.
+  const countsKey = [...INVENTORY_KEY, 'differences', source];
+  const differenceCounts = useQuery({ queryKey: countsKey, queryFn: () => inventoryApi.differences({ answer: 'open', source, page: 1, limit: 1 }), enabled: started });
+  const differs = differenceCounts.data?.counts ?? { open: 0, take: 0, keep: 0 };
+  const askedDifferences = useRows(...listOf('questions-differences', common, differencesOf('open')), differenceId, some(differs.open));
+  const takenDifferences = useRows(...listOf('taken', common, differencesOf('take')), differenceId, some(differs.take));
+  const keptDifferences = useRows(...listOf('kept', common, differencesOf('keep')), differenceId, asideOpen && reason === KEPT && some(differs.keep));
+
+  const toWrite = (summary ? summary.software.ready + summary.servers.ready : 0) + toUpdate + differs.take;
+  const previewKey = [...PREVIEW_KEY, source];
+  const readPreview = () => inventoryApi.preview({ source });
+  // Read with the lists: the button writes what they show, and nothing that came since.
+  useQuery({ queryKey: previewKey, queryFn: readPreview, enabled: started && toWrite > 0 });
+
+  // The end of a reading of GLPI: the lists have changed.
+  const glpiRuns = glpi?.last.status === 'running';
+  const wasRead = React.useRef(glpiRuns);
+  React.useEffect(() => {
+    if (wasRead.current && !glpiRuns) readAgain();
+    wasRead.current = glpiRuns;
+  }, [glpiRuns, readAgain]);
+
+  // What Kad settles joins what will change as he goes. The questions wait for the end: none slides under the pointer.
+  const progress = summary && JSON.stringify([kad?.state, kad?.remaining, summary.software, summary.servers, summary.servers_to_update]);
+  const lastProgress = React.useRef(progress);
+  const wasRunning = React.useRef(kadRuns);
+  React.useEffect(() => {
+    const changed = lastProgress.current !== undefined && lastProgress.current !== progress;
+    const followed = kadRuns || wasRunning.current;
+    lastProgress.current = progress;
+    wasRunning.current = kadRuns;
+    if (!changed || !followed) return;
+    void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+    void queryClient.invalidateQueries({ queryKey: LIST_KEY, predicate: ({ queryKey }) => !kadRuns || !String(queryKey[2]).startsWith('questions') });
+  }, [kadRuns, progress, queryClient]);
+
+  // ---------- The answers ----------
+  const send = (steps: DecisionStep[], message: (changed: number) => string) => { setResult(null); void decide(steps, message); };
+  /** "Grafana: ignored", or "3 accepted". */
+  const said = (key: string, name: string | null, values: Record<string, string> = {}) => (changed: number) => (
+    name === null ? t(`${K}done.${key}`, { count: changed, ...values }) : t(`${K}done.${key}`, { name, ...values })
+  );
+  const onSoftware = (row: InventorySoftware, decision: Extract<DecisionStep, { kind: 'software' }>['decision'], done: string, values?: Record<string, string>) => (
+    send([{ kind: 'software', rows: [row], decision }], said(done, row.name, values))
+  );
+  const onServer = (row: InventoryServer, decision: Extract<DecisionStep, { kind: 'servers' }>['decision'], done: string, values?: Record<string, string>) => (
+    send([{ kind: 'servers', rows: [row], decision }], said(done, row.name, values))
+  );
+  const linkTo = (row: InventorySoftware, target: InventoryNamedTarget) => {
+    setAsking(null);
+    onSoftware(row, { action: 'link', target: targetRef(target) }, target.kind === 'new' || target.kind === 'new_application' ? target.kind : 'chosen', { target: targetName(t, target) });
+  };
+  const create = (row: InventoryServer) => {
+    // The server proposes the type, the environment and the site; without any site there is nothing to propose.
+    if (locations.data?.length === 0) setAsking({ ask: 'create', row });
+    else { setAsking(null); onServer(row, { action: 'create' }, 'newServer'); }
+  };
+  const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null) => (
+    send([{ kind: 'differences', rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
+  );
+  const acceptSuggested = async () => {
+    setWorking(true);
+    try {
+      const asked = { source, state: 'to_decide' as const, suggested: true };
+      const [servers, rows] = await Promise.all([
+        (summary?.suggested_by_kad?.servers ?? 0) > 0 ? readAll(inventoryApi.listServers, asked) : [],
+        (summary?.suggested_by_kad?.software ?? 0) > 0 ? readAll(inventoryApi.listSoftware, asked) : [],
+      ]);
+      send([{ kind: 'servers', rows: servers, decision: { action: 'accept' } }, { kind: 'software', rows, decision: { action: 'accept' } }], said('accepted', null));
+      await settled();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  /** The values chosen and not read again yet, by server. */
+  const [drafts, setDrafts] = React.useState<Readonly<Record<string, InventoryNewAsset>>>({});
+  const assetOf = (row: InventoryServer): InventoryNewAsset => drafts[row.id] ?? row.proposal?.asset ?? { kind: '', environment: 'prod', location_id: '' };
+  const edits = React.useRef(0);
+  /** One value of a new server, or of all of them: it shows at once and is kept as it is chosen. */
+  const changeServers = async (one: InventoryServer | null, patch: Partial<InventoryNewAsset>) => {
+    setResult(null);
+    edits.current += 1;
+    const mine = edits.current;
+    const now = (rows: readonly InventoryServer[]) => setDrafts((before) => ({ ...before, ...Object.fromEntries(rows.map((row) => [row.id, { ...(before[row.id] ?? assetOf(row)), ...patch }])) }));
+    const shown = one ? [one] : created.rows;
+    const known = new Map(shown.map((row) => [row.id, { ...assetOf(row), ...patch }]));
+    now(shown);
+    try {
+      // An earlier choice reaches the server first: all the rows are read with it.
+      await settled();
+      const rows = one ? [one] : await readAll(inventoryApi.listServers, { source, state: 'ready', action: 'create', sort: 'name', direction: 'asc' });
+      const groups = grouped(rows, (row) => ({ decision: known.get(row.id) ?? { ...row.proposal!.asset!, ...patch } }));
+      await decide(groups.map(({ rows: chosen, decision }) => ({ kind: 'servers', rows: chosen, decision: { action: 'create', asset: decision } })), null);
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}refusal.failed`)));
+    } finally {
+      // A later choice still shows its own.
+      if (mine === edits.current) setDrafts({});
+    }
+  };
+
+  const letKadCheck = async () => {
+    setStartingKad(true);
+    try {
+      const { started: begun } = await inventoryApi.runKad();
+      if (!begun) notify({ message: t(`${K}kad.nothing`), tone: 'info' });
+      await queryClient.invalidateQueries({ queryKey: [...INVENTORY_KEY, 'summary'] });
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}kad.runFailed`)));
+    } finally {
+      setStartingKad(false);
+    }
+  };
+
+  const write = async () => {
+    setWriting(true);
+    setRefusal(null);
+    setResult(null);
+    try {
+      // The answers just given count: the plan is the one of the lists they leave.
+      await settled();
+      const { digest } = await queryClient.fetchQuery<InventoryPreview>({ queryKey: previewKey, queryFn: readPreview, staleTime: Infinity });
+      // Counted with that plan: an answer given just before the click is in it.
+      const ready = queryClient.getQueryData<InventorySummary>(summaryKey);
+      const taken = queryClient.getQueryData<InventoryDifferencePage>(countsKey)?.counts.take ?? 0;
+      const report = await inventoryApi.apply(digest, { source });
+      forget();
+      setResult({ software: ready?.software.ready ?? 0, updates: (ready?.servers_to_update ?? 0) + taken, report });
+      await refresh();
+      // The records and what is read from them.
+      void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^(asset|technolog|vulnerabilit|application)/.test(String(queryKey[0])) });
+    } catch (error) {
+      const changed = getApiErrorCode(error as Parameters<typeof getApiErrorCode>[0]) === 'inventory_changed';
+      if (changed) await refresh();
+      setRefusal(changed ? t(`${K}review.changed`) : getApiErrorMessage(error, t, t(`${K}apply.failed`)));
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  // ---------- The rows ----------
+  const stays = (kind: DecisionStep['kind']) => (row: { id: string }) => !leaving.has(rowKeyOf(kind, row.id));
+  const kadAnswers = kad?.state === 'idle' || kadRuns;
+  const open = (kind: 'software' | 'servers', row: { id: string; name: string }) => () => setDetail({ kind, id: row.id, name: row.name });
+  const differenceRows = (rows: Parameters<typeof byKey>[0]) => byKey(rows).filter(({ row }) => !leaving.has(rowKeyOf('differences', row.key)));
+  const questions: Question[] = [
+    ...askedServers.rows.filter(stays('servers')).map((row): Question => ({
+      key: `servers:${row.id}`, name: row.name, onOpen: open('servers', row), version: osText(row.os),
+      ...serverQuestion(t, row, kadAnswers, {
+        accept: () => onServer(row, { action: 'accept' }, 'accepted'),
+        create: () => create(row),
+        choose: () => setAsking({ ask: 'server', row, settled: false }),
+        ignore: () => onServer(row, { action: 'set_aside' }, 'ignored'),
+      }),
+    })),
+    ...askedSoftware.rows.filter(stays('software')).map((row): Question => ({
+      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), on: t(`${K}review.on`, { servers: serversText(t, row) }),
+      ...softwareQuestion(t, row, kadAnswers, applications, {
+        accept: () => onSoftware(row, { action: 'accept' }, row.suggested === 'set_aside' ? 'ignored' : 'accepted'),
+        link: (target) => linkTo(row, target),
+        choose: () => setAsking({ ask: 'software', row, settled: false }),
+        ignore: () => onSoftware(row, { action: 'set_aside' }, 'ignored'),
+      }),
+    })),
+    ...differenceRows(askedDifferences.rows).map((item): Question => {
+      const words = differenceWords(t, locale, item);
+      const page = differencePage(item.row);
+      return {
+        key: `differences:${item.row.key}`, name: words.name, on: words.on && t(`${K}review.on`, { servers: words.on }), ask: words.ask, why: words.why,
+        answers: [
+          ...(words.take ? [{ key: 'take', label: words.take, onClick: () => answerDifference(item, words.name, 'take') }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
+          { key: 'keep', label: words.keep, onClick: () => answerDifference(item, words.name, 'keep') },
+        ],
+      };
+    }),
+  ];
+  const edit = (onClick: () => void) => ({ key: 'edit', label: t(`${K}actions.edit`), onClick });
+  const cancel = (onClick: () => void) => ({ key: 'cancel', label: t(`${K}actions.cancel`), onClick });
+  /** A person's answer is taken back; what Kadratis or Kad said is corrected. */
+  const correct = (row: InventoryServer | InventorySoftware) => (row.decided_by === 'person'
+    ? cancel(() => ('versions' in row ? onSoftware(row, 'undo', 'takenBack') : onServer(row, 'undo', 'takenBack')))
+    : edit(() => setAsking('versions' in row ? { ask: 'software', row, settled: true } : { ask: 'server', row, settled: true })));
+  const byKad = (row: InventoryServer | InventorySoftware) => (row.decided_by === 'kad' ? <KadMark why={row.decision_note} /> : null);
+  const newRows = created.rows.filter(stays('servers'));
+  const serverChange = (row: InventoryServer): Change => ({
+    key: `servers:${row.id}`, name: row.name, onOpen: open('servers', row), note: osText(row.os) || null,
+    to: (
+      <>
+        {row.asset && <div>{row.asset.name}{row.asset.reference && <Tag>{row.asset.reference}</Tag>}</div>}
+        {updatesText(t, row.updates).map((text) => <div key={text}>{text}</div>)}
+      </>
+    ),
+    side: byKad(row) ?? (row.state === 'ready' ? reasonText(t, row) : null),
+    actions: [correct(row)],
+  });
+  const linkedRows = linked.rows.filter(stays('servers')).map(serverChange);
+  const updatedRows = [
+    ...updated.rows.filter(stays('servers')).map(serverChange),
+    ...differenceRows(takenDifferences.rows).map((item): Change => {
+      const words = differenceWords(t, locale, item);
+      return {
+        key: `differences:${item.row.key}`, name: words.name, to: words.change, side: words.on,
+        actions: [cancel(() => answerDifference(item, words.name, null))],
+      };
+    }),
+  ];
+  const softwareRows = software.rows.filter(stays('software')).map((row): Change => {
+    const { target, fills } = row;
+    const fresh = target && !isWithheld(target) && !('reference' in target);
+    const filled = fills?.total ? [t(`${K}proposal.number`, { numbers: fills.items.map(({ number }) => number).join(', ') }), fills.total > fills.items.length && t(`${K}versions.more`, { count: fills.total - fills.items.length })].filter(Boolean).join(' · ') : null;
+    return {
+      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), note: unreadableText(t, row) || null,
+      to: target && (
+        <>
+          {targetName(t, target)}
+          {fresh ? <Tag>{t(`${K}proposal.${target.kind === 'new_application' ? 'newApplicationTag' : 'newTechnologyTag'}`)}</Tag> : 'reference' in target && target.reference && <Tag>{target.reference}</Tag>}
+          {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
+        </>
+      ),
+      side: <>{serversText(t, row)}{row.decided_by === 'kad' && <>{' · '}{byKad(row)}</>}</>,
+      actions: [correct(row)],
+    };
+  });
+  const back = (onClick: () => void) => ({ key: 'back', label: t(`${K}actions.takeBack`), onClick });
+  const why = (row: InventoryServer | InventorySoftware) => (row.reason === 'person' ? reasonText(t, row) : row.decision_note);
+  /** What a rule left aside comes back by saying what it is. */
+  const asideRows: Change[] = [
+    ...asideServers.rows.filter(stays('servers')).map((row): Change => ({
+      key: `servers:${row.id}`, name: row.name, onOpen: open('servers', row), version: osText(row.os), to: why(row),
+      actions: [back(() => (row.decided_by === 'rule' ? setAsking({ ask: 'server', row, settled: false }) : onServer(row, 'undo', 'takenBack')))],
+    })),
+    ...asideSoftware.rows.filter(stays('software')).map((row): Change => ({
+      key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), to: why(row), side: serversText(t, row),
+      actions: [back(() => (row.decided_by === 'rule' ? setAsking({ ask: 'software', row, settled: false }) : onSoftware(row, 'undo', 'takenBack')))],
+    })),
+    ...differenceRows(keptDifferences.rows).map((item): Change => {
+      const words = differenceWords(t, locale, item);
+      return { key: `differences:${item.row.key}`, name: words.name, to: words.why, side: words.on, actions: [back(() => answerDifference(item, words.name, null))] };
+    }),
+  ];
+
+  // ---------- The screen ----------
+  const lists = [askedServers, askedSoftware, askedDifferences, created, linked, updated, software, takenDifferences];
+  const failed = lists.some((list) => list.failed) || differenceCounts.isError;
+  const loaded = started && !!differenceCounts.data && lists.every((list) => list.ready);
+  const asked = (summary ? summary.software.to_decide + summary.servers.to_decide : 0) + differs.open;
+  const askedFound = q ? askedServers.total + askedSoftware.total + askedDifferences.total : asked;
+  const changesFound = q ? created.total + linked.total + updated.total + software.total + takenDifferences.total : toWrite;
+  const left = (summary ? summary.software.set_aside + summary.servers.set_aside : 0) + differs.keep;
+  const suggested = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
+  const waitsForKad = kadRuns && !peeking;
+  // He goes by himself after a reading: a pass that stopped before the end can be started again.
+  const offersKad = (kad?.state === 'off' || kad?.state === 'idle') && kad.remaining > 0;
+  // Without a model there is nothing to start, and the reason stays.
+  const kadProblem = offersKad || (kad?.problem === 'setup' && asked > 0) ? kad?.problem : null;
+  const label = source === 'glpi' ? sourceName(t, 'glpi') : read?.filename || t(`${K}review.yourFile`);
+  const softwareCount = summary ? Object.values(summary.software).reduce((sum, count) => sum + count, 0) : 0;
+
+  /** GLPI at another address: nothing is automatic before a person has confirmed its servers, even with nothing to write. */
+  const confirms = !!glpi?.last.notices.some(({ code }) => code === 'apply_first');
+  const writeButton = (words: string) => (
+    <Button variant="action-primary" disabled={writing || working} aria-busy={writing || undefined} onClick={() => { void write(); }}>
+      <WorkingLabel working={writing}>{words}</WorkingLabel>
+    </Button>
+  );
+
+  const resultText = () => {
+    if (!result) return null;
+    const { report } = result;
+    const refusedOf = (...kinds: string[]) => report.refused.items.filter(({ kind }) => kinds.includes(kind)).length;
+    const parts = ([
+      ['serversCreated', report.servers.created],
+      ['serversLinked', report.servers.linked],
+      ['software', Math.max(0, result.software - refusedOf('software'))],
+      ['records', Math.max(0, result.updates - refusedOf('operating_system', 'difference'))],
+    ] as const).filter(([, count]) => count > 0).map(([key, count]) => t(`${K}result.${key}`, { count }));
+    return [
+      parts.length > 0 ? t(`${K}result.done`, { what: parts.join(', ') }) : t(`${K}result.nothing`),
+      report.refused.total > 0 && t(`${K}result.refused`, { count: report.refused.total }),
+      asked > 0 && t(`${K}result.asked`, { count: asked }),
+    ].filter(Boolean).join(' ');
+  };
+
+  const body = () => {
+    if (!summary) return null;
+    if (dropping || (!started && !glpi)) {
+      return (
+        <FileDrop
+          onCancel={started ? () => setDropping(false) : undefined}
+          onLoaded={(said) => { setNotes(said); setDropping(false); setTyped(''); readAgain(); }}
+        />
+      );
+    }
+    if (!started) return <Empty action={glpi && <GlpiReadButton glpi={glpi} onRefused={setRefusal} />}>{glpi && !glpi.enabled ? <GlpiOff /> : t(`${K}glpi.first`)}</Empty>;
+    if (failed) {
+      return <Alert severity="error" sx={{ mt: 2 }} action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>;
+    }
+    if (!loaded) return null;
+    const groups = [
+      { key: 'created', count: created.total, rows: newRows.length },
+      { key: 'linked', count: linked.total, rows: linkedRows.length },
+      { key: 'updated', count: updated.total + takenDifferences.total, rows: updatedRows.length },
+      { key: 'software', count: software.total, rows: softwareRows.length },
+    ].filter(({ rows }) => rows > 0);
+    const title = (key: string) => t(`${K}groupsOfChanges.${key}`, { count: groups.find((group) => group.key === key)?.count ?? 0 });
+    const shows = (key: string) => groups.some((group) => group.key === key);
+    const nextOf = (list: { rows: readonly unknown[]; total: number; more: { onMore: () => void; loading: boolean } }) => <More shown={list.rows.length} total={list.total} {...list.more} />;
+    const asks = questions.length > 0 || kadRuns || !!ended || offersKad || !!kadProblem;
+    return (
+      <>
+        {asks && (
+          <Section
+            title={waitsForKad || askedFound === 0 ? t(`${K}review.asks`) : t(`${K}review.asksCount`, { count: askedFound })}
+            hint={questions.length > 0 && !waitsForKad ? t(`${K}review.asksHint`) : null}
+            action={!waitsForKad && !q && suggested > 1
+              ? <Box component="button" type="button" disabled={working} onClick={() => { void acceptSuggested(); }} sx={{ ...tealLinkSx, fontSize: 13 }}>{t(`${K}review.acceptSuggested`, { count: suggested })}</Box>
+              : null}
+          >
+            {kad && (
+              <KadProgress
+                kad={kad}
+                done={ended}
+                onClose={() => setKnownPass(lastPass?.id ?? null)}
+                action={waitsForKad && asked > 0 ? <Box component="button" type="button" onClick={() => setPeeking(true)} sx={{ ...tealLinkSx, fontSize: 13 }}>{t(`${K}kad.peek`)}</Box> : undefined}
+              />
+            )}
+            {(offersKad || kadProblem) && (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, mb: 1, fontSize: 13, color: 'kanap.text.secondary' }}>
+                {offersKad && (
+                  <Button variant="action" size="small" disabled={startingKad} aria-busy={startingKad || undefined} onClick={() => { void letKadCheck(); }}>
+                    <WorkingLabel working={startingKad}>{t(`${K}kad.run`)}</WorkingLabel>
+                  </Button>
+                )}
+                {kadProblem && <Box component="span" role="status" sx={{ flex: '1 1 240px' }}>{t(`${K}kad.problem.${kadProblem}`)}</Box>}
+              </Box>
+            )}
+            {!waitsForKad && (
+              <Questions rows={questions} busy={working || writing}>
+                {[askedServers, askedSoftware, askedDifferences].map((list, index) => <React.Fragment key={index}>{nextOf(list)}</React.Fragment>)}
+              </Questions>
+            )}
+          </Section>
+        )}
+        {groups.length > 0 && (
+          <Section title={t(`${K}review.changes`, { count: changesFound })} hint={t(`${K}review.changesHint`)}>
+            <Changes>
+              {shows('created') && (
+                <ChangeGroup title={title('created')}>
+                  <NewServers
+                    rows={newRows}
+                    total={created.total}
+                    assetOf={assetOf}
+                    onChange={(row, patch) => { void changeServers(row, patch); }}
+                    onOpen={(row) => open('servers', row)()}
+                    onChoose={(row) => setAsking({ ask: 'server', row, settled: true })}
+                    onIgnore={(row) => onServer(row, { action: 'set_aside' }, row.software > 0 ? 'ignoredWithSoftware' : 'ignored')}
+                  />
+                  {nextOf(created)}
+                </ChangeGroup>
+              )}
+              {shows('linked') && <ChangeGroup title={title('linked')}>{linkedRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(linked)}</ChangeGroup>}
+              {shows('updated') && <ChangeGroup title={title('updated')}>{updatedRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(updated)}{nextOf(takenDifferences)}</ChangeGroup>}
+              {shows('software') && <ChangeGroup title={title('software')}>{softwareRows.map((row) => <ChangeRow key={row.key} row={row} />)}{nextOf(software)}</ChangeGroup>}
+            </Changes>
+          </Section>
+        )}
+        {q && questions.length === 0 && groups.length === 0 && <Nothing>{t(`${K}empty.noMatch`)}</Nothing>}
+        {/* The result already says it. */}
+        {!q && !kadRuns && toWrite === 0 && !result && (confirms ? <Empty action={writeButton(t(`${K}review.confirm`))}>{t(`${K}empty.nothingReady`)}</Empty> : <Nothing>{t(`${K}empty.${asked > 0 ? 'nothingReady' : source === 'glpi' ? 'upToDateGlpi' : 'upToDate'}`)}</Nothing>)}
+        {left > 0 && (
+          <Fold open={asideOpen} onToggle={() => setAsideOpen(!asideOpen)} label={t(`${K}review.${asideOpen ? 'hideAside' : 'showAside'}`, { count: left })}>
+            <Box sx={{ mb: 1, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}groups.hint`)}</Box>
+            <SetAsideGroups
+              reasons={{ servers: { ...summary.set_aside_reasons.servers, [KEPT]: differs.keep }, software: summary.set_aside_reasons.software }}
+              open={reason}
+              onOpen={setReason}
+            >
+              {asideRows.length > 0
+                ? asideRows.map((row) => <ChangeRow key={row.key} row={row} />)
+                : [asideServers, asideSoftware, keptDifferences].every((list) => list.ready) && q ? <Box sx={{ px: 1.75, fontSize: 13, color: 'kanap.text.tertiary' }}>{t(`${K}empty.noMatch`)}</Box> : null}
+              {[asideServers, asideSoftware, keptDifferences].map((list, index) => <React.Fragment key={index}>{nextOf(list)}</React.Fragment>)}
+            </SetAsideGroups>
+          </Fold>
+        )}
+      </>
+    );
+  };
+
+  const lines = started && !dropping;
+  const searches = lines && loaded && !failed && (!!typed || asked + toWrite > 10 || asideOpen);
+  return (
+    <Box sx={{ maxWidth: IMPORT_WIDTH }}>
+      <ImportHeader
+        title={t(`${K}title`)}
+        actions={started && (
+          <>
+            {glpi ? <GlpiReadButton glpi={glpi} onRefused={setRefusal} /> : !dropping && <Button variant="action" onClick={() => setDropping(true)}>{t(`${K}actions.otherFile`)}</Button>}
+            <HistoryPanelButton><InventoryHistory /></HistoryPanelButton>
+            {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite }))}
+          </>
+        )}
+      />
+      {sources}
+      {summaryQuery.isError && !summary && (
+        <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>
+      )}
+      {glpi && summary && (started || glpi.last.status !== 'never') && <GlpiSourceLine glpi={glpi} read={read} software={softwareCount} />}
+      {!glpi && read && !dropping && (
+        <SourceText>{sourceText(t, { source: label, date: formatShortDateTime(read.last_read_at, locale), servers: read.servers, software: softwareCount })}</SourceText>
+      )}
+      {result && lines && <ResultLine onDetail={() => setReporting(true)} onClose={() => setResult(null)}>{resultText()}</ResultLine>}
+      {notes.length > 0 && lines && <Alert severity="info" onClose={() => setNotes([])} sx={{ mt: 1.5 }}>{notes.map((note) => <div key={note}>{note}</div>)}</Alert>}
+      {refusal && <Alert severity="warning" onClose={() => setRefusal(null)} sx={{ mt: 1.5 }}>{refusal}</Alert>}
+      {searches && (
+        <TextField
+          variant="standard"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          placeholder={t(`${K}searchPlaceholder`)}
+          inputProps={{ 'aria-label': t(`${K}search`) }}
+          sx={{ mt: 2, width: 260, maxWidth: '100%' }}
+        />
+      )}
+      {body()}
+
+      {asking?.ask === 'software' && (
+        <SoftwarePicker
+          row={asking.row}
+          onClose={() => setAsking(null)}
+          onPick={(target) => linkTo(asking.row, target)}
+          onIgnore={asking.settled ? () => { setAsking(null); onSoftware(asking.row, { action: 'set_aside' }, 'ignored'); } : undefined}
+        />
+      )}
+      {asking?.ask === 'server' && (
+        <ServerPicker
+          name={asking.row.name}
+          title={t(`${K}picker.serverTitle`, { name: asking.row.name })}
+          subtitle={osText(asking.row.os) || undefined}
+          searchLabel={t(`${K}picker.searchServer`)}
+          proposals={serverProposals(t, asking.row)}
+          newLabel={t(`${K}proposal.newServer`)}
+          onClose={() => setAsking(null)}
+          onCreate={asking.row.proposal?.action === 'create' ? undefined : () => create(asking.row)}
+          onIgnore={asking.settled ? () => { setAsking(null); onServer(asking.row, { action: 'set_aside' }, 'ignored'); } : undefined}
+          onPick={(asset) => { setAsking(null); onServer(asking.row, { action: 'link', asset_id: asset.id }, 'chosen', { target: asset.name }); }}
+        />
+      )}
+      {asking?.ask === 'create' && (
+        <NewServersDialog
+          name={asking.row.name}
+          onClose={() => setAsking(null)}
+          onSave={(asset) => { setAsking(null); onServer(asking.row, { action: 'create', asset }, 'newServer'); }}
+        />
+      )}
+      {detail && <DetailDialog of={detail} onClose={() => setDetail(null)} />}
+      {reporting && result && (
+        <KanapDialog open title={t(`${K}apply.reportTitle`)} onClose={() => setReporting(false)} onSave={() => setReporting(false)} showSave={false} cancelLabel={t('common:buttons.close')} sx={{ maxWidth: 620 }}>
+          <ApplicationSummary plan={result.report} />
+        </KanapDialog>
+      )}
+    </Box>
+  );
+}

@@ -535,6 +535,10 @@
       "contracts": "Contracts",
       "decision_maker": "Decided by",
       "decision_note": "Reason of the decision",
+      "difference": "Difference",
+      "answer": "Answer",
+      "recorded_value": "On the record",
+      "inventory_value": "In the inventory",
       "decision_window_days": "Decision window (days)",
       "operating_systems": "Operating systems",
       "mail_min_severity": "Emails from this severity",
@@ -2091,6 +2095,7 @@
       "inventory_installations": "Installations of the inventories",
       "inventory_servers": "Servers of the inventories",
       "inventory_software": "Software of the inventories",
+      "inventory_differences": "Differences with the inventories",
       "item_sequences": "Reference counters",
       "list_contexts": "Saved list views",
       "location_contacts": "Location contacts",
@@ -2337,6 +2342,27 @@
         "ready": "Ready",
         "set_aside": "Set aside",
         "missing": "No longer seen"
+      },
+      "inventoryDifference": {
+        "version_differs": "Another version",
+        "numbers_differ": "Several exact numbers read",
+        "operating_system_differs": "Another operating system",
+        "software_missing": "No longer read",
+        "link_left": "No longer updated",
+        "link_removed": "Link deleted by a person",
+        "operating_system_removed": "Operating system deleted by a person",
+        "server_missing": "Server no longer read",
+        "no_deployment": "No deployment for this server",
+        "several_deployments": "Several deployments possible",
+        "operating_system_netbox": "Netbox gives another operating system",
+        "name_differs": "Another name",
+        "serial_number_differs": "Another serial number",
+        "address_differs": "Another IP address",
+        "rack_differs": "Another rack"
+      },
+      "inventoryAnswer": {
+        "take": "Take the inventory",
+        "keep": "Keep the record"
       },
       "vulnerabilityState": {
         "to_review": "To review",

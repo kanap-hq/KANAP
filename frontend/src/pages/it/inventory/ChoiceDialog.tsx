@@ -93,7 +93,7 @@ export default function ChoiceDialog({ title, subtitle, searchLabel, sections, s
         ))}
       </Box>
       <Typography role="status" sx={{ px: 1, fontSize: 12, minHeight: 18, color: 'kanap.text.tertiary' }}>
-        {failed ? t(`${K}picker.failed`) : searching ? t(`${K}picker.searching`) : q && shown.every(({ key }) => key === 'new') ? t(`${K}picker.none`) : ''}
+        {failed ? t(`${K}picker.failed`) : searching ? t(`${K}picker.searching`) : q && shown.every(({ key }) => key === 'new' || key === 'ignore') ? t(`${K}picker.none`) : ''}
       </Typography>
     </KanapDialog>
   );

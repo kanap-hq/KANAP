@@ -535,6 +535,10 @@
       "contracts": "Verträge",
       "decision_maker": "Entschieden von",
       "decision_note": "Grund der Entscheidung",
+      "difference": "Abweichung",
+      "answer": "Antwort",
+      "recorded_value": "Im Datensatz",
+      "inventory_value": "Im Inventar",
       "decision_window_days": "Entscheidungsfenster (Tage)",
       "operating_systems": "Betriebssysteme",
       "mail_min_severity": "E-Mails ab diesem Schweregrad",
@@ -2091,6 +2095,7 @@
       "inventory_installations": "Installationen der Inventare",
       "inventory_servers": "Server der Inventare",
       "inventory_software": "Software der Inventare",
+      "inventory_differences": "Abweichungen von den Inventaren",
       "item_sequences": "Referenzzähler",
       "list_contexts": "Gespeicherte Listenansichten",
       "location_contacts": "Standortkontakte",
@@ -2337,6 +2342,27 @@
         "ready": "Bereit",
         "set_aside": "Aussortiert",
         "missing": "Nicht mehr gesehen"
+      },
+      "inventoryDifference": {
+        "version_differs": "Andere Version",
+        "numbers_differ": "Mehrere genaue Nummern gelesen",
+        "operating_system_differs": "Anderes Betriebssystem",
+        "software_missing": "Nicht mehr gelesen",
+        "link_left": "Wird nicht mehr aktualisiert",
+        "link_removed": "Verknüpfung von einer Person gelöscht",
+        "operating_system_removed": "Betriebssystem von einer Person gelöscht",
+        "server_missing": "Server nicht mehr gelesen",
+        "no_deployment": "Keine Bereitstellung für diesen Server",
+        "several_deployments": "Mehrere Bereitstellungen möglich",
+        "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem",
+        "name_differs": "Anderer Name",
+        "serial_number_differs": "Andere Seriennummer",
+        "address_differs": "Andere IP-Adresse",
+        "rack_differs": "Anderes Rack"
+      },
+      "inventoryAnswer": {
+        "take": "Inventar übernehmen",
+        "keep": "Datensatz behalten"
       },
       "vulnerabilityState": {
         "to_review": "Zu prüfen",

@@ -71,6 +71,11 @@ export function publisherName(publisher: string | null | undefined): string {
   return publisher.replace(/\s*<[^<>]*@[^<>]*>/g, '').trim();
 }
 
+/** "inventory.csv, read on 28 Dec 26, 15:12 · 2 servers, 20 programs". */
+export function sourceText(t: TFunction, { source, date, servers, software }: { source: string; date: string; servers: number; software: number }): string {
+  return t(`${K}source.line`, { source, date, servers: t(`${K}source.servers`, { count: servers }), software: t(`${K}source.software`, { count: software }) });
+}
+
 /** "Windows Server 2022 21H2, 20348.4405". */
 export function osText(os: InventoryServer['os']): string {
   if (!os) return '';

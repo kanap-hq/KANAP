@@ -1102,78 +1102,29 @@
     "inventory": {
       "title": "Inventarimport",
       "source": {
-        "line_one": "{{source}}, gelesen am {{date}}: {{count, count}} Server, {{installations, count}} Installationen",
-        "line_other": "{{source}}, gelesen am {{date}}: {{count, count}} Server, {{installations, count}} Installationen",
         "neverRead": "{{source}}: noch nicht gelesen",
-        "all": "Alle Quellen",
-        "label": "Quelle"
+        "line": "{{source}}, gelesen am {{date}} · {{servers}}, {{software}}",
+        "servers_one": "{{count, count}} Server",
+        "servers_other": "{{count, count}} Server",
+        "software_one": "{{count, count}} Programm",
+        "software_other": "{{count, count}} Programme"
       },
       "sources": {
         "file": "Datei",
         "glpi": "GLPI",
         "netbox": "Netbox"
       },
-      "tabs": {
-        "label": "Inventarlisten",
-        "to_decide": "Zu entscheiden ({{count, count}})",
-        "ready": "Bereit ({{count, count}})",
-        "set_aside": "Aussortiert ({{count, count}})",
-        "differences": "Abweichungen ({{count, count}})"
-      },
-      "sections": {
-        "servers": "Server ({{count, count}})",
-        "updates": "Zu aktualisierende Server ({{count, count}})",
-        "software": "Software ({{count, count}})"
-      },
-      "waiting": {
-        "title_one": "Wartet auf einen Server ({{count, count}})",
-        "title_other": "Warten auf einen Server ({{count, count}})",
-        "hint": "Erkannt. Vor einer Entscheidung über ihre Server wird nichts geschrieben.",
-        "toDecide_one": "{{count, count}} Server zu entscheiden",
-        "toDecide_other": "{{count, count}} Server zu entscheiden",
-        "servers_one": "Wartet auf {{count, count}} Server, über den noch zu entscheiden ist.",
-        "servers_other": "Wartet auf {{count, count}} Server, über die noch zu entscheiden ist."
-      },
-      "columns": {
-        "select": "Alle angezeigten Zeilen auswählen",
-        "source": "Von der Quelle gesehen",
-        "proposal": "Vorschlag",
-        "reason": "Grund",
-        "servers": "Server",
-        "vulnerabilities": "Schwachstellen",
-        "actions": "Aktionen"
-      },
       "search": "Suchen",
       "searchPlaceholder": "Name oder Hersteller",
-      "keys": {
-        "label": "Tastenkürzel",
-        "move": "bewegen",
-        "accept": "annehmen",
-        "choose": "wählen",
-        "setAside": "aussortieren",
-        "undo": "rückgängig"
-      },
-      "selected_one": "{{count, count}} ausgewählt",
-      "selected_other": "{{count, count}} ausgewählt",
       "actions": {
-        "load": "Datei laden",
-        "apply": "Anwenden ({{count, count}})",
-        "applyNow": "Anwenden",
-        "accept": "Annehmen",
-        "acceptRow": "{{name}} annehmen",
-        "choose": "Etwas anderes wählen",
-        "chooseRow": "Etwas anderes für {{name}} wählen",
-        "chooseSelected": "Wählen",
-        "setAside": "Aussortieren",
-        "setAsideRow": "{{name}} aussortieren",
         "takeBack": "Aufheben",
-        "takeBackRow": "Entscheidung zu {{name}} aufheben",
-        "selectRow": "{{name}} auswählen",
         "details": "Details zu {{name}}",
-        "retire": "Jetzt stilllegen",
-        "retireRow": "{{name}} jetzt stilllegen",
-        "update": "Aktualisieren",
-        "updateRow": "Aus dem Inventar aktualisieren: {{name}}"
+        "write": "Kadratis aktualisieren ({{count, count}})",
+        "otherFile": "Andere Datei",
+        "edit": "Ändern",
+        "cancel": "Rückgängig",
+        "ignore": "Ignorieren",
+        "other": "Etwas anderes"
       },
       "pager": {
         "range": "{{from, count}} bis {{to, count}} von {{total, count}}",
@@ -1181,14 +1132,11 @@
         "next": "Nächste Seite"
       },
       "empty": {
-        "first": "Laden Sie eine Inventardatei: Kadratis erkennt die Software und fragt den Rest ein einziges Mal.",
-        "allDecided": "Alles ist entschieden.",
-        "nothingNew": "Nichts Neues im Inventar.",
-        "ready": "Im Moment ist nichts anzuwenden.",
-        "setAside": "Nichts ist aussortiert.",
+        "setAside": "Nichts ist beiseitegelassen.",
         "noMatch": "Nichts entspricht dieser Suche.",
-        "noKad": "{{agent}} hat hiervon nichts entschieden.",
-        "noSuggestion": "{{agent}} schlägt hier nichts vor."
+        "nothingReady": "Im Moment ist nichts bereit.",
+        "upToDate": "Kadratis ist auf dem Stand dieser Datei.",
+        "upToDateGlpi": "Kadratis ist auf dem Stand von GLPI."
       },
       "loadFailed": "Das Inventar konnte nicht geladen werden.",
       "kad": {
@@ -1197,9 +1145,6 @@
         "running": "{{agent}} prüft…",
         "remaining_one": "{{agent}} prüft… noch {{count, count}}",
         "remaining_other": "{{agent}} prüft… noch {{count, count}}",
-        "only": "Nur Entscheidungen von {{agent}}",
-        "suggestedOnly": "Nur Vorschläge von {{agent}}",
-        "settled": "Geklärt",
         "nothing": "{{agent}} hat hier nichts zu prüfen.",
         "runFailed": "{{agent}} konnte nicht starten.",
         "yours": {
@@ -1225,14 +1170,11 @@
           "suggested_one": "{{count, count}} Vorschlag zu bestätigen",
           "suggested_other": "{{count, count}} Vorschläge zu bestätigen",
           "nothing": "nichts weiter zu klären, die übrigen Zeilen entscheiden Sie"
-        }
+        },
+        "peek": "Fragen schon jetzt ansehen"
       },
       "proposal": {
-        "none": "Kein Vorschlag",
-        "setAside": "Aussortieren",
         "withheld": "Eine Anwendung, die Sie nicht sehen können",
-        "others_one": "{{count, count}} weiterer möglich",
-        "others_other": "{{count, count}} weitere möglich",
         "withheldCount_one": "{{count, count}} Anwendung, die Sie nicht sehen können",
         "withheldCount_other": "{{count, count}} Anwendungen, die Sie nicht sehen können",
         "technology": "Vorhandene Technologie",
@@ -1241,13 +1183,13 @@
         "new": "Neue Technologie",
         "application": "Vorhandene Anwendung",
         "newServer": "Neuer Server",
-        "existingServer": "Vorhandener Server",
-        "systemChange": "{{from}} wird zu {{to}}",
         "systemNew": "Betriebssystem: {{to}}",
         "completes": "Zu ergänzen: {{fields}}",
         "number": "Genaue Nummer einzutragen: {{numbers}}",
         "systemNumber": "{{from}}, genaue Nummer einzutragen: {{numbers}}",
-        "new_application": "Neue Anwendung"
+        "new_application": "Neue Anwendung",
+        "newTechnologyTag": "neue Technologie",
+        "newApplicationTag": "neue Anwendung"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1283,11 +1225,12 @@
         "serial": "Gleiche Seriennummer.",
         "fqdn": "Gleicher vollständiger Name.",
         "name": "Gleicher Name.",
-        "workstation": "Ein Arbeitsplatzrechner."
+        "workstation": "Ein Arbeitsplatzrechner.",
+        "same_name": "Zwei Maschinen des Inventars haben diesen Namen."
       },
       "groups": {
-        "person": "Von einer Person aussortiert",
-        "kad": "Von {{agent}} aussortiert",
+        "person": "Von einer Person ignoriert",
+        "kad": "Von {{agent}} ignoriert",
         "system_component": "Komponenten des Systems",
         "built_in_app": "Mit dem System gelieferte Anwendungen",
         "update": "Updates",
@@ -1296,46 +1239,35 @@
         "operating_system": "Betriebssysteme",
         "workstation": "Arbeitsplatzrechner",
         "other": "Andere Gründe",
-        "hint": "Was aussortiert ist, bleibt auch bei späteren Importen aussortiert, bis Sie es aufheben."
+        "hint": "Was beiseitegelassen ist, bleibt es auch bei späteren Importen, bis Sie es zurückholen.",
+        "kept_as_is": "Unverändert beibehaltene Datensätze"
       },
       "versions": {
-        "unknown": "Version nicht angegeben",
         "unreadable": "{{versions}}: keine Versionsnummer, ignoriert",
         "more_one": "{{count, count}} weitere Version",
         "more_other": "{{count, count}} weitere Versionen"
-      },
-      "cves": {
-        "none": "Keine bekannt",
-        "notCounted": "Nicht gezählt",
-        "notCountedHint": "Kein Produkt, für das sie gezählt werden können",
-        "exploited_one": "{{count, count}} ausgenutzt",
-        "exploited_other": "{{count, count}} ausgenutzt",
-        "toConfirm": "Zu bestätigen",
-        "toConfirmHint": "Die Distribution ergänzt Korrekturen in ihren Paketen, ohne deren Nummer zu ändern",
-        "hint": "Für dieses Produkt veröffentlicht, unabhängig von der Version"
       },
       "done": {
         "accepted": "{{name}}: angenommen",
         "accepted_one": "{{count, count}} angenommen",
         "accepted_other": "{{count, count}} angenommen",
         "chosen": "{{name}}: {{target}}",
-        "chosen_one": "{{count, count}} mit {{target}} verknüpft",
-        "chosen_other": "{{count, count}} mit {{target}} verknüpft",
-        "setAside": "{{name}}: aussortiert",
-        "setAside_one": "{{count, count}} aussortiert",
-        "setAside_other": "{{count, count}} aussortiert",
-        "takenBack": "{{name}}: Entscheidung aufgehoben",
-        "takenBack_one": "{{count, count}} Entscheidung aufgehoben",
-        "takenBack_other": "{{count, count}} Entscheidungen aufgehoben",
+        "takenBack": "{{name}}: Antwort zurückgenommen",
         "leftLinks_one": "{{count, count}} bereits geschriebene Verknüpfung bleibt im Datensatz.",
         "leftLinks_other": "{{count, count}} bereits geschriebene Verknüpfungen bleiben im Datensatz.",
-        "new": "{{name}}: Beim Anwenden wird diese Technologie angelegt",
-        "new_application": "{{name}}: Beim Anwenden wird diese Anwendung angelegt"
+        "new": "{{name}}: neue Technologie",
+        "new_application": "{{name}}: neue Anwendung",
+        "ignored": "{{name}}: ignoriert",
+        "ignoredWithSoftware": "{{name}}: ignoriert, mit seiner Software",
+        "newServer": "{{name}}: neuer Server",
+        "taken": "{{name}}: Der Datensatz folgt dem Inventar",
+        "keptAsIs": "{{name}}: Ihr Datensatz bleibt, wie er ist",
+        "willRetire": "{{name}}: Der Datensatz wird außer Betrieb gesetzt"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",
         "title_other": "{{count, count}} unverändert: {{reasons}}.",
-        "failed": "Die Entscheidung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+        "failed": "Die Antwort konnte nicht gespeichert werden. Versuchen Sie es erneut.",
         "reasons": {
           "not_found": "nicht mehr im Inventar",
           "no_candidate": "kein Vorschlag",
@@ -1349,12 +1281,12 @@
           "asset_is_cluster": "der Datensatz ist ein Cluster, wählen Sie einen seiner Server",
           "asset_not_found": "der Datensatz existiert nicht mehr",
           "set_aside_by_rule": "durch eine Regel aussortiert, wählen Sie einzeln, worum es sich handelt",
-          "several_candidates": "mehrere Vorschläge, wählen Sie einen"
+          "several_candidates": "mehrere Vorschläge, wählen Sie einen",
+          "no_location": "kein Standort vorzuschlagen, legen Sie zuerst einen an",
+          "settled_on_record": "das wird im Datensatz geregelt"
         }
       },
       "picker": {
-        "softwareTitle_one": "Was ist {{name}}?",
-        "softwareTitle_other": "Was sind diese {{count, count}} Programme?",
         "serverTitle": "Welcher Server ist {{name}}?",
         "searchSoftware": "Technologie oder Anwendung",
         "searchServer": "Name oder Referenz des Servers",
@@ -1375,26 +1307,23 @@
         "otherPublisher": "Anderer Hersteller",
         "knownCves_one": "{{count, count}} Schwachstelle",
         "knownCves_other": "{{count, count}} Schwachstellen",
-        "newTechnologyHint": "Ein Programm, das über seine Versionen und Schwachstellen verfolgt wird. Wird beim Anwenden angelegt.",
-        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen. Wird beim Anwenden angelegt, mit einer Bereitstellung in der Umgebung jedes Servers."
+        "newTechnologyHint": "Ein Programm, das über seine Versionen und Schwachstellen verfolgt wird.",
+        "newApplicationHint": "Ein Dienst für Benutzer, mit Verantwortlichen und einer Bereitstellung in der Umgebung jedes Servers.",
+        "softwareTitle": "Was ist {{name}}?",
+        "otherwise": "Oder",
+        "ignoreHint": "Die Zeile kommt zu dem, was beiseitegelassen ist. Sie können sie später zurückholen."
       },
       "create": {
-        "title_one": "Neuer Server: {{name}}",
-        "title_other": "{{count, count}} neue Server",
         "kind": "Typ",
         "environment": "Umgebung",
         "location": "Standort",
-        "save": "Bestätigen"
+        "save": "Bestätigen",
+        "title": "Neuer Server: {{name}}"
       },
       "apply": {
-        "title": "Was sich ändert",
         "reportTitle": "Importbericht",
         "nothing": "Es gibt nichts zu schreiben.",
-        "alreadyThere": "In den Datensätzen steht das alles bereits. Anwenden hält es fest.",
-        "changed": "Das Inventar hat sich geändert. Das wird sich nun ändern.",
-        "previewFailed": "Die Vorschau konnte nicht berechnet werden. Versuchen Sie es erneut.",
         "failed": "Es wurde nichts geschrieben. Versuchen Sie es erneut.",
-        "calculating": "Wird berechnet…",
         "showMore_one": "{{count, count}} weiteren anzeigen",
         "showMore_other": "{{count, count}} weitere anzeigen",
         "andMore_one": "und {{count, count}} weiterer",
@@ -1415,20 +1344,19 @@
         "operatingSystems_other": "Betriebssysteme aktualisiert",
         "applications_one": "Server zu einer Anwendung hinzugefügt",
         "applications_other": "Server zu Anwendungen hinzugefügt",
-        "asked_one": "Server erneut zu entscheiden: Er hat vielleicht schon einen Datensatz",
-        "asked_other": "Server erneut zu entscheiden: Sie haben vielleicht schon einen Datensatz",
+        "asked_one": "Server, nach dem erneut gefragt wird: Er hat vielleicht schon einen Datensatz",
+        "asked_other": "Server, nach denen erneut gefragt wird: Sie haben vielleicht schon einen Datensatz",
         "withheld_one": "Server ausgelassen: Sie können seine Anwendung nicht sehen oder deren Server nicht ändern",
         "withheld_other": "Server ausgelassen: Sie können ihre Anwendung nicht sehen oder deren Server nicht ändern",
         "sameAs": "{{name}} (derselbe Server wie {{other}}, von einer anderen Quelle gesehen)",
         "refused_one": "{{count, count}} nicht geschrieben:",
         "refused_other": "{{count, count}} nicht geschrieben:",
-        "refusedSystem": "{{name}}, Betriebssystem: {{message}} Das nächste Anwenden versucht es erneut.",
-        "refusedAgain": "Die Server und die Software stehen wieder unter „Zu entscheiden“, mit dem Grund.",
-        "waiting_one": "{{count, count}} Installation wartet auf einen Server oder eine Software, über die noch zu entscheiden ist.",
-        "waiting_other": "{{count, count}} Installationen warten auf einen Server oder eine Software, über die noch zu entscheiden ist.",
+        "refusedSystem": "{{name}}, Betriebssystem: {{message}} Die nächste Aktualisierung versucht es erneut.",
+        "refusedAgain": "Diese Zeilen sind wieder Fragen, mit dem Grund.",
+        "waiting_one": "{{count, count}} Installation wartet auf eine Antwort zu ihrem Server oder ihrer Software.",
+        "waiting_other": "{{count, count}} Installationen warten auf eine Antwort zu ihrem Server oder ihrer Software.",
         "completed_one": "Datensatz ergänzt",
         "completed_other": "Datensätze ergänzt",
-        "updatedTitle": "Datensätze aktualisiert",
         "linksRemoved_one": "Programm von seinem Server entfernt",
         "linksRemoved_other": "Programme von ihren Servern entfernt",
         "updated_one": "Datensatz aktualisiert",
@@ -1436,7 +1364,9 @@
         "applicationsCreated_one": "Anwendung angelegt",
         "applicationsCreated_other": "Anwendungen angelegt",
         "deployments_one": "Bereitstellung angelegt",
-        "deployments_other": "Bereitstellungen angelegt"
+        "deployments_other": "Bereitstellungen angelegt",
+        "retired_one": "Datensatz außer Betrieb gesetzt",
+        "retired_other": "Datensätze außer Betrieb gesetzt"
       },
       "reports": {
         "read": "{{source}} gelesen",
@@ -1467,47 +1397,57 @@
         "hide": "Details ausblenden"
       },
       "file": {
-        "title": "Inventardatei laden",
         "complete": "In dieser Datei fehlende Server melden",
-        "completeHint": "Setzen Sie das Häkchen, wenn die Datei Ihren gesamten Bestand abdeckt. Ein bereits gelesener Server, der darin fehlt, erscheint dann unter Abweichungen. Es wird nichts gelöscht, ob mit oder ohne Häkchen. Bei einem Server, der in der Datei steht, wird nicht mehr aufgeführte Software immer gemeldet.",
+        "completeHint": "Setzen Sie das Häkchen, wenn die Datei Ihren gesamten Bestand abdeckt. Zu jedem bereits gelesenen Server, der in dieser Datei fehlt, fragt Kadratis Sie dann, was geschehen soll. Bei einem Server, der in der Datei steht, wird nicht mehr aufgeführte Software immer gemeldet.",
         "tooLarge": "Diese Datei ist größer als {{max}} MB. Teilen Sie sie in mehrere Dateien auf und lassen Sie „In dieser Datei fehlende Server melden“ ohne Häkchen.",
-        "checked_one": "Vorabprüfung OK: {{count, count}} Zeile. Sie können jetzt laden.",
-        "checked_other": "Vorabprüfung OK: {{count, count}} Zeilen. Sie können jetzt laden.",
-        "loaded_one": "{{count, count}} Zeile geladen.",
-        "loaded_other": "{{count, count}} Zeilen geladen.",
-        "known_one": "{{count, count}} Installation bereits bekannt.",
-        "known_other": "{{count, count}} Installationen bereits bekannt."
+        "drop": "Legen Sie den Export Ihres Inventarwerkzeugs hier ab",
+        "hintWorkbook": "CSV oder Excel. Kadratis liest ihn und zeigt Ihnen, was sich ändert. Ihre Datensätze ändern sich erst, wenn Sie zustimmen.",
+        "hint": "Eine CSV-Datei. Kadratis liest sie und zeigt Ihnen, was sich ändert. Ihre Datensätze ändern sich erst, wenn Sie zustimmen.",
+        "pick": "Datei auswählen",
+        "back": "Zurück zur Liste",
+        "reading": "{{name}} wird gelesen…"
       },
       "differences": {
-        "kindLabel": "Abweichung",
-        "all": "Alle Abweichungen",
-        "kind": "Abweichung",
-        "server": "Server",
-        "subject": "Technologie oder Anwendung",
-        "recorded": "In Kadratis",
-        "read": "Im Inventar",
-        "since": "Seit",
-        "empty": "Keine Abweichung dieser Art.",
-        "kinds": {
-          "version_differs": "Andere Version",
-          "numbers_differ": "Mehrere genaue Nummern gelesen",
-          "operating_system_differs": "Anderes Betriebssystem",
-          "software_missing": "Nicht mehr gelesen",
-          "link_left": "Wird nicht mehr aktualisiert",
-          "link_removed": "Verknüpfung von einer Person gelöscht",
-          "operating_system_removed": "Betriebssystem von einer Person gelöscht",
-          "server_missing": "Server nicht mehr gelesen",
-          "no_deployment": "Keine Bereitstellung für diesen Server",
-          "several_deployments": "Mehrere Bereitstellungen möglich",
-          "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem",
-          "name_differs": "Anderer Name",
-          "serial_number_differs": "Andere Seriennummer",
-          "address_differs": "Andere IP-Adresse",
-          "rack_differs": "Anderes Rack"
+        "since": "Seit dem {{date}} nicht mehr gelesen.",
+        "stillInNetbox": "Netbox führt ihn noch.",
+        "noValue": "nichts",
+        "both": "Ihr Datensatz: {{recorded}}. Inventar: {{read}}.",
+        "bothByHand": "Ihr Datensatz: {{recorded}}, von Hand eingegeben. Inventar: {{read}}.",
+        "readAs": "Inventar: {{version}}.",
+        "take": "Inventar übernehmen",
+        "takeValue": "{{value}} übernehmen",
+        "keep": "Behalten",
+        "keepValue": "{{value}} behalten",
+        "retire": "Datensatz außer Betrieb setzen",
+        "remove": "Entfernen",
+        "putBack": "Wieder eintragen",
+        "leaveOut": "Weglassen",
+        "deploy": "Bereitstellung anlegen",
+        "open": "Datensatz öffnen",
+        "change": {
+          "retired": "Datensatz außer Betrieb",
+          "removed": "von seinem Server entfernt",
+          "putBack": "wieder im Datensatz",
+          "deployed": "Bereitstellung angelegt"
         },
-        "stillInNetbox": "Noch in Netbox",
-        "hint": "Ihre Datensätze bleiben, wie sie sind. „Aktualisieren“ übernimmt die Angaben des Inventars. Zeilen ohne diese Schaltfläche werden im Datensatz geklärt.",
-        "selectAll": "Alle Zeilen auswählen, die aktualisiert werden können"
+        "ask": {
+          "version_differs": "Welche Version ist die richtige?",
+          "operating_system_differs": "Welches Betriebssystem ist das richtige?",
+          "name_differs": "Welcher Name ist der richtige?",
+          "serial_number_differs": "Welche Seriennummer ist die richtige?",
+          "address_differs": "Welche IP-Adresse ist die richtige?",
+          "rack_differs": "Welches Rack ist das richtige?",
+          "software_missing": "Das Inventar liest es auf diesem Server nicht mehr. Entfernen?",
+          "link_left": "Das Inventar verfolgt diese Verknüpfung nicht mehr. Entfernen?",
+          "link_removed": "Jemand hat es aus dem Datensatz entfernt, und das Inventar liest es noch. Wieder eintragen?",
+          "operating_system_removed": "Jemand hat das Betriebssystem aus dem Datensatz entfernt, und das Inventar liest es noch. Wieder eintragen?",
+          "server_missing": "Das Inventar liest diesen Server nicht mehr. Seinen Datensatz außer Betrieb setzen?",
+          "no_deployment": "Diese Anwendung hat keine Bereitstellung für diesen Server. Anlegen?",
+          "several_deployments": "Mehrere Bereitstellungen sind möglich: Wählen Sie die richtige in der Anwendung.",
+          "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem: Korrigieren Sie es im Datensatz oder in Netbox.",
+          "numbers_differ": "Das Inventar liest mehrere genaue Nummern: Wählen Sie die richtige im Datensatz.",
+          "other": "Datensatz und Inventar weichen voneinander ab."
+        }
       },
       "detail": {
         "installations": "Server",
@@ -1529,12 +1469,13 @@
         "change": "{{before}} → {{after}}",
         "number": "Nummer {{number}} in der Quelle",
         "states": {
-          "to_decide": "Zu entscheiden",
+          "to_decide": "Frage",
           "ready": "Bereit",
           "applied": "Angewendet",
-          "set_aside": "Aussortiert",
+          "set_aside": "Beiseitegelassen",
           "missing": "Fehlt"
-        }
+        },
+        "server": "Server"
       },
       "glpi": {
         "read": "Jetzt lesen",
@@ -1552,7 +1493,7 @@
           "hidden_software_other": "{{count, count}} Installationen gehören zu Software, die das GLPI-Konto nicht lesen darf.",
           "no_software": "GLPI nennt keine Software mehr: Nichts gilt als entfernt.",
           "no_computer": "GLPI nennt für dieses Konto keinen Computer.",
-          "apply_first": "Die Adresse von GLPI hat sich geändert: Es wird nichts automatisch geschrieben, bis Sie die Server geprüft und einmal angewendet haben."
+          "apply_first": "Die Adresse von GLPI hat sich geändert: Es wird nichts automatisch geschrieben, bis Sie die Server geprüft und hier einmal bestätigt haben."
         }
       },
       "netbox": {
@@ -1572,6 +1513,71 @@
       "asset": {
         "label": "Was die Inventare anders angeben",
         "differs": "{{source}} nennt {{read}} statt {{recorded}} ({{field}})."
+      },
+      "review": {
+        "asks": "Ihre Antwort",
+        "asksCount": "Ihre Antwort ({{count, count}})",
+        "asksHint": "Ohne Antwort wartet die Zeile. Alles andere kann geschrieben werden.",
+        "acceptSuggested": "Die {{count, count}} Vorschläge von {{agent}} annehmen",
+        "changes": "Was sich ändert ({{count, count}})",
+        "changesHint": "Alles ist bereit. Korrigieren Sie bei Bedarf eine Zeile.",
+        "changed": "Das Inventar hat sich inzwischen geändert. Es wurde nichts geschrieben: Prüfen Sie die Liste und starten Sie erneut.",
+        "showAside": "Zeigen, was beiseitegelassen ist ({{count, count}})",
+        "hideAside": "Ausblenden, was beiseitegelassen ist ({{count, count}})",
+        "more": "Die nächsten anzeigen",
+        "shown": "{{shown, count}} von {{total, count}} angezeigt",
+        "seeDetail": "Details ansehen",
+        "on": "auf {{servers}}",
+        "servers_one": "{{count, count}} Server",
+        "servers_other": "{{count, count}} Servern",
+        "yourFile": "Ihre Datei",
+        "forAll": "Für alle",
+        "several": "Mehrere Werte",
+        "choose": "Auswählen",
+        "confirm": "Diese Server bestätigen"
+      },
+      "ask": {
+        "is": "Ist das {{name}}?",
+        "yes": "Ja, {{name}}",
+        "ignore": "Ignorieren?",
+        "yesIgnore": "Ja, ignorieren",
+        "unknown": "Kadratis kennt diesen Namen nicht. Es ist…",
+        "what": "Was ist das?",
+        "application": "Eine Anwendung",
+        "technology": "Eine Technologie",
+        "known": "Schon in Kadratis…",
+        "isServer": "Ist das Ihr Server {{name}}?",
+        "noRecord": "Welcher Server ist das?",
+        "waiting_one": "{{count, count}} Programm wartet auf diese Antwort.",
+        "waiting_other": "{{count, count}} Programme warten auf diese Antwort."
+      },
+      "groupsOfChanges": {
+        "created": "Neue Server ({{count, count}})",
+        "linked": "Server, die schon in Kadratis sind ({{count, count}})",
+        "updated": "Aktualisierte Datensätze ({{count, count}})",
+        "software": "Software ({{count, count}})"
+      },
+      "result": {
+        "done": "Kadratis ist auf dem neuesten Stand: {{what}}.",
+        "nothing": "Kadratis ist auf dem neuesten Stand: Ihre Datensätze sagten das alles schon.",
+        "refused_one": "{{count, count}} Zeile konnte nicht geschrieben werden.",
+        "refused_other": "{{count, count}} Zeilen konnten nicht geschrieben werden.",
+        "asked_one": "{{count, count}} Frage ist noch offen.",
+        "asked_other": "{{count, count}} Fragen sind noch offen.",
+        "serversCreated_one": "{{count, count}} Server angelegt",
+        "serversCreated_other": "{{count, count}} Server angelegt",
+        "serversLinked_one": "{{count, count}} Server erkannt",
+        "serversLinked_other": "{{count, count}} Server erkannt",
+        "software_one": "{{count, count}} Programm verknüpft",
+        "software_other": "{{count, count}} Programme verknüpft",
+        "records_one": "{{count, count}} Datensatz korrigiert",
+        "records_other": "{{count, count}} Datensätze korrigiert",
+        "assetsCreated_one": "{{count, count}} Asset angelegt",
+        "assetsCreated_other": "{{count, count}} Assets angelegt",
+        "assetsUpdated_one": "{{count, count}} Datensatz aktualisiert",
+        "assetsUpdated_other": "{{count, count}} Datensätze aktualisiert",
+        "assetsRetired_one": "{{count, count}} Datensatz außer Betrieb gesetzt",
+        "assetsRetired_other": "{{count, count}} Datensätze außer Betrieb gesetzt"
       }
     },
     "interfaces": {
@@ -2172,8 +2178,7 @@
       },
       "actions": {
         "syncNow": "Jetzt synchronisieren",
-        "openSettings": "Integrationseinstellungen öffnen",
-        "retire": "Asset als „Außer Betrieb“ markieren"
+        "openSettings": "Integrationseinstellungen öffnen"
       },
       "strip": {
         "lastSync": "Letzte Synchronisierung",
@@ -2216,16 +2221,10 @@
         }
       },
       "preview": {
-        "apply": "Anwenden",
         "empty": "Nicht gesetzt",
-        "summary": "{{created}} anzulegen, {{updated}} zu aktualisieren, {{unchanged}} ohne Änderung.",
-        "batch_one": "Dies ist ein Stapel. {{count}} weiteres Objekt wartet: Anwenden schreibt nur, was hier aufgeführt ist, und lässt es für den nächsten Stapel unberührt.",
-        "batch_other": "Dies ist ein Stapel. {{count}} weitere Objekte warten: Anwenden schreibt nur, was hier aufgeführt ist, und lässt sie für den nächsten Stapel unberührt.",
-        "applyBatch": "Diesen Stapel anwenden",
-        "scopeNone": "Hier ist nichts anzulegen oder zu ändern. Anwenden speichert nur Ihre Entscheidungen und aktualisiert die Liste.",
-        "scope_one": "Anwenden schreibt die {{count}} hier aufgeführte Anlage oder Änderung und sonst nichts.",
-        "scope_other": "Anwenden schreibt die {{count}} hier aufgeführten Anlagen und Änderungen und sonst nichts.",
-        "serverTooOld": "Der Server ist älter als diese Seite: Er würde jedes Objekt anwenden, ob hier aufgeführt oder nicht. Von hier aus kann nichts angewendet werden. Aktualisieren und starten Sie den Server neu und laden Sie dann diese Seite neu.",
+        "batch_one": "{{count}} weiteres Objekt wartet: Sie finden es nach dieser Aktualisierung hier.",
+        "batch_other": "{{count}} weitere Objekte warten: Sie finden sie nach dieser Aktualisierung hier.",
+        "serverTooOld": "Der Server ist älter als diese Seite: Er würde alle Objekte schreiben, ob hier aufgeführt oder nicht. Von hier aus kann nichts geschrieben werden. Aktualisieren und starten Sie den Server neu, und laden Sie dann diese Seite neu.",
         "noMatches": {
           "none": "Es ist noch keine Rollen- oder Standortzuordnung gespeichert, daher kann nichts importiert werden. Öffnen Sie die Zuordnungen, prüfen Sie die Vorschläge und speichern Sie sie.",
           "roles": "Es ist noch keine Rollenzuordnung gespeichert, daher kann nichts importiert werden. Öffnen Sie die Zuordnungen, prüfen Sie die Vorschläge und speichern Sie sie.",
@@ -2233,12 +2232,7 @@
           "open": "Zuordnungen öffnen"
         },
         "sections": {
-          "created": "Anzulegen ({{n}})",
-          "updated": "Zu aktualisieren ({{n}})",
-          "ambiguous": "Zu entscheiden ({{n}})",
-          "missing": "Fehlt in Netbox ({{n}})",
-          "warnings": "Warnungen",
-          "subLocations": "Unterstandorte ({{n}})"
+          "warnings": "Warnungen"
         },
         "subLocations": {
           "create": "Neu",
@@ -2249,18 +2243,7 @@
           "assets_one": "{{count}} Asset",
           "assets_other": "{{count}} Assets"
         },
-        "updating": "Vorschau wird aktualisiert…",
-        "alreadyIdentical": "An diesem Asset ist nichts zu ändern.",
         "skippedMore": "Und {{count}} weitere",
-        "decided": {
-          "linked": "Von Ihnen verknüpft mit {{name}}",
-          "created": "Wird angelegt",
-          "ignored": "Wird nicht importiert"
-        },
-        "hints": {
-          "created": "Kein Asset passt zu diesen Objekten. Falls eines bereits unter anderem Namen existiert, verknüpfen Sie es, um ein Duplikat zu vermeiden.",
-          "updated": "Noch ist nichts geändert. Diese Werte werden geschrieben, wenn Sie auf Anwenden klicken."
-        },
         "matchedBy": {
           "serial": "Erkannt an der Seriennummer.",
           "fqdn": "Erkannt am Hostnamen.",
@@ -2338,11 +2321,6 @@
         "noCluster": "Keine Zuordnung",
         "clusterUnavailable": "Asset nicht mehr verfügbar",
         "clusterNotInNetbox": "Nicht mehr in Netbox"
-      },
-      "retire": {
-        "title": "Asset als „Außer Betrieb“ markieren",
-        "confirm": "Als „Außer Betrieb“ markieren",
-        "body": "{{name}} ist nicht mehr in Netbox. Der Lebenszyklus wird auf „Außer Betrieb“ gesetzt. Der Asset-Datensatz, seine Verknüpfungen und seine Historie bleiben erhalten."
       },
       "time": {
         "justNow": "Gerade eben",
@@ -2437,7 +2415,6 @@
       },
       "review": {
         "sources": "Inventarquelle",
-        "files": "Server und Software",
         "read": "Netbox neu lesen",
         "reading": "{{source}} wird gelesen…",
         "line": "Netbox, letzte Synchronisierung am {{date}}:",
@@ -2445,19 +2422,28 @@
         "searchPlaceholder": "z. B. par-esx",
         "linked": "Verknüpft ({{count, count}})",
         "noneLinked": "Noch kein Objekt ist verknüpft.",
-        "nothing": "Nichts zu entscheiden.",
-        "errors": "Konnten nicht gespeichert werden ({{n}})",
-        "retriedNext": "Neuer Versuch beim nächsten Anwenden.",
-        "gone": "Nicht mehr in Netbox ({{n}})",
-        "leftNext": "Beim nächsten Anwenden ausgelassen ({{n}})",
-        "goneNext": "Anwenden hält es fest. Danach legen Sie das Asset still oder sortieren es aus.",
-        "retried_one": "Davon {{count}} Objekt, das beim letzten Mal nicht gespeichert werden konnte.",
-        "retried_other": "Davon {{count}} Objekte, die beim letzten Mal nicht gespeichert werden konnten.",
+        "nothing": "Kadratis ist auf dem Stand von Netbox.",
         "newAsset": "Neues Asset",
         "pickerTitle": "Welches Asset ist {{name}}?",
         "pickerSearch": "Name oder Referenz des Assets",
-        "atOnce": "Dies wird geschrieben, sobald Sie bestätigen, ohne auf Anwenden zu warten.",
-        "retired": "{{name}}: stillgelegt"
+        "askIs": "Ist das Ihr Asset {{name}}?",
+        "askWhich": "Welches Asset ist das?",
+        "askWhat": "Kein Asset passt dazu. Es ist…",
+        "askGone": "Netbox führt es nicht mehr. Seinen Datensatz außer Betrieb setzen?",
+        "askError": "Es konnte beim letzten Mal nicht geschrieben werden.",
+        "failedBefore": "Beim letzten Mal gescheitert: {{reason}}",
+        "groups": {
+          "created": "Neue Assets ({{count, count}})",
+          "updated": "Aktualisierte Datensätze ({{count, count}})",
+          "retired": "Außer Betrieb gesetzte Datensätze ({{count, count}})",
+          "subLocations": "Unterstandorte ({{count, count}})"
+        },
+        "showLinked_one": "Den mit Netbox verknüpften Datensatz ansehen",
+        "showLinked_other": "Die {{count, count}} mit Netbox verknüpften Datensätze ansehen",
+        "hideLinked_one": "Den mit Netbox verknüpften Datensatz ausblenden",
+        "hideLinked_other": "Die {{count, count}} mit Netbox verknüpften Datensätze ausblenden",
+        "allMatch": "Ihre Datensätze stimmen bereits mit Netbox überein. Verknüpfen Sie sie einmal: Danach kann die automatische Synchronisierung laufen.",
+        "firstRun": "Datensätze verknüpfen"
       }
     },
     "maps": {

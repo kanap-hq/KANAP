@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { InventoryApplication, InventoryReadCounts, InventoryRefused } from '../../../api/endpoints/inventory';
 import { formatCount } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
+import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { K, targetName } from './inventoryText';
-import { ENVIRONMENTS } from './NewServersDialog';
 
 const NAMES_SHOWN = 8;
 
@@ -45,11 +45,11 @@ function Lines({ lines }: { lines: Line[] }) {
   return <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>{lines.map((line) => <SummaryLine key={line.key} line={line} />)}</Box>;
 }
 
-/** How many things Apply writes on the records, or asks again. */
+/** How many things were written on the records, or are asked again. */
 function writesOf(plan: InventoryApplication): number {
   return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + plan.versions.created
     + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned
-    + (plan.completed?.servers ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0);
+    + (plan.completed?.servers ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0) + (plan.retired?.servers ?? 0);
 }
 
 /** The rows whose record said no, each with why: the rest was written. */
@@ -78,15 +78,14 @@ function Refused({ refused }: { refused: InventoryApplication['refused'] }) {
   );
 }
 
-/** What Apply will change, or changed. */
-export default function ApplicationSummary({ plan, ahead = false }: { plan: InventoryApplication; /** Read before Apply. */ ahead?: boolean }) {
+/** What was written on the records. */
+export default function ApplicationSummary({ plan }: { plan: InventoryApplication }) {
   const { t } = useTranslation('it');
   const servers = (action: 'create' | 'link') => plan.servers.items.filter((item) => item.action === action).map((item) => (
     item.same_as ? t(`${K}apply.sameAs`, { name: item.name, other: item.same_as.name }) : item.asset?.name ?? item.name
   ));
   const links = (action: 'create' | 'update' | 'remove') => plan.links.items?.filter((item) => item.action === action).map(({ technology, version, server }) => `${[technology, version].filter(Boolean).join(' ')} (${server})`);
   const records = (changed: InventoryApplication['updated']) => changed?.items.map(({ name, asset, fields }) => `${asset?.name ?? name} (${fields.map((field) => t(`${K}fields.${field}`)).join(', ')})`);
-  const environment = (code: string) => { const known = ENVIRONMENTS.find(({ value }) => value === code); return known ? t(known.labelKey) : code; };
   const lines: Line[] = [
     { key: 'apply.serversCreated', count: plan.servers.created, names: servers('create') },
     { key: 'apply.serversLinked', count: plan.servers.linked, names: servers('link') },
@@ -98,10 +97,11 @@ export default function ApplicationSummary({ plan, ahead = false }: { plan: Inve
     { key: 'apply.operatingSystems', count: plan.operating_systems.written, names: plan.operating_systems.items?.map(({ system, server }) => `${system} (${server})`) },
     { key: 'apply.completed', count: plan.completed?.servers ?? 0, names: records(plan.completed) },
     { key: 'apply.updated', count: plan.updated?.servers ?? 0, names: records(plan.updated) },
+    { key: 'apply.retired', count: plan.retired?.servers ?? 0, names: plan.retired?.items.map(({ name, asset }) => asset?.name ?? name) },
     { key: 'apply.applicationsCreated', count: plan.applications.created ?? 0, names: plan.applications.created_names },
     {
       key: 'apply.deployments', count: plan.applications.deployments?.created ?? 0,
-      names: plan.applications.deployments?.items.map((item) => `${targetName(t, item.application)} (${environment(item.environment)})`),
+      names: plan.applications.deployments?.items.map((item) => `${targetName(t, item.application)} (${environmentLabel(t, item.environment)})`),
     },
     { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server }) => `${targetName(t, application)} (${server.name})`) },
     { key: 'apply.asked', count: plan.servers.asked },
@@ -109,7 +109,7 @@ export default function ApplicationSummary({ plan, ahead = false }: { plan: Inve
   ].filter((line) => line.count > 0);
   return (
     <>
-      {writesOf(plan) === 0 && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}apply.${ahead ? 'alreadyThere' : 'nothing'}`)}</Typography>}
+      {writesOf(plan) === 0 && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}apply.nothing`)}</Typography>}
       {lines.length > 0 && <Lines lines={lines} />}
       {plan.refused.total > 0 && <Refused refused={plan.refused} />}
       {plan.waiting.installations > 0 && (

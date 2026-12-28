@@ -1102,78 +1102,29 @@
     "inventory": {
       "title": "Inventory import",
       "source": {
-        "line_one": "{{source}}, read on {{date}}: {{count, count}} server, {{installations, count}} installations",
-        "line_other": "{{source}}, read on {{date}}: {{count, count}} servers, {{installations, count}} installations",
         "neverRead": "{{source}}: not read yet",
-        "all": "All sources",
-        "label": "Source"
+        "line": "{{source}}, read on {{date}} · {{servers}}, {{software}}",
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers",
+        "software_one": "{{count, count}} program",
+        "software_other": "{{count, count}} programs"
       },
       "sources": {
         "file": "File",
         "glpi": "GLPI",
         "netbox": "Netbox"
       },
-      "tabs": {
-        "label": "Inventory lists",
-        "to_decide": "To decide ({{count, count}})",
-        "ready": "Ready ({{count, count}})",
-        "set_aside": "Set aside ({{count, count}})",
-        "differences": "Differences ({{count, count}})"
-      },
-      "sections": {
-        "servers": "Servers ({{count, count}})",
-        "updates": "Servers to update ({{count, count}})",
-        "software": "Software ({{count, count}})"
-      },
-      "waiting": {
-        "title_one": "Waiting for a server ({{count, count}})",
-        "title_other": "Waiting for a server ({{count, count}})",
-        "hint": "Recognised. Nothing is written before a decision on their servers.",
-        "toDecide_one": "{{count, count}} server to decide",
-        "toDecide_other": "{{count, count}} servers to decide",
-        "servers_one": "Waits for {{count, count}} server to decide.",
-        "servers_other": "Waits for {{count, count}} servers to decide."
-      },
-      "columns": {
-        "select": "Select every row shown",
-        "source": "Seen by the source",
-        "proposal": "Proposal",
-        "reason": "Reason",
-        "servers": "Servers",
-        "vulnerabilities": "Vulnerabilities",
-        "actions": "Actions"
-      },
       "search": "Search",
       "searchPlaceholder": "Name or publisher",
-      "keys": {
-        "label": "Keyboard shortcuts",
-        "move": "move",
-        "accept": "accept",
-        "choose": "choose",
-        "setAside": "set aside",
-        "undo": "undo"
-      },
-      "selected_one": "{{count, count}} selected",
-      "selected_other": "{{count, count}} selected",
       "actions": {
-        "load": "Load a file",
-        "apply": "Apply ({{count, count}})",
-        "applyNow": "Apply",
-        "accept": "Accept",
-        "acceptRow": "Accept {{name}}",
-        "choose": "Choose something else",
-        "chooseRow": "Choose something else for {{name}}",
-        "chooseSelected": "Choose",
-        "setAside": "Set aside",
-        "setAsideRow": "Set aside {{name}}",
         "takeBack": "Take back",
-        "takeBackRow": "Take back {{name}}",
-        "selectRow": "Select {{name}}",
         "details": "Details of {{name}}",
-        "retire": "Retire now",
-        "retireRow": "Retire {{name}} now",
-        "update": "Update",
-        "updateRow": "Update from the inventory: {{name}}"
+        "write": "Update Kadratis ({{count, count}})",
+        "otherFile": "Another file",
+        "edit": "Change",
+        "cancel": "Undo",
+        "ignore": "Ignore",
+        "other": "Something else"
       },
       "pager": {
         "range": "{{from, count}} to {{to, count}} of {{total, count}}",
@@ -1181,14 +1132,11 @@
         "next": "Next page"
       },
       "empty": {
-        "first": "Load an inventory file: Kadratis recognises the software and asks the rest once.",
-        "allDecided": "Everything is decided.",
-        "nothingNew": "Nothing new in the inventory.",
-        "ready": "Nothing to apply for now.",
-        "setAside": "Nothing has been set aside.",
+        "setAside": "Nothing is left aside.",
         "noMatch": "Nothing matches this search.",
-        "noKad": "{{agent}} decided none of these.",
-        "noSuggestion": "{{agent}} suggests nothing here."
+        "nothingReady": "Nothing ready for now.",
+        "upToDate": "Kadratis is up to date with this file.",
+        "upToDateGlpi": "Kadratis is up to date with GLPI."
       },
       "loadFailed": "The inventory could not be loaded.",
       "kad": {
@@ -1197,9 +1145,6 @@
         "running": "{{agent}} is checking…",
         "remaining_one": "{{agent}} is checking… {{count, count}} left",
         "remaining_other": "{{agent}} is checking… {{count, count}} left",
-        "only": "{{agent}}'s decisions only",
-        "suggestedOnly": "{{agent}}'s suggestions only",
-        "settled": "Settled",
         "nothing": "{{agent}} has nothing to check here.",
         "runFailed": "{{agent}} could not start.",
         "yours": {
@@ -1225,14 +1170,11 @@
           "suggested_one": "{{count, count}} suggestion to confirm",
           "suggested_other": "{{count, count}} suggestions to confirm",
           "nothing": "nothing more to settle, the remaining rows are yours to decide"
-        }
+        },
+        "peek": "See the questions without waiting"
       },
       "proposal": {
-        "none": "No proposal",
-        "setAside": "Set aside",
         "withheld": "An application you cannot see",
-        "others_one": "{{count, count}} other possible",
-        "others_other": "{{count, count}} others possible",
         "withheldCount_one": "{{count, count}} application you cannot see",
         "withheldCount_other": "{{count, count}} applications you cannot see",
         "technology": "Existing technology",
@@ -1241,13 +1183,13 @@
         "new": "New technology",
         "application": "Existing application",
         "newServer": "New server",
-        "existingServer": "Existing server",
-        "systemChange": "{{from}} becomes {{to}}",
         "systemNew": "Operating system: {{to}}",
         "completes": "To complete: {{fields}}",
         "number": "Exact number to fill: {{numbers}}",
         "systemNumber": "{{from}}, exact number to fill: {{numbers}}",
-        "new_application": "New application"
+        "new_application": "New application",
+        "newTechnologyTag": "new technology",
+        "newApplicationTag": "new application"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1283,11 +1225,12 @@
         "serial": "Same serial number.",
         "fqdn": "Same full name.",
         "name": "Same name.",
-        "workstation": "A workstation."
+        "workstation": "A workstation.",
+        "same_name": "Two machines of the inventory have this name."
       },
       "groups": {
-        "person": "Set aside by a person",
-        "kad": "Set aside by {{agent}}",
+        "person": "Ignored by a person",
+        "kad": "Ignored by {{agent}}",
         "system_component": "Components of the system",
         "built_in_app": "Applications shipped with the system",
         "update": "Updates",
@@ -1296,46 +1239,35 @@
         "operating_system": "Operating systems",
         "workstation": "Workstations",
         "other": "Other reasons",
-        "hint": "What is set aside stays set aside in later imports, until you take it back."
+        "hint": "What is left aside stays there in later imports, until you take it back.",
+        "kept_as_is": "Records kept as they are"
       },
       "versions": {
-        "unknown": "Version not given",
         "unreadable": "{{versions}}: not a version number, ignored",
         "more_one": "{{count, count}} other version",
         "more_other": "{{count, count}} other versions"
-      },
-      "cves": {
-        "none": "None known",
-        "notCounted": "Not counted",
-        "notCountedHint": "No product to count them for",
-        "exploited_one": "{{count, count}} exploited",
-        "exploited_other": "{{count, count}} exploited",
-        "toConfirm": "To confirm",
-        "toConfirmHint": "The distribution adds fixes to its packages without changing their number",
-        "hint": "Published for this product, whatever the version"
       },
       "done": {
         "accepted": "{{name}}: accepted",
         "accepted_one": "{{count, count}} accepted",
         "accepted_other": "{{count, count}} accepted",
         "chosen": "{{name}}: {{target}}",
-        "chosen_one": "{{count, count}} linked to {{target}}",
-        "chosen_other": "{{count, count}} linked to {{target}}",
-        "setAside": "{{name}}: set aside",
-        "setAside_one": "{{count, count}} set aside",
-        "setAside_other": "{{count, count}} set aside",
-        "takenBack": "{{name}}: taken back",
-        "takenBack_one": "{{count, count}} taken back",
-        "takenBack_other": "{{count, count}} taken back",
+        "takenBack": "{{name}}: answer taken back",
         "leftLinks_one": "{{count, count}} link already written stays on the record.",
         "leftLinks_other": "{{count, count}} links already written stay on the record.",
-        "new": "{{name}}: Apply will create this technology",
-        "new_application": "{{name}}: Apply will create this application"
+        "new": "{{name}}: new technology",
+        "new_application": "{{name}}: new application",
+        "ignored": "{{name}}: ignored",
+        "ignoredWithSoftware": "{{name}}: ignored, with its software",
+        "newServer": "{{name}}: new server",
+        "taken": "{{name}}: the record will follow the inventory",
+        "keptAsIs": "{{name}}: your record stays as it is",
+        "willRetire": "{{name}}: the record will be retired"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",
         "title_other": "{{count, count}} left unchanged: {{reasons}}.",
-        "failed": "The decision could not be saved. Try again.",
+        "failed": "The answer could not be saved. Try again.",
         "reasons": {
           "not_found": "no longer in the inventory",
           "no_candidate": "no proposal",
@@ -1349,12 +1281,12 @@
           "asset_is_cluster": "the record is a cluster, choose one of its servers",
           "asset_not_found": "the record no longer exists",
           "set_aside_by_rule": "set aside by a rule, choose what each one is",
-          "several_candidates": "several proposals, choose one"
+          "several_candidates": "several proposals, choose one",
+          "no_location": "no location to propose, create one first",
+          "settled_on_record": "it is settled on the record"
         }
       },
       "picker": {
-        "softwareTitle_one": "What is {{name}}?",
-        "softwareTitle_other": "What are these {{count, count}} programs?",
         "serverTitle": "Which server is {{name}}?",
         "searchSoftware": "Technology or application",
         "searchServer": "Server name or reference",
@@ -1375,26 +1307,23 @@
         "otherPublisher": "Another publisher",
         "knownCves_one": "{{count, count}} vulnerability",
         "knownCves_other": "{{count, count}} vulnerabilities",
-        "newTechnologyHint": "A program followed by its versions and vulnerabilities. Created by Apply.",
-        "newApplicationHint": "A service for users, with its owners. Created by Apply, with a deployment in the environment of each server."
+        "newTechnologyHint": "A program followed by its versions and vulnerabilities.",
+        "newApplicationHint": "A service for users, with its owners and a deployment in the environment of each server.",
+        "softwareTitle": "What is {{name}}?",
+        "otherwise": "Otherwise",
+        "ignoreHint": "It goes to what is left aside. You can take it back later."
       },
       "create": {
-        "title_one": "New server: {{name}}",
-        "title_other": "{{count, count}} new servers",
         "kind": "Type",
         "environment": "Environment",
         "location": "Location",
-        "save": "Confirm"
+        "save": "Confirm",
+        "title": "New server: {{name}}"
       },
       "apply": {
-        "title": "What will change",
         "reportTitle": "Import report",
         "nothing": "There is nothing to write.",
-        "alreadyThere": "The records already say all of this. Apply takes note of it.",
-        "changed": "The inventory has changed. Here is what will change now.",
-        "previewFailed": "The preview could not be calculated. Try again.",
         "failed": "Nothing was written. Try again.",
-        "calculating": "Calculating…",
         "showMore_one": "Show {{count, count}} more",
         "showMore_other": "Show {{count, count}} more",
         "andMore_one": "and {{count, count}} more",
@@ -1415,20 +1344,19 @@
         "operatingSystems_other": "operating systems updated",
         "applications_one": "server added to an application",
         "applications_other": "servers added to applications",
-        "asked_one": "server back to be decided: it may already have a record",
-        "asked_other": "servers back to be decided: they may already have a record",
+        "asked_one": "server to ask about again: it may already have a record",
+        "asked_other": "servers to ask about again: they may already have a record",
         "withheld_one": "server left out: you cannot see its application, or change its servers",
         "withheld_other": "servers left out: you cannot see their application, or change its servers",
         "sameAs": "{{name}} (same server as {{other}}, seen by another source)",
         "refused_one": "{{count, count}} not written:",
         "refused_other": "{{count, count}} not written:",
-        "refusedSystem": "{{name}}, operating system: {{message}} The next Apply tries it again.",
-        "refusedAgain": "The servers and the software are back in \"To decide\", with the reason.",
-        "waiting_one": "{{count, count}} installation waits for a server or a software still to decide.",
-        "waiting_other": "{{count, count}} installations wait for a server or a software still to decide.",
+        "refusedSystem": "{{name}}, operating system: {{message}} The next update tries it again.",
+        "refusedAgain": "These rows are questions again, with the reason.",
+        "waiting_one": "{{count, count}} installation waits for an answer on its server or its software.",
+        "waiting_other": "{{count, count}} installations wait for an answer on their server or their software.",
         "completed_one": "record completed",
         "completed_other": "records completed",
-        "updatedTitle": "Records updated",
         "linksRemoved_one": "software taken off its server",
         "linksRemoved_other": "software taken off their servers",
         "updated_one": "record updated",
@@ -1436,7 +1364,9 @@
         "applicationsCreated_one": "application created",
         "applicationsCreated_other": "applications created",
         "deployments_one": "deployment created",
-        "deployments_other": "deployments created"
+        "deployments_other": "deployments created",
+        "retired_one": "record retired",
+        "retired_other": "records retired"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1467,47 +1397,57 @@
         "hide": "Hide details"
       },
       "file": {
-        "title": "Load an inventory file",
         "complete": "Report the servers missing from this file",
-        "completeHint": "Tick it when the file covers your whole estate. A server read before that is not in the file then shows under Differences. Nothing is deleted, whether you tick it or not. For a server that is in the file, the software no longer listed is always reported.",
+        "completeHint": "Tick it when the file covers your whole estate. For each server read before and missing from this file, Kadratis then asks you what to do. For a server that is in the file, the software no longer listed is always reported.",
         "tooLarge": "This file is larger than {{max}} MB. Split it into several files, and leave \"Report the servers missing from this file\" unchecked.",
-        "checked_one": "Preflight OK: {{count, count}} row. You can now load.",
-        "checked_other": "Preflight OK: {{count, count}} rows. You can now load.",
-        "loaded_one": "{{count, count}} row loaded.",
-        "loaded_other": "{{count, count}} rows loaded.",
-        "known_one": "{{count, count}} installation already known.",
-        "known_other": "{{count, count}} installations already known."
+        "drop": "Drop the export of your inventory tool here",
+        "hintWorkbook": "CSV or Excel. Kadratis reads it and shows you what will change. Your records only move when you say so.",
+        "hint": "A CSV file. Kadratis reads it and shows you what will change. Your records only move when you say so.",
+        "pick": "Choose a file",
+        "back": "Back to the list",
+        "reading": "Reading {{name}}…"
       },
       "differences": {
-        "kindLabel": "Difference",
-        "all": "All differences",
-        "kind": "Difference",
-        "server": "Server",
-        "subject": "Technology or application",
-        "recorded": "In Kadratis",
-        "read": "In the inventory",
-        "since": "Since",
-        "empty": "No difference of this kind.",
-        "kinds": {
-          "version_differs": "Another version",
-          "numbers_differ": "Several exact numbers read",
-          "operating_system_differs": "Another operating system",
-          "software_missing": "No longer read",
-          "link_left": "No longer updated",
-          "link_removed": "Link deleted by a person",
-          "operating_system_removed": "Operating system deleted by a person",
-          "server_missing": "Server no longer read",
-          "no_deployment": "No deployment for this server",
-          "several_deployments": "Several deployments possible",
-          "operating_system_netbox": "Netbox gives another operating system",
-          "name_differs": "Another name",
-          "serial_number_differs": "Another serial number",
-          "address_differs": "Another IP address",
-          "rack_differs": "Another rack"
+        "since": "Not read since {{date}}.",
+        "stillInNetbox": "Netbox still lists it.",
+        "noValue": "nothing",
+        "both": "Your record: {{recorded}}. Inventory: {{read}}.",
+        "bothByHand": "Your record: {{recorded}}, entered by hand. Inventory: {{read}}.",
+        "readAs": "Inventory: {{version}}.",
+        "take": "Take the inventory",
+        "takeValue": "Take {{value}}",
+        "keep": "Keep",
+        "keepValue": "Keep {{value}}",
+        "retire": "Retire the record",
+        "remove": "Remove",
+        "putBack": "Put back",
+        "leaveOut": "Leave it out",
+        "deploy": "Create the deployment",
+        "open": "Open the record",
+        "change": {
+          "retired": "record retired",
+          "removed": "removed from its server",
+          "putBack": "put back on the record",
+          "deployed": "deployment created"
         },
-        "stillInNetbox": "Still in Netbox",
-        "hint": "Your records are kept as they are. Update writes what the inventory says. The rows without this button are settled on the record.",
-        "selectAll": "Select all the rows that can be updated"
+        "ask": {
+          "version_differs": "Which version is the right one?",
+          "operating_system_differs": "Which operating system is the right one?",
+          "name_differs": "Which name is the right one?",
+          "serial_number_differs": "Which serial number is the right one?",
+          "address_differs": "Which IP address is the right one?",
+          "rack_differs": "Which rack is the right one?",
+          "software_missing": "The inventory no longer reads it on this server. Remove it?",
+          "link_left": "The inventory no longer follows this link. Remove it?",
+          "link_removed": "Someone removed it from the record, and the inventory still reads it. Put it back?",
+          "operating_system_removed": "Someone removed the operating system from the record, and the inventory still reads it. Put it back?",
+          "server_missing": "The inventory no longer reads this server. Retire its record?",
+          "no_deployment": "This application has no deployment for this server. Create it?",
+          "several_deployments": "Several deployments are possible: choose the right one on the application.",
+          "operating_system_netbox": "Netbox gives another operating system: correct it on the record or in Netbox.",
+          "numbers_differ": "The inventory reads several exact numbers: choose the right one on the record.",
+          "other": "The record and the inventory differ."
+        }
       },
       "detail": {
         "installations": "Servers",
@@ -1529,12 +1469,13 @@
         "change": "{{before}} → {{after}}",
         "number": "number {{number}} in the source",
         "states": {
-          "to_decide": "To decide",
+          "to_decide": "Question",
           "ready": "Ready",
           "applied": "Applied",
-          "set_aside": "Set aside",
+          "set_aside": "Left aside",
           "missing": "Missing"
-        }
+        },
+        "server": "Server"
       },
       "glpi": {
         "read": "Read now",
@@ -1552,7 +1493,7 @@
           "hidden_software_other": "{{count, count}} installations are of software the GLPI account cannot read.",
           "no_software": "GLPI no longer lists any software: nothing is taken for removed.",
           "no_computer": "GLPI lists no computer for this account.",
-          "apply_first": "The address of GLPI has changed: nothing is written automatically until you check the servers and apply once."
+          "apply_first": "The address of GLPI has changed: nothing is written automatically until you check the servers and confirm them here once."
         }
       },
       "netbox": {
@@ -1572,6 +1513,71 @@
       "asset": {
         "label": "What the inventories say otherwise",
         "differs": "{{source}} gives another {{field}}: {{read}} instead of {{recorded}}."
+      },
+      "review": {
+        "asks": "Your input",
+        "asksCount": "Your input ({{count, count}})",
+        "asksHint": "Without an answer, the row waits. Everything else can be written.",
+        "acceptSuggested": "Accept the {{count, count}} suggestions of {{agent}}",
+        "changes": "What will change ({{count, count}})",
+        "changesHint": "Everything is ready. Correct a row if needed.",
+        "changed": "The inventory has changed in the meantime. Nothing was written: check the list and start again.",
+        "showAside": "See what is left aside ({{count, count}})",
+        "hideAside": "Hide what is left aside ({{count, count}})",
+        "more": "Show the next ones",
+        "shown": "{{shown, count}} of {{total, count}} shown",
+        "seeDetail": "See the details",
+        "on": "on {{servers}}",
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers",
+        "yourFile": "Your file",
+        "forAll": "For all of them",
+        "several": "Several values",
+        "choose": "Choose",
+        "confirm": "Confirm these servers"
+      },
+      "ask": {
+        "is": "Is this {{name}}?",
+        "yes": "Yes, {{name}}",
+        "ignore": "Ignore it?",
+        "yesIgnore": "Yes, ignore",
+        "unknown": "Kadratis does not know this name. It is…",
+        "what": "What is it?",
+        "application": "An application",
+        "technology": "A technology",
+        "known": "Already in Kadratis…",
+        "isServer": "Is this your server {{name}}?",
+        "noRecord": "Which server is it?",
+        "waiting_one": "{{count, count}} program waits for this answer.",
+        "waiting_other": "{{count, count}} programs wait for this answer."
+      },
+      "groupsOfChanges": {
+        "created": "New servers ({{count, count}})",
+        "linked": "Servers already in Kadratis ({{count, count}})",
+        "updated": "Records updated ({{count, count}})",
+        "software": "Software ({{count, count}})"
+      },
+      "result": {
+        "done": "Kadratis is up to date: {{what}}.",
+        "nothing": "Kadratis is up to date: your records already said all of this.",
+        "refused_one": "{{count, count}} row could not be written.",
+        "refused_other": "{{count, count}} rows could not be written.",
+        "asked_one": "{{count, count}} question is waiting.",
+        "asked_other": "{{count, count}} questions are waiting.",
+        "serversCreated_one": "{{count, count}} server created",
+        "serversCreated_other": "{{count, count}} servers created",
+        "serversLinked_one": "{{count, count}} server recognised",
+        "serversLinked_other": "{{count, count}} servers recognised",
+        "software_one": "{{count, count}} program linked",
+        "software_other": "{{count, count}} programs linked",
+        "records_one": "{{count, count}} record corrected",
+        "records_other": "{{count, count}} records corrected",
+        "assetsCreated_one": "{{count, count}} asset created",
+        "assetsCreated_other": "{{count, count}} assets created",
+        "assetsUpdated_one": "{{count, count}} record updated",
+        "assetsUpdated_other": "{{count, count}} records updated",
+        "assetsRetired_one": "{{count, count}} record retired",
+        "assetsRetired_other": "{{count, count}} records retired"
       }
     },
     "interfaces": {
@@ -2172,8 +2178,7 @@
       },
       "actions": {
         "syncNow": "Synchronise now",
-        "openSettings": "Open the integration settings",
-        "retire": "Mark asset as retired"
+        "openSettings": "Open the integration settings"
       },
       "strip": {
         "lastSync": "Last synchronisation",
@@ -2216,16 +2221,10 @@
         }
       },
       "preview": {
-        "apply": "Apply",
         "empty": "Not set",
-        "summary": "{{created}} to create, {{updated}} to update, {{unchanged}} unchanged.",
-        "batch_one": "This is one batch. {{count}} more object is waiting: applying writes only what is listed here, and leaves it untouched for the next batch.",
-        "batch_other": "This is one batch. {{count}} more objects are waiting: applying writes only what is listed here, and leaves them untouched for the next batch.",
-        "applyBatch": "Apply this batch",
-        "scopeNone": "Nothing to create or update here. Applying only records your decisions and refreshes the list.",
-        "scope_one": "Applying writes the {{count}} creation or update listed here, and nothing else.",
-        "scope_other": "Applying writes the {{count}} creations and updates listed here, and nothing else.",
-        "serverTooOld": "The server is older than this page: it would apply every object, listed here or not. Nothing can be applied from here. Update and restart the server, then reload this page.",
+        "batch_one": "{{count}} more object is waiting: you will find it here after this update.",
+        "batch_other": "{{count}} more objects are waiting: you will find them here after this update.",
+        "serverTooOld": "The server is older than this page: it would write every object, listed here or not. Nothing can be written from here. Update and restart the server, then reload this page.",
         "noMatches": {
           "none": "No role or site match is saved yet, so nothing can be imported. Open the mappings, check the suggestions, then save them.",
           "roles": "No role match is saved yet, so nothing can be imported. Open the mappings, check the suggestions, then save them.",
@@ -2233,12 +2232,7 @@
           "open": "Open the mappings"
         },
         "sections": {
-          "created": "To create ({{n}})",
-          "updated": "To update ({{n}})",
-          "ambiguous": "Needs a decision ({{n}})",
-          "missing": "Missing from Netbox ({{n}})",
-          "warnings": "Warnings",
-          "subLocations": "Sub-locations ({{n}})"
+          "warnings": "Warnings"
         },
         "subLocations": {
           "create": "New",
@@ -2249,18 +2243,7 @@
           "assets_one": "{{count}} asset",
           "assets_other": "{{count}} assets"
         },
-        "updating": "Updating the preview…",
-        "alreadyIdentical": "Nothing to change on this asset.",
         "skippedMore": "And {{count}} more",
-        "decided": {
-          "linked": "Linked by you to {{name}}",
-          "created": "Will be created",
-          "ignored": "Will not be imported"
-        },
-        "hints": {
-          "created": "No asset matches these objects. If one already exists under another name, link it to avoid a duplicate.",
-          "updated": "Nothing is changed yet. These values are written when you press Apply."
-        },
         "matchedBy": {
           "serial": "Recognised by its serial number.",
           "fqdn": "Recognised by its host name.",
@@ -2338,11 +2321,6 @@
         "noCluster": "No match",
         "clusterUnavailable": "Asset no longer available",
         "clusterNotInNetbox": "No longer in Netbox"
-      },
-      "retire": {
-        "title": "Mark asset as retired",
-        "confirm": "Mark as retired",
-        "body": "{{name}} is no longer in Netbox. Its lifecycle becomes retired. The asset record, its links and its history are kept."
       },
       "time": {
         "justNow": "Just now",
@@ -2437,7 +2415,6 @@
       },
       "review": {
         "sources": "Inventory source",
-        "files": "Servers and software",
         "read": "Read Netbox again",
         "reading": "Reading {{source}}…",
         "line": "Netbox, last synchronisation on {{date}}:",
@@ -2445,19 +2422,28 @@
         "searchPlaceholder": "e.g., par-esx",
         "linked": "Linked ({{count, count}})",
         "noneLinked": "No object is linked yet.",
-        "nothing": "Nothing to decide.",
-        "errors": "Could not be saved ({{n}})",
-        "retriedNext": "Tried again on the next Apply.",
-        "gone": "No longer in Netbox ({{n}})",
-        "leftNext": "Left aside from the next Apply ({{n}})",
-        "goneNext": "Apply notes it. You then retire the asset, or set it aside.",
-        "retried_one": "Including {{count}} object that could not be saved last time.",
-        "retried_other": "Including {{count}} objects that could not be saved last time.",
+        "nothing": "Kadratis is up to date with Netbox.",
         "newAsset": "New asset",
         "pickerTitle": "Which asset is {{name}}?",
         "pickerSearch": "Asset name or reference",
-        "atOnce": "This is written as soon as you confirm, without waiting for Apply.",
-        "retired": "{{name}}: retired"
+        "askIs": "Is this your asset {{name}}?",
+        "askWhich": "Which asset is it?",
+        "askWhat": "No asset matches it. It is…",
+        "askGone": "Netbox no longer lists it. Retire its record?",
+        "askError": "It could not be written last time.",
+        "failedBefore": "Failed last time: {{reason}}",
+        "groups": {
+          "created": "New assets ({{count, count}})",
+          "updated": "Records updated ({{count, count}})",
+          "retired": "Records retired ({{count, count}})",
+          "subLocations": "Sub-locations ({{count, count}})"
+        },
+        "showLinked_one": "See the record linked to Netbox",
+        "showLinked_other": "See the {{count, count}} records linked to Netbox",
+        "hideLinked_one": "Hide the record linked to Netbox",
+        "hideLinked_other": "Hide the {{count, count}} records linked to Netbox",
+        "allMatch": "Your records already match Netbox. Link them once: the automatic synchronisation can then run.",
+        "firstRun": "Link the records"
       }
     },
     "maps": {

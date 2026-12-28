@@ -6,6 +6,7 @@ import {
   type NetboxAssetRef,
   type NetboxDecision,
   type NetboxPreviewResult,
+  type NetboxRecordRow,
 } from '../../../api/endpoints/netbox';
 import { netboxErrorText, rowKey } from './netboxText';
 
@@ -16,10 +17,12 @@ const ASK_AGAIN_MS = 600;
 const FRESH_MS = 2 * 60 * 1000;
 
 type Held = {
-  /** Kept here only: the server learns them with each preview, and writes them on Apply. */
+  /** Kept here only: the server learns them with each preview, and writes them with the button. */
   decisions: NetboxDecision[];
   /** The name of the asset a decision links to. */
   labels: Record<string, NetboxAssetRef>;
+  /** The records whose asset the button retires. No plan takes them. */
+  retire: NetboxRecordRow[];
   preview: NetboxPreviewResult | null;
   readAt: number;
   /** The changes made to the decisions, and the last one the plan takes into account. */
@@ -30,10 +33,10 @@ type Held = {
   /** One of them went back to an earlier state: without it, the plan on screen is not the one to keep. */
   reverted: boolean;
 };
-const EMPTY: Held = { decisions: [], labels: {}, preview: null, readAt: 0, asked: 0, answered: 0, pending: [], reverted: false };
+const EMPTY: Held = { decisions: [], labels: {}, retire: [], preview: null, readAt: 0, asked: 0, answered: 0, pending: [], reverted: false };
 
 /**
- * The plan of a synchronisation and the decisions held for it until Apply. Both outlive the page,
+ * The plan of a synchronisation and the decisions held for it until the button is pressed. Both outlive the page,
  * not the session: a person who comes back finds the decisions taken. `ready`: Netbox can be read.
  */
 export function useNetboxReview({ ready }: { ready: boolean }) {
@@ -43,7 +46,6 @@ export function useNetboxReview({ ready }: { ready: boolean }) {
   const [busy, setBusy] = React.useState<'read' | 'plan' | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [refusal, setRefusal] = React.useState<string | null>(null);
-  const history = React.useRef<Array<{ keys: string[]; before: NetboxDecision[] }>>([]);
   const turn = React.useRef(0);
   const words = React.useRef(t);
   words.current = t;
@@ -104,13 +106,14 @@ export function useNetboxReview({ ready }: { ready: boolean }) {
     return () => window.clearTimeout(timer);
   }, [ask, behind, failed, held.asked, now, ready]);
 
+  const holds = held.decisions.length + held.retire.length > 0;
   React.useEffect(() => {
-    if (held.decisions.length === 0) return undefined;
+    if (!holds) return undefined;
     // The decisions live in this tab only.
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [held.decisions.length]);
+  }, [holds]);
 
   /** `next` takes the place of what was decided on these objects. */
   const replace = React.useCallback((keys: string[], next: NetboxDecision[], labels: Record<string, NetboxAssetRef>, reverted: boolean) => {
@@ -126,25 +129,19 @@ export function useNetboxReview({ ready }: { ready: boolean }) {
     });
   }, [now, update]);
 
-  const remember = React.useCallback((keys: string[]) => {
-    history.current.push({ keys, before: now().decisions.filter((decision) => keys.includes(rowKey(decision))) });
-  }, [now]);
+  /** Both give the way back, good until the button has written. */
+  const change = React.useCallback((keys: string[], next: NetboxDecision[], labels: Record<string, NetboxAssetRef>) => {
+    const before = now().decisions.filter((decision) => keys.includes(rowKey(decision)));
+    replace(keys, next, labels, next.length === 0);
+    return () => replace(keys, before, {}, true);
+  }, [now, replace]);
+  const decide = React.useCallback((next: NetboxDecision[], labels: Record<string, NetboxAssetRef> = {}) => change(next.map(rowKey), next, labels), [change]);
+  const takeBack = React.useCallback((keys: string[]) => change(keys, [], {}), [change]);
 
-  const decide = React.useCallback((next: NetboxDecision[], labels: Record<string, NetboxAssetRef> = {}) => {
-    const keys = next.map(rowKey);
-    remember(keys);
-    replace(keys, next, labels, false);
-  }, [remember, replace]);
-
-  const takeBack = React.useCallback((keys: string[]) => {
-    remember(keys);
-    replace(keys, [], {}, true);
-  }, [remember, replace]);
-
-  const undo = React.useCallback(() => {
-    const last = history.current.pop();
-    if (last) replace(last.keys, last.before, {}, true);
-  }, [replace]);
+  const setRetired = React.useCallback((record: NetboxRecordRow, retired: boolean) => {
+    const others = now().retire.filter(({ id }) => id !== record.id);
+    update({ retire: retired ? [...others, record] : others });
+  }, [now, update]);
 
   return {
     ...held,
@@ -153,19 +150,17 @@ export function useNetboxReview({ ready }: { ready: boolean }) {
     /** Nothing to show before Netbox answers. */
     reading: ready && !held.preview && !failed,
     readingAgain: busy === 'read',
-    /** The last request had no answer about the plan: what is on screen may not be what Apply would do. */
+    /** The last request had no answer about the plan: what is on screen may not be what would be written. */
     failed,
     refusal,
     setRefusal,
     decide,
     takeBack,
-    undo,
-    /** What was just written cannot be undone: Z must not undo the gesture before it instead. */
-    forget: React.useCallback(() => { history.current = []; }, []),
+    setRetired,
     read: React.useCallback(() => { setRefusal(null); void ask(true); }, [ask]),
     /** The records changed: the same reading of Netbox, planned again. */
     replan: React.useCallback(() => { if (now().preview) update({ asked: now().asked + 1 }); }, [now, update]),
-    /** Apply has taken the plan and its decisions. */
-    clear: React.useCallback(() => { history.current = []; turn.current += 1; setBusy(null); queryClient.setQueryData(REVIEW_KEY, EMPTY); }, [queryClient]),
+    /** The run has taken the plan and the answers. */
+    clear: React.useCallback(() => { turn.current += 1; setBusy(null); queryClient.setQueryData(REVIEW_KEY, EMPTY); }, [queryClient]),
   };
 }

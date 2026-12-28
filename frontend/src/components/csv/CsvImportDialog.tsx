@@ -46,7 +46,7 @@ export type ImportReport = {
 type RowError = CsvReportMessage;
 
 /** A row error in the interface language when it has a code, with the column it is about. */
-function rowErrorText(err: RowError, t: TFunction, entity: string): string {
+export function rowErrorText(err: RowError, t: TFunction, entity: string): string {
   // The report names a column by its key: the screen names it by its label, as the card of Kad.
   const label = (key: string) => csvFieldLabel(t, entity, { csvColumn: key, label: key });
   const message = csvMessageText(withCatalogValueName(err, t), t, label);
@@ -67,7 +67,7 @@ const K = 'ops:operations.budgetFile.';
  * an error on row 0 or 1 is about the file itself (a header mismatch, an empty file, an unknown
  * column), the others are about the rows.
  */
-function refusedFileHeading(errors: ImportReport['errors']): 'csv.fileNotFormatted' | 'csv.validationFailed' {
+export function refusedFileHeading(errors: ImportReport['errors']): 'csv.fileNotFormatted' | 'csv.validationFailed' {
   return errors.length > 0 && errors.every((e) => e.row >= 2) ? 'csv.validationFailed' : 'csv.fileNotFormatted';
 }
 

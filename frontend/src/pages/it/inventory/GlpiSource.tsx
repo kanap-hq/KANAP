@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button } from '@mui/material';
+import { Button } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -10,7 +10,8 @@ import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { K } from './inventoryText';
+import { SourceText } from './importParts';
+import { K, sourceText } from './inventoryText';
 
 const GLPI_KEY = ['glpi-inventory'] as const;
 const POLL_MS = 3000;
@@ -66,14 +67,14 @@ export function GlpiReadButton({ glpi, onRefused }: { glpi: InventoryGlpi; onRef
 }
 
 /** When GLPI was last read, what it held, and what that reading could not say. */
-export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined }) {
+export function GlpiSourceLine({ glpi, read, software }: { glpi: InventoryGlpi; read: InventorySummary['sources'][number] | undefined; /** How many software the reading holds. */ software: number }) {
   const { t } = useTranslation(['it', 'errors']);
   const locale = useLocale();
   const { last } = glpi;
   const source = t(`${K}sources.glpi`);
   const lines = [
     read?.last_read_at
-      ? t(`${K}source.line`, { source, date: formatShortDateTime(read.last_read_at, locale), count: read.servers, installations: read.installations })
+      ? sourceText(t, { source, date: formatShortDateTime(read.last_read_at, locale), servers: read.servers, software })
       : t(`${K}source.neverRead`, { source }),
     last.status === 'running' && t(`${K}glpi.running`),
     last.status === 'failure' && t(`${K}glpi.failed`, {
@@ -84,10 +85,10 @@ export function GlpiSourceLine({ glpi, read }: { glpi: InventoryGlpi; read: Inve
     ...last.notices.map(({ code, count }) => t(`${K}glpi.notices.${code}`, { count: count ?? 0 })),
   ];
   return (
-    <Box role="status" sx={{ mt: -1.5, mb: read ? 0 : 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+    <SourceText status>
       {lines.filter(Boolean).map((line) => <div key={String(line)}>{line}</div>)}
       {/* Without a server, the empty list says it. */}
       {!glpi.enabled && read && <div><GlpiOff /></div>}
-    </Box>
+    </SourceText>
   );
 }

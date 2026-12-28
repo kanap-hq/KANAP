@@ -535,6 +535,10 @@
       "contracts": "Contrats",
       "decision_maker": "Décidé par",
       "decision_note": "Motif de la décision",
+      "difference": "Différence",
+      "answer": "Réponse",
+      "recorded_value": "Sur la fiche",
+      "inventory_value": "Dans l'inventaire",
       "decision_window_days": "Fenêtre de décision (jours)",
       "operating_systems": "Systèmes d'exploitation",
       "mail_min_severity": "E-mails à partir de cette sévérité",
@@ -2091,6 +2095,7 @@
       "inventory_installations": "Installations des inventaires",
       "inventory_servers": "Serveurs des inventaires",
       "inventory_software": "Logiciels des inventaires",
+      "inventory_differences": "Différences avec les inventaires",
       "item_sequences": "Compteurs de références",
       "list_contexts": "Vues de liste enregistrées",
       "location_contacts": "Contacts de site",
@@ -2337,6 +2342,27 @@
         "ready": "Prêt",
         "set_aside": "Écarté",
         "missing": "N’est plus vu"
+      },
+      "inventoryDifference": {
+        "version_differs": "Autre version",
+        "numbers_differ": "Plusieurs numéros exacts lus",
+        "operating_system_differs": "Autre système d’exploitation",
+        "software_missing": "N’est plus lu",
+        "link_left": "N’est plus mis à jour",
+        "link_removed": "Lien supprimé par une personne",
+        "operating_system_removed": "Système supprimé par une personne",
+        "server_missing": "Serveur qui n’est plus lu",
+        "no_deployment": "Aucun déploiement pour ce serveur",
+        "several_deployments": "Plusieurs déploiements possibles",
+        "operating_system_netbox": "Netbox donne un autre système d’exploitation",
+        "name_differs": "Autre nom",
+        "serial_number_differs": "Autre numéro de série",
+        "address_differs": "Autre adresse IP",
+        "rack_differs": "Autre baie"
+      },
+      "inventoryAnswer": {
+        "take": "Prendre l'inventaire",
+        "keep": "Garder la fiche"
       },
       "vulnerabilityState": {
         "to_review": "À traiter",

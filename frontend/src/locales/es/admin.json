@@ -535,6 +535,10 @@
       "contracts": "Contratos",
       "decision_maker": "Decidido por",
       "decision_note": "Motivo de la decisión",
+      "difference": "Diferencia",
+      "answer": "Respuesta",
+      "recorded_value": "En la ficha",
+      "inventory_value": "En el inventario",
       "decision_window_days": "Ventana de decisión (días)",
       "operating_systems": "Sistemas operativos",
       "mail_min_severity": "Correos electrónicos a partir de esta gravedad",
@@ -2091,6 +2095,7 @@
       "inventory_installations": "Instalaciones de los inventarios",
       "inventory_servers": "Servidores de los inventarios",
       "inventory_software": "Software de los inventarios",
+      "inventory_differences": "Diferencias con los inventarios",
       "item_sequences": "Contadores de referencias",
       "list_contexts": "Vistas de lista guardadas",
       "location_contacts": "Contactos de ubicación",
@@ -2337,6 +2342,27 @@
         "ready": "Listo",
         "set_aside": "Descartado",
         "missing": "Ya no se ve"
+      },
+      "inventoryDifference": {
+        "version_differs": "Otra versión",
+        "numbers_differ": "Varios números exactos leídos",
+        "operating_system_differs": "Otro sistema operativo",
+        "software_missing": "Ya no se lee",
+        "link_left": "Ya no se actualiza",
+        "link_removed": "Vínculo eliminado por una persona",
+        "operating_system_removed": "Sistema eliminado por una persona",
+        "server_missing": "Servidor que ya no se lee",
+        "no_deployment": "Ningún despliegue para este servidor",
+        "several_deployments": "Varios despliegues posibles",
+        "operating_system_netbox": "Netbox indica otro sistema operativo",
+        "name_differs": "Otro nombre",
+        "serial_number_differs": "Otro número de serie",
+        "address_differs": "Otra dirección IP",
+        "rack_differs": "Otro rack"
+      },
+      "inventoryAnswer": {
+        "take": "Tomar el inventario",
+        "keep": "Conservar la ficha"
       },
       "vulnerabilityState": {
         "to_review": "Por revisar",

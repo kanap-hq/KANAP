@@ -59,6 +59,8 @@ export type InventorySoftware = {
   /** The applications left out of `candidates`: the person cannot read them. */
   candidates_withheld: number;
   servers: number;
+  /** The first names of those servers. */
+  server_names?: string[];
   versions: Array<{ version: string | null; servers: number; /** A text that is no version (`latest`): Apply ignores it. */ unreadable?: true }>;
   versions_total: number;
   /** The exact numbers Apply fills on links it did not write, the first ones. */
@@ -131,7 +133,8 @@ export type InventoryKad = {
 };
 
 export type InventorySummary = {
-  sources: Array<{ source: string; last_read_at: string | null; servers: number; installations: number }>;
+  /** `filename`: the last file read, for the source `file`. */
+  sources: Array<{ source: string; last_read_at: string | null; filename?: string | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
   /** Servers of `applied` whose record Apply changes, beside their software. */
@@ -157,6 +160,8 @@ export type InventoryListParams = {
   decided_by?: InventoryDecidedBy;
   /** Those Kad has a suggestion for. */
   suggested?: boolean;
+  /** Servers alone: those that become a new record, or take one. */
+  action?: 'create' | 'link';
   reason?: string;
   q?: string;
   sort?: InventorySort;
@@ -181,12 +186,13 @@ export type InventoryTargetRef =
 export type InventorySoftwareDecision = { action: 'link'; target: InventoryTargetRef } | { action: 'accept' } | { action: 'set_aside' };
 export type InventoryServerDecision =
   | { action: 'link'; asset_id: string }
-  | { action: 'create'; asset: InventoryNewAsset }
+  /** Without `asset`: the type, the environment and the location the server proposes. */
+  | { action: 'create'; asset?: InventoryNewAsset }
   | { action: 'accept' }
   | { action: 'set_aside' };
 
 /** A row whose record said no: it is to decide again, or tried again by the next Apply for an operating system. */
-export type InventoryRefused = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
+export type InventoryRefused = { kind: 'server' | 'software' | 'operating_system' | 'difference'; id: string; name: string; code: string | null; message: string };
 
 type InventoryReportedApplication = InventoryApplicationTarget | InventoryWithheld | Extract<InventoryTarget, { kind: 'new_application' }>;
 
@@ -218,6 +224,8 @@ export type InventoryApplication = {
   completed?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
   /** The records whose fields take what the inventory says, from a difference. */
   updated?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
+  /** The records retired, their server being gone from the source. */
+  retired?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null }> };
   refused: { total: number; items: InventoryRefused[] };
 };
 export type InventoryPreview = InventoryApplication & { digest: string };
@@ -227,7 +235,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; servers_retired?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };
@@ -240,10 +248,6 @@ export type InventoryReport = ReportHead & (
   | ({ kind: 'apply' } & InventoryApplication)
 );
 
-export const INVENTORY_DIFFERENCE_KINDS = [
-  'version_differs', 'numbers_differ', 'operating_system_differs', 'software_missing', 'link_left', 'link_removed', 'operating_system_removed', 'server_missing', 'no_deployment', 'several_deployments',
-  'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs',
-] as const;
 export type InventoryDifference = {
   kind: string;
   server: { id: string; name: string; asset: InventoryAssetRef | null };
@@ -254,9 +258,15 @@ export type InventoryDifference = {
   since: string | null;
   /** A server this source no longer reads, and Netbox still does. */
   in_netbox?: boolean;
-  /** What `apply` takes in `differences` to write what the inventory says. Null: it is settled on the record. */
-  update: string | null;
+  /** What it is answered by. Two rows of one key have one answer. */
+  key: string;
+  /** Apply can write what the inventory says. Otherwise it is settled on the record. */
+  can_take: boolean;
+  /** `take`: the next Apply writes it. `keep`: the record keeps what it has, until the inventory says something else. */
+  answer: InventoryDifferenceAnswer | null;
 };
+export type InventoryDifferenceAnswer = 'take' | 'keep';
+export type InventoryDifferencePage = InventoryPage<InventoryDifference> & { /** For the same search, whatever the answer asked for. */ counts: { open: number; take: number; keep: number } };
 
 export type InventoryGlpiNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
 /** The reading of the inventory of GLPI: its connection is the one of the tickets. */
@@ -295,8 +305,8 @@ export type InventoryServerDetail = InventoryServer & {
   history: Array<InventoryHistoryEntry<{ asset: InventoryAssetRef | null; /** Its number in the source, when it changed. */ number?: string | null; kind?: string | null; environment?: string | null; location_id?: string | null }>>;
 };
 
-/** What Apply is limited to: one source, or some differences (`InventoryDifference.update`, 500 at most). */
-export type InventoryScope = { source?: string; differences?: string[] };
+/** What Apply is limited to: one source. */
+export type InventoryScope = { source?: string };
 
 export const inventoryApi = {
   /** `source`: one source alone, here and in the routes below. */
@@ -324,8 +334,12 @@ export const inventoryApi = {
 
   undoServers: (ids: string[]): Promise<InventoryDecisionAnswer<InventoryServer>> => api.post('/inventory/servers/undo', { ids }),
 
-  differences: (params: { kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryPage<InventoryDifference>> =>
+  differences: (params: { answer?: 'open' | InventoryDifferenceAnswer; q?: string; kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryDifferencePage> =>
     api.get('/inventory/differences', { params }),
+
+  /** `null` takes the answer back. */
+  answerDifferences: (keys: string[], answer: InventoryDifferenceAnswer | null): Promise<{ updated: number; skipped: InventorySkipped[] }> =>
+    api.post('/inventory/differences/answer', { keys, answer }),
 
   preview: (scope: InventoryScope = {}): Promise<InventoryPreview> => api.post('/inventory/preview', scope),
 

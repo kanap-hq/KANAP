@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
@@ -12,41 +12,42 @@ import {
   type NetboxRecordRow,
   type NetboxRecordState,
   type NetboxStatus,
+  type NetboxSubLocationChange,
 } from '../../../api/endpoints/netbox';
-import { KanapDialog, StatusDot, WorkingLabel } from '../../../components/design';
+import { StatusDot, WorkingLabel } from '../../../components/design';
 import { useNotify } from '../../../components/notify/NotifyProvider';
-import PageHeader from '../../../components/PageHeader';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { getApiErrorCode } from '../../../utils/apiErrorMessage';
-import WorkspaceTabs from '../../portfolio/workspace/WorkspaceTabs';
-import { K, skippedText, sourceName } from '../inventory/inventoryText';
-import { Empty, KeysLegend, toolbarSx } from '../inventory/reviewParts';
-import ReviewTable, { type ReviewAction, type ReviewColumn, type ReviewRow, type ReviewSection } from '../inventory/ReviewTable';
+import {
+  ChangeGroup, ChangeRow, Changes, Empty, Fold, IMPORT_WIDTH, ImportHeader, More, Nothing, Questions, ResultLine, Section, SourceText,
+  type Answer, type Change, type Question,
+} from '../inventory/importParts';
+import { K, sourceName } from '../inventory/inventoryText';
 import ServerPicker from '../inventory/ServerPicker';
 import SetAsideGroups from '../inventory/SetAsideGroups';
-import { useReviewKeys } from '../inventory/useReviewKeys';
-import { useCursorAmong, useRowCursor } from '../inventory/useRowCursor';
-import NetboxApplyDialog from './NetboxApplyDialog';
+import { ROWS_LIMIT, useRows } from '../inventory/useRows';
 import NetboxLinkedList from './NetboxLinkedList';
-import { planRow, recordRow, type NetboxWords } from './netboxRows';
-import { netboxErrorText, previewFailureText, rowKey, syncFailureText, syncResultColor, useNoticeText } from './netboxText';
+import { AssetName, Diffs, firstValues, nameOf, typeOf } from './netboxRows';
+import { DECISION_NOTICE_CODES, netboxErrorText, previewFailureText, rowKey, syncFailureText, syncResultColor, useNoticeText } from './netboxText';
 import { useNetboxReview } from './useNetboxReview';
 import { useNetboxStatus } from './useNetboxStatus';
 
 const N = 'pages.netbox.';
-const LIMIT = 50;
 /** The records of a state the server gives at once. */
 const RECORDS_MAX = 200;
+const WARNINGS_SHOWN = 20;
 const SETTINGS = '/it/settings/netbox';
+/** The assets kept although Netbox no longer lists them, among what is left aside. */
+const KEPT = 'kept_as_is';
+/** More candidates than this are read in the window. */
+const CANDIDATES_SHOWN = 3;
 
-type Tab = 'to_decide' | 'ready' | 'set_aside' | 'linked';
-const TABS: readonly Tab[] = ['to_decide', 'ready', 'set_aside', 'linked'];
-const COLUMNS: readonly ReviewColumn[] = ['source', 'proposal', 'reason'];
-
-/** A line of the lists. `held`: its gestures wait for Apply, because the plan can take a decision on it. */
-type Item = { plan?: NetboxPlanRow; record?: NetboxRecordRow; held: boolean; row: ReviewRow };
+const idOf = ({ id }: { id: string }) => id;
+type NetboxObject = Pick<NetboxDecision, 'external_type' | 'external_id'>;
+/** What the window asks about. */
+type Asking = { object: NetboxObject; row: NetboxPlanRow | NetboxRecordRow; settled: boolean };
 
 const nameMatches = (needle: string) => (row: NetboxPlanRow | NetboxRecordRow) => !needle || [
   row.external_name,
@@ -70,7 +71,7 @@ function SourceLine({ status }: { status: NetboxStatus }) {
     sync.counts && t(`${N}strip.updatedCount`, { count: sync.counts.update }),
   ].filter(Boolean);
   return (
-    <Box sx={{ mt: -1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+    <SourceText>
       {!at ? t(`${N}review.never`) : (
         <>
           {t(`${N}review.line`, { date: formatShortDateTime(at, locale) })}{' '}
@@ -79,67 +80,66 @@ function SourceLine({ status }: { status: NetboxStatus }) {
         </>
       )}
       {more.map((text) => <div key={text}>{text}</div>)}
-      {(status.review_pending ?? 0) > 0 && sync.status !== 'running' && <div>{t(`${N}reviewPending`, { count: status.review_pending })}</div>}
-    </Box>
+    </SourceText>
   );
 }
 
 /**
- * The Netbox objects, in the lists of the inventory import. The decisions are held here until Apply,
- * which writes what the plan lists and nothing else. Two gestures concern a record of an earlier run
- * that no plan can take: retiring its asset, which writes at once and says so, and leaving it aside
- * (or taking it back), which touches no asset.
+ * Netbox, on the screen of the inventory import: what Kadratis asks, what will change, what is left
+ * aside. One button writes what the screen lists and nothing else. What concerns no asset (ignoring
+ * an object, keeping an asset that Netbox no longer lists) is kept as it is answered.
  */
 export default function NetboxReview({ initial, sources }: { initial: NetboxStatus; sources: React.ReactNode }) {
   const { t } = useTranslation(['it', 'errors', 'common']);
   const notify = useNotify();
   const queryClient = useQueryClient();
   const notice = useNoticeText();
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const asked = searchParams.get('list') as Tab | null;
-  const tab: Tab = asked && TABS.includes(asked) ? asked : 'to_decide';
+  const [searchParams] = useSearchParams();
+  const asked = searchParams.get('list');
 
   // Read here, with the plan: a run that starts and the plan it takes leave in the same render.
   const status = useNetboxStatus().data ?? initial;
   const running = status.sync.status === 'running';
   const review = useNetboxReview({ ready: status.enabled && !running });
-  const { preview, decisions, labels, read, refusal, setRefusal } = review;
+  const { preview, decisions, labels, retire, read, refusal, setRefusal } = review;
   const plan = preview?.ok ? preview : null;
 
   const [typed, setTyped] = React.useState('');
   const q = useDebouncedValue(typed.trim(), 250);
+  const [asideOpen, setAsideOpen] = React.useState(asked === 'set_aside');
+  const [linkedOpen, setLinkedOpen] = React.useState(asked === 'linked');
   const [reason, setReason] = React.useState<string | null>(null);
-  const [turned, setTurned] = React.useState<{ q: string; pages: Record<string, number> }>({ q: '', pages: {} });
-  // Another search starts at its first page, from its first request.
-  const pages = React.useMemo(() => (turned.q === q ? turned.pages : {}), [q, turned]);
-  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
-  const [choosing, setChoosing] = React.useState<string | null>(null);
-  const [retiring, setRetiring] = React.useState<NetboxRecordRow | null>(null);
-  const [writing, setWriting] = React.useState(false);
-  const [applying, setApplying] = React.useState(false);
-  const [applyOpen, setApplyOpen] = React.useState(false);
-  const [applyError, setApplyError] = React.useState<string | null>(null);
-  const cursor = useRowCursor();
-  const { current, setCurrent } = cursor;
+  /** How far each list held here is unfolded, for one search. */
+  const [unfolded, setUnfolded] = React.useState<{ q: string; shown: Record<string, number> }>({ q: '', shown: {} });
+  const [asking, setAsking] = React.useState<Asking | null>(null);
+  /** The rows answered at once and not read again yet. */
+  const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set());
+  const [sending, setSending] = React.useState(false);
+  /** The button was pressed: the rows it was pressed on, until the plan with the last answers is there. */
+  const [queued, setQueued] = React.useState<NetboxObject[] | null>(null);
+  /** A run of this page: its result is told at its end. */
+  const [follows, setFollows] = React.useState(false);
+  const [result, setResult] = React.useState<NetboxStatus['sync'] | null>(null);
+  const dismiss = React.useRef<(() => void) | undefined>(undefined);
 
   // ---------- The records of the earlier synchronisations ----------
-  const records = (state: NetboxRecordState, params: { q?: string; page: number; limit: number }) => ({
-    queryKey: ['netbox-records', state, params.q ?? '', params.page, params.limit],
-    queryFn: () => netboxApi.listRecords({ state, ...params }),
-    placeholderData: keepPreviousData,
+  const recordsOf = (state: 'ambiguous' | 'error') => ({
+    queryKey: ['netbox-records', state],
+    queryFn: () => netboxApi.listRecords({ state, page: 1, limit: RECORDS_MAX }),
+    enabled: status.records[state] > 0,
   });
-  const paged = (key: string) => ({ ...(q ? { q } : {}), page: pages[key] ?? 1, limit: LIMIT });
-  const ambiguousQuery = useQuery({ ...records('ambiguous', { page: 1, limit: RECORDS_MAX }), enabled: status.records.ambiguous > 0 });
-  const errorQuery = useQuery({ ...records('error', { page: 1, limit: RECORDS_MAX }), enabled: status.records.error > 0 });
-  const missingQuery = useQuery({ ...records('missing', paged('missing')), enabled: tab === 'to_decide' && status.records.missing > 0 });
-  const ignoredQuery = useQuery({ ...records('ignored', paged('ignored')), enabled: tab === 'set_aside' && reason === 'ignored' });
-  const recordsOf = (state: 'ambiguous' | 'error' | 'missing', query: { data?: { items: NetboxRecordRow[] } }) => (
-    status.records[state] > 0 ? query.data?.items : undefined
-  );
-  const ambiguousRecords = recordsOf('ambiguous', ambiguousQuery);
-  const errorRecords = recordsOf('error', errorQuery);
-  const missingRecords = recordsOf('missing', missingQuery);
+  const ambiguousQuery = useQuery(recordsOf('ambiguous'));
+  const errorQuery = useQuery(recordsOf('error'));
+  const ambiguousRecords = status.records.ambiguous > 0 ? ambiguousQuery.data?.items : undefined;
+  const errorRecords = status.records.error > 0 ? errorQuery.data?.items : undefined;
+  const search = q ? { q } : {};
+  const listOf = (state: NetboxRecordState, params: { kept?: boolean } = {}) => ([
+    ['netbox-records', state, params, q], (page: { page: number; limit: number }) => netboxApi.listRecords({ state, ...params, ...search, ...page }),
+  ] as const);
+  const missing = useRows(...listOf('missing', { kept: false }), idOf, status.records.missing > 0);
+  const ignored = useRows(...listOf('ignored'), idOf, asideOpen && reason === 'ignored');
+  const keptCount = useQuery({ queryKey: ['netbox-records', 'missing', 'kept-count'], queryFn: () => netboxApi.listRecords({ state: 'missing', kept: true, page: 1, limit: 1 }) }).data?.total ?? 0;
+  const kept = useRows(...listOf('missing', { kept: true }), idOf, asideOpen && reason === KEPT && keptCount > 0);
   const refreshRecords = React.useCallback(() => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['netbox-status'] }),
     queryClient.invalidateQueries({ queryKey: ['netbox-records'] }),
@@ -153,279 +153,275 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
       void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^asset/.test(String(queryKey[0])) });
       // A plan made before that run says what is no longer to do.
       if (preview) read();
+      if (follows && status.sync.status === 'success') setResult(status.sync);
+      setFollows(false);
     }
     wasRunning.current = running;
-  }, [preview, queryClient, read, refreshRecords, running]);
+  }, [follows, preview, queryClient, read, refreshRecords, running, status.sync]);
 
   // ---------- The lists ----------
-  const lists = React.useMemo(() => {
-    const words: NetboxWords = { t, notice };
-    const decided = new Map(decisions.map((decision) => [rowKey(decision), decision]));
-    // A decision just taken back leaves with the plan that knew it.
-    const objects = (plan?.rows ?? []).filter((row) => !row.decision || decided.has(rowKey(row)));
-    const planned = new Map(objects.map((row) => [rowKey(row), row]));
-    const remaining = plan?.batch?.remaining ?? 0;
-    const failedBefore = (errorRecords ?? []).filter((record) => planned.get(rowKey(record))?.action !== 'ambiguous');
-    const failedKeys = new Set(failedBefore.map(rowKey));
-
-    const ofPlan = (row: NetboxPlanRow): Item => {
-      const key = rowKey(row);
-      return { plan: row, held: true, row: planRow(row, key, words, decided.get(key) ?? null, labels[key]) };
-    };
-    const ofRecord = (record: NetboxRecordRow, fixed?: ReviewAction[], after?: string): Item => {
-      const row = planned.get(rowKey(record));
-      const held = !fixed && !!plan && (!!row || remaining > 0);
-      const actions: ReviewAction[] = fixed ?? (held && row?.matched_by !== 'link' ? ['choose', 'set_aside'] : ['set_aside']);
-      return { record, plan: row, held, row: recordRow(record, `record:${record.id}`, words, actions, { after, plan: row }) };
-    };
-
-    const undecided = objects.filter((row) => !decided.has(rowKey(row)));
-    // While Netbox is read, what it will say anyway is not shown twice.
-    const recorded = review.reading ? [] : (ambiguousRecords ?? []).filter((record) => !planned.has(rowKey(record)) && !decided.has(rowKey(record)));
-    const action = (row: NetboxPlanRow) => decided.get(rowKey(row))?.action;
-    return {
-      ambiguous: [...undecided.filter((row) => row.action === 'ambiguous').map(ofPlan), ...recorded.map((record) => ofRecord(record))],
-      errors: (review.reading ? [] : failedBefore).filter((record) => !decided.has(rowKey(record)))
-        .map((record) => ofRecord(record, undefined, planned.has(rowKey(record)) ? t(`${N}review.retriedNext`) : undefined)),
-      created: objects.filter((row) => action(row) === 'create' || (!action(row) && row.action === 'create' && !failedKeys.has(rowKey(row)))).map(ofPlan),
-      updated: objects.filter((row) => action(row) === 'link' || (!action(row) && row.action === 'update' && !failedKeys.has(rowKey(row)))).map(ofPlan),
-      left: objects.filter((row) => action(row) === 'ignore').map(ofPlan),
-      gone: (plan?.missing ?? []).map((record) => ofRecord(record, [], t(`${N}review.goneNext`))),
-      retried: undecided.filter((row) => failedKeys.has(rowKey(row)) && (row.action === 'create' || row.action === 'update')).length,
-    };
-  }, [ambiguousRecords, decisions, errorRecords, labels, notice, plan, review.reading, t]);
-
-  const setPage = (key: string, page: number) => { setTurned({ q, pages: { ...pages, [key]: page } }); setCurrent(null); };
+  const decided = new Map(decisions.map((decision) => [rowKey(decision), decision]));
+  const retired = new Set(retire.map(({ id }) => id));
+  // A decision just taken back leaves with the plan that knew it.
+  const objects = (plan?.rows ?? []).filter((row) => (!row.decision || decided.has(rowKey(row))) && !leaving.has(rowKey(row)));
+  const planned = new Map(objects.map((row) => [rowKey(row), row]));
+  const remaining = plan?.batch?.remaining ?? 0;
+  /** What the last run could not write, by object. */
+  const failures = new Map((errorRecords ?? []).map((record) => [rowKey(record), record]));
+  const actionOf = (row: NetboxPlanRow) => decided.get(rowKey(row))?.action ?? row.action;
+  /** What Netbox will say itself is not shown twice while it is read. */
+  const outside = (records: NetboxRecordRow[] | undefined) => (review.reading ? [] : (records ?? []).filter((record) => (
+    !leaving.has(rowKey(record)) && !decided.has(rowKey(record)) && !planned.has(rowKey(record))
+  )));
   const needle = q.toLowerCase();
-  /** A list held here, filtered and cut into pages here. `total`: more than what this batch lists. */
-  const local = (key: string, all: Item[], label: string, { total = 0, hint }: { total?: number; hint?: string } = {}): ReviewSection & { items: Item[] } => {
-    const matches = nameMatches(needle);
-    const found = all.filter((item) => matches((item.plan ?? item.record)!));
-    const page = Math.min(pages[key] ?? 1, Math.max(1, Math.ceil(found.length / LIMIT)));
-    const items = found.slice((page - 1) * LIMIT, page * LIMIT);
-    return {
-      key, hint, items, rows: items.map(({ row }) => row), total: found.length, page, limit: LIMIT, onPage: (next) => setPage(key, next),
-      label: t(label, { n: !needle && total > all.length && (plan?.batch?.remaining ?? 0) > 0 ? `${found.length} / ${total}` : found.length }),
-    };
+  const matches = nameMatches(needle);
+  const found = <T extends NetboxPlanRow | NetboxRecordRow>(rows: T[]) => rows.filter(matches);
+  const open = (record: NetboxRecordRow) => !retired.has(record.id) && !leaving.has(record.id);
+  const lists = {
+    ambiguous: found(objects.filter((row) => actionOf(row) === 'ambiguous')),
+    recorded: found(outside(ambiguousRecords)),
+    errors: found(outside(errorRecords)),
+    // Those Netbox stopped listing since the last run come first.
+    goneNow: found((plan?.missing ?? []).filter((record) => !record.kept && open(record))),
+    gone: missing.rows.filter(open),
+    created: found(objects.filter((row) => actionOf(row) === 'create')),
+    updated: found(objects.filter((row) => actionOf(row) === 'link' || actionOf(row) === 'update')),
+    // Decided on an object that waits for a later batch: no row of the plan says it yet.
+    waiting: decisions.filter((decision) => !planned.has(rowKey(decision))),
+    retired: found(retire),
   };
-  const remote = (key: string, found: NetboxRecordRow[] | undefined, total: number, label: string, actions: ReviewAction[]): ReviewSection & { items: Item[] } => {
-    const items = (found ?? []).map((record): Item => ({ record, held: false, row: recordRow(record, `record:${record.id}`, { t, notice }, record.asset && !record.seen_by_glpi ? actions : actions.filter((action) => action !== 'retire')) }));
-    return { key, items, rows: items.map(({ row }) => row), total, page: pages[key] ?? 1, limit: LIMIT, onPage: (next) => setPage(key, next), label };
-  };
-  const missingTotal = missingRecords ? missingQuery.data?.total ?? 0 : 0;
-  // The rows are memoized one by one: a render redraws only those that changed.
-  const sections = tab === 'to_decide' ? [
-    local('ambiguous', lists.ambiguous, `${N}preview.sections.ambiguous`),
-    local('errors', lists.errors, `${N}review.errors`),
-    remote('missing', missingRecords, missingTotal, t(`${N}preview.sections.missing`, { n: missingTotal }), ['retire', 'set_aside']),
-  ] : tab === 'ready' ? [
-    local('created', lists.created, `${N}preview.sections.created`, { total: plan?.counts.create, hint: t(`${N}preview.hints.created`) }),
-    local('updated', lists.updated, `${N}preview.sections.updated`, { total: plan?.counts.update, hint: t(`${N}preview.hints.updated`) }),
-    local('gone', lists.gone, `${N}review.gone`),
-  ] : tab === 'set_aside' && reason === 'ignored' ? [
-    local('left', lists.left, `${N}review.leftNext`),
-    remote('ignored', ignoredQuery.data?.items, ignoredQuery.data?.total ?? 0, '', ['take_back']),
-  ] : [];
-  const items = new Map(sections.flatMap((section) => section.items.map((item) => [item.row.key, item] as const)));
-  const orderText = Array.from(items.keys()).join('\n');
-  const order = React.useMemo(() => (orderText ? orderText.split('\n') : []), [orderText]);
-  const loading = review.busy || missingQuery.isFetching || ignoredQuery.isFetching;
-  const { move, leave } = useCursorAmong(cursor, { rootRef, order, loading });
-  React.useEffect(() => { setCurrent(null); }, [q, setCurrent]);
+  const subLocations = (plan?.sub_locations?.changes ?? []).filter(({ name, location_name }) => !needle || [name, location_name].some((text) => text.toLowerCase().includes(needle)));
+  const missingLeft = Math.max(0, (q ? missing.total : status.records.missing) - retire.filter(({ state }) => state === 'missing').length);
+  const toDecide = lists.ambiguous.length + lists.recorded.length + lists.errors.length + lists.goneNow.length + missingLeft;
+  const toWrite = lists.created.length + lists.updated.length + lists.waiting.length + lists.retired.length + subLocations.filter(({ action }) => action !== 'conflict').length;
 
-  const openTab = (next: string) => {
-    setSearchParams({ source: 'netbox', ...(next === 'to_decide' ? {} : { list: next }) }, { replace: true });
-    setTyped('');
-    setReason(null);
-    setSelected(new Set());
-    setRefusal(null);
-    setTurned({ q: '', pages: {} });
-    setCurrent(null);
+  /** A list held here, unfolded part by part. */
+  const part = <T,>(key: string, rows: T[]) => {
+    const upTo = (unfolded.q === q && unfolded.shown[key]) || ROWS_LIMIT;
+    const next = () => setUnfolded({ q, shown: { ...(unfolded.q === q ? unfolded.shown : {}), [key]: upTo + ROWS_LIMIT } });
+    return { rows: rows.slice(0, upTo), more: <More key={key} shown={Math.min(upTo, rows.length)} total={rows.length} onMore={next} /> };
   };
 
-  // ---------- The gestures ----------
+  // ---------- The answers ----------
   const failure = (error: unknown, fallback: string) => netboxErrorText(error, t, t(`${N}messages.${fallback}`));
-  const going = (chosen: Item[]) => {
-    const keys = new Set(chosen.map(({ row }) => row.key));
-    leave(keys);
-    setSelected((before) => new Set(Array.from(before).filter((key) => !keys.has(key))));
+  const say = (message: string, undo: () => void) => { dismiss.current = notify({ message, undo }); };
+  const said = (key: string, name: string, values: Record<string, string> = {}) => t(`${K}done.${key}`, { name, ...values });
+  const objectOf = ({ external_type, external_id }: NetboxObject): NetboxObject => ({ external_type, external_id });
+  /** Held until the button: a link to an asset, or a new one. */
+  const hold = (row: NetboxPlanRow | NetboxRecordRow, asset: NetboxAssetRef | null) => {
+    setAsking(null);
+    setResult(null);
+    const decision: NetboxDecision = asset ? { ...objectOf(row), action: 'link', asset_id: asset.id } : { ...objectOf(row), action: 'create' };
+    const undo = review.decide([decision], asset ? { [rowKey(decision)]: asset } : {});
+    say(said('chosen', nameOf(t, row), { target: asset?.name ?? t(`${N}review.newAsset`) }), undo);
   };
-  /** "par-esx-01: accepted", or "3 accepted". */
-  const said = (key: string, chosen: Item[], values: Record<string, string> = {}) => (
-    chosen.length === 1 ? t(`${K}done.${key}`, { name: chosen[0].row.name, ...values }) : t(`${K}done.${key}`, { count: chosen.length, ...values })
-  );
-  const objectOf = ({ plan: row, record }: Item) => {
-    const { external_type, external_id } = (row ?? record)!;
-    return { external_type, external_id };
-  };
-  const hold = (chosen: Item[], of: (item: Item) => Pick<NetboxDecision, 'action'> & { asset?: NetboxAssetRef }, message: string) => {
-    if (chosen.length === 0) return;
-    going(chosen);
-    const names: Record<string, NetboxAssetRef> = {};
-    review.decide(chosen.map((item) => {
-      const { action, asset } = of(item);
-      const decision: NetboxDecision = { ...objectOf(item), action };
-      if (asset) { decision.asset_id = asset.id; names[rowKey(decision)] = asset; }
-      return decision;
-    }), names);
-    notify({ message, undo: review.undo });
-  };
-  /** A change to the records themselves: made one after the other, at once. */
-  const write = async (chosen: Item[], send: (record: NetboxRecordRow) => Promise<NetboxRecordRow>, message: (last: NetboxRecordRow | null) => string) => {
+  const takeBack = (object: NetboxObject, name: string) => { setResult(null); say(said('takenBack', name), review.takeBack([rowKey(object)])); };
+  /** Kept at once: it changes no asset. */
+  const keepAnswer = async (keys: string[], send: () => Promise<NetboxRecordRow>, after: (record: NetboxRecordRow) => { message: string; undo?: () => Promise<unknown> }) => {
+    setAsking(null);
+    setResult(null);
     setRefusal(null);
-    setWriting(true);
-    going(chosen);
-    review.forget();
-    let last: NetboxRecordRow | null = null;
+    setLeaving((before) => new Set([...before, ...keys]));
+    const again = async () => { review.replan(); await refreshRecords(); };
     try {
-      for (const { record } of chosen) last = await send(record!);
-      notify({ message: message(last) });
+      const { message, undo } = after(await send());
+      dismiss.current = notify({
+        message,
+        ...(undo ? { undo: () => { void undo().catch((error) => setRefusal(failure(error, 'actionFailed'))).then(again); } } : {}),
+      });
     } catch (error) {
       setRefusal(failure(error, 'actionFailed'));
-    } finally {
-      review.replan();
-      await refreshRecords();
-      setWriting(false);
     }
+    await again();
+    setLeaving((before) => new Set(Array.from(before).filter((key) => !keys.includes(key))));
   };
-  const setAside = async (chosen: Item[]) => {
-    const recorded = chosen.filter(({ held }) => !held);
-    const held = chosen.filter((item) => item.held);
-    if (recorded.length > 0) await write(recorded, (record) => netboxApi.resolveRecord(record.id, { action: 'ignore' }), () => said('setAside', recorded));
-    hold(held, () => ({ action: 'ignore' }), said('setAside', held));
+  const ignore = (row: NetboxPlanRow | NetboxRecordRow) => {
+    const key = rowKey(row);
+    if (decided.has(key)) review.takeBack([key]);
+    void keepAnswer([key], () => ('id' in row ? netboxApi.resolveRecord(row.id, { action: 'ignore' }) : netboxApi.ignoreObject(objectOf(row))), (record) => ({
+      message: said('ignored', nameOf(t, row)), undo: () => netboxApi.unignoreRecord(record.id),
+    }));
   };
-  const skipped = (chosen: Item[], reasonOf: (item: Item) => string) => (
-    setRefusal(skippedText(t, chosen.map((item) => ({ id: item.row.key, reason: reasonOf(item) }))))
-  );
-  const act = (action: ReviewAction, chosen: Item[]) => {
-    if (writing || chosen.length === 0) return;
-    const able = chosen.filter(({ row }) => row.actions.includes(action));
-    const others = chosen.filter((item) => !able.includes(item));
-    if (action === 'choose') { if (able.length === 1) setChoosing(able[0].row.key); return; }
-    if (action === 'retire') { setRetiring(able[0]?.record ?? null); return; }
-    setRefusal(null);
-    if (action === 'accept') {
-      hold(able, ({ plan: row }) => ({ action: 'link', asset: row!.candidates[0] }), said('accepted', able));
-      skipped(others, ({ plan: row }) => ((row?.candidates.length ?? 0) > 1 ? 'several_candidates' : 'no_candidate'));
-    } else if (action === 'set_aside') {
-      void setAside(able);
-    } else {
-      // What an earlier run left aside is taken back at once, what waits for Apply here.
-      const recorded = tab === 'set_aside' ? able.filter(({ held }) => !held) : [];
-      const held = able.filter((item) => !recorded.includes(item));
-      if (held.length > 0) {
-        going(held);
-        review.takeBack(held.map((item) => rowKey(objectOf(item))));
-        notify({ message: said('takenBack', held), undo: review.undo });
-      }
-      if (recorded.length > 0) void write(recorded, (record) => netboxApi.unignoreRecord(record.id), (last) => (recorded.length === 1 && notice(last?.message)) || said('takenBack', recorded));
-      skipped(others, () => 'not_decided');
-    }
+  const unignore = (record: NetboxRecordRow) => {
+    void keepAnswer([rowKey(record)], () => netboxApi.unignoreRecord(record.id), () => ({ message: said('takenBack', nameOf(t, record)) }));
   };
-  const latest = React.useRef({ act, items });
-  latest.current = { act, items };
-  const onRowAction = React.useCallback((action: ReviewAction, key: string) => {
-    const item = latest.current.items.get(key);
-    if (!item) return;
-    setCurrent(key);
-    latest.current.act(action, [item]);
-  }, [setCurrent]);
-  const onSelectAll = React.useCallback((keys: string[], chosen: boolean) => setSelected((before) => {
-    const next = new Set(before);
-    keys.forEach((key) => { if (chosen) next.add(key); else next.delete(key); });
-    return next;
-  }), []);
-  const onSelect = React.useCallback((key: string, chosen: boolean) => onSelectAll([key], chosen), [onSelectAll]);
-
-  useReviewKeys({
-    rootRef,
-    enabled: tab !== 'linked',
-    onMove: move,
-    onAction: (action) => {
-      const actions = current === null ? undefined : items.get(current)?.row.actions;
-      const wanted = action === 'choose' && actions && !actions.includes('choose') ? 'take_back' : action;
-      if (current !== null && actions?.includes(wanted)) onRowAction(wanted, current);
-    },
-    onUndo: review.undo,
-  });
-
-  const retire = async () => {
-    const item = Array.from(items.values()).find(({ record }) => record?.id === retiring?.id);
-    if (item) await write([item], (record) => netboxApi.retireAsset(record.id), () => t(`${N}review.retired`, { name: retiring?.asset?.name ?? item.row.name }));
-    setRetiring(null);
+  const keep = (record: NetboxRecordRow, keeps: boolean) => {
+    const send = (value: boolean) => (value ? netboxApi.keepRecord(record.id) : netboxApi.unkeepRecord(record.id));
+    void keepAnswer([record.id], () => send(keeps), () => ({ message: said(keeps ? 'keptAsIs' : 'takenBack', nameOf(t, record)), undo: () => send(!keeps) }));
+  };
+  const setRetired = (record: NetboxRecordRow, value: boolean) => {
+    setResult(null);
+    review.setRetired(record, value);
+    say(said(value ? 'willRetire' : 'takenBack', record.asset?.name ?? nameOf(t, record)), () => review.setRetired(record, !value));
   };
 
-  const apply = async () => {
-    if (!plan) return;
-    setApplying(true);
-    setApplyError(null);
+  const start = async (rows: NetboxObject[]) => {
+    setSending(true);
     try {
-      // The run writes only what this plan listed: every row of it, whatever the search shows.
+      // The run writes only what this screen listed: every row of it, whatever the search shows.
       const next = await netboxApi.startSync({
-        decisions,
-        reviewed: plan.rows.map(({ external_type, external_id }) => ({ external_type, external_id })),
+        decisions, reviewed: [...rows, ...decisions.map(objectOf)], ...(retire.length > 0 ? { retire: retire.map(({ id }) => id) } : {}),
       });
-      setApplyOpen(false);
+      dismiss.current?.();
+      setFollows(true);
       // The run first: Netbox is read again when it is over, not now.
       queryClient.setQueryData(['netbox-status'], next);
       review.clear();
-      setSelected(new Set());
       void queryClient.invalidateQueries({ queryKey: ['netbox-records'] });
     } catch (error) {
       if (getApiErrorCode(error as Parameters<typeof getApiErrorCode>[0]) === 'NETBOX_SYNC_RUNNING') {
-        setApplyOpen(false);
         notify({ message: t(`${N}messages.alreadyRunning`), tone: 'info' });
         await refreshRecords();
-      } else setApplyError(failure(error, 'syncFailed'));
+      } else setRefusal(failure(error, 'syncFailed'));
     } finally {
-      setApplying(false);
+      setSending(false);
     }
   };
+  const write = () => {
+    setRefusal(null);
+    setResult(null);
+    // The last plan never came: Netbox is read again with the answers first.
+    if (review.failed) read();
+    setQueued((plan?.rows ?? []).map(objectOf));
+  };
+  const startRef = React.useRef(start);
+  startRef.current = start;
+  // The server checks the answers with the plan: the last ones are waited for.
+  React.useEffect(() => {
+    if (!queued || review.busy) return;
+    setQueued(null);
+    if (!review.failed && !refusal) void startRef.current(queued);
+  }, [queued, refusal, review.busy, review.failed]);
 
   // ---------- The screen ----------
-  const matches = plan?.saved_matches;
-  // Nothing matched: everything is out of scope, and applying would only open the automatic runs.
-  const unmatched = !!matches && (matches.roles === 0 || matches.sites === 0);
+  const saved = plan?.saved_matches;
+  // Nothing matched: everything is out of scope, and writing would only open the automatic runs.
+  const unmatched = !!saved && (saved.roles === 0 || saved.sites === 0);
   // An older server would write every object, listed or not, and say nothing about it.
   const serverTooOld = !!plan && plan.batch === undefined;
-  const ready = lists.created.length + lists.updated.length + lists.gone.length;
-  const toDecide = lists.ambiguous.length + lists.errors.length + (status.records.missing ?? 0);
-  const skippedByReason = plan ? plan.skipped_by_reason ?? plan.rows.reduce<Record<string, number>>((counts, row) => (
-    row.action === 'skipped' && !row.decision ? { ...counts, [row.skip_reason ?? 'ignored']: (counts[row.skip_reason ?? 'ignored'] ?? 0) + 1 } : counts
-  ), {}) : {};
-  const reasons = { ...skippedByReason, ignored: (status.records.ignored ?? 0) + lists.left.length };
-  const setAsideCount = Object.values(reasons).reduce((sum, count) => sum + count, 0);
-  const canApply = !!plan && !unmatched && !serverTooOld && !running;
-  const applyButton = (
-    <Button variant="action-primary" disabled={!canApply} onClick={() => { setApplyError(null); setApplyOpen(true); }}>
-      {ready > 0 ? t(`${K}actions.apply`, { count: ready }) : t(`${N}preview.apply`)}
-    </Button>
+  const canWrite = !!plan && !unmatched && !serverTooOld && !running;
+  /** Everything matches and nothing is linked yet: the first run is what lets the automatic ones go. */
+  const firstRun = canWrite && !q && toWrite === 0 && (status.sync.status === 'never' || status.records.linked === 0) && plan.counts.unchanged > 0;
+  const busy = sending || !!queued;
+  const writeButton = (label: string) => (
+    <Button variant="action-primary" disabled={busy} aria-busy={busy || undefined} onClick={write}><WorkingLabel working={busy}>{label}</WorkingLabel></Button>
   );
-  const chosen = Array.from(selected).flatMap((key) => items.get(key) ?? []);
-  const rowsShown = items.size > 0;
-  const offersApply = tab === 'to_decide' && canApply && !review.busy && !rowsShown && !q && ready + lists.left.length > 0;
-  const bulk = (action: ReviewAction, label: string) => (
-    <Button variant="action" size="small" disabled={writing} onClick={() => act(action, chosen)}>{t(`${K}actions.${label}`)}</Button>
-  );
-  const table = (
-    <ReviewTable
-      ariaLabel={t(`${K}tabs.label`)}
-      sections={sections}
-      current={current}
-      onCurrent={setCurrent}
-      selected={selected}
-      onSelect={onSelect}
-      onSelectAll={onSelectAll}
-      onAction={onRowAction}
-      columns={COLUMNS}
-    />
-  );
-  const searches = tab === 'ready' || tab === 'to_decide' ? rowsShown || !!typed : tab === 'set_aside' && reason === 'ignored';
-  const hasToolbar = tab !== 'linked' && (searches || chosen.length > 0);
+  const allWrites = q
+    ? objects.filter((row) => actionOf(row) !== 'ambiguous' && ['create', 'link', 'update'].includes(actionOf(row))).length + lists.waiting.length + retire.length
+      + (plan?.sub_locations?.changes ?? []).filter(({ action }) => action !== 'conflict').length
+    : toWrite;
 
+  const choose = (row: NetboxPlanRow | NetboxRecordRow, settled: boolean) => () => setAsking({ object: objectOf(row), row, settled });
+  const ambiguousQuestion = (row: NetboxPlanRow | NetboxRecordRow, why: React.ReactNode, canHold: boolean): Question => {
+    const { candidates } = row;
+    const named = (asset: NetboxAssetRef) => [asset.name, asset.asset_reference && `(${asset.asset_reference})`].filter(Boolean).join(' ');
+    const few = candidates.length > 1 && candidates.length <= CANDIDATES_SHOWN;
+    const answers: Answer[] = canHold ? [
+      ...(candidates.length === 1 ? [{ key: 'accept', label: t(`${K}ask.yes`, { name: candidates[0].asset_reference ?? candidates[0].name }), onClick: () => hold(row, candidates[0]) }] : []),
+      ...(few ? candidates.map((asset) => ({ key: asset.id, label: named(asset), onClick: () => hold(row, asset) })) : []),
+      { key: 'create', label: t(`${N}review.newAsset`), onClick: () => hold(row, null) },
+      { key: 'choose', label: t(candidates.length > 0 ? `${K}actions.other` : `${K}ask.known`), onClick: choose(row, false) },
+    ] : [];
+    return {
+      key: rowKey(row), name: nameOf(t, row), href: row.external_url, on: typeOf(t, row),
+      ask: candidates.length === 1 ? t(`${N}review.askIs`, { name: named(candidates[0]) }) : t(`${N}review.${candidates.length > 1 ? 'askWhich' : 'askWhat'}`),
+      why, answers: [...answers, { key: 'ignore', label: t(`${K}actions.ignore`), onClick: () => ignore(row) }],
+    };
+  };
+  const goneQuestion = (record: NetboxRecordRow): Question => ({
+    key: record.id, name: nameOf(t, record), href: record.external_url,
+    on: record.asset && record.asset.name !== record.external_name ? [record.asset.name, record.asset.asset_reference].filter(Boolean).join(' · ') : record.asset?.asset_reference,
+    ask: t(`${N}review.askGone`), why: record.seen_by_glpi ? notice(record.message) : null,
+    answers: [
+      ...(record.seen_by_glpi ? [] : [{ key: 'retire', label: t(`${K}differences.retire`), onClick: () => setRetired(record, true) }]),
+      { key: 'keep', label: t(`${K}differences.keep`), onClick: () => keep(record, true) },
+    ],
+  });
+  const asks = {
+    ambiguous: part('ambiguous', lists.ambiguous), recorded: part('recorded', lists.recorded), errors: part('errors', lists.errors), goneNow: part('goneNow', lists.goneNow),
+  };
+  // Out of the plan, an object takes an answer only when a later batch holds it.
+  const held = !!plan && remaining > 0;
+  const questions: Question[] = [
+    ...asks.ambiguous.rows.map((row) => ambiguousQuestion(row, row.warnings.filter(({ code }) => DECISION_NOTICE_CODES.includes(code)).map((warning) => notice(warning, { preview: true })).join(' '), true)),
+    ...asks.recorded.rows.map((record) => ambiguousQuestion(record, notice(record.message), held)),
+    ...asks.errors.rows.map((record): Question => ({
+      key: rowKey(record), name: nameOf(t, record), href: record.external_url, on: typeOf(t, record), ask: t(`${N}review.askError`), why: notice(record.message),
+      answers: [
+        ...(held ? [{ key: 'choose', label: t(`${K}ask.known`), onClick: choose(record, false) }] : []),
+        { key: 'ignore', label: t(`${K}actions.ignore`), onClick: () => ignore(record) },
+      ],
+    })),
+    ...asks.goneNow.rows.map(goneQuestion),
+    ...lists.gone.map(goneQuestion),
+  ];
+
+  const objectChange = (row: NetboxPlanRow): Change => {
+    const key = rowKey(row);
+    const decision = decided.get(key);
+    const creates = actionOf(row) === 'create';
+    const asset = decision?.action === 'link' ? labels[key] ?? row.asset : row.asset;
+    const failed = failures.get(key);
+    const how = row.matched_by === 'serial' || row.matched_by === 'fqdn' || row.matched_by === 'name' ? t(`${N}preview.matchedBy.${row.matched_by}`) : null;
+    // The plan of a decision just taken is on its way: its values are not those of the row.
+    const current = !decision || row.decision === decision.action;
+    return {
+      key, name: nameOf(t, row), href: row.external_url, note: typeOf(t, row),
+      to: creates ? (
+        <>{t(`${N}review.newAsset`)}{current && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{firstValues(t, row)}</Box>}</>
+      ) : (
+        <>{asset && <AssetName asset={asset} />}{current && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}><Diffs row={row} t={t} /></Box>}</>
+      ),
+      side: failed ? t(`${N}review.failedBefore`, { reason: notice(failed.message) }) : decision ? null : how,
+      actions: decision ? [{ key: 'cancel', label: t(`${K}actions.cancel`), onClick: () => takeBack(row, nameOf(t, row)) }]
+        // An object an earlier run linked is settled: only its changes show.
+        : row.matched_by === 'link' ? [] : [{ key: 'edit', label: t(`${K}actions.edit`), onClick: choose(row, true) }],
+    };
+  };
+  const recordNames = new Map([...(ambiguousRecords ?? []), ...(errorRecords ?? [])].map((record) => [rowKey(record), record]));
+  const waitingChange = (decision: NetboxDecision): Change => {
+    const record = recordNames.get(rowKey(decision));
+    const name = record ? nameOf(t, record) : t(`${N}records.unnamed`);
+    const asset = labels[rowKey(decision)];
+    return {
+      key: rowKey(decision), name, href: record?.external_url, to: decision.action === 'link' && asset ? <AssetName asset={asset} /> : t(`${N}review.newAsset`),
+      actions: [{ key: 'cancel', label: t(`${K}actions.cancel`), onClick: () => takeBack(decision, name) }],
+    };
+  };
+  const subLocationChange = (change: NetboxSubLocationChange): Change => ({
+    key: `sub:${change.external_id}`, name: change.action === 'rename' && change.previous_name ? change.previous_name : change.name, href: change.external_url,
+    to: change.action === 'rename' ? change.name : t(`${N}preview.subLocations.${change.action}`),
+    side: [change.location_name, change.asset_count > 0 && t(`${N}preview.subLocations.assets`, { count: change.asset_count })].filter(Boolean).join(' · '),
+    actions: [],
+  });
+  const groups = [
+    { key: 'created', count: lists.created.length, ...part('created', lists.created.map(objectChange)) },
+    { key: 'updated', count: lists.updated.length + lists.waiting.length, ...part('updated', [...lists.waiting.map(waitingChange), ...lists.updated.map(objectChange)]) },
+    {
+      key: 'retired', count: lists.retired.length,
+      ...part('retired', lists.retired.map((record): Change => ({
+        key: `retire:${record.id}`, name: nameOf(t, record), href: record.external_url,
+        to: <>{record.asset && <AssetName asset={record.asset} />}<Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(`${K}differences.change.retired`)}</Box></>,
+        actions: [{ key: 'cancel', label: t(`${K}actions.cancel`), onClick: () => setRetired(record, false) }],
+      }))),
+    },
+    { key: 'subLocations', count: subLocations.length, ...part('subLocations', subLocations.map(subLocationChange)) },
+  ].filter(({ rows }) => rows.length > 0);
+
+  const warnings = Array.from(new Set(
+    [...(plan?.notices ?? []), ...(plan?.rows ?? []).flatMap((row) => row.warnings)]
+      .filter(({ code }) => !DECISION_NOTICE_CODES.includes(code))
+      .map((warning) => notice(warning, { preview: true }))
+      .filter(Boolean),
+  ));
+  if (plan?.sub_locations?.available === false) warnings.unshift(t(`${N}previewNotices.locations_unavailable`));
+
+  const skippedByReason = plan ? plan.skipped_by_reason ?? {} : {};
+  const reasons = { ...skippedByReason, ignored: status.records.ignored ?? 0, [KEPT]: keptCount };
+  const left = Object.values(reasons).reduce((sum, count) => sum + count, 0);
   /** The objects out of scope: Netbox gives their number and the first names. */
   const outOfScope = (of: string) => {
-    const names = plan?.skipped_names?.[of] ?? plan?.rows.filter((row) => row.action === 'skipped' && row.skip_reason === of).map(({ external_name }) => external_name ?? '') ?? [];
+    const names = plan?.skipped_names?.[of] ?? [];
     const more = (skippedByReason[of] ?? 0) - names.length;
     return (
       <Box sx={{ fontSize: 13 }}>
@@ -435,64 +431,112 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
       </Box>
     );
   };
+  const asideList = reason === 'ignored' ? ignored : kept;
+  const back = (onClick: () => void) => [{ key: 'back', label: t(`${K}actions.takeBack`), onClick }];
+  const asideRows = asideList.rows.filter((record) => !leaving.has(record.id) && !leaving.has(rowKey(record))).map((record): Change => ({
+    key: record.id, name: nameOf(t, record), href: record.external_url, note: typeOf(t, record), to: record.asset && <AssetName asset={record.asset} />,
+    actions: back(() => (reason === 'ignored' ? unignore(record) : keep(record, false))),
+  }));
 
-  const body = () => {
-    if (tab === 'linked') return <NetboxLinkedList />;
-    if (tab === 'set_aside') {
-      return (
-        <SetAsideGroups
-          reasons={{ servers: reasons, software: {} }}
-          labelOf={(of) => t(`${N}skipReason.${of}`, { defaultValue: of })}
-          open={reason}
-          onOpen={(next) => { setReason(next); setTyped(''); setSelected(new Set()); setTurned({ q: '', pages: {} }); setCurrent(null); }}
-        >
-          {reason !== 'ignored' ? reason && outOfScope(reason) : rowsShown ? table : !ignoredQuery.data ? null : <Empty>{t(`${K}empty.noMatch`)}</Empty>}
-        </SetAsideGroups>
-      );
-    }
-    if (rowsShown) return table;
-    if (q) return <Empty>{t(`${K}empty.noMatch`)}</Empty>;
-    // Nothing is said of the lists before Netbox has answered.
-    if (!plan || unmatched || loading) return null;
-    if (tab === 'ready') return <Empty>{t(`${K}empty.ready`)}</Empty>;
-    return offersApply ? <Empty action={applyButton}>{t(`${K}empty.allDecided`)}</Empty> : <Empty>{t(`${N}review.nothing`)}</Empty>;
+  const resultText = () => {
+    const counts = result?.counts;
+    if (!counts) return null;
+    const parts = ([['assetsCreated', counts.create], ['assetsUpdated', counts.update], ['assetsRetired', counts.retired ?? 0]] as const)
+      .filter(([, count]) => count > 0).map(([key, count]) => t(`${K}result.${key}`, { count }));
+    return [
+      parts.length > 0 ? t(`${K}result.done`, { what: parts.join(', ') }) : t(`${K}result.nothing`),
+      counts.error > 0 && t(`${K}result.refused`, { count: counts.error }),
+      plan && toDecide > 0 && t(`${K}result.asked`, { count: toDecide }),
+    ].filter(Boolean).join(' ');
   };
 
-  const target = choosing === null ? undefined : items.get(choosing);
-  const targetRow = target?.plan ?? target?.record;
-  const matchedKey = !matches || (matches.roles === 0 && matches.sites === 0) ? 'none' : matches.roles === 0 ? 'roles' : 'sites';
+  const body = () => {
+    if (review.reading && !running) return <Nothing>{t(`${N}review.reading`, { source: sourceName(t, 'netbox') })}</Nothing>;
+    // Nothing is said of the lists before Netbox has answered.
+    const settled = !!plan && !unmatched && !review.busy && !running;
+    return (
+      <>
+        {questions.length > 0 && (
+          <Section title={t(`${K}review.asksCount`, { count: toDecide })} hint={t(`${K}review.asksHint`)}>
+            <Questions rows={questions} busy={busy}>
+              {[asks.ambiguous.more, asks.recorded.more, asks.errors.more, asks.goneNow.more]}
+              <More shown={missing.rows.length} total={missing.total} {...missing.more} />
+            </Questions>
+          </Section>
+        )}
+        {groups.length > 0 && !unmatched && (
+          <Section title={t(`${K}review.changes`, { count: toWrite })} hint={t(`${K}review.changesHint`)}>
+            {remaining > 0 && <Alert severity="info" sx={{ mb: 1 }}>{t(`${N}preview.batch`, { count: remaining })}</Alert>}
+            <Changes>
+              {groups.map((group) => (
+                <ChangeGroup key={group.key} title={t(`${N}review.groups.${group.key}`, { count: group.count })}>
+                  {group.rows.map((row) => <ChangeRow key={row.key} row={row} disabled={busy} />)}
+                  {group.more}
+                </ChangeGroup>
+              ))}
+            </Changes>
+            {warnings.length > 0 && (
+              <Box sx={{ mt: 1.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+                <Typography component="h3" sx={{ mb: 0.25, fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' }}>{t(`${N}preview.sections.warnings`)}</Typography>
+                {warnings.slice(0, WARNINGS_SHOWN).map((warning) => <div key={warning}>{warning}</div>)}
+                {warnings.length > WARNINGS_SHOWN && <Box sx={{ color: 'kanap.text.tertiary' }}>{t(`${K}apply.andMore`, { count: warnings.length - WARNINGS_SHOWN })}</Box>}
+              </Box>
+            )}
+          </Section>
+        )}
+        {q && questions.length + groups.length === 0 && <Nothing>{t(`${K}empty.noMatch`)}</Nothing>}
+        {!q && settled && toWrite === 0 && !result && (firstRun
+          ? <Empty action={writeButton(t(`${N}review.firstRun`))}>{t(`${N}review.allMatch`)}</Empty>
+          : <Nothing>{t(toDecide > 0 ? `${K}empty.nothingReady` : `${N}review.nothing`)}</Nothing>)}
+        {left > 0 && (
+          <Fold open={asideOpen} onToggle={() => setAsideOpen(!asideOpen)} label={t(`${K}review.${asideOpen ? 'hideAside' : 'showAside'}`, { count: left })}>
+            <SetAsideGroups
+              reasons={{ servers: reasons, software: {} }}
+              labelOf={(of) => (of === KEPT ? t(`${K}groups.${KEPT}`) : t(`${N}skipReason.${of}`, { defaultValue: of }))}
+              open={reason}
+              onOpen={setReason}
+            >
+              {reason && reason !== 'ignored' && reason !== KEPT ? outOfScope(reason) : (
+                <>
+                  {asideRows.map((row) => <ChangeRow key={row.key} row={row} />)}
+                  {asideList.ready && q && asideRows.length === 0 && <Box sx={{ px: 1.75, fontSize: 13, color: 'kanap.text.tertiary' }}>{t(`${K}empty.noMatch`)}</Box>}
+                  <More shown={asideList.rows.length} total={asideList.total} {...asideList.more} />
+                </>
+              )}
+            </SetAsideGroups>
+          </Fold>
+        )}
+        {status.records.linked > 0 && (
+          <Fold open={linkedOpen} onToggle={() => setLinkedOpen(!linkedOpen)} label={t(`${N}review.${linkedOpen ? 'hideLinked' : 'showLinked'}`, { count: status.records.linked })}>
+            <NetboxLinkedList />
+          </Fold>
+        )}
+      </>
+    );
+  };
 
+  const matchedKey = !saved || (saved.roles === 0 && saved.sites === 0) ? 'none' : saved.roles === 0 ? 'roles' : 'sites';
   return (
-    <Box ref={rootRef}>
-      <PageHeader
+    <Box sx={{ maxWidth: IMPORT_WIDTH }}>
+      <ImportHeader
         title={t(`${K}title`)}
         actions={(
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <>
             <Button variant="action" component={RouterLink} to={SETTINGS}>{t(`${N}tabs.mappings`)}</Button>
-            <Button variant="action" disabled={!status.enabled || running || review.busy} aria-busy={review.readingAgain || undefined} onClick={read}>
-              <WorkingLabel working={review.readingAgain}>{t(`${N}review.read`)}</WorkingLabel>
-            </Button>
-            {!offersApply && applyButton}
-          </Box>
+            {status.enabled && !running && (
+              <Button variant="action" disabled={review.readingAgain || busy} aria-busy={review.readingAgain || undefined} onClick={() => { setResult(null); read(); }}>
+                <WorkingLabel working={review.readingAgain}>{t(`${N}review.read`)}</WorkingLabel>
+              </Button>
+            )}
+            {canWrite && allWrites > 0 && writeButton(t(`${K}actions.write`, { count: allWrites }))}
+          </>
         )}
       />
       {sources}
       <SourceLine status={status} />
-      <WorkspaceTabs
-        ariaLabel={t(`${K}tabs.label`)}
-        activeTab={tab}
-        onTabChange={openTab}
-        tabs={[
-          { key: 'to_decide', label: t(`${K}tabs.to_decide`, { count: toDecide }) },
-          { key: 'ready', label: t(`${K}tabs.ready`, { count: ready }) },
-          { key: 'set_aside', label: t(`${K}tabs.set_aside`, { count: setAsideCount }) },
-          { key: 'linked', label: t(`${N}review.linked`, { count: status.records.linked ?? 0 }) },
-        ]}
-      />
-      <Box sx={{ display: 'grid', gap: 1, justifyItems: 'start', '&:not(:empty)': { mb: 1.5 } }}>
+      <Box sx={{ display: 'grid', gap: 1, justifyItems: 'start', '&:not(:empty)': { mt: 1.5 } }}>
         {!status.enabled && <Alert severity="info">{t(`${N}disabledHint`)}</Alert>}
         {running && <Typography role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${N}runningHint`)}</Typography>}
-        {review.reading && !running && <Typography role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${N}review.reading`, { source: sourceName(t, 'netbox') })}</Typography>}
         {preview && !preview.ok && <Alert severity="error">{previewFailureText(preview, t)}</Alert>}
         {serverTooOld && <Alert severity="error">{t(`${N}preview.serverTooOld`)}</Alert>}
         {unmatched && (
@@ -503,71 +547,30 @@ export default function NetboxReview({ initial, sources }: { initial: NetboxStat
         {plan?.message && !unmatched && <Alert severity="info">{plan.code ? t(`${N}previewNotices.${plan.code}`, { defaultValue: plan.message }) : plan.message}</Alert>}
         {refusal && <Alert severity="warning" onClose={() => setRefusal(null)}>{refusal}</Alert>}
       </Box>
-      {hasToolbar && (
-        <Box sx={toolbarSx(chosen.length > 0)}>
-          {chosen.length > 0 ? (
-            <>
-              <Box component="span" role="status" sx={{ fontSize: 13 }}>{t(`${K}selected`, { count: chosen.length })}</Box>
-              {tab === 'to_decide' && bulk('accept', 'accept')}
-              {tab !== 'to_decide' && bulk('take_back', 'takeBack')}
-              {tab !== 'set_aside' && bulk('set_aside', 'setAside')}
-            </>
-          ) : searches && (
-            <TextField
-              variant="standard"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={t(`${N}review.searchPlaceholder`)}
-              inputProps={{ 'aria-label': t(`${K}search`) }}
-              sx={{ width: 220 }}
-            />
-          )}
-          {tab === 'to_decide' && rowsShown && <Box sx={{ ml: 'auto' }}><KeysLegend /></Box>}
-        </Box>
-      )}
-      {body()}
-
-      {target && targetRow && (
-        <ServerPicker
-          name={target.row.name}
-          title={t(`${N}review.pickerTitle`, { name: target.row.name })}
-          searchLabel={t(`${N}review.pickerSearch`)}
-          proposals={targetRow.candidates.map((asset) => ({ asset: { id: asset.id, name: asset.name, reference: asset.asset_reference }, detail: asset.asset_reference ?? '' }))}
-          clusters
-          newLabel={t(`${N}review.newAsset`)}
-          onClose={() => setChoosing(null)}
-          onPick={({ id, name, reference }) => {
-            setChoosing(null);
-            hold([target], () => ({ action: 'link', asset: { id, name, asset_reference: reference } }), said('chosen', [target], { target: name }));
-          }}
-          onCreate={target.plan?.action === 'create' ? undefined : () => {
-            setChoosing(null);
-            hold([target], () => ({ action: 'create' }), said('chosen', [target], { target: t(`${N}review.newAsset`) }));
-          }}
+      {result?.counts && !running && <ResultLine onClose={() => setResult(null)}>{resultText()}</ResultLine>}
+      {(!!typed || toDecide + toWrite > 10 || asideOpen) && (
+        <TextField
+          variant="standard"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          placeholder={t(`${N}review.searchPlaceholder`)}
+          inputProps={{ 'aria-label': t(`${K}search`) }}
+          sx={{ mt: 2, width: 260, maxWidth: '100%' }}
         />
       )}
-      <KanapDialog
-        open={!!retiring}
-        title={t(`${N}retire.title`)}
-        onClose={() => setRetiring(null)}
-        onSave={() => { void retire(); }}
-        saveLabel={t(`${N}retire.confirm`)}
-        saveVariant="action-danger"
-        saveLoading={writing}
-      >
-        <Typography variant="body2">{t(`${N}retire.body`, { name: retiring?.asset?.name || retiring?.external_name || '' })}</Typography>
-        <Typography variant="body2" sx={{ mt: 1 }}>{t(`${N}review.atOnce`)}</Typography>
-      </KanapDialog>
-      {applyOpen && plan && (
-        <NetboxApplyDialog
-          preview={plan}
-          retried={lists.retried}
-          updating={review.busy}
-          blocked={!canApply || review.failed}
-          applying={applying}
-          error={applyError}
-          onApply={() => { void apply(); }}
-          onClose={() => setApplyOpen(false)}
+      {body()}
+      {asking && (
+        <ServerPicker
+          name={nameOf(t, asking.row)}
+          title={t(`${N}review.pickerTitle`, { name: nameOf(t, asking.row) })}
+          searchLabel={t(`${N}review.pickerSearch`)}
+          proposals={asking.row.candidates.map((asset) => ({ asset: { id: asset.id, name: asset.name, reference: asset.asset_reference }, detail: asset.asset_reference ?? '' }))}
+          clusters
+          newLabel={t(`${N}review.newAsset`)}
+          onClose={() => setAsking(null)}
+          onPick={({ id, name, reference }) => hold(asking.row, { id, name, asset_reference: reference })}
+          onCreate={'action' in asking.row && asking.row.action === 'create' ? undefined : () => hold(asking.row, null)}
+          onIgnore={asking.settled ? () => ignore(asking.row) : undefined}
         />
       )}
     </Box>

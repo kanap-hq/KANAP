@@ -285,6 +285,8 @@ type LocalContext = {
   clusters: NetboxClusterContext;
 };
 
+type IgnoredObject = Pick<NetboxPlanRow, 'external_type' | 'external_id' | 'external_name' | 'external_status'> & { external_url: string };
+
 type ApplyOutcome =
   | { action: 'create' | 'update' | 'unchanged'; assetId: string }
   | { action: 'error'; notice: NetboxNotice };
@@ -1902,8 +1904,12 @@ export class NetboxSyncService {
    * this one inserts; an existing record keeps its asset and its candidates,
    * exactly as the same choice made from the records list does.
    */
-  private async ignoreByDecision(tenantId: string, row: NetboxPlanRow): Promise<void> {
-    await withTenantExecution(this.dataSource, tenantId, (manager) => manager.query(
+  private async ignoreByDecision(tenantId: string, row: IgnoredObject): Promise<void> {
+    await withTenantExecution(this.dataSource, tenantId, (manager) => this.saveIgnored(manager, tenantId, row));
+  }
+
+  private async saveIgnored(manager: EntityManager, tenantId: string, row: IgnoredObject): Promise<void> {
+    await manager.query(
       `INSERT INTO asset_external_links
          (tenant_id, source, external_type, external_id, external_name, external_url,
           state, external_status, last_seen_at)
@@ -1921,7 +1927,29 @@ export class NetboxSyncService {
         tenantId, NETBOX_LINK_SOURCE, row.external_type, row.external_id,
         row.external_name, row.external_url, row.external_status,
       ],
-    ));
+    );
+  }
+
+  /** "Ignore", kept at once for an object no run has recorded yet. That object is read again: its name and its address come from Netbox. */
+  async ignoreObject(manager: EntityManager, tenantId: string, input: { external_type?: unknown; external_id?: unknown }): Promise<NetboxRecordRow> {
+    const [{ external_type, external_id }] = parseNetboxDecisions([{ ...input, action: 'ignore' }]);
+    const connection = this.config.buildConnection((await this.loadLocalContext(manager, tenantId)).config);
+    let object: NetboxObject;
+    try {
+      object = external_type === 'device'
+        ? await this.client.getDevice(connection, external_id)
+        : await this.client.getVirtualMachine(connection, external_id);
+    } catch (error) {
+      const failure = netboxFailureOf(error);
+      if (failure.detail) this.logger.warn(`Netbox object ${external_id} could not be read: ${failure.detail}`);
+      throw netboxBadRequest(failure.code);
+    }
+    await this.saveIgnored(manager, tenantId, { external_type, external_id, external_name: object.name, external_url: object.url, external_status: object.status });
+    const [saved] = await manager.query(
+      `SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_type = $3 AND external_id = $4`,
+      [tenantId, NETBOX_LINK_SOURCE, external_type, external_id],
+    );
+    return this.findRecord(manager, tenantId, saved.id);
   }
 
   private async touchIgnored(tenantId: string, row: NetboxPlanRow): Promise<void> {

@@ -1102,78 +1102,29 @@
     "inventory": {
       "title": "Import de l’inventaire",
       "source": {
-        "line_one": "{{source}}, lecture du {{date}} : {{count, count}} serveur, {{installations, count}} installations",
-        "line_other": "{{source}}, lecture du {{date}} : {{count, count}} serveurs, {{installations, count}} installations",
         "neverRead": "{{source}} : pas encore de lecture",
-        "all": "Toutes les sources",
-        "label": "Source"
+        "line": "{{source}}, lecture du {{date}} · {{servers}}, {{software}}",
+        "servers_one": "{{count, count}} serveur",
+        "servers_other": "{{count, count}} serveurs",
+        "software_one": "{{count, count}} logiciel",
+        "software_other": "{{count, count}} logiciels"
       },
       "sources": {
         "file": "Fichier",
         "glpi": "GLPI",
         "netbox": "Netbox"
       },
-      "tabs": {
-        "label": "Listes de l’inventaire",
-        "to_decide": "À décider ({{count, count}})",
-        "ready": "Prêt ({{count, count}})",
-        "set_aside": "Écarté ({{count, count}})",
-        "differences": "Différences ({{count, count}})"
-      },
-      "sections": {
-        "servers": "Serveurs ({{count, count}})",
-        "updates": "Serveurs à mettre à jour ({{count, count}})",
-        "software": "Logiciels ({{count, count}})"
-      },
-      "waiting": {
-        "title_one": "En attente d’un serveur ({{count, count}})",
-        "title_other": "En attente d’un serveur ({{count, count}})",
-        "hint": "Reconnus. Rien n’est écrit avant une décision sur leurs serveurs.",
-        "toDecide_one": "{{count, count}} serveur à décider",
-        "toDecide_other": "{{count, count}} serveurs à décider",
-        "servers_one": "Attend {{count, count}} serveur à décider.",
-        "servers_other": "Attend {{count, count}} serveurs à décider."
-      },
-      "columns": {
-        "select": "Sélectionner toutes les lignes affichées",
-        "source": "Vu par la source",
-        "proposal": "Proposition",
-        "reason": "Raison",
-        "servers": "Serveurs",
-        "vulnerabilities": "Vulnérabilités",
-        "actions": "Actions"
-      },
       "search": "Rechercher",
       "searchPlaceholder": "Nom ou éditeur",
-      "keys": {
-        "label": "Raccourcis clavier",
-        "move": "naviguer",
-        "accept": "accepter",
-        "choose": "choisir",
-        "setAside": "écarter",
-        "undo": "annuler"
-      },
-      "selected_one": "{{count, count}} sélectionné",
-      "selected_other": "{{count, count}} sélectionnés",
       "actions": {
-        "load": "Charger un fichier",
-        "apply": "Appliquer ({{count, count}})",
-        "applyNow": "Appliquer",
-        "accept": "Accepter",
-        "acceptRow": "Accepter {{name}}",
-        "choose": "Choisir autre chose",
-        "chooseRow": "Choisir autre chose pour {{name}}",
-        "chooseSelected": "Choisir",
-        "setAside": "Écarter",
-        "setAsideRow": "Écarter {{name}}",
         "takeBack": "Reprendre",
-        "takeBackRow": "Reprendre {{name}}",
-        "selectRow": "Sélectionner {{name}}",
         "details": "Détails de {{name}}",
-        "retire": "Retirer",
-        "retireRow": "Retirer {{name}} tout de suite",
-        "update": "Mettre à jour",
-        "updateRow": "Mettre à jour depuis l’inventaire : {{name}}"
+        "write": "Mettre à jour Kadratis ({{count, count}})",
+        "otherFile": "Autre fichier",
+        "edit": "Modifier",
+        "cancel": "Annuler",
+        "ignore": "Ignorer",
+        "other": "Autre chose"
       },
       "pager": {
         "range": "{{from, count}} à {{to, count}} sur {{total, count}}",
@@ -1181,14 +1132,11 @@
         "next": "Page suivante"
       },
       "empty": {
-        "first": "Chargez un fichier d’inventaire : Kadratis reconnaît les logiciels et demande le reste une seule fois.",
-        "allDecided": "Tout est décidé.",
-        "nothingNew": "Rien de nouveau dans l’inventaire.",
-        "ready": "Rien à appliquer pour l’instant.",
-        "setAside": "Rien n’est écarté.",
+        "setAside": "Rien n’est laissé de côté.",
         "noMatch": "Rien ne correspond à cette recherche.",
-        "noKad": "{{agent}} n’en a décidé aucun.",
-        "noSuggestion": "{{agent}} ne suggère rien ici."
+        "nothingReady": "Rien de prêt pour le moment.",
+        "upToDate": "Kadratis est à jour avec ce fichier.",
+        "upToDateGlpi": "Kadratis est à jour avec GLPI."
       },
       "loadFailed": "L’inventaire n’a pas pu être chargé.",
       "kad": {
@@ -1197,9 +1145,6 @@
         "running": "{{agent}} vérifie…",
         "remaining_one": "{{agent}} vérifie… reste {{count, count}}",
         "remaining_other": "{{agent}} vérifie… reste {{count, count}}",
-        "only": "Décisions de {{agent}} seulement",
-        "suggestedOnly": "Suggéré par {{agent}} seulement",
-        "settled": "Réglé",
         "nothing": "{{agent}} n’a rien à vérifier ici.",
         "runFailed": "{{agent}} n’a pas pu démarrer.",
         "yours": {
@@ -1225,14 +1170,11 @@
           "suggested_one": "{{count, count}} suggestion à confirmer",
           "suggested_other": "{{count, count}} suggestions à confirmer",
           "nothing": "rien de plus à régler, les lignes restantes sont à vous"
-        }
+        },
+        "peek": "Voir les questions sans attendre"
       },
       "proposal": {
-        "none": "Aucune proposition",
-        "setAside": "Écarter",
         "withheld": "Une application que vous ne pouvez pas voir",
-        "others_one": "{{count, count}} autre possible",
-        "others_other": "{{count, count}} autres possibles",
         "withheldCount_one": "{{count, count}} application que vous ne pouvez pas voir",
         "withheldCount_other": "{{count, count}} applications que vous ne pouvez pas voir",
         "technology": "Technologie existante",
@@ -1241,13 +1183,13 @@
         "new": "Nouvelle technologie",
         "application": "Application existante",
         "newServer": "Nouveau serveur",
-        "existingServer": "Serveur existant",
-        "systemChange": "{{from}} devient {{to}}",
         "systemNew": "Système d'exploitation : {{to}}",
         "completes": "À compléter : {{fields}}",
         "number": "Numéro exact à remplir : {{numbers}}",
         "systemNumber": "{{from}}, numéro exact à remplir : {{numbers}}",
-        "new_application": "Nouvelle application"
+        "new_application": "Nouvelle application",
+        "newTechnologyTag": "nouvelle technologie",
+        "newApplicationTag": "nouvelle application"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1283,11 +1225,12 @@
         "serial": "Même numéro de série.",
         "fqdn": "Même nom complet.",
         "name": "Même nom.",
-        "workstation": "Un poste de travail."
+        "workstation": "Un poste de travail.",
+        "same_name": "Deux machines de l’inventaire portent ce nom."
       },
       "groups": {
-        "person": "Écartés par une personne",
-        "kad": "Écartés par {{agent}}",
+        "person": "Ignorés par une personne",
+        "kad": "Ignorés par {{agent}}",
         "system_component": "Composants du système",
         "built_in_app": "Applications livrées avec le système",
         "update": "Mises à jour",
@@ -1296,46 +1239,35 @@
         "operating_system": "Systèmes d’exploitation",
         "workstation": "Postes de travail",
         "other": "Autres raisons",
-        "hint": "Ce qui est écarté le reste aux prochains imports, jusqu’à ce que vous le repreniez."
+        "hint": "Ce qui est laissé de côté le reste aux prochains imports, jusqu’à ce que vous le repreniez.",
+        "kept_as_is": "Fiches gardées telles quelles"
       },
       "versions": {
-        "unknown": "Version non donnée",
         "unreadable": "{{versions}} : pas un numéro de version, ignoré",
         "more_one": "{{count, count}} autre version",
         "more_other": "{{count, count}} autres versions"
-      },
-      "cves": {
-        "none": "Aucune connue",
-        "notCounted": "Non comptées",
-        "notCountedHint": "Aucun produit pour lequel les compter",
-        "exploited_one": "{{count, count}} exploitée",
-        "exploited_other": "{{count, count}} exploitées",
-        "toConfirm": "À confirmer",
-        "toConfirmHint": "La distribution ajoute des correctifs à ses paquets sans changer leur numéro",
-        "hint": "Publiées pour ce produit, toutes versions confondues"
       },
       "done": {
         "accepted": "{{name}} : accepté",
         "accepted_one": "{{count, count}} accepté",
         "accepted_other": "{{count, count}} acceptés",
         "chosen": "{{name}} : {{target}}",
-        "chosen_one": "{{count, count}} lié à {{target}}",
-        "chosen_other": "{{count, count}} liés à {{target}}",
-        "setAside": "{{name}} : écarté",
-        "setAside_one": "{{count, count}} écarté",
-        "setAside_other": "{{count, count}} écartés",
-        "takenBack": "{{name}} : repris",
-        "takenBack_one": "{{count, count}} repris",
-        "takenBack_other": "{{count, count}} repris",
+        "takenBack": "{{name}} : réponse annulée",
         "leftLinks_one": "{{count, count}} lien déjà écrit reste sur la fiche.",
         "leftLinks_other": "{{count, count}} liens déjà écrits restent sur la fiche.",
-        "new": "{{name}} : Appliquer créera cette technologie",
-        "new_application": "{{name}} : Appliquer créera cette application"
+        "new": "{{name}} : nouvelle technologie",
+        "new_application": "{{name}} : nouvelle application",
+        "ignored": "{{name}} : ignoré",
+        "ignoredWithSoftware": "{{name}} : ignoré, avec ses logiciels",
+        "newServer": "{{name}} : nouveau serveur",
+        "taken": "{{name}} : la fiche suivra l’inventaire",
+        "keptAsIs": "{{name}} : votre fiche reste telle quelle",
+        "willRetire": "{{name}} : la fiche sera retirée"
       },
       "refusal": {
         "title_one": "{{count, count}} laissé tel quel : {{reasons}}.",
         "title_other": "{{count, count}} laissés tels quels : {{reasons}}.",
-        "failed": "La décision n’a pas pu être enregistrée. Réessayez.",
+        "failed": "La réponse n’a pas pu être enregistrée. Réessayez.",
         "reasons": {
           "not_found": "absent de l’inventaire désormais",
           "no_candidate": "aucune proposition",
@@ -1349,12 +1281,12 @@
           "asset_is_cluster": "la fiche est un cluster, choisissez l’un de ses serveurs",
           "asset_not_found": "la fiche n’existe plus",
           "set_aside_by_rule": "écarté par une règle, choisissez ce qu’est chacun",
-          "several_candidates": "plusieurs propositions, choisissez-en une"
+          "several_candidates": "plusieurs propositions, choisissez-en une",
+          "no_location": "aucun site à proposer, créez-en un d’abord",
+          "settled_on_record": "cela se règle sur la fiche"
         }
       },
       "picker": {
-        "softwareTitle_one": "Qu’est-ce que {{name}} ?",
-        "softwareTitle_other": "Que sont ces {{count, count}} logiciels ?",
         "serverTitle": "Quel serveur est {{name}} ?",
         "searchSoftware": "Technologie ou application",
         "searchServer": "Nom ou référence du serveur",
@@ -1375,26 +1307,23 @@
         "otherPublisher": "Autre éditeur",
         "knownCves_one": "{{count, count}} vulnérabilité",
         "knownCves_other": "{{count, count}} vulnérabilités",
-        "newTechnologyHint": "Un logiciel suivi par ses versions et ses vulnérabilités. Créée par Appliquer.",
-        "newApplicationHint": "Un service rendu aux utilisateurs, avec ses responsables. Créée par Appliquer, avec un déploiement dans l’environnement de chaque serveur."
+        "newTechnologyHint": "Un logiciel suivi par ses versions et ses vulnérabilités.",
+        "newApplicationHint": "Un service rendu aux utilisateurs, avec ses responsables et un déploiement dans l’environnement de chaque serveur.",
+        "softwareTitle": "Qu’est-ce que {{name}} ?",
+        "otherwise": "Sinon",
+        "ignoreHint": "La ligne rejoint ce qui est laissé de côté. Vous pourrez la reprendre."
       },
       "create": {
-        "title_one": "Nouveau serveur : {{name}}",
-        "title_other": "{{count, count}} nouveaux serveurs",
         "kind": "Type",
         "environment": "Environnement",
         "location": "Site",
-        "save": "Confirmer"
+        "save": "Confirmer",
+        "title": "Nouveau serveur : {{name}}"
       },
       "apply": {
-        "title": "Ce qui va changer",
         "reportTitle": "Bilan de l’import",
         "nothing": "Il n’y a rien à écrire.",
-        "alreadyThere": "Les fiches disent déjà tout cela. Appliquer en prend note.",
-        "changed": "L’inventaire a changé. Voici ce qui va changer maintenant.",
-        "previewFailed": "L’aperçu n’a pas pu être calculé. Réessayez.",
         "failed": "Rien n’a été écrit. Réessayez.",
-        "calculating": "Calcul en cours…",
         "showMore_one": "Afficher {{count, count}} de plus",
         "showMore_other": "Afficher {{count, count}} de plus",
         "andMore_one": "et {{count, count}} de plus",
@@ -1415,20 +1344,19 @@
         "operatingSystems_other": "systèmes d’exploitation mis à jour",
         "applications_one": "serveur ajouté à une application",
         "applications_other": "serveurs ajoutés à des applications",
-        "asked_one": "serveur de nouveau à décider : il a peut-être déjà une fiche",
-        "asked_other": "serveurs de nouveau à décider : ils ont peut-être déjà une fiche",
+        "asked_one": "serveur à vous demander de nouveau : il a peut-être déjà une fiche",
+        "asked_other": "serveurs à vous demander de nouveau : ils ont peut-être déjà une fiche",
         "withheld_one": "serveur laissé de côté : vous ne pouvez pas voir son application, ou modifier ses serveurs",
         "withheld_other": "serveurs laissés de côté : vous ne pouvez pas voir leur application, ou modifier ses serveurs",
         "sameAs": "{{name}} (même serveur que {{other}}, vu par une autre source)",
         "refused_one": "{{count, count}} non écrit :",
         "refused_other": "{{count, count}} non écrits :",
-        "refusedSystem": "{{name}}, système d’exploitation : {{message}} La prochaine application réessaiera.",
-        "refusedAgain": "Les serveurs et les logiciels sont de retour dans « À décider », avec la raison.",
-        "waiting_one": "{{count, count}} installation attend un serveur ou un logiciel encore à décider.",
-        "waiting_other": "{{count, count}} installations attendent un serveur ou un logiciel encore à décider.",
+        "refusedSystem": "{{name}}, système d’exploitation : {{message}} La prochaine mise à jour réessaiera.",
+        "refusedAgain": "Ces lignes sont de nouveau des questions, avec la raison.",
+        "waiting_one": "{{count, count}} installation attend une réponse sur son serveur ou son logiciel.",
+        "waiting_other": "{{count, count}} installations attendent une réponse sur leur serveur ou leur logiciel.",
         "completed_one": "fiche complétée",
         "completed_other": "fiches complétées",
-        "updatedTitle": "Fiches mises à jour",
         "linksRemoved_one": "logiciel retiré de son serveur",
         "linksRemoved_other": "logiciels retirés de leur serveur",
         "updated_one": "fiche mise à jour",
@@ -1436,7 +1364,9 @@
         "applicationsCreated_one": "application créée",
         "applicationsCreated_other": "applications créées",
         "deployments_one": "déploiement créé",
-        "deployments_other": "déploiements créés"
+        "deployments_other": "déploiements créés",
+        "retired_one": "fiche retirée",
+        "retired_other": "fiches retirées"
       },
       "reports": {
         "read": "Lecture de {{source}}",
@@ -1467,47 +1397,57 @@
         "hide": "Masquer le détail"
       },
       "file": {
-        "title": "Charger un fichier d’inventaire",
         "complete": "Signaler les serveurs absents de ce fichier",
-        "completeHint": "À cocher quand le fichier couvre tout votre parc. Un serveur déjà lu qui n’y est pas apparaît alors dans Différences. Rien n’est effacé, que la case soit cochée ou non. Pour un serveur présent dans le fichier, les logiciels qui n’y sont plus sont toujours signalés.",
+        "completeHint": "À cocher quand le fichier couvre tout votre parc. Pour chaque serveur déjà lu et absent de ce fichier, Kadratis vous demande alors quoi faire. Pour un serveur présent dans le fichier, les logiciels qui n’y sont plus sont toujours signalés.",
         "tooLarge": "Ce fichier dépasse {{max}} Mo. Découpez-le en plusieurs fichiers, et laissez « Signaler les serveurs absents de ce fichier » décoché.",
-        "checked_one": "Vérification OK : {{count, count}} ligne. Vous pouvez maintenant charger.",
-        "checked_other": "Vérification OK : {{count, count}} lignes. Vous pouvez maintenant charger.",
-        "loaded_one": "{{count, count}} ligne chargée.",
-        "loaded_other": "{{count, count}} lignes chargées.",
-        "known_one": "{{count, count}} installation déjà connue.",
-        "known_other": "{{count, count}} installations déjà connues."
+        "drop": "Déposez l’export de votre outil d’inventaire",
+        "hintWorkbook": "CSV ou Excel. Kadratis le lit et vous montre ce qui va changer. Vos fiches ne bougent qu’à votre accord.",
+        "hint": "Un fichier CSV. Kadratis le lit et vous montre ce qui va changer. Vos fiches ne bougent qu’à votre accord.",
+        "pick": "Choisir un fichier",
+        "back": "Retour à la liste",
+        "reading": "Lecture de {{name}}…"
       },
       "differences": {
-        "kindLabel": "Différence",
-        "all": "Toutes les différences",
-        "kind": "Différence",
-        "server": "Serveur",
-        "subject": "Technologie ou application",
-        "recorded": "Dans Kadratis",
-        "read": "Dans l’inventaire",
-        "since": "Depuis",
-        "empty": "Aucune différence de ce type.",
-        "kinds": {
-          "version_differs": "Autre version",
-          "numbers_differ": "Plusieurs numéros exacts lus",
-          "operating_system_differs": "Autre système d’exploitation",
-          "software_missing": "N’est plus lu",
-          "link_left": "N’est plus mis à jour",
-          "link_removed": "Lien supprimé par une personne",
-          "operating_system_removed": "Système supprimé par une personne",
-          "server_missing": "Serveur qui n’est plus lu",
-          "no_deployment": "Aucun déploiement pour ce serveur",
-          "several_deployments": "Plusieurs déploiements possibles",
-          "operating_system_netbox": "Netbox donne un autre système d’exploitation",
-          "name_differs": "Autre nom",
-          "serial_number_differs": "Autre numéro de série",
-          "address_differs": "Autre adresse IP",
-          "rack_differs": "Autre baie"
+        "since": "Plus lu depuis le {{date}}.",
+        "stillInNetbox": "Netbox le liste toujours.",
+        "noValue": "rien",
+        "both": "Votre fiche : {{recorded}}. Inventaire : {{read}}.",
+        "bothByHand": "Votre fiche : {{recorded}}, saisie à la main. Inventaire : {{read}}.",
+        "readAs": "Inventaire : {{version}}.",
+        "take": "Prendre l’inventaire",
+        "takeValue": "Prendre {{value}}",
+        "keep": "Garder",
+        "keepValue": "Garder {{value}}",
+        "retire": "Retirer la fiche",
+        "remove": "Retirer",
+        "putBack": "Remettre",
+        "leaveOut": "Laisser retiré",
+        "deploy": "Créer le déploiement",
+        "open": "Ouvrir la fiche",
+        "change": {
+          "retired": "fiche retirée",
+          "removed": "retiré de son serveur",
+          "putBack": "remis sur la fiche",
+          "deployed": "déploiement créé"
         },
-        "stillInNetbox": "Toujours dans Netbox",
-        "hint": "Vos fiches sont gardées telles quelles. « Mettre à jour » y écrit ce que dit l’inventaire. Les lignes sans ce bouton se règlent sur la fiche.",
-        "selectAll": "Sélectionner toutes les lignes qui peuvent être mises à jour"
+        "ask": {
+          "version_differs": "Quelle version est la bonne ?",
+          "operating_system_differs": "Quel système d’exploitation est le bon ?",
+          "name_differs": "Quel nom est le bon ?",
+          "serial_number_differs": "Quel numéro de série est le bon ?",
+          "address_differs": "Quelle adresse IP est la bonne ?",
+          "rack_differs": "Quelle baie est la bonne ?",
+          "software_missing": "L’inventaire ne le lit plus sur ce serveur. Le retirer ?",
+          "link_left": "L’inventaire ne suit plus ce lien. Le retirer ?",
+          "link_removed": "Quelqu’un l’a retiré de la fiche, et l’inventaire le lit encore. Le remettre ?",
+          "operating_system_removed": "Quelqu’un a retiré le système d’exploitation de la fiche, et l’inventaire le lit encore. Le remettre ?",
+          "server_missing": "L’inventaire ne lit plus ce serveur. Retirer sa fiche ?",
+          "no_deployment": "Cette application n’a pas de déploiement pour ce serveur. Le créer ?",
+          "several_deployments": "Plusieurs déploiements sont possibles : choisissez le bon sur l’application.",
+          "operating_system_netbox": "Netbox donne un autre système d’exploitation : corrigez-le sur la fiche ou dans Netbox.",
+          "numbers_differ": "L’inventaire lit plusieurs numéros exacts : choisissez le bon sur la fiche.",
+          "other": "La fiche et l’inventaire diffèrent."
+        }
       },
       "detail": {
         "installations": "Serveurs",
@@ -1529,12 +1469,13 @@
         "change": "{{before}} → {{after}}",
         "number": "numéro {{number}} dans la source",
         "states": {
-          "to_decide": "À décider",
+          "to_decide": "Question",
           "ready": "Prêt",
           "applied": "Appliqué",
-          "set_aside": "Écarté",
+          "set_aside": "Laissé de côté",
           "missing": "Absent"
-        }
+        },
+        "server": "Serveur"
       },
       "glpi": {
         "read": "Lire maintenant",
@@ -1552,7 +1493,7 @@
           "hidden_software_other": "{{count, count}} installations concernent des logiciels que le compte GLPI ne peut pas lire.",
           "no_software": "GLPI ne donne plus aucun logiciel : rien n’est considéré comme désinstallé.",
           "no_computer": "GLPI ne donne aucun ordinateur pour ce compte.",
-          "apply_first": "L’adresse de GLPI a changé : rien n’est écrit automatiquement tant que vous n’avez pas vérifié les serveurs et appliqué une fois."
+          "apply_first": "L’adresse de GLPI a changé : rien n’est écrit automatiquement tant que vous n’avez pas vérifié les serveurs et confirmé une fois ici."
         }
       },
       "netbox": {
@@ -1572,6 +1513,71 @@
       "asset": {
         "label": "Ce que les inventaires disent d’autre",
         "differs": "{{source}} donne {{read}} au lieu de {{recorded}} ({{field}})."
+      },
+      "review": {
+        "asks": "Votre avis",
+        "asksCount": "Votre avis ({{count, count}})",
+        "asksHint": "Sans réponse, la ligne attend. Le reste s’écrit quand même.",
+        "acceptSuggested": "Accepter les {{count, count}} suggestions de {{agent}}",
+        "changes": "Ce qui va changer ({{count, count}})",
+        "changesHint": "Tout est prêt. Corrigez une ligne si besoin.",
+        "changed": "L’inventaire a changé entre-temps. Rien n’est écrit : vérifiez la liste et recommencez.",
+        "showAside": "Voir ce qui est laissé de côté ({{count, count}})",
+        "hideAside": "Masquer ce qui est laissé de côté ({{count, count}})",
+        "more": "Afficher les suivantes",
+        "shown": "{{shown, count}} sur {{total, count}} affichées",
+        "seeDetail": "Voir le détail",
+        "on": "sur {{servers}}",
+        "servers_one": "{{count, count}} serveur",
+        "servers_other": "{{count, count}} serveurs",
+        "yourFile": "Votre fichier",
+        "forAll": "Pour tous",
+        "several": "Plusieurs valeurs",
+        "choose": "Choisir",
+        "confirm": "Confirmer ces serveurs"
+      },
+      "ask": {
+        "is": "Est-ce {{name}} ?",
+        "yes": "Oui, {{name}}",
+        "ignore": "L’ignorer ?",
+        "yesIgnore": "Oui, ignorer",
+        "unknown": "Kadratis ne connaît pas ce nom. C’est…",
+        "what": "Qu’est-ce que c’est ?",
+        "application": "Une application",
+        "technology": "Une technologie",
+        "known": "Déjà dans Kadratis…",
+        "isServer": "Est-ce votre serveur {{name}} ?",
+        "noRecord": "Quel serveur est-ce ?",
+        "waiting_one": "{{count, count}} logiciel attend cette réponse.",
+        "waiting_other": "{{count, count}} logiciels attendent cette réponse."
+      },
+      "groupsOfChanges": {
+        "created": "Nouveaux serveurs ({{count, count}})",
+        "linked": "Serveurs déjà dans Kadratis ({{count, count}})",
+        "updated": "Fiches mises à jour ({{count, count}})",
+        "software": "Logiciels ({{count, count}})"
+      },
+      "result": {
+        "done": "Kadratis est à jour : {{what}}.",
+        "nothing": "Kadratis est à jour : vos fiches disaient déjà tout cela.",
+        "refused_one": "{{count, count}} ligne n’a pas pu être écrite.",
+        "refused_other": "{{count, count}} lignes n’ont pas pu être écrites.",
+        "asked_one": "{{count, count}} question en attente.",
+        "asked_other": "{{count, count}} questions en attente.",
+        "serversCreated_one": "{{count, count}} serveur créé",
+        "serversCreated_other": "{{count, count}} serveurs créés",
+        "serversLinked_one": "{{count, count}} serveur reconnu",
+        "serversLinked_other": "{{count, count}} serveurs reconnus",
+        "software_one": "{{count, count}} logiciel relié",
+        "software_other": "{{count, count}} logiciels reliés",
+        "records_one": "{{count, count}} fiche corrigée",
+        "records_other": "{{count, count}} fiches corrigées",
+        "assetsCreated_one": "{{count, count}} actif créé",
+        "assetsCreated_other": "{{count, count}} actifs créés",
+        "assetsUpdated_one": "{{count, count}} fiche mise à jour",
+        "assetsUpdated_other": "{{count, count}} fiches mises à jour",
+        "assetsRetired_one": "{{count, count}} fiche retirée",
+        "assetsRetired_other": "{{count, count}} fiches retirées"
       }
     },
     "interfaces": {
@@ -2172,8 +2178,7 @@
       },
       "actions": {
         "syncNow": "Synchroniser maintenant",
-        "openSettings": "Ouvrir les paramètres de l'intégration",
-        "retire": "Passer l'actif en retiré"
+        "openSettings": "Ouvrir les paramètres de l'intégration"
       },
       "strip": {
         "lastSync": "Dernière synchronisation",
@@ -2216,16 +2221,10 @@
         }
       },
       "preview": {
-        "apply": "Appliquer",
         "empty": "Non renseigné",
-        "summary": "{{created}} à créer, {{updated}} à mettre à jour, {{unchanged}} sans changement.",
-        "batch_one": "Ceci est un lot. {{count}} autre objet attend : Appliquer n'écrit que ce qui est listé ici et le laisse intact pour le lot suivant.",
-        "batch_other": "Ceci est un lot. {{count}} autres objets attendent : Appliquer n'écrit que ce qui est listé ici et les laisse intacts pour le lot suivant.",
-        "applyBatch": "Appliquer ce lot",
-        "scopeNone": "Rien à créer ni à mettre à jour ici. Appliquer enregistre seulement vos décisions et actualise la liste.",
-        "scope_one": "Appliquer écrit la création ou mise à jour listée ici ({{count}}), et rien d'autre.",
-        "scope_other": "Appliquer écrit les {{count}} créations et mises à jour listées ici, et rien d'autre.",
-        "serverTooOld": "Le serveur est plus ancien que cette page : il appliquerait tous les objets, listés ici ou non. Rien ne peut être appliqué d'ici. Mettez à jour et redémarrez le serveur, puis rechargez cette page.",
+        "batch_one": "{{count}} autre objet attend : vous le retrouverez ici après cette mise à jour.",
+        "batch_other": "{{count}} autres objets attendent : vous les retrouverez ici après cette mise à jour.",
+        "serverTooOld": "Le serveur est plus ancien que cette page : il écrirait tous les objets, listés ici ou non. Rien ne peut être écrit d’ici. Mettez à jour et redémarrez le serveur, puis rechargez cette page.",
         "noMatches": {
           "none": "Aucune correspondance de rôle ni de site n'est encore enregistrée, donc rien ne peut être importé. Ouvrez les correspondances, vérifiez les suggestions, puis enregistrez-les.",
           "roles": "Aucune correspondance de rôle n'est encore enregistrée, donc rien ne peut être importé. Ouvrez les correspondances, vérifiez les suggestions, puis enregistrez-les.",
@@ -2233,12 +2232,7 @@
           "open": "Ouvrir les correspondances"
         },
         "sections": {
-          "created": "À créer ({{n}})",
-          "updated": "À mettre à jour ({{n}})",
-          "ambiguous": "À décider ({{n}})",
-          "missing": "Absents de Netbox ({{n}})",
-          "warnings": "Avertissements",
-          "subLocations": "Sous-sites ({{n}})"
+          "warnings": "Avertissements"
         },
         "subLocations": {
           "create": "Nouveau",
@@ -2249,18 +2243,7 @@
           "assets_one": "{{count}} actif",
           "assets_other": "{{count}} actifs"
         },
-        "updating": "Mise à jour de l'aperçu…",
-        "alreadyIdentical": "Rien à changer sur cet actif.",
         "skippedMore": "Et {{count}} de plus",
-        "decided": {
-          "linked": "Lié par vous à {{name}}",
-          "created": "Sera créé",
-          "ignored": "Ne sera pas importé"
-        },
-        "hints": {
-          "created": "Aucun actif ne correspond à ces objets. Si l'un d'eux existe déjà sous un autre nom, liez-le pour éviter un doublon.",
-          "updated": "Rien n'est encore modifié. Ces valeurs seront écrites quand vous cliquerez sur Appliquer."
-        },
         "matchedBy": {
           "serial": "Reconnu par son numéro de série.",
           "fqdn": "Reconnu par son nom d'hôte.",
@@ -2338,11 +2321,6 @@
         "noCluster": "Aucune correspondance",
         "clusterUnavailable": "Actif plus disponible",
         "clusterNotInNetbox": "Plus dans Netbox"
-      },
-      "retire": {
-        "title": "Passer l'actif en retiré",
-        "confirm": "Passer en retiré",
-        "body": "{{name}} n'est plus dans Netbox. Son cycle de vie passe à retiré. La fiche de l'actif, ses liens et son historique sont conservés."
       },
       "time": {
         "justNow": "À l'instant",
@@ -2437,7 +2415,6 @@
       },
       "review": {
         "sources": "Source de l’inventaire",
-        "files": "Serveurs et logiciels",
         "read": "Relire Netbox",
         "reading": "Lecture de {{source}}…",
         "line": "Netbox, dernière synchronisation le {{date}} :",
@@ -2445,19 +2422,28 @@
         "searchPlaceholder": "ex. par-esx",
         "linked": "Lié ({{count, count}})",
         "noneLinked": "Aucun objet n’est encore lié.",
-        "nothing": "Rien à décider.",
-        "errors": "N’ont pas pu être enregistrés ({{n}})",
-        "retriedNext": "Nouvel essai à la prochaine application.",
-        "gone": "Ne sont plus dans Netbox ({{n}})",
-        "leftNext": "Laissés de côté au prochain Appliquer ({{n}})",
-        "goneNext": "Appliquer en prend note. Vous retirez ensuite l’actif, ou vous l’écartez.",
-        "retried_one": "Dont {{count}} objet qui n’avait pas pu être enregistré la dernière fois.",
-        "retried_other": "Dont {{count}} objets qui n’avaient pas pu être enregistrés la dernière fois.",
+        "nothing": "Kadratis est à jour avec Netbox.",
         "newAsset": "Nouvel actif",
         "pickerTitle": "Quel actif est {{name}} ?",
         "pickerSearch": "Nom ou référence de l’actif",
-        "atOnce": "C’est écrit dès que vous confirmez, sans attendre Appliquer.",
-        "retired": "{{name}} : retiré"
+        "askIs": "Est-ce votre actif {{name}} ?",
+        "askWhich": "Quel actif est-ce ?",
+        "askWhat": "Aucun actif ne lui correspond. C’est…",
+        "askGone": "Netbox ne le liste plus. Retirer sa fiche ?",
+        "askError": "Son écriture a échoué la dernière fois.",
+        "failedBefore": "Échec la dernière fois : {{reason}}",
+        "groups": {
+          "created": "Nouveaux actifs ({{count, count}})",
+          "updated": "Fiches mises à jour ({{count, count}})",
+          "retired": "Fiches retirées ({{count, count}})",
+          "subLocations": "Sous-sites ({{count, count}})"
+        },
+        "showLinked_one": "Voir la fiche liée à Netbox",
+        "showLinked_other": "Voir les {{count, count}} fiches liées à Netbox",
+        "hideLinked_one": "Masquer la fiche liée à Netbox",
+        "hideLinked_other": "Masquer les {{count, count}} fiches liées à Netbox",
+        "allMatch": "Vos fiches correspondent déjà à Netbox. Liez-les une fois : la synchronisation automatique pourra ensuite se faire.",
+        "firstRun": "Lier les fiches"
       }
     },
     "maps": {

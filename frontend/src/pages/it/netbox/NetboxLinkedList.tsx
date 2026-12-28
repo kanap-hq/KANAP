@@ -1,5 +1,6 @@
 import React from 'react';
 import { Alert, Box, Link, TextField } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { netboxApi } from '../../../api/endpoints/netbox';
@@ -7,13 +8,33 @@ import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { K } from '../inventory/inventoryText';
-import { Empty, toolbarSx } from '../inventory/reviewParts';
-import { Pager, reviewTableSx } from '../inventory/ReviewTable';
+import { Empty } from '../inventory/importParts';
+import { Pager } from '../inventory/Pager';
 import { AssetName } from './netboxRows';
 import { useNoticeText } from './netboxText';
 
 const LIMIT = 50;
 const N = 'pages.netbox.';
+
+const linkedTableSx = (theme: Theme) => ({
+  overflowX: 'auto',
+  border: `1px solid ${theme.palette.kanap.border.default}`,
+  borderRadius: '8px',
+  bgcolor: theme.palette.kanap.bg.primary,
+  '& table': { width: '100%', minWidth: 980, borderCollapse: 'collapse', tableLayout: 'fixed' },
+  '& th': {
+    p: '7px 10px', textAlign: 'left', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500,
+    color: theme.palette.kanap.text.tertiary, borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
+  },
+  '& td': {
+    p: '8px 10px', verticalAlign: 'top', fontSize: 13, lineHeight: 1.45, overflowWrap: 'anywhere',
+    color: theme.palette.kanap.text.primary, borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
+  },
+  '& tr:last-of-type td': { borderBottom: 0 },
+  '& .quiet': { color: theme.palette.kanap.text.tertiary, fontSize: 12 },
+  '& .why': { color: theme.palette.kanap.text.secondary },
+  '& tr.row:hover td': { bgcolor: theme.palette.kanap.bg.hover },
+});
 
 /** The objects Netbox and the assets share: nothing to decide on them. */
 export default function NetboxLinkedList() {
@@ -36,7 +57,7 @@ export default function NetboxLinkedList() {
   return (
     <>
       {(total > 0 || typed) && (
-        <Box sx={toolbarSx(false)}>
+        <Box sx={{ mb: 1.5 }}>
           <TextField
             variant="standard"
             value={typed}
@@ -48,7 +69,7 @@ export default function NetboxLinkedList() {
         </Box>
       )}
       {items.length === 0 ? <Empty>{t(q ? `${K}empty.noMatch` : `${N}review.noneLinked`)}</Empty> : (
-        <Box sx={reviewTableSx}>
+        <Box sx={linkedTableSx}>
           <table aria-label={t(`${N}review.linked`, { count: total })}>
             <thead>
               <tr>{['netboxName', 'type', 'asset', 'message', 'lastSeen'].map((column) => <th key={column}>{t(`${N}records.columns.${column}`)}</th>)}</tr>

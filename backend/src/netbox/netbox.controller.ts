@@ -127,6 +127,14 @@ export class NetboxController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
+  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
+  @Post('objects/ignore')
+  ignoreObject(@Body() body: { external_type?: unknown; external_id?: unknown }, @Req() req: any) {
+    return this.sync.ignoreObject(this.manager(req), this.tenantId(req), body ?? {});
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'admin')
   @Post('records/:id/keep')
   keepRecord(@Param('id') id: string, @Req() req: any) {
     return this.sync.keepRecord(this.manager(req), this.tenantId(req), id, true);

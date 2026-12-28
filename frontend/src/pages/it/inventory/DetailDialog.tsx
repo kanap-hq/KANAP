@@ -9,7 +9,7 @@ import { formatCount } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { K, osText, targetName } from './inventoryText';
-import { Pager } from './ReviewTable';
+import { Pager } from './Pager';
 import { INVENTORY_KEY, type DecisionStep } from './useInventoryDecisions';
 
 const LIMIT = 50;
@@ -80,7 +80,7 @@ export default function DetailDialog({ of, onClose }: { of: DetailOf; onClose: (
           </Box>
           <Block title={t(`${K}detail.installations`)}>
             <Box component="table" sx={tableSx}>
-              <thead><tr><th>{t(`${K}differences.server`)}</th><th>{t(`${K}detail.version`)}</th><th>{t(`${K}detail.applied`)}</th></tr></thead>
+              <thead><tr><th>{t(`${K}detail.server`)}</th><th>{t(`${K}detail.version`)}</th><th>{t(`${K}detail.applied`)}</th></tr></thead>
               <tbody>
                 {software.data.installations.items.map((item, index) => (
                   <tr key={`${item.server.id}:${index}`}>
