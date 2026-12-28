@@ -15,6 +15,7 @@ import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import { DIFFERENCE_ANSWERS } from './difference-answers';
+import { newServerDefaults } from './new-server';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
@@ -34,6 +35,7 @@ const LIMIT_MAX = 200;
 const DECIDE_MAX = 500;
 const VERSIONS_SHOWN = 5;
 const PLATFORMS_SHOWN = 5;
+const SERVERS_NAMED = 3;
 const HISTORY = 50;
 
 /** A machine that has its record, or gets one on Apply; the others are to decide. */
@@ -90,7 +92,7 @@ export const ASK_PERSON = 'ask_person';
 export type KadAnswer = { id: string; choice: string; why: string; suggested?: Suggestion };
 
 export type SoftwareDecision = { action: 'link'; target: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
-export type ServerDecision = { action: 'link'; asset_id: string } | { action: 'create'; asset: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
+export type ServerDecision = { action: 'link'; asset_id: string } | { action: 'create'; /** Absent: what a new server is proposed with (`newServerDefaults`). */ asset?: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
 
 const noteOf = (value: unknown): string | null => boundedText(value, INVENTORY_LIMITS.note);
 
@@ -152,11 +154,12 @@ export class InventoryListsService {
       `WITH seen AS (${seenSql('$3')}) SELECT ${SOFTWARE_STATE} AS state, s.reason, count(*)::int AS count, count(*) FILTER (WHERE ${WAITING})::int AS waiting FROM inventory_software s JOIN seen ON seen.software_id = s.id WHERE s.tenant_id = $1 GROUP BY 1, 2`, [tenantId, source, idsToFill(fills)],
     );
     const servers: Count[] = await mg.query(`SELECT ${SERVER_STATE} AS state, ${SERVER_REASON} AS reason, count(*)::int AS count FROM ${SERVERS} GROUP BY 1, 2`, [tenantId, source]);
-    const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null }>>(mg,
+    const sources = await withoutNestedLoops<Array<{ source: string; servers: number; installations: number; last_read_at: Date | null; filename: string | null }>>(mg,
       `SELECT h.source, count(*)::int AS servers,
               (SELECT count(*)::int FROM inventory_installations i JOIN asset_external_links o ON o.tenant_id = i.tenant_id AND o.id = i.host_id
                 WHERE i.tenant_id = $1 AND i.missing_since IS NULL AND o.source = h.source AND o.state <> 'missing') AS installations,
-              (SELECT max(l.created_at) FROM audit_log l WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source) AS last_read_at
+              (SELECT max(l.created_at) FROM audit_log l WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source) AS last_read_at,
+              (SELECT l.after_json->>'filename' FROM audit_log l WHERE l.tenant_id = $1 AND l.table_name = '${INVENTORY_REPORT_TABLE}' AND l.action = 'read' AND l.after_json->>'source' = h.source ORDER BY l.created_at DESC LIMIT 1) AS filename
          FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state <> 'missing' GROUP BY h.source ORDER BY h.source`,
       [tenantId],
     );
@@ -164,9 +167,11 @@ export class InventoryListsService {
       `SELECT (SELECT count(*)::int FROM inventory_software s WHERE s.tenant_id = $1 AND s.decided_as = 'kad') AS software,
               (SELECT count(*)::int FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.proposal->>'by' = 'kad') AS servers`, [tenantId],
     );
-    const [suggested]: Array<{ software: number; servers: number }> = await mg.query(
-      `SELECT (SELECT count(*)::int FROM inventory_software s WHERE s.tenant_id = $1 AND s.state = 'to_decide' AND s.target_kind IS NULL AND s.target IS NOT NULL) AS software,
-              (SELECT count(*)::int FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'ambiguous' AND h.proposal->>'action' IS NULL AND h.proposal ? 'suggested') AS servers`, [tenantId],
+    const [suggested] = await withoutNestedLoops<Array<{ software: number; servers: number }>>(mg,
+      `SELECT (SELECT count(*)::int FROM inventory_software s WHERE s.tenant_id = $1 AND s.state = 'to_decide' AND s.target_kind IS NULL AND s.target IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM inventory_installations i JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.state IN ('ambiguous', 'linked') AND ($2::text IS NULL OR h.source = $2)
+                               WHERE i.tenant_id = s.tenant_id AND i.software_id = s.id AND i.missing_since IS NULL)) AS software,
+              (SELECT count(*)::int FROM asset_external_links h WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'ambiguous' AND h.proposal->>'action' IS NULL AND h.proposal ? 'suggested' AND ($2::text IS NULL OR h.source = $2)) AS servers`, [tenantId, source],
     );
     const counts = <T extends string>(rows: readonly Count[], states: readonly T[]) =>
       Object.fromEntries(states.map((state) => [state, rows.reduce((sum, row) => sum + (row.state === state ? row.count : 0), 0)])) as Record<T, number>;
@@ -235,8 +240,9 @@ export class InventoryListsService {
     const rows: ServerRow[] = await opts.manager.query(
       `${this.serversSql()} AND ($3::text IS NULL OR ${SERVER_STATE} = $3) AND ($4::text IS NULL OR h.external_name ILIKE $4 OR h.observed->>'fqdn' ILIKE $4) AND ($5::text IS NULL OR h.proposal->>'by' = $5)
           AND ($6::text IS NULL OR ${SERVER_REASON} = $6) AND ($7::uuid[] IS NULL OR h.id = ANY($7::uuid[]))
+          AND ($8::text IS NULL OR h.proposal->>'action' = $8)
         ORDER BY lower(h.external_name) ${sort === 'name' && direction === 'desc' ? 'DESC' : 'ASC'}, h.id`,
-      [opts.tenantId, source, state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys())],
+      [opts.tenantId, source, state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys()), oneOf(query.action, ['create', 'link'], 'action')],
     );
     if (suggestedWanted(query)) {
       const records = await this.recordFacts(rows.filter((row) => row.proposal.suggested), opts);
@@ -324,7 +330,8 @@ export class InventoryListsService {
     if (!['link', 'create', 'accept', 'set_aside'].includes(decision.action)) throw new BadRequestException("decision.action must be 'link', 'create', 'accept' or 'set_aside'.");
     if (decision.action === 'link' && ids.length !== 1) throw new BadRequestException('A record is chosen for one server at a time.');
     const { manager: mg, tenantId } = opts;
-    const asset = decision.action === 'create' ? await this.newAssetOf(decision.asset, opts) : null;
+    const asset = decision.action === 'create' && decision.asset != null ? await this.newAssetOf(decision.asset, opts) : null;
+    const proposed = decision.action === 'create' && !asset ? await newServerDefaults(mg, tenantId, (await this.itOps.getSettings(tenantId, { manager: mg })).serverKinds) : null;
     if (decision.action === 'link' && !UUID_RE.test(String(decision.asset_id))) throw new BadRequestException('asset_id is required.');
     await lockInventory(mg, tenantId);
     const rows = await this.servers(opts, ids);
@@ -343,13 +350,15 @@ export class InventoryListsService {
       else if (decision.action === 'create') {
         // Refused now, when the person can still answer something else.
         const names = [`|${assetNameKey(row.name)}`, `${row.source}|${assetNameKey(row.name)}`];
-        const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : null;
+        const created = asset ?? proposed!(row.observed);
+        const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : created ? null : 'no_location';
         if (refusal && ids.length === 1) {
-          throw new ConflictException({ statusCode: 409, code: refusal, message: refusal === 'already_linked' ? 'This server already has its record.' : `An asset already has the name ${row.name}.` });
+          const message = { already_linked: 'This server already has its record.', asset_name_taken: `An asset already has the name ${row.name}.`, no_location: 'A server needs a location, and this workspace has none yet.' }[refusal];
+          throw new ConflictException({ statusCode: 409, code: refusal, message });
         }
         if (refusal) { skipped.push({ id: row.id, reason: refusal }); continue; }
         named.add(names[1]);
-        changes.push({ row, proposal: { ...by, action: 'create', asset: asset! } });
+        changes.push({ row, proposal: { ...by, action: 'create', asset: created! } });
       } else {
         const assetId = decision.action === 'link' ? decision.asset_id : suggestions.get(row.id)?.id ?? row.candidate_asset_ids[0];
         // Two machines he suggests one record for: neither, unless the person takes one alone.
@@ -618,7 +627,7 @@ export class InventoryListsService {
     const show = await this.presenter(rows.flatMap((row) => [...row.candidates, ...(row.target ? [row.target] : [])]), mg, tenantId, rights);
     const cves = await this.knownCves(opts, rows.flatMap((row) => [...row.candidates, ...(leadOf(row) ? [leadOf(row)!] : [])]));
     // Read once for all: the versions of each software on the machines that count, with their system, and every source it comes from.
-    const versions = rows.length === 0 ? [] : await withoutNestedLoops<Array<{ software_id: string; sources: string[]; platforms: string[] | null; versions: Array<{ version: string | null; servers: number }> | null; total: number }>>(mg,
+    const versions = rows.length === 0 ? [] : await withoutNestedLoops<Array<{ software_id: string; sources: string[]; platforms: string[] | null; versions: Array<{ version: string | null; servers: number }> | null; total: number; server_names: string[] | null }>>(mg,
       `WITH found AS (
          SELECT i.software_id, i.version, h.source, h.observed->'os'->>'name' AS platform, h.state IN ('ambiguous', 'linked') AS counted, count(DISTINCT i.host_id)::int AS servers
            FROM inventory_installations i JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id
@@ -626,10 +635,14 @@ export class InventoryListsService {
        numbers AS (
          SELECT software_id, jsonb_build_object('version', NULLIF(version, ''), 'servers', sum(servers)) AS item, row_number() OVER (PARTITION BY software_id ORDER BY sum(servers) DESC, version DESC) AS rank
            FROM found WHERE counted GROUP BY software_id, version),
-       versions AS (SELECT software_id, (array_agg(item ORDER BY rank))[1:${VERSIONS_SHOWN}] AS versions, count(*)::int AS total FROM numbers GROUP BY software_id)
+       versions AS (SELECT software_id, (array_agg(item ORDER BY rank))[1:${VERSIONS_SHOWN}] AS versions, count(*)::int AS total FROM numbers GROUP BY software_id),
+       hosts AS (
+         SELECT i.software_id, (array_agg(DISTINCT h.external_name ORDER BY h.external_name))[1:${SERVERS_NAMED}] AS names
+           FROM inventory_installations i JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id AND h.state IN ('ambiguous', 'linked')
+          WHERE i.tenant_id = $1 AND i.missing_since IS NULL AND i.software_id = ANY($2::uuid[]) GROUP BY i.software_id)
        SELECT f.software_id, array_agg(DISTINCT f.source ORDER BY f.source) AS sources, (array_agg(DISTINCT f.platform ORDER BY f.platform) FILTER (WHERE f.counted AND f.platform IS NOT NULL))[1:${PLATFORMS_SHOWN}] AS platforms,
-              v.versions, v.total
-         FROM found f LEFT JOIN versions v ON v.software_id = f.software_id GROUP BY f.software_id, v.versions, v.total`,
+              v.versions, v.total, hosts.names AS server_names
+         FROM found f LEFT JOIN versions v ON v.software_id = f.software_id LEFT JOIN hosts ON hosts.software_id = f.software_id GROUP BY f.software_id, v.versions, v.total, hosts.names`,
       [tenantId, rows.map(({ id }) => id)],
     );
     const seen = new Map(versions.map((row) => [row.software_id, row]));
@@ -646,7 +659,7 @@ export class InventoryListsService {
       return {
         id: row.id, publisher: shownPublisher(row.publisher, row.package_format), name: row.name, sources: seen.get(row.id)?.sources ?? [], state: row.state, reason: row.reason,
         decided_by: row.decided_as ?? 'rule', decided_at: row.decided_at, decided_by_name: row.decided_by_name, decision_note: hidden || (row.suggested && !suggested) ? null : row.decision_note, for_person: row.for_person, target, suggested,
-        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
+        candidates: shown, candidates_withheld: candidates.length - shown.length, servers: row.servers, server_names: seen.get(row.id)?.server_names ?? [], versions: (seen.get(row.id)?.versions ?? []).map((item) => (item.version && unreadable(row.id, item.version) ? { ...item, unreadable: true } : item)), versions_total: seen.get(row.id)?.total ?? 0, platforms: seen.get(row.id)?.platforms ?? [],
         fills: numbersOf(row.fills), pending: row.pending, written: row.written, servers_to_decide: row.servers_to_decide, ...cvesOf(cves, leadOf(row)), to_confirm: row.package_format !== null,
       };
     });
@@ -1069,7 +1082,7 @@ export async function showDifferences(all: readonly Difference[], query: Record<
   const names = await rights.named(rows.flatMap((row) => row.application_id ?? []));
   return {
     items: rows.map(({ application_id, ...row }) => ({ ...row, application: application_id ? shownApplication(names.get(application_id)) : null })),
-    total: kept.length, page, limit, counts: Object.fromEntries(ANSWER_FILTERS.map((wanted) => [wanted, answered(wanted).length])) as Record<(typeof ANSWER_FILTERS)[number], number>,
+    total: kept.length, page, limit, counts: Object.fromEntries(ANSWER_FILTERS.map((wanted) => [wanted, new Set(answered(wanted).map(({ key }) => key)).size])) as Record<(typeof ANSWER_FILTERS)[number], number>,
   };
 }
 

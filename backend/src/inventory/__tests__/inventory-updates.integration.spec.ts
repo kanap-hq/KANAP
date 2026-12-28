@@ -231,9 +231,21 @@ async function testNewServers(world: World) {
   assert.deepEqual([summary.servers.ready, summary.servers.to_decide, summary.software.ready], [2, 0, 1], 'its software is ready with it');
   const [baye] = (await controller.servers({ state: 'ready', q: 'baye' }, world.ctx)).items;
   await controller.decideServers({ ids: [baye.id], decision: { action: 'create', asset: { kind: 'virtual_machine', environment: 'test', location_id: other } } }, world.ctx);
+  assert.deepEqual((await controller.software({ state: 'ready' }, world.ctx)).items.map((item) => item.server_names), [['mellac']]);
+  const listed = async (action: string) => (await controller.servers({ state: 'ready', action }, world.ctx)).total;
+  assert.deepEqual([await listed('create'), await listed('link')], [2, 0]);
+  await refused(world, () => controller.servers({ action: 'x' }, world.ctx), 400);
+  // Created without a word more: what a new server is proposed with, which follows the last choice.
+  const mellac = (await controller.servers({ state: 'ready', q: 'mellac' }, world.ctx)).items[0];
+  await controller.decideServers({ ids: [mellac.id], decision: { action: 'set_aside' } }, world.ctx);
+  await controller.decideServers({ ids: [mellac.id], decision: { action: 'create' } }, world.ctx);
+  assert.deepEqual((await proposed('mellac')).slice(0, 3), ['person', 'virtual_machine', 'test']);
+  await controller.undoServers({ ids: [mellac.id] }, world.ctx);
+  await controller.decideServers({ ids: [mellac.id], decision: { action: 'create', asset: { kind: 'physical_server', environment: 'prod', location_id: mellac.proposal!.asset!.location_id } } }, world.ctx);
+  await controller.decideServers({ ids: [baye.id], decision: { action: 'create', asset: { kind: 'virtual_machine', environment: 'test', location_id: other } } }, world.ctx);
   await read(world, [host('arzano', [])], false);
   assert.deepEqual(await proposed('arzano'), ['rule', 'virtual_machine', 'test', false]);
-  assert.deepEqual(await proposed('mellac'), ['rule', 'physical_server', 'prod', true], 'what was proposed stays');
+  assert.deepEqual(await proposed('mellac'), ['person', 'physical_server', 'prod', true], 'what was chosen stays');
   const report = await apply(world);
   assert.deepEqual([report.servers.created, report.links.created], [3, 1]);
 }
