@@ -59,11 +59,13 @@ In beiden Fällen bleiben die Version und die genaue Nummer, die schon im Datens
 
 Wenn eine Version Ihrer Technologie einen Namen ohne Ziffer hat, etwa `XP`, wird sie an diesem Namen erkannt. Ein Server, dessen Datensatz bereits eine Versionsnummer hat, behält diese Nummer.
 
-### Die Datei enthält alle Server
+### In der Datei fehlende Server
 
-Setzen Sie das Häkchen bei **Die Datei enthält alle Server**, wenn die Datei Ihren gesamten Bestand abdeckt. Server, die darin fehlen, werden dann als fehlend angezeigt. Lassen Sie das Feld bei einer unvollständigen Datei leer: Die Server, die sie nicht nennt, bleiben unverändert.
+Setzen Sie das Häkchen bei **In dieser Datei fehlende Server melden**, wenn die Datei Ihren gesamten Bestand abdeckt. Ein bereits gelesener Server, der darin fehlt, erscheint dann unter **Abweichungen** als **Server nicht mehr gelesen**. Lassen Sie das Feld bei einer unvollständigen Datei leer: Die Server, die sie nicht nennt, bleiben unverändert.
 
-In beiden Fällen nennen die Zeilen eines Servers seine gesamte Software. Was eine neue Datei für diesen Server nicht mehr nennt, erscheint unter **Abweichungen**.
+Der Import löscht nichts, ob mit oder ohne Häkchen. Ein verschwundener Server behält seinen Datensatz, bis Sie ihn selbst ändern.
+
+Das Feld betrifft nur die Server. Bei einem Server, der in der Datei steht, nennen seine Zeilen immer seine gesamte Software: Was eine neue Datei für ihn nicht mehr nennt, erscheint unter **Abweichungen**.
 
 ## Die Listen
 
@@ -104,7 +106,7 @@ Eine im Datensatz leer gelassene genaue Nummer steht unter **Bereit**: siehe [Ge
 | **Wird nicht mehr aktualisiert** | Das Inventar hatte diese Verknüpfung geschrieben, dann hat jemand die Entscheidung zur Software oder zum Server aufgehoben, sie aussortiert oder etwas anderes gewählt. Die Verknüpfung bleibt unverändert im Datensatz, und Importe ändern sie nicht mehr. Entfernen Sie sie vom Server, wenn sie falsch ist. |
 | **Verknüpfung von einer Person gelöscht** | Jemand hat die Technologie vom Server entfernt, und das Inventar sieht sie weiterhin. |
 | **Betriebssystem von einer Person gelöscht** | Dasselbe für das Betriebssystem. |
-| **Server nicht mehr gelesen** | GLPI oder eine Datei, die alle Server enthält, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn noch führt. |
+| **Server nicht mehr gelesen** | GLPI oder eine Datei, die mit **In dieser Datei fehlende Server melden** geladen wurde, nennt diesen nicht mehr. **Noch in Netbox** bedeutet, dass Netbox ihn noch führt. |
 | **Netbox nennt ein anderes Betriebssystem** | GLPI und Netbox stimmen nicht überein. Das von GLPI gelesene Betriebssystem bleibt erhalten. |
 | **Anderer Name**, **Andere Seriennummer**, **Andere IP-Adresse**, **Anderes Rack** | GLPI nennt einen anderen Wert als der Datensatz. Die Seite des Servers zeigt ebenfalls beide Werte. |
 | **Keine Bereitstellung für diesen Server** | Die Software ist eine Ihrer Anwendungen und hat keine Bereitstellung in der Umgebung des Servers. |
@@ -196,9 +198,9 @@ Ein Beispiel: Sie haben Grafana 13.2 auf einem Server erfasst, ohne die genaue N
 
 Ein Datensatz kann eine Änderung ablehnen, zum Beispiel weil sein Standort gelöscht wurde oder sein Name bereits vergeben ist. Der Rest wird trotzdem geschrieben. Der Bericht nennt jede abgelehnte Zeile mit dem Grund, und die Zeile kehrt zu **Zu entscheiden** zurück. Ein abgelehntes Betriebssystem wird beim nächsten **Anwenden** erneut versucht.
 
-### Berichte
+### Verlauf
 
-**Berichte** bewahrt den Verlauf der geladenen Dateien, der Lesevorgänge von GLPI und der angewendeten Änderungen auf, mit Datum und Person. Jede Zeile sagt, was sich geändert hat, zum Beispiel die angelegten oder aktualisierten Verknüpfungen, oder dass sich nichts geändert hat.
+Die Schaltfläche **Verlauf** oben rechts auf der Seite zeigt die geladenen Dateien, die Lesevorgänge von GLPI und die angewendeten Änderungen, mit Datum und Person. Jeder Eintrag sagt, was sich geändert hat, zum Beispiel die angelegten oder aktualisierten Verknüpfungen, oder dass sich nichts geändert hat. **Details anzeigen** öffnet den vollständigen Bericht.
 
 ## Der nächste Import
 

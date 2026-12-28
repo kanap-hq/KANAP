@@ -59,11 +59,13 @@ Dans les deux cas, la version et le numéro exact déjà présents sur la fiche 
 
 Quand une version de votre technologie porte un nom sans chiffre, comme `XP`, elle est reconnue par ce nom. Un serveur dont la fiche a déjà un numéro de version garde ce numéro.
 
-### Le fichier donne tous les serveurs
+### Les serveurs absents du fichier
 
-Cochez **Le fichier donne tous les serveurs** quand le fichier couvre tout votre parc. Les serveurs qui n'y sont pas sont alors signalés comme absents. Laissez la case vide pour un fichier partiel : les serveurs qu'il ne mentionne pas restent tels quels.
+Cochez **Signaler les serveurs absents de ce fichier** quand le fichier couvre tout votre parc. Un serveur déjà lu qui n'y est pas apparaît alors dans **Différences**, sous **Serveur qui n'est plus lu**. Laissez la case vide pour un fichier partiel : les serveurs qu'il ne mentionne pas restent tels quels.
 
-Dans les deux cas, les lignes d'un serveur donnent tous ses logiciels. Ce qu'un nouveau fichier ne donne plus pour ce serveur est signalé dans **Différences**.
+L'import n'efface rien, que la case soit cochée ou non. Un serveur disparu garde sa fiche tant que vous ne la modifiez pas vous-même.
+
+La case ne concerne que les serveurs. Pour un serveur présent dans le fichier, ses lignes donnent toujours tous ses logiciels : ce qu'un nouveau fichier ne donne plus pour lui est signalé dans **Différences**.
 
 ## Les listes
 
@@ -104,7 +106,7 @@ Un numéro exact resté vide sur la fiche est dans **Prêt** : voir [Numéros ex
 | **N'est plus mis à jour** | L'inventaire avait écrit ce lien, puis quelqu'un a repris le logiciel ou le serveur, l'a écarté ou a choisi autre chose. Le lien reste tel quel sur la fiche, et les imports ne le modifient plus. Retirez-le du serveur s'il est faux. |
 | **Lien supprimé par une personne** | Quelqu'un a retiré la technologie du serveur, et l'inventaire la voit toujours. |
 | **Système supprimé par une personne** | De même, pour le système d'exploitation. |
-| **Serveur qui n'est plus lu** | GLPI, ou un fichier qui donne tous les serveurs, ne mentionne plus celui-ci. **Toujours dans Netbox** veut dire que Netbox l'a encore. |
+| **Serveur qui n'est plus lu** | GLPI, ou un fichier chargé avec **Signaler les serveurs absents de ce fichier**, ne mentionne plus celui-ci. **Toujours dans Netbox** veut dire que Netbox l'a encore. |
 | **Netbox donne un autre système d'exploitation** | GLPI et Netbox ne disent pas la même chose. Le système d'exploitation lu par GLPI est conservé. |
 | **Autre nom**, **Autre numéro de série**, **Autre adresse IP**, **Autre baie** | GLPI donne une autre valeur que la fiche. La page du serveur montre aussi les deux valeurs. |
 | **Aucun déploiement pour ce serveur** | Le logiciel est l'une de vos applications, et elle n'a pas de déploiement dans l'environnement du serveur. |
@@ -196,9 +198,9 @@ Par exemple, vous avez saisi Grafana 13.2 sur un serveur, sans son numéro exact
 
 Une fiche peut refuser un changement, par exemple parce que son site a été supprimé ou que son nom est déjà pris. Le reste est écrit quand même. Le bilan nomme chaque ligne refusée avec la raison, et la ligne revient dans **À décider**. Un système d'exploitation refusé est essayé de nouveau au prochain **Appliquer**.
 
-### Bilans
+### Historique
 
-**Bilans** garde l'historique des fichiers chargés, des lectures de GLPI et des changements appliqués, avec la date et la personne. Chaque ligne dit ce qui a changé, par exemple les liens créés ou mis à jour, ou que rien n'a changé.
+Le bouton **Historique**, en haut à droite de la page, montre les fichiers chargés, les lectures de GLPI et les changements appliqués, avec la date et la personne. Chaque entrée dit ce qui a changé, par exemple les liens créés ou mis à jour, ou que rien n'a changé. **Afficher le détail** ouvre le bilan complet.
 
 ## L'import suivant
 

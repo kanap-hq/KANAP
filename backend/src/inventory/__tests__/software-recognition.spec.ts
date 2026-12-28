@@ -148,8 +148,17 @@ assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Editor' }, twins)),
 const shipped = (...entries: Array<[string, string, string]>) => names({ catalog: entries.map(([entry, editor, name]) => catalog(entry, editor, name)), cve: [cve('Contoso', 'Data Hub', 9)] });
 assert.deepEqual(summary(read({ publisher: 'Contoso Ltd.', name: 'DataHub 4' }, shipped(['hub', 'Contoso', 'Contoso Data-Hub 4']))), ['ready', 'catalog_name', 1], 'the spacing aside');
 assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Contoso Data Hub'], ['hub-2', 'Contoso', 'Data  Hub.']))), ['to_decide', 'several_candidates', 2]);
-assert.deepEqual(summary(read({ publisher: 'Fabrikam', name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_differs', 2]);
-assert.deepEqual(summary(read({ name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_missing', 2]);
+assert.deepEqual(summary(read({ publisher: 'Fabrikam', name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_differs', 1]);
+assert.deepEqual(summary(read({ name: 'Data Hub' }, shipped(['hub', 'Contoso', 'Data Hub']))), ['to_decide', 'publisher_missing', 1]);
+// A name of CVE.org that an entry or a technology already bears is that one, and two spellings of a publisher are one product.
+const mysql = [cve('Oracle Corporation', 'MySQL Server', 1123), cve('Oracle', 'MySQL Server', 20)];
+const community = { publisher: 'Oracle Corporation', name: 'MySQL Server Community Edition', version: '8.0.36' };
+const shown = (given: RecognitionNames) => read(community, given).candidates.map((target) => (target.kind === 'cve_name' ? `${target.vendor}/${target.product}` : target.kind));
+assert.deepEqual(shown(names({ catalog: [], cve: mysql })), ['Oracle Corporation/MySQL Server'], 'the most published spelling');
+const entry = { kind: 'catalog' as const, key: 'mysql', name: 'MySQL', editor: 'Oracle' };
+assert.deepEqual(shown(names({ catalog: [named(entry, 'Oracle', 'MySQL'), named(entry, 'Oracle Corporation', 'MySQL Server')], cve: mysql })), ['catalog']);
+assert.deepEqual(shown(names({ catalog: [], technologies: [technology('t1', 'Oracle Corporation', 'MySQL Server')], cve: mysql })), ['technology']);
+assert.deepEqual(summary(read({ name: 'Data Hub' }, names({ catalog: [], cve: [cve('Contoso', 'Data Hub', 9), cve('Fabrikam', 'Data Hub', 4)] }))), ['to_decide', 'publisher_missing', 2], 'two publishers stay two answers');
 // Read among the entries that share the end of a name, the answer is the one the whole catalog gives.
 const all = new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)().all();
 const suggest = catalogSuggester(all);

@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import CsvImportDialog from '../../components/csv/CsvImportDialog';
 import { WorkingLabel } from '../../components/design';
+import { HistoryPanelButton } from '../../components/history/RecordHistoryButton';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import PageHeader from '../../components/PageHeader';
 import InfoHint from '../../components/workspace/InfoHint';
@@ -35,7 +36,7 @@ import { GlpiOff, GlpiReadButton, GlpiSourceLine, useGlpiInventory } from './inv
 import { createsOnAccept, serverRow, softwareRow, type RowWords } from './inventory/inventoryRows';
 import { K, osText, proposedChoice, SET_ASIDE, sourceName, targetName, targetRef } from './inventory/inventoryText';
 import NewServersDialog, { ENVIRONMENTS } from './inventory/NewServersDialog';
-import ReportsDialog from './inventory/ReportsDialog';
+import InventoryHistory from './inventory/InventoryHistory';
 import ReviewTable, { type ReviewAction, type ReviewColumn, type ReviewSection, type ReviewSort } from './inventory/ReviewTable';
 import ServerPicker, { serverProposals } from './inventory/ServerPicker';
 import SetAsideGroups from './inventory/SetAsideGroups';
@@ -156,7 +157,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const [selected, setSelected] = React.useState<ReadonlyMap<string, Item>>(new Map());
   const [asking, setAsking] = React.useState<Asking | null>(null);
   const [detail, setDetail] = React.useState<DetailOf | null>(null);
-  const [dialog, setDialog] = React.useState<'apply' | 'reports' | 'file' | null>(null);
+  const [dialog, setDialog] = React.useState<'apply' | 'file' | null>(null);
   const [complete, setComplete] = React.useState(false);
   const [newServer, setNewServer] = React.useState<InventoryNewAsset | null>(null);
   const [startingKad, setStartingKad] = React.useState(false);
@@ -551,9 +552,9 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             {started && (
               <>
-                <Button variant="action" onClick={() => setDialog('reports')}>{t(`${K}actions.reports`)}</Button>
                 {sourceButton}
                 {!offersApply && applyButton}
+                <HistoryPanelButton><InventoryHistory /></HistoryPanelButton>
               </>
             )}
           </Box>
@@ -716,7 +717,6 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
           }}
         />
       )}
-      {dialog === 'reports' && <ReportsDialog onClose={() => setDialog(null)} />}
       <CsvImportDialog
         open={dialog === 'file'}
         onClose={() => setDialog(null)}

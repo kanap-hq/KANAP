@@ -26,7 +26,7 @@ export function aSoftware(id: string, name: string, more: Partial<InventorySoftw
 export function aServer(id: string, name: string, more: Partial<InventoryServer> = {}): InventoryServer {
   return {
     id, name, source: 'file', external_id: name, fqdn: null, serial: null, kind: 'Server', os: { name: 'Debian', version: '13', build: null }, state: 'to_decide',
-    reason: 'unknown_server', decided_by: 'rule', decision_note: null, for_person: false, asset: null, proposal: null, candidates: [], software: 12, pending: 12, missing_since: null, ...more,
+    reason: 'unknown_server', decided_by: 'rule', decided_by_name: null, decision_note: null, for_person: false, asset: null, proposal: null, candidates: [], software: 12, pending: 12, missing_since: null, ...more,
   };
 }
 

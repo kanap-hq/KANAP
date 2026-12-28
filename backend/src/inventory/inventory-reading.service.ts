@@ -46,8 +46,9 @@ export type Proposal = {
   action?: 'link' | 'create' | 'set_aside';
   asset_id?: string;
   asset?: { kind: string; environment: string; location_id: string };
-  /** When and why a person or Kad decided, and since when a complete reading leaves the machine out. */
+  /** When, who (the user, when a person decided) and why, and since when a complete reading leaves the machine out. */
   at?: string;
+  person?: string;
   note?: string;
   /** On a question: what Kad would answer, for a person to confirm. */
   suggested?: Suggestion;

@@ -337,7 +337,7 @@ export class InventoryListsService {
     const records = decision.action === 'accept' ? await this.recordFacts(rows, opts) : null;
     const suggestions = new Map(rows.map((row) => [row.id, records && suggestedRecord(row, records.get(row.id)!)]));
     for (const row of rows) {
-      const by = { by: 'person' as const, reason: 'person', at, ...(note ? { note } : {}) };
+      const by = { by: 'person' as const, reason: 'person', at, ...(opts.userId ? { person: opts.userId } : {}), ...(note ? { note } : {}) };
       if (decision.action === 'set_aside') changes.push({ row, proposal: { ...by, action: 'set_aside' } });
       else if (decision.action === 'create') {
         // Refused now, when the person can still answer something else.
@@ -681,11 +681,12 @@ export class InventoryListsService {
     const candidates = await this.recordFacts(rows, opts);
     const installed = await this.installedOn(rows, opts);
     const netbox = await this.knownToNetbox(rows, opts);
+    const people = await this.peopleOf(rows, opts);
     return rows.map((row) => {
       const suggested = suggestedRecord(row, candidates.get(row.id)!)?.choice ?? null;
       return {
         id: row.id, source: row.source, external_id: row.external_id, name: row.name, fqdn: row.observed.fqdn, serial: row.observed.serial, kind: row.observed.kind, os: row.observed.os,
-        state: row.state, reason: row.reason, decided_by: row.proposal.by, decision_note: row.proposal.suggested && !suggested ? null : row.proposal.note ?? null, for_person: serverForPerson(row), suggested,
+        state: row.state, reason: row.reason, decided_by: row.proposal.by, decided_by_name: people.get(row.proposal.person ?? '') ?? null, decision_note: row.proposal.suggested && !suggested ? null : row.proposal.note ?? null, for_person: serverForPerson(row), suggested,
         asset: row.asset_id ? { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } : null,
         proposal: row.state === 'ready' ? { action: row.proposal.action, ...(row.proposal.asset ? { asset: row.proposal.asset } : {}) } : null,
         candidates: suggestedFirst(candidates.get(row.id)!, suggested, ({ choice }) => choice), software: installed(row.id).software, pending: installed(row.id).pending, missing_since: row.proposal.missing_since ?? null,
@@ -693,6 +694,15 @@ export class InventoryListsService {
         ...(updates ? { updates: updates.get(row.id) ?? null } : {}),
       };
     });
+  }
+
+  /** The names of the people who decided on these machines, by their id. */
+  private async peopleOf(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<Map<string, string | null>> {
+    const ids = Array.from(new Set(rows.flatMap(({ proposal }) => proposal.person ?? [])));
+    const people: Array<{ id: string; name: string | null }> = ids.length === 0 ? [] : await mg.query(
+      `SELECT u.id, ${PERSON} AS name FROM users u WHERE u.tenant_id = $1 AND u.id = ANY($2::uuid[])`, [tenantId, ids],
+    );
+    return new Map(people.map(({ id, name }) => [id, name]));
   }
 
   /**

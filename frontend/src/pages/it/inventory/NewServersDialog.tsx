@@ -5,8 +5,9 @@ import type { InventoryNewAsset } from '../../../api/endpoints/inventory';
 import { KanapDialog, PropertyRow } from '../../../components/design';
 import LocationSelect from '../../../components/fields/LocationSelect';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { useLocale } from '../../../i18n/useLocale';
 import { drawerMenuItemSx } from '../../../theme/formSx';
-import { offeredCatalogOptions } from '../../../utils/catalogOffered';
+import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { K } from './inventoryText';
 
 export const ENVIRONMENTS = [
@@ -27,8 +28,11 @@ export default function NewServersDialog({ names, initial, onSave, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation('it');
+  const locale = useLocale();
   const { byField } = useItOpsEnumOptions();
-  const kinds = offeredCatalogOptions(byField.serverKind);
+  const kinds = offeredCatalogOptions(byField.serverKind)
+    .map((option) => ({ code: option.code, label: catalogOptionLabel(option, t) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
   const [kind, setKind] = React.useState(initial?.kind ?? '');
   const [environment, setEnvironment] = React.useState(initial?.environment ?? 'prod');
   const [location, setLocation] = React.useState<string | null>(initial?.location_id ?? null);

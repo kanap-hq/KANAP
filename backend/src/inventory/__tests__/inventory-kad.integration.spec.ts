@@ -294,8 +294,11 @@ async function testOneRecord(world: World) {
   assert.equal((await answer(world, { servers: [{ id: second.id, choice, why }] })).servers.skipped[0].reason, 'not_asked');
   // A person gives the record to the other one: his answer goes back to being a question.
   assert.equal((await controller.decideServers({ ids: [second.id], decision: { action: 'link', asset_id: srv } }, world.ctx)).updated, 1);
+  // Who decided is named, on a server as on a software.
+  const given = await serverNamed(world, 'redon-app.other.test');
+  assert.deepEqual([given.decided_by, given.decided_by_name], ['person', 'Ada Martin']);
   const back = await serverNamed(world, 'redon-app.example.test');
-  assert.deepEqual([back.state, back.reason, back.decided_by, back.for_person], ['to_decide', 'record_taken', 'rule', true]);
+  assert.deepEqual([back.state, back.reason, back.decided_by, back.decided_by_name, back.for_person], ['to_decide', 'record_taken', 'rule', null, true]);
   await controller.undoServers({ ids: [second.id, first.id] }, world.ctx);
 
   // A machine named as the record comes later: both are asked.

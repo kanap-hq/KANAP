@@ -575,8 +575,9 @@ describe('Inventory import', () => {
       fireEvent.click(report.getByRole('button', { name: 'Close' }));
       expect(await screen.findByText('Nothing new in the inventory.')).toBeInTheDocument();
       // The report stays at hand.
-      fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
-      fireEvent.click(await screen.findByRole('button', { name: /^Changes applied/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'History' }));
+      expect(await screen.findByText('Changes applied')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
       expect(await screen.findByText('technology created')).toBeInTheDocument();
     });
 
@@ -865,14 +866,14 @@ describe('Inventory import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
     web.post.mockResolvedValue({ data: { ok: true, dryRun: true, total: 4, inserted: 4, updated: 0, unchanged: 0, errors: [], warnings: [], ignoredColumns: [] } });
-    fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Report the servers missing from this file' }));
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
     fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
     await waitFor(() => expect(web.post).toHaveBeenCalledWith('/inventory/file/import', expect.any(FormData), { params: expect.objectContaining({ dryRun: true, complete: true }) }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
     expect(dialog.getByText('Preflight OK: 4 rows. You can now load.')).toBeInTheDocument();
     // Another choice asks for another check.
-    fireEvent.click(dialog.getByRole('checkbox', { name: 'The file lists every server' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Report the servers missing from this file' }));
     expect(dialog.getByRole('button', { name: 'Load' })).toBeDisabled();
   });
 
@@ -900,7 +901,7 @@ describe('Inventory import', () => {
       Object.defineProperty(file, 'size', { value: size });
       fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
     };
-    const said = 'This file is larger than 20 MB. Split it into several files, and leave "The file lists every server" unchecked.';
+    const said = 'This file is larger than 20 MB. Split it into several files, and leave "Report the servers missing from this file" unchecked.';
     web.post.mockClear();
     pick(20 * 1024 * 1024 + 1);
     expect(dialog.getByText(said)).toBeInTheDocument();
@@ -922,7 +923,7 @@ describe('Inventory import', () => {
       { ...head, id: 'r3', kind: 'read', counts: { ...read, updated: 2 } }, { ...head, id: 'r4', kind: 'read', counts: read },
     ];
     show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'History' }));
     for (const text of ['3 links updated', 'no change', '29 servers, 2 changed versions', '29 servers, no change']) expect(await screen.findByText(text)).toBeInTheDocument();
   });
 

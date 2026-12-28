@@ -59,11 +59,13 @@ En ambos casos, la versión y el número exacto que ya están en la ficha se con
 
 Cuando una versión de su tecnología tiene un nombre sin cifras, como `XP`, se reconoce por ese nombre. Un servidor cuya ficha ya tiene un número de versión conserva ese número.
 
-### El archivo incluye todos los servidores
+### Los servidores que faltan en el archivo
 
-Marque **El archivo incluye todos los servidores** cuando el archivo cubra todo su parque. Los servidores que no estén en él se muestran entonces como ausentes. Deje la casilla vacía para un archivo parcial: los servidores que no menciona se quedan como están.
+Marque **Señalar los servidores que faltan en este archivo** cuando el archivo cubra todo su parque. Un servidor ya leído que no esté en él aparece entonces en **Diferencias**, como **Servidor que ya no se lee**. Deje la casilla vacía para un archivo parcial: los servidores que no menciona se quedan como están.
 
-En ambos casos, las filas de un servidor indican todo su software. Lo que un nuevo archivo ya no indica para ese servidor aparece en **Diferencias**.
+La importación no elimina nada, esté o no marcada la casilla. Un servidor desaparecido conserva su ficha hasta que usted mismo la modifique.
+
+La casilla solo se refiere a los servidores. Para un servidor presente en el archivo, sus filas indican siempre todo su software: lo que un nuevo archivo ya no indica para él aparece en **Diferencias**.
 
 ## Las listas
 
@@ -104,7 +106,7 @@ Un número exacto que se dejó vacío en la ficha está en **Listo**: vea [Núme
 | **Ya no se actualiza** | El inventario había escrito este vínculo y después alguien retomó el software o el servidor, lo descartó o eligió otra cosa. El vínculo se queda como estaba en la ficha, y las importaciones ya no lo cambian. Quítelo del servidor si es incorrecto. |
 | **Vínculo eliminado por una persona** | Alguien quitó la tecnología del servidor y el inventario la sigue viendo. |
 | **Sistema eliminado por una persona** | Lo mismo, para el sistema operativo. |
-| **Servidor que ya no se lee** | GLPI, o un archivo que incluye todos los servidores, ya no menciona este. **Sigue en Netbox** significa que Netbox todavía lo tiene. |
+| **Servidor que ya no se lee** | GLPI, o un archivo cargado con **Señalar los servidores que faltan en este archivo**, ya no menciona este. **Sigue en Netbox** significa que Netbox todavía lo tiene. |
 | **Netbox indica otro sistema operativo** | GLPI y Netbox no dicen lo mismo. Se conserva el sistema operativo leído por GLPI. |
 | **Otro nombre**, **Otro número de serie**, **Otra dirección IP**, **Otro rack** | GLPI indica un valor distinto del de la ficha. La página del servidor también muestra los dos valores. |
 | **Ningún despliegue para este servidor** | El software es una de sus aplicaciones y no tiene despliegue en el entorno del servidor. |
@@ -196,9 +198,9 @@ Por ejemplo, usted introdujo Grafana 13.2 en un servidor, sin su número exacto,
 
 Una ficha puede rechazar un cambio, por ejemplo porque su ubicación se ha eliminado o porque su nombre ya está en uso. El resto se escribe igualmente. El informe nombra cada fila rechazada con el motivo, y la fila vuelve a **Por decidir**. Un sistema operativo rechazado se intenta de nuevo en el próximo **Aplicar**.
 
-### Informes
+### Historial
 
-**Informes** conserva el historial de los archivos cargados, de las lecturas de GLPI y de los cambios aplicados, con la fecha y la persona. Cada línea indica qué ha cambiado, por ejemplo los vínculos creados o actualizados, o que no ha cambiado nada.
+El botón **Historial**, arriba a la derecha de la página, muestra los archivos cargados, las lecturas de GLPI y los cambios aplicados, con la fecha y la persona. Cada entrada indica qué ha cambiado, por ejemplo los vínculos creados o actualizados, o que no ha cambiado nada. **Mostrar los detalles** abre el informe completo.
 
 ## La próxima importación
 

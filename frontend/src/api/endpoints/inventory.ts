@@ -100,7 +100,7 @@ export type InventoryServer = {
   state: InventoryServerState;
   reason: string;
   decided_by: InventoryDecidedBy;
-  decided_by_name?: string | null;
+  decided_by_name: string | null;
   decision_note: string | null;
   for_person: boolean;
   /** The record Kad suggests, first of `candidates`, for a person to confirm. */

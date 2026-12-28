@@ -59,11 +59,13 @@ In both cases, the version and the exact number already on the record stay. A se
 
 When a version of your technology has a name without a digit, such as `XP`, it is recognised by that name. A server whose record already has a version number keeps that number.
 
-### The file lists every server
+### Servers missing from the file
 
-Tick **The file lists every server** when the file covers your whole estate. The servers it leaves out are then shown as missing. Leave the box empty for a partial file: the servers it does not mention stay as they are.
+Tick **Report the servers missing from this file** when the file covers your whole estate. A server read before that is not in the file then shows under **Differences**, as **Server no longer read**. Leave the box empty for a partial file: the servers it does not mention stay as they are.
 
-In both cases, the rows of a server are all its software. What a new file no longer gives for that server is reported under **Differences**.
+The import deletes nothing, whether you tick the box or not. A server that is gone keeps its record until you change it yourself.
+
+The box is about servers only. For a server that is in the file, its rows are always all its software: what a new file no longer gives for it is reported under **Differences**.
 
 ## The lists
 
@@ -104,7 +106,7 @@ An exact number left empty on the record is under **Ready**: see [Exact numbers]
 | **No longer updated** | The inventory had written this link, then someone took the software or the server back, set it aside or chose something else. The link stays on the record as it was, and imports no longer change it. Remove it from the server if it is wrong. |
 | **Link deleted by a person** | Someone removed the technology from the server, and the inventory still sees it. |
 | **Operating system deleted by a person** | The same, for the operating system. |
-| **Server no longer read** | GLPI, or a file that lists every server, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
+| **Server no longer read** | GLPI, or a file loaded with **Report the servers missing from this file**, no longer mentions this one. **Still in Netbox** means that Netbox still has it. |
 | **Netbox gives another operating system** | GLPI and Netbox disagree. The operating system read by GLPI is kept. |
 | **Another name**, **Another serial number**, **Another IP address**, **Another rack** | GLPI gives another value than the record. The page of the server shows both values too. |
 | **No deployment for this server** | The software is one of your applications, and it has no deployment in the environment of the server. |
@@ -196,9 +198,9 @@ For example, you entered Grafana 13.2 on a server, without its exact number, and
 
 A record can refuse a change, for example because its location was deleted or its name is already used. The rest is written all the same. The report names each refused row with the reason, and the row goes back to **To decide**. A refused operating system is tried again at the next **Apply**.
 
-### Reports
+### History
 
-**Reports** keeps the history of the files loaded, the readings of GLPI and the changes applied, with the date and the person. Each line says what changed, for example the links created or updated, or that nothing did.
+The **History** button, at the top right of the page, shows the files loaded, the readings of GLPI and the changes applied, with the date and the person. Each entry says what changed, for example the links created or updated, or that nothing did. **Show details** opens the whole report.
 
 ## The next import
 

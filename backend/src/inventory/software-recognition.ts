@@ -4,7 +4,7 @@ import type { SoftwareReason, SoftwareTarget } from './inventory.types';
 import { isPackage, type SoftwareIdentity } from './software-name';
 
 /** A product a software may be: a technology of the tenant, an entry of the catalog, a name of CVE.org or an application. */
-export type Named = { target: SoftwareTarget; read: ReadProductName; weight: number };
+export type Named = { target: SoftwareTarget; read: ReadProductName; weight: number; /** Found by a resemblance: `read` is the software's name, not one the target bears. */ guess?: true };
 
 export type Recognition = {
   state: 'to_decide' | 'ready' | 'set_aside';
@@ -132,11 +132,21 @@ export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, 
   };
 }
 
-/** The targets of a list, each once, the heaviest first inside a tier. */
+/**
+ * The targets of a list, each once, the heaviest first inside a tier. A published name is left out when a
+ * technology or an entry already listed bears it, or another spelling of it is: `MySQL` of the catalog is
+ * the `MySQL Server` of CVE.org, which writes its publisher `Oracle` and `Oracle Corporation`.
+ */
 function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
   const kept = new Map<string, SoftwareTarget>();
+  const borne: ReadProductName[] = [];
   for (const tier of tiers) {
-    for (const name of [...tier].sort((a, b) => b.weight - a.weight)) if (!kept.has(targetKey(name.target))) kept.set(targetKey(name.target), name.target);
+    for (const { target, read, guess } of [...tier].sort((a, b) => b.weight - a.weight)) {
+      const twin = target.kind === 'cve_name' && read.brand.length > 0 && borne.some((other) => other.brand.length > 0 && sameReadProduct(other, read));
+      if (twin && !kept.has(targetKey(target))) continue;
+      if (!guess && target.kind !== 'application') borne.push(read);
+      if (!kept.has(targetKey(target))) kept.set(targetKey(target), target);
+    }
   }
   return Array.from(kept.values());
 }
@@ -165,7 +175,7 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames): 
   const suggested = names.suggested(software);
   const tiers = [
     { reason: 'technology_name' as const, found: names.technologies.sharing(read) },
-    { reason: 'catalog_name' as const, found: [...(suggested ? [{ target: suggested.target, read, weight: 1 }] : []), ...names.catalog.sharing(read)] },
+    { reason: 'catalog_name' as const, found: [...(suggested ? [{ target: suggested.target, read, weight: 1, guess: true as const }] : []), ...names.catalog.sharing(read)] },
     { reason: 'cve_name' as const, found: names.cve.sharing(read) },
   ];
   const publisherKnown = read.brand.length > 0;

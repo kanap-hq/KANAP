@@ -9,12 +9,12 @@ import RecordHistory, { type RecordHistoryProps } from './RecordHistory';
 export type RecordHistoryButtonProps = RecordHistoryProps;
 
 /**
- * The History action of a record page without a tab row: an icon button in the header opens the
- * common record history in a right panel under the 48px application bar. Mounted only while open;
- * Escape closes it and gives the focus back to the button. The shell (`PortfolioDetailWorkspaceShell`)
- * and the pages that draw their own header (a business process) share it.
+ * The History action of a page: an icon button in the header opens a history in a right panel under
+ * the 48px application bar. Mounted only while open; Escape closes it and gives the focus back to the
+ * button. `RecordHistoryButton` shows the common record history in it; a page whose history is its own
+ * (the inventory import) gives its content.
  */
-export function RecordHistoryButton(props: RecordHistoryButtonProps) {
+export function HistoryPanelButton({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation(['admin', 'common']);
   const [open, setOpen] = React.useState(false);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
@@ -100,11 +100,19 @@ export function RecordHistoryButton(props: RecordHistoryButtonProps) {
           </IconButton>
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, py: 1 }}>
-          {open && <RecordHistory {...props} />}
+          {open && children}
         </Box>
       </Drawer>
     </>
   );
+}
+
+/**
+ * The History of a record page without a tab row. The shell (`PortfolioDetailWorkspaceShell`) and the
+ * pages that draw their own header (a business process) share it.
+ */
+export function RecordHistoryButton(props: RecordHistoryButtonProps) {
+  return <HistoryPanelButton><RecordHistory {...props} /></HistoryPanelButton>;
 }
 
 export default RecordHistoryButton;
