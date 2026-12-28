@@ -5,6 +5,7 @@ import { Incident } from '../incident.entity';
 import { IncidentAsset } from '../incident-asset.entity';
 import { IncidentApplication } from '../incident-application.entity';
 import { IncidentTechnology } from '../incident-technology.entity';
+import type { SoftwareKind } from '../../technologies/software-kind';
 import { AuditService } from '../../audit/audit.service';
 import {
   applicationParticipantCondition,
@@ -295,22 +296,26 @@ export class IncidentRelationsService extends IncidentsBaseService {
   }
 
   /**
-   * The journal of an application converted to a technology (lot C1): one link change per incident
-   * whose application link became the technology's, written in the caller's transaction. The
-   * incidents are not checked for visibility or state: no new object is linked.
+   * The journal of a software that changed type (`software-type-change.service.ts`): one link change per
+   * incident whose link moved from the application to the technology or the utility, or the other way,
+   * written in the caller's transaction. The incidents are not checked for visibility or state: no new
+   * object is linked.
    */
-  async journalApplicationConversion(
+  async journalSoftwareTypeChange(
     incidentIds: string[],
-    application: string,
-    technology: string,
+    from: { kind: SoftwareKind; label: string },
+    to: { kind: SoftwareKind; label: string },
     userId: string | null,
     opts: { manager: EntityManager; tenantId: string },
   ): Promise<void> {
     for (const id of incidentIds) {
       await this.addEntry(opts.manager, { id, tenant_id: opts.tenantId } as Incident, {
         kind: 'link_change',
-        content: `Application ${application} converted to technology ${technology}.`,
-        changed_fields: { applications: { from: [application], to: [] }, technologies: { from: [], to: [technology] } },
+        content: `${from.kind[0].toUpperCase()}${from.kind.slice(1)} ${from.label} converted to ${to.kind} ${to.label}.`,
+        changed_fields: {
+          [from.kind === 'application' ? 'applications' : 'technologies']: { from: [from.label], to: [] },
+          [to.kind === 'application' ? 'applications' : 'technologies']: { from: [], to: [to.label] },
+        },
         author_id: userId,
       });
     }

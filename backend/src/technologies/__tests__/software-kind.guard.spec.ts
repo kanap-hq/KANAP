@@ -38,7 +38,6 @@ const PENDING = new Set<string>([
   'inventory/server-disagreements.ts',
   'spend/item-technologies.ts',
   'spend/item-workspace.util.ts',
-  'technologies/application-conversion.service.ts',
   'technologies/catalog/catalog-suggestion.ts',
   'technologies/catalog/technology-catalog-sync.service.ts',
   'technologies/catalog/technology-catalog.service.ts',

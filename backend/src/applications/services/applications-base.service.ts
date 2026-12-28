@@ -6,6 +6,7 @@ import {
   notFoundForScopedAccess,
   ParticipationAccessScope,
 } from '../../auth/business-contributor-scope';
+import { applicationMoved } from '../../technologies/technology-rows';
 
 /**
  * Common options for service methods.
@@ -120,7 +121,8 @@ export abstract class ApplicationsBaseService {
         : [];
 
     if (!rows[0]?.id) {
-      throw new NotFoundException('Application not found');
+      const moved = sequentialMatch ? await applicationMoved(mg, await this.getCurrentTenantId(mg), sequentialMatch[1]) : null;
+      throw moved ?? new NotFoundException('Application not found');
     }
     return rows[0].id;
   }

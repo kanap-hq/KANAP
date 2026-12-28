@@ -90,12 +90,13 @@ export function readTechnology(mg: EntityManager, tenantId: string, idOrRef: str
 /**
  * The row `idOrRef` of the tenant, of one of these kinds: a uuid, `TEC-n` or `UTI-n`, whichever its
  * kind is today, since it keeps its number. A 404 otherwise, which says where the record is when the
- * row is of another kind (`softwareMoved`).
+ * row is of another kind (`softwareMoved`). The software of an application answers to a number only
+ * when it had a record once (`former_reference`): nobody was ever shown the others.
  */
 export async function readSoftware(mg: EntityManager, tenantId: string, idOrRef: string, kinds: readonly SoftwareKind[], lock = false): Promise<TechnologyRow> {
   const raw = String(idOrRef || '').trim();
   const number = softwareNumberOf(raw);
-  const by = UUID_RE.test(raw) ? 't.id = $2' : number && parseItemNumber(number) != null ? `t.item_number = $2${kindAnd('t', RECORD_KINDS)}` : null;
+  const by = UUID_RE.test(raw) ? 't.id = $2' : number && parseItemNumber(number) != null ? `t.item_number = $2 AND ((true${kindAnd('t', RECORD_KINDS)}) OR t.former_reference IS NOT NULL)` : null;
   const missing = kinds.includes('technology') ? 'Technology not found' : kinds.includes('utility') ? 'Utility not found' : 'Software not found';
   if (!by) throw new NotFoundException(missing);
   const rows: TechnologyRow[] = await mg.query(
@@ -106,6 +107,18 @@ export async function readSoftware(mg: EntityManager, tenantId: string, idOrRef:
   if (!row) throw new NotFoundException(missing);
   if (kinds.includes(row.kind)) return row;
   throw softwareMoved(missing, { kind: row.kind, reference: await recordReference(mg, tenantId, row) });
+}
+
+/**
+ * The 404 of an application that is now a technology or a utility (`APP-26`), or the software of
+ * another application, which says where it went; null when no software was ever it.
+ */
+export async function applicationMoved(mg: EntityManager, tenantId: string, reference: string): Promise<NotFoundException | null> {
+  const [row]: Array<Pick<TechnologyRow, 'id' | 'kind' | 'item_number'>> = await mg.query(
+    `SELECT id, kind, item_number FROM technologies WHERE tenant_id = $1${everyKind('the kind it has is what the answer says')} AND former_reference = upper($2) ORDER BY updated_at DESC, id LIMIT 1`,
+    [tenantId, reference],
+  );
+  return row ? softwareMoved('Application not found', { kind: row.kind, reference: await recordReference(mg, tenantId, row) }) : null;
 }
 
 /** The reference of the record that shows a row: its own, or the application's that is this software (the first of several). */

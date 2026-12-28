@@ -66,6 +66,10 @@ export const technologiesRecord = {
 /** A technology, as its own audit rows record it. */
 const TECHNOLOGY_FIELDS: HistoryFields = {
   item_number: hidden('business reference, never a change'),
+  // A change of type writes both, before and after (`software-type-change.service.ts`).
+  kind: shown(),
+  reference: shown(),
+  former_reference: hidden('the address the record had, the change of type says it'),
   name: shown(),
   editor: shown(),
   family: shown(),
