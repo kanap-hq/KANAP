@@ -361,9 +361,9 @@ Wenn Sie bestätigen, wird die bei der Anwendung eingegebene Version auf jedem i
 
 **Was der Abschnitt zeigt**: den Namen und den Hersteller der Software, die anderen Anwendungen, die sie verfolgen (**Auch verfolgt von**), und eine Zeile pro Version, mit ihrem Server, dem Tag der Erfassung (**Von Hand** bei einer von Ihnen eingegebenen Version), ihrem Supportende und ihren Schwachstellen. Ein [Inventarimport](inventory-import.md) hält die Versionen aktuell.
 
-- **Version hinzufügen** erfasst eine Version auf einem Server oder ohne Server. Das Kreuz am Ende einer Zeile entfernt sie.
-- **Ändern** ersetzt die Software, und **Nicht mehr verfolgen** entfernt sie. Beide bitten um eine Bestätigung, denn die für diese Anwendung erfassten Versionen werden mit entfernt. Ein Server, der auch zu einer anderen Anwendung mit derselben verfolgten Software gehört, behält seine Version.
-- **In die Schwachstellenwarnungen aufnehmen** ist standardmäßig ein. Schalten Sie es aus, um diese Software aus den Zählern und den E-Mails herauszuhalten. Siehe [Warnungen](vulnerabilities.md#warnungen).
+- **Version hinzufügen** erfasst eine Version auf einem Server oder ohne Server. Das Kreuz am Ende einer Zeile entfernt sie. Verlässt die Anwendung einen Server, verlässt ihn auch ihre Software, außer eine andere dort bereitgestellte Anwendung verfolgt dieselbe Software. Ein Server außer Betrieb behält seine Software.
+- **Ändern** ersetzt die Software, und **Nicht mehr verfolgen** entfernt sie. Beide bitten um eine Bestätigung, denn die für diese Anwendung erfassten Versionen werden mit entfernt. Ein Server, der auch zu einer anderen Anwendung mit derselben verfolgten Software gehört, behält seine Version. Nach **Nicht mehr verfolgen** hält der [Inventarimport](inventory-import.md) die Bereitstellungen weiter aktuell und verfolgt erst dann wieder eine Software, wenn jemand eine gewählt hat. Nach **Ändern** schreibt der nächste Import die Versionen zur neuen Software.
+- **In die Schwachstellenwarnungen aufnehmen** ist standardmäßig ein. Schalten Sie es aus, um diese Software aus den Zählern und den E-Mails herauszuhalten. Siehe [Warnungen](vulnerabilities.md#warnungen). Diese Einstellung gilt für alle Anwendungen, die die Software verfolgen. Sehen Sie einige davon nicht, steht ihre Anzahl unter dem Schalter.
 
 Die Versionen erscheinen dann in der Liste, in der Kopfzeile, im Eigenschaftenbereich und im Export. Wenn Sie eine exportierte Datei importieren, bleiben diese Versionen unverändert.
 
@@ -907,7 +907,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) liest die Version, das Datum der Inbetriebnahme, das Datum des Supportendes und das Datum der Außerbetriebnahme jeder Anwendung. Es filtert, sortiert und gruppiert die Anwendungen nach diesen Daten. Seine Liste behält die außer Betrieb genommenen Anwendungen, während der Bericht [Supportende](end-of-support.md) nur die Anwendungen in Betrieb behält.
 
-Kad liest die [verfolgte Software](#tracked-software) einer Anwendung, mit ihren Versionen und Schwachstellen, und wählt sie für Sie in einer Vorschau, die Sie genehmigen.
+Kad liest die [verfolgte Software](#tracked-software) einer Anwendung, mit ihren Versionen und Schwachstellen. In einer Vorschau, die Sie genehmigen, wählt es diese Software, beendet die Verfolgung, vermerkt, dass die Anwendung intern entwickelt ist, oder ändert ihre Versionen und Warnungen. Die Software zu ersetzen oder nicht mehr zu verfolgen lässt sich nicht rückgängig machen, denn ihre Versionen werden entfernt.
 
 Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit ihrer Version, ihrer genauen Version und, wenn Sie es verlangen, auf den Deployment-Servern der Anwendung. Dazu brauchen Sie das Recht, Anwendungen zu lesen, und die Stufe Mitglied für die Infrastruktur. Ein Business Contributor tut dies nur für die Anwendungen, an denen er beteiligt ist. Kad verknüpft kein Betriebssystem: Erfassen Sie es auf der Seite des Servers. Jede Änderung kommt als Vorschau, die Sie genehmigen. Wenn Sie Kad bitten, sie rückgängig zu machen, stellt es genau das wieder her, was es geändert hat. Eine dabei angelegte Version bleibt bei der Technologie.
 

@@ -361,9 +361,9 @@ When you confirm, the version typed on the application is recorded on each of it
 
 **What the section shows**: the name and the publisher of the software, the other applications that track it (**Also tracked by**), and one line per version, with its server, the day it was read (**By hand** for a version you typed), its end of support and its vulnerabilities. An [inventory import](inventory-import.md) keeps the versions up to date.
 
-- **Add a version** records a version on a server, or without a server. The cross at the end of a line removes it.
-- **Change** replaces the software, and **Stop tracking** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version.
-- **Include in vulnerability alerts** is on by default. Turn it off to leave this software out of the counts and the emails. See [Alerts](vulnerabilities.md#alerts).
+- **Add a version** records a version on a server, or without a server. The cross at the end of a line removes it. When the application leaves a server, its software leaves it too, unless another application deployed there tracks the same software. A server out of service keeps its software.
+- **Change** replaces the software, and **Stop tracking** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version. After **Stop tracking**, the [inventory import](inventory-import.md) keeps the deployments up to date and tracks software again only once someone chooses it. After **Change**, the next import records the versions on the new software.
+- **Include in vulnerability alerts** is on by default. Turn it off to leave this software out of the counts and the emails. See [Alerts](vulnerabilities.md#alerts). This setting applies to every application that tracks the software. When some of them are not visible to you, their number shows under the switch.
 
 The versions then show in the list, in the header, in the properties panel and in the export. When you import a file you exported, these versions stay as they are.
 
@@ -907,7 +907,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) reads the version, go-live date, end of support date and retirement date of each application. It filters, sorts and groups the applications by these dates. Its list keeps the retired applications, while the [End of support](end-of-support.md) report keeps only those in service.
 
-Kad reads the [tracked software](#tracked-software) of an application, with its versions and its vulnerabilities, and chooses it for you in a preview that you approve.
+Kad reads the [tracked software](#tracked-software) of an application, with its versions and its vulnerabilities. In a preview that you approve, it chooses this software, stops tracking it, says that the application is developed in house, or changes its versions and its alerts. Replacing the software or stopping the tracking cannot be undone, because its versions are removed.
 
 Kad also declares a technology on an application, or removes it, with its version, its exact version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 

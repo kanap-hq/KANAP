@@ -113,7 +113,7 @@ No sale ningún correo por una utilidad, aunque esté en las alertas: los correo
 
 Elija el nuevo tipo. Antes de que confirme, la ventana dice lo que se conserva, lo que pasa a la nueva ficha, lo que ya no aparece y lo que se pierde. Cuando cambia varias fichas, las que no pueden cambiar conservan su tipo, con el motivo, y las demás cambian.
 
-En todos los casos se conservan las versiones, los servidores, las vulnerabilidades con sus decisiones y el historial. La ficha toma una referencia nueva, y los enlaces a la antigua abren la nueva ficha. El cambio queda escrito en el historial.
+En todos los casos se conservan las versiones, los servidores, las vulnerabilidades con sus decisiones y el historial. La ficha toma una referencia nueva, y los enlaces a la antigua abren la nueva ficha. El cambio queda escrito en el historial. La [importación del inventario](inventory-import.md) sigue a la ficha: la próxima la actualiza con su nuevo tipo.
 
 ### Entre tecnología y utilidad
 
@@ -132,18 +132,23 @@ Kadratis crea una aplicación, y la ficha pasa a ser su [software seguido](appli
 - Kadratis crea un despliegue por cada entorno de sus servidores.
 - Le queda por completar la criticidad y las empresas, y los responsables cuando no había ninguno.
 - La familia, el tipo de alojamiento y el reemplazo de una tecnología ya no aparecen.
+- Las tecnologías que indicaban esta como su reemplazo ya no tienen ninguno. **Deshacer** no recupera ese vínculo.
 
 ### Desde una aplicación
 
 La aplicación se elimina, y su software pasa a ser una tecnología o una utilidad. **Este cambio no se puede deshacer.** La ventana lo dice primero.
 
 - **Lo que pasa a la nueva ficha**: los responsables, contactos de soporte, contratos, líneas presupuestarias, proyectos, enlaces, documentos e incidentes. En una utilidad se conservan sin mostrarse, y los incidentes mantienen su vínculo con ella.
-- **Las versiones**: el software seguido conserva sus versiones. Cuando la aplicación no tenía software seguido, la versión escrita en ella se registra en los servidores de sus despliegues activos.
+- **El nombre**: la nueva ficha toma el nombre del software seguido, o el de la aplicación cuando no hay ninguno.
+- **Las versiones**: el software seguido conserva sus versiones. Cuando no se conoce ninguna, o cuando la aplicación no tenía software seguido, la versión escrita en la aplicación se registra en los servidores de sus despliegues activos.
 - **Lo que se pierde**: despliegues y entornos, pertenencia a una suite, predecesora y sucesoras, residencia de datos, las empresas y los departamentos que la usan, enlaces sin dirección, vínculos de conocimiento, tareas y solicitudes vinculadas, procesos de negocio, contenedores, las tecnologías de las que depende, y los campos propios de las aplicaciones (criticidad, categoría, usuarios, modos de acceso, datos personales).
 - **Los documentos gestionados** permanecen en su biblioteca, entre los documentos sin clasificar.
 - **Hacia una tecnología**: elija una familia. El tipo de alojamiento viene de las ubicaciones de los servidores, si no **Local**. Sin servidores, es el de la aplicación, si no **SaaS**. Puede cambiarlo después.
 
-Cuando otras aplicaciones siguen el mismo software, quedan vinculadas a él y lo declaran desde entonces.
+Varias aplicaciones pueden seguir el mismo software:
+
+- **Las cambia juntas**: pasan a ser una sola ficha, con el nombre del software seguido. La ventana lo dice en la línea **Una sola ficha**.
+- **Solo cambia algunas**: las demás siguen siendo aplicaciones. Conservan su vínculo con el software y lo declaran desde entonces.
 
 ### Cuando el cambio se rechaza { #refusals }
 
@@ -174,7 +179,7 @@ Para conservar una sola herramienta dejada de lado, use **Retomar** en la import
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las utilidades y, con su aprobación, las crea, las modifica, las elimina y cambia el tipo de una ficha. Pregunte, por ejemplo: «¿Qué servidores tienen 7-Zip, y en qué versión?» o «Cambia TEC-29 a utilidad.»
+[Kad](ai-assistant.md) lee las utilidades y, con su aprobación, las crea, las modifica, las elimina y cambia el tipo de una ficha. Pregunte, por ejemplo: «¿Qué servidores tienen 7-Zip, y en qué versión?» o «Cambia TEC-29 a utilidad.» Cuando una aplicación y una tecnología tienen el mismo nombre, Kad pregunta cuál. Como en la pantalla, cambiar una aplicación a tecnología o a utilidad no se puede deshacer.
 
 ## Consejos
 

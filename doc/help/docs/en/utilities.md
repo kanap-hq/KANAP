@@ -113,7 +113,7 @@ No email goes out for a utility, even in the alerts: the emails go to the IT own
 
 Choose the new type. Before you confirm, the window says what stays, what moves, what no longer shows and what is lost. When you change several records, those that cannot change keep their type, with the reason, and the others go through.
 
-In every case, the versions, the servers, the vulnerabilities with your decisions, and the history stay. The record takes a new reference, and links to the old one open the new record. The change is written in the history.
+In every case, the versions, the servers, the vulnerabilities with your decisions, and the history stay. The record takes a new reference, and links to the old one open the new record. The change is written in the history. The [inventory import](inventory-import.md) follows the record: the next one updates it under its new type.
 
 ### Between technology and utility
 
@@ -132,18 +132,23 @@ Kadratis creates an application, and the record becomes its [tracked software](a
 - Kadratis creates one deployment for each environment of its servers.
 - The criticality and the companies are left for you to fill in, and the owners when there were none.
 - The family, the hosting type and the replacement of a technology no longer show.
+- The technologies that named this one as their replacement no longer have one. **Undo** does not bring this link back.
 
 ### From an application
 
 The application is deleted, and its software becomes a technology or a utility. **This change cannot be undone.** The window says so first.
 
 - **What moves**: the owners, support contacts, contracts, budget lines, projects, links, documents and incidents. On a utility, they are kept without being shown, and the incidents keep their link to it.
-- **The versions**: the tracked software keeps its versions. When the application had no tracked software, the version typed on it is recorded on the servers of its active deployments.
+- **The name**: the new record takes the name of the tracked software, or that of the application without one.
+- **The versions**: the tracked software keeps its versions. When no version of it is known, or when the application had no tracked software, the version typed on the application is recorded on the servers of its active deployments.
 - **What is lost**: deployments and environments, suite membership, predecessor and successors, data residency, the companies and departments using it, links without an address, knowledge links, linked tasks and requests, business processes, containers, the technologies it depends on, and the fields specific to applications (criticality, category, users, access methods, personal data).
 - **Managed documents** stay in their library, among the unfiled documents.
 - **To a technology**: choose a family. The hosting type comes from the locations of the servers, otherwise **On-prem**. Without servers, it is that of the application, otherwise **SaaS**. You can change it afterwards.
 
-When other applications track the same software, they stay linked to it and declare it from then on.
+Several applications can track the same software:
+
+- **You change them together**: they become a single record, under the name of the tracked software. The window says so on the **One record** line.
+- **You change only some of them**: the others stay applications. They keep their link to the software, and declare it from then on.
 
 ### When the change is refused { #refusals }
 
@@ -174,7 +179,7 @@ To keep a single tool that was left aside, use **Take back** in the import. To r
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the utilities and, with your approval, creates, changes and deletes them and changes the type of a record. Ask, for example: "Which servers have 7-Zip, and in which version?" or "Change TEC-29 to a utility."
+[Kad](ai-assistant.md) reads the utilities and, with your approval, creates, changes and deletes them and changes the type of a record. Ask, for example: "Which servers have 7-Zip, and in which version?" or "Change TEC-29 to a utility." When an application and a technology have the same name, Kad asks which one you mean. Like on the screen, turning an application into a technology or a utility cannot be undone.
 
 ## Tips
 

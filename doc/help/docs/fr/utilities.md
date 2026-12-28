@@ -113,7 +113,7 @@ Aucun e-mail ne part pour un utilitaire, même dans les alertes : les e-mails vo
 
 Choisissez le nouveau type. Avant que vous confirmiez, la fenêtre dit ce qui reste, ce qui passe à la nouvelle fiche, ce qui n'apparaît plus et ce qui est perdu. Quand vous changez plusieurs fiches, celles qui ne peuvent pas changer gardent leur type, avec la raison, et les autres passent.
 
-Dans tous les cas, les versions, les serveurs, les vulnérabilités avec vos décisions et l'historique restent. La fiche prend une nouvelle référence, et les liens vers l'ancienne ouvrent la nouvelle fiche. Le changement est inscrit dans l'historique.
+Dans tous les cas, les versions, les serveurs, les vulnérabilités avec vos décisions et l'historique restent. La fiche prend une nouvelle référence, et les liens vers l'ancienne ouvrent la nouvelle fiche. Le changement est inscrit dans l'historique. L'[import de l'inventaire](inventory-import.md) suit la fiche : le prochain la met à jour sous son nouveau type.
 
 ### Entre technologie et utilitaire
 
@@ -132,18 +132,23 @@ Kadratis crée une application, et la fiche devient son [logiciel suivi](applica
 - Kadratis crée un déploiement par environnement de ses serveurs.
 - Il vous reste à compléter la criticité et les sociétés, ainsi que les responsables quand il n'y en avait pas.
 - La famille, le type d'hébergement et la remplaçante d'une technologie n'apparaissent plus.
+- Les technologies qui désignaient celle-ci comme leur remplaçante n'en ont plus. **Annuler** ne rétablit pas ce lien.
 
 ### Depuis une application
 
 L'application est supprimée, et son logiciel devient une technologie ou un utilitaire. **Ce changement ne s'annule pas.** La fenêtre le dit d'abord.
 
 - **Ce qui passe à la nouvelle fiche** : les responsables, les contacts de support, les contrats, les lignes budgétaires, les projets, les liens, les documents et les incidents. Sur un utilitaire, tout cela est gardé sans être affiché, et les incidents gardent leur lien avec lui.
-- **Les versions** : le logiciel suivi garde ses versions. Quand l'application n'avait pas de logiciel suivi, la version saisie sur elle est renseignée sur les serveurs de ses déploiements actifs.
+- **Le nom** : la nouvelle fiche prend le nom du logiciel suivi, ou celui de l'application quand il n'y en a pas.
+- **Les versions** : le logiciel suivi garde ses versions. Quand aucune n'est connue, ou quand l'application n'avait pas de logiciel suivi, la version saisie sur l'application est renseignée sur les serveurs de ses déploiements actifs.
 - **Ce qui est perdu** : les déploiements et environnements, l'appartenance à une suite, le prédécesseur et les successeurs, la résidence des données, les sociétés et départements utilisateurs, les liens sans adresse, les liens de connaissance, les tâches et demandes liées, les processus métier, les conteneurs, les technologies dont elle dépend, et les champs propres aux applications (criticité, catégorie, utilisateurs, modes d'accès, données personnelles).
 - **Les documents managés** restent dans leur bibliothèque, parmi les documents non classés.
 - **Vers une technologie** : choisissez une famille. Le type d'hébergement vient des sites des serveurs, sinon **Sur site**. Sans serveur, c'est celui de l'application, sinon **SaaS**. Vous pourrez le changer ensuite.
 
-Quand d'autres applications suivent le même logiciel, elles lui restent liées et le déclarent désormais.
+Plusieurs applications peuvent suivre le même logiciel :
+
+- **Vous les changez ensemble** : elles deviennent une seule fiche, au nom du logiciel suivi. La fenêtre le dit à la ligne **Une seule fiche**.
+- **Vous n'en changez qu'une partie** : les autres restent des applications. Elles gardent leur lien avec le logiciel et le déclarent désormais.
 
 ### Quand le changement est refusé { #refusals }
 
@@ -174,7 +179,7 @@ Pour garder un seul outil laissé de côté, utilisez **Reprendre** dans l'impor
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les utilitaires et, avec votre approbation, les crée, les modifie, les supprime et change le type d'une fiche. Demandez par exemple : « Quels serveurs ont 7-Zip, et dans quelle version ? » ou « Passe TEC-29 en utilitaire. »
+[Kad](ai-assistant.md) lit les utilitaires et, avec votre approbation, les crée, les modifie, les supprime et change le type d'une fiche. Demandez par exemple : « Quels serveurs ont 7-Zip, et dans quelle version ? » ou « Passe TEC-29 en utilitaire. » Quand une application et une technologie portent le même nom, Kad demande laquelle. Comme à l'écran, changer une application en technologie ou en utilitaire ne s'annule pas.
 
 ## Conseils
 
