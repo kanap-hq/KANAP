@@ -167,6 +167,13 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const [startingKad, setStartingKad] = React.useState(false);
 
   const { leaving, mine, refusal, setRefusal, decide, undo, forget, refresh } = useInventoryDecisions({ onRestored: goTo });
+  // A new reading starts another list: what it settled is not Kad's, and keeps no place.
+  const [readAt, setReadAt] = React.useState(0);
+  const readAgain = React.useCallback(() => {
+    setReadAt(Date.now());
+    forget();
+    void refresh(true);
+  }, [forget, refresh]);
 
   // ---------- What the server says ----------
   const summaryQuery = useQuery({
@@ -249,9 +256,9 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const glpiRuns = glpi?.last.status === 'running';
   const wasRead = React.useRef(glpiRuns);
   React.useEffect(() => {
-    if (wasRead.current && !glpiRuns) { forget(); void refresh(true); }
+    if (wasRead.current && !glpiRuns) readAgain();
     wasRead.current = glpiRuns;
-  }, [forget, glpiRuns, refresh]);
+  }, [glpiRuns, readAgain]);
 
   // What Kad settles shows as he goes. A page further on waits for the end: its rows would slide.
   const progress = summary && JSON.stringify([kad?.state, kad?.remaining, summary.software, summary.servers, summary.servers_to_update]);
@@ -269,10 +276,10 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   // ---------- The rows ----------
   const hold = tab === 'to_decide' && kadSeen.current;
   const software = useSteadyRows(softwareQuery.data?.items, {
-    hold: hold && pages.software === 1, view: JSON.stringify([view, softwareParams]), mine, full: softwareQuery.data?.items.length === LIMIT,
+    hold: hold && pages.software === 1, view: JSON.stringify([view, softwareParams, readAt, softwareQuery.dataUpdatedAt > readAt]), mine, full: softwareQuery.data?.items.length === LIMIT,
   });
   const servers = useSteadyRows(serversQuery.data?.items, {
-    hold: hold && pages.servers === 1, view: JSON.stringify([view, serverParams]), mine, full: serversQuery.data?.items.length === LIMIT,
+    hold: hold && pages.servers === 1, view: JSON.stringify([view, serverParams, readAt, serversQuery.dataUpdatedAt > readAt]), mine, full: serversQuery.data?.items.length === LIMIT,
   });
   const environmentLabel = React.useCallback((code: string) => {
     const known = ENVIRONMENTS.find(({ value }) => value === code);
@@ -356,11 +363,11 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
     chosen.length === 1 ? t(`${K}done.${key}`, { name: chosen[0].row.name, ...values }) : t(`${K}done.${key}`, { count: changed, ...values })
   );
 
-  const linkTo = (rows: InventorySoftware[], target: InventoryNamedTarget) => {
+  const linkTo = (rows: InventorySoftware[], target: InventoryNamedTarget, created = false) => {
     setAsking(null);
     send(
       [{ kind: 'software', rows, decision: { action: 'link', target: targetRef(target) } }],
-      said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
+      created ? () => t(`${K}done.application`, { name: target.name }) : said('chosen', rows.map((row) => ({ kind: 'software', row })), { target: targetName(t, target) }),
     );
   };
   const accept = (chosen: Item[]) => {
@@ -686,7 +693,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
           name={asking.name}
           editor={asking.editor}
           onClose={() => setAsking(null)}
-          onCreated={(target) => linkTo(asking.rows, target)}
+          onCreated={(target) => linkTo(asking.rows, target, true)}
         />
       )}
       {asking?.ask === 'server' && (
@@ -756,7 +763,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
           t(`${K}file.${report.dryRun ? 'checked' : 'loaded'}`, { count: report.total }),
           (report.unchanged ?? 0) > 0 && t(`${K}file.known`, { count: report.unchanged }),
         ].filter(Boolean).join(' ')}
-        onImported={() => { forget(); void refresh(true); }}
+        onImported={readAgain}
       />
     </Box>
   );

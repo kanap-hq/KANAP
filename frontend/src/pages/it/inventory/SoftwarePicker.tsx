@@ -69,6 +69,7 @@ export default function SoftwarePicker({ rows, onPick, onNewApplication, onClose
   const newName = q || first.name;
   // A publisher common to every row, or none: a new technology does not take one at random.
   const editor = rows.every(({ publisher }) => publisher === first.publisher) ? publisherName(first.publisher) || null : null;
+  const created = (hint: string) => [newName, editor && t(`${K}picker.publisher`, { name: editor }), hint].filter(Boolean).join(' · ');
   return (
     <ChoiceDialog
       title={t(`${K}picker.softwareTitle`, { count: rows.length, name: first.name })}
@@ -90,10 +91,9 @@ export default function SoftwarePicker({ rows, onPick, onNewApplication, onClose
         },
         { key: 'results', label: t(`${K}picker.results`), choices: q.length >= 2 ? (found.data ?? []).map((target, index) => choice(target, `found:${index}`)) : [] },
         { key: 'new', label: t(`${K}picker.new`), choices: [
-          choice({ kind: 'new', name: newName, editor }, 'new', [t(`${K}picker.newTechnologyHint`)]),
+          { key: 'new', label: t(`${K}proposal.new`), detail: created(t(`${K}picker.newTechnologyHint`)), onPick: () => onPick({ kind: 'new', name: newName, editor }) },
           ...(applications ? [{
-            key: 'new-application', label: newName, detail: [t(`${K}proposal.newApplication`), t(`${K}picker.newApplicationHint`)].join(' · '),
-            onPick: () => onNewApplication(newName, editor),
+            key: 'new-application', label: t(`${K}proposal.newApplication`), detail: created(t(`${K}picker.newApplicationHint`)), onPick: () => onNewApplication(newName, editor),
           }] : []),
         ] },
       ]}

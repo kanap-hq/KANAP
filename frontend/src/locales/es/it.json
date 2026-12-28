@@ -1326,7 +1326,8 @@
         "takenBack_one": "{{count, count}} retomado",
         "takenBack_other": "{{count, count}} retomados",
         "leftLinks_one": "{{count, count}} vínculo ya escrito se queda en la ficha.",
-        "leftLinks_other": "{{count, count}} vínculos ya escritos se quedan en la ficha."
+        "leftLinks_other": "{{count, count}} vínculos ya escritos se quedan en la ficha.",
+        "application": "{{name}}: aplicación creada y elegida"
       },
       "refusal": {
         "title_one": "{{count, count}} sin cambios: {{reasons}}.",

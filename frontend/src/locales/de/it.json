@@ -1326,7 +1326,8 @@
         "takenBack_one": "{{count, count}} Entscheidung aufgehoben",
         "takenBack_other": "{{count, count}} Entscheidungen aufgehoben",
         "leftLinks_one": "{{count, count}} bereits geschriebene Verknüpfung bleibt im Datensatz.",
-        "leftLinks_other": "{{count, count}} bereits geschriebene Verknüpfungen bleiben im Datensatz."
+        "leftLinks_other": "{{count, count}} bereits geschriebene Verknüpfungen bleiben im Datensatz.",
+        "application": "{{name}}: Anwendung angelegt und gewählt"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",

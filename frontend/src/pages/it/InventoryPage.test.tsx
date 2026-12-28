@@ -222,7 +222,7 @@ describe('Inventory import', () => {
     const search = await screen.findByRole('combobox', { name: 'Technology or application' });
     fireEvent.change(search, { target: { value: 'odd' } });
     await screen.findByRole('option', { name: /Oddity Server/ });
-    expect(screen.getByRole('option', { name: /odd.*New technology/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /New technology.*odd/ })).toBeInTheDocument();
     await waitFor(() => { fireEvent.keyDown(search, { key: 'Enter' }); expect(sent('POST /inventory/software/decide')).toHaveLength(1); });
     expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'technology', id: 't1' } } }]);
   });
@@ -236,7 +236,7 @@ describe('Inventory import', () => {
     });
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for Oddity' }));
-    fireEvent.click(await screen.findByRole('option', { name: /Oddity.*New application/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /New application.*Oddity/ }));
     const dialog = within(await screen.findByRole('dialog', { name: 'New application' }));
     expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Oddity');
     await waitFor(() => expect(dialog.getByRole('combobox', { name: 'Environments' })).toHaveTextContent('Prod'));
@@ -245,6 +245,7 @@ describe('Inventory import', () => {
     expect(await dialog.findByRole('alert')).toBeInTheDocument();
     fireEvent.click(dialog.getByRole('button', { name: 'Create and choose' }));
     await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'application', id: 'app-9' } } }]));
+    expect(await screen.findByText('Oddity: application created and chosen')).toBeInTheDocument();
     expect(web.post.mock.calls.map(([url, body]) => [url, body])).toEqual([
       ['/applications', { name: 'Oddity', editor: 'Example Corp' }],
       ['/applications/app-9/deployments', { environment: 'prod' }],
@@ -929,6 +930,24 @@ describe('Inventory import', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Load' }));
     expect(await dialog.findByText('1,300 rows loaded. 100 installations already known.')).toBeInTheDocument();
     expect(dialog.queryByText(/created/)).not.toBeInTheDocument();
+  });
+
+  it('does not say that Kad settled what the new file did', async () => {
+    server.kad = { state: 'running', remaining: 3 };
+    show();
+    await rowOf('Oddity');
+    fireEvent.click(screen.getByRole('button', { name: 'Load a file' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Load an inventory file' }));
+    web.post.mockImplementation(async (_url: string, _form: FormData, { params }: any) => {
+      if (!params.dryRun) Object.assign(server.software[2], { state: 'ready', reason: 'rule' });
+      return { data: { ok: true, dryRun: params.dryRun, total: 1, inserted: 1, updated: 0, unchanged: 0, errors: [], warnings: [], ignoredColumns: [] } };
+    });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'inventory.csv')] } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Preflight check' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Load' })).toBeEnabled());
+    fireEvent.click(dialog.getByRole('button', { name: 'Load' }));
+    await waitFor(() => expect(document.querySelector('tr[data-row="software:s3"]')).toBeNull());
+    expect(document.querySelector('tr[data-row="software:s1"]')).not.toBeNull();
   });
 
   it('refuses a file over 20 MB before sending it, and says the same when a server on the way does', async () => {

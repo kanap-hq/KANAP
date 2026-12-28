@@ -1326,7 +1326,8 @@
         "takenBack_one": "{{count, count}} taken back",
         "takenBack_other": "{{count, count}} taken back",
         "leftLinks_one": "{{count, count}} link already written stays on the record.",
-        "leftLinks_other": "{{count, count}} links already written stay on the record."
+        "leftLinks_other": "{{count, count}} links already written stay on the record.",
+        "application": "{{name}}: application created and chosen"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",

@@ -1326,7 +1326,8 @@
         "takenBack_one": "{{count, count}} repris",
         "takenBack_other": "{{count, count}} repris",
         "leftLinks_one": "{{count, count}} lien déjà écrit reste sur la fiche.",
-        "leftLinks_other": "{{count, count}} liens déjà écrits restent sur la fiche."
+        "leftLinks_other": "{{count, count}} liens déjà écrits restent sur la fiche.",
+        "application": "{{name}} : application créée et choisie"
       },
       "refusal": {
         "title_one": "{{count, count}} laissé tel quel : {{reasons}}.",
