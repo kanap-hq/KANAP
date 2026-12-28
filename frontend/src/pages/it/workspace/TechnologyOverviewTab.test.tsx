@@ -57,6 +57,24 @@ const ALERT_VERSIONS = {
 } as TechnologyDetail;
 
 describe('TechnologyOverviewTab', () => {
+  it('suggests versions on a technology without a catalog version, beside Add and in the empty table', async () => {
+    const bare = { ...TECHNOLOGY, catalog_key: null, versions: [] } as TechnologyDetail;
+    const buttons = () => screen.queryAllByRole('button', { name: 'Suggest versions' });
+    let view = renderTab(bare);
+    expect(buttons()).toHaveLength(2);
+    fireEvent.click(buttons()[1]);
+    expect(await screen.findByRole('dialog', { name: 'Suggest versions' })).toBeInTheDocument();
+    view.unmount();
+    // A version typed by hand: the button alone. A catalog version, a retired technology, a reader: nothing.
+    for (const [technology, canManage, count] of [
+      [{ ...bare, versions: [TECHNOLOGY.versions[1]] }, true, 1], [TECHNOLOGY, true, 0], [{ ...bare, lifecycle: 'retired' }, true, 0], [bare, false, 0],
+    ] as Array<[TechnologyDetail, boolean, number]>) {
+      view = renderTab(technology, canManage);
+      expect(buttons()).toHaveLength(count);
+      view.unmount();
+    }
+  });
+
   it('says the versions follow the catalog and marks the versions that come from it', () => {
     renderTab();
     expect(screen.getByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).toBeInTheDocument();
@@ -77,7 +95,7 @@ describe('TechnologyOverviewTab', () => {
   it('says that the catalog gives no version for a product, and claims no follow-up of its dates', () => {
     const said = 'The catalog gives no version for this product. Versions are added by hand.';
     const { unmount } = renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [] });
-    expect(screen.getByRole('cell', { name: said })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: `${said} Suggest versions` })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).not.toBeInTheDocument();
     unmount();
     renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [{ ...TECHNOLOGY.versions[1] }] });

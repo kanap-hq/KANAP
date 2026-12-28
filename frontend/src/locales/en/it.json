@@ -3482,6 +3482,16 @@
       "versions": {
         "title": "Versions",
         "add": "Add version",
+        "suggest": {
+          "open": "Suggest versions",
+          "title": "Suggest versions",
+          "cited": "Versions cited by the published vulnerabilities:",
+          "none": "The published vulnerabilities give no version to suggest.",
+          "older_one": "Show {{count, count}} older version",
+          "older_other": "Show {{count, count}} older versions",
+          "add": "Add ({{count, count}})",
+          "loadFailed": "The versions could not be read."
+        },
         "empty": "No version yet.",
         "label": "Version",
         "standardEnd": "End of standard support",

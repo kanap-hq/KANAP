@@ -616,6 +616,8 @@ function toEntitySummary(
 
 /** How many servers, applications or actions a deadline names. */
 const SUPPORT_NAMES_MAX = 10;
+/** The most versions named on a technology's detail among those the published flaws cite. */
+const CITED_VERSIONS = 10;
 
 /** A list row's summary stays short: the full text is in get_entity_detail. */
 export const AI_QUERY_SUMMARY_MAX_CHARS = 300;
@@ -4583,6 +4585,9 @@ export class AiQueryExecutor {
     const suggestion = this.technologyCatalog ? (await catalogSuggestionFor(this.technologyCatalog, record.id, opts)).suggestion : null;
     const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
     const published = search && this.vulnerabilities ? (await this.vulnerabilities.publishedForUnused(record.id, opts)).versions : null;
+    const citedVersions = search && record.lifecycle !== 'retired' && !record.versions.some((version: any) => version.catalog_key)
+      ? (await this.technologies.citedVersions(record.id, opts)).versions.map((version) => version.label)
+      : null;
     return this.toDetailResult(summary, {
       reference: row.reference,
       name: record.name,
@@ -4614,6 +4619,8 @@ export class AiQueryExecutor {
       vulnerability_search: search,
       // With no version recorded, how many published flaws name the technology: which ones apply is not known.
       ...(search === 'no_version' ? { published_vulnerabilities_any_version: await publishedNamingCount(context.manager, record) } : {}),
+      // What the "Suggest versions" window offers, the most recent ones: `update_technology_versions` records those in use.
+      ...(citedVersions ? { cited_versions: citedVersions.slice(0, CITED_VERSIONS), cited_versions_total: citedVersions.length } : {}),
       // Published flaws of the versions nothing uses: read for information, nothing to review.
       unused_versions_published_vulnerabilities: published?.map(({ version_id: _version, ...version }) => version) ?? null,
       catalog_suggestion: suggestion ? { name: suggestion.name, publisher: suggestion.editor } : null,

@@ -12,6 +12,7 @@ import { useLocalStorageState } from '../../../hooks/useLocalStorageState';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { TECHNOLOGY_IDENTIFIERS_ANCHOR, TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
+import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDialog';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
 export type { VulnerabilityOpenCounts };
@@ -122,6 +123,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const queryClient = useQueryClient();
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const [unusedFolded, setUnusedFolded] = useLocalStorageState('kanap.technologyVulnerabilities.unusedFolded', false);
   const query = useQuery({
     queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
@@ -327,6 +329,10 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
               <Link component={RouterLink} to={settingsHref} underline="hover">
                 {t('pages.vulnerabilities.section.addVersion')}
               </Link>
+              {' · '}
+              <Link component="button" type="button" underline="hover" onClick={() => setSuggesting(true)} sx={{ font: 'inherit', verticalAlign: 'baseline' }}>
+                {t('workspace.technology.versions.suggest.open')}
+              </Link>
             </>
           )}
           {search === 'no_identifier' && canEdit && (
@@ -339,6 +345,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           )}
         </RelationsEmpty>
       )}
+      {suggesting && <TechnologyVersionSuggestionsDialog technologyId={technologyId} onClose={() => setSuggesting(false)} />}
       {search === 'searched' && cves === 0 && <RelationsEmpty>{t('pages.vulnerabilities.section.empty')}</RelationsEmpty>}
       {query.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.loadFailed')}</RelationsEmpty>}
       {versions.length > 0 && (

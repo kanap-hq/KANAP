@@ -306,6 +306,8 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
     const link = await screen.findByRole('link', { name: 'Add a version' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-versions');
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest versions' }));
+    expect(await screen.findByRole('dialog', { name: 'Suggest versions' })).toBeTruthy();
   });
 
   it('says how many published CVE name a technology without a version', async () => {

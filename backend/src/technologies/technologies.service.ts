@@ -22,6 +22,7 @@ import { systemAlertsOf } from '../vulnerabilities/vulnerability-settings.servic
 import { SERVICE_PACK_PRODUCTS, servicePackAlertTargets } from '../vulnerabilities/vulnerability-rules';
 import { countingRowSql, rowJoinsSql, severeSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
 import { withoutIdentifierSql } from '../vulnerabilities/vulnerability-search-state';
+import { citedVersions, labelsNotRecorded } from '../vulnerabilities/cited-versions';
 import {
   BUILD_PREFIX_RE,
   CPE_PRODUCT_RE,
@@ -44,6 +45,9 @@ export type Opts = {
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
 };
+
+/** The most versions one request adds. */
+const VERSIONS_AT_ONCE = 200;
 
 const SORTS: Record<string, string> = {
   name: 'lower(t.name)',
@@ -661,20 +665,58 @@ export class TechnologiesService {
     return sortVersions(rows.map((row) => ({ ...row, server_count: servers.get(row.id)?.size ?? 0 })));
   }
 
+  /** The versions the published CVE cite and the technology does not have, newest first: offered to be added. */
+  async citedVersions(idOrRef: string, opts: Opts): Promise<{ versions: Array<{ label: string }> }> {
+    const { manager: mg, tenantId } = opts;
+    const tech = await readTechnology(mg, tenantId, idOrRef);
+    const labels = labelsNotRecorded(await citedVersions(mg, tech), await this.versionLabels(mg, tenantId, tech.id));
+    return { versions: labels.map((label) => ({ label })) };
+  }
+
+  private versionLabels(mg: EntityManager, tenantId: string, technologyId: string): Promise<Array<{ label: string }>> {
+    return mg.query(`SELECT label FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, technologyId]);
+  }
+
   async createVersion(idOrRef: string, body: VersionInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
     const tech = await readTechnology(mg, tenantId, idOrRef, true);
     const values = this.validateVersion(body);
     if (!values.label) throw new BadRequestException('Label is required.');
     await this.assertLabelFree(mg, tenantId, tech.id, values.label as string, null);
+    const version = await this.insertVersion(tech.id, values, opts);
+    await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: tech.id, products: [] });
+    return version;
+  }
+
+  /** Several versions at once, by their labels, in the caller's transaction. One the technology already has is left as it is. */
+  async createVersions(idOrRef: string, labels: unknown, opts: Opts): Promise<{ added: TechnologyVersionRow[] }> {
+    const { manager: mg, tenantId } = opts;
+    if (!Array.isArray(labels) || labels.length === 0 || !labels.every((label) => typeof label === 'string')) throw new BadRequestException('labels must be a list of versions.');
+    if (labels.length > VERSIONS_AT_ONCE) throw new BadRequestException(`At most ${VERSIONS_AT_ONCE} versions at once.`);
+    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const recorded = await this.versionLabels(mg, tenantId, tech.id);
+    const added: TechnologyVersionRow[] = [];
+    for (const label of labels) {
+      const values = this.validateVersion({ label });
+      if (!values.label) throw new BadRequestException('Label is required.');
+      if (labelsNotRecorded([values.label as string], recorded).length === 0) continue;
+      const version = await this.insertVersion(tech.id, values, opts);
+      recorded.push(version);
+      added.push(version);
+    }
+    if (added.length) await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: tech.id, products: [] });
+    return { added };
+  }
+
+  private async insertVersion(technologyId: string, values: Record<string, unknown>, opts: Opts): Promise<TechnologyVersionRow> {
+    const { manager: mg, tenantId } = opts;
     const columns = ['tenant_id', 'technology_id', ...Object.keys(values)];
     const [created]: Array<{ id: string }> = await mg.query(
       `INSERT INTO technology_versions (${columns.join(', ')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
-      [tenantId, tech.id, ...Object.values(values)],
+      [tenantId, technologyId, ...Object.values(values)],
     );
-    const version = await this.readVersion(mg, tenantId, tech.id, created.id);
-    await this.audit.log({ table: 'technology_versions', recordId: tech.id, action: 'create', before: null, after: version, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
-    await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: tech.id, products: [] });
+    const version = await this.readVersion(mg, tenantId, technologyId, created.id);
+    await this.audit.log({ table: 'technology_versions', recordId: technologyId, action: 'create', before: null, after: version, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
     return version;
   }
 

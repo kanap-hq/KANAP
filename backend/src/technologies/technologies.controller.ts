@@ -423,6 +423,22 @@ export class TechnologiesController {
     return this.svc.createVersion(id, body, this.opts(ctx));
   }
 
+  /** The versions the published vulnerabilities cite and the technology does not have, newest first. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/version-suggestions')
+  versionSuggestions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.citedVersions(id, this.opts(ctx));
+  }
+
+  /** Several versions at once, `{ labels }`: all of them or none; one already there is no error. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/versions/bulk')
+  createVersions(@Param('id') id: string, @Body() body: { labels?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.svc.createVersions(id, body?.labels, this.opts(ctx));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')
   @Patch(':id/versions/:versionId')

@@ -44,6 +44,7 @@ import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, draw
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
 import TechnologyVersionMoves from './TechnologyVersionMoves';
+import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDialog';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
@@ -660,6 +661,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
   const showAlerts = config.features.vulnerabilityFeed === true;
   const queryClient = useQueryClient();
   const [editing, setEditing] = React.useState<string | null>(null);
+  const [suggesting, setSuggesting] = React.useState(false);
   const [draft, setDraft] = React.useState<VersionDraft>({ label: '', standard_support_end: '', extended_support_end: '' });
   const [saving, setSaving] = React.useState(false);
   const [pending, setPending] = React.useState<TechnologyVersion | null>(null);
@@ -848,6 +850,8 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
     </Box>
   ) : null;
 
+  // The catalog gives the versions of the others, and keeps them up to date.
+  const suggestable = canManage && technology.lifecycle !== 'retired' && !technology.versions.some((version) => version.catalog_key);
   const noCatalogVersion = !!technology.catalog_without_versions && !technology.versions.some((version) => version.catalog_key);
   // An empty table says it itself.
   const versionsHint = !technology.catalog_key || (noCatalogVersion && technology.versions.length === 0)
@@ -861,6 +865,9 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
         action={(technologySwitch || (canManage && editing !== 'new')) ? (
           <Stack direction="row" spacing={1} alignItems="center">
             {technologySwitch}
+            {suggestable && (
+              <Button variant="action" size="small" onClick={() => setSuggesting(true)}>{t('workspace.technology.versions.suggest.open')}</Button>
+            )}
             {canManage && editing !== 'new' ? (
               <Button variant="action" size="small" onClick={() => startEdit(null)}>{t('workspace.technology.versions.add')}</Button>
             ) : null}
@@ -895,6 +902,14 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
             <TableRow>
               <TableCell colSpan={(canManage ? 6 : 5) - (showAlerts ? 0 : 1)} sx={(th) => ({ color: `${th.palette.kanap.text.tertiary} !important` })}>
                 {t(noCatalogVersion ? 'workspace.technology.versions.noCatalogVersion' : 'workspace.technology.versions.empty')}
+                {suggestable && (
+                  <>
+                    {' '}
+                    <Link component="button" type="button" underline="hover" onClick={() => setSuggesting(true)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+                      {t('workspace.technology.versions.suggest.open')}
+                    </Link>
+                  </>
+                )}
               </TableCell>
             </TableRow>
           )}
@@ -982,6 +997,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
           {editing === 'new' && editRow('new')}
         </TableBody>
       </Table>
+      {suggesting && <TechnologyVersionSuggestionsDialog technologyId={technology.id} onClose={() => setSuggesting(false)} />}
       {technology.catalog_security_tracker && (
         <Typography sx={(th) => ({ mt: 0.75, fontSize: 12, lineHeight: 1.4, color: th.palette.kanap.text.tertiary })}>
           <Trans

@@ -3482,6 +3482,16 @@
       "versions": {
         "title": "Versiones",
         "add": "Añadir versión",
+        "suggest": {
+          "open": "Proponer versiones",
+          "title": "Proponer versiones",
+          "cited": "Versiones citadas por las vulnerabilidades publicadas:",
+          "none": "Las vulnerabilidades publicadas no dan ninguna versión que proponer.",
+          "older_one": "Mostrar {{count, count}} versión anterior",
+          "older_other": "Mostrar {{count, count}} versiones anteriores",
+          "add": "Añadir ({{count, count}})",
+          "loadFailed": "No se pudieron leer las versiones."
+        },
         "empty": "Aún no hay versiones.",
         "label": "Versión",
         "standardEnd": "Fin del soporte estándar",
