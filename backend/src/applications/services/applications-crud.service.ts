@@ -41,6 +41,7 @@ import {
   sameApplicationDescription,
   writeApplicationDescription,
 } from '../application-description';
+import { carryApplicationSoftware, shownVersions } from '../application-software';
 import {
   applicationNameKey,
   assertApplicationDates,
@@ -132,7 +133,9 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       instances = instances.map((row) => ({ ...row, ...deploymentPieces(designations.get(String(row.id).toLowerCase())) }));
     }
     const classification_reviewer_name = await this.classificationReviewerName(app, mg);
-    const result: any = { ...app, ...classificationReadState(app), classification_reviewer_name, owners, companies, departments, links, attachments, data_residency, derived_total_users };
+    // The typed version and date stay on the row, which the form writes; what the application shows is beside them.
+    const shown = (await shownVersions(mg, app.tenant_id, [appId])).get(appId);
+    const result: any = { ...app, shown_version: shown?.version ?? null, shown_end_of_support_date: shown?.end_of_support_date ?? null, ...classificationReadState(app), classification_reviewer_name, owners, companies, departments, links, attachments, data_residency, derived_total_users };
     if (includeSupport) {
       result.support_contacts = support_contacts;
     }
@@ -626,6 +629,7 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description, all_companies: audience.body.all_companies });
       const saved = await manager.getRepository(Application).save(entity);
       await this.audit.log({ table: 'applications', recordId: saved.id, action: 'create', before: null, after: saved, userId }, { manager });
+      await carryApplicationSoftware(manager, tenantId, sourceId, saved.id, { audit: this.audit, userId, cpeEvents: this.cpeEvents }, { version: true });
       await owners.writeCopiedAudience(saved.id, audience, userId, manager);
       if (this.integratedDocuments) {
         // The reference (`APP-n`) is the database's, given on insert: the document's title carries it.

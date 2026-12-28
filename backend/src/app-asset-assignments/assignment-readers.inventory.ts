@@ -28,6 +28,7 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'effective',
     reason: 'The Deployments and Operations tabs and the connection map preselection read effective rows; create, update and delete write the stored rows.',
   },
+  'src/applications/application-software.ts': { status: 'effective', reason: 'The servers the software an application is runs on: its versions, the version and the end of support the application shows.' },
   'src/applications/applications-csv.service.ts': {
     status: 'direct',
     reason: 'Builds the Deployments tab\'s service for the import of the Deployments column (its repositories); reads no row itself.',
@@ -63,9 +64,9 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
   'src/locations/location-relations.ts': { status: 'effective', reason: 'The applications of a location\'s Relations tab and its badge.' },
   'src/knowledge/knowledge.service.ts': { status: 'effective', reason: 'The context sources of an application (its servers) and of an asset (its applications).' },
   'src/ai/ai-entity.service.ts': { status: 'effective', reason: 'The assistant\'s context: the servers of an application, the applications of an asset.' },
-  'src/technologies/application-conversion.service.ts': {
+  'src/technologies/software-type-change.service.ts': {
     status: 'effective',
-    reason: 'Converting an application installs the technology on its effective servers, clusters excluded (a cluster gives its members); the preview counts and the hosting type follow the same set.',
+    reason: 'An application that becomes a technology or a utility installs it on its effective servers, clusters excluded (a cluster gives its members); the preview counts and the hosting type follow the same set. The other way, a member its cluster already covers is not assigned again.',
   },
 
   'src/app-asset-assignments/assignment-readers.inventory.ts': { status: 'direct', reason: 'This inventory.' },
