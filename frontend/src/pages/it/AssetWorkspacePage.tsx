@@ -2627,7 +2627,7 @@ function AssetWorkspaceRoute() {
               )}
               {!isCreate && id && (
                 <Box sx={{ width: '100%', maxWidth: 900, minWidth: 0 }}>
-                  <AssetTechnologiesSection assetId={id} canManage={canManage} isServer={isPhysicalServer} heading={(title) => <SectionLabel>{title}</SectionLabel>} />
+                  <AssetTechnologiesSection assetId={id} canManage={canManage} isServer={isPhysicalServer} heading={(title) => <SectionLabel>{title}</SectionLabel>} vulnerabilities={reachVulnerabilities ? { rows: reachVulnerabilities.rows, assetReference: data?.asset_reference || id } : null} />
                 </Box>
               )}
               {reachVulnerabilities && id && (
