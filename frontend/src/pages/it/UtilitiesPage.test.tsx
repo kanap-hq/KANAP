@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -8,7 +8,7 @@ import UtilitiesPage from './UtilitiesPage';
 
 const auth = vi.hoisted(() => ({ level: 'admin' }));
 const features = vi.hoisted(() => ({ vulnerabilityFeed: true }));
-const seen = vi.hoisted(() => ({ grid: null as any, remove: null as any }));
+const seen = vi.hoisted(() => ({ grid: null as any, remove: null as any, type: null as any }));
 const post = vi.hoisted(() => vi.fn());
 const stableT = (key: string, options?: Record<string, unknown>) => (options?.count === undefined ? key : `${key}:${options.count}`);
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined }, useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }) }));
@@ -21,6 +21,7 @@ vi.mock('../../api', () => ({ default: { get: vi.fn(), post } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../components/PageHeader', () => ({ default: (props: any) => <header>{props.actions}</header> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: (props: any) => { seen.remove = props; return <button>delete selected</button>; } }));
+vi.mock('../../components/software/ChangeTypeButton', () => ({ default: (props: any) => { seen.type = props; return null; } }));
 vi.mock('../../components/ServerDataGrid', () => ({ default: (props: any) => { seen.grid = props; return null; } }));
 vi.mock('../ForbiddenPage', () => ({ default: () => <div>forbidden</div> }));
 
@@ -76,6 +77,14 @@ describe('UtilitiesPage', () => {
     auth.level = 'none';
     show();
     expect(screen.getByText('forbidden')).toBeInTheDocument();
+  });
+
+  it('changes the type of the ticked utilities, which a member may tick', () => {
+    auth.level = 'member';
+    show();
+    expect(seen.grid.enableRowSelection).toBe(true);
+    act(() => seen.grid.onSelectionChanged([{ id: 'u1', reference: 'UTI-1', name: '7-Zip', servers: 3 }]));
+    expect(seen.type).toMatchObject({ list: true, items: [{ kind: 'utility', id: 'u1', reference: 'UTI-1', name: '7-Zip' }] });
   });
 
   it('deletes through the utilities and counts only what is not refused', async () => {

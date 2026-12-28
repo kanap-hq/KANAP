@@ -10,7 +10,8 @@ import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '..
 import { cveNameMatches } from '../../vulnerabilities/cve-record';
 import { defaultVulnerabilityAlerts } from '../../vulnerabilities/vulnerability-alerts';
 import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../hosting-type';
-import { readTechnology, technologyReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
+import { kindAnd, namespaceOf, type SoftwareKind } from '../software-kind';
+import { readSoftware, technologyReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
 import { catalogFamilyForTenant, completeTypedVersion, lowerSorted, mergeProduct, offeredState, validCatalogVersion, valuesOf } from './catalog-releases';
 // The JSON file has its own name: under ts-node, Node resolves `./x` to `x.json` before `x.ts`.
 import * as shipped from './technologies.catalog.json';
@@ -73,6 +74,8 @@ type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
+  /** What the record adopted is; a technology when left out. */
+  kind?: SoftwareKind;
 };
 
 /**
@@ -390,7 +393,8 @@ export class TechnologyCatalogService {
    * record, `catalog-suggestion.ts`). It has no catalog key and no other technology holds this one.
    */
   async adopt(key: string, opts: Opts & { language?: unknown; expect?: AdoptExpectation; into?: string }) {
-    const { manager: mg, tenantId } = opts;
+    const { manager: mg, tenantId, kind = 'technology' } = opts;
+    const read = (id: string, lock = false) => readSoftware(mg, tenantId, id, [kind], lock);
     const shippedEntry = this.byKey.get(String(key || '').trim());
     if (!shippedEntry) throw new NotFoundException('Catalog entry not found');
     const product = (await this.effectiveProducts(mg, [shippedEntry.key])).get(shippedEntry.key)!;
@@ -423,7 +427,7 @@ export class TechnologyCatalogService {
 
     const existing: Array<{ id: string; catalog_key: string | null }> = await mg.query(
       `SELECT id, catalog_key FROM technologies
-        WHERE tenant_id = $1 AND (catalog_key = $2 OR ${opts.into ? 'id = $3' : 'lower(name) = lower($3)'})
+        WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND (catalog_key = $2 OR ${opts.into ? 'id = $3' : 'lower(name) = lower($3)'})
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, opts.into ?? product.name],
     );
@@ -434,14 +438,14 @@ export class TechnologyCatalogService {
     // adopted or typed it between the preview and the approval. Nothing is written.
     if (opts.expect?.mode === 'create' && existing[0]) {
       throw new ConflictException(`A technology of this name appeared after the preview was created: TEC-${(
-        await mg.query(`SELECT item_number FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, existing[0].id])
+        await mg.query(`SELECT item_number FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND id = $2`, [tenantId, existing[0].id])
       )[0]?.item_number ?? '?'}.`);
     }
     // The card announced the hand-typed record it completes: the row is still there, still without a
     // catalog key, still under the same name, and it is the one the card named.
     if (opts.expect?.mode === 'complete') {
       const target: Array<{ id: string; catalog_key: string | null; name: string }> = await mg.query(
-        `SELECT id, catalog_key, name FROM technologies WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+        `SELECT id, catalog_key, name FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND id = $2 FOR NO KEY UPDATE`,
         [tenantId, opts.expect.technologyId],
       );
       const row = target[0];
@@ -456,11 +460,11 @@ export class TechnologyCatalogService {
     let created = false;
     if (existing[0]?.catalog_key === product.key) {
       // Adopted already: nothing is added, so a version the tenant deleted does not come back.
-      const tech = await readTechnology(mg, tenantId, existing[0].id);
+      const tech = await read(existing[0].id);
       return { ok: true, created: false, versions_added: 0, technology: { id: tech.id, name: tech.name, reference: technologyReference(tech.item_number) } };
     } else if (existing[0]) {
       technologyId = existing[0].id;
-      const before = await readTechnology(mg, tenantId, technologyId, true);
+      const before = await read(technologyId, true);
       if (before.catalog_key && before.catalog_key !== product.key) {
         throw new BadRequestException('A technology of this name is already linked to another catalog entry.');
       }
@@ -479,7 +483,7 @@ export class TechnologyCatalogService {
         [tenantId, technologyId, product.key, product.cpe_products, JSON.stringify(mergedNames(before.cve_names)), product.editor, description, stateFor(before.cpe_products, heldNames),
           defaultVulnerabilityAlerts({ catalogKey: product.key })],
       );
-      const after = await readTechnology(mg, tenantId, technologyId);
+      const after = await read(technologyId);
       await this.audit.log({ table: 'technologies', recordId: technologyId, action: 'update', before, after, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
       await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId, products: addedCpeProducts(before.cpe_products, after.cpe_products) });
     } else {
@@ -488,18 +492,18 @@ export class TechnologyCatalogService {
       const hostingType = resolveHostingType(settings.hostingTypes, this.hostingTypeOf(product));
       const itemNumber = await allocateItemNumbers('technology', tenantId, 1, mg);
       const [row]: Array<{ id: string }> = await mg.query(
-        `INSERT INTO technologies (tenant_id, item_number, name, editor, family, hosting_type, catalog_key, cpe_products, cve_names, description, catalog_state, vulnerability_alerts)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12) RETURNING id`,
+        `INSERT INTO technologies (tenant_id, item_number, kind, name, editor, family, hosting_type, catalog_key, cpe_products, cve_names, description, catalog_state, vulnerability_alerts)
+         VALUES ($1, $2, $13, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12) RETURNING id`,
         [tenantId, itemNumber, product.name, product.editor, family, hostingType, product.key, product.cpe_products, JSON.stringify(mergedNames([])), description, stateFor([], []),
           defaultVulnerabilityAlerts({
             family,
             catalogKey: product.key,
             cloudService: product.mode === 'subscribed' || isCloudHostingType(settings.hostingTypes, hostingType),
-          })],
+          }), kind],
       );
       technologyId = row.id;
       created = true;
-      const after = await readTechnology(mg, tenantId, technologyId);
+      const after = await read(technologyId);
       await this.audit.log({ table: 'technologies', recordId: technologyId, action: 'create', before: null, after, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
       await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId, products: addedCpeProducts([], after.cpe_products) });
     }
@@ -534,7 +538,7 @@ export class TechnologyCatalogService {
         after: { catalog_key: product.key, versions_added: inserted.length }, userId: opts.userId ?? null, ...opts.audit,
       }, { manager: mg });
     }
-    const tech = await readTechnology(mg, tenantId, technologyId);
+    const tech = await read(technologyId);
     return {
       ok: true,
       created,

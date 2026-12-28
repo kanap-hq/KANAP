@@ -1,6 +1,6 @@
 import React from 'react';
 import TextTooltip from '../../../components/workspace/TextTooltip';
-import { Box, Link, Typography, useTheme } from '@mui/material';
+import { Box, Link, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
@@ -8,6 +8,7 @@ import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn 
 import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
+import type { ApplicationSoftware } from './applicationSoftware';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 import { softwareName, softwareRecord, type SoftwareApplication, type SoftwareSubject } from '../../../utils/softwareRecord';
@@ -111,6 +112,13 @@ export const REACH_VULNERABILITIES_ANCHOR = 'vulnerabilities';
 /** A neutral table link: underline and teal on hover only. */
 const seeLinkSx = { color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } } as const;
 
+/** Two small toggles at the density of the section's title. */
+const GROUP_CHOICE_SX = {
+  ml: 1,
+  whiteSpace: 'nowrap',
+  '& .MuiToggleButton-root': { py: '1px', px: 1, fontSize: 12, fontWeight: 400, lineHeight: 1.4, textTransform: 'none', color: 'kanap.text.secondary', borderColor: 'kanap.border.default' },
+} as const;
+
 type Props = {
   data: ReachVulnerabilities;
   kind: 'asset' | 'application';
@@ -127,6 +135,11 @@ type Props = {
   editContainers?: boolean;
   /** Application: its id, for the files of its containers. */
   applicationId?: string;
+  /**
+   * Application: the software it is. Tracked or made in house, its own lines come first, apart from those
+   * of its technologies, and can be shown alone.
+   */
+  software?: Pick<ApplicationSoftware, 'state' | 'software'> | null;
 };
 
 /** Wraps on the spaces only: a word is never cut in two. */
@@ -260,7 +273,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
  * The CVE kept out of the alerts are counted on one line under the table, which opens the page on them.
  * The caller refetches on `reachVulnerabilitiesRefetchMs` until `pending` is no longer set.
  */
-export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, editContainers = false, applicationId }: Props) {
+export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, editContainers = false, applicationId, software }: Props) {
   const { t } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const subjectParam = `${kind}=${encodeURIComponent(subjectReference)}`;
@@ -359,6 +372,13 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
     },
   ];
 
+  const grouped = kind === 'application' && (software?.state === 'tracked' || software?.state === 'in_house');
+  const [ownChosen, setOwnChosen] = React.useState(false);
+  const ownOnly = grouped && ownChosen;
+  const own = grouped ? data.rows.filter((row) => row.technology.id === software?.software?.id) : [];
+  const rows = grouped ? data.rows.filter((row) => !own.includes(row)) : data.rows;
+  // The lines of the application's own software all name it: the version says which.
+  const ownColumns = [...leading.slice(1), serversColumn, ...counts(pageOf)];
   const directColumns = [...leading, ...(kind === 'application' ? [serversColumn] : []), ...counts(pageOf)];
   // Beside the "Through" column the table is tight: a long name is cut by the ellipsis, whole on hover,
   // and the counts keep their fixed room.
@@ -373,7 +393,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   // A failed collection says the search could not be completed, and only while that line would be empty.
   const packages = data.packages ?? [];
   const check = data.package_check ?? null;
-  const nothing = data.rows.length === 0 && indirect.length === 0 && packages.length === 0;
+  const nothing = rows.length === 0 && indirect.length === 0 && packages.length === 0;
   const showPending = data.pending === true && nothing;
   const showFailed = !showPending && data.search_failed === true && nothing;
   // Packages nobody examined: their line says it, and "nothing to review" would not be true.
@@ -387,7 +407,8 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const title = t('pages.vulnerabilities.section.title');
   // A cluster counts its members' vulnerabilities too (`member_totals`), as its column in the list does.
   const shownTotals = data.member_totals ?? data.totals;
-  const open = shownTotals && shownTotals.open > 0 ? shownTotals.open : null;
+  // Of the application and its technologies together: nothing to say of the application alone.
+  const open = shownTotals && shownTotals.open > 0 && !ownOnly ? shownTotals.open : null;
   // The count after the title opens the Vulnerabilities page filtered on the record.
   const count = open == null ? undefined : (
     <Link
@@ -403,21 +424,54 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
     </Link>
   );
 
+  const groupTitle = (group: 'own' | 'technologies') => (
+    <Typography component="h3" sx={{ m: 0, mb: 0.5, fontSize: 13, fontWeight: 500, color: 'kanap.text.secondary' }}>{t(`applicationSoftware.groups.${group}`)}</Typography>
+  );
+  const choice = (
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      value={ownOnly ? 'own' : 'all'}
+      onChange={(_, value) => { if (value) setOwnChosen(value === 'own'); }}
+      aria-label={t('applicationSoftware.groups.show')}
+      sx={GROUP_CHOICE_SX}
+    >
+      <ToggleButton value="all">{t('applicationSoftware.groups.all')}</ToggleButton>
+      <ToggleButton value="own">{t('applicationSoftware.groups.ownOnly')}</ToggleButton>
+    </ToggleButtonGroup>
+  );
+
   return (
-    <RelationsSection id={REACH_VULNERABILITIES_ANCHOR} scrollMarginTop={16} title={title} heading={heading} count={count}>
-      {data.rows.length === 0 ? (nothing && !unread && (
+    <RelationsSection id={REACH_VULNERABILITIES_ANCHOR} scrollMarginTop={16} title={title} heading={heading} count={count} actions={grouped ? choice : undefined}>
+      {grouped && (
+        <Box data-testid="reach-own" sx={{ mb: ownOnly ? 0 : 2 }}>
+          {groupTitle('own')}
+          {own.length > 0
+            ? <RelationsTable columns={ownColumns} rows={own} rowKey={rowKey} ariaLabel={t('applicationSoftware.groups.own')} />
+            : (
+              <RelationsEmpty>
+                {software?.state === 'in_house'
+                  ? t('applicationSoftware.groups.inHouse')
+                  : t(data.pending ? 'pages.vulnerabilities.section.searching' : data.search_failed ? 'pages.vulnerabilities.section.searchFailed' : 'applicationSoftware.groups.ownNone')}
+              </RelationsEmpty>
+            )}
+        </Box>
+      )}
+      {!ownOnly && <>
+      {grouped && groupTitle('technologies')}
+      {rows.length === 0 ? (nothing && !unread && (
         <RelationsEmpty>
           {showPending
             ? <span role="status" data-testid="reach-vulnerabilities-pending">{t('pages.vulnerabilities.section.searching')}</span>
             : showFailed
               ? <span role="status" data-testid="reach-vulnerabilities-failed">{t('pages.vulnerabilities.section.searchFailed')}</span>
-              : t(`pages.vulnerabilities.reach.empty.${kind}`)}
+              : t(grouped ? 'applicationSoftware.groups.technologiesNone' : `pages.vulnerabilities.reach.empty.${kind}`)}
         </RelationsEmpty>
       )) : (
-        <RelationsTable columns={directColumns} rows={data.rows} rowKey={rowKey} ariaLabel={title} />
+        <RelationsTable columns={directColumns} rows={rows} rowKey={rowKey} ariaLabel={title} />
       )}
       {(packages.length > 0 || check) && (
-        <Box sx={{ mt: data.rows.length > 0 ? 2 : 0 }}><LinuxPackages rows={packages} check={check} subjectParam={subjectParam} /></Box>
+        <Box sx={{ mt: rows.length > 0 ? 2 : 0 }}><LinuxPackages rows={packages} check={check} subjectParam={subjectParam} /></Box>
       )}
       {notExamined.length > 0 && (
         <Typography component="div" data-testid="reach-servers-not-examined" sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: nothing ? 0 : 0.5 }}>
@@ -427,6 +481,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       {applicationId && (containers.length > 0 || editContainers) && (
         <ApplicationContainers applicationId={applicationId} containers={containers} canEdit={editContainers} />
       )}
+      </>}
       {/* What the lines and the count leave out: the page lists them under Excluded. Not while the search runs. */}
       {!showPending && !!data.excluded && data.excluded > 0 && (
         <Box sx={{ mt: 0.5 }}>

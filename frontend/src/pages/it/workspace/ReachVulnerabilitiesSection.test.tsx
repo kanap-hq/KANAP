@@ -1,6 +1,7 @@
 import '../../../i18n';
 import i18n from '../../../i18n';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,31 @@ function renderSection(props: Partial<React.ComponentProps<typeof ReachVulnerabi
 }
 
 describe('ReachVulnerabilitiesSection', () => {
+  it('puts the lines of the software an application is apart from those of its technologies, and can show them alone', () => {
+    const software = { state: 'tracked', software: { id: 'soft-1' } } as React.ComponentProps<typeof ReachVulnerabilitiesSection>['software'];
+    const data: ReachVulnerabilities = {
+      rows: [row({ servers: [{ id: 's', name: 'APP-SRV' }] }), row({ technology: { id: 'soft-1', name: 'PaperCut MF', reference: null }, label: '22.0', total: 1, servers: [{ id: 's', name: 'APP-SRV' }] })],
+      totals: { open: 7, severe: 4, exploited_severe: 1 },
+    };
+    const view = renderSection({ kind: 'application', subjectReference: 'APP-1', software, data });
+    const own = screen.getByRole('table', { name: 'Of the application' });
+    expect(within(own).getAllByRole('row')[1].textContent).toMatch(/^22\.0APP-SRV/);
+    expect(within(own).getByRole('link', { name: 'See' }).getAttribute('href')).toBe('/it/vulnerabilities?application=APP-1&technology=soft-1');
+    const technologies = screen.getByRole('table', { name: 'Vulnerabilities' });
+    expect(within(technologies).queryByText('PaperCut MF')).toBeNull();
+    expect(within(technologies).getByText('Tomcat')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'The application only' }));
+    expect(screen.queryByRole('table', { name: 'Vulnerabilities' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Of the application' })).toBeInTheDocument();
+    view.unmount();
+    // Nothing known on either side, then an application nobody publishes about.
+    const empty = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
+    renderSection({ kind: 'application', software, data: empty }).unmount();
+    renderSection({ kind: 'application', software: { state: 'in_house', software: null }, data: empty });
+    expect(screen.getByText('None to track.')).toBeInTheDocument();
+    expect(screen.getByText('None to review.')).toBeInTheDocument();
+  });
+
   it('shows one line per technology and version, None counted with Low, and links to the filtered page', () => {
     const { container } = renderSection({
       data: {

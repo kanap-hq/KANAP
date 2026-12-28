@@ -43,7 +43,7 @@ type Flow =
  * a declaration changes from the version; a declaration no server of the application carries can
  * be recorded on one. One read of `GET /applications/:id/relations`; each write is one call.
  */
-/** What the section lends to the content rendered after it. */
+/** What the section lends to the content rendered before it. */
 export type ApplicationTechnologyTools = {
   /**
    * Opens "Record on a server" for a declared technology and version, the flow of the section's own
@@ -57,11 +57,11 @@ export type ApplicationTechnologyTools = {
 
 export default function ApplicationTechnologiesSection({
   id,
-  after,
+  before,
 }: {
   id: string;
-  /** Rendered after the section, even when the user may not see the technologies. */
-  after?: (tools: ApplicationTechnologyTools) => React.ReactNode;
+  /** Rendered before the section, even when the user may not see the technologies. */
+  before?: (tools: ApplicationTechnologyTools) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
@@ -150,7 +150,7 @@ export default function ApplicationTechnologiesSection({
     return (res.data?.items || []).map((row) => ({ id: row.id, label: row.name, ref: row.reference, hint: row.editor }));
   }, []);
 
-  if (data && data.technologies === null) return after ? <>{after({})}</> : null;
+  if (data && data.technologies === null) return before ? <>{before({})}</> : null;
 
   const rows = data?.technologies ?? [];
   const servers = data?.deployment_servers ?? [];
@@ -297,6 +297,7 @@ export default function ApplicationTechnologiesSection({
 
   return (
     <>
+      {before?.({ recordOnServer })}
       {!!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
       <RelationsSection
         title={title}
@@ -404,7 +405,6 @@ export default function ApplicationTechnologiesSection({
           />
         )}
       </RelationsSection>
-      {after?.({ recordOnServer })}
     </>
   );
 }

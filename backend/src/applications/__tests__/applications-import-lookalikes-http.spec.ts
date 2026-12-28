@@ -17,7 +17,7 @@ import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { ApplicationsController } from '../applications.controller';
 import { ApplicationsCsvService } from '../applications-csv.service';
 import { ApplicationsDeleteService } from '../applications-delete.service';
-import { ApplicationsRelationsService, ApplicationsService } from '../services';
+import { ApplicationSoftwareService, ApplicationsRelationsService, ApplicationsService } from '../services';
 
 // Lot I3 of 26.11.9, pass 3a: the import route of the applications, through Nest's HTTP layer and
 // its multipart interceptor, binds the `lookalikes` text field of the form (the person's choices for
@@ -51,6 +51,7 @@ async function createApp(seen: unknown[][]): Promise<INestApplication> {
       { provide: DataSource, useValue: {} },
       { provide: TasksUnifiedService, useValue: {} },
       { provide: ApplicationsRelationsService, useValue: {} },
+      { provide: ApplicationSoftwareService, useValue: {} },
       // The rights guard of `@RequireLevel`: the person is an administrator, the workspace not frozen.
       { provide: UsersService, useValue: { findById: async () => ({ id: USER, status: 'enabled', role_id: null, role: { role_name: 'Administrator' } }) } },
       { provide: PermissionsService, useValue: {} },

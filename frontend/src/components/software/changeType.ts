@@ -1,0 +1,56 @@
+import type { QueryClient } from '@tanstack/react-query';
+import api from '../../api';
+import type { SoftwareKind } from '../../utils/softwareKind';
+
+/** A record whose type changes: a technology, a utility or an application. */
+export type TypeChangeItem = { kind: SoftwareKind; id: string; reference: string | null; name: string };
+
+export type TypeChangeRefusal = { reason: string; count: number; fields?: string[]; files?: string[]; message?: string };
+
+/** A count is `null` when the person cannot read its module. */
+export type TypeChangeCounts = Record<string, number | null>;
+
+export type TypeChangePreview = {
+  kind: SoftwareKind;
+  id: string;
+  reference: string | null;
+  name: string | null;
+  kept: { versions: number; servers: number; vulnerabilities: number | null; applications: number };
+  hidden: TypeChangeCounts;
+  moved: TypeChangeCounts;
+  lost: TypeChangeCounts;
+  unlinked: { managed_documents: number };
+  deployments: number;
+  to_complete: string[];
+  new_reference: string | null;
+  refusals: TypeChangeRefusal[];
+  undoable: boolean;
+};
+
+export type TypeChangeResult = {
+  changed: Array<{ kind: SoftwareKind; id: string; reference: string | null; name: string; from: { kind: SoftwareKind; id: string; reference: string | null } }>;
+  refused: Array<{ kind: SoftwareKind; id: string; reference: string | null; name: string | null; refusals: TypeChangeRefusal[] }>;
+  /** The bodies that take the change back; empty when it cannot be undone. */
+  undo: Array<{ to: SoftwareKind; items: Array<{ kind: SoftwareKind; id: string }> }>;
+};
+
+const itemsOf = (items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>) => items.map(({ kind, id }) => ({ kind, id }));
+
+export const previewTypeChange = async (to: SoftwareKind, items: TypeChangeItem[]) => (
+  await api.post<{ items: TypeChangePreview[] }>('/software-types/preview', { to, items: itemsOf(items) })
+).data.items;
+
+export const changeType = async (to: SoftwareKind, items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>, family?: string) => (
+  await api.post<TypeChangeResult>('/software-types/change', { to, items: itemsOf(items), ...(family ? { family } : {}) })
+).data;
+
+const HEADS = ['application', 'app-filter-values', 'technolog', 'utilities', 'asset-technologies', 'asset-impact', 'vulnerabilities', 'grid-filter-values'];
+
+/**
+ * What shows a software anywhere is read again. `refetchType: 'none'` leaves it to the next screen: the
+ * record on screen has just gone to another address.
+ */
+export const invalidateSoftware = (queryClient: QueryClient, refetchType: 'none' | 'active') => queryClient.invalidateQueries({
+  predicate: ({ queryKey }) => HEADS.some((head) => String(queryKey[0]).startsWith(head)),
+  refetchType,
+});

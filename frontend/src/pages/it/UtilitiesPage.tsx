@@ -14,6 +14,7 @@ import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
 import { downloadServerExport } from '../../components/csv/serverExport';
 import { LinkCellRenderer } from '../../components/grid/renderers';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import { useFeatures } from '../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -157,6 +158,15 @@ export default function UtilitiesPage() {
     <Stack direction="row" spacing={1}>
       {canCreate && <Button variant="action-primary" onClick={openCreate}>{t('utilities.new')}</Button>}
       <ExportFormatButton label={t('common:export.button')} onExport={exportFile} />
+      <ChangeTypeButton
+        list
+        items={selectedRows.map(({ id, reference, name }) => ({ kind: 'utility', id, reference, name }))}
+        onChanged={() => {
+          gridApiRef.current?.deselectAll();
+          setRefreshKey((k) => k + 1);
+        }}
+        onUndone={() => setRefreshKey((k) => k + 1)}
+      />
       {canAdmin && (
         <DeleteSelectedButton
           selectedRows={selectedRows}
@@ -207,7 +217,7 @@ export default function UtilitiesPage() {
           columnPreferencesKey="it-utilities"
           refreshKey={refreshKey}
           enableSearch
-          enableRowSelection={canAdmin}
+          enableRowSelection={canCreate}
           onSelectionChanged={setSelectedRows}
           onGridApiReady={(gridApi) => { gridApiRef.current = gridApi; }}
           onListRequestChange={(request) => { requestRef.current = request; }}

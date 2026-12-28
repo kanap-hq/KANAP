@@ -39,6 +39,8 @@ import { applicationParticipantCondition, resolveBusinessContributorScopeForUser
 import { businessContributorNoAccess } from '../../auth/module-right-required';
 import { IntegratedDocumentsService } from '../../knowledge/integrated-documents.service';
 import { applicationDescriptions } from '../application-description';
+import { carryApplicationSoftware } from '../application-software';
+import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 
 /**
  * Service for managing application lifecycle transitions and version management.
@@ -51,6 +53,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     private readonly interfaceMappings: InterfaceMappingsService,
     private readonly itOpsSettings: ItOpsSettingsService,
     @Optional() private readonly integratedDocuments?: IntegratedDocumentsService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {
     super(appRepo);
     this.owners = new ApplicationsOwnersService(appRepo, audit);
@@ -182,6 +185,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     if (copyOpts.copyOwners) await this.copyOwnersInternal(sourceId, saved.id, mg);
     await this.copyBusinessProcessesInternal(sourceId, saved.id, source.tenant_id, mg);
     await this.copyOverviewInternal(sourceId, saved, userId, mg);
+    await carryApplicationSoftware(mg, tenantId, sourceId, saved.id, { audit: this.audit, userId, cpeEvents: this.cpeEvents }, { version: false });
     await this.owners.writeCopiedAudience(saved.id, audience, userId, mg);
     if (copyOpts.copyDataResidency) await this.copyDataResidencyInternal(sourceId, saved.id, mg);
     if (copyOpts.copyLinks) await this.copyLinksInternal(sourceId, saved.id, mg);

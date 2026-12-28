@@ -10,6 +10,7 @@ export { ApplicationsResidencyService } from './applications-residency.service';
 export { ApplicationsStructureService } from './applications-structure.service';
 export { ApplicationsLifecycleService } from './applications-lifecycle.service';
 export { ApplicationsRelationsService } from './applications-relations.service';
+export { ApplicationSoftwareService } from './application-software.service';
 
 // Main facade service
 export { ApplicationsService } from './applications.service';

@@ -5,7 +5,8 @@ import { requestContextMissing, businessContributorNoAccess, businessContributor
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
-import { ApplicationsService, ApplicationsRelationsService } from './services';
+import { ApplicationsService, ApplicationsRelationsService, ApplicationSoftwareService } from './services';
+import type { ApplicationSoftwareOpts } from './services/application-software.service';
 import { incidentViewerFromContext } from '../incidents/incident-visibility';
 import { buildRelationsAccess } from '../common/relations/relations-access';
 import { RELATION_READ_RESOURCES, relationKindOrThrow, type RelationsContext } from './services/applications-relations.service';
@@ -74,6 +75,7 @@ export class ApplicationsController {
     private readonly dataSource: DataSource,
     private readonly tasks: TasksUnifiedService,
     private readonly relations: ApplicationsRelationsService,
+    private readonly software: ApplicationSoftwareService,
   ) {}
 
   /**
@@ -979,6 +981,61 @@ export class ApplicationsController {
     @Tenant() ctx: TenantRequest,
   ): Promise<ApplicationDataResidency[]> {
     return this.svc.bulkReplaceDataResidency(id, body?.countries ?? [], ctx.userId || null, { manager: ctx.manager });
+  }
+
+  // The software the application is (`application-software.service.ts`), under the application's rights.
+  private async softwareOpts(ctx: TenantRequest): Promise<ApplicationSoftwareOpts> {
+    return { manager: this.requireManager(ctx), tenantId: ctx.tenantId, userId: ctx.userId ?? null, accessScope: await this.participationScope(ctx, 'applications') };
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get(':id/software')
+  async getSoftware(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.get(id, await this.softwareOpts(ctx));
+  }
+
+  /** What the application may follow instead, for the words typed. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/choices')
+  async softwareChoices(@Param('id') id: string, @Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    return this.software.choices(id, q, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software')
+  async setSoftware(@Param('id') id: string, @Body() body: { target?: unknown; in_house?: unknown; none?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.set(id, body, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software/alerts')
+  async setSoftwareAlerts(@Param('id') id: string, @Body() body: { enabled?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.setAlerts(id, body?.enabled, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/software/versions')
+  async addSoftwareVersion(@Param('id') id: string, @Body() body: { asset_id?: unknown; version?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.addVersion(id, body, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Patch(':id/software/versions/:linkId')
+  async updateSoftwareVersion(@Param('id') id: string, @Param('linkId') linkId: string, @Body() body: { version?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.updateVersion(id, linkId, body, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Delete(':id/software/versions/:linkId')
+  async removeSoftwareVersion(@Param('id') id: string, @Param('linkId') linkId: string, @Tenant() ctx: TenantRequest) {
+    return this.software.removeVersion(id, linkId, await this.softwareOpts(ctx));
   }
 
   @UseGuards(PermissionGuard)

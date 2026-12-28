@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { PropertyGroup, PropertyRow } from '../../components/design';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import TextTooltip from '../../components/workspace/TextTooltip';
@@ -243,6 +244,12 @@ export default function UtilityWorkspacePage() {
           <CreationActions done={false} writing={creation.writing} onCreate={creation.create} onCancel={close} />
         ) : (
           <>
+            {matchesRoute && utility && (
+              <ChangeTypeButton
+                items={[{ kind: 'utility', id: utility.id, reference: utility.reference, name: utility.name }]}
+                onChanged={({ changed: [record] }) => navigate(softwarePath(record.kind, record.reference ?? record.id), { replace: true })}
+              />
+            )}
             {canDelete && utility && (
               <RecordDeleteButton
                 base="/utilities"

@@ -175,6 +175,13 @@ describe('TechnologyWorkspacePage', () => {
     expect(await screen.findByText('list page')).toBeVisible();
   });
 
+  it('goes to the record the technology became, in place of its old address', async () => {
+    get.mockRejectedValue({ response: { status: 404, data: { code: 'SOFTWARE_TYPE_CHANGED', moved_to: { kind: 'application', reference: 'APP-7' } } } });
+    renderAddressed(['/it/technologies/TEC-4/servers']);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/it/applications/APP-7'));
+    expect(screen.queryByText('workspace.technology.notFound')).toBeNull();
+  });
+
   it('shows the position in the list and opens the next technology on the same tab, with the list sort and filters', async () => {
     const base = get.getMockImplementation()!;
     get.mockImplementation(async (url: string, config?: any) => {

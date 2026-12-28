@@ -2,23 +2,23 @@
 import 'dotenv/config';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import type { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsDeleteService } from '../../applications/applications-delete.service';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { IncidentRelationsService } from '../../incidents/services/incident-relations.service';
-import { DEFAULT_HOSTING_TYPES } from '../../it-ops-settings/it-ops-settings.service';
+import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTenant, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
-import { ApplicationConversionController } from '../application-conversion.controller';
-import { ApplicationConversionService } from '../application-conversion.service';
+import { SoftwareTypeChangeController } from '../software-type-change.controller';
+import { SoftwareTypeChangeService, type TypeChangeOpts } from '../software-type-change.service';
 import { asset, assign, member, one, services, type AuditEntry } from './technologies.fixtures';
 import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
-// Converting an application to a technology (lot C1) against a real database: the preview and the
-// conversion of a fully linked application (its managed document released with its file), the
+// An application that becomes a technology, against a real database (the other ways are in
+// `software-type-round-trip.integration.spec.ts`, on the real application): the preview and the change of a fully linked application (its managed document released with its file), the
 // counts a caller without the modules cannot read, each refusal, a failure in the middle (nothing
 // lost, files intact), a server assignment written during the conversion, the rights of the routes
 // and the tenant isolation.
@@ -68,11 +68,30 @@ function conversion(audit: AuditEntry[], storage: Storage, opts: { failDelete?: 
       cyberCriticalityLevels: [{ code: 'high' }],
       recoveryWaves: [{ code: 'wave_1' }],
       hostingTypes: opts.hostingTypes ?? DEFAULT_HOSTING_TYPES,
+      technologyFamilies: DEFAULT_TECHNOLOGY_FAMILIES,
     }),
   };
   const incidents = new IncidentRelationsService(undefined as any, auditLog as any);
-  return new ApplicationConversionService(technologies, deleteSvc, auditLog as any, storage as any, itOps as any, incidents);
+  const none = undefined as any;
+  const svc = new SoftwareTypeChangeService(technologies, none, deleteSvc, none, none, auditLog as any, storage as any, itOps as any, incidents);
+  const body = (id: string, family?: string) => ({ to: 'technology', items: [{ kind: 'application', id }], ...(family ? { family } : {}) });
+  return {
+    svc,
+    settleFiles: svc.settleFiles.bind(svc),
+    preview: async (id: string, opts: TypeChangeOpts) => (await svc.preview(body(id), opts)).items[0],
+    /** The one record changed, or its refusals thrown. */
+    async convert(id: string, { family }: { family?: string }, opts: TypeChangeOpts) {
+      const { changed: [technology], refused: [refused], files } = await svc.change(body(id, family), opts);
+      if (refused) throw new Refused(refused.refusals);
+      return { technology, files };
+    },
+  };
 }
+
+class Refused extends Error {
+  constructor(readonly refusals: Array<{ reason: string; files?: string[] }>) { super(refusals.map(({ reason }) => reason).join(', ')); }
+}
+const refusedFor = (reason: string) => (err: any) => err instanceof Refused && err.refusals[0]?.reason === reason;
 
 async function application(runner: QueryRunner, tenantId: string, name: string, extra: { reference?: string } = {}) {
   return one(runner,
@@ -211,11 +230,12 @@ async function testPreviewAndConvert() {
     const preview = await svc.preview(seeded.app, opts);
     assert.deepEqual(preview.refusals, []);
     assert.equal(preview.hosting_type, 'on_prem');
-    assert.deepEqual(preview.application, { id: seeded.app, name: 'vSphere', reference: 'APP-7' });
-    assert.deepEqual(preview.moves, { owners: 2, support_contacts: 2, contracts: 1, budget_lines: 2, projects: 1, links: 1, attachments: 1, incidents: 2, servers: 3 });
+    assert.deepEqual([preview.id, preview.name, preview.reference, preview.undoable], [seeded.app, 'vSphere', 'APP-7', false]);
+    assert.deepEqual(preview.moved, { owners: 2, support_contacts: 2, contracts: 1, budget_lines: 2, projects: 1, links: 1, attachments: 1, incidents: 2 });
+    assert.deepEqual([preview.kept.servers, preview.to_complete], [3, ['family']]);
     assert.deepEqual(preview.unlinked, { managed_documents: 1 });
     assert.deepEqual(
-      { ...preview.losses },
+      { ...preview.lost },
       { instances: 3, disabled_instance_servers: 1, suites: 1, predecessor: 1, successors: 1, data_residency: 1, audience: 3,
         links_without_url: 1, knowledge_links: 0, tasks: 0, requests: 0, business_processes: 0, containers: 0, technologies: 0 },
     );
@@ -269,7 +289,7 @@ async function testPreviewAndConvert() {
     assert.equal(await count(runner, `SELECT count(*) AS n FROM applications WHERE tenant_id = $1 AND id = $2 AND predecessor_id IS NULL`, [tenantId, seeded.successor]), 1, 'the successor stays');
     const tables = audit.map((entry) => `${entry.table}:${entry.action}`);
     assert.ok(tables.includes('technologies:create') && tables.includes('technologies:update') && tables.includes('applications:update') && tables.includes('applications:delete'));
-    const trace = audit.find((entry) => entry.table === 'technologies' && entry.action === 'update') as any;
+    const trace = audit.find((entry) => entry.table === 'technologies' && (entry.after as any)?.converted_from_application) as any;
     assert.equal(trace.after.converted_from_application.reference, 'APP-7', 'the old reference stays readable');
     assert.deepEqual(trace.after.moved, { owners: 2, support_contacts: 2, contracts: 1, budget_lines: 2, projects: 1, links: 1, attachments: 1, incidents: 2, servers: 3, managed_documents: 1 });
 
@@ -325,13 +345,13 @@ async function testPreviewReadAccess() {
     const seeded = await seedLinkedApplication(runner, tenantId, storage);
     const base = { manager: runner.manager, tenantId };
     const none = await svc.preview(seeded.app, { ...base, access: { contracts: false, budget_lines: false, projects: false, incidents: false } });
-    assert.deepEqual([none.moves.contracts, none.moves.budget_lines, none.moves.projects, none.moves.incidents], [null, null, null, null]);
-    assert.equal(none.moves.owners, 2);
+    assert.deepEqual([none.moved.contracts, none.moved.budget_lines, none.moved.projects, none.moved.incidents], [null, null, null, null]);
+    assert.equal(none.moved.owners, 2);
     const all = { contracts: true, budget_lines: true, projects: true, incidents: true };
     const reader = await svc.preview(seeded.app, { ...base, access: all, incidentViewer: { userId: randomUUID(), isAdmin: false } });
-    assert.equal(reader.moves.incidents, 1, 'the confidential incident is not counted');
+    assert.equal(reader.moved.incidents, 1, 'the confidential incident is not counted');
     const admin = await svc.preview(seeded.app, { ...base, access: all, incidentViewer: { userId: null, isAdmin: true } });
-    assert.equal(admin.moves.incidents, 2);
+    assert.equal(admin.moved.incidents, 2);
   });
 }
 
@@ -342,7 +362,7 @@ async function testSubscribedWithoutServers() {
     const app = await application(runner, tenantId, 'Entra ID');
     const opts = { manager: runner.manager, tenantId };
     assert.equal((await svc.preview(app, opts)).hosting_type, 'saas');
-    await assert.rejects(svc.convert(app, {}, opts), /Family is required/);
+    await assert.rejects(svc.convert(app, {}, opts), refusedFor('family_required'));
     const { technology } = await svc.convert(app, { family: 'directory' }, opts);
     const [row] = await runner.query(`SELECT hosting_type, vulnerability_alerts FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, technology.id]);
     assert.equal(row.hosting_type, 'saas');
@@ -394,7 +414,7 @@ async function testHostingType() {
     await assign(runner, tenantId, saasOnSite, await server('prem-1', premises));
     assert.equal(await typeOf(saasOnSite), 'on_prem');
     const saasPreview = await svc.preview(saasOnSite, opts);
-    assert.equal(saasPreview.moves.servers, 1, 'the preview says it has servers');
+    assert.equal(saasPreview.kept.servers, 1, 'the preview says it has servers');
 
     // Servers without a site are on premises, whatever the model; no server and no model is SaaS.
     const bare = await withModel('Bare', 'public_cloud');
@@ -420,7 +440,7 @@ async function testHostingType() {
     const empty = conversion([], memoryStorage(), { hostingTypes: [] });
     const refused = await empty.preview(bare, opts);
     assert.deepEqual(refused.refusals.find((r) => r.reason === 'invalid_fields')?.fields, ['hosting_type']);
-    await assert.rejects(empty.convert(bare, { family: 'other' }, opts), ConflictException);
+    await assert.rejects(empty.convert(bare, { family: 'other' }, opts), refusedFor('invalid_fields'));
 
     // The technology is created with it.
     const { technology } = await svc.convert(publicCloud, { family: 'other' }, opts);
@@ -458,8 +478,8 @@ async function testOnCluster() {
     await runner.query(`UPDATE app_instances SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND application_id = $2 AND environment = 'dev'`, [tenantId, app]);
 
     const preview = await svc.preview(app, opts);
-    assert.equal(preview.moves.servers, 3, 'both members in service and the direct server');
-    assert.equal(preview.losses.disabled_instance_servers, 0, 'the disabled deployment\'s servers are installed anyway');
+    assert.equal(preview.kept.servers, 3, 'both members in service and the direct server');
+    assert.equal(preview.lost.disabled_instance_servers, 0, 'the disabled deployment\'s servers are installed anyway');
     assert.equal(preview.hosting_type, 'public_cloud', 'the sites of the members');
 
     const { technology } = await svc.convert(app, { family: 'database' }, opts);
@@ -485,8 +505,7 @@ async function testRefusals() {
     const refused = async (app: string, reason: string) => {
       const preview = await svc.preview(app, opts);
       assert.deepEqual(preview.refusals.map((r) => r.reason), [reason], reason);
-      await assert.rejects(svc.convert(app, { family: 'other' }, opts), (err: any) =>
-        err instanceof ConflictException && (err.getResponse() as any).refusals?.[0]?.reason === reason);
+      await assert.rejects(svc.convert(app, { family: 'other' }, opts), refusedFor(reason));
       assert.equal(await count(runner, `SELECT count(*) AS n FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, app]), 1);
       return preview.refusals[0];
     };
@@ -549,8 +568,7 @@ async function testMissingFileAtCopy() {
     storage.state.failGet = true;
     await assert.rejects(
       underSavepoint(runner, () => svc.convert(seeded.app, { family: 'hypervisor' }, { manager: runner.manager, tenantId })),
-      (err: any) => err instanceof ConflictException && (err.getResponse() as any).code === 'APPLICATION_CONVERSION_MISSING_FILE'
-        && (err.getResponse() as any).params?.file === 'design.txt',
+      (err: any) => refusedFor('missing_files')(err) && err.refusals[0].files[0] === 'design.txt',
     );
     assert.equal(await count(runner, `SELECT count(*) AS n FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, seeded.app]), 1);
     assert.equal(await count(runner, `SELECT count(*) AS n FROM technologies WHERE tenant_id = $1`, [tenantId]), 0);
@@ -640,17 +658,24 @@ async function testAssignmentDuringConversion() {
 }
 
 async function testRights() {
-  const meta = (name: 'preview' | 'convert') => Reflect.getMetadata(REQUIRE_LEVEL_KEY, ApplicationConversionController.prototype[name]);
-  assert.deepEqual(meta('preview'), { resource: 'applications', level: 'admin' });
-  assert.deepEqual(meta('convert'), { resource: 'applications', level: 'admin' });
+  for (const name of ['preview', 'change'] as const) {
+    assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, SoftwareTypeChangeController.prototype[name]), { resource: 'infrastructure', level: 'member' });
+  }
   const calls: any[] = [];
-  const stub = { preview: async (_id: string, opts: any) => { calls.push(opts); return {}; } };
-  const controller = new ApplicationConversionController(stub as any);
-  const ctx = (permissions: Record<string, string>) => ({ tenantId: randomUUID(), userId: null, isAdmin: false, permissions, manager: dataSource.manager } as any);
-  await assert.rejects(controller.preview(randomUUID(), ctx({ applications: 'admin', infrastructure: 'contributor' })), ForbiddenException);
-  await controller.preview(randomUUID(), ctx({ applications: 'admin', infrastructure: 'member', contracts: 'reader' }));
-  assert.equal(calls.length, 1);
+  const controller = new SoftwareTypeChangeController({ preview: async (_body: any, opts: any) => { calls.push(opts); return {}; } } as any);
+  const asked = (from: string, to: string, permissions: Record<string, string>) => controller.preview(
+    { to, items: [{ kind: from, id: randomUUID() }] },
+    { tenantId: randomUUID(), userId: null, isAdmin: false, permissions, manager: dataSource.manager } as any);
+  // Turning an application into something else deletes it: its administrators only.
+  await assert.rejects(asked('application', 'technology', { applications: 'member', infrastructure: 'member' }), ForbiddenException);
+  await asked('application', 'technology', { applications: 'admin', infrastructure: 'member', contracts: 'reader' });
   assert.deepEqual(calls[0].access, { contracts: true, budget_lines: false, projects: false, incidents: false });
+  // Making one needs the right to create applications; undoing it, the right to delete them.
+  await assert.rejects(asked('technology', 'application', { applications: 'reader', infrastructure: 'member' }), ForbiddenException);
+  await asked('technology', 'application', { applications: 'member', infrastructure: 'member' });
+  assert.equal(calls[1].mayDeleteApplications, false);
+  await asked('technology', 'utility', { infrastructure: 'member' });
+  assert.equal(calls.length, 3);
 }
 
 async function testTenantIsolation() {
@@ -660,14 +685,14 @@ async function testTenantIsolation() {
     const a = await seedTenant(runner, 'conv-iso-a');
     const svc = conversion([], memoryStorage());
     const opts = { manager: runner.manager, tenantId: a };
-    await assert.rejects(svc.preview(appB, opts), NotFoundException);
-    await assert.rejects(svc.convert(appB, { family: 'other' }, opts), NotFoundException);
+    assert.deepEqual((await svc.preview(appB, opts)).refusals, [{ reason: 'not_found', count: 1 }]);
+    await assert.rejects(svc.convert(appB, { family: 'other' }, opts), refusedFor('not_found'));
     await setTenant(runner, b);
     assert.equal(await count(runner, `SELECT count(*) AS n FROM applications WHERE tenant_id = $1 AND id = $2`, [b, appB]), 1);
   });
 }
 
-void runSpecs('application conversion', [
+void runSpecs('software type change: an application becomes a technology', [
   ['preview and conversion of a linked application', testPreviewAndConvert],
   ['the preview hides what the caller cannot read', testPreviewReadAccess],
   ['an application without servers becomes SaaS', testSubscribedWithoutServers],

@@ -57,6 +57,7 @@ import {
 import type { ExportFileFormat } from '../common/xlsx';
 import { applicationCsvConfig, applicationReadingConfig, changedApplicationColumns, csvOwnerKeys, csvResidencyCodes, sameKeys, usersByEmail } from './application-csv.config';
 import { inIdOrder } from '../common/pagination';
+import { shownVersions } from './application-software';
 import { applicationVulnerabilityCounts } from '../vulnerabilities/vulnerability-reach-counts';
 import {
   csvConfigForVulnerabilityFeed,
@@ -121,6 +122,8 @@ function cellValue(raw: Record<string, string>, column: string): string {
   return cell.kind === 'value' ? cell.text : '';
 }
 
+const dayOf = (value: unknown): string => (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+
 @Injectable()
 export class ApplicationsCsvService {
   /** The writer of the companies and departments, every write of them goes through it (made here: the same repository and audit). */
@@ -141,6 +144,17 @@ export class ApplicationsCsvService {
     @Optional() private readonly integratedDocuments?: IntegratedDocumentsService,
   ) {
     this.audienceWriter = new ApplicationsOwnersService(apps, audit);
+  }
+
+  /** A cell that gives back what the export showed (the version of the tracked software, its end of support) types nothing on the application. */
+  private async keepTypedVersions(rows: CsvImportRow[], { manager, tenantId }: CsvImportContext): Promise<void> {
+    const updates = rows.filter((row) => row.existingEntity);
+    const shown = await shownVersions(manager, tenantId, updates.map((row) => row.existingEntity.id));
+    for (const { parsed, existingEntity: stored } of updates) {
+      const seen = shown.get(stored.id);
+      if (seen?.version && parsed.version === seen.version) parsed.version = stored.version;
+      if (seen?.end_of_support_date && parsed.end_of_support_date && dayOf(parsed.end_of_support_date) === seen.end_of_support_date) parsed.end_of_support_date = stored.end_of_support_date;
+    }
   }
 
   private get deploymentWriter(): AppInstancesService {
@@ -212,8 +226,9 @@ export class ApplicationsCsvService {
     const reading = preset === 'reading';
     const audiences = await audienceNamesOf(manager, tenantId, appIds);
     const deployments = await deploymentCellsOf(manager, tenantId, appIds, reading ? opts.language : undefined);
+    const shown = await shownVersions(manager, tenantId, appIds);
     for (const app of applications) {
-      Object.assign(app, { _audience: audiences.get(app.id), _deployments: deployments.get(app.id) ?? '' });
+      Object.assign(app, { _audience: audiences.get(app.id), _deployments: deployments.get(app.id) ?? '' }, shown.get(app.id));
     }
     const options = { manager, tenantId, scope, fields, preset, language: opts.language, format: opts.format };
     // The reading copy needs no descriptions, owner emails, catalogs or vulnerability data.
@@ -336,6 +351,7 @@ export class ApplicationsCsvService {
           if (look.decisions.get(row.rowNumber)?.action === 'update' && row.existingEntity) row.parsed.name = row.existingEntity.name;
         }
         this.supplierFromEditor(rows, context);
+        await this.keepTypedVersions(rows, context);
         await this.checkAudiences(rows, context, audiences);
         for (const row of rows) {
           // A new application is used by the whole group unless its row names companies.

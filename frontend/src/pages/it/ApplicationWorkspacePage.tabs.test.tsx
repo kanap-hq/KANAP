@@ -303,11 +303,11 @@ describe('Operations tab vulnerabilities', () => {
     return client;
   }
 
-  it('shows the vulnerabilities last, after the technologies', async () => {
+  it('shows the vulnerabilities before the technologies', async () => {
     renderOperations(reach);
     const technologies = await screen.findByRole('region', { name: SECTION });
     const vulnerabilities = screen.getByRole('region', { name: VULNERABILITIES });
-    expect(technologies.compareDocumentPosition(vulnerabilities) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(vulnerabilities.compareDocumentPosition(technologies) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(vulnerabilities).getByRole('link', { name: 'pages.vulnerabilities.section.see' }).getAttribute('href'))
       .toBe('/it/vulnerabilities?application=APP-1&technology=TEC-4');
   });

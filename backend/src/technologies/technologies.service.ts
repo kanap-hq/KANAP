@@ -12,6 +12,7 @@ import { fixMulterFilename } from '../common/upload';
 import { newStoredFile } from '../common/storage/storage-key';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
+import { kindAnd, namespaceOf, type SoftwareKind } from './software-kind';
 import { TechnologyReachService } from './technology-reach.service';
 import { sortVersions } from './version-order';
 import { DEFAULT_TECHNOLOGY_HOSTING_TYPE, isCloudHostingType, resolveHostingType } from './hosting-type';
@@ -28,6 +29,7 @@ import {
   CPE_PRODUCT_RE,
   optionalDay,
   optionalText,
+  readSoftware,
   readTechnology,
   technologyReference,
   TECHNOLOGY_COLUMNS,
@@ -44,6 +46,8 @@ export type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
+  /** What the record created or read is; a technology when left out. */
+  kind?: SoftwareKind;
 };
 
 /** The most versions one request adds. */
@@ -338,7 +342,7 @@ export class TechnologiesService {
   /** The record: the technology, its versions, its owners and the technology it is replaced by. */
   async get(idOrRef: string, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const row = await readTechnology(mg, tenantId, idOrRef);
+    const row = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology']);
     const versions = await this.listVersionsOf(mg, tenantId, row.id);
     const owners = await this.listOwnersOf(mg, tenantId, row.id);
     const systemAlerts = await systemAlertsOf(mg, tenantId, row);
@@ -363,13 +367,14 @@ export class TechnologiesService {
 
   async create(body: TechnologyInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
+    const { kind = 'technology' } = opts;
     const values = await this.validate(body, null, opts);
     if (!values.name) throw new BadRequestException('Name is required.');
     const settings = await this.itOps.getSettingsForWrite(tenantId, mg);
     if (!('hosting_type' in values)) {
       values.hosting_type = resolveHostingType(settings.hostingTypes, DEFAULT_TECHNOLOGY_HOSTING_TYPE);
     }
-    await this.assertNameFree(mg, tenantId, values.name as string, null);
+    await this.assertNameFree(mg, tenantId, values.name as string, null, kind);
     // Explicit true or false wins. Otherwise an operating system or a cloud service starts excluded,
     // every other technology included (`defaultVulnerabilityAlerts`).
     if (Object.prototype.hasOwnProperty.call(body, 'vulnerability_alerts') && body.vulnerability_alerts !== undefined) {
@@ -379,19 +384,19 @@ export class TechnologiesService {
       values.vulnerability_alerts = body.vulnerability_alerts;
       values.vulnerability_alerts_chosen = true;
     } else {
-      values.vulnerability_alerts = defaultVulnerabilityAlerts({
+      values.vulnerability_alerts = kind !== 'utility' && defaultVulnerabilityAlerts({
         family: typeof values.family === 'string' ? values.family : 'other',
         cloudService: isCloudHostingType(settings.hostingTypes, values.hosting_type as string | null),
       });
     }
     const itemNumber = await allocateItemNumbers('technology', tenantId, 1, mg);
-    const columns = ['tenant_id', 'item_number', ...Object.keys(values)];
-    const params = [tenantId, itemNumber, ...Object.values(values)];
+    const columns = ['tenant_id', 'item_number', 'kind', ...Object.keys(values)];
+    const params = [tenantId, itemNumber, kind, ...Object.values(values)];
     const [created]: Array<{ id: string }> = await mg.query(
       `INSERT INTO technologies (${columns.join(', ')}) VALUES (${columns.map((key, i) => bindColumn(key, i + 1)).join(', ')}) RETURNING id`,
       params,
     );
-    const row = await readTechnology(mg, tenantId, created.id);
+    const row = await readSoftware(mg, tenantId, created.id, [kind]);
     await this.audit.log({ table: 'technologies', recordId: row.id, action: 'create', before: null, after: row, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
     await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: row.id, products: addedCpeProducts([], row.cpe_products) });
     return this.get(row.id, opts);
@@ -433,9 +438,9 @@ export class TechnologiesService {
    */
   async setVulnerabilityAlerts(idOrRef: string, enabled: unknown, opts: Opts, dryRun = false, chosen = true) {
     if (enabled !== true && enabled !== false) throw new BadRequestException('enabled must be true or false.');
-    const { manager: mg, tenantId } = opts;
+    const { manager: mg, tenantId, kind = 'technology' } = opts;
     if (dryRun) {
-      const tech = await readTechnology(mg, tenantId, idOrRef);
+      const tech = await readSoftware(mg, tenantId, idOrRef, [kind]);
       const [{ versions_reset }] = await mg.query(
         `SELECT count(*)::int AS versions_reset FROM technology_versions
           WHERE tenant_id = $1 AND technology_id = $2 AND vulnerability_alerts IS NOT NULL`,
@@ -443,7 +448,7 @@ export class TechnologiesService {
       );
       return { versions_reset: Number(versions_reset) };
     }
-    const before = await readTechnology(mg, tenantId, idOrRef, true);
+    const before = await readSoftware(mg, tenantId, idOrRef, [kind], true);
     // The column is not a key: NO KEY UPDATE lets a matching that inserts rows naming these
     // versions (foreign key checks take KEY SHARE) go on.
     const exceptions: TechnologyVersionRow[] = await mg.query(
@@ -460,7 +465,7 @@ export class TechnologiesService {
         `UPDATE technologies SET vulnerability_alerts = $3, vulnerability_alerts_chosen = $4 WHERE tenant_id = $1 AND id = $2`,
         [tenantId, before.id, enabled, chosen],
       );
-      const after = await readTechnology(mg, tenantId, before.id);
+      const after = await readSoftware(mg, tenantId, before.id, [kind]);
       // The history says "none" for a system nobody decided on, so that a chosen "no" shows as a change.
       const said = (row: TechnologyRow) => (undecidedSystem(row) ? { ...row, vulnerability_alerts: null } : row);
       await this.audit.log(
@@ -574,9 +579,9 @@ export class TechnologiesService {
   }
 
   /** The unique-name rule, for a preview that checks before the service does. */
-  async assertNameFree(mg: EntityManager, tenantId: string, name: string, exceptId: string | null) {
+  async assertNameFree(mg: EntityManager, tenantId: string, name: string, exceptId: string | null, kind: SoftwareKind = 'technology') {
     const rows = await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)`,
+      `SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, namespaceOf(kind))} AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)`,
       [tenantId, name, exceptId],
     );
     if (rows.length) throw duplicateNameException('A technology with this name already exists.');

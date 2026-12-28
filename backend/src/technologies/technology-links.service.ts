@@ -21,7 +21,8 @@ import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDepl
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { matchVersionLabel } from './version-label-match';
 import { versionOrderSql } from './version-order';
-import { readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
+import type { SoftwareKind } from './software-kind';
+import { readSoftware, readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
 
 export type LinkOpts = {
   manager: EntityManager;
@@ -29,6 +30,8 @@ export type LinkOpts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
+  /** What the links are of; a technology when left out. The application's tracked software writes its own this way. */
+  kind?: SoftwareKind;
 };
 
 /**
@@ -365,7 +368,7 @@ export class TechnologyLinksService {
     write: LinkWriteOptions = {},
   ) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
     const asset = await this.readAsset(mg, tenantId, assetId);
     const versionId = await versionOfInput(mg, tenantId, tech.id, body ?? {}, this.versionAudit(opts));
     return this.upsertLink('asset', tech.id, asset.id, versionId, linkValuesOf(body), provenance, opts, write);
@@ -378,7 +381,7 @@ export class TechnologyLinksService {
 
   async removeAssetLink(idOrRef: string, linkId: string, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
     return this.deleteLinkRow('asset', tech.id, linkId, opts);
   }
 
@@ -654,7 +657,7 @@ export class TechnologyLinksService {
   ): Promise<{ ok: true; changed: boolean; link_id?: string | null }> {
     const { manager: mg, tenantId } = opts;
     const appId = await this.readApplicationId(mg, tenantId, applicationId);
-    const tech = await readTechnology(mg, tenantId, technologyIdOrRef, true);
+    const tech = await readSoftware(mg, tenantId, technologyIdOrRef, [opts.kind ?? 'technology'], true);
     if (!add) {
       const removed = await this.deleteDeclarations(mg, tenantId, tech.id, appId);
       if (removed.length) {
@@ -1229,7 +1232,7 @@ export class TechnologyLinksService {
    */
   private async updateLink(side: LinkSide, idOrRef: string, linkId: string, body: LinkInput, opts: LinkOpts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, [opts.kind ?? 'technology'], true);
     const id = uuidOrThrow(linkId, 'Link not found.');
     const table = `${side}_technologies`;
     const rows: Array<{ id: string; [key: string]: unknown }> = await mg.query(

@@ -145,7 +145,10 @@ const APPLICATION_FIELDS: HistoryFields = {
   data_residency: hidden('residency snapshot, the residency rows carry the change'),
   // A conversion to a technology deletes the application: its page no longer opens.
   converted_to_technology: hidden('conversion summary, the technology history keeps it'),
-  reference: hidden('business reference snapshot of a conversion'),
+  // A change of type writes both, before and after (`software-type-change.service.ts`).
+  kind: shown(),
+  reference: shown(),
+  moved: hidden('counts of a change of type, no readable field'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),
