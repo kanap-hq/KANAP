@@ -181,12 +181,13 @@ export function Changes({ children }: { children: React.ReactNode }) {
   return <Box sx={{ ...boxSx, '& > [data-group]:first-of-type > :first-of-type': { borderRadius: '8px 8px 0 0' } }}>{children}</Box>;
 }
 
-export function ChangeGroup({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+export function ChangeGroup({ title, hint, action, children }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Box data-group role="group" aria-label={title} sx={{ '& + &': { borderTop: '1px solid', borderColor: 'kanap.border.default' } }}>
-      <Box sx={{ px: 1.75, py: 0.875, fontSize: 12, bgcolor: 'kanap.bg.drawer', color: 'kanap.text.secondary', borderBottom: '1px solid', borderColor: 'kanap.border.soft' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 1, px: 1.75, py: 0.875, fontSize: 12, bgcolor: 'kanap.bg.drawer', color: 'kanap.text.secondary', borderBottom: '1px solid', borderColor: 'kanap.border.soft' }}>
         <Box component="span" sx={{ fontWeight: 500 }}>{title}</Box>
-        {hint && <Box component="span" sx={{ ml: 1, color: 'kanap.text.tertiary' }}>{hint}</Box>}
+        {hint && <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{hint}</Box>}
+        {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
       </Box>
       {children}
     </Box>
@@ -257,12 +258,13 @@ export function Fold({ open, onToggle, label, children }: { open: boolean; onTog
 }
 
 /** What was just written, in one line. */
-export function ResultLine({ children, onDetail, onClose }: { children: React.ReactNode; onDetail?: () => void; onClose: () => void }) {
+export function ResultLine({ children, link, onDetail, onClose }: { children: React.ReactNode; /** Where to see part of it. */ link?: { to: string; label: string } | null; onDetail?: () => void; onClose: () => void }) {
   const { t } = useTranslation(['it', 'common']);
   return (
     <Box sx={{ ...boxSx, display: 'flex', alignItems: 'center', gap: 1.25, mt: 1.5, px: 1.5, minHeight: 40, fontSize: 13 }}>
       <CheckIcon aria-hidden sx={{ fontSize: 18, color: 'success.main' }} />
       <Box role="status" sx={{ flex: 1, py: 1 }}>{children}</Box>
+      {link && <Link component={RouterLink} to={link.to} sx={{ ...tealLinkSx, fontSize: 13 }}>{link.label}</Link>}
       {onDetail && <Box component="button" type="button" onClick={onDetail} sx={{ ...tealLinkSx, fontSize: 13 }}>{t(`${K}review.seeDetail`)}</Box>}
       <IconButton size="small" aria-label={t('common:buttons.close')} onClick={onClose}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>
     </Box>

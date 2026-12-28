@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Features } from '../../../config/features';
 import {
-  application, asset, contextOf, host, id, published, read, refused, rowsOf, runInventorySpec, seed, serverNamed, software, softwareNamed, technology, type Harness, type World,
+  inHouse, asset, contextOf, host, id, published, read, refused, rowsOf, runInventorySpec, seed, serverNamed, software, softwareNamed, technology, type Harness, type World,
 } from '../../../inventory/__tests__/inventory.fixtures';
 import type { AiInventoryReviewService } from '../ai-inventory-review.service';
 
@@ -107,7 +107,7 @@ async function testPass(world: World) {
   assert.equal(/quimper|asset:|[0-9a-f]{8}-[0-9a-f]{4}/.test(JSON.stringify(prompts[0])), false);
   assert.deepEqual(prompts[0].payload.software.find((item: Item) => item.name === 'Orion Suite'), {
     n: prompts[0].payload.software.find((item: Item) => item.name === 'Orion Suite').n, publisher: 'Contoso', name: 'Orion Suite', versions: ['6.0'], systems: ['Ubuntu 24.04.4 LTS'], question: 'the publisher is not the one of the product with this name',
-    candidates: [{ id: 'c1', type: 'product published in the CVE list', name: 'Orion Suite', publisher: 'Orion', same_publisher: false, same_name: true }],
+    candidates: [{ id: 'c1', type: 'product published in the CVE list', name: 'Orion Suite', new: true, publisher: 'Orion', same_publisher: false, same_name: true }],
   });
   assert.deepEqual(prompts.slice(1).map(({ payload }) => payload.software.map((item: Item) => item.name)).sort(), [['Contoso Shim Library'], ['Orion Suite']], 'a link and a set aside are read twice, never with the same neighbours');
 
@@ -318,7 +318,7 @@ async function testUnavailable(world: World) {
 async function testRights(world: World) {
   const { mg, tenantId } = world;
   await asset(world, 'quimper-app');
-  const erp = await application(world, 'Orion ERP', ['prod']);
+  const erp = await inHouse(world, 'Orion ERP', ['prod']);
   const machines = hosts([software('Orion', 'Orion ERP', '12.4')]);
   const scheduled = { manager: mg, tenantId, userId: null };
   await world.h.reading.read('glpi', machines, scheduled, { complete: true });
@@ -602,7 +602,7 @@ async function testMessagesAgain(world: World) {
 /** A reason is read by people who may not see the applications: a row that may be one is read alone. */
 async function testApplicationAlone(world: World) {
   await company(world);
-  await application(world, 'Orion Payroll');
+  await inHouse(world, 'Orion Payroll');
   await read(world, hosts([software('Contoso', 'Orion Payroll', '1')]));
   const { work, prompts } = play(world, person);
   await work();
@@ -614,7 +614,7 @@ async function testApplicationAlone(world: World) {
 async function testNothingToAsk(world: World) {
   const { mg, tenantId } = world;
   await asset(world, 'quimper-app');
-  await application(world, 'Orion ERP');
+  await inHouse(world, 'Orion ERP');
   play(world, person);
   await world.h.reading.read('glpi', [host('quimper-app', [software('Orion', 'Orion ERP', '1')])], { manager: mg, tenantId, userId: null }, { complete: true });
   assert.deepEqual(await runsOf(world), []);
@@ -639,7 +639,7 @@ async function testSuggestions(world: World) {
   await technology(world, 'Nextcloud', 'Nextcloud');
   await world.mg.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [world.userId]);
   const srv = await asset(world, 'dinan-app');
-  const desk = host('dinan-desk', [software('Nextcloud GmbH', 'Nextcloud', '3.13')], {}, { name: 'Microsoft Windows Server 2022' });
+  const desk = host('dinan-desk', [software('Nextcloud GmbH', 'Nextcloud', '3.13')], {}, {});
   await read(world, [desk, ...hosts([software('Contoso', 'Dolmen Backup Agent', '1.0'), software('Contoso', 'Zeta Library', '1.0')]), host('dinan-app.dev.example.com', [])]);
   const seen = new Map<string, number>();
   const { work, prompts } = play(world, ({ name, candidates, records }) => {
@@ -647,6 +647,8 @@ async function testSuggestions(world: World) {
     // Sure once, then not any more.
     if (name === 'Orion Suite') return seen.get(name) === 1 ? { answer: 'c1' } : { answer: 'person', why: 'Two products have this name.' };
     if (name === 'Zeta Library') return seen.get(name) === 1 ? { answer: 'person', why: 'Nobody knows it.' } : null;
+    // The server, whatever the order of the candidates: its client is one of them.
+    if (name === 'Nextcloud') return { answer: candidates!.find((candidate) => candidate.name === 'Nextcloud').id };
     return { answer: candidates?.length || records?.length ? 'c1' : 'person' };
   });
   const before = await rowsOf(world);
@@ -673,7 +675,32 @@ async function testSuggestions(world: World) {
   assert.deepEqual(await controller.runKad(world.ctx), { started: false });
 }
 
+/** What he says a product becomes is taken with his reason, when no shipped rule says it; a utility nobody has a record of is a person's to confirm. */
+async function testTypes(world: World) {
+  const { controller } = world.h;
+  await company(world);
+  await world.mg.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [world.userId]);
+  await published(world.mg, 'Northwind', 'Orion Desk', 2);
+  await published(world.mg, 'Northwind', 'Mozilla Firefox', 2);
+  const list = hosts([software('Contoso', 'Orion Desk', '1.0'), software('Contoso', 'Mozilla Firefox', '140.0')]);
+  const typed: Model = ({ name }) => (name === 'Orion Suite' ? { answer: 'c1', type: 'technology', why: 'A platform others run on.' } : name === 'Orion Desk' ? { answer: 'c1', type: 'application' }
+    : name === 'Mozilla Firefox' ? { answer: 'c1', type: 'technology' } : name === 'Alpha Tool' ? { answer: 'utility', why: 'An archive tool.' } : { answer: 'person', why: 'Nobody knows this name.' });
+  const { work, prompts } = play(world, typed);
+  await read(world, list);
+  await work();
+  const said = async (name: string) => { const { state, type, suggested, decision_note, target } = await softwareNamed(world, name); return [state, type, suggested, decision_note, target?.kind ?? null]; };
+  assert.deepEqual(await said('Orion Suite'), ['ready', 'technology', null, 'A platform others run on.', 'cve_name']);
+  assert.deepEqual((await said('Mozilla Firefox')).slice(0, 2), ['ready', 'utility'], 'a shipped rule is not discussed');
+  assert.deepEqual([(await said('Orion Desk'))[1], (await said('Orion Desk'))[4]], ['application', 'new_application']);
+  assert.deepEqual(await said('Alpha Tool'), ['to_decide', null, 'utility', 'An archive tool.', null]);
+  assert.deepEqual(prompts.filter(({ payload }) => payload.software.some((item: Item) => item.name === 'Alpha Tool')).length, 1, 'asked once');
+  // Confirmed by a person, and written as one.
+  const alpha = await softwareNamed(world, 'Alpha Tool');
+  await controller.decideSoftware({ ids: [alpha.id], decision: { action: 'accept' }, choices: { [alpha.id]: 'utility' } }, world.ctx);
+  assert.deepEqual((await softwareNamed(world, 'Alpha Tool')).target, { kind: 'new', name: 'Alpha Tool', editor: 'Contoso', as: 'utility' });
+}
+
 void runInventorySpec('software inventory, Kad at work', [
   testPass, testTwoReadings, testDisobedient, testNamedLikeAnOrder, testSetting, testUnavailable, testRights, testOutage, testResume, testIsolation, testStartsAfterCommit,
-  testHostileNeighbour, testSetAsideAgain, testTurnedOff, testNextDay, testMessagesAgain, testApplicationAlone, testNothingToAsk, testSuggestions,
+  testHostileNeighbour, testSetAsideAgain, testTurnedOff, testNextDay, testMessagesAgain, testApplicationAlone, testNothingToAsk, testSuggestions, testTypes,
 ]);

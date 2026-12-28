@@ -1,6 +1,7 @@
 import type { AuditSourceOptions } from '../audit/audit.service';
 import type { EntityManager } from 'typeorm';
 import { INVENTORY_REFS } from '../common/link-provenance';
+import type { RecordKind } from '../technologies/software-kind';
 
 /**
  * What an inventory says, the one format every source gives (lot V6a of 26.12.5): a file, or GLPI. A source maps its own words to it and knows nothing else of what follows.
@@ -55,19 +56,33 @@ export const INVENTORY_REPORT_TABLE = 'software_inventory';
 export const INVENTORY_STATES = ['to_decide', 'ready', 'applied', 'set_aside'] as const;
 export type InventoryState = (typeof INVENTORY_STATES)[number];
 
-/** What a software becomes (`doc/api-reference.md`, Software inventory). */
-export type SoftwareTarget =
-  | { kind: 'technology'; id: string }
+/** A product nobody has a record of yet: an entry of the catalog, a name CVE.org publishes, or a name alone. */
+export type SoftwareProduct =
   | { kind: 'catalog'; key: string; name: string; editor: string | null }
   | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
-  | { kind: 'new'; name: string; editor: string | null }
-  /** An application Apply creates, with a deployment in the environment of each of its servers. */
-  | { kind: 'new_application'; name: string; editor: string | null }
-  | { kind: 'application'; id: string };
+  | { kind: 'new'; name: string; editor: string | null };
+
+/** What a software becomes (`doc/api-reference.md`, Software inventory). */
+export type SoftwareTarget =
+  /** A record of the workspace, technology or utility: its own kind says which. */
+  | { kind: 'technology'; id: string }
+  /** The record Apply creates; absent, a technology. */
+  | (SoftwareProduct & { as?: RecordKind })
+  /** An application Apply creates, with a deployment in the environment of each of its servers. `product`: the software it is, whose version is written on them. */
+  | { kind: 'new_application'; name: string; editor: string | null; product?: SoftwareProduct }
+  | { kind: 'application'; id: string; product?: SoftwareProduct };
+export type ApplicationTarget = Extract<SoftwareTarget, { kind: 'application' | 'new_application' }>;
+/** The answer to a question without a product: a utility under its own name. Said by Kad, confirmed by a person. */
+export const NEW_UTILITY = 'utility';
+/** What a person reads a line as: one of the three groups of the screen. */
+export const SOFTWARE_TYPES = ['application', 'technology', 'utility'] as const;
+export type SoftwareType = (typeof SOFTWARE_TYPES)[number];
 
 export const SOFTWARE_REASONS = [
   'several_candidates', 'publisher_missing', 'publisher_differs', 'name_close', 'also_application', 'agent', 'client', 'unknown', 'target_deleted', 'refused',
-  'rule', 'technology_name', 'catalog_name', 'cve_name', 'kad', 'person',
+  'rule', 'technology_name', 'catalog_name', 'cve_name', 'application_name', 'kad', 'person',
+  /** A new utility, while the workspace does not list them: said by the lists, never stored. */
+  'utility',
   'system_component', 'built_in_app', 'update', 'library', 'distribution_package', 'operating_system',
 ] as const;
 export type SoftwareReason = (typeof SOFTWARE_REASONS)[number];

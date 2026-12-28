@@ -495,7 +495,7 @@ export class TechnologyCatalogService {
         `INSERT INTO technologies (tenant_id, item_number, kind, name, editor, family, hosting_type, catalog_key, cpe_products, cve_names, description, catalog_state, vulnerability_alerts)
          VALUES ($1, $2, $13, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12) RETURNING id`,
         [tenantId, itemNumber, product.name, product.editor, family, hostingType, product.key, product.cpe_products, JSON.stringify(mergedNames([])), description, stateFor([], []),
-          defaultVulnerabilityAlerts({
+          kind !== 'utility' && defaultVulnerabilityAlerts({
             family,
             catalogKey: product.key,
             cloudService: product.mode === 'subscribed' || isCloudHostingType(settings.hostingTypes, hostingType),

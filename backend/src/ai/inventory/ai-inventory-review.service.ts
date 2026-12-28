@@ -274,7 +274,10 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
           if (answer.choice !== before.choice) return [{ id: answer.id, choice: ASK_PERSON, why: TWO_ANSWERS[language] }];
           if (doubt) return [suggestion(answer, doubt, language)];
           // Two machines in one record: neither.
-          return [(claims.get(before.choice) ?? 0) > 1 ? suggestion(answer, 'same_record', language) : answer];
+          if ((claims.get(before.choice) ?? 0) > 1) return [suggestion(answer, 'same_record', language)];
+          // Two readings, two types: the one Kadratis proposes.
+          const { type, ...same } = answer;
+          return [type && type === before.type ? answer : same];
         }
         if (answer.choice === ASK_PERSON) return [answer];
         if (doubt) return [suggestion(answer, doubt, language)];

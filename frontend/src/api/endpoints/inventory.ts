@@ -12,19 +12,27 @@ export type InventoryKind = 'software' | 'servers';
 export type InventoryDecidedBy = 'rule' | 'kad' | 'person';
 export type InventorySort = 'vulnerabilities' | 'servers' | 'name' | 'software';
 
-export type InventoryTechnologyTarget = { kind: 'technology'; id: string; reference: string | null; name: string; editor: string | null };
+/** What a new record is made as. */
+export type InventoryRecordKind = 'technology' | 'utility';
+export type InventorySoftwareType = InventoryRecordKind | 'application';
+/** `as`: what its record is. */
+export type InventoryTechnologyTarget = { kind: 'technology'; as?: InventoryRecordKind; id: string; reference: string | null; name: string; editor: string | null };
 /** An application the person cannot read: neither its id nor its name. */
 export type InventoryWithheld = { kind: 'application'; withheld: true };
 export type InventoryApplicationTarget = { kind: 'application'; id: string; reference: string | null; name: string; withheld?: false };
+/** A product nobody has a record of. */
+export type InventoryProduct =
+  | { kind: 'catalog'; key: string; name: string; editor: string | null }
+  | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
+  | { kind: 'new'; name: string; editor: string | null };
 
 /** What a software becomes. */
 export type InventoryTarget =
   | InventoryTechnologyTarget
-  | { kind: 'catalog'; key: string; name: string; editor: string | null }
-  | { kind: 'cve_name'; vendor: string; product: string; name: string; editor: string | null }
-  | { kind: 'new'; name: string; editor: string | null }
-  /** An application Apply creates, with a deployment in the environment of each of its servers. */
-  | { kind: 'new_application'; name: string; editor: string | null }
+  /** `as`: a technology when absent. */
+  | (InventoryProduct & { as?: InventoryRecordKind })
+  /** An application Apply creates, with a deployment in the environment of each of its servers. `product`: what its versions and vulnerabilities are followed by. */
+  | { kind: 'new_application'; name: string; editor: string | null; product?: InventoryProduct }
   | InventoryApplicationTarget
   | InventoryWithheld;
 
@@ -52,7 +60,9 @@ export type InventorySoftware = {
   decision_note: string | null;
   /** Kad leaves the question to a person. */
   for_person: boolean;
-  /** What Kad suggests, for a person to confirm: the `choice` of the first candidate, or `set_aside`. Nobody has decided. */
+  /** The group it is read in: what it becomes; null while nothing says it. */
+  type?: InventorySoftwareType | null;
+  /** What Kad suggests, for a person to confirm: the `choice` of the first candidate, `set_aside`, or `utility` without a candidate. Nobody has decided. */
   suggested?: string | null;
   target: InventoryTarget | null;
   candidates: InventoryCandidate[];
@@ -137,6 +147,12 @@ export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; filename?: string | null; last_read?: { servers: number; software: number } | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
+  /** The software of `ready`, by what it becomes. */
+  ready_types: Record<InventorySoftwareType, number>;
+  /** Whether a new utility is recorded; otherwise it is left aside. */
+  utilities_inventoried: boolean;
+  /** The machines left aside because they are somebody's, and their systems (`Windows 11`). */
+  workstations: { total: number; systems: string[] };
   /** Servers of `applied` whose record Apply changes, beside their software. */
   servers_to_update?: number;
   /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
@@ -152,6 +168,8 @@ export type InventoryPage<T> = { items: T[]; total: number; page: number; limit:
 
 export type InventoryListParams = {
   state?: InventoryServerState;
+  /** Software alone. */
+  type?: InventorySoftwareType;
   /** Those `waiting_for_server` counts. */
   waiting?: boolean;
   /** Those `servers_to_update` counts. */
@@ -177,11 +195,14 @@ export type InventorySkipped = { id: string; reason: string };
 export type InventoryDecisionAnswer<T> = { updated: number; skipped: InventorySkipped[]; items: T[]; left_links?: number };
 
 /** A target named by its identifiers only. */
-export type InventoryTargetRef =
-  | { kind: 'technology' | 'application'; id: string }
+export type InventoryProductRef =
   | { kind: 'catalog'; key: string }
   | { kind: 'cve_name'; vendor: string; product: string }
-  | { kind: 'new' | 'new_application'; name: string; editor: string | null };
+  | { kind: 'new'; name: string; editor: string | null };
+export type InventoryTargetRef =
+  | { kind: 'technology' | 'application'; id: string }
+  | (InventoryProductRef & { as: InventoryRecordKind })
+  | { kind: 'new_application'; name: string; editor: string | null; product?: InventoryProductRef };
 
 export type InventorySoftwareDecision = { action: 'link'; target: InventoryTargetRef } | { action: 'accept' } | { action: 'set_aside' };
 export type InventoryServerDecision =
@@ -207,6 +228,8 @@ export type InventoryApplication = {
     items: Array<{ id: string; name: string; action: 'create' | 'link'; asset: InventoryAssetRef | null; same_as: { id: string; name: string } | null }>;
   };
   technologies: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
+  /** Absent from the reports kept before. */
+  utilities?: { created: number; items: Array<{ target: InventoryTarget; servers: number }> };
   versions: { created: number; items: Array<{ technology: string; label: string }> };
   /** `items`: the first hundred created, then the first hundred updated. Absent from the reports kept before, as those of the operating systems. */
   links: { created: number; updated: number; /** Taken off their server, from a difference. */ removed?: number; unchanged: number; items?: Array<{ action: 'create' | 'update' | 'remove'; technology: string; version: string | null; server: string }> };
@@ -235,7 +258,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; servers_retired?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; servers_retired?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; utilities?: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };

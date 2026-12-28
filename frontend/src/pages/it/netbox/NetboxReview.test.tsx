@@ -105,7 +105,7 @@ net.handle = (method, url, sent) => {
   }
   if (route === 'POST /netbox/sync/preview') return plan(sent);
   if (route === 'POST /netbox/sync') { status = { ...status, sync: { ...status.sync, status: 'running' } }; return status; }
-  if (route === 'GET /inventory/summary') return { sources, software: {}, servers: {}, decided_by_kad: { software: 0, servers: 0 }, set_aside_reasons: {} };
+  if (route === 'GET /inventory/summary') return { sources, software: {}, servers: {}, ready_types: {}, utilities_inventoried: true, workstations: { total: 0, systems: [] }, decided_by_kad: { software: 0, servers: 0 }, set_aside_reasons: {} };
   if (route === 'GET /inventory/differences') return { items: [], total: 0 };
   if (route === 'POST /netbox/objects/ignore') {
     const row = record(`i${sent.external_id}`, `object ${sent.external_id}`, { external_id: sent.external_id, state: 'ignored' });

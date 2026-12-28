@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, apply, asset, decide, difference, host, linksOf, read, removeLink, runInventorySpec, serverNamed, software, softwareNamed, technology, type World,
+  inHouse, apply, asset, decide, difference, host, linksOf, read, removeLink, runInventorySpec, serverNamed, software, softwareNamed, technology, type World,
 } from './inventory.fixtures';
 
 // What a person takes off a server stays off (review of lot V6a of 26.12.5): whatever a next reading
@@ -86,7 +86,7 @@ async function testWrittenBack(world: World) {
 
 async function testAssignmentRemoved(world: World) {
   const srv = await asset(world, 'carhaix');
-  const erp = await application(world, 'Orion ERP');
+  const erp = await inHouse(world, 'Orion ERP');
   const list = [host('carhaix', [software('Orion', 'Orion ERP', '12.4')])];
   await read(world, list);
   await decide(world, 'Orion ERP', { action: 'link', target: { kind: 'application', id: erp } });

@@ -3,7 +3,8 @@ import { packagedNumber, packageVersion } from '../technologies/package-version'
 import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
-import { boundedText, INVENTORY_LINK_SOURCE, type InventorySource } from './inventory.types';
+import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
+import { boundedText, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
 import type { ObservedHost } from './server-recognition';
 import { softwareVersion } from './software-name';
 
@@ -96,9 +97,36 @@ export const leftLinkSql = (i: string): string => `CASE WHEN ${i}.applied_to LIK
 /** Whether something is written for a row, or a person deleted what was, in SQL: a link let go of is neither. */
 export const writtenOnceSql = (i: string): string => `(${i}.link_id IS NOT NULL OR ${i}.assignment_id IS NOT NULL OR ${i}.applied_to NOT LIKE 'link:%')`;
 
-/** `isPending`, in SQL, for a row of `inventory_installations` not missing. */
-export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL
-  THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL ELSE ${i}.link_id IS NOT NULL AND ${i}.applied_version <> ${i}.version END)`;
+/**
+ * What `applied_to` ends with once the version of an application was written, or found, on the server. Without
+ * a link, a person deleted that version: it is not written there again. An application developed in house has none.
+ */
+export const VERSION_WRITTEN = '|version';
+/** `isPending`, in SQL, for a row of `inventory_installations` not missing. An application on its server still waits for its version. */
+export const pendingSql = (i: string): string => `(${i}.missing_since IS NULL AND CASE WHEN ${i}.applied_version IS NULL THEN ${i}.link_id IS NULL AND ${i}.assignment_id IS NULL
+  WHEN ${i}.link_id IS NOT NULL THEN ${i}.applied_version <> ${i}.version
+  ELSE ${i}.assignment_id IS NOT NULL AND ${i}.applied_to NOT LIKE '%${VERSION_WRITTEN}' AND NOT EXISTS (
+    SELECT 1 FROM inventory_software house JOIN applications owned ON owned.tenant_id = house.tenant_id AND owned.id = house.application_id AND owned.in_house
+     WHERE house.tenant_id = ${i}.tenant_id AND house.id = ${i}.software_id) END)`;
+
+/** The software each application follows, in SQL: one at most, the first if two were ever written. */
+export const TRACKED = (tenant: string): string => `(SELECT DISTINCT ON (l.application_id) l.application_id, l.technology_id FROM application_technologies l
+    JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['application'])}
+   WHERE l.tenant_id = ${tenant} ORDER BY l.application_id, t.item_number)`;
+/** The rows of `inventory_software` that are ready, `technology_id` being also the software the application of the row follows. */
+export const FOLLOWED = (tenant: string): string => `(SELECT s.id, s.tenant_id, s.software_key, s.name, s.package_format, s.target, COALESCE(s.technology_id, followed.technology_id) AS technology_id
+    FROM inventory_software s LEFT JOIN ${TRACKED(tenant)} followed ON followed.application_id = s.application_id WHERE s.tenant_id = ${tenant} AND s.state = 'ready')`;
+
+/**
+ * Whether a row `s` of `inventory_software` would only make a new utility while the workspace does not list
+ * them: left aside as long as the setting says so, whatever the last reading stored. What a person decided
+ * stands, and a utility already recorded stays up to date. `$1`: the workspace. Never NULL: it is negated.
+ */
+export const LEFT_UTILITY = `COALESCE(s.decided_as IS DISTINCT FROM 'person' AND (SELECT w.metadata #>> '{it_ops,vulnerabilities,utilities_inventoried}' FROM tenants w WHERE w.id = $1) = 'false'
+    AND (s.state = 'to_decide' AND s.target_kind IS NULL AND s.target->>'choice' = '${NEW_UTILITY}'
+      OR s.state = 'ready' AND s.target_kind IN ('catalog', 'cve_name', 'new') AND s.target->>'as' = 'utility'
+         AND NOT EXISTS (SELECT 1 FROM technologies t WHERE t.tenant_id = $1${kindAnd('t', RECORD_KINDS)} AND t.catalog_key = s.target->>'key')
+         AND NOT EXISTS (SELECT 1 FROM technologies t WHERE t.tenant_id = $1${kindAnd('t', RECORD_KINDS)} AND lower(btrim(t.name)) = lower(btrim(s.target->>'name')))), false)`;
 
 export function planGroup(group: PlanGroup): GroupPlan {
   const plan: GroupPlan = { writes: [], held: [], fills: [], removed: [], unchanged: 0 };

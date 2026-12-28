@@ -1,5 +1,5 @@
 import type {
-  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventoryTarget,
+  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventorySoftwareType, InventoryTarget,
 } from '../api/endpoints/inventory';
 
 /**
@@ -43,6 +43,8 @@ export function aServer(id: string, name: string, more: Partial<InventoryServer>
 
 /** Recognised, nothing written, and a server to decide holds it. */
 const isWaiting = (row: InventorySoftware) => row.state === 'applied' && row.written === 0 && row.servers_to_decide > 0;
+/** The group a row is read in, as the server says it. */
+const typeOf = ({ target }: InventorySoftware): InventorySoftwareType | null => (!target ? null : target.kind === 'application' || target.kind === 'new_application' ? 'application' : target.as ?? 'technology');
 const named = (target: InventoryTarget | null) => (target && 'name' in target ? target.name : '');
 
 export class FakeInventory {
@@ -62,6 +64,8 @@ export class FakeInventory {
   /** The next answer to a route, once, in place of the usual one. */
   once = new Map<string, Answer>();
   read = true;
+  /** The setting: off, a new utility is left aside. */
+  utilities = true;
   private version = 1;
 
   constructor(software: InventorySoftware[] = [], servers: InventoryServer[] = []) {
@@ -79,7 +83,7 @@ export class FakeInventory {
     if (route === 'GET /inventory/glpi') return ok(this.glpi);
     if (route === 'POST /inventory/glpi/read') { this.glpi = { ...this.glpi, last: { ...this.glpi.last, status: 'running', trigger: 'manual' } }; return ok(this.glpi); }
     if (route === 'GET /inventory/summary') return ok(this.summary(params));
-    if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.software, params, this.softwareOrder(params)), params));
+    if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.listed(), params, this.softwareOrder(params)).filter((row) => !params.type || row.type === params.type), params));
     if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => (!params.updates || !!row.updates) && (!params.action || row.proposal?.action === params.action)), params));
     if (route === 'GET /inventory/differences') {
       const q = String(params.q ?? '').toLowerCase();
@@ -120,14 +124,24 @@ export class FakeInventory {
     return { status: 404, data: { message: `No route ${route}` } };
   }
 
+  /** The software as its lists give it. */
+  private listed(): InventorySoftware[] {
+    return this.software.map(({ ruled: _ruled, ...row }) => {
+      const type = typeOf(row);
+      const left = !this.utilities && row.state === 'ready' && type === 'utility' && row.decided_by !== 'person' && row.target?.kind !== 'technology';
+      return { ...row, type, ...(left ? { state: 'set_aside' as const, reason: 'utility' } : {}) };
+    });
+  }
+
   private summary(params: Params) {
     const of = (source: string) => this.servers.filter((row) => row.source === source).length;
     const servers = this.servers.filter(({ source }) => !params.source || source === params.source);
-    const software = this.software.filter(({ sources }) => !params.source || sources.includes(String(params.source)));
+    const software = this.listed().filter(({ sources }) => !params.source || sources.includes(String(params.source)));
     const held = ['file', 'glpi'].filter((source) => of(source) > 0);
     const count = (rows: Array<{ state: string }>, states: string[]) => Object.fromEntries(states.map((state) => [state, rows.filter((row) => row.state === state).length]));
     const reasons = (rows: Array<{ state: string; reason: string }>) => rows.filter(({ state }) => state === 'set_aside')
       .reduce<Record<string, number>>((all, { reason }) => ({ ...all, [reason]: (all[reason] ?? 0) + 1 }), {});
+    const desks = servers.filter(({ state, reason }) => state === 'set_aside' && reason === 'workstation');
     const states = ['to_decide', 'ready', 'applied', 'set_aside'];
     return {
       servers_to_update: servers.filter((row) => row.state === 'applied' && row.updates).length,
@@ -135,6 +149,9 @@ export class FakeInventory {
       sources: this.read ? (held.length > 0 ? held : ['file']).map((source) => ({ source, last_read_at: '2026-12-26T10:43:00Z', filename: source === 'file' ? 'inventory.csv' : null, servers: of(source), installations: 973 })) : [],
       software: count(software, states),
       servers: count(servers, [...states, 'missing']),
+      ready_types: Object.fromEntries(['application', 'technology', 'utility'].map((type) => [type, software.filter((row) => row.state === 'ready' && row.type === type).length])),
+      utilities_inventoried: this.utilities,
+      workstations: { total: desks.length, systems: Array.from(new Set(desks.map(({ os }) => os?.name ?? ''))) },
       decided_by_kad: { software: this.software.filter(({ decided_by }) => decided_by === 'kad').length, servers: this.servers.filter(({ decided_by }) => decided_by === 'kad').length },
       suggested_by_kad: { software: software.filter(({ state, suggested }) => state === 'to_decide' && suggested).length, servers: servers.filter(({ state, suggested }) => state === 'to_decide' && suggested).length },
       set_aside_reasons: { software: { ...zero, ...reasons(software) }, servers: reasons(servers) },
@@ -179,6 +196,7 @@ export class FakeInventory {
         const seen = (body.choices as Record<string, string> | undefined)?.[id];
         if (proposed && seen && seen !== proposed) { skipped.push({ id, reason: 'changed' }); return; }
         if (proposed === 'set_aside') decision.action = 'set_aside';
+        if (proposed === 'utility') Object.assign(decision, { action: 'link', target: { kind: 'new', name: row.name, as: 'utility' } });
       }
       const by = { decided_by: 'person', decided_by_name: 'Ada Example', reason: 'person', decision_note: body.note ?? null, suggested: null };
       if (decision.action === 'set_aside') Object.assign(row, by, { state: 'set_aside', target: null, proposal: null, asset: null });
@@ -200,16 +218,19 @@ export class FakeInventory {
     const servers = this.servers.filter(({ state }) => state === 'ready');
     const creates = servers.filter(({ proposal }) => proposal?.action === 'create');
     const fresh = software.filter(({ target }) => target?.kind !== 'technology' && target?.kind !== 'application');
+    const made = (type: InventorySoftwareType) => fresh.filter((row) => typeOf(row) === type);
+    const createdAs = (type: InventorySoftwareType) => ({ created: made(type).length, items: made(type).slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) });
     return {
       servers: { created: creates.length, linked: servers.length - creates.length, asked: 0, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset, same_as: null })) },
-      technologies: { created: fresh.length, items: fresh.slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) },
+      technologies: createdAs('technology'),
+      utilities: createdAs('utility'),
       versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
       links: {
         created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0,
         items: software.slice(0, 100).map(({ target }) => ({ action: 'create' as const, technology: named(target), version: '2.4.58', server: 'SRV-01' })),
       },
       operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })) },
-      applications: { assigned: 0, withheld: 0, items: [] },
+      applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [] },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,
       updated: { servers: this.differences.filter(({ answer }) => answer === 'take').length, items: [] },

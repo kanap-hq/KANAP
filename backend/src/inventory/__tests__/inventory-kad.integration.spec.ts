@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, asset, contextOf, createHarness, host, linksOf, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology,
+  inHouse, asset, contextOf, createHarness, host, linksOf, published, read, refused, rolledBack, rowsOf, seed, serverNamed, software, softwareNamed, technology,
   type World,
 } from './inventory.fixtures';
 
@@ -40,7 +40,7 @@ async function testQuestions(world: World) {
   const { editor } = await company(world);
   const { software: list, servers } = await questions(world);
   assert.deepEqual([list.items.map(({ name }) => name).sort(), servers.total], [['Alpha Tool', 'Orion Editor', 'Orion Suite'], 0]);
-  assert.deepEqual((await asked(world, 'Alpha Tool')).choices, ['set_aside', 'ask_person']);
+  assert.deepEqual((await asked(world, 'Alpha Tool')).choices, ['utility', 'set_aside', 'ask_person']);
 
   const other = await asked(world, 'Orion Editor');
   assert.deepEqual(other.choices, [`technology:${editor.id}`, 'set_aside', 'ask_person']);
@@ -189,7 +189,7 @@ async function testDoubts(world: World) {
 /** An application the person cannot write stays with a person who may, and is not named. */
 async function testApplications(world: World) {
   await asset(world, 'auray-app');
-  const erp = await application(world, 'Orion ERP', ['prod']);
+  const erp = await inHouse(world, 'Orion ERP', ['prod']);
   await read(world, [host('auray-app', [software('Orion', 'Orion ERP', '12.4')])]);
   const row = await softwareNamed(world, 'Orion ERP');
   for (const permissions of [{ infrastructure: 'admin' }, { infrastructure: 'admin', applications: 'reader' }] as Array<Record<string, string>>) {
@@ -411,7 +411,7 @@ async function testStaleSuggestion(world: World) {
 async function testSuggestedApplication(world: World) {
   const { controller } = world.h;
   await asset(world, 'auray-app');
-  const erp = await application(world, 'Orion ERP', ['prod']);
+  const erp = await inHouse(world, 'Orion ERP', ['prod']);
   await read(world, [host('auray-app', [software('Orion', 'Orion ERP', '12.4')])]);
   const row = await asked(world, 'Orion ERP');
   const choice = `application:${erp}`;

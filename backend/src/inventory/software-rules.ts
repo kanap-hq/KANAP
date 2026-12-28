@@ -1,3 +1,5 @@
+import type { RecordKind } from '../technologies/software-kind';
+
 /**
  * The rules Kadratis ships to read a software of an inventory: which product a package or a name is,
  * and which are not products. They are data, read in this order, the first that answers wins; the
@@ -12,7 +14,8 @@ export type SoftwareRuleOutcome =
   | { set_aside: 'system_component' | 'built_in_app' | 'update' | 'library' | 'operating_system' }
   /** The product CVE.org publishes under a name the list of programs does not write; without the CVE.org list, the names decide. */
   | { cve: { vendor: string; product: string } }
-  | { ask: 'agent' | 'client'; cve?: { vendor: string; product: string } };
+  /** The client of a product, under the name of its server: on Windows it is the client, elsewhere a question. */
+  | { client: { name: string; editor: string } };
 
 export type SoftwareRule = {
   /** On the name in lower case: the package's, or the software's without version, architecture and language. */
@@ -24,6 +27,8 @@ export type SoftwareRule = {
 };
 
 const product = (catalog: string, name: RegExp, ...examples: string[]): SoftwareRule => ({ name, outcome: { catalog }, examples });
+
+const client = (name: RegExp, editor: string, target: string, ...examples: string[]): SoftwareRule => ({ name, outcome: { client: { name: target, editor } }, examples });
 
 /** Packages of a distribution that are a product of their own. Every other package is set aside. */
 export const PACKAGE_RULES: readonly SoftwareRule[] = [
@@ -84,7 +89,7 @@ export const PACKAGE_RULES: readonly SoftwareRule[] = [
   product('proxmox-ve', /^pve-manager$/, 'pve-manager'),
   product('ceph', /^ceph-osd$/, 'ceph-osd'),
   { name: /^(?:apache-)?netbeans$/, outcome: { cve: { vendor: 'Apache Software Foundation', product: 'Apache NetBeans' } }, examples: ['netbeans'] },
-  { name: /^glpi-agent$/, outcome: { ask: 'agent', cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['glpi-agent'] },
+  { name: /^glpi-agent$/, outcome: { cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['glpi-agent'] },
 ];
 
 const MICROSOFT = /^microsoft\b/;
@@ -141,9 +146,16 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   // CVE.org keeps the bare name for the Edge that ended in 2021.
   { name: /^microsoft edge$/, publisher: MICROSOFT, outcome: { cve: { vendor: 'Microsoft', product: 'Microsoft Edge (Chromium-based)' } }, examples: ['Microsoft Corporation|Microsoft Edge'] },
   // The program of a workstation has the name of the server it talks to: two products, only one with the server's flaws.
-  { name: /^(?:nextcloud|owncloud|seafile|mattermost|rocket\.chat|zulip|bitwarden|zimbra|jitsi(?: meet)?)$/, outcome: { ask: 'client' }, examples: ['Nextcloud GmbH|Nextcloud', 'Bitwarden Inc.|Bitwarden', '8x8 Inc.|Jitsi Meet'] },
-  // The agents of the inventory and of the monitoring: a person says whether to follow them.
-  { name: /^glpi[- ]agent$/, outcome: { ask: 'agent', cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['GLPI Agent 1.7'] },
+  client(/^nextcloud$/, 'Nextcloud', 'Nextcloud Desktop', 'Nextcloud GmbH|Nextcloud'),
+  client(/^owncloud$/, 'ownCloud', 'ownCloud Desktop', 'ownCloud GmbH|ownCloud'),
+  client(/^seafile$/, 'Seafile', 'Seafile Client', 'Seafile Ltd.|Seafile'),
+  client(/^mattermost$/, 'Mattermost', 'Mattermost Desktop', 'Mattermost, Inc.|Mattermost'),
+  client(/^rocket\.chat$/, 'Rocket.Chat', 'Rocket.Chat Desktop', 'Rocket.Chat Support|Rocket.Chat'),
+  client(/^zulip$/, 'Zulip', 'Zulip Desktop', 'Kandra Labs, Inc.|Zulip'),
+  client(/^bitwarden$/, 'Bitwarden', 'Bitwarden Desktop', 'Bitwarden Inc.|Bitwarden'),
+  client(/^zimbra$/, 'Zimbra', 'Zimbra Desktop', 'Zimbra'),
+  client(/^jitsi(?: meet)?$/, '8x8', 'Jitsi Meet Desktop', '8x8 Inc.|Jitsi Meet'),
+  { name: /^glpi[- ]agent$/, outcome: { cve: { vendor: 'GLPI Project', product: 'GLPI Agent' } }, examples: ['GLPI Agent 1.7'] },
 ];
 
 /** The rule that answers for a name, if one does. */
@@ -155,3 +167,31 @@ export function ruleFor(rules: readonly SoftwareRule[], name: string, publisher:
 
 /** The names of CVE.org the rules lead to. */
 export const RULED_CVE_PRODUCTS: readonly string[] = [...PACKAGE_RULES, ...SOFTWARE_RULES].flatMap(({ outcome }) => ('cve' in outcome && outcome.cve ? [outcome.cve.product] : []));
+
+export type TypeRule = { /** On the name of the product, in lower case. */ name: RegExp; type: RecordKind; examples: readonly string[] };
+const utility = (name: RegExp, ...examples: string[]): TypeRule => ({ name, type: 'utility', examples });
+
+/** What a product is before its place in the catalog says it: what one installs on a server to work on it, and no application depends on. */
+export const TYPE_RULES: readonly TypeRule[] = [
+  // The agents, first: the one of a monitoring platform is not the platform.
+  utility(/\bagent\b/, 'GLPI Agent', 'Zabbix Agent 2', 'Veeam Agent for Microsoft Windows', 'Cortex XDR agent'),
+  utility(/^(?:vmware tools|open-vm-tools|qemu guest agent|virtio-win.*|.*guest additions)$/, 'VMware Tools', 'open-vm-tools', 'Oracle VM VirtualBox Guest Additions'),
+  utility(/^microsoft defender antivirus$/, 'Microsoft Defender Antivirus'),
+  // Browsers.
+  utility(/^(?:google )?chrome\b|^chromium$|^(?:mozilla )?firefox\b|^microsoft edge\b|^(?:brave|vivaldi|opera)(?: browser| stable)?$/, 'Google Chrome', 'Chrome', 'Mozilla Firefox ESR', 'Microsoft Edge', 'Microsoft Edge (Chromium-based)', 'Brave'),
+  // Office tools, mail and messaging.
+  utility(/^(?:microsoft )?office(?: |$)(?!.*(?:web apps|online) server)|^microsoft 365\b|^microsoft (?:outlook|word|excel|powerpoint|access|visio|project|onenote|onedrive|teams)\b(?!.*server)/, 'Microsoft Office LTSC Standard 2021', 'Microsoft 365 Apps for enterprise', 'Microsoft OneDrive', 'Microsoft Teams', 'Microsoft Visio Professional'),
+  utility(/^(?:libreoffice|(?:apache )?openoffice|onlyoffice desktop editors|onedrive)\b/, 'LibreOffice', 'Apache OpenOffice', 'ONLYOFFICE Desktop Editors'),
+  utility(/^(?:mozilla )?thunderbird\b|^(?:slack|zoom|zoom workplace|zoom client.*|cisco webex.*|webex)$/, 'Mozilla Thunderbird', 'Zoom Workplace', 'Slack'),
+  utility(/^(?:adobe )?(?:acrobat|reader)\b|^foxit\b.*(?:reader|editor)|^pdf24\b|^sumatrapdf$|^pdfcreator$/, 'Adobe Acrobat Reader', 'Adobe Acrobat (64-bit)', 'Foxit PDF Reader', 'PDFCreator'),
+  // Administration tools.
+  utility(/^(?:putty|kitty|winscp|filezilla(?: client)?|mobaxterm|mremoteng|remote desktop manager|remote desktop connection manager|teamviewer|anydesk|(?:tight|real|ultra)?vnc(?: (?:viewer|server))?|rustdesk)$/, 'PuTTY', 'WinSCP', 'FileZilla', 'mRemoteNG', 'TeamViewer', 'TightVNC'),
+  utility(/^(?:notepad\+\+|7-?zip|winrar|peazip|keepass(?:xc)?|vlc(?: media player)?|greenshot|irfanview|treesize\b.*|windirstat|everything|sysinternals\b.*|process explorer|cpu-z|crystaldiskinfo|rufus)$/, 'Notepad++', '7-Zip', 'KeePass', 'KeePassXC', 'VLC media player', 'TreeSize Free'),
+  utility(/^(?:wireshark|npcap\b.*|winpcap|nmap|advanced ip scanner|iperf3?|curl|wget|winget|microsoft visual studio code|visual studio code|git|tortoise(?:git|svn)|postman)$/, 'Wireshark', 'Npcap OEM', 'Nmap', 'Microsoft Visual Studio Code', 'Git', 'TortoiseGit'),
+  utility(/^(?:pgadmin(?: \d+)?|dbeaver\b.*|heidisql|mysql workbench|(?:microsoft )?sql server management studio|azure data studio|sql developer|robo 3t|mongodb compass)$/, 'pgAdmin', 'pgAdmin 4', 'DBeaver', 'HeidiSQL', 'SQL Server Management Studio', 'MySQL Workbench'),
+  // The client of a product is never its server.
+  utility(/\b(?:client|viewer|desktop)$/, 'Nextcloud Desktop', 'Seafile Client', 'Docker Desktop', 'UltraVNC Viewer'),
+];
+
+/** The type of a product by its name, when a shipped rule says it. */
+export const typeRuleFor = (name: string): TypeRule | null => TYPE_RULES.find((rule) => rule.name.test(name.trim().toLowerCase())) ?? null;

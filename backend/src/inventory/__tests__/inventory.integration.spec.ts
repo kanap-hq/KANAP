@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import {
-  application, apply, asset, contextOf, createHarness, createHere, decide, decideServer, difference, host, id, linksOf, names, PROD, published, read, refused, rolledBack, rowsOf, seed, serverNamed,
+  inHouse, apply, asset, contextOf, createHarness, createHere, decide, decideServer, difference, host, id, linksOf, names, PROD, published, read, refused, rolledBack, rowsOf, seed, serverNamed,
   software, softwareNamed, technology, withoutCveList,
   type Harness, type World, unplaced,
 } from './inventory.fixtures';
@@ -70,7 +70,7 @@ async function testWholePath(world: World) {
 
   // First application: the only server that has a record. The others wait, and are counted.
   const first = await controller.preview({}, world.ctx);
-  assert.deepEqual([first.servers.linked, first.servers.created, first.links.created, first.technologies.created], [1, 0, 1, 1]);
+  assert.deepEqual([first.servers.linked, first.servers.created, first.links.created, first.technologies.created, first.utilities.created], [1, 0, 1, 0, 1]);
   assert.deepEqual([first.waiting.servers, first.waiting.software, first.waiting.installations], [2, 3, 7]);
   assert.equal((await rowsOf(world)).technologies, before.technologies, 'a preview writes nothing');
   const report = await apply(world, { digest: first.digest });
@@ -313,12 +313,12 @@ async function testOneSystemTwoLabels(world: World) {
 async function testAskedInDoubt(world: World) {
   await asset(world, 'quimper-app');
   const editor = await technology(world, 'Orion Editor', 'Contoso');
-  const monitor = await application(world, 'Orion Monitor');
+  const monitor = await inHouse(world, 'Orion Monitor');
   await published(world.mg, 'Orion', 'Orion Suite', 2);
   await read(world, [host('quimper-app', [software('Northwind', 'Orion Editor', '3.1'), software('Orion', 'Orion Monitor', '9.4'), software('Orion', 'Orion Suite', '7.0'), software(null, 'Orion Suite', '6.0')])]);
   const same = await softwareNamed(world, 'Orion Editor');
   assert.deepEqual([same.state, same.reason, same.candidates], ['to_decide', 'publisher_differs', [{
-    kind: 'technology', id: editor.id, reference: same.candidates[0].reference, name: 'Orion Editor', editor: 'Contoso',
+    kind: 'technology', as: 'technology', id: editor.id, reference: same.candidates[0].reference, name: 'Orion Editor', editor: 'Contoso',
     choice: `technology:${editor.id}`, same_publisher: false, exact_name: true, known_cves: null, known_exploited: null,
   }]]);
   const app = await softwareNamed(world, 'Orion Monitor');
@@ -502,7 +502,7 @@ async function testOneRecordForTwoSources(world: World) {
   };
 
   // Together, by serial number, full name or name: what is announced is what is done.
-  await application(world, 'Billing');
+  await inHouse(world, 'Billing');
   const cases: Array<[string, Record<string, string>, string, Record<string, string>]> = [
     ['vannes-db', { serial: 'SN-77A1' }, 'other-name', { serial: 'sn-77a1' }],
     ['arradon', { fqdn: 'arradon.example.test' }, 'Arradon.example.test', { fqdn: 'arradon.example.test' }],
@@ -551,7 +551,7 @@ async function testOneRecordForTwoSources(world: World) {
   assert.deepEqual([seen.state, seen.reason, seen.decided_by], ['applied', 'serial', 'rule'], 'the rules gave it the record, not the person');
 
   // An application both sources see there is assigned once.
-  const app = await application(world, 'Payroll');
+  const app = await inHouse(world, 'Payroll');
   const twice = [host('muzillac', [software('Contoso', 'Payroll', '4.1')], {})];
   await read(world, twice, false);
   await glpi(twice);
@@ -596,7 +596,7 @@ async function testApplications(world: World) {
   const { controller } = world.h;
   const srv = await asset(world, 'auray-app');
   await asset(world, 'auray-test', { environment: 'test' });
-  const erp = await application(world, 'Orion ERP', ['prod']);
+  const erp = await inHouse(world, 'Orion ERP', ['prod']);
   const list = [software('Orion', 'Orion ERP', '12.4')];
   await read(world, [host('auray-app', list), host('auray-test', list)]);
   const row = await softwareNamed(world, 'Orion ERP');
@@ -636,7 +636,7 @@ async function testApplications(world: World) {
 /** The assistant and MCP: the lists of the screen, for the same people, and what they may not read said. */
 async function testAssistant(world: World) {
   await asset(world, 'auray-app');
-  const erp = await application(world, 'Orion ERP', ['prod']);
+  const erp = await inHouse(world, 'Orion ERP', ['prod']);
   await read(world, [host('auray-app', [software('Orion', 'Orion ERP', '12.4'), software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')])]);
   const person = async (permissions: Record<string, string>) => {
     const tag = Math.random().toString(36).slice(2, 10);

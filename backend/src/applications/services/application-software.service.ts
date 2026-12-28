@@ -1,13 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
-import { AuditService } from '../../audit/audit.service';
+import { AuditService, type AuditSourceOptions } from '../../audit/audit.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
 import { InventoryNamesService } from '../../inventory/inventory-names.service';
 import { branchOf, type PlanVersion } from '../../inventory/inventory-plan';
 import type { SoftwareTarget } from '../../inventory/inventory.types';
 import { softwareIdentity } from '../../inventory/software-name';
-import { NameIndex, recognize } from '../../inventory/software-recognition';
+import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../technologies/installed-version';
 import { everyKind, kindAnd } from '../../technologies/software-kind';
@@ -59,7 +59,7 @@ export type ApplicationSoftware = {
 
 export type ApplicationSoftwareChoice = { target: ApplicationSoftwareTarget; name: string; editor: string | null; applications: ApplicationName[] };
 
-export type ApplicationSoftwareOpts = { manager: EntityManager; tenantId: string; userId?: string | null; accessScope?: ParticipationAccessScope };
+export type ApplicationSoftwareOpts = { manager: EntityManager; tenantId: string; userId?: string | null; accessScope?: ParticipationAccessScope; /** The source an import names; the screen leaves it out. */ audit?: AuditSourceOptions };
 
 /** Of each kind, in one answer. */
 const CHOICES = 10;
@@ -101,6 +101,19 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     await this.setInHouse(app.id, body.in_house === true, opts);
     if (wanted && before?.id !== wanted) await this.follow(app, wanted, opts);
     return this.read(app, opts);
+  }
+
+  /**
+   * The software an import read for this application, which keeps the one it follows already. The import then
+   * writes the versions it read; the one a person had typed is not carried to the servers.
+   */
+  async followRead(idOrRef: string, target: ApplicationSoftwareTarget, cveNames: ReadonlyArray<{ vendor: string; product: string }> | null, opts: ApplicationSoftwareOpts): Promise<string> {
+    const app = await this.lock(idOrRef, opts);
+    const own = await trackedSoftware(opts.manager, opts.tenantId, app.id);
+    if (own) return own.id;
+    const id = await this.softwareOf(target, app, opts, cveNames);
+    await this.links.setApplicationTechnology(app.id, id, true, {}, this.linkOpts(opts));
+    return id;
   }
 
   async setAlerts(idOrRef: string, enabled: unknown, opts: ApplicationSoftwareOpts): Promise<ApplicationSoftware> {
@@ -178,8 +191,8 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
 
   // ==================== WHAT THE APPLICATION IS ====================
 
-  private linkOpts({ manager, tenantId, userId }: ApplicationSoftwareOpts): LinkOpts {
-    return { manager, tenantId, userId: userId ?? null, kind: 'application' };
+  private linkOpts({ manager, tenantId, userId, audit }: ApplicationSoftwareOpts): LinkOpts {
+    return { manager, tenantId, userId: userId ?? null, audit, kind: 'application' };
   }
 
   /** The application, held for the time of the write: one tracked software at most. */
@@ -210,8 +223,8 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     }
   }
 
-  /** The software a target is, created when no application follows it yet. */
-  private async softwareOf(raw: unknown, app: Application, opts: ApplicationSoftwareOpts): Promise<string> {
+  /** The software a target is, created when no application follows it yet. `cveNames`: the spellings of a published name, when the caller has them. */
+  private async softwareOf(raw: unknown, app: Application, opts: ApplicationSoftwareOpts, cveNames: ReadonlyArray<{ vendor: string; product: string }> | null = null): Promise<string> {
     const { manager: mg, tenantId } = opts;
     const target = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     if (target.kind === 'software') {
@@ -236,7 +249,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     );
     if (same) return same.id;
     const editor = target.editor === undefined ? app.editor : optionalText(target.editor, 'Editor', 200);
-    const cve_names = target.kind === 'cve_name' ? await this.names.spellings(mg, { vendor: vendor!, product: product! }, [app.editor]) : [];
+    const cve_names = target.kind === 'cve_name' ? cveNames ?? await this.names.spellings(mg, { vendor: vendor!, product: product! }, [app.editor]) : [];
     return (await this.technologies.create({ name, editor, cve_names } as Parameters<TechnologiesService['create']>[0], this.linkOpts(opts))).id;
   }
 
@@ -352,24 +365,25 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     const software = softwareIdentity({ name: app.name, publisher: app.editor, version: app.version } as Parameters<typeof softwareIdentity>[0]);
     if (!software) return null;
     const nobody = new NameIndex([]);
-    const { reason, target, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software])), technologies: nobody, applications: nobody });
+    const { reason, target, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software])), technologies: nobody, applications: nobody, followers: () => [], application: () => null });
     const named = (found: SoftwareTarget) => 'name' in found && found.name.toLowerCase() === software.name.toLowerCase();
     const found = target ?? (['publisher_missing', 'publisher_differs', 'several_candidates'].includes(reason) ? candidates[0] : reason === 'name_close' ? candidates.find(named) : undefined);
     return found ? this.asked(found, mg, tenantId) : null;
   }
 
   private async asked(found: SoftwareTarget, mg: EntityManager, tenantId: string): Promise<ApplicationSoftware['suggestion']> {
-    if (found.kind === 'cve_name') return { target: found, name: found.name, editor: found.editor };
+    const published = productOf(found);
+    if (published?.kind === 'cve_name') return { target: published, name: published.name, editor: published.editor };
     let key = found.kind === 'catalog' ? found.key : null;
     if (found.kind === 'technology') {
       const [row]: Array<{ name: string; editor: string | null; catalog_key: string | null; cve_names: Array<{ vendor: string; product: string }> }> = await mg.query(
         `SELECT name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('a product is the same one whatever the workspace has it as')}`, [tenantId, found.id],
       );
       key = row?.catalog_key ?? null;
-      const [published] = row?.cve_names ?? [];
+      const [cve] = row?.cve_names ?? [];
       if (row && !key) {
         const { name, editor } = row;
-        return { target: published ? { kind: 'cve_name', vendor: published.vendor, product: published.product, name, editor } : { kind: 'new', name, editor }, name, editor };
+        return { target: cve ? { kind: 'cve_name', vendor: cve.vendor, product: cve.product, name, editor } : { kind: 'new', name, editor }, name, editor };
       }
     }
     const product = key ? this.catalog.shippedProduct(key) : undefined;

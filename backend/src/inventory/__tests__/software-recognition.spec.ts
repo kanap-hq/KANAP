@@ -8,8 +8,8 @@ import { catalogSuggester } from '../inventory-names.service';
 import type { InventorySoftware, SoftwareTarget } from '../inventory.types';
 import { boundedText } from '../inventory.types';
 import { nameWithoutVariant, shownPublisher, softwareIdentity, softwareVersion } from '../software-name';
-import { factsOf, NameIndex, recognize, type Named, type RecognitionNames } from '../software-recognition';
-import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES } from '../software-rules';
+import { alignProducts, factsOf, NameIndex, recognize, targetKey, type KnownApplication, type Named, type RecognitionNames } from '../software-recognition';
+import { PACKAGE_RULES, ruleFor, SOFTWARE_RULES, TYPE_RULES, typeRuleFor } from '../software-rules';
 
 /** How a software of an inventory is known, and recognised (lot V6a of 26.12.5). Pure: no database. */
 assert.ok(readdirSync(__dirname).length > 0);
@@ -99,8 +99,9 @@ const catalog = (entry: string, editor: string, name: string): Named => named({ 
 const cve = (vendor: string, product: string, count: number): Named => named({ kind: 'cve_name', vendor, product, name: product, editor: vendor }, vendor, product, count);
 const technology = (id: string, editor: string | null, name: string): Named => named({ kind: 'technology', id }, editor, name);
 const application = (id: string, name: string): Named => named({ kind: 'application', id }, null, name);
+type Known = Partial<Omit<KnownApplication, 'id'>> & { /** The product it follows, by its key. */ follows?: string };
 
-function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applications', Named[]>> = {}): RecognitionNames {
+function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applications', Named[]>> & { known?: Record<string, Known> } = {}): RecognitionNames {
   const entries = over.catalog ?? [catalog('prtg', 'Paessler', 'PRTG Network Monitor'), catalog('apache-http-server', 'Apache', 'Apache HTTP Server'), catalog('nginx', 'F5', 'NGINX')];
   const published = over.cve ?? [cve('Google', 'Chrome', 7000), cve('microsoft', 'Microsoft Edge', 180), cve('Microsoft Corporation', 'Microsoft Edge', 90), cve('keepassxreboot', 'KeePassXC', 2), cve('semaphoreui', 'semaphore', 4), cve('GLPI Project', 'GLPI Agent', 3)];
   const suggest = catalogSuggester(entries.map(({ target }) => ({ ...target, cpe_products: [], cve_names: [] }) as unknown as CatalogProduct));
@@ -111,6 +112,8 @@ function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applic
       return product && target ? { target, sure: factsOf({ name, publisher }, [{ vendor: product.editor, product: product.name }]).same_publisher === true } : null;
     },
     technologies: new NameIndex(over.technologies ?? []), catalog: new NameIndex(entries), cve: new NameIndex(published), applications: new NameIndex(over.applications ?? []),
+    application: (id) => ({ id, editor: over.known?.[id]?.editor ?? null, in_house: over.known?.[id]?.in_house ?? false, tracks: !!over.known?.[id]?.follows }),
+    followers: (product) => Object.entries(over.known ?? {}).flatMap(([id, { follows }]) => (follows === targetKey(product) ? [id] : [])),
     ofCatalog: (wanted) => {
       const target = entries.find((entry) => entry.target.kind === 'catalog' && entry.target.key === wanted)?.target;
       return target?.kind === 'catalog' ? { target, sure: true, names: [{ vendor: target.editor, product: target.name }] } : null;
@@ -118,12 +121,12 @@ function names(over: Partial<Record<'technologies' | 'catalog' | 'cve' | 'applic
     ofCve: (vendor, product) => published.find(({ target }) => target.kind === 'cve_name' && target.vendor === vendor && target.product === product)?.target ?? null,
   };
 }
-const read = (seen: InventorySoftware, given = names()) => recognize(identity(seen), given);
+const read = (seen: InventorySoftware, given = names(), systems: string[] = []) => recognize(identity(seen), given, systems);
 const summary = ({ state, reason, candidates }: ReturnType<typeof read>) => [state, reason, candidates.length];
 
 // One sure answer: the name and the publisher. The most published spelling of one product is taken.
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome', version: '159.0' })), ['ready', 'cve_name', 1]);
-assert.deepEqual(read({ publisher: 'Microsoft Corporation', name: 'Microsoft Edge', version: '159.0' }).target, { kind: 'cve_name', vendor: 'microsoft', product: 'Microsoft Edge', name: 'Microsoft Edge', editor: 'microsoft' });
+assert.deepEqual(read({ publisher: 'Microsoft Corporation', name: 'Microsoft Edge', version: '159.0' }).target, { kind: 'cve_name', vendor: 'microsoft', product: 'Microsoft Edge', name: 'Microsoft Edge', editor: 'microsoft', as: 'utility' });
 assert.deepEqual(read({ publisher: 'Ubuntu', name: 'apache2', version: '2.4.58-1ubuntu8.21' }).target, { kind: 'catalog', key: 'apache-http-server', name: 'Apache HTTP Server', editor: 'Apache' });
 
 // In doubt, a question: no publisher, another one, two products, a name that only starts alike, nothing known.
@@ -187,11 +190,54 @@ for (const [index, product] of all.entries()) {
 assert.deepEqual(read({ publisher: 'Google LLC', name: 'Google Chrome' }, names({ technologies: [technology('t1', 'Google', 'Chrome')] })).target, { kind: 'technology', id: 't1' });
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome' }, names({ technologies: [technology('t1', null, 'Google Chrome')] }))), ['to_decide', 'publisher_differs', 2]);
 
-// A catalog product that is also an application of the workspace: a person says which.
-const both = read({ publisher: 'Paessler GmbH', name: 'PRTG Network Monitor' }, names({ applications: [application('a1', 'PRTG Network Monitor')] }));
-assert.deepEqual(summary(both), ['to_decide', 'also_application', 2]);
-assert.equal(both.target, null);
-assert.deepEqual(both.candidates.map((target) => target.kind), ['catalog', 'application']);
+// The application of the workspace that has the name of the software is that software, and follows its product.
+const prtg = { publisher: 'Paessler GmbH', name: 'PRTG Network Monitor', version: '26.2.116.1542' };
+const product = { kind: 'catalog', key: 'prtg', name: 'PRTG Network Monitor', editor: 'Paessler' };
+const mine = [application('a1', 'PRTG Network Monitor')];
+const joined = read(prtg, names({ applications: mine }));
+assert.deepEqual(summary(joined), ['ready', 'application_name', 1]);
+assert.deepEqual(joined.target, { kind: 'application', id: 'a1', product });
+assert.equal(read(prtg, names({ applications: mine, known: { a1: { editor: 'Paessler AG' } } })).state, 'ready');
+// In doubt, a person says: the technology is there too, the application is made in house, or two have the name, or another publisher's, or it follows something else.
+for (const [reason, given] of Object.entries({
+  technology: names({ applications: mine, technologies: [technology('t1', 'Paessler', 'PRTG Network Monitor')] }), in_house: names({ applications: mine, known: { a1: { in_house: true } } }),
+  two: names({ applications: [...mine, application('a2', 'PRTG Network Monitor')] }), namesake: names({ applications: mine, known: { a1: { editor: 'Contoso' } } }), other: names({ applications: mine, known: { a1: { follows: 'catalog:grafana' } } }),
+})) assert.deepEqual([read(prtg, given).state, read(prtg, given).reason, read(prtg, given).target, read(prtg, given).candidates.some(({ kind }) => kind === 'application')], ['to_decide', 'also_application', null, true], reason);
+// The one that follows the product is it, whatever its name; two that do are a question.
+const follower = { follows: 'catalog:prtg' };
+assert.deepEqual(read(prtg, names({ known: { a7: { ...follower, in_house: true } } })).target, { kind: 'application', id: 'a7', product });
+assert.deepEqual(summary(read(prtg, names({ known: { a7: follower, a8: follower } }))), ['to_decide', 'also_application', 3]);
+// Nobody knows the product, or the inventory gives no publisher: the name is enough, and the product is the one the application's editor confirms.
+assert.deepEqual(read({ publisher: 'Contoso', name: 'Payroll Suite' }, names({ applications: [application('a1', 'Payroll Suite')] })).target, { kind: 'application', id: 'a1', product: { kind: 'new', name: 'Payroll Suite', editor: 'Contoso' } });
+const unnamed = (editor: string | null) => read({ name: 'semaphore' }, names({ applications: [application('a1', 'Semaphore')], known: { a1: { editor } } })).target as { product: { kind: string } };
+assert.deepEqual([unnamed('SemaphoreUI').product.kind, unnamed(null).product.kind], ['cve_name', 'new']);
+
+// Nextcloud on Windows is its client: a utility, never the application of that name nor the server of the catalog. Elsewhere, a question.
+const cloud = names({ catalog: [catalog('nextcloud', 'Nextcloud', 'Nextcloud Server')], applications: [application('a1', 'Nextcloud')] });
+const nextcloud = { publisher: 'Nextcloud GmbH', name: 'Nextcloud', version: '33.0.4' };
+assert.deepEqual(read(nextcloud, cloud, ['Microsoft Windows Server 2022']).target, { kind: 'new', name: 'Nextcloud Desktop', editor: 'Nextcloud', as: 'utility' });
+assert.equal(read(nextcloud, cloud, ['Microsoft Windows 11 Pro', 'Ubuntu 24.04']).state, 'to_decide');
+assert.deepEqual(read(nextcloud, names({ technologies: [technology('t1', 'Nextcloud', 'Nextcloud Desktop')] }), ['Windows Server 2022']).target, { kind: 'technology', id: 't1' });
+
+// The type: the shipped rules, then the catalog, else a utility. Only a utility says so.
+for (const { name, type, examples } of TYPE_RULES) for (const example of examples) assert.equal(typeRuleFor(example)?.type, type, `${example}: ${name}`);
+for (const { name } of new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)().all()) {
+  assert.ok(!typeRuleFor(name) || /\bagent\b|^pgAdmin$|^Microsoft Defender Antivirus$|^Chef Infra Client$/i.test(name), `${name} is a technology`);
+}
+for (const server of ['Microsoft SQL Server', 'Office Web Apps Server', 'Microsoft Project Server 2019', 'ONLYOFFICE Docs']) assert.equal(typeRuleFor(server), null, server);
+assert.equal((read({ publisher: 'Google LLC', name: 'Google Chrome' }).target as { as?: string }).as, 'utility');
+assert.equal('as' in read(prtg).target!, false);
+assert.equal((read({ publisher: 'Contoso', name: 'Shiny' }, names({ cve: [cve('Contoso', 'Shiny', 1)] })).target as { as?: string }).as, 'utility', 'nothing places it');
+
+// One product, one record: the lines nobody decided on follow the latest a person decided, before Kad.
+const own = { kind: 'cve_name' as const, vendor: 'Contoso', product: 'Shiny', name: 'Shiny', editor: 'Contoso', as: 'utility' as const };
+const { as: _, ...asTechnology } = own;
+const line = (id: string, target: SoftwareTarget, decided_as: string | null = null, day = 1) => ({ id, target, own: decided_as ? null : own as SoftwareTarget, decided_as, decided_at: decided_as ? new Date(2026, 0, day) : null });
+const application1: SoftwareTarget = { kind: 'new_application', name: 'Shiny', editor: 'Contoso', product: asTechnology };
+const followers = (...rows: ReturnType<typeof line>[]) => alignProducts([line('free', own), ...rows]).map(({ row, target }) => [row.id, target]);
+assert.deepEqual(followers(), [['free', own]]);
+assert.deepEqual(followers(line('p', asTechnology, 'person'), line('k', own, 'kad', 9)), [['free', asTechnology]]);
+assert.deepEqual(followers(line('p', asTechnology, 'person'), line('q', application1, 'person', 2)), [['free', application1]]);
 
 // Noise, with its reason: what the source marks, the system, patches, libraries and the packages that are not a product.
 assert.deepEqual(summary(read({ publisher: 'Microsoft Corporation', name: 'Narrator', component: 'system' })), ['set_aside', 'system_component', 0]);
@@ -205,7 +251,7 @@ assert.equal(read({ publisher: 'Ubuntu', name: 'netbeans', version: '12.1-3' }).
 for (const version of ['n/a', 'Unknown', '-', 'N.A.']) assert.equal(softwareVersion({ name: 'Tool', version }), null, version);
 assert.equal(softwareVersion({ name: 'Tool', version: '1.0' }), '1.0');
 assert.deepEqual(summary(read({ name: 'Ubuntu 24.04.4 LTS', version: '24.04.4 LTS (Noble Numbat)' })), ['set_aside', 'operating_system', 0]);
-// The publisher `Ubuntu` on a package Ubuntu did not build: a question, because the rule knows the package.
-assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['to_decide', 'agent', 1]);
+// The agent of the inventory, whose package the distribution did not build: a utility.
+assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['ready', 'rule', 1]);
 
 console.log('software recognition: ok');

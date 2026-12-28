@@ -43,10 +43,14 @@ const PLACEHOLDER = /\b(?:n\/?a|none|null|empty|blank|unknown|undefined|unset|in
 /** The host name a new record takes. */
 export const hostnameOf = ({ fqdn, name }: ObservedHost): string | null => [fqdn, name].find((value) => value && isValidHostname(value)) ?? null;
 
-/** The kinds that are a person's machine. A tower or a virtual machine says nothing: a question. */
+/** The kinds that are a person's machine. A tower or a virtual machine says nothing: its system does, or a person. */
 const WORKSTATION = /\b(?:laptop|notebook|desktop|workstation|all[- ]in[- ]one|tablet|convertible|detachable|portable|ultrabook|handheld|thin client|pc|personal computer|poste (?:de travail|client|utilisateur)|station de travail|ordinateur|tablette|arbeitsplatz(?:rechner)?|arbeitsstation|estaci[oó]n de trabajo|port[aá]til|sobremesa)\b/i;
 
+/** A client Windows (10, 11 and the next ones) is somebody's machine, whatever hardware or virtual machine it runs on. */
+const CLIENT_WINDOWS = /\bwindows\W*(?:\w{1,2}\W+)?[1-9]\d\b(?!\.)/i;
+
 export function isWorkstation(host: ObservedHost): boolean {
+  if (CLIENT_WINDOWS.test(host.os.name ?? '') && !/server|serveur|servidor/i.test(host.os.name!)) return true;
   return WORKSTATION.test(host.kind ?? '') && !/server|serveur|servidor/i.test(`${host.kind} ${host.os.name ?? ''}`);
 }
 

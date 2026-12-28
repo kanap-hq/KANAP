@@ -140,6 +140,13 @@ export async function application(world: World, name: string, environments: stri
   return applicationId;
 }
 
+/** One developed in house: its name is never enough to say what a software is, and it follows none. */
+export async function inHouse(world: World, name: string, environments?: string[]): Promise<string> {
+  const applicationId = await application(world, name, environments);
+  await world.mg.query(`UPDATE applications SET in_house = true WHERE id = $1`, [applicationId]);
+  return applicationId;
+}
+
 /** A name CVE.org publishes, with `count` CVE. */
 export async function published(mg: Pick<EntityManager, 'query'>, vendor: string, product: string, count = 1): Promise<void> {
   for (let index = 0; index < count; index += 1) {

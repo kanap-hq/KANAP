@@ -1,9 +1,13 @@
 import type { TFunction } from 'i18next';
 import type {
   InventoryNamedTarget,
+  InventoryProduct,
+  InventoryProductRef,
+  InventoryRecordKind,
   InventoryServer,
   InventorySkipped,
   InventorySoftware,
+  InventorySoftwareType,
   InventoryTarget,
   InventoryTargetRef,
 } from '../../../api/endpoints/inventory';
@@ -30,21 +34,45 @@ export function targetName(t: TFunction, target: InventoryTarget): string {
 export function targetKind(t: TFunction, target: InventoryTarget): string {
   if (isWithheld(target)) return '';
   const reference = 'reference' in target ? target.reference : null;
-  return [reference, t(`${K}proposal.${target.kind}`)].filter(Boolean).join(' · ');
+  const utility = 'as' in target && target.as === 'utility';
+  return [reference, t(`${K}proposal.${utility ? (target.kind === 'technology' ? 'utility' : 'new_utility') : target.kind}`)].filter(Boolean).join(' · ');
 }
 
 /** What Kad suggests to set aside; the same word as the server's. */
 export const SET_ASIDE = 'set_aside';
+/** What Kad suggests of a question without a candidate: a new utility of its name. */
+export const NEW_UTILITY = 'utility';
 /** What Accept takes: Kad's suggestion, else the first proposal. */
 export const proposedChoice = (row: InventorySoftware | InventoryServer): string | null => row.suggested ?? row.candidates[0]?.choice ?? null;
 
+function productRef(product: InventoryProduct): InventoryProductRef {
+  switch (product.kind) {
+    case 'catalog': return { kind: 'catalog', key: product.key };
+    case 'cve_name': return { kind: 'cve_name', vendor: product.vendor, product: product.product };
+    default: return { kind: 'new', name: product.name, editor: product.editor };
+  }
+}
+
 export function targetRef(target: InventoryNamedTarget): InventoryTargetRef {
   switch (target.kind) {
-    case 'catalog': return { kind: 'catalog', key: target.key };
-    case 'cve_name': return { kind: 'cve_name', vendor: target.vendor, product: target.product };
-    case 'new': case 'new_application': return { kind: target.kind, name: target.name, editor: target.editor };
-    default: return { kind: target.kind, id: target.id };
+    case 'technology': case 'application': return { kind: target.kind, id: target.id };
+    case 'new_application': return { kind: 'new_application', name: target.name, editor: target.editor, ...(target.product ? { product: productRef(target.product) } : {}) };
+    default: return { ...productRef(target), as: target.as ?? 'technology' };
   }
+}
+
+/** A target nobody has a record of yet: its type is still to say. */
+export type NewTarget = Exclude<InventoryNamedTarget, { id: string }>;
+export const isNewTarget = (target: InventoryTarget | null): target is NewTarget => !!target && target.kind !== 'technology' && target.kind !== 'application';
+export const typeOf = (target: NewTarget): InventorySoftwareType => (target.kind === 'new_application' ? 'application' : target.as ?? 'technology');
+
+/** The same product, as another type. An application keeps what it is followed by. */
+export function asType(target: NewTarget, type: InventorySoftwareType): NewTarget {
+  const product: InventoryProduct = target.kind === 'new_application' ? target.product ?? { kind: 'new', name: target.name, editor: target.editor } : productOf(target);
+  return type === 'application' ? { kind: 'new_application', name: product.name, editor: product.editor, product } : { ...product, as: type };
+}
+function productOf({ as: _as, ...product }: InventoryProduct & { as?: InventoryRecordKind }): InventoryProduct {
+  return product;
 }
 
 export function reasonText(t: TFunction, row: InventorySoftware | InventoryServer): string {

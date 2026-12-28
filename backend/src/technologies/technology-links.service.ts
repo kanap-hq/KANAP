@@ -21,8 +21,8 @@ import { assetInServiceSql, inServiceSql, TechnologyReachService, type ReachDepl
 import { deploymentLabelText, deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '../app-instances/deployment-designation';
 import { matchVersionLabel } from './version-label-match';
 import { versionOrderSql } from './version-order';
-import type { SoftwareKind } from './software-kind';
 import { readSoftware, readTechnology, resolveVersionLabel, technologyReference, UUID_RE, versionOfInput, type VersionAuditOptions } from './technology-rows';
+import { SOFTWARE_KINDS, type SoftwareKind } from './software-kind';
 
 export type LinkOpts = {
   manager: EntityManager;
@@ -395,7 +395,7 @@ export class TechnologyLinksService {
       [tenantId, asset.id, id],
     );
     if (!rows[0]) return { ok: true, changed: false };
-    await readTechnology(mg, tenantId, rows[0].technology_id, true);
+    await readSoftware(mg, tenantId, rows[0].technology_id, SOFTWARE_KINDS, true);
     return this.deleteLinkRow('asset', rows[0].technology_id, id, opts);
   }
 

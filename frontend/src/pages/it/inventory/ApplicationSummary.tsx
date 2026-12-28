@@ -47,7 +47,7 @@ function Lines({ lines }: { lines: Line[] }) {
 
 /** How many things were written on the records, or are asked again. */
 function writesOf(plan: InventoryApplication): number {
-  return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + plan.versions.created
+  return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + (plan.utilities?.created ?? 0) + plan.versions.created
     + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned
     + (plan.completed?.servers ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0) + (plan.retired?.servers ?? 0);
 }
@@ -90,6 +90,7 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
     { key: 'apply.serversCreated', count: plan.servers.created, names: servers('create') },
     { key: 'apply.serversLinked', count: plan.servers.linked, names: servers('link') },
     { key: 'apply.technologies', count: plan.technologies.created, names: plan.technologies.items.map(({ target }) => targetName(t, target)) },
+    { key: 'apply.utilities', count: plan.utilities?.created ?? 0, names: plan.utilities?.items.map(({ target }) => targetName(t, target)) },
     { key: 'apply.versions', count: plan.versions.created, names: plan.versions.items.map(({ technology, label }) => `${technology} ${label}`) },
     { key: 'apply.linksCreated', count: plan.links.created, names: links('create') },
     { key: 'apply.linksUpdated', count: plan.links.updated, names: links('update') },

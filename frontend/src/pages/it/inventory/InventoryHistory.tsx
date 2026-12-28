@@ -43,6 +43,7 @@ function Entry({ row }: { row: InventoryReportRow }) {
     : [
       row.counts.servers_created > 0 && counted('apply.serversCreated', row.counts.servers_created),
       row.counts.technologies > 0 && counted('apply.technologies', row.counts.technologies),
+      (row.counts.utilities ?? 0) > 0 && counted('apply.utilities', row.counts.utilities ?? 0),
       row.counts.links_created > 0 && counted('apply.linksCreated', row.counts.links_created),
       row.counts.links_updated > 0 && counted('apply.linksUpdated', row.counts.links_updated),
       (row.counts.links_removed ?? 0) > 0 && counted('apply.linksRemoved', row.counts.links_removed ?? 0),

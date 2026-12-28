@@ -161,6 +161,10 @@ for (const text of ['0123456789', '1234567890', '987654321', 'SerialNumber', 'Sy
 for (const text of ['CZ1234ABCD', '5CG1234XYZ', 'BCDFGHJ', 'VMware-42 1a 2b 3c 4d 5e 6f 70-81 92 a3 b4 c5 d6 e7 f8', '4c4c4544-0042-3510-8052-b4c04f4a4d32', 'PF2ABCDE', '9876-1234-5678-9012', 'Parallels-1A 2B 3C 4D']) assert.equal(usableSerial(text), text);
 assert.deepEqual(['Poste de travail', 'PC', 'Laptop', 'All in One', 'Station de travail'].map((kind) => isWorkstation({ name: 'x', fqdn: null, serial: null, kind, os: { name: 'Windows 11', version: null, build: null } })), [true, true, true, true, true]);
 assert.deepEqual(['PC Server', 'Serveur', 'QEMU', 'VMware Virtual Platform', null].map((kind) => isWorkstation({ name: 'x', fqdn: null, serial: null, kind, os: { name: null, version: null, build: null } })), [false, false, false, false, false]);
+// A client Windows is somebody's machine on any hardware; a server, or a number that is not a release, is not.
+const runs = (name: string, kind: string | null = 'QEMU') => isWorkstation({ name: 'x', fqdn: null, serial: null, kind, os: { name, version: null, build: null } });
+for (const name of ['Microsoft Windows 11 Pro', 'Windows 10 Enterprise LTSC', 'Microsoft® Windows® 11 Entreprise', 'Windows 12']) assert.equal(runs(name), true, name);
+for (const name of ['Microsoft Windows Server 2022 Standard', 'Windows Server 10', 'Windows 2016', 'Windows 10.0.14393', 'Ubuntu 24.04', 'Debian GNU/Linux 12']) assert.equal(runs(name), false, name);
 
 const machine = (name: string, more: Partial<ObservedHost> = {}): ObservedHost => ({ name, fqdn: null, serial: null, kind: null, os: { name: null, version: null, build: null }, ...more });
 function find(host: ObservedHost, records: ExistingAsset[], taken: string[] = []) {

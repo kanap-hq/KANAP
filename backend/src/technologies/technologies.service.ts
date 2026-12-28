@@ -12,7 +12,7 @@ import { fixMulterFilename } from '../common/upload';
 import { newStoredFile } from '../common/storage/storage-key';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
-import { kindAnd, namespaceOf, type SoftwareKind } from './software-kind';
+import { kindAnd, namespaceOf, RECORD_KINDS, type SoftwareKind } from './software-kind';
 import { TechnologyReachService } from './technology-reach.service';
 import { sortVersions } from './version-order';
 import { DEFAULT_TECHNOLOGY_HOSTING_TYPE, isCloudHostingType, resolveHostingType } from './hosting-type';
@@ -46,7 +46,7 @@ export type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
-  /** What the record created or read is; a technology when left out. */
+  /** What the record created or read is. Left out: a technology, or either of the two records for a version added. */
   kind?: SoftwareKind;
 };
 
@@ -684,7 +684,7 @@ export class TechnologiesService {
 
   async createVersion(idOrRef: string, body: VersionInput, opts: Opts) {
     const { manager: mg, tenantId } = opts;
-    const tech = await readTechnology(mg, tenantId, idOrRef, true);
+    const tech = await readSoftware(mg, tenantId, idOrRef, opts.kind ? [opts.kind] : RECORD_KINDS, true);
     const values = this.validateVersion(body);
     if (!values.label) throw new BadRequestException('Label is required.');
     await this.assertLabelFree(mg, tenantId, tech.id, values.label as string, null);

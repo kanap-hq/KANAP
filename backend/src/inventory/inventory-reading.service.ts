@@ -16,7 +16,7 @@ import { withoutNestedLoops } from './inventory-statement';
 import { newServerDefaults, type NewAsset } from './new-server';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
-import { recognize, targetKey } from './software-recognition';
+import { alignProducts, recognize } from './software-recognition';
 
 /** What a reading found and changed, as its report says it. */
 export type ReadingCounts = {
@@ -78,6 +78,8 @@ export const auditedSoftware = ({ name, publisher, state, target, decided_as, de
 });
 
 export const HOSTS_PER_BATCH = 100;
+/** Up to so many workstations left aside, their software is read with them (`workstations`). */
+export const WORKSTATIONS_READ = 200;
 
 /** Readings, decisions and applications of one tenant run one after the other. */
 export async function lockInventory(mg: EntityManager, tenantId: string): Promise<void> {
@@ -272,10 +274,10 @@ export class InventoryReadingService {
       );
     }
     if (changed.length > 0) {
-      // Nothing to write again when the link is another's, nor for an application, which has no version of its own on a server.
+      // Nothing to write again when the link is another's, nor for an application whose version is not written on the server.
       await withoutNestedLoops(mg,
         `UPDATE inventory_installations i SET version = c.version, missing_since = NULL,
-                applied_version = CASE WHEN i.assignment_id IS NOT NULL OR (i.link_id IS NOT NULL AND NOT EXISTS (
+                applied_version = CASE WHEN (i.assignment_id IS NOT NULL AND i.link_id IS NULL) OR (i.link_id IS NOT NULL AND NOT EXISTS (
                   SELECT 1 FROM asset_technologies at WHERE at.tenant_id = i.tenant_id AND at.id = i.link_id AND at.source = '${INVENTORY_LINK_SOURCE}' AND at.source_ref = $4)) THEN c.version ELSE i.applied_version END
            FROM unnest($2::uuid[], $3::text[]) AS c(id, version) WHERE i.tenant_id = $1 AND i.id = c.id`,
         [tenantId, changed.map((row) => row.id), changed.map((row) => row.version), source],
@@ -325,17 +327,20 @@ export class InventoryReadingService {
   }
 
   /**
-   * The machines of a reading that are somebody's workstation: without a record, and nobody decided on
-   * them. They are listed as set aside, and a source need not read their software.
+   * The machines of a reading whose software a source need not read: somebody's workstation, without a
+   * record, that nobody decided on. A few of them are read whole, so that a person who takes one back
+   * finds its software at once. A fleet is not: its software would outnumber that of all the servers, and
+   * comes with the reading that follows the decision.
    */
   async workstations(source: InventorySource, hosts: readonly InventoryHost[], opts: InventoryOpts): Promise<Set<string>> {
     const known = new Map((await this.hosts(opts.manager, opts.tenantId, source)).map((row) => [row.external_id, row]));
     const { index, assets } = await this.names.servers(opts.manager, opts.tenantId);
-    return new Set(hosts.flatMap(({ host, os }) => {
+    const aside = hosts.flatMap(({ host, os }) => {
       const row = known.get(host.external_id);
       if (row && (row.asset_id || row.proposal.by !== 'rule')) return [];
       return recognizeServer(observedOf(host, os, host.name), index, assets, () => false).state === 'set_aside' ? [host.external_id] : [];
-    }));
+    });
+    return new Set(aside.length > WORKSTATIONS_READ ? aside : []);
   }
 
   private async storeSoftware(mg: EntityManager, tenantId: string, identities: readonly SoftwareIdentity[]): Promise<Map<string, string>> {
@@ -560,6 +565,7 @@ export class InventoryReadingService {
    * One already tied to a technology or an application keeps it: the past decision comes first. A
    * target deleted since is a question again, until a person answers it. So is one Kad set aside, once the
    * products it may be are no longer those he saw: a name published since may carry vulnerabilities.
+   * A line whose product was decided on another line follows it (`alignProducts`).
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
     const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
@@ -575,9 +581,16 @@ export class InventoryReadingService {
     );
     if (rows.length === 0) return;
     const names = await this.names.load(mg, tenantId, rows);
+    const systems = await this.systemsOf(mg, tenantId, rows.map(({ id }) => id));
     const reopened: SoftwareChange[] = [];
+    const recognized = new Map(rows.map((row) => [row.id, recognize(row, names, systems.get(row.id))]));
+    const followed = new Map(alignProducts([
+      ...await decidedProducts(mg, tenantId),
+      ...rows.filter((row) => !row.asked && !row.by_kad).map(({ id }) => ({ id, target: null, own: recognized.get(id)!.target, decided_as: null, decided_at: null })),
+    ]).map(({ row, target }) => [row.id, target]));
     const changed = rows.flatMap((row) => {
-      const found = recognize(row, names);
+      const found = { ...recognized.get(row.id)! };
+      if (found.state === 'ready') found.target = followed.get(row.id) ?? found.target;
       // What was deleted, or refused by its record, is a person's to say, whatever the rules find.
       const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
       const facts = (candidates: readonly SoftwareTarget[]) => candidates.map((item) => stable(item)).sort().join();
@@ -587,7 +600,7 @@ export class InventoryReadingService {
         return [];
       }
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
-        && (row.target ? targetKey(row.target) : null) === (next.target ? targetKey(next.target) : null);
+        && stable(row.target) === stable(next.target);
       // Other facts: what Kad said he missed no longer holds, and he is asked again. A refusal keeps its reason.
       if (same) return [];
       const sameFacts = !row.asked && sameCandidates && row.state === next.state && row.reason === next.reason;
@@ -596,6 +609,26 @@ export class InventoryReadingService {
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
     if (reopened.length > 0) await writeSoftware(mg, tenantId, reopened, 'rules');
   }
+
+  /** The systems each software was read on: the client of a product is told from its server by them. */
+  private async systemsOf(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<Map<string, string[]>> {
+    const rows: Array<{ software_id: string; systems: string[] }> = await withoutNestedLoops(mg,
+      `SELECT i.software_id, array_agg(DISTINCT h.observed->'os'->>'name') AS systems
+         FROM inventory_installations i JOIN asset_external_links h ON h.tenant_id = i.tenant_id AND h.id = i.host_id
+        WHERE i.tenant_id = $1 AND i.software_id = ANY($2::uuid[]) AND i.missing_since IS NULL AND h.observed->'os'->>'name' IS NOT NULL
+        GROUP BY i.software_id`, [tenantId, ids],
+    );
+    return new Map(rows.map((row) => [row.software_id, row.systems]));
+  }
+}
+
+/** The lines somebody decided on that name a product nobody has a record of yet, or the application it is. */
+export async function decidedProducts(mg: EntityManager, tenantId: string): Promise<Array<{ id: string; target: SoftwareTarget; own: null; decided_as: string; decided_at: Date }>> {
+  const rows: Array<{ id: string; target: SoftwareTarget; decided_as: string; decided_at: Date }> = await mg.query(
+    `SELECT id, target, decided_as, decided_at FROM inventory_software
+      WHERE tenant_id = $1 AND decided_at IS NOT NULL AND state = 'ready' AND (target_kind IN ('catalog', 'cve_name', 'new') OR target->'product' IS NOT NULL) ORDER BY id`, [tenantId],
+  );
+  return rows.map((row) => ({ ...row, own: null }));
 }
 
 /** What is kept of a machine. The address and the rack only when they are given: a source that has none says nothing of them. */
